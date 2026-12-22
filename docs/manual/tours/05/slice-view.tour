@@ -1,0 +1,113 @@
+# Chapter 5 pictures: the Slice view tab.  Run by make.sh.
+window 1600 900
+open E:/PROJECTS/WS-core/sandbox/dalit/14.9.26/110.26_5/REC
+wait loaded timeout=600
+tab slice
+wait settled
+section "Dataset" close
+wait settled
+
+# ---- layout of the tab (XY, slice 300) ----
+slice xy 300
+move px:1590,860 dur=0.2
+wait settled
+shot layout caption=off cursor=off
+shot section crop=region.section.slice-view,slice.fit pad=40 caption=off cursor=off
+
+# ---- the pointer read-out ----
+move slice.xy:0.50,0.535 dur=0.6
+wait 0.3
+shot readout crop=measure.tool.pointer,measure.readout pad=40 caption=off cursor=off
+
+# ---- other planes ----
+move px:1590,860 dur=0.2
+plane xz
+slice xz 1010
+wait settled
+shot plane-xz crop=region.slice pad=0 caption=off cursor=off
+plane yz
+slice yz 1010
+wait settled
+shot plane-yz crop=region.slice pad=0 caption=off cursor=off
+plane xy
+slice xy 300
+wait settled
+
+# ---- stepping with the wheel ----
+shot step-before crop=region.slice pad=0 caption=off cursor=off
+move slice.xy:0.50,0.90 dur=0.4
+wheel -30 dur=1.0
+wait settled
+move px:1590,860 dur=0.2
+shot step-after crop=region.slice pad=0 caption=off cursor=off
+slice xy 300
+wait settled
+
+# ---- zoom, pan, fit ----
+move px:1590,860 dur=0.2
+shot zoom-before crop=region.slice pad=0 caption=off cursor=off
+hold ctrl
+wheel slice.xy:0.50,0.535 6 dur=1.0
+release ctrl
+wait settled
+move px:1590,860 dur=0.2
+shot zoom-after crop=region.slice pad=0 caption=off cursor=off
+drag region.slice@0.50,0.50 region.slice@0.38,0.42 button=middle dur=1.0
+wait settled
+move px:1590,860 dur=0.2
+shot pan-after crop=region.slice pad=0 caption=off cursor=off
+click slice.fit
+wait settled
+move px:1590,860 dur=0.2
+shot fit-after crop=region.slice pad=0 caption=off cursor=off
+
+# ---- the intensity window and Auto ----
+intensity-window 0 1
+wait settled
+shot window-before crop=region.slice pad=0 caption=off cursor=off
+shot window-before-ctl crop=region.section.slice-view,slice.fit pad=6 caption=off cursor=off
+click slice.window-auto
+wait settled
+move px:1590,860 dur=0.2
+shot window-after crop=region.slice pad=0 caption=off cursor=off
+shot window-after-ctl crop=region.section.slice-view,slice.fit pad=6 caption=off cursor=off
+
+# ---- transfer-function colours ----
+preset "Hot metal"
+wait settled
+shot colours-before crop=region.slice pad=0 caption=off cursor=off
+click text:"Use transfer-function colours"
+wait settled
+move px:1590,860 dur=0.2
+shot colours-after crop=region.slice pad=0 caption=off cursor=off
+click text:"Use transfer-function colours"
+wait settled
+preset "Soft tissue"
+click slice.window-auto
+wait settled
+
+# ---- Ortho ----
+click text:Ortho
+wait settled
+crosshair 1008 1078 285
+wait settled
+move px:1590,860 dur=0.2
+shot ortho caption=off cursor=off
+shot ortho-controls crop=region.section.slice-view,slice.fit pad=6 caption=off cursor=off
+shot ortho-readout crop=region.slice.readout pad=0 caption=off cursor=off
+shot cross-on crop=region.slice.xy,region.slice.xz,region.slice.yz,region.slice.readout pad=0 caption=off cursor=off
+click slice.crosshair
+wait settled
+move px:1590,860 dur=0.2
+shot cross-off crop=region.slice.xy,region.slice.xz,region.slice.yz,region.slice.readout pad=0 caption=off cursor=off
+click slice.crosshair
+wait settled
+
+# ---- move the crosshair with the Pointer tool ----
+move px:1590,860 dur=0.2
+shot move-before crop=region.slice.xy,region.slice.xz,region.slice.yz,region.slice.readout pad=0 caption=off cursor=off
+drag slice.xy:0.50,0.535 slice.xy:0.38,0.36 dur=1.2
+wait settled
+move px:1590,860 dur=0.2
+shot move-after crop=region.slice.xy,region.slice.xz,region.slice.yz,region.slice.readout pad=0 caption=off cursor=off
+dump-targets targets05.json

@@ -1,0 +1,145 @@
+{
+ "layout": [
+  {
+   "t": "text:XY  slice 300 / 877",
+   "side": "right"
+  },
+  {
+   "t": "region.slice.xy",
+   "side": "left"
+  },
+  {
+   "t": {
+    "rect": [
+     8,
+     846,
+     112,
+     20
+    ]
+   },
+   "side": "top"
+  },
+  {
+   "t": "region.section.slice-view",
+   "side": "left"
+  },
+  {
+   "t": "region.section.measure",
+   "side": "left"
+  }
+ ],
+ "section": [
+  {
+   "t": [
+    "slice.plane.xy",
+    "slice.plane.xz",
+    "slice.plane.yz",
+    "slice.ortho"
+   ],
+   "side": "top"
+  },
+  {
+   "t": "slice.index",
+   "side": "top"
+  },
+  {
+   "t": "slice.last",
+   "side": "bottom"
+  },
+  {
+   "t": "slice.source",
+   "side": "bottom"
+  },
+  {
+   "t": [
+    "text:Window",
+    "slice.window"
+   ],
+   "side": "bottom"
+  },
+  {
+   "t": "slice.window-auto",
+   "side": "right"
+  },
+  {
+   "t": "slice.colours",
+   "side": "bottom"
+  },
+  {
+   "t": "slice.fit",
+   "side": "bottom"
+  }
+ ],
+ "readout": [
+  {
+   "t": {
+    "rel": "measure.readout",
+    "f": [
+     0.0,
+     0.0,
+     0.105,
+     1.0
+    ]
+   },
+   "side": "bottom"
+  },
+  {
+   "t": {
+    "rel": "measure.readout",
+    "f": [
+     0.125,
+     0.0,
+     0.495,
+     1.0
+    ]
+   },
+   "side": "bottom"
+  },
+  {
+   "t": {
+    "rel": "measure.readout",
+    "f": [
+     0.64,
+     0.0,
+     0.36,
+     1.0
+    ]
+   },
+   "side": "bottom"
+  }
+ ],
+ "ortho": [
+  {
+   "t": "region.slice.xy",
+   "side": "left"
+  },
+  {
+   "t": "region.slice.xz",
+   "side": "left"
+  },
+  {
+   "t": "region.slice.yz",
+   "side": "right"
+  },
+  {
+   "t": "region.slice.readout",
+   "side": "right"
+  },
+  {
+   "t": [
+    "text:XY slice (z)",
+    "text:YZ slice (x)",
+    "slice.ortho.index"
+   ],
+   "side": "bottom"
+  },
+  {
+   "t": "slice.crosshair",
+   "side": "left"
+  },
+  {
+   "t": "slice.ortho",
+   "side": "top"
+  }
+ ]
+}
