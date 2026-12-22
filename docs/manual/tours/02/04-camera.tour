@@ -1,0 +1,80 @@
+# Chapter 2: the camera. Standard views, projection, field of view.
+window 1600 900
+open E:/PROJECTS/WS-core/sandbox/dalit/14.9.26/110.26_5/REC
+wait loaded timeout=600
+preset "Hot metal"
+section "Flight recorder" close
+section "Dataset" close
+section "Transfer function" close
+section "Render" close
+section "Camera" open
+wait settled
+camera iso
+camera fit
+wait settled
+shot camera-section crop=region.section.camera,camera.fov pad=40 caption=off cursor=off
+shot cam-default crop=region.viewport pad=0 caption=off cursor=off
+
+# the eight standard views, each fitted
+click camera.view.front
+click camera.view.fit
+wait settled
+shot v-front crop=region.viewport pad=0 caption=off cursor=off
+click camera.view.back
+click camera.view.fit
+wait settled
+shot v-back crop=region.viewport pad=0 caption=off cursor=off
+click camera.view.left
+click camera.view.fit
+wait settled
+shot v-left crop=region.viewport pad=0 caption=off cursor=off
+click camera.view.right
+click camera.view.fit
+wait settled
+shot v-right crop=region.viewport pad=0 caption=off cursor=off
+click camera.view.top
+click camera.view.fit
+wait settled
+shot v-top crop=region.viewport pad=0 caption=off cursor=off
+click camera.view.bottom
+click camera.view.fit
+wait settled
+shot v-bottom crop=region.viewport pad=0 caption=off cursor=off
+click camera.view.iso
+click camera.view.fit
+wait settled
+shot v-iso crop=region.viewport pad=0 caption=off cursor=off
+click camera.view.slice
+click camera.view.fit
+wait settled
+shot v-slice crop=region.viewport pad=0 caption=off cursor=off
+
+# projection: perspective against orthographic, same camera distance (a close view shows it best)
+camera iso
+camera fit
+zoom 2.2
+wait settled
+shot proj-persp crop=region.viewport pad=0 caption=off cursor=off
+projection orthographic
+wait settled
+shot proj-ortho crop=region.viewport pad=0 caption=off cursor=off
+projection perspective
+
+# field of view: 15 against 90 degrees, each followed by Fit
+camera fit
+click camera.fov@0.62,0.5
+type "15"
+key Enter
+click camera.view.fit
+wait settled
+shot fov-15 crop=region.viewport pad=0 caption=off cursor=off
+click camera.fov@0.62,0.5
+type "90"
+key Enter
+click camera.view.fit
+wait settled
+shot fov-90 crop=region.viewport pad=0 caption=off cursor=off
+click camera.fov@0.62,0.5
+type "30"
+key Enter
+wait settled

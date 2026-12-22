@@ -1,0 +1,84 @@
+# Chapter 1: load options. Decimation pictures, the loading state (preview, then full resolution),
+# the Load options section and a region of interest.
+window 1600 900
+open E:/PROJECTS/WS-core/sandbox/dalit/14.9.26/110.26_5/REC
+wait loaded timeout=600
+preset "Bone"
+camera iso
+section "Flight recorder" close
+section "Dataset" close
+section "Load options" open
+section "Render" close
+wait settled
+
+# the section, with its controls
+shot load-options crop=region.section.load-options,load.reload pad=40 caption=off cursor=off
+
+# the decimation list
+click load.decimation
+wait 0.6
+shot decimation-list crop=load.decimation,text:"1/8" pad=24 caption=off cursor=off
+key Escape
+wait 0.4
+
+# decimation 2 against 4 against 8, same view
+zoom 2.2
+wait settled
+shot dec2 crop=region.viewport pad=0 caption=off cursor=off
+load-options step=4 cache=on
+reload
+wait loaded timeout=600
+wait settled
+shot dec4 crop=region.viewport pad=0 caption=off cursor=off
+load-options step=8 cache=on
+reload
+wait loaded timeout=600
+wait settled
+shot dec8 crop=region.viewport pad=0 caption=off cursor=off
+
+# the loading state: preview first, then full resolution (cache off, so the load is a real one)
+load-options step=8 cache=off
+reload
+wait target text:Cancel timeout=30
+shot loading-full caption=off cursor=off
+wait loaded timeout=600
+wait settled
+shot loaded-full caption=off cursor=off
+
+# a region of interest, at decimation 4
+load-options step=4 cache=on
+reload
+wait loaded timeout=600
+camera fit
+wait settled
+shot roi-before crop=region.viewport pad=0 caption=off cursor=off
+click load.roi
+wait 0.5
+shot roi-fields crop=region.section.load-options,load.reload pad=40 caption=off cursor=off
+
+# set the region: Z 700 to 1300, X 1500 to 2900, Y 1100 to 2900 (source voxels); end values first
+click px:1273,321
+type "1300"
+key Enter
+click px:1213,321
+type "700"
+key Enter
+click px:1291,345
+type "2900"
+key Enter
+click px:1231,345
+type "1500"
+key Enter
+click px:1270,369
+type "2900"
+key Enter
+click px:1210,369
+type "1100"
+key Enter
+wait 0.5
+shot roi-set crop=region.section.load-options,load.reload pad=40 caption=off cursor=off
+click load.reload
+wait loaded timeout=600
+camera fit
+wait settled
+shot roi-after crop=region.viewport pad=0 caption=off cursor=off

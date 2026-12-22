@@ -1,0 +1,39 @@
+# Chapter 1: the window at a glance, the welcome screen, an error message, tabs, status bar, tooltip.
+# Run with make.sh. Example data: the embryo scan in the cache.
+window 1600 900
+wait 1
+shot welcome crop=region.viewport pad=0 caption=off cursor=off
+
+# an error message: a folder that holds no slice files
+open docs/manual/tours
+wait target text:"Something went wrong" timeout=20
+wait 0.5
+dump-targets targets-error.json
+shot error-full caption=off cursor=off
+click text:OK
+wait 0.5
+
+# the real dataset
+open E:/PROJECTS/WS-core/sandbox/dalit/14.9.26/110.26_5/REC
+wait loaded timeout=600
+preset "Bone"
+camera iso
+wait settled
+shot window-3d caption=off cursor=off
+shot tabs crop=region.tabs pad=0 caption=off cursor=off
+shot status crop=region.status pad=0 caption=off cursor=off
+
+# a tooltip: rest the pointer on the Mode control
+section "Flight recorder" close
+wait settled
+shot dataset-side crop=region.side pad=44 caption=off cursor=off
+move render.mode
+wait 1.2
+shot tooltip crop=render.mode,region.tooltip pad=44 caption=off cursor=off
+move win:0.5,0.5 dur=0.2
+
+# the Slice tab
+click region.tab.slice
+wait settled
+shot window-slice caption=off cursor=off
+dump-targets targets-slice.json
