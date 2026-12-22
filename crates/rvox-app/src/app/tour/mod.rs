@@ -257,6 +257,7 @@ pub struct Tour {
     idle_frames: u32,
     // overlay
     caption: String,
+    caption_top: bool,
     title: Option<TitleCard>,
     highlights: Vec<Highlight>,
     hide_cursor: bool,
@@ -305,6 +306,7 @@ impl Tour {
             cur_src: String::new(),
             idle_frames: 0,
             caption: String::new(),
+            caption_top: false,
             title: None,
             highlights: Vec::new(),
             hide_cursor: false,
@@ -352,8 +354,6 @@ impl Tour {
 
     fn frame(&mut self, app: &mut RvoxApp, ctx: &Context, raw: &mut egui::RawInput) {
         self.frame += 1;
-        self.hide_cursor = false;
-        self.hide_caption = false;
         ctx.set_pixels_per_point(1.0);
         raw.events.retain(|e| !is_user_input(e));
         raw.hovered_files.clear();
@@ -632,6 +632,9 @@ impl Tour {
                     let path = capture::save_shot(&self.out, name, &frame, &json)?;
                     eprintln!("[tour]   saved {} ({}x{})", path.display(), frame.width, frame.height);
                     self.pending_shot = None;
+                    // The picture is taken from the frame after the request, so the overlay stays hidden until now.
+                    self.hide_cursor = false;
+                    self.hide_caption = false;
                     return Ok(Poll::Done);
                 }
                 if t0.is_some_and(|t| t.elapsed().as_secs() > 30) {
@@ -677,7 +680,10 @@ impl Tour {
     /// Commands that change the application or the presentation without input events.
     fn act(&mut self, cmd: &Cmd, app: &mut RvoxApp, ctx: &Context) -> Result<(), String> {
         match cmd {
-            Cmd::Caption(t) => self.caption = t.clone(),
+            Cmd::Caption { text, top } => {
+                self.caption = text.clone();
+                self.caption_top = *top;
+            }
             Cmd::Title { text, sub, dur } => self.title = Some(TitleCard { text: text.clone(), sub: sub.clone(), t0: self.time, dur: *dur }),
             Cmd::Highlight { t, dur, .. } => {
                 // Fail early when the target does not exist.
@@ -905,7 +911,7 @@ impl Tour {
             }
         }
         if !self.hide_caption {
-            overlay::paint_caption(&p, screen, &self.caption);
+            overlay::paint_caption(&p, screen, &self.caption, self.caption_top);
         }
         if let Some(t) = &self.title {
             let age = (self.time - t.t0) as f32;
@@ -945,6 +951,11 @@ impl Tour {
             if let Some(r) = ctx.memory(|m| m.area_rect(egui::Id::unique(title))) {
                 rec(&format!("region.window.{id}"), r);
             }
+        }
+        // The tooltip that is open now (all tooltip layers together).
+        let tip = ctx.memory(|m| m.layer_ids().filter(|l| l.order == egui::Order::Tooltip).filter_map(|l| m.area_rect(l.id)).reduce(|a, b| a.union(b)));
+        if let Some(r) = tip.filter(|r| r.width() > 2.0) {
+            rec("region.tooltip", r);
         }
         let in_rect = |region: &str, text: &str| -> Option<Rect> {
             let area = rvox_ui_help::rect_of(ctx, region)?;
@@ -1072,6 +1083,23 @@ mod tests {
         assert_eq!(strip_between(full, r(0.0, 0.0, 640.0, 800.0)), Some(r(640.0, 0.0, 1000.0, 800.0)), "right panel");
         assert_eq!(strip_between(full, r(200.0, 0.0, 1000.0, 800.0)), Some(r(0.0, 0.0, 200.0, 800.0)), "left panel");
         assert_eq!(strip_between(full, full), None, "no panel");
+    }
+
+    #[test]
+    fn live_source_resolves_ids_recorded_on_a_bare_context() {
+        let ctx = Context::default();
+        let r = Rect::from_min_size(pos2(100.0, 200.0), vec2(80.0, 20.0));
+        rvox_ui_help::record_rect(&ctx, "render.mode", r);
+        rvox_ui_help::record_rect(&ctx, "region.viewport", Rect::from_min_size(pos2(0.0, 50.0), vec2(1000.0, 600.0)));
+        let texts = vec![("Line".to_string(), Rect::from_min_size(pos2(10.0, 10.0), vec2(30.0, 14.0)))];
+        let live = Live { ctx: &ctx, screen: Rect::from_min_size(Pos2::ZERO, vec2(1600.0, 900.0)), texts: &texts, slices: [Some((pos2(100.0, 100.0), pos2(300.0, 200.0))), None, None] };
+        let p = |s: &str| resolve_point(&Target::parse(s).unwrap(), &live);
+        assert_eq!(p("render.mode"), Ok(pos2(140.0, 210.0)));
+        assert_eq!(p("region.viewport@0.5,0.5"), Ok(pos2(500.0, 350.0)));
+        assert_eq!(p("text:Line"), Ok(pos2(25.0, 17.0)));
+        assert_eq!(p("slice.xy:0.5,0.5"), Ok(pos2(200.0, 150.0)));
+        assert!(p("slice.xz:0.5,0.5").unwrap_err().contains("not shown"));
+        assert!(p("no.such").unwrap_err().contains("dump-targets"));
     }
 
     #[test]

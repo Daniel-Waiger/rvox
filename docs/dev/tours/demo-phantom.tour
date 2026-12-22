@@ -1,72 +1,82 @@
-# RVox demo tour on the built-in phantom: needs no dataset.
-#   rvox --phantom 128 is not needed; the script creates the phantom itself.
-#   rvox --tour docs/dev/tours/demo-phantom.tour --tour-out out/demo
+# RVox demo tour on the built-in phantom: needs no dataset, so it runs anywhere.
+#   rvox --tour docs/dev/tours/demo-phantom.tour --tour-out out/phantom
+# Every action below is a real (injected) mouse or keyboard event; lines that start with a word
+# like `phantom` or `tool` change the application state directly.
 window 1600 900
 phantom 128
 wait loaded
-title "RVox tour" sub="Scripted with real mouse and keyboard input" dur=2.5
+camera iso
+wait settled
+title "RVox tour" sub="Scripted with real mouse and keyboard input" dur=2.2
 
 record start demo-phantom.mp4 fps=30
+
+caption "Hold Shift and drag a face of the box to carve"
+shot phantom-before-carve caption=off cursor=off
+hold shift
+drag region.viewport@0.5,0.5 region.viewport@0.5,0.72 dur=1.2
+wait settled
+shot phantom-after-carve caption=off
+release shift
+hold shift
+double-click region.viewport@0.5,0.5
+release shift
+wait settled
+
 caption "Drag with the left mouse button to orbit"
-drag region.viewport@0.35,0.55 region.viewport@0.62,0.42 dur=1.6
+drag region.viewport@0.35,0.55 region.viewport@0.62,0.42 dur=1.4
 wait settled
 shot phantom-orbit
 
 caption "Scroll the wheel to zoom"
-wheel region.viewport@0.5,0.5 4 dur=1.0
-wait 0.5
-wheel -4 dur=1.0
+wheel region.viewport@0.5,0.5 4 dur=0.8
+wait 0.2
+wheel -4 dur=0.8
 wait settled
-
-caption "Hold Shift and drag a face of the box to carve into the volume"
-hold shift
-drag region.viewport@0.5,0.5 region.viewport@0.5,0.66 dur=1.4
-release shift
-wait settled
-shot phantom-carved
-double-click region.viewport@0.9,0.2
-hold shift
-double-click region.viewport@0.5,0.5
-release shift
 
 caption "The Slice view tab shows the slices"
 click region.tab.slice
 wait settled
+section "Dataset" close
+wait 0.5
 wheel region.slice.xy 5 dur=1.0
-wait 0.4
+wait settled
 shot phantom-slice
 
-caption "Pick the Line tool and drag across the image"
+caption "Type a label first: new measurements join that organ" pos=top
+click text:"none (unlabelled)"
+type "Sphere"
+key Enter
+wait 0.3
+
+caption "Line: press, drag, release" pos=top
 click text:Line
 drag slice.xy:0.15,0.5 slice.xy:0.85,0.5 dur=1.2
-wait 0.5
+wait 0.3
 
-caption "Polygon: click the corners, double-click to close"
+caption "Polygon: click the corners, double-click to close" pos=top
 click text:Polygon
 click slice.xy:0.3,0.2
 click slice.xy:0.5,0.15
 click slice.xy:0.62,0.3
 double-click slice.xy:0.4,0.35
-wait 0.5
+wait 0.3
 
-caption "Magic wand: click inside a structure"
+caption "Magic wand: one click selects a connected region" pos=top
 click text:"Magic wand"
-click slice.xy:0.72,0.52
-wait 0.6
+click slice.xy:0.72,0.62
+wait 0.5
+shot phantom-measure crop=region.side,region.slice.xy pad=0 caption=off
 
-caption "Type a label for new measurements and press Enter"
-click text:Pointer
-click text:"none (unlabelled)"
-type "Sphere"
-key Enter
-wait 0.6
-shot phantom-measure crop=region.side,region.slice.xy pad=0
-
-caption "Orthogonal views: drag to move the crosshair"
+caption "Ortho shows all three planes; drag moves the crosshair" pos=top
+move text:Ortho
+wait 1.3
+shot phantom-tooltip crop=text:Ortho,region.tooltip pad=40 caption=off
 click text:Ortho
 wait settled
-drag slice.xy:0.5,0.5 slice.xy:0.35,0.6 dur=1.2
-wait 0.8
+tool pointer
+drag slice.xy:0.92,0.1 slice.xy:0.45,0.6 dur=1.2
+wait 0.6
 shot phantom-ortho
 caption
 record stop

@@ -75,7 +75,7 @@ fn tokenize(line: &str) -> PResult<Vec<String>> {
 
 /// Every `name=` option of every command. A word with another `=` in it is plain text.
 const OPTION_NAMES: &[&str] = &[
-    "dur", "button", "count", "rate", "timeout", "step", "cache", "wand-tolerance", "eight-connected", "bbox", "axes", "scale-bar", "sub", "wait", "crop", "pad", "cursor", "caption", "fps",
+    "dur", "button", "count", "rate", "timeout", "step", "cache", "wand-tolerance", "eight-connected", "bbox", "axes", "scale-bar", "sub", "wait", "crop", "pad", "cursor", "caption", "fps", "pos",
 ];
 
 /// Positional words and `key=value` options of one command line.
@@ -488,7 +488,8 @@ pub enum Cmd {
     CloseWindows,
     Recorder(RecorderOp),
     // presentation
-    Caption(String),
+    /// `top`: at the top of the window instead of the bottom.
+    Caption { text: String, top: bool },
     Title { text: String, sub: String, dur: f32 },
     Highlight { t: Target, dur: f32, wait: bool },
     Pause(f32),
@@ -781,7 +782,14 @@ fn parse_line(tokens: &[String]) -> PResult<Cmd> {
                 o => return Err(format!("unknown recorder action {o:?} (add-keyframe, turntable [s], clear, play, stop, time <s>)")),
             })
         }
-        "caption" => Cmd::Caption(a.maybe_word().unwrap_or_default()),
+        "caption" => {
+            let text = a.maybe_word().unwrap_or_default();
+            let top = match a.opt("pos") {
+                Some(p) => one_of(&p, "caption position", &[("top", true), ("bottom", false)])?,
+                None => false,
+            };
+            Cmd::Caption { text, top }
+        }
         "title" => {
             let text = a.word("title text")?;
             let sub = a.opt("sub").unwrap_or_default();
@@ -999,8 +1007,9 @@ mod tests {
 
     #[test]
     fn presentation_and_capture() {
-        assert_eq!(one(r#"caption "Drag to orbit""#), Cmd::Caption("Drag to orbit".into()));
-        assert_eq!(one("caption"), Cmd::Caption(String::new()));
+        assert_eq!(one(r#"caption "Drag to orbit""#), Cmd::Caption { text: "Drag to orbit".into(), top: false });
+        assert_eq!(one("caption"), Cmd::Caption { text: String::new(), top: false });
+        assert_eq!(one(r#"caption "Up here" pos=top"#), Cmd::Caption { text: "Up here".into(), top: true });
         assert_eq!(one(r#"title "RVox" sub="A tour" dur=2"#), Cmd::Title { text: "RVox".into(), sub: "A tour".into(), dur: 2.0 });
         assert!(matches!(one("highlight render.mode dur=2 wait=off"), Cmd::Highlight { wait: false, dur, .. } if dur == 2.0));
         match one("shot side crop=region.side_panel,render.mode pad=20 cursor=off") {

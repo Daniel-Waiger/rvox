@@ -487,7 +487,7 @@ mod tests {
         assert_eq!(out.pixel(160, 102), [40, 40, 40, 255]);
         assert_eq!(out.pixel(125, 95), [40, 40, 40, 255]);
         // Something was drawn: amber pixels exist.
-        let amber = out.rgba.chunks_exact(4).filter(|c| c[0] > 230 && c[1] > 170 && c[2] < 90).count();
+        let amber = out.rgba.as_chunks::<4>().0.iter().filter(|c| c[0] > 230 && c[1] > 170 && c[2] < 90).count();
         assert!(amber > 100, "{amber}");
         // Far corners untouched.
         assert_eq!(out.pixel(299, 199), [40, 40, 40, 255]);
@@ -498,7 +498,7 @@ mod tests {
         let base = Frame::filled(300, 200, [245, 245, 245, 255]);
         let spec = Spec { sidecar: None, accent: None, items: vec![Item::Callout { target: None, rect: Some([120.0, 90.0, 80.0, 24.0]), number: None, side: None, outline: None, label: None }] };
         let (out, _) = annotate(&base, &spec, &Sidecar::default()).unwrap();
-        let dark = out.rgba.chunks_exact(4).filter(|c| c[0] < 60 && c[1] < 60).count();
+        let dark = out.rgba.as_chunks::<4>().0.iter().filter(|c| c[0] < 60 && c[1] < 60).count();
         assert!(dark > 150, "dark casing is drawn on bright pictures ({dark})");
     }
 

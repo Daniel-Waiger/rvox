@@ -19,7 +19,7 @@ pub struct Canvas {
 
 impl Canvas {
     pub fn from_frame(f: &Frame) -> Self {
-        let px = f.rgba.chunks_exact(4).map(|c| [c[0] as f32 / 255.0 * c[3] as f32 / 255.0, c[1] as f32 / 255.0 * c[3] as f32 / 255.0, c[2] as f32 / 255.0 * c[3] as f32 / 255.0, c[3] as f32 / 255.0]).collect();
+        let px = f.rgba.as_chunks::<4>().0.iter().map(|c| [c[0] as f32 / 255.0 * c[3] as f32 / 255.0, c[1] as f32 / 255.0 * c[3] as f32 / 255.0, c[2] as f32 / 255.0 * c[3] as f32 / 255.0, c[3] as f32 / 255.0]).collect();
         Self { width: f.width as usize, height: f.height as usize, px }
     }
 
@@ -209,7 +209,7 @@ pub fn paint_onto(cv: &mut Canvas, ppp: f32, mut paint: impl FnMut(&Painter, &Co
             let c = v.color.to_array();
             [c[0] as f32 / 255.0, c[1] as f32 / 255.0, c[2] as f32 / 255.0, c[3] as f32 / 255.0]
         };
-        for t in mesh.indices.chunks_exact(3) {
+        for t in mesh.indices.as_chunks::<3>().0 {
             let v = [&mesh.vertices[t[0] as usize], &mesh.vertices[t[1] as usize], &mesh.vertices[t[2] as usize]];
             triangle(cv, clip, tex, [v[0].pos * ppp, v[1].pos * ppp, v[2].pos * ppp], [v[0].uv, v[1].uv, v[2].uv], [col(v[0]), col(v[1]), col(v[2])]);
         }

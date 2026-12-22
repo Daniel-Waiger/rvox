@@ -11,6 +11,9 @@ use std::sync::{Arc, Mutex};
 /// A captured window image still on its way from the GPU.
 pub type Slot = Arc<Mutex<Option<Arc<ColorImage>>>>;
 
+/// Frames of a recording delivered by the GPU, by sequence number.
+pub type Inbox = Arc<Mutex<BTreeMap<u64, Arc<ColorImage>>>>;
+
 pub fn to_frame(img: &ColorImage) -> Result<Frame, String> {
     let [w, h] = img.resolution();
     let rgba: Vec<u8> = img.pixels().iter().flat_map(|p| p.to_array()).collect();
@@ -71,7 +74,7 @@ pub struct Recorder {
     /// Next frame number that will be requested.
     pub next_seq: u64,
     written: u64,
-    inbox: Arc<Mutex<BTreeMap<u64, Arc<ColorImage>>>>,
+    inbox: Inbox,
     pub error: Option<String>,
     size: Option<(u32, u32)>,
     /// Save every n-th frame as PNG here (debug).
@@ -91,7 +94,7 @@ impl Recorder {
     }
 
     /// The closure-friendly handle a screenshot callback delivers into.
-    pub fn sender(&self) -> (u64, Arc<Mutex<BTreeMap<u64, Arc<ColorImage>>>>) {
+    pub fn sender(&self) -> (u64, Inbox) {
         (self.next_seq, self.inbox.clone())
     }
 
@@ -109,10 +112,10 @@ impl Recorder {
                     None => return,
                 }
             };
-            if self.error.is_none() {
-                if let Err(e) = self.write(&img) {
-                    self.error = Some(e);
-                }
+            if self.error.is_none()
+                && let Err(e) = self.write(&img)
+            {
+                self.error = Some(e);
             }
             self.written += 1;
         }
@@ -125,7 +128,7 @@ impl Recorder {
             self.size = Some((frame.width, frame.height));
         }
         if let Some((n, dir)) = &self.keep_every
-            && self.written % *n == 0
+            && self.written.is_multiple_of(*n)
         {
             let _ = save_shot(dir, &format!("frame_{:05}", self.written), &frame, "{}");
         }
