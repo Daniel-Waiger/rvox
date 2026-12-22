@@ -1109,7 +1109,7 @@ impl RvoxApp {
         let ctx = ui.ctx().clone();
         let force = self.sections_force;
         // The Slice tab needs room for the measurement table, so it keeps its own width.
-        let (id, default, max) = if self.tab == Tab::Slice { ("side_slice", 810.0, 1100.0) } else { ("side", 360.0, 640.0) };
+        let (id, default, max) = if self.tab == Tab::Slice { ("side_slice", 860.0, 1100.0) } else { ("side", 360.0, 640.0) };
         egui::Panel::right(id).default_size(default).size_range(280.0..=max).show(ui, |ui| {
             rvox_ui_help::record_rect(ui.ctx(), "region.panel.side", ui.max_rect().expand(8.0));
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
@@ -1542,7 +1542,8 @@ impl RvoxApp {
                 selected: self.slice.selected,
                 wand_preview: None,
             };
-            let out = self.slice.viewer.show(ui, input);
+            let extras = SliceViewExtras { highlight_label: self.slice.highlight_label.clone(), ..Default::default() };
+            let out = self.slice.viewer.show_with(ui, input, extras);
             let before = self.slice.hover_text.clone();
             if let Some((sev, text)) = self.slice.apply_viewer_output(&out, &v, self.state.preview_only) {
                 self.state.message(sev, text);
@@ -1592,7 +1593,7 @@ impl RvoxApp {
                 selected: self.slice.selected,
                 wand_preview: None,
             };
-            let extras = SliceViewExtras { crosshair: self.slice.crosshair.then(|| pane_crosshair(axis, self.slice.index)), accent: Some(plane_color(axis)) };
+            let extras = SliceViewExtras { crosshair: self.slice.crosshair.then(|| pane_crosshair(axis, self.slice.index)), accent: Some(plane_color(axis)), highlight_label: self.slice.highlight_label.clone() };
             let viewer = &mut self.slice.ortho_viewers[slot];
             let out = ui.scope_builder(egui::UiBuilder::new().id_salt(("ortho_pane", i)).max_rect(r), |ui| viewer.show_with(ui, input, extras)).inner;
             if let Some((sev, text)) = self.slice.apply_pane_output(axis, &out, v, self.state.preview_only) {
@@ -1633,9 +1634,12 @@ impl RvoxApp {
             y += h + 3.0;
         }
         y += 8.0;
-        let tip = "Pointer tool: click or drag in a view to move the crosshair. Wheel or arrow keys step that view's slice. Ctrl + wheel zooms, middle or right drag pans. Line, Freehand, Polygon and Magic wand measure in any view.";
+        let tip = "Pointer tool: click or drag in a view to move the crosshair. The wheel steps the slice of the view under the pointer.";
         let g = painter.layout(tip.to_string(), egui::FontId::proportional(12.5), Color32::from_gray(150), (r.width() - 24.0).max(40.0));
-        painter.galley(egui::pos2(x, y), g, Color32::from_gray(150));
+        // The reminder is shown only when it fits; the numbers above matter more.
+        if y + g.size().y <= r.bottom() - 6.0 {
+            painter.galley(egui::pos2(x, y), g, Color32::from_gray(150));
+        }
     }
 
     /// Progress of a GPU volume upload in flight, if any.

@@ -114,6 +114,9 @@ pub struct MeasurePanelState {
     pub group_rename: Option<GroupRename>,
     /// Rename onto an existing label waiting for confirmation: (from, to) (internal).
     pub merge_confirm: Option<(String, String)>,
+    /// Selection seen in the previous frame, and the row to scroll to because it changed (internal).
+    pub last_selected: Option<u32>,
+    pub scroll_to: Option<u32>,
 }
 
 impl Default for MeasurePanelState {
@@ -123,6 +126,8 @@ impl Default for MeasurePanelState {
             show_stats: true,
             show_coords: true,
             confirm_clear: false,
+            last_selected: None,
+            scroll_to: None,
             view: ListView::All,
             edits: Vec::new(),
             popup_owner: None,
@@ -243,6 +248,10 @@ pub fn measure_panel_with(
     extras: MeasurePanelExtras<'_>,
 ) -> Option<MeasureAction> {
     let mut action = None;
+    if selected != state.last_selected {
+        state.last_selected = selected;
+        state.scroll_to = selected;
+    }
 
     // Tools.
     ui.horizontal_wrapped(|ui| {
@@ -457,6 +466,11 @@ fn member_table(
                 };
                 if i == 0 {
                     note(|| format!("row:{}", m.id), r.rect);
+                    // Bring a newly selected row (for example a new measurement) into view.
+                    if sel && state.scroll_to == Some(m.id) {
+                        r.scroll_to_me(Some(Align::Center));
+                        state.scroll_to = None;
+                    }
                     tip(r.clone(), "measure.row");
                 }
                 if r.double_clicked() {
@@ -524,6 +538,12 @@ fn label_field(ui: &mut Ui, state: &mut MeasurePanelState, list: &MeasureList, l
         return;
     }
     if r.gained_focus() {
+        // Select the whole old name, so that typing replaces it (it used to append).
+        if let Some(mut st) = TextEdit::load_state(ui.ctx(), field_id) {
+            let end = egui::text::CCursor::new(text.chars().count());
+            st.cursor.set_char_range(Some(egui::text::CCursorRange::two(egui::text::CCursor::new(0), end)));
+            st.store(ui.ctx(), field_id);
+        }
         if state.edits.iter().all(|e| e.id != id) {
             state.edits.push(LabelEdit { id, buffer: text.clone(), sel: None });
         }

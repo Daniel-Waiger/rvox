@@ -90,7 +90,7 @@ impl Fixture {
                     selected: *selected,
                     wand_preview: None,
                 },
-                *extras,
+                extras.clone(),
             );
         });
         if let Some(p) = out.picked {
@@ -570,7 +570,7 @@ fn cross(u: f32, v: f32) -> Option<Crosshair> {
 #[test]
 fn pointer_click_and_drag_report_the_slice_point() {
     let mut f = Fixture::new(500.0, 400.0, true);
-    f.extras = SliceViewExtras { crosshair: cross(50.5, 50.5), accent: Some(egui::Color32::LIGHT_BLUE) };
+    f.extras = SliceViewExtras { crosshair: cross(50.5, 50.5), accent: Some(egui::Color32::LIGHT_BLUE), ..Default::default() };
     f.run(vec![]);
     f.click(f.at(33.0, 44.0));
     assert!(!f.picks.is_empty());
@@ -624,12 +624,12 @@ fn drawing_tools_never_report_a_picked_point() {
 fn bad_crosshair_positions_do_not_panic() {
     let mut f = Fixture::new(500.0, 400.0, true);
     for (u, v) in [(f32::NAN, f32::NAN), (-10.0, 1e9), (f32::INFINITY, 5.0), (0.0, 100.0), (50.0, f32::NEG_INFINITY)] {
-        f.extras = SliceViewExtras { crosshair: cross(u, v), accent: None };
+        f.extras = SliceViewExtras { crosshair: cross(u, v), accent: None, ..Default::default() };
         f.run(vec![]);
         f.run(vec![wheel(1.0, Modifiers::NONE)]);
     }
     let mut g = Fixture::new(0.0, 0.0, true);
-    g.extras = SliceViewExtras { crosshair: cross(1.0, 1.0), accent: None };
+    g.extras = SliceViewExtras { crosshair: cross(1.0, 1.0), accent: None, ..Default::default() };
     g.run(vec![]);
 }
 

@@ -69,12 +69,14 @@ pub struct Crosshair {
 }
 
 /// Optional extras of [`SliceViewer::show_with`]; the default is the plain single-plane look.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct SliceViewExtras {
     /// Linked crosshair to draw (orthogonal views).
     pub crosshair: Option<Crosshair>,
     /// Accent colour of this view: tinted tag text and a thin border.
     pub accent: Option<Color32>,
+    /// Draw every measurement that carries this label emphasised, like the selected one.
+    pub highlight_label: Option<String>,
 }
 
 /// What happened this frame.
@@ -120,6 +122,8 @@ pub struct SliceViewer {
     /// A Line / Freehand drag is in progress.
     drawing: bool,
     wheel_accum: f32,
+    /// Fractions of wheel lines not yet turned into slice steps.
+    wheel_lines: f32,
     last_rect: Option<Rect>,
     /// A Pointer-tool press started on blank image: drags report `picked`.
     pick_drag: bool,
@@ -280,7 +284,12 @@ impl SliceViewer {
                     }
                     match unit {
                         MouseWheelUnit::Line | MouseWheelUnit::Page => {
-                            let steps = d.abs().round().max(1.0) as i32 * if matches!(unit, MouseWheelUnit::Page) { 10 } else { 1 };
+                            // Whole notches step whole slices; a high-resolution wheel sends fractions,
+                            // which add up instead of each counting as a full slice.
+                            self.wheel_lines += d * if matches!(unit, MouseWheelUnit::Page) { 10.0 } else { 1.0 };
+                            let steps = self.wheel_lines.abs().floor() as i32;
+                            let d = self.wheel_lines;
+                            self.wheel_lines -= d.signum() * steps as f32;
                             out.slice_delta += if d > 0.0 { -steps } else { steps };
                         }
                         MouseWheelUnit::Point => {
@@ -477,9 +486,11 @@ impl SliceViewer {
                 }
             }
         }
+        let hl_key = extras.highlight_label.as_deref().map(rvox_measure::label_key).filter(|k| !k.is_empty());
         for m in input.measurements.on_slice(input.slice) {
             let color = crate::labels::measurement_color(input.measurements, m, kind_color(m.kind));
-            self.paint_measurement(&painter, m, input.selected == Some(m.id), color, &sc);
+            let in_group = hl_key.as_deref().is_some_and(|k| !m.label.is_empty() && rvox_measure::label_key(&m.label) == k);
+            self.paint_measurement(&painter, m, input.selected == Some(m.id) || in_group, color, &sc);
         }
         if let Some(prev) = input.wand_preview {
             for path in prev {
