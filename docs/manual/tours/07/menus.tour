@@ -1,6 +1,6 @@
 # Chapter 7 pictures: menus, windows and dialogs. Example data: the embryo scan.
 window 1600 900
-open E:/PROJECTS/WS-core/sandbox/dalit/14.9.26/110.26_5/REC
+open ${RVOX_EXAMPLE_DATA}
 wait loaded timeout=600
 wait settled
 section "Dataset" close
@@ -17,7 +17,7 @@ shot m-file crop=region.menu.file,text:Quit,text:"Play last movie in web browser
 click text:"Open recent"
 wait 0.8
 dump-targets file-recent.json
-shot m-recent crop=region.menu.file,text:Quit,text:"E:/PROJECTS/WS-core/sandbox/dalit/14.9.26/110.26_5/REC" pad=40 caption=off cursor=off
+shot m-recent crop=region.menu.file,text:Quit,text:"${RVOX_EXAMPLE_DATA}" pad=40 caption=off cursor=off
 move text:"Export volume"
 wait 0.8
 dump-targets file-export.json
@@ -68,7 +68,7 @@ shot w-help caption=off cursor=off
 close-windows
 show about
 wait 0.8
-shot w-about crop=text:"About RVox",text:"GPU volume viewer for micro-CT slice stacks." pad=24 caption=off cursor=off
+shot w-about crop=text:"About RVox",text:"GPU volume viewer for CT slice stacks." pad=70 caption=off cursor=off
 close-windows
 show diagnostics
 wait 3
@@ -96,7 +96,7 @@ dump-targets win-error.json
 close-windows
 
 # ---- View menu items that change the picture ----
-open E:/PROJECTS/WS-core/sandbox/dalit/14.9.26/110.26_5/REC
+open ${RVOX_EXAMPLE_DATA}
 wait loaded timeout=600
 wait settled
 preset "Hot metal"

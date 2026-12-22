@@ -9,7 +9,7 @@ The window shots open a real RVox window for a few seconds each; do not use the
 mouse while the script runs. The measurement picture uses the built-in synthetic
 phantom (the debug --demo-measurements flag only works with --phantom).
 """
-import subprocess, sys, tempfile
+import os, subprocess, sys, tempfile
 from pathlib import Path
 from PIL import Image, ImageChops
 
@@ -17,7 +17,10 @@ HERE = Path(__file__).resolve().parent
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 HERO_ONLY = "--hero-only" in sys.argv
 EXE = ARGS[0] if len(ARGS) > 0 else r"target\release\rvox.exe"
-DATA = ARGS[1] if len(ARGS) > 1 else r"E:\PROJECTS\WS-core\sandbox\dalit\14.9.26\110.26_5\REC"
+DATA = ARGS[1] if len(ARGS) > 1 else os.environ.get("RVOX_EXAMPLE_DATA")
+if not DATA:
+    sys.exit("Give the folder of the example dataset as the second argument, or set RVOX_EXAMPLE_DATA.")
+os.environ["RVOX_EXAMPLE_DATA"] = DATA
 TMP = Path(tempfile.mkdtemp(prefix="rvox_img_"))
 
 
@@ -66,7 +69,7 @@ def save(im, name, width):
 def front_shot():
     tour = TMP / "front.tour"
     tour.write_text("\n".join([
-        f"open {Path(DATA).as_posix()}", "wait loaded", "tab 3d", "window 2300 1250",
+        "open ${RVOX_EXAMPLE_DATA}", "wait loaded", "tab 3d", "window 2300 1250",
         'preset "Hot metal"', "overlays bbox=off axes=off scale-bar=off",
         "camera bottom", "orbit 30 -30", "zoom 1.9", "wait settled",
         "shot front crop=region.viewport pad=0 cursor=off caption=off",

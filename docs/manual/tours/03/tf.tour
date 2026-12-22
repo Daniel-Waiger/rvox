@@ -1,7 +1,7 @@
 # Chapter 3 pictures: the transfer function. Example data: the embryo scan (cached, opens fast).
 # Raw pictures go to the --tour-out folder; make.sh crops, composes and annotates them.
 window 1600 900
-open E:/PROJECTS/WS-core/sandbox/dalit/14.9.26/110.26_5/REC
+open ${RVOX_EXAMPLE_DATA}
 wait loaded timeout=600
 wait settled
 overlays bbox=off axes=off scale-bar=off

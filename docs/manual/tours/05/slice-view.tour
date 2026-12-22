@@ -1,6 +1,6 @@
 # Chapter 5 pictures: the Slice view tab.  Run by make.sh.
 window 1600 900
-open E:/PROJECTS/WS-core/sandbox/dalit/14.9.26/110.26_5/REC
+open ${RVOX_EXAMPLE_DATA}
 wait loaded timeout=600
 tab slice
 wait settled

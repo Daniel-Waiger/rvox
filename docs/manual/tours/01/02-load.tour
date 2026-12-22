@@ -1,7 +1,7 @@
 # Chapter 1: load options. Decimation pictures, the loading state (preview, then full resolution),
 # the Load options section and a region of interest.
 window 1600 900
-open E:/PROJECTS/WS-core/sandbox/dalit/14.9.26/110.26_5/REC
+open ${RVOX_EXAMPLE_DATA}
 wait loaded timeout=600
 preset "Bone"
 camera iso

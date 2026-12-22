@@ -15,7 +15,7 @@ caption "Windows shows a folder window. Choose the dataset folder."
 wait 3
 close-menu
 caption "RVox opens the dataset."
-open E:/PROJECTS/WS-core/sandbox/dalit/14.9.26/110.26_5/REC
+open ${RVOX_EXAMPLE_DATA}
 wait loaded timeout=600
 wait settled
 shot t3-start crop=region.viewport pad=0 caption=off cursor=off

@@ -1,6 +1,6 @@
 # RVox user manual
 
-RVox shows micro-CT data in 3D and in slices. This manual tells you how to use each part of the program.
+RVox shows CT data in 3D and in slices. This manual tells you how to use each part of the program.
 
 ## How to use this manual
 

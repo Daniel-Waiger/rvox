@@ -18,7 +18,7 @@ This chapter shows the RVox window, how to open a dataset and what the program d
 
 ## What RVox is
 
-RVox is a viewer for micro-CT data on Windows. It shows a dataset as a 3D volume and as flat slices, and it lets you measure on the slices. It uses the graphics card to draw the volume, so that a large dataset opens in a short time.
+RVox is a viewer for CT data on Windows. It shows a dataset as a 3D volume and as flat slices, and it lets you measure on the slices. It uses the graphics card to draw the volume, so that a large dataset opens in a short time.
 
 ## The window at a glance
 

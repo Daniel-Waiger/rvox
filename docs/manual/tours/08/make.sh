@@ -11,14 +11,14 @@
 #   PY     python with Pillow         (default: python)
 #   PYCV   python with OpenCV         (default: same as PY)
 #   OUT    folder for the raw output  (default: tour-out/manual/08)
-#   DATA   the example dataset        (default: E:/PROJECTS/WS-core/sandbox/dalit/14.9.26/110.26_5/REC)
+#   DATA   the example dataset        (the environment variable RVOX_EXAMPLE_DATA; no default)
 set -euo pipefail
 cd "$(dirname "$0")/../../../.."          # repository root
 RVOX="${RVOX:-target/release/rvox.exe}"
 PY="${PY:-python}"
 PYCV="${PYCV:-$PY}"
 OUT="${OUT:-tour-out/manual/08}"
-DATA="${DATA:-E:/PROJECTS/WS-core/sandbox/dalit/14.9.26/110.26_5/REC}"
+DATA="${DATA:-${RVOX_EXAMPLE_DATA:?set RVOX_EXAMPLE_DATA to the folder of the example dataset}}"
 TOURS=docs/manual/tours/08
 IMG=docs/manual/img/08
 VID=docs/manual/video

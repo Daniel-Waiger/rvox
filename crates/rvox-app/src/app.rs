@@ -1927,7 +1927,7 @@ impl RvoxApp {
         if self.show_about {
             egui::Window::new("About RVox").open(&mut self.show_about).collapsible(false).show(ctx, |ui| {
                 ui.label(egui::RichText::new(format!("RVox {}", env!("CARGO_PKG_VERSION"))).strong());
-                ui.label("GPU volume viewer for micro-CT slice stacks.");
+                ui.label("GPU volume viewer for CT slice stacks.");
                 ui.label("Priorities: load speed, clear errors, features.");
                 if let Some(a) = &self.adapter {
                     ui.label(format!("GPU: {} ({:?})", a.name, a.backend));

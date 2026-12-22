@@ -178,7 +178,7 @@ pub enum Command {
 
 /// `rvox [PATH]` starts the GUI; the subcommands run headless.
 #[derive(Parser, Debug, Clone, PartialEq)]
-#[command(name = "rvox", version, about = "RVox: fast GPU volume viewer for micro-CT slice stacks", args_conflicts_with_subcommands = true)]
+#[command(name = "rvox", version, about = "RVox: fast GPU volume viewer for CT slice stacks", args_conflicts_with_subcommands = true)]
 pub struct Cli {
     #[command(subcommand)]
     pub command: Option<Command>,

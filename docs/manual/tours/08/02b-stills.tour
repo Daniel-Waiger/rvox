@@ -1,6 +1,6 @@
 # Manual chapter 8, tutorial 2: extra pictures for the Tolerance note (Smoothing 5) (no video).
 window 1280 720
-open E:/PROJECTS/WS-core/sandbox/dalit/14.9.26/110.26_5/REC
+open ${RVOX_EXAMPLE_DATA}
 wait loaded timeout=600
 wait settled
 tab slice

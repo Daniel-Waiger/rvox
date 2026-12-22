@@ -1,7 +1,7 @@
 # Chapter 2: the Render section. Every pair differs in ONE setting. Example data: the embryo scan.
 # Base state: Hot metal preset, composite, linear, quality 1, lighting on, iso camera, Fit.
 window 1600 900
-open E:/PROJECTS/WS-core/sandbox/dalit/14.9.26/110.26_5/REC
+open ${RVOX_EXAMPLE_DATA}
 wait loaded timeout=600
 preset "Hot metal"
 camera iso

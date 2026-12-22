@@ -1,6 +1,6 @@
 # RVox — design
 
-RVox is a GPU volume viewer for micro-CT reconstructions (SkyScan slice
+RVox is a GPU volume viewer for CT reconstructions (SkyScan slice
 stacks first), written in Rust. It is an original program: it does not reuse
 code, artwork or UI layout from any existing viewer.
 

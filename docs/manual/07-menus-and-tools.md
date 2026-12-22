@@ -175,7 +175,7 @@ The three overlay items are the same settings as **Box**, **Axes** and **Scale b
 
 **Clear volume cache.** The program saves each loaded volume in a cache folder. The next load of the same data is then very fast (under a second for the example data). The default folder is `%LOCALAPPDATA%\rvox\cache`. The default limit is 50 GB. When the limit is reached, the program removes old entries.
 
-When you click the item, the window **Clear volume cache?** opens. It states the size of the cache, for example "This deletes all cached volumes (30.4 GB in 6 entries)." It also says that your datasets are not changed.
+When you click the item, the window **Clear volume cache?** opens. It states the size of the cache, for example "This deletes all cached volumes (33.7 GB in 7 entries)." It also says that your datasets are not changed.
 
 ![The window Clear volume cache? with the buttons Clear cache and Cancel](img/07/menu-clear-cache.png)
 
@@ -343,7 +343,7 @@ Example of `rvox info` on the example data:
 
 ```text
 Dataset:      110.26_5_0.25AI_4K_3.5um__rec
-Folder:       E:/PROJECTS/WS-core/sandbox/dalit/14.9.26/110.26_5/REC
+Folder:       D:/scans/example/REC
 Slices:       1755 files, 4032 x 4032 px, U8, Bmp
 Pixel size:   3.54152 um (from ...\110.26_5_0.25AI_4K_3.5um__rec.log)
 Scanner:      SkyScan1272

@@ -851,12 +851,47 @@ fn parse_line(tokens: &[String]) -> PResult<Cmd> {
 }
 
 /// Parse a whole script. Every error is reported (not only the first).
+/// Replace every `${NAME}` of a script line with the value of the environment variable
+/// `NAME` (letters, digits and `_`). Scripts can then name a dataset or an output folder
+/// without a path of one machine in the file. Comment lines are not expanded. A variable
+/// that is not set is an error, so that `--tour-check` finds it.
+pub fn expand_env(line: &str, get: impl Fn(&str) -> Option<String>) -> Result<String, String> {
+    if line.trim_start().starts_with('#') || !line.contains("${") {
+        return Ok(line.to_string());
+    }
+    let mut out = String::with_capacity(line.len());
+    let mut rest = line;
+    while let Some(start) = rest.find("${") {
+        out.push_str(&rest[..start]);
+        let after = &rest[start + 2..];
+        let end = after.find('}').ok_or_else(|| "a ${ without the closing }".to_string())?;
+        let name = &after[..end];
+        if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+            return Err(format!("${{{name}}} is not a variable name (use letters, digits and _)"));
+        }
+        let value = get(name).filter(|v| !v.trim().is_empty()).ok_or_else(|| format!("the environment variable {name} is not set"))?;
+        // Forward slashes: a backslash would start an escape inside a quoted word.
+        out.push_str(&value.replace('\\', "/"));
+        rest = &after[end + 1..];
+    }
+    out.push_str(rest);
+    Ok(out)
+}
+
 pub fn parse_script(text: &str) -> Result<Vec<Step>, Vec<ParseError>> {
     let mut steps = Vec::new();
     let mut errors = Vec::new();
     for (i, raw) in text.lines().enumerate() {
         let line = i + 1;
         let raw = raw.trim_start_matches('\u{feff}');
+        let expanded = match expand_env(raw, |name| std::env::var(name).ok()) {
+            Ok(t) => t,
+            Err(message) => {
+                errors.push(ParseError { line, message });
+                continue;
+            }
+        };
+        let raw = expanded.as_str();
         let tokens = match tokenize(raw) {
             Ok(t) => t,
             Err(message) => {
@@ -1024,6 +1059,13 @@ mod tests {
         assert_eq!(one(r#"caption "Drag to orbit""#), Cmd::Caption { text: "Drag to orbit".into(), top: false });
         assert_eq!(one("caption"), Cmd::Caption { text: String::new(), top: false });
         assert_eq!(one("text-scale 1.6"), Cmd::TextScale(1.6));
+        let env = |n: &str| (n == "DATA").then(|| r"X:\scans\one".to_string());
+        assert_eq!(expand_env("open ${DATA}/REC", env).unwrap(), "open X:/scans/one/REC");
+        assert_eq!(expand_env(r#"shot a crop=text:"${DATA}""#, env).unwrap(), r#"shot a crop=text:"X:/scans/one""#);
+        assert_eq!(expand_env("# open ${NOPE}", env).unwrap(), "# open ${NOPE}", "comments stay as they are");
+        assert!(expand_env("open ${NOPE}", env).unwrap_err().contains("NOPE is not set"));
+        assert!(expand_env("open ${DATA", env).is_err());
+        assert!(expand_env("open ${a b}", env).is_err());
         assert_eq!(one("text-scale 9"), Cmd::TextScale(3.0));
         assert_eq!(one("panels side=off timeline=on"), Cmd::Panels { side: Some(false), timeline: Some(true) });
         assert!(parse_script("panels").is_err());

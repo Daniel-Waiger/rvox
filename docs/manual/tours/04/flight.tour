@@ -1,6 +1,6 @@
 # Chapter 4 pictures: the flight recorder and the export window. Example data: the embryo scan.
 window 1600 900
-open E:/PROJECTS/WS-core/sandbox/dalit/14.9.26/110.26_5/REC
+open ${RVOX_EXAMPLE_DATA}
 wait loaded timeout=600
 wait settled
 preset "Hot metal"

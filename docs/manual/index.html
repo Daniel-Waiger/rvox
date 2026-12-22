@@ -161,7 +161,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 </nav>
 <main>
 <section id="start"><h1 id="rvox-user-manual">RVox user manual</h1>
-<p>RVox shows micro-CT data in 3D and in slices. This manual tells you how to use each part of the program.</p>
+<p>RVox shows CT data in 3D and in slices. This manual tells you how to use each part of the program.</p>
 <h2 id="how-to-use-this-manual">How to use this manual</h2>
 <ul>
 <li>Each tool has two parts. <strong>In short</strong> tells you what the tool does. <strong>Details</strong> tells you how to use it.</li>
@@ -249,7 +249,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <li><a href="#manual-search">Search the manual</a></li>
 </ul>
 <h2 id="what-rvox-is">What RVox is</h2>
-<p>RVox is a viewer for micro-CT data on Windows. It shows a dataset as a 3D volume and as flat slices, and it lets you measure on the slices. It uses the graphics card to draw the volume, so that a large dataset opens in a short time.</p>
+<p>RVox is a viewer for CT data on Windows. It shows a dataset as a 3D volume and as flat slices, and it lets you measure on the slices. It uses the graphics card to draw the volume, so that a large dataset opens in a short time.</p>
 <h2 id="the-window-at-a-glance">The window at a glance</h2>
 <p class="short"><strong>In short:</strong> The window has a menu bar at the top and two tabs below it. A large picture is on the left and a side panel is on the right. A status bar is at the bottom.</p>
 <p><strong>Details</strong></p>
@@ -4239,7 +4239,7 @@ Click <strong>All</strong> for one table with all measurements. Click <strong>By
 </tbody>
 </table>
 <p><strong>Clear volume cache.</strong> The program saves each loaded volume in a cache folder. The next load of the same data is then very fast (under a second for the example data). The default folder is <code>%LOCALAPPDATA%\rvox\cache</code>. The default limit is 50 GB. When the limit is reached, the program removes old entries.</p>
-<p>When you click the item, the window <strong>Clear volume cache?</strong> opens. It states the size of the cache, for example "This deletes all cached volumes (30.4 GB in 6 entries)." It also says that your datasets are not changed.</p>
+<p>When you click the item, the window <strong>Clear volume cache?</strong> opens. It states the size of the cache, for example "This deletes all cached volumes (33.7 GB in 7 entries)." It also says that your datasets are not changed.</p>
 <p><img alt="The window Clear volume cache? with the buttons Clear cache and Cancel" src="img/07/menu-clear-cache.png"></p>
 <p><em>The confirmation window. The pointers show Clear cache (1) and Cancel (2).</em></p>
 <table>
@@ -4505,7 +4505,7 @@ Notes:
 <p><code>PATH</code> is a dataset folder, a slice file in it, or a volume file. Options of <code>render</code> and <code>turntable</code>: <code>--out FILE</code> (required), <code>--size WIDTHxHEIGHT</code>, <code>--mode composite|mip|minip|average|iso</code>, <code>--preset NAME</code>, <code>--view front|back|left|right|top|bottom|iso|slice</code>, <code>--step N</code> (fixed decimation step, 1 is full resolution; the default is automatic) and <code>--no-cache</code>. <code>info</code> takes <code>--step</code> and <code>--no-cache</code>. A picture from the command line uses the preset <strong>Greyscale</strong> if you give no preset, the automatic window and all three overlays. The <code>render</code> command always draws the overlays and has no option to switch them off. The movie format comes from the extension: <code>.mp4</code> or <code>.avi</code>, quality 90.</p>
 <p>Example of <code>rvox info</code> on the example data:</p>
 <pre><code class="language-text">Dataset:      110.26_5_0.25AI_4K_3.5um__rec
-Folder:       E:/PROJECTS/WS-core/sandbox/dalit/14.9.26/110.26_5/REC
+Folder:       D:/scans/example/REC
 Slices:       1755 files, 4032 x 4032 px, U8, Bmp
 Pixel size:   3.54152 um (from ...\110.26_5_0.25AI_4K_3.5um__rec.log)
 Scanner:      SkyScan1272

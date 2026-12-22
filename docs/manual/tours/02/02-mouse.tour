@@ -1,6 +1,6 @@
 # Chapter 2: the mouse in the 3D view. Before / after pairs for orbit, pan, zoom and fit.
 window 1600 900
-open E:/PROJECTS/WS-core/sandbox/dalit/14.9.26/110.26_5/REC
+open ${RVOX_EXAMPLE_DATA}
 wait loaded timeout=600
 preset "Hot metal"
 camera iso

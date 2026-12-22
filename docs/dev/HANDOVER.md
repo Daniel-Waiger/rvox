@@ -13,8 +13,8 @@ what is open.
   clear error messages.
 - Target machine: Windows Server 2019, 2 x NVIDIA RTX A6000, used over Remote Desktop.
 - Repository: `github.com/Daniel-Waiger/rvox` (private), branch `main`. Licence: MIT.
-- Working copy on the target machine: `D:\rvox` (moved there on 2026-12-22 from
-  `C:\Skyscan\software transfer\rvox`). No file in the repository depends on this path.
+- No file in the repository depends on the place of the working copy, and no file names
+  a folder of one machine or a person. Keep it so: the repository is made for the public.
 
 ## 2. What it does today
 
@@ -75,7 +75,9 @@ python docs/manual/tours/check_tutorials.py
 1. **Commit and push each change as it is made.** One change, one commit.
 2. **No Bruker files in the repository.** Tests use synthetic `.tf` data. Real CTvox
    files are read only through the environment variable `RVOX_CTVOX_TF_DIR`.
-3. **The example dataset is read only.** Do not write into its folder. Do not state a
+3. **The example dataset is read only.** Its folder is given by the environment variable
+   `RVOX_EXAMPLE_DATA` (tour scripts say `open ${RVOX_EXAMPLE_DATA}`); never write the real
+   folder name, a user name or the name of a person into a file. Do not write into its folder. Do not state a
    species and do not name anatomy in the manual or the videos.
 4. **Do not stop an `rvox.exe` that you did not start.** The owner frequently has RVox
    open. If a release build cannot replace the file, rename the running file to
@@ -126,7 +128,7 @@ python docs/manual/tours/check_tutorials.py
 | Ids after Clear | Owner to decide if ids start again at 1 |
 | NVIDIA driver update | Proposed for the original CTvox failures. Not done |
 | Windows Media Player | Cannot play any video in the Remote Desktop session. Cause not found. RVox has "Play in web browser" as the workaround |
-| Leftover folder | `C:\Skyscan\software transfer\rvox-wt` (from before the move to `D:\rvox`) holds an old program copy and build logs. Safe to delete |
+| History | The commits before the anonymous version hold the old folder names and the e-mail address of the author. The owner decides if the history is made new before the repository becomes public |
 
 ## 10. Last work completed (2026-12-22)
 
@@ -142,6 +144,9 @@ python docs/manual/tours/check_tutorials.py
    people only when the repository is public.
 5. A 30-second intro video for social media: `docs/video/rvox-intro.mp4`, made by
    `docs/dev/tours/intro.tour`. New tour commands for such videos: `text-scale` and `panels`.
-6. The slogan is "Fast GPU viewer for CT data" (the owner removed "micro").
+6. The slogan is "Fast GPU viewer for CT data" (the owner removed "micro"). The About
+   window, the command-line help and the repository description say "CT" too.
+7. Anonymous files: the dataset folder is `${RVOX_EXAMPLE_DATA}` in all scripts, and the
+   pictures of the recent-files menu and the Log window show a neutral folder.
 
 No work is in progress. Update this section when you start or complete work.

@@ -2,7 +2,7 @@
 # Run:  rvox --tour docs/dev/tours/demo-embryo.tour --tour-out out/embryo
 # Everything below is done with injected mouse and keyboard events only.
 window 1600 900
-open E:/PROJECTS/WS-core/sandbox/dalit/14.9.26/110.26_5/REC
+open ${RVOX_EXAMPLE_DATA}
 wait loaded timeout=600
 preset "Soft tissue"
 wait settled
