@@ -160,7 +160,7 @@ Each id is also the anchor of its section in the user manual (`index.html#<id>`)
 | `flight.clear` | Clear | Delete all keyframes. |
 | `export` | Export | Save the current view as an image, a movie or an image sequence. |
 | `export.kind.image` | Image | Save one image of the current view. |
-| `export.kind.movie` | Movie (AVI) | Render the animation as a movie file. |
+| `export.kind.movie` | Movie | Render the animation as a movie file. |
 | `export.kind.frames` | Image sequence | Render the animation as one image file for each frame. |
 | `export.size` | Size | Width and height of the output in pixels. |
 | `export.preset` | Size presets | Set the size to a common video format. |
@@ -211,7 +211,7 @@ Each id is also the anchor of its section in the user manual (`index.html#<id>`)
 | `measure.col.area` | area | Area of a closed shape. |
 | `measure.col.stats` | mean ± sd | Mean and standard deviation of the intensity inside the shape. |
 | `measure.col.xyz` | x, y, z | Position of the anchor point of the measurement in the selected unit. |
-| `measure.row` | Row | Click to select. Double-click to go to the slice of the measurement. |
+| `measure.row` | Row | Click to select the measurement. The view goes to its slice when that slice is not shown. |
 | `measure.delete` | x | Delete this measurement. |
 | `measure.label` | label | Type a name. A name that exists joins that organ. Press Enter to save. |
 | `measure.goto` | Go to slice | Show the slice of the selected measurement. |
@@ -219,7 +219,7 @@ Each id is also the anchor of its section in the user manual (`index.html#<id>`)
 | `measure.export` | Export CSV... | Save the list as a CSV file. |
 | `measure.clear` | Clear | Delete all measurements. You must confirm. |
 | `measure.group.tick` | Tick to merge | Tick two or more labels to merge them. |
-| `measure.group.title` | Label name | Click to highlight this organ in the slice view. |
+| `measure.group.title` | Label name | Click to show all measurements of this label emphasised on the slice. |
 | `measure.group.volume` | Volume | Volume estimate of this organ. |
 | `measure.group.rename` | Rename | Change this label on all its measurements. |
 | `measure.group.merge-into` | Merge into | Move all measurements of this label to another label. |

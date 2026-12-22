@@ -4,7 +4,7 @@ This chapter describes the **Measure** section of the **Slice view** tab. You me
 
 In this chapter:
 
-- [What a measurement is](#measure) - [The tools](#tools) - [Pointer](#measure.tool.pointer) - [Line](#measure.tool.line) - [Freehand](#measure.tool.freehand) - [Polygon](#measure.tool.polygon) - [Magic wand](#measure.tool.wand) - [Labels](#labels) - [The list](#list) - [Coordinates](#coordinates) - [By label](#by-label) - [Merge and rename](#merge) - [Measuring in Ortho](#measure.ortho) - [Copy and export](#measure-export) - [When the list clears](#clears) - [Limits](#limits) - [See also](#see-also)
+- [What a measurement is](#measure) - [The tools](#tools) - [Pointer](#measure.tool.pointer) - [Line](#measure.tool.line) - [Freehand](#measure.tool.freehand) - [Polygon](#measure.tool.polygon) - [Magic wand](#measure.tool.wand) - [Labels](#labels) - [The list](#list) - [Coordinates](#coordinates) - [By label](#by-label) - [Merge and rename](#merge) - [Measuring in Ortho](#measure.ortho) - [Copy and export](#measure-export) - [When the list clears](#clears) - [Limits](#limits-06) - [See also](#see-also)
 
 <a id="measure"></a>
 ## What a measurement is
@@ -282,7 +282,7 @@ To label the outline of one structure on many slices:
 
 Each measurement shows the name in the list, and the name and id on the slice image.
 
-NOTE: When you click the **Label new measurements as** field, the program puts the cursor at the end of the name. Typing then adds to the name. To replace the name, press `Ctrl` + `A` first, or click **Clear**.
+NOTE: When you click the **Label new measurements as** field, the program selects the old name. Typing then replaces the name. Click **Clear** to remove the name.
 
 <a id="measure.label"></a>
 ### Change the label of a measurement
@@ -612,7 +612,7 @@ When the program shows the low-resolution preview, the **Measure** section shows
 
 If you cancel a load, only the preview stays loaded. The overlay and the **Measure** section then show "Measuring is off: only the preview is loaded. Open the dataset again for full resolution." Open the dataset again to measure.
 
-<a id="limits"></a>
+<a id="limits-06"></a>
 ## Limits
 
 - The magic wand compares each pixel with the one pixel that you click. On noisy data the region can be ragged, or it can flow out into the material around. Use a polygon, click a seed in a uniform area, or change the tolerance.

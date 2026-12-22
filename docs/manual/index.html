@@ -62,7 +62,6 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <a class="sec" href="#status-bar">Status bar</a>
 <a class="sec" href="#error-messages">Error messages</a>
 <a class="sec" href="#tooltips-and-the-i-button">Tooltips and the "i" button</a>
-<a class="sec" href="#defects-and-gaps-found-while-writing">Defects and gaps found while writing</a>
 <a class="sec" href="#see-also-2">See also</a>
 <a class="ch" href="#chapter-02">The 3D view</a>
 <a class="sec" href="#in-this-chapter-2">In this chapter</a>
@@ -70,7 +69,6 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <a class="sec" href="#render-section">Render section</a>
 <a class="sec" href="#clipping-section">Clipping section</a>
 <a class="sec" href="#camera-section">Camera section</a>
-<a class="sec" href="#defects-and-gaps-found-while-writing-2">Defects and gaps found while writing</a>
 <a class="sec" href="#see-also-3">See also</a>
 <a class="ch" href="#chapter-03">3. Transfer function</a>
 <a class="sec" href="#what-a-transfer-function-is">What a transfer function is</a>
@@ -113,6 +111,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <a class="sec" href="#measuring-in-ortho">Measuring in Ortho</a>
 <a class="sec" href="#copy-and-export">Copy and export</a>
 <a class="sec" href="#when-the-list-clears">When the list clears</a>
+<a class="sec" href="#limits">Limits</a>
 <a class="sec" href="#see-also-5">See also</a>
 <a class="ch" href="#chapter-07">7. Menus and tools</a>
 <a class="sec" href="#menu-bar">Menu bar</a>
@@ -123,6 +122,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <a class="sec" href="#keyboard-shortcuts">Keyboard shortcuts</a>
 <a class="sec" href="#command-line">Command line</a>
 <a class="sec" href="#if-something-goes-wrong">If something goes wrong</a>
+<a class="sec" href="#limits-2">Limits</a>
 <a class="ch" href="#chapter-08">Tutorials</a>
 <a class="sec" href="#before-you-start-2">Before you start</a>
 <a class="sec" href="#tutorial-1-look-at-a-dataset">Tutorial 1: Look at a dataset</a>
@@ -267,7 +267,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 </tbody>
 </table>
 <p><img alt="The Slice view tab: the menu bar, the tab strip, the slice image, the side panel and the status bar, each with a number" src="img/01/window-slice.jpg"></p>
-<p><em>The Slice view tab with five numbered parts.</em></p>
+<p><em>The Slice view tab with five numbered parts. The </em><em>Dataset</em><em> section (4) is closed on this tab.</em></p>
 <table>
 <thead>
 <tr>
@@ -295,7 +295,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <tr>
 <td>4</td>
 <td>Side panel</td>
-<td>The sections <strong>Dataset</strong>, <strong>Slice view</strong> and <strong>Measure</strong>. The panel is wider than on the other tab.</td>
+<td>The sections <strong>Dataset</strong>, <strong>Slice view</strong> and <strong>Measure</strong>. The panel is wider than on the other tab (860 pixels at first).</td>
 </tr>
 <tr>
 <td>5</td>
@@ -434,12 +434,13 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <li>A second load cancels the first load.</li>
 </ul>
 <p class="note"><strong>NOTE:</strong> A volume file (NRRD, MetaImage, raw or multi-page TIFF) has no preview and no cache. The program reads the whole file first. Then it applies the region of interest and the decimation.</p>
-<p class="caution"><strong>CAUTION:</strong> After you cancel a load, the preview stays on the screen. The texts <strong>Preview (low resolution) - full data loading ...</strong> and <strong>State: low-resolution preview</strong> stay too, although no load runs. Measuring stays off. Press <strong>Reload with these options</strong> to get the full volume. See <a href="#defects-and-gaps-found-while-writing">Defects and gaps</a>.</p>
+<p><strong>After a cancel.</strong> The program keeps the preview. The overlay of the 3D view says <strong>Preview only (low resolution) - loading stopped. Open the dataset again for full resolution.</strong> The row <strong>State</strong> of the <strong>Dataset</strong> section says <strong>low-resolution preview only; loading stopped</strong>. The measuring tools stay off. The <strong>Measure</strong> section says <strong>Measuring is off: only the preview is loaded. Open the dataset again for full resolution.</strong> The status bar says <strong>Loading cancelled.</strong></p>
+<p class="note"><strong>NOTE:</strong> To get the full volume after a cancel, open the dataset again.</p>
 <p><a id="dataset"></a></p>
 <h2 id="dataset-section">Dataset section</h2>
 <p class="short"><strong>In short:</strong> The <strong>Dataset</strong> section lists the facts about the loaded volume: size, voxel size, memory, decimation and the load statistics. It changes no setting.</p>
 <p><strong>Details</strong></p>
-<p>The section is at the top of the side panel on both tabs. It is empty (<strong>No dataset loaded.</strong>) until you open a dataset. The rows that the program shows depend on the data. The table lists all rows. Rows with a tooltip are marked.</p>
+<p>The section is at the top of the side panel on both tabs. It starts open on the <strong>3D view</strong> tab and closed on the <strong>Slice view</strong> tab. It is empty (<strong>No dataset loaded.</strong>) until you open a dataset. The rows that the program shows depend on the data. The table lists all rows. Rows with a tooltip are marked.</p>
 <p><img alt="The Dataset section with eight numbered parts" src="img/01/dataset.png"></p>
 <p><em>The </em><em>Dataset</em><em> section of the example dataset.</em></p>
 <table>
@@ -538,11 +539,11 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 </tr>
 <tr>
 <td><strong>Preview</strong></td>
-<td><strong>yes (full resolution loading)</strong> while the preview is on the screen.</td>
+<td><strong>yes (low resolution)</strong> while the preview is on the screen. The <strong>State</strong> row tells you if the full data is loading or if loading stopped.</td>
 </tr>
 <tr>
 <td><strong>State</strong>, <strong>Time to preview</strong></td>
-<td>Appear during a load. The time is in milliseconds.</td>
+<td>Appear while the preview is on the screen. <strong>State</strong> says <strong>low-resolution preview; full data is loading</strong> while the load runs, and <strong>low-resolution preview only; loading stopped</strong> after a cancel. The time is in milliseconds.</td>
 </tr>
 <tr>
 <td><strong>Load time</strong></td>
@@ -695,7 +696,8 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <p><a id="load.max-dim"></a>
 <strong>In short:</strong> The maximum dimension is the longest edge that <strong>Auto</strong> decimation allows. The default is 2048 voxels.</p>
 <p><strong>Details</strong></p>
-<p>The range is 64 to 16384 voxels. The graphics card limits the size of a 3D texture. The program uses the lower value of your setting and the limit of the graphics card. A fixed step ignores the limit. The program then shows the warning <strong>Warning: longest edge N exceeds the M voxel limit.</strong> The graphics card can refuse such a volume.</p>
+<p>The range is 64 to 16384 voxels. The graphics card limits the size of a 3D texture. The program uses the lower value of your setting and the limit of the graphics card. A fixed step ignores the limit. The program then shows the warning <strong>Warning: longest edge N exceeds the M voxel limit.</strong> The program only warns and still loads the volume. The graphics card can refuse such a volume.</p>
+<p class="note"><strong>NOTE:</strong> If the graphics card refuses the volume, use a larger decimation step or <strong>Auto</strong>.</p>
 <h3 id="threads">Threads</h3>
 <p><a id="load.threads"></a>
 <strong>In short:</strong> Threads sets how many workers read and decode files at the same time. <strong>auto</strong> is the best choice.</p>
@@ -716,7 +718,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <ul>
 <li>The cache folder is <code>%LOCALAPPDATA%\rvox\cache</code>.</li>
 <li>The cache holds at most 50 GB. The program removes the oldest entries first.</li>
-<li><strong>Tools</strong> &gt; <strong>Clear volume cache</strong> deletes all entries. See <a href="#chapter-07">Menus and tools</a>.</li>
+<li><strong>Tools</strong> &gt; <strong>Clear volume cache</strong> deletes all entries after you confirm. See <a href="#chapter-07">Menus and tools</a>.</li>
 </ul>
 <p>The example dataset needs 0.04 seconds from the cache.</p>
 <h3 id="region-of-interest">Region of interest</h3>
@@ -1013,12 +1015,6 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <p><img alt="A tooltip for the Mode control, shown next to the side panel" src="img/01/tooltip.png"></p>
 <p><em>The tooltip of </em><em>Mode</em><em>. The text is: "Composite shows opacity and colour. MIP shows the brightest voxel on each ray."</em></p>
 <p>The round "i" button is at the right end of each section header, of the tab strip and of some windows. Click it. The program opens the manual in your web browser at the topic of that section or tab. <strong>Help</strong> &gt; <strong>User manual</strong> opens the first page of the manual.</p>
-<h2 id="defects-and-gaps-found-while-writing">Defects and gaps found while writing</h2>
-<p>These points are about the version of the program that this manual describes.</p>
-<ul>
-<li>After <strong>Cancel</strong> or <code>Esc</code> during the full load, the preview texts stay on the screen and measuring stays off. See <a href="#what-happens-while-a-dataset-loads">What happens while a dataset loads</a>.</li>
-<li>With a fixed decimation step that gives an edge above the maximum dimension, the program only shows a warning. The graphics card can then refuse the volume.</li>
-</ul>
 <h2 id="see-also-2">See also</h2>
 <ul>
 <li><a href="#chapter-02">The 3D view</a> for the mouse, <strong>Render</strong>, <strong>Clipping</strong> and <strong>Camera</strong>.</li>
@@ -1267,7 +1263,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 </tr>
 </tbody>
 </table>
-<p class="caution"><strong>CAUTION:</strong> In <strong>Min intensity</strong> mode a ray that crosses only air shows the colour for the lowest value. The picture of the whole example volume is empty with <strong>Hot metal</strong> and grey with <strong>Bone</strong>. Cut the volume to a slab inside the specimen first. See <a href="#clip.box">Clipping box</a>.</p>
+<p class="caution"><strong>CAUTION:</strong> In <strong>Min intensity</strong> mode a ray that crosses only air shows the colour for the lowest value. The picture of the whole example volume is empty with <strong>Hot metal</strong> and grey with <strong>Bone</strong>. The program gives no hint. Cut the volume to a slab inside the specimen first. See <a href="#clip.box">Clipping box</a>.</p>
 <p>To change the mode:</p>
 <ol>
 <li>Click the <strong>Mode</strong> list.</li>
@@ -1741,7 +1737,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <p><strong>Fit</strong> puts the centre of the volume in the middle of the picture and sets the distance. It is the same as a double-click in the picture. See <a href="#fit">Fit</a>.</p>
 <p><img alt="Eight 3D views of the specimen: front, back, left, right, top, bottom, iso and slice, each followed by Fit" src="img/02/camera-views.jpg"></p>
 <p><em>The eight standard views. Each view is followed by </em><em>Fit</em><em>.</em></p>
-<p class="note"><strong>NOTE:</strong> <strong>Slice</strong> and <strong>Bottom</strong> give the same view. The menu <strong>View</strong> &gt; <strong>Standard views</strong> calls <strong>Slice</strong> "Slice direction". See <a href="#defects-and-gaps-found-while-writing">Defects and gaps</a>.</p>
+<p class="note"><strong>NOTE:</strong> <strong>Slice</strong> and <strong>Bottom</strong> give the same view. The menu <strong>View</strong> &gt; <strong>Standard views</strong> calls <strong>Slice</strong> "Slice direction".</p>
 <h3 id="projection">Projection</h3>
 <p><a id="camera.projection"></a>
 <strong>In short:</strong> <strong>Perspective</strong> shows depth: near parts look larger. <strong>Orthographic</strong> keeps parallel lines parallel. Use <strong>Orthographic</strong> to compare sizes. The default is <strong>Perspective</strong>.</p>
@@ -1756,11 +1752,6 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <p>A small angle looks like a view through a telescope: little perspective, large magnification. A large angle looks like a wide-angle lens. The value also sets the visible height in the orthographic projection. To type a value, click the number in the slider box, type the value and press <code>Enter</code>.</p>
 <p><img alt="Two 3D views: field of view 15 degrees and field of view 90 degrees, each followed by Fit" src="img/02/camera-fov.jpg"></p>
 <p><em>Before: 15°, then </em><em>Fit</em><em>. After: 90°, then </em><em>Fit</em><em>. </em><em>Fit</em><em> moves the camera closer for the large angle, so the perspective is stronger.</em></p>
-<h2 id="defects-and-gaps-found-while-writing-2">Defects and gaps found while writing</h2>
-<ul>
-<li><strong>Slice</strong> and <strong>Bottom</strong> give the same camera direction. Two buttons do the same.</li>
-<li>In <strong>Min intensity</strong> mode, the picture of a volume with air around the specimen is empty or one colour. This is how the mode works. The program gives no hint.</li>
-</ul>
 <h2 id="see-also-3">See also</h2>
 <ul>
 <li><a href="#chapter-01">Get started</a> for the window, the loading and the load options.</li>
@@ -1821,7 +1812,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <h2 id="window-histogram-and-intensity-window">Window histogram and intensity window</h2>
 <p class="short"><strong>In short:</strong> The histogram at the top of the section shows how many voxels have each intensity. Drag the two handles to set the intensity window. The 3D view and the slice image both use this window.</p>
 <p><strong>Details</strong></p>
-<p>The histogram is a bar chart of the whole volume. Low intensities are on the left. The two vertical lines with round handles mark the lower and the upper end of the <strong>intensity window</strong>. Voxels below the window are treated as the lowest value. Voxels above it are treated as the highest value. The window gives more contrast to the range between the handles.</p>
+<p>The histogram at the top is a bar chart of the whole volume. Low intensities are on the left. The two vertical lines with round handles mark the lower and the upper end of the <strong>intensity window</strong>. Voxels below the window are treated as the lowest value. Voxels above it are treated as the highest value. The window gives more contrast to the range between the handles.</p>
 <p>The window is shared. It is the same window as the <strong>Window</strong> slider in the Render section. It is also the window of the slice image. See <a href="#slice.window">Slice view</a>.</p>
 <p>When you open a dataset, the program sets the window automatically, from 0.5 % to 99.9 % of the histogram. If you move a handle yourself, the program keeps your window when you open the next dataset in the same session.</p>
 <table>
@@ -1871,7 +1862,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <h2 id="curve-editor">Curve editor</h2>
 <p class="short"><strong>In short:</strong> The large canvas below the histogram shows one curve at a time. Click to add a point, drag a point to move it, double-click a point to delete it.</p>
 <p><strong>Details</strong></p>
-<p>The canvas shows the active curve as a thick line with round handles. The other four curves are drawn thin and dim, so that you can compare them. The grey bars behind the curves are the histogram. The first and the last point of a curve are the end points.</p>
+<p>The canvas shows the active curve as a thick line with round handles. The other four curves are drawn thin and dim, so that you can compare them. The grey bars behind the curves are the histogram of the intensity window. They use the same range as the horizontal axis of the canvas. A bar and a point at the same place show the same intensity. The first and the last point of a curve are the end points.</p>
 <p><img alt="The curve editor with a selected point. Pointers: canvas, colour strip, point fields" src="img/03/tf-canvas.png"></p>
 <p><em>The curve editor with the second point selected.</em></p>
 <table>
@@ -2106,7 +2097,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 </tr>
 </tbody>
 </table>
-<p class="note"><strong>NOTE:</strong> A preset that uses a colour map has 33 points on each colour curve. The default transfer function, which <strong>Reset</strong> gives, has 2 points on each curve. For this reason a click on a colour curve changes a preset in a narrow range only.</p>
+<p class="note"><strong>NOTE:</strong> A preset that uses a colour map has 33 points on each colour curve. Greyscale from the list is one of these presets. The default transfer function, which <strong>Reset</strong> gives, has 2 points on each curve. For this reason Greyscale from the list and <strong>Reset</strong> give the same grey ramp but not the same points. A click on a colour curve changes a preset in a narrow range only.</p>
 <h3 id="before-and-after-greyscale-to-bone">Before and after: Greyscale to Bone</h3>
 <p><img alt="Before: Greyscale. After: Bone. Only the dense structure remains." src="img/03/tf-preset-view.jpg"></p>
 <p><em>Greyscale and Bone on the same data and the same window.</em></p>
@@ -2228,7 +2219,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <p><a id="tf-limits"></a></p>
 <h2 id="facts-and-limits">Facts and limits</h2>
 <ul>
-<li>The curves work on the intensity inside the window. The histogram <strong>behind the curves</strong> shows the whole range, not the window. With a narrow window, a point on the canvas and the bar behind it do not show the same intensity. Use the window histogram at the top to see the window.</li>
+<li>The curves work on the intensity inside the window. The histogram <strong>behind the curves</strong> shows the same range as the window. The histogram at the top shows the whole range. Move the window handles to change what the canvas shows.</li>
 <li>A curve has at least 2 points. The end points have x = 0 and x = 1.</li>
 <li>The program bakes the curves into a table each time you edit. The 3D view changes while you drag.</li>
 <li>Presets do not change the window. <strong>Reset</strong> does not change the window.</li>
@@ -2274,7 +2265,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <tr>
 <td>1</td>
 <td>Play controls</td>
-<td><a id="flight.play"></a><strong>Play</strong> / <strong>Stop</strong> starts and stops the playback. <a id="flight.rewind"></a><strong>|&lt;</strong> sets the playhead to 0 s. <a id="flight.fps"></a><strong>fps</strong> is the number of frames per second (1 to 240). <a id="flight.loop"></a><strong>Loop</strong> plays the path again when it ends.</td>
+<td><a id="flight.play"></a><strong>Play</strong> / <strong>Stop</strong> starts and stops the playback. <a id="flight.rewind"></a><strong>|&lt;</strong> sets the playhead to 0 s. <a id="flight.fps"></a><strong>fps</strong> is the number of frames per second (1 to 120). <a id="flight.loop"></a><strong>Loop</strong> plays the path again when it ends.</td>
 </tr>
 <tr>
 <td>2</td>
@@ -2378,7 +2369,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <p class="short"><strong>In short:</strong> Click or drag the scrub bar to see the path at a time. <strong>Play</strong> shows the path in real time. <strong>Loop</strong> repeats it.</p>
 <p><strong>Details</strong></p>
 <p>The scrub bar is longer than the path by 25 %. The shortest bar is 1.25 s. The tick marks are 1 s apart. A click on the bar moves the playhead and stops the playback. <strong>Play</strong> from the end of the path starts at 0 s. Without <strong>Loop</strong> the playback stops at the end. With <strong>Loop</strong> it starts again.</p>
-<p>The number of frames of the path is the length in seconds multiplied by <strong>fps</strong>. For a path that does not loop, an export has one more frame than the time line shows. A looped path leaves out the last frame, because it is the same as the first.</p>
+<p>The time line shows the number of frames that an export writes. A path that does not loop has a frame at each end: the length in seconds multiplied by <strong>fps</strong>, plus one frame. A looped path has the length multiplied by <strong>fps</strong>. It leaves out the last frame, because that frame is the same as the first. A path of 2 s at 30 fps shows 61 frames. A looped path of 6 s at 30 fps shows 180 frames.</p>
 <p>The <strong>fps</strong> value is also the frame rate of the exported movie.</p>
 <p><a id="flight.turntable"></a></p>
 <h2 id="turntable-and-clear">Turntable and Clear</h2>
@@ -2433,7 +2424,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <tr>
 <td>1</td>
 <td>Type</td>
-<td><a id="export.kind.image"></a><strong>Image</strong>: one picture. <a id="export.kind.movie"></a><strong>Movie (AVI)</strong>: a movie file. The name shows AVI, but the file dialog also offers MP4, and MP4 is the default. <a id="export.kind.frames"></a><strong>Image sequence</strong>: one file for each frame. The <strong>i</strong> button opens this manual.</td>
+<td><a id="export.kind.image"></a><strong>Image</strong>: one picture. <a id="export.kind.movie"></a><strong>Movie</strong>: a movie file. The file dialog offers MP4 and AVI. MP4 is the default. <a id="export.kind.frames"></a><strong>Image sequence</strong>: one file for each frame. The <strong>i</strong> button opens this manual.</td>
 </tr>
 <tr>
 <td>2</td>
@@ -2457,8 +2448,8 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 </tr>
 <tr>
 <td>6</td>
-<td><a id="export.quality"></a><strong>Movie quality</strong></td>
-<td>A slider from 40 to 100 (default 90). A high value gives a larger file.</td>
+<td><a id="export.quality"></a><strong>Movie quality</strong> or <strong>JPEG quality</strong></td>
+<td>A slider from 40 to 100 (default 90). A high value gives a larger file. The slider is <strong>Movie quality</strong> for <strong>Movie</strong>. For <strong>Image sequence</strong> it shows only when the format is JPEG, as <strong>JPEG quality</strong>. <strong>Image</strong> has no slider.</td>
 </tr>
 <tr>
 <td>7</td>
@@ -2480,9 +2471,9 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <h3 id="image-sequence">Image sequence</h3>
 <p class="short"><strong>In short:</strong> <strong>Image sequence</strong> saves each frame of the path as a file in a folder.</p>
 <p><strong>Details</strong></p>
-<p>You choose an empty folder. The files are <code>frame_00000.png</code>, <code>frame_00001.png</code> and so on. The <strong>Format</strong> list offers PNG, TIFF and JPEG. For JPEG the <strong>Movie quality</strong> slider sets the quality. <a id="export.format"></a>For PNG and TIFF the slider has no effect, although the name says "Movie". Use an image sequence for work that needs no loss, or for a size above the limit of MP4.</p>
-<p><img alt="The Export window, Image sequence type, with the Format list" src="img/04/export-window-frames.png"></p>
-<p><em>The Image sequence type has a Format list.</em></p>
+<p>You choose an empty folder. The files are <code>frame_00000.png</code>, <code>frame_00001.png</code> and so on. The <strong>Format</strong> list offers PNG, TIFF and JPEG. <a id="export.format"></a>For JPEG the <strong>JPEG quality</strong> slider sets the quality. For PNG and TIFF the window has no quality slider. Use an image sequence for work that needs no loss, or for a size above the limit of MP4.</p>
+<p><img alt="The Export window, Image sequence type, with the Format list set to JPEG and the JPEG quality slider" src="img/04/export-window-frames.png"></p>
+<p><em>The Image sequence type with the format JPEG. The pointers show the type (1), the size (2), the frame rate (3), the Format list (4), the JPEG quality slider (5) and the start button (6).</em></p>
 <h3 id="movie">Movie</h3>
 <p class="short"><strong>In short:</strong> <strong>Movie</strong> saves the path as one file. Use MP4 for most cases. Use AVI when a program needs a Motion JPEG file.</p>
 <p><strong>Details</strong></p>
@@ -2622,6 +2613,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <li>The <strong>Slice view</strong> section sets the plane, the slice, the intensity window and the colours.</li>
 <li>The <strong>Measure</strong> section holds the measuring tools and the list of measurements.</li>
 </ul>
+<p>On this tab the <strong>Dataset</strong> section is closed at the start. The <strong>Slice view</strong> and <strong>Measure</strong> sections are then at the top of the side panel. The side panel is 860 pixels wide at the start, so the whole table of measurements is in view. Click the <strong>Dataset</strong> header to open the section.</p>
 <p><img alt="The Slice view tab with numbered pointers on the slice tag, the slice image, the scale bar and the two sections" src="img/05/layout.png"></p>
 <p><em>The Slice view tab. The slice shown is XY slice 300 of 878.</em></p>
 <table>
@@ -2805,11 +2797,11 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 </thead>
 <tbody>
 <tr>
-<td>Wheel towards you, or <code>Down</code>, <code>Right</code>, <code>PageDown</code></td>
+<td>One notch of the wheel towards you, or <code>Down</code>, <code>Right</code>, <code>PageDown</code></td>
 <td>Next slice.</td>
 </tr>
 <tr>
-<td>Wheel away from you, or <code>Up</code>, <code>Left</code>, <code>PageUp</code></td>
+<td>One notch of the wheel away from you, or <code>Up</code>, <code>Left</code>, <code>PageUp</code></td>
 <td>Previous slice.</td>
 </tr>
 <tr>
@@ -2818,7 +2810,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 </tr>
 </tbody>
 </table>
-<p>The pointer must be on the slice image. The program does not go past slice 0 or the last slice. In <strong>Ortho</strong>, the key and the wheel change the slice of the pane under the pointer.</p>
+<p>The pointer must be on the slice image. One notch of the wheel moves one slice. A wheel with fine steps sends parts of a notch. The program adds them up and moves a slice when they make a whole notch. The program does not go past slice 0 or the last slice. In <strong>Ortho</strong>, the key and the wheel change the slice of the pane under the pointer.</p>
 <p><img alt="Slice 300 and slice 330 of the XY plane, before and after 30 wheel steps" src="img/05/step.png"></p>
 <p><em>Thirty wheel steps towards you change the slice from 300 to 330.</em></p>
 <p><a id="zoom"></a></p>
@@ -2911,7 +2903,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <tbody>
 <tr>
 <td><strong>Window</strong> (two number boxes)</td>
-<td>Drag a number, or click it and type. The upper number is always at least 1 above the lower one.</td>
+<td>Drag a number, or click it and type. The program applies a typed number when you press <code>Enter</code> or click away. The upper number is always at least 1 above the lower one.</td>
 </tr>
 <tr>
 <td><strong>Auto</strong></td>
@@ -3015,9 +3007,9 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <p><img alt="The Ortho layout with the crosshair on and off" src="img/05/crosshair.png"></p>
 <p><em>Before: </em><em>Crosshair</em><em> is on. After: it is off.</em></p>
 <h3 id="read-out-pane">Read-out pane</h3>
-<p>The pane shows the crosshair voxel, for example "x 1008 y 1078 z 285". It also shows the position in micrometres, the position in source dataset voxels and the value of the voxel. A reminder text about the controls follows. In the program window, the last line of the reminder can be cut off at the bottom of the pane.</p>
+<p>The pane shows the crosshair voxel, for example "x 1008 y 1078 z 285". It also shows the position in micrometres, the position in source dataset voxels and the value of the voxel. A one-sentence reminder about the controls follows. When the pane is too small, the program leaves the reminder out and shows the position lines only.</p>
 <p><img alt="The read-out pane of the Ortho layout" src="img/05/ortho-readout.png"></p>
-<p><em>The read-out pane.</em></p>
+<p><em>The read-out pane in a large window. In a small window the reminder is not shown.</em></p>
 <p class="note"><strong>NOTE:</strong> In <strong>Ortho</strong>, a shape that you draw in one pane belongs to the slice of that pane. If you start a shape in another pane, the program cancels the unfinished shape. See <a href="#measure.ortho">Measure</a>.</p>
 <h2 id="see-also-4">See also</h2>
 <ul>
@@ -3030,7 +3022,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <p>This chapter describes the <strong>Measure</strong> section of the <strong>Slice view</strong> tab. You measure lengths, areas and volumes on the slice images, name the structures with labels, and save the numbers as a table. All pictures use the example dataset (voxel size 7.08 µm).</p>
 <p>In this chapter:</p>
 <ul>
-<li><a href="#measure">What a measurement is</a> - <a href="#tools">The tools</a> - <a href="#measure.tool.pointer">Pointer</a> - <a href="#measure.tool.line">Line</a> - <a href="#measure.tool.freehand">Freehand</a> - <a href="#measure.tool.polygon">Polygon</a> - <a href="#measure.tool.wand">Magic wand</a> - <a href="#labels">Labels</a> - <a href="#list">The list</a> - <a href="#coordinates">Coordinates</a> - <a href="#by-label">By label</a> - <a href="#merge">Merge and rename</a> - <a href="#measure.ortho">Measuring in Ortho</a> - <a href="#measure-export">Copy and export</a> - <a href="#clears">When the list clears</a> - <a href="#see-also">See also</a></li>
+<li><a href="#measure">What a measurement is</a> - <a href="#tools">The tools</a> - <a href="#measure.tool.pointer">Pointer</a> - <a href="#measure.tool.line">Line</a> - <a href="#measure.tool.freehand">Freehand</a> - <a href="#measure.tool.polygon">Polygon</a> - <a href="#measure.tool.wand">Magic wand</a> - <a href="#labels">Labels</a> - <a href="#list">The list</a> - <a href="#coordinates">Coordinates</a> - <a href="#by-label">By label</a> - <a href="#merge">Merge and rename</a> - <a href="#measure.ortho">Measuring in Ortho</a> - <a href="#measure-export">Copy and export</a> - <a href="#clears">When the list clears</a> - <a href="#limits-06">Limits</a> - <a href="#see-also">See also</a></li>
 </ul>
 <p><a id="measure"></a></p>
 <h2 id="what-a-measurement-is">What a measurement is</h2>
@@ -3339,7 +3331,7 @@ The controls of the label row are described in <a href="#labels">Labels</a>.</p>
 <p><em>The result of the wand measurement.</em></p>
 <h4 id="tolerance">Tolerance</h4>
 <p><a id="measure.tolerance"></a>
-<strong>Tolerance</strong> is a raw voxel value. The start value is 16. The range is 0 to 65535. A bigger value gives a bigger region. To change it, drag the number, or click it, press <code>Ctrl</code> + <code>A</code>, type a number and press <code>Enter</code>. The change applies to the next click. It does not change measurements that exist.</p>
+<strong>Tolerance</strong> is a raw voxel value. The start value is 16. The range is 0 to 65535. A bigger value gives a bigger region. To change it, drag the number, or click it, type a number and press <code>Enter</code>. The change applies to the next click. It does not change measurements that exist.</p>
 <p><img alt="Two wand regions made with the same seed: tolerance 10 and tolerance 20" src="img/06/tolerance.png"></p>
 <p><em>Same seed, same slice. Tolerance 10 (left) selects 3282 voxels. Tolerance 20 (right) selects 11451 voxels and the whole structure.</em></p>
 <p><img alt="The tolerance field while a number is typed" src="img/06/tolerance-typed.png"></p>
@@ -3354,7 +3346,7 @@ Without the check box, the region grows over the four sides of each pixel. On no
 <p>In the example data, the noise (standard deviation) of a dense structure is about 6.6 grey values. The difference to the tissue around it is about 12 grey values. Tolerance 14 gives a ragged region with a perimeter of 354 mm. A polygon around the same structure gives a perimeter of 4.8 mm.</p>
 <p><img alt="Magic wand and polygon on the same dense structure" src="img/06/noise.png"></p>
 <p><em>Left: wand, tolerance 14. The region has 63 015 voxels, an area of 3.161 mm² and a perimeter of 354.3 mm. Right: polygon, area 1.749 mm², perimeter 4.816 mm.</em></p>
-<p>Use the wand where a structure has a high contrast to its surroundings, for example a structure in a cavity. Use a polygon on noisy tissue. Try a few tolerances and look at the outline.</p>
+<p>Use the wand where a structure has a high contrast to its surroundings, for example a structure in a cavity. Use a polygon on noisy tissue. Click a seed in a uniform area of the structure. Try a few tolerances and look at the outline.</p>
 <p><a id="labels"></a></p>
 <h2 id="labels-2">Labels</h2>
 <p class="short"><strong>In short:</strong> A label is the name of a structure. Many measurements can have the same label, for example one outline on each slice of one structure. Measurements with the same label share one colour and one set of totals.</p>
@@ -3392,10 +3384,11 @@ Without the check box, the region grows over the four sides of each pixel. On no
 <li>Go to the next slice and draw again.</li>
 </ol>
 <p>Each measurement shows the name in the list, and the name and id on the slice image.</p>
+<p class="note"><strong>NOTE:</strong> When you click the <strong>Label new measurements as</strong> field, the program selects the old name. Typing then replaces the name. Click <strong>Clear</strong> to remove the name.</p>
 <p><a id="measure.label"></a></p>
 <h3 id="change-the-label-of-a-measurement">Change the label of a measurement</h3>
 <p>The list has a label field in each row. Click it, type a name, and press <code>Enter</code>. The program stores the name when you press <code>Enter</code>, when you click outside the field, or when you click a name in the pick-list. <code>Esc</code> restores the old name. An empty field removes the label.</p>
-<p class="caution"><strong>CAUTION:</strong> When you click a label field that has a name, the program puts the cursor at the end of the text. It does not select the text. If you type, the new text is added to the old name, and you can make a new label by mistake. Press <code>Ctrl</code> + <code>A</code> first.</p>
+<p>When you click a label field that has a name, the program selects the whole name. If you type, the new text replaces the old name.</p>
 <p>While you type, a pick-list shows the labels that contain your text. It shows up to 8 names, each with its colour square. Press <code>Down</code> and <code>Enter</code>, or click a name, to use it.</p>
 <p><img alt="The pick-list under a label field with two numbered pointers" src="img/06/picklist.png"></p>
 <p><em>The user typed "oval" in the label field of the last row. The pick-list shows four labels.</em></p>
@@ -3512,7 +3505,7 @@ Without the check box, the region grows over the four sides of each pixel. On no
 <tr>
 <td>1</td>
 <td><a id="measure.col.id"></a><strong>id</strong></td>
-<td>The number of the measurement, with the colour square of its label.</td>
+<td>The number of the measurement, with the colour square of its label. The square is hollow when the measurement has no label.</td>
 </tr>
 <tr>
 <td>2</td>
@@ -3554,7 +3547,7 @@ Without the check box, the region grows over the four sides of each pixel. On no
 <p>The program shows lengths in nm, µm or mm, and areas in µm² or mm², with 4 significant digits. A dash means that the value does not exist for this kind.</p>
 <h3 id="select-a-row-and-go-to-its-slice">Select a row and go to its slice</h3>
 <p><a id="measure.row"></a>
-Click a row to select the measurement. The shape on the slice image gets a halo. If the slice of the measurement is not on screen, the program goes to that plane and slice. If you see the slice already, nothing moves. A double-click on a row always goes to the slice.</p>
+Click a row to select the measurement. The shape on the slice image gets a halo. If the slice of the measurement is not on screen, the program goes to that plane and slice. If you see the slice already, nothing moves. A double-click on a row always goes to the slice. The tooltip of a row says this.</p>
 <p><a id="measure.goto"></a>
 The <strong>Go to slice</strong> button shows when a measurement is selected. It does the same as a double-click. In <strong>Ortho</strong>, the crosshair moves to the anchor of the measurement.</p>
 <p><img alt="A slice on the screen before and after a click on a row of another slice" src="img/06/jump.png"></p>
@@ -3568,7 +3561,7 @@ The <strong>Go to slice</strong> button shows when a measurement is selected. It
 <p class="caution"><strong>CAUTION:</strong> <strong>Clear</strong> cannot be undone.</p>
 <p><img alt="The Clear button with its confirmation" src="img/06/clear-confirm.png"></p>
 <p><em>After a click on </em><em>Clear</em><em>, the program asks for a confirmation.</em></p>
-<p class="note"><strong>NOTE:</strong> The list has a scroll area of 240 pixels height. It shows about 9 rows. When you add a measurement, the list does not scroll to the new row. Scroll down to see it. The table is also wider than the side panel, so use the horizontal scroll bar to see the last column.</p>
+<p class="note"><strong>NOTE:</strong> The table has a scroll area of 240 pixels height. It shows about 9 rows. When a measurement becomes selected, the list scrolls so that its row is in view. This happens for a new measurement and for a measurement that you click on the slice.</p>
 <p><a id="coordinates"></a></p>
 <h2 id="coordinates-2">Coordinates</h2>
 <p class="short"><strong>In short:</strong> Each measurement has an xyz position. Choose the unit of the position in the <strong>Coordinates</strong> list: micrometres, source voxels or loaded voxels.</p>
@@ -3632,7 +3625,7 @@ Click <strong>All</strong> for one table with all measurements. Click <strong>By
 <tr>
 <td>2</td>
 <td><a id="measure.group.title"></a>Label name</td>
-<td>The name of the label, with its colour square.</td>
+<td>The name of the label, with its colour square. Click it to emphasise the label on the slice.</td>
 </tr>
 <tr>
 <td>3</td>
@@ -3671,7 +3664,11 @@ Click <strong>All</strong> for one table with all measurements. Click <strong>By
 </tr>
 </tbody>
 </table>
-<p>A group shows "length" when it has a line or a freehand line. It shows "area" when it has a polygon or a wand region. A click on the label name does not change the picture in this version of the program.</p>
+<p>A group shows "length" when it has a line or a freehand line. It shows "area" when it has a polygon or a wand region.</p>
+<h3 id="emphasise-a-label">Emphasise a label</h3>
+<p>Click the name of a label. The program draws all measurements of this label on the slice with thick lines. The other measurements stay thin. Select one measurement to end the emphasis. The tooltip of the name says this.</p>
+<p><img alt="The slice before and after a click on the name shape A" src="img/06/emphasis.png"></p>
+<p><em>Before: all lines are thin. After a click on the name shape A: the two lines of this label are thick.</em></p>
 <h3 id="the-volume-estimate">The volume estimate</h3>
 <p>The program estimates a volume when a label has areas on two or more different slices of one plane. The slices can be far from each other. The rule:</p>
 <ol>
@@ -3710,7 +3707,7 @@ Click <strong>All</strong> for one table with all measurements. Click <strong>By
 <h3 id="rename">Rename</h3>
 <ol>
 <li>Click <strong>Rename</strong> in the block of the label.</li>
-<li>Type the new name in the field that replaces the name.</li>
+<li>Type the new name. The field opens with the old name selected, so the new name replaces it.</li>
 <li>Press <code>Enter</code>.</li>
 </ol>
 <p>The program changes the label of all measurements of the group. <code>Esc</code> cancels. An empty name or the same name changes nothing. A change of only capital letters changes the spelling.</p>
@@ -3873,6 +3870,14 @@ Click <strong>All</strong> for one table with all measurements. Click <strong>By
 <p><strong>Details</strong></p>
 <p>The positions of the measurements are valid only for one volume. The program keeps the list when these are the same: the dataset, the size, the decimation, the region of interest and the voxel size. An example is a reload. In all other cases it clears the list. A message in the status bar tells how many measurements it removed. Export the table before you load another dataset or change the decimation or the region.</p>
 <p>When the program shows the low-resolution preview, the <strong>Measure</strong> section shows the text "Measuring is off: full resolution is still loading." The section is grey and the tool changes to <strong>Pointer</strong>. Wait until the full volume is loaded. See <a href="#chapter-01">Get started</a>.</p>
+<p>If you cancel a load, only the preview stays loaded. The overlay and the <strong>Measure</strong> section then show "Measuring is off: only the preview is loaded. Open the dataset again for full resolution." Open the dataset again to measure.</p>
+<p><a id="limits-06"></a></p>
+<h2 id="limits">Limits</h2>
+<ul>
+<li>The magic wand compares each pixel with the one pixel that you click. On noisy data the region can be ragged, or it can flow out into the material around. Use a polygon, click a seed in a uniform area, or change the tolerance.</li>
+<li>The program does not use an id again, also after <strong>Clear</strong>. The first measurement after <strong>Clear</strong> does not start at id 1 again.</li>
+<li>The <strong>Clear</strong> button cannot be undone. Export the table first.</li>
+</ul>
 <h2 id="see-also-5">See also</h2>
 <ul>
 <li><a href="#chapter-05">Slice view</a> - the planes, the slice number, the window and <strong>Ortho</strong>.</li>
@@ -3891,6 +3896,7 @@ Click <strong>All</strong> for one table with all measurements. Click <strong>By
 <li><a href="#shortcuts">Keyboard shortcuts</a></li>
 <li><a href="#cli">Command line</a></li>
 <li><a href="#trouble">If something goes wrong</a></li>
+<li><a href="#limits-07">Limits</a></li>
 </ul>
 <p><a id="menu"></a></p>
 <h2 id="menu-bar">Menu bar</h2>
@@ -4027,7 +4033,7 @@ Click <strong>All</strong> for one table with all measurements. Click <strong>By
 <tbody>
 <tr>
 <td><a id="menu.view.standard-views"></a><strong>Standard views</strong></td>
-<td>A submenu: <strong>Front</strong>, <strong>Back</strong>, <strong>Left</strong>, <strong>Right</strong>, <strong>Top</strong>, <strong>Bottom</strong>, <strong>Isometric</strong> and <strong>Slice direction</strong>.</td>
+<td>A submenu: <strong>Front</strong>, <strong>Back</strong>, <strong>Left</strong>, <strong>Right</strong>, <strong>Top</strong>, <strong>Bottom</strong>, <strong>Isometric</strong> and <strong>Slice direction</strong>. <strong>Slice direction</strong> looks along the same axis as <strong>Bottom</strong>, so the two views give the same camera direction.</td>
 </tr>
 <tr>
 <td><a id="menu.view.fit"></a><strong>Fit to window</strong></td>
@@ -4109,12 +4115,36 @@ Click <strong>All</strong> for one table with all measurements. Click <strong>By
 </tr>
 <tr>
 <td><a id="menu.tools.clear-cache"></a><strong>Clear volume cache</strong></td>
-<td>Deletes all volumes that the program saved on disk.</td>
+<td>Opens the window <strong>Clear volume cache?</strong>. After you confirm, the program deletes all volumes that it saved on disk.</td>
 </tr>
 </tbody>
 </table>
 <p><strong>Clear volume cache.</strong> The program saves each loaded volume in a cache folder. The next load of the same data is then very fast (under a second for the example data). The default folder is <code>%LOCALAPPDATA%\rvox\cache</code>. The default limit is 50 GB. When the limit is reached, the program removes old entries.</p>
-<p class="caution"><strong>CAUTION:</strong> <strong>Clear volume cache</strong> asks no question and deletes all entries at once. The next load of each dataset is slow again. The status bar then shows "Cache cleared: N entries removed."</p>
+<p>When you click the item, the window <strong>Clear volume cache?</strong> opens. It states the size of the cache, for example "This deletes all cached volumes (30.4 GB in 6 entries)." It also says that your datasets are not changed.</p>
+<p><img alt="The window Clear volume cache? with the buttons Clear cache and Cancel" src="img/07/menu-clear-cache.png"></p>
+<p><em>The confirmation window. The pointers show Clear cache (1) and Cancel (2).</em></p>
+<table>
+<thead>
+<tr>
+<th>No.</th>
+<th>Control</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><strong>Clear cache</strong></td>
+<td>Deletes all entries. The status bar then shows "Cache cleared: N entries removed."</td>
+</tr>
+<tr>
+<td>2</td>
+<td><strong>Cancel</strong></td>
+<td>Closes the window. The program deletes nothing.</td>
+</tr>
+</tbody>
+</table>
+<p class="note"><strong>NOTE:</strong> After you clear the cache, the next load of each dataset reads the slice files again. This takes longer.</p>
 <p><a id="diagnostics"></a></p>
 <h3 id="diagnostics-window">Diagnostics window</h3>
 <p class="short"><strong>In short:</strong> The <strong>Diagnostics</strong> window shows a report about your graphics card, your system and the program. Send it with a support request.</p>
@@ -4181,7 +4211,7 @@ Notes:
 <p>The window shows the last 300 lines, with the newest at the bottom, and the path of the log file at the top, next to an <strong>i</strong> button. Each line has a time, a level (INFO, WARN or ERROR) and a message.</p>
 <p><img alt="The lines in the Log window" src="img/07/log-window.png"></p>
 <p><em>Log lines: opening a dataset and sending it to the graphics card.</em></p>
-<p>The log file is <code>rvox.log</code> in <code>%LOCALAPPDATA%\rvox\logs</code>. At 5 MB the program starts a new file and keeps 3 old ones (<code>rvox.log.1</code> to <code>rvox.log.3</code>). Warnings and errors are written at once. A crash is also written to the log.</p>
+<p>The paths in the log lines hold your Windows user name. Remove it before you send the text to other people. The log file is <code>rvox.log</code> in <code>%LOCALAPPDATA%\rvox\logs</code>. At 5 MB the program starts a new file and keeps 3 old ones (<code>rvox.log.1</code> to <code>rvox.log.3</code>). Warnings and errors are written at once. A crash is also written to the log.</p>
 <p><a id="menu.help"></a></p>
 <h2 id="help-menu">Help menu</h2>
 <p class="short"><strong>In short:</strong> <strong>Help</strong> opens the manual, the list of mouse controls and the About window.</p>
@@ -4311,7 +4341,7 @@ Notes:
 <h2 id="command-line">Command line</h2>
 <p class="short"><strong>In short:</strong> <code>rvox</code> also works without a window. Use it to render pictures and movies in a script.</p>
 <p><strong>Details</strong></p>
-<p><code>rvox</code> without a command starts the window. <code>rvox PATH</code> starts the window and opens the dataset, the file or the project at PATH. The option <code>--backend auto|vulkan|dx12</code> chooses the graphics API for every command. Use <code>rvox --help</code> or <code>rvox COMMAND --help</code> for the options.</p>
+<p><code>rvox</code> without a command starts the window. <code>rvox PATH</code> starts the window and opens the dataset folder, the slice file, the volume file or the project (<code>.json</code>) at PATH. The option <code>--backend auto|vulkan|dx12</code> chooses the graphics API. Use <code>rvox --help</code> or <code>rvox COMMAND --help</code> for the options. The help of <code>render</code>, <code>turntable</code>, <code>info</code> and <code>play</code> names PATH (or the movie), <code>--out</code> and <code>--fps</code>.</p>
 <table>
 <thead>
 <tr>
@@ -4323,17 +4353,17 @@ Notes:
 <tbody>
 <tr>
 <td><code>render</code></td>
-<td>Renders one picture. Default size 1280x960.</td>
+<td>Loads PATH, renders one picture and saves it to <code>--out</code> (<code>.png</code>, <code>.tif</code>, <code>.jpg</code> or <code>.bmp</code>). Default size 1280x960.</td>
 <td><code>rvox render D:\scan --out view.png --size 1920x1080 --mode mip --preset Bone --view iso</code></td>
 </tr>
 <tr>
 <td><code>turntable</code></td>
-<td>Renders a turntable movie. Default 6 s, 30 fps, 1280x720.</td>
+<td>Loads PATH and renders a turntable movie to <code>--out</code> (<code>.mp4</code> or <code>.avi</code>). <code>--seconds</code> is the time of one full turn (default 6). <code>--fps</code> is the frame rate (default 30). Default size 1280x720.</td>
 <td><code>rvox turntable D:\scan --out spin.mp4 --seconds 6 --fps 30 --preset Bone</code></td>
 </tr>
 <tr>
 <td><code>info</code></td>
-<td>Prints facts about the dataset and the load.</td>
+<td>Prints facts about the dataset at PATH and the load.</td>
 <td><code>rvox info D:\scan</code></td>
 </tr>
 <tr>
@@ -4348,25 +4378,30 @@ Notes:
 </tr>
 <tr>
 <td><code>play</code></td>
-<td>Plays an MP4 in the web browser. <code>--no-open</code> only prints the page path.</td>
+<td>Plays the MP4 movie in the web browser. <code>--no-open</code> only writes the player page and prints its path.</td>
 <td><code>rvox play spin.mp4</code></td>
 </tr>
 </tbody>
 </table>
-<p>Options of <code>render</code> and <code>turntable</code>: <code>--size WIDTHxHEIGHT</code>, <code>--mode composite|mip|minip|average|iso</code>, <code>--preset NAME</code>, <code>--view front|back|left|right|top|bottom|iso|slice</code>, <code>--step N</code> (decimation, 1 is full resolution) and <code>--no-cache</code>. A picture from the command line uses the preset <strong>Greyscale</strong> if you give no preset, the automatic window and all three overlays. The movie format comes from the extension: <code>.mp4</code> or <code>.avi</code>, quality 90.</p>
+<p><code>PATH</code> is a dataset folder, a slice file in it, or a volume file. Options of <code>render</code> and <code>turntable</code>: <code>--out FILE</code> (required), <code>--size WIDTHxHEIGHT</code>, <code>--mode composite|mip|minip|average|iso</code>, <code>--preset NAME</code>, <code>--view front|back|left|right|top|bottom|iso|slice</code>, <code>--step N</code> (fixed decimation step, 1 is full resolution; the default is automatic) and <code>--no-cache</code>. <code>info</code> takes <code>--step</code> and <code>--no-cache</code>. A picture from the command line uses the preset <strong>Greyscale</strong> if you give no preset, the automatic window and all three overlays. The <code>render</code> command always draws the overlays and has no option to switch them off. The movie format comes from the extension: <code>.mp4</code> or <code>.avi</code>, quality 90.</p>
 <p>Example of <code>rvox info</code> on the example data:</p>
 <pre><code class="language-text">Dataset:      110.26_5_0.25AI_4K_3.5um__rec
+Folder:       E:/PROJECTS/WS-core/sandbox/dalit/14.9.26/110.26_5/REC
 Slices:       1755 files, 4032 x 4032 px, U8, Bmp
 Pixel size:   3.54152 um (from ...\110.26_5_0.25AI_4K_3.5um__rec.log)
 Scanner:      SkyScan1272
-loaded in 0.04 s (total 0.04 s, from cache, decimated 1/2)
+loaded in 0.04 s (total 0.03 s, from cache, decimated 1/2)
 Volume:       2016 x 2016 x 878 voxels, U8, 3403.1 MB
 Voxel size:   7.08304 x 7.08304 x 7.08304 um
 Physical:     14.28 x 14.28 x 6.22 mm
+Source:       4032x4032x1755, decimation step 2
 Intensity:    min 0 max 254 mean 4.6 sd 10.6
 Auto window:  0.004 .. 0.271
+Load time:    0.035 s total
+Read:         0 files, 0.0 MB, 0 MB/s, 0 threads
+From cache:   yes
 </code></pre>
-<p>A command that fails prints a line that starts with <code>error:</code> and returns a code that is not 0. Two more commands, <code>annotate</code> and <code>compose</code>, draw pointers on pictures and join two pictures. The authors of this manual use them.</p>
+<p>A command that fails prints a line that starts with <code>error:</code> and returns a code that is not 0.</p>
 <p><a id="trouble"></a></p>
 <h2 id="if-something-goes-wrong">If something goes wrong</h2>
 <p class="short"><strong>In short:</strong> Read the message in the status bar or in the window "Something went wrong". Then look for the message below.</p>
@@ -4396,10 +4431,20 @@ Auto window:  0.004 .. 0.271
 <li>"no slice stack found in ... (expected numbered images such as name_rec0000.bmp/.tif/.png/.jpg, at least 2)": the folder has fewer than 2 numbered slice files. Choose the folder that holds the slices.</li>
 <li>"... does not exist": the path is wrong, or the drive is not connected.</li>
 <li>A file type message, for example "NRRD encoding ... (only raw is supported; re-save uncompressed)" or "TIFF colour type ... (only 8/16-bit grey)": the program reads only the formats in <a href="#chapter-01">Get started</a>.</li>
-<li>A load that takes too long: press <code>Esc</code> to cancel it.</li>
+<li>A load that takes too long: press <code>Esc</code> to cancel it. The program then keeps the low-resolution preview and the measuring tools stay off. Open the dataset again to get the full volume.</li>
 </ul>
 <p><strong>An export fails</strong></p>
 <p>The messages are in <a href="#export">Export window</a>: the 4096 x 2304 limit of MP4, the 1.9 GB limit of AVI, an empty path, and a preview that is not complete.</p>
+<p><a id="limits-07"></a></p>
+<h2 id="limits-2">Limits</h2>
+<ul>
+<li>The <strong>Export</strong> window opens at the top left of the program window. Move it if it covers a control.</li>
+<li><strong>Turntable</strong> in the flight recorder switches <strong>Loop</strong> on.</li>
+<li><strong>Memory</strong> in the <strong>Diagnostics</strong> window shows "unknown" on Windows.</li>
+<li>The <strong>Diagnostics</strong> and <strong>Log</strong> windows show your Windows user name in paths.</li>
+<li>A fixed decimation step can give a volume that is too large for the graphics card. The program only shows a warning.</li>
+<li>The <code>render</code> command always draws the overlays.</li>
+</ul>
 <p><strong>See also</strong></p>
 <ul>
 <li><a href="#chapter-01">Get started</a></li>
@@ -4457,6 +4502,7 @@ Auto window:  0.004 .. 0.271
 <li>A click is a click with the left button. Other buttons are named.</li>
 <li>The side panel has sections. Click the header of a section to open it or to close it. Close the sections that you do not need. Then the other sections fit in the window.</li>
 <li>To scroll the side panel, turn the wheel when the pointer is on the side panel.</li>
+<li>On the <strong>Slice view</strong> tab the <strong>Dataset</strong> section is closed at the start, and the side panel is 860 pixels wide.</li>
 </ul>
 <p class="note"><strong>NOTE:</strong> The videos show a pointer and subtitles. The program draws them only in the videos.</p>
 <hr>
@@ -4731,11 +4777,7 @@ Auto window:  0.004 .. 0.271
 <ol start="24">
 <li>
 <p>Click the <strong>Slice view</strong> tab.</p>
-<p>The program shows one slice image in the left area.</p>
-</li>
-<li>
-<p>Click the <strong>Dataset</strong> header.</p>
-<p>The section closes. The <strong>Slice view</strong> and <strong>Measure</strong> sections move up.</p>
+<p>The program shows one slice image in the left area. The <strong>Dataset</strong> section is closed on this tab. The <strong>Slice view</strong> and <strong>Measure</strong> sections are at the top.</p>
 </li>
 </ol>
 <p><img alt="The Slice view tab. Four pointers show the tab, the plane buttons, the Slice slider and the slice image." src="img/08/t1-slice-annot.png"></p>
@@ -4771,7 +4813,7 @@ Auto window:  0.004 .. 0.271
 </tr>
 </tbody>
 </table>
-<ol start="26">
+<ol start="25">
 <li>
 <p>Turn the wheel towards you on the slice image.</p>
 <p>Each wheel step moves one slice on. The slice number gets higher.</p>
@@ -4779,7 +4821,7 @@ Auto window:  0.004 .. 0.271
 </ol>
 <p><img alt="Two slice images. Before: slice 439. After: slice 447." src="img/08/t1-slice-ba.png"></p>
 <p><em>Before and after: eight wheel steps.</em></p>
-<ol start="27">
+<ol start="26">
 <li>
 <p>Drag the <strong>Slice</strong> slider to the right.</p>
 <p>The slice number gets higher. The slice image changes.</p>
@@ -4791,7 +4833,7 @@ Auto window:  0.004 .. 0.271
 </ol>
 <p><img alt="Two slice images. Before: plane XY. After: plane XZ." src="img/08/t1-plane-ba.png"></p>
 <p><em>Before and after: the plane changes from XY to XZ.</em></p>
-<ol start="29">
+<ol start="28">
 <li>
 <p>Click <strong>Ortho</strong>.</p>
 <p>The program shows three panes (XY, YZ and XZ) and the crosshair read-out.</p>
@@ -4830,7 +4872,7 @@ Auto window:  0.004 .. 0.271
 </tr>
 </tbody>
 </table>
-<ol start="30">
+<ol start="29">
 <li>
 <p>Drag in the XY pane.</p>
 <p>The crosshair moves. The other two panes show the slices under the crosshair.</p>
@@ -4842,7 +4884,7 @@ Auto window:  0.004 .. 0.271
 <ul>
 <li>The <strong>3D view</strong> shows the specimen in orange and yellow, without the container.</li>
 <li>After step 23 the whole volume is visible again.</li>
-<li>The <strong>Slice view</strong> tab shows three panes with a crosshair. The read-out shows new numbers after step 30.</li>
+<li>The <strong>Slice view</strong> tab shows three panes with a crosshair. The read-out shows new numbers after step 29.</li>
 </ul>
 <p><strong>Where to read more</strong></p>
 <p><a href="#dataset">Dataset</a> -
@@ -4887,12 +4929,8 @@ Auto window:  0.004 .. 0.271
 <ol start="2">
 <li>Click the <strong>Slice view</strong> tab.</li>
 </ol>
-<p>The program shows one slice image.</p>
+<p>The program shows one slice image. The <strong>Dataset</strong> section is closed on this tab.</p>
 <ol start="3">
-<li>Click the <strong>Dataset</strong> header.</li>
-</ol>
-<p>The section closes.</p>
-<ol start="4">
 <li>Click the slice number. Type 480. Press <code>Enter</code>.</li>
 </ol>
 <p>The slice image shows slice 480. The slice image has the text <strong>XY slice 480 / 877</strong>.</p>
@@ -4919,22 +4957,22 @@ Auto window:  0.004 .. 0.271
 </tr>
 </tbody>
 </table>
-<ol start="5">
+<ol start="4">
 <li>Click the <strong>Slice view</strong> header.</li>
 </ol>
 <p>The section closes. The <strong>Measure</strong> section moves up.</p>
-<ol start="6">
+<ol start="5">
 <li>Hold <code>Ctrl</code>. Turn the wheel on the dense structure.</li>
 </ol>
 <p>The slice image becomes larger around the pointer.</p>
 <p><img alt="Two slice images. Before: the whole slice. After: zoomed in on the dense structure." src="img/08/t2-zoom-ba.png"></p>
 <p><em>Before and after: zoom.</em></p>
 <h3 id="part-b-measure-a-distance-with-line">Part B: Measure a distance with Line</h3>
-<ol start="7">
+<ol start="6">
 <li>In the <strong>Measure</strong> section, click <strong>Line</strong>.</li>
 </ol>
 <p>The hint text changes. It says that you press, drag and release.</p>
-<ol start="8">
+<ol start="7">
 <li>Drag across the dense structure.</li>
 </ol>
 <p>The program draws the line. It adds a row with id 1 to the list.</p>
@@ -4967,11 +5005,11 @@ Auto window:  0.004 .. 0.271
 </tbody>
 </table>
 <h3 id="part-c-outline-with-polygon">Part C: Outline with Polygon</h3>
-<ol start="9">
+<ol start="8">
 <li>Click <strong>Polygon</strong>.</li>
 </ol>
 <p>The hint text says that you click the corners.</p>
-<ol start="10">
+<ol start="9">
 <li>
 <p>Click the corners around the dense structure, one after the other.</p>
 <p>The program draws the sides of the shape.</p>
@@ -5010,7 +5048,7 @@ Auto window:  0.004 .. 0.271
 </tbody>
 </table>
 <h3 id="part-d-outline-with-magic-wand">Part D: Outline with Magic wand</h3>
-<ol start="12">
+<ol start="11">
 <li>
 <p>Click <strong>Magic wand</strong>.</p>
 <p>The section shows the <strong>Tolerance</strong> value.</p>
@@ -5061,7 +5099,7 @@ Auto window:  0.004 .. 0.271
 <p><img alt="Two pictures of the Magic wand with the same click. Left: Tolerance 45, the region covers the whole specimen. Right: Tolerance 20, the region covers the structure." src="img/08/t2-tolerance-ba.png"></p>
 <p><em>Before and after: Tolerance 45 and Tolerance 20.</em></p>
 <h3 id="part-e-give-the-structure-a-label">Part E: Give the structure a label</h3>
-<ol start="15">
+<ol start="14">
 <li>
 <p>Click the <strong>label</strong> field in the row of id 3. Type Oval. Press <code>Enter</code>.</p>
 <p>The program shows the label in the row. The row gets a colour. The structure on the slice image gets the same colour.</p>
@@ -5096,7 +5134,7 @@ Auto window:  0.004 .. 0.271
 </table>
 <p class="note"><strong>NOTE:</strong> Measurements with the same label are one structure. The id of each measurement stays different.</p>
 <h3 id="part-f-the-same-structure-on-more-slices">Part F: The same structure on more slices</h3>
-<ol start="17">
+<ol start="16">
 <li>
 <p>Turn the wheel away from you 10 steps on the slice image.</p>
 <p>The slice image shows slice 470.</p>
@@ -5110,9 +5148,12 @@ Auto window:  0.004 .. 0.271
 <p>The program adds id 5 on slice 460.</p>
 </li>
 <li>
-<p>Click the <strong>Label new measurements as</strong> field. Press <code>Ctrl</code> + <code>A</code>. Type Oval B. Press <code>Enter</code>.</p>
+<p>Click the <strong>Label new measurements as</strong> field. Type Oval B. Press <code>Enter</code>.</p>
 <p>The next measurements get the label Oval B.</p>
 </li>
+</ol>
+<p class="note"><strong>NOTE:</strong> When you click the <strong>Label new measurements as</strong> field or the <strong>label</strong> field of a row, the program selects the old name. Your text replaces it.</p>
+<ol start="20">
 <li>
 <p>Turn the wheel towards you 30 steps. Click inside the structure.</p>
 <p>The program adds id 6 on slice 490.</p>
@@ -5152,7 +5193,7 @@ Auto window:  0.004 .. 0.271
 </tbody>
 </table>
 <h3 id="part-g-read-the-totals">Part G: Read the totals</h3>
-<ol start="23">
+<ol start="22">
 <li>
 <p>Click <strong>By label</strong>.</p>
 <p>The list shows one block for each label. The block shows the count, the area and the volume.</p>
@@ -5197,7 +5238,7 @@ Auto window:  0.004 .. 0.271
 </table>
 <p class="note"><strong>NOTE:</strong> The program needs areas on two slices or more for a volume. A line has a length but no area. The line and the polygon in this tutorial have no label. They are in the block <strong>(no label)</strong>.</p>
 <h3 id="part-h-merge-and-rename">Part H: Merge and rename</h3>
-<ol start="25">
+<ol start="24">
 <li>
 <p>In the block of Oval B, click <strong>Merge into</strong>.</p>
 <p>A menu shows the other labels.</p>
@@ -5209,20 +5250,19 @@ Auto window:  0.004 .. 0.271
 </ol>
 <p><img alt="Two By label lists. Before: Oval and Oval B. After: only Oval with five measurements." src="img/08/t2-merge-ba.png"></p>
 <p><em>Before and after: the merge.</em></p>
-<ol start="27">
+<ol start="26">
 <li>
 <p>Click <strong>Rename</strong> in the block of Oval.</p>
-<p>A field opens. It shows the old name, and the cursor is at the end.</p>
+<p>A field opens. It shows the old name, and the old name is selected.</p>
 </li>
 <li>
-<p>Press <code>Ctrl</code> + <code>A</code>. Type Dense structure. Press <code>Enter</code>.</p>
-<p>The label has a new name in all five rows.</p>
+<p>Type Dense structure. Press <code>Enter</code>.</p>
+<p>The new name replaces the old name. The label has a new name in all five rows.</p>
 </li>
 </ol>
-<p class="caution"><strong>CAUTION:</strong> Without <code>Ctrl</code> + <code>A</code> the program adds your text to the old name. The result is OvalDense structure.</p>
 <p class="note"><strong>NOTE:</strong> You can also tick two or more labels and click <strong>Merge</strong> in the bar that appears. Then you choose the label that stays.</p>
 <h3 id="part-i-export-the-tables">Part I: Export the tables</h3>
-<ol start="29">
+<ol start="28">
 <li>
 <p>Turn the wheel on the side panel to scroll down.</p>
 <p>The buttons <strong>Export CSV...</strong> and <strong>Export summary CSV...</strong> are visible.</p>
@@ -5256,7 +5296,7 @@ Auto window:  0.004 .. 0.271
 </tr>
 </tbody>
 </table>
-<ol start="30">
+<ol start="29">
 <li>
 <p>Click <strong>Export summary CSV...</strong>.</p>
 <p>Windows shows a window with the title <strong>Export per-label summary</strong>. The file name is the dataset name and <code>_measurement_summary.csv</code>.</p>
@@ -5403,7 +5443,7 @@ Auto window:  0.004 .. 0.271
 </li>
 <li>
 <p>Click <strong>Add key</strong>.</p>
-<p>The program adds a third keyframe at 2.00 s. The timeline shows 2.00 s and 60 frames.</p>
+<p>The program adds a third keyframe at 2.00 s. The timeline shows 2.00 s and 61 frames.</p>
 </li>
 </ol>
 <p><img alt="The Flight recorder with three keyframes. Nine pointers show the controls." src="img/08/t3-timeline-keys-annot.png"></p>
@@ -5483,7 +5523,7 @@ Auto window:  0.004 .. 0.271
 <ol start="24">
 <li>
 <p>Click <strong>Export movie</strong>.</p>
-<p>The program shows the <strong>Export</strong> window. <strong>Movie (AVI)</strong> is selected.</p>
+<p>The program shows the <strong>Export</strong> window. <strong>Movie</strong> is selected.</p>
 </li>
 </ol>
 <p><img alt="The Export window. Five pointers show the movie type, the size buttons, the movie quality and the Choose file and start button." src="img/08/t3-export-window-annot.png"></p>
@@ -5499,8 +5539,8 @@ Auto window:  0.004 .. 0.271
 <tbody>
 <tr>
 <td>1</td>
-<td><strong>Movie (AVI)</strong></td>
-<td>The movie type. You choose MP4 in step 28.</td>
+<td><strong>Movie</strong></td>
+<td>The movie type.</td>
 </tr>
 <tr>
 <td>2</td>
@@ -5533,7 +5573,7 @@ Auto window:  0.004 .. 0.271
 <p>Windows shows a window with the title <strong>Export movie</strong>. The file name is <code>rvox.mp4</code>.</p>
 </li>
 <li>
-<p>In the Windows window, choose <strong>MP4 movie (H.264)</strong> as the file type.</p>
+<p>In the Windows window, check that the file type is <strong>MP4 movie (H.264)</strong>.</p>
 <p>The file name ends with <code>.mp4</code>.</p>
 </li>
 <li>
@@ -5549,7 +5589,7 @@ Auto window:  0.004 .. 0.271
 <p>Your web browser opens a page that plays the movie. The movie plays again and again.</p>
 </li>
 </ol>
-<p class="note"><strong>NOTE:</strong> The type <strong>AVI</strong> gives an AVI file. A web browser does not play AVI files. Use MP4 for the web browser.</p>
+<p class="note"><strong>NOTE:</strong> The Windows window also offers the file type <strong>AVI movie (Motion JPEG)</strong>. A web browser does not play AVI files. Use MP4 for the web browser.</p>
 <p class="note"><strong>NOTE:</strong> A tour script cannot use the Windows file window. For this reason the video does not show steps 27 to 31. The pictures below come from the command <code>rvox turntable</code>. This command makes the same type of movie without a window.</p>
 <p><img alt="Three frames of the finished movie, at 0 s, 2 s and 4 s. The specimen turns inside the container." src="img/08/t3-result-frames.png"></p>
 <p><em>Three frames of a turntable movie, made on the command line.</em></p>

@@ -471,11 +471,11 @@ NOTE: Measurements with the same label are one structure. The id of each measure
 
     The program adds id 5 on slice 460.
 
-19. Click the **Label new measurements as** field. Press `Ctrl` + `A`. Type Oval B. Press `Enter`.
+19. Click the **Label new measurements as** field. Type Oval B. Press `Enter`.
 
     The next measurements get the label Oval B.
 
-NOTE: In the **Label new measurements as** field the cursor goes to the end of the old name. `Ctrl` + `A` selects the old name, so that your text replaces it. In the **label** field of a row the program selects the old name for you.
+NOTE: When you click the **Label new measurements as** field or the **label** field of a row, the program selects the old name. Your text replaces it.
 
 20. Turn the wheel towards you 30 steps. Click inside the structure.
 

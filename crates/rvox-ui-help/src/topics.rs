@@ -175,7 +175,7 @@ pub(crate) const ALL: &[Topic] = &[
     // ------------------------------------------------------------------ export
     t("export", "Export", "Save the current view as an image, a movie or an image sequence."),
     t("export.kind.image", "Image", "Save one image of the current view."),
-    t("export.kind.movie", "Movie (AVI)", "Render the animation as a movie file."),
+    t("export.kind.movie", "Movie", "Render the animation as a movie file."),
     t("export.kind.frames", "Image sequence", "Render the animation as one image file for each frame."),
     t("export.size", "Size", "Width and height of the output in pixels."),
     t("export.preset", "Size presets", "Set the size to a common video format."),

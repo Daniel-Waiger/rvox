@@ -2221,7 +2221,17 @@ fn new_label_row(ui: &mut egui::Ui, text: &mut String, list: &rvox_measure::Meas
     });
     ui.horizontal(|ui| {
         let w = 150.0;
-        tip(ui.add(egui::TextEdit::singleline(text).desired_width(w).hint_text("none (unlabelled)").char_limit(rvox_measure::MAX_LABEL_CHARS)), "measure.new-label");
+        let field_id = ui.make_persistent_id("new_label_field");
+        let r = ui.add(egui::TextEdit::singleline(text).id(field_id).desired_width(w).hint_text("none (unlabelled)").char_limit(rvox_measure::MAX_LABEL_CHARS));
+        if r.gained_focus() {
+            // Like the label fields of the list: select the old name, so that typing replaces it.
+            if let Some(mut st) = egui::TextEdit::load_state(ui.ctx(), field_id) {
+                let end = egui::text::CCursor::new(text.chars().count());
+                st.cursor.set_char_range(Some(egui::text::CCursorRange::two(egui::text::CCursor::new(0), end)));
+                st.store(ui.ctx(), field_id);
+            }
+        }
+        tip(r, "measure.new-label");
         let labels = list.labels();
         ui.add_enabled_ui(!labels.is_empty(), |ui| {
             let pick = egui::ComboBox::from_id_salt("new_label_pick").selected_text("").width(8.0).show_ui(ui, |ui| {

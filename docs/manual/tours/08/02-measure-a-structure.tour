@@ -132,10 +132,9 @@ click slice.xy:0.34,0.35
 wait settled
 pause 1.5
 shot t2-slices crop=region.slice.xy,region.side pad=0 caption=off cursor=off
-caption "Click the field. Press Ctrl and A. Type Oval B."
+caption "Click the field. Type Oval B. Press Enter."
 click measure.new-label
 wait 0.6
-key Ctrl+A
 type "Oval B"
 key Enter
 wait 1

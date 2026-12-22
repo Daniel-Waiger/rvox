@@ -114,7 +114,8 @@ Use `rvox <command> --help` for all options. The global option `--backend auto|v
 
 ## Documentation
 
-- [User manual](docs/manual/) - being written.
+- [User manual](docs/manual/README.md) - every menu and tool in eight chapters, with before and after pictures. In the program, an **i** button opens the manual at the topic.
+- [Tutorials](docs/manual/08-tutorials.md) - three step-by-step tutorials, each with a video: look at a dataset, measure a structure, make a movie.
 - [DESIGN.md](DESIGN.md) - goals, conventions and structure.
 - [docs/README.md](docs/README.md) - index of the documentation folder.
 
@@ -169,7 +170,7 @@ In the diagram, "UI crates" are `rvox-ui-tf`, `rvox-ui-panels`, `rvox-ui-slice` 
 
 - Early software (v0.1). Checked on a synthetic phantom and on one real embryo scan. Other scanners and data are untested.
 - About 400 automated tests cover the crates. Windows is the first target; other systems are not tested.
-- The in-app user manual, tooltips and scripted tutorials are being added now.
+- The user manual, the tooltips and the three video tutorials were made with one example scan. Windows file dialogs are described in words; a script cannot show them.
 - There is no installer yet. Build from source.
 - Load times on cold disks and network shares are not measured.
 

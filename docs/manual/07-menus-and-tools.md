@@ -12,7 +12,7 @@ This chapter is a reference of every item in the **File**, **View**, **Tools** a
 - [Keyboard shortcuts](#shortcuts)
 - [Command line](#cli)
 - [If something goes wrong](#trouble)
-- [Limits](#limits)
+- [Limits](#limits-07)
 
 <a id="menu"></a>
 ## Menu bar
@@ -405,7 +405,7 @@ The message is "GPU out of memory uploading a ... volume (... MB) ... Load with 
 
 The messages are in [Export window](04-flight-recorder-and-export.md#export): the 4096 x 2304 limit of MP4, the 1.9 GB limit of AVI, an empty path, and a preview that is not complete.
 
-<a id="limits"></a>
+<a id="limits-07"></a>
 ## Limits
 
 - The **Export** window opens at the top left of the program window. Move it if it covers a control.
