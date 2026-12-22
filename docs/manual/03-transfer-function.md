@@ -48,7 +48,7 @@ The picture shows the section as it looks after you open a dataset. The numbers 
 
 **Details**
 
-The histogram is a bar chart of the whole volume. Low intensities are on the left. The two vertical lines with round handles mark the lower and the upper end of the **intensity window**. Voxels below the window are treated as the lowest value. Voxels above it are treated as the highest value. The window gives more contrast to the range between the handles.
+The histogram at the top is a bar chart of the whole volume. Low intensities are on the left. The two vertical lines with round handles mark the lower and the upper end of the **intensity window**. Voxels below the window are treated as the lowest value. Voxels above it are treated as the highest value. The window gives more contrast to the range between the handles.
 
 The window is shared. It is the same window as the **Window** slider in the Render section. It is also the window of the slice image. See [Slice view](05-slice-view.md#slice.window).
 
@@ -95,7 +95,7 @@ The next picture shows the **Log** box switched on. The bars of the high intensi
 
 **Details**
 
-The canvas shows the active curve as a thick line with round handles. The other four curves are drawn thin and dim, so that you can compare them. The grey bars behind the curves are the histogram. The first and the last point of a curve are the end points.
+The canvas shows the active curve as a thick line with round handles. The other four curves are drawn thin and dim, so that you can compare them. The grey bars behind the curves are the histogram of the intensity window. They use the same range as the horizontal axis of the canvas. A bar and a point at the same place show the same intensity. The first and the last point of a curve are the end points.
 
 ![The curve editor with a selected point. Pointers: canvas, colour strip, point fields](img/03/tf-canvas.png)
 
@@ -236,7 +236,7 @@ To use a preset:
 | Two peaks | Blue and yellow | Two peaks at 0.3 and 0.78 | Two ranges of intensities. |
 | Translucent shell | Blue to red | Low, with a rise at 0.8 | Outer surfaces and inner structure together. |
 
-NOTE: A preset that uses a colour map has 33 points on each colour curve. The default transfer function, which **Reset** gives, has 2 points on each curve. For this reason a click on a colour curve changes a preset in a narrow range only.
+NOTE: A preset that uses a colour map has 33 points on each colour curve. Greyscale from the list is one of these presets. The default transfer function, which **Reset** gives, has 2 points on each curve. For this reason Greyscale from the list and **Reset** give the same grey ramp but not the same points. A click on a colour curve changes a preset in a narrow range only.
 
 ### Before and after: Greyscale to Bone
 
@@ -333,7 +333,7 @@ An edit of the opacity curve in MIP mode changes nothing:
 <a id="tf-limits"></a>
 ## Facts and limits
 
-- The curves work on the intensity inside the window. The histogram **behind the curves** shows the whole range, not the window. With a narrow window, a point on the canvas and the bar behind it do not show the same intensity. Use the window histogram at the top to see the window.
+- The curves work on the intensity inside the window. The histogram **behind the curves** shows the same range as the window. The histogram at the top shows the whole range. Move the window handles to change what the canvas shows.
 - A curve has at least 2 points. The end points have x = 0 and x = 1.
 - The program bakes the curves into a table each time you edit. The 3D view changes while you drag.
 - Presets do not change the window. **Reset** does not change the window.

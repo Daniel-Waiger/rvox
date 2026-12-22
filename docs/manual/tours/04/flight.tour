@@ -123,6 +123,12 @@ wait settled
 shot x-movie crop=export.kind.image,export.info,export.go,export.quality pad=90 caption=off cursor=off
 click export.kind.frames
 wait settled
+shot x-frames-png crop=export.kind.image,export.info,export.go pad=90 caption=off cursor=off
+# the quality slider shows for JPEG only
+click export.format
+wait 0.6
+click text:JPEG
+wait settled
 shot x-frames crop=export.kind.image,export.info,export.go,export.quality pad=90 caption=off cursor=off
 click export.kind.image
 wait settled

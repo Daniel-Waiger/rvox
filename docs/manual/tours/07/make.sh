@@ -11,6 +11,7 @@ mkdir -p "$RAW" "$OUT"
 "$RVOX" --tour $T/menus.tour --tour-out "$RAW"
 cp $T/specs/*.json "$RAW/"
 $IT crop "$RAW/e-dialog-full.png" "$RAW/e-dialog.png" 545 372 1055 545
+$IT crop "$RAW/m-cache-confirm.png" "$RAW/m-cache-confirm-c.png" 560 380 1042 556
 $IT crop "$RAW/w-help.png" "$RAW/w-help-c.png" 0 0 460 780
 $IT crop "$RAW/w-log.png" "$RAW/w-log-c.png" 17 84 715 316
 for f in "$RAW"/v-*.png; do $IT crop "$f" "${f%.png}.c.png" 205 0 965 632; done
@@ -29,3 +30,4 @@ cp "$RAW/w-log-c.png" "$OUT/log-window.png"
 cp "$RAW/w-help-c.png" "$OUT/mouse-controls.png"
 cp "$RAW/w-about.png" "$OUT/about.png"
 ann error e-dialog error-dialog.png
+ann cache-confirm m-cache-confirm-c menu-clear-cache.png

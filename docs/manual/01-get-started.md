@@ -42,14 +42,14 @@ The window has the same parts on both tabs. The side panel shows other sections 
 
 ![The Slice view tab: the menu bar, the tab strip, the slice image, the side panel and the status bar, each with a number](img/01/window-slice.jpg)
 
-*The Slice view tab with five numbered parts.*
+*The Slice view tab with five numbered parts. The **Dataset** section (4) is closed on this tab.*
 
 | No. | Part | Function |
 |---|---|---|
 | 1 | Menu bar | The same menus as on the other tab. |
 | 2 | Tab strip | Switches between the tabs. |
 | 3 | Slice image | One slice of the volume. See [Slice view](05-slice-view.md). |
-| 4 | Side panel | The sections **Dataset**, **Slice view** and **Measure**. The panel is wider than on the other tab. |
+| 4 | Side panel | The sections **Dataset**, **Slice view** and **Measure**. The panel is wider than on the other tab (860 pixels at first). |
 | 5 | Status bar | The same status bar as on the other tab. |
 
 NOTE: A section has a header with a triangle. Click the header to open or close the section. The program remembers which sections are open.
@@ -142,7 +142,9 @@ Observe these rules during a preview:
 
 NOTE: A volume file (NRRD, MetaImage, raw or multi-page TIFF) has no preview and no cache. The program reads the whole file first. Then it applies the region of interest and the decimation.
 
-CAUTION: After you cancel a load, the preview stays on the screen. The texts **Preview (low resolution) - full data loading ...** and **State: low-resolution preview** stay too, although no load runs. Measuring stays off. Press **Reload with these options** to get the full volume. See [Defects and gaps](#defects-and-gaps-found-while-writing).
+**After a cancel.** The program keeps the preview. The overlay of the 3D view says **Preview only (low resolution) - loading stopped. Open the dataset again for full resolution.** The row **State** of the **Dataset** section says **low-resolution preview only; loading stopped**. The measuring tools stay off. The **Measure** section says **Measuring is off: only the preview is loaded. Open the dataset again for full resolution.** The status bar says **Loading cancelled.**
+
+NOTE: To get the full volume after a cancel, open the dataset again.
 
 <a id="dataset"></a>
 ## Dataset section
@@ -151,7 +153,7 @@ CAUTION: After you cancel a load, the preview stays on the screen. The texts **P
 
 **Details**
 
-The section is at the top of the side panel on both tabs. It is empty (**No dataset loaded.**) until you open a dataset. The rows that the program shows depend on the data. The table lists all rows. Rows with a tooltip are marked.
+The section is at the top of the side panel on both tabs. It starts open on the **3D view** tab and closed on the **Slice view** tab. It is empty (**No dataset loaded.**) until you open a dataset. The rows that the program shows depend on the data. The table lists all rows. Rows with a tooltip are marked.
 
 ![The Dataset section with eight numbered parts](img/01/dataset.png)
 
@@ -181,8 +183,8 @@ The other rows:
 |---|---|
 | **Bit depth** | 8-bit or 16-bit. The program does not change it. |
 | **ROI** | The region of interest in source voxels. The row appears only when you loaded a region. |
-| **Preview** | **yes (full resolution loading)** while the preview is on the screen. |
-| **State**, **Time to preview** | Appear during a load. The time is in milliseconds. |
+| **Preview** | **yes (full resolution loading)** while the preview is on the screen. The row keeps this text after a cancel. |
+| **State**, **Time to preview** | Appear while the preview is on the screen. **State** says **low-resolution preview; full data is loading** while the load runs, and **low-resolution preview only; loading stopped** after a cancel. The time is in milliseconds. |
 | **Load time** | The seconds that the load took. |
 | **Throughput** | The megabytes per second that the program read. The text **from cache** replaces it when the cache had the volume. |
 | **Files read** | The number of files and their size in MB. It is 0 for a cached load. |
@@ -281,7 +283,9 @@ The range is 0.05 GB to 1024 GB. A fixed step ignores the budget. The program sh
 
 **Details**
 
-The range is 64 to 16384 voxels. The graphics card limits the size of a 3D texture. The program uses the lower value of your setting and the limit of the graphics card. A fixed step ignores the limit. The program then shows the warning **Warning: longest edge N exceeds the M voxel limit.** The graphics card can refuse such a volume.
+The range is 64 to 16384 voxels. The graphics card limits the size of a 3D texture. The program uses the lower value of your setting and the limit of the graphics card. A fixed step ignores the limit. The program then shows the warning **Warning: longest edge N exceeds the M voxel limit.** The program only warns and still loads the volume. The graphics card can refuse such a volume.
+
+NOTE: If the graphics card refuses the volume, use a larger decimation step or **Auto**.
 
 ### Threads
 
@@ -315,7 +319,7 @@ With **Cache** on, the program writes the volume to the cache after you have it.
 
 - The cache folder is `%LOCALAPPDATA%\rvox\cache`.
 - The cache holds at most 50 GB. The program removes the oldest entries first.
-- **Tools** > **Clear volume cache** deletes all entries. See [Menus and tools](07-menus-and-tools.md).
+- **Tools** > **Clear volume cache** deletes all entries after you confirm. See [Menus and tools](07-menus-and-tools.md).
 
 The example dataset needs 0.04 seconds from the cache.
 
@@ -483,13 +487,6 @@ A tooltip has up to three lines. It opens outside the panel that holds the contr
 *The tooltip of **Mode**. The text is: "Composite shows opacity and colour. MIP shows the brightest voxel on each ray."*
 
 The round "i" button is at the right end of each section header, of the tab strip and of some windows. Click it. The program opens the manual in your web browser at the topic of that section or tab. **Help** > **User manual** opens the first page of the manual.
-
-## Defects and gaps found while writing
-
-These points are about the version of the program that this manual describes.
-
-- After **Cancel** or `Esc` during the full load, the preview texts stay on the screen and measuring stays off. See [What happens while a dataset loads](#what-happens-while-a-dataset-loads).
-- With a fixed decimation step that gives an edge above the maximum dimension, the program only shows a warning. The graphics card can then refuse the volume.
 
 ## See also
 
