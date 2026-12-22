@@ -188,6 +188,9 @@ pub struct Cli {
     /// Debug: start the orthogonal views with the crosshair at this voxel, `x,y,z`.
     #[arg(long, value_name = "X,Y,Z", hide = true)]
     pub cross: Option<String>,
+    /// Debug: show the tooltip of this help topic as if the pointer rested on its control, e.g. `render.quality`.
+    #[arg(long, value_name = "TOPIC-ID", hide = true)]
+    pub hover: Option<String>,
 }
 
 /// `x,y,z` voxel indices for the debug `--cross` flag.

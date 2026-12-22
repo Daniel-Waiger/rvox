@@ -5,8 +5,15 @@ use egui::Ui;
 use rvox_core::{SliceStack, Volume};
 
 fn row(ui: &mut Ui, k: &str, v: impl Into<String>) {
-    ui.label(k);
-    ui.label(v.into());
+    let topic = match k {
+        "Dimensions" => "dataset.dimensions",
+        "Voxel size" => "dataset.voxel-size",
+        "Memory" => "dataset.memory",
+        "Decimation" => "dataset.decimation",
+        _ => "",
+    };
+    rvox_ui_help::tip(ui.label(k), topic);
+    rvox_ui_help::tip(ui.label(v.into()), topic);
     ui.end_row();
 }
 

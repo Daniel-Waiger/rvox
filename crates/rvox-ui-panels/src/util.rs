@@ -35,22 +35,28 @@ pub fn sanitize_range(lo: &mut f32, hi: &mut f32, bmin: f32, bmax: f32, gap: f32
 /// Double-ended range control built from two sliders that cannot cross.
 /// Returns true when either end changed.
 pub fn range_sliders(ui: &mut Ui, label: &str, lo: &mut f32, hi: &mut f32, bmin: f32, bmax: f32, gap: f32) -> bool {
+    range_sliders_with(ui, label, lo, hi, bmin, bmax, gap, "")
+}
+
+/// [`range_sliders`] with a help topic id (`""` for none): the label and both sliders get its tooltip.
+#[allow(clippy::too_many_arguments)]
+pub fn range_sliders_with(ui: &mut Ui, label: &str, lo: &mut f32, hi: &mut f32, bmin: f32, bmax: f32, gap: f32, topic: &str) -> bool {
     let (o_lo, o_hi) = (*lo, *hi);
     sanitize_range(lo, hi, bmin, bmax, gap);
     let mut changed = o_lo != *lo || o_hi != *hi;
     ui.horizontal(|ui| {
-        ui.label(label);
+        rvox_ui_help::tip(ui.label(label), topic);
         let mut a = *lo;
         let hi_now = *hi;
         let max_a = (hi_now - gap).max(bmin);
-        if ui.add(egui::Slider::new(&mut a, bmin..=max_a).fixed_decimals(3).text("min")).changed() {
+        if rvox_ui_help::tip(ui.add(egui::Slider::new(&mut a, bmin..=max_a).fixed_decimals(3).text("min")), topic).changed() {
             *lo = clamp_lo(a as f64, hi_now as f64, gap as f64, bmin as f64) as f32;
             changed = true;
         }
         let mut b = *hi;
         let lo_now = *lo;
         let min_b = (lo_now + gap).min(bmax);
-        if ui.add(egui::Slider::new(&mut b, min_b..=bmax).fixed_decimals(3).text("max")).changed() {
+        if rvox_ui_help::tip(ui.add(egui::Slider::new(&mut b, min_b..=bmax).fixed_decimals(3).text("max")), topic).changed() {
             *hi = clamp_hi(b as f64, lo_now as f64, gap as f64, bmax as f64) as f32;
             changed = true;
         }

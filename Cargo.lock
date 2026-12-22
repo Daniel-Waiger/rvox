@@ -2213,6 +2213,7 @@ dependencies = [
  "rvox-render",
  "rvox-session",
  "rvox-tf",
+ "rvox-ui-help",
  "rvox-ui-panels",
  "rvox-ui-slice",
  "rvox-ui-tf",
@@ -2386,6 +2387,7 @@ version = "0.1.0"
 dependencies = [
  "egui",
  "rvox-core",
+ "rvox-ui-help",
 ]
 
 [[package]]
@@ -2396,6 +2398,7 @@ dependencies = [
  "rvox-core",
  "rvox-measure",
  "rvox-proc",
+ "rvox-ui-help",
 ]
 
 [[package]]
@@ -2404,6 +2407,7 @@ version = "0.1.0"
 dependencies = [
  "egui",
  "rvox-core",
+ "rvox-ui-help",
 ]
 
 [[package]]

@@ -23,11 +23,22 @@
 //! let rect = rvox_ui_help::rect_of(ctx, "render.quality");
 //! ```
 
-use egui::{Context, Id, Rect, Response, Ui};
+mod place;
+mod topics;
+
+pub use place::{GAP, Prefer, Region, place_tooltip, prefer_for_region};
+
+use egui::{Context, Id, Rect, Response, Sense, Ui, vec2};
 use std::collections::HashMap;
 
 /// Longest tooltip, in lines.
 pub const MAX_TIP_LINES: usize = 3;
+
+/// Width at which tooltip text wraps, in points. [`MAX_TIP_LINES`] is measured at this width.
+pub const TIP_WIDTH: f32 = 300.0;
+
+/// Prefix of the ids under which the application records its panel rectangles with [`record_rect`].
+pub const REGION_PREFIX: &str = "region.";
 
 /// One help topic: a control, a group of controls or a whole section.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,7 +53,7 @@ pub struct Topic {
 }
 
 /// Every help topic of the application.
-pub const TOPICS: &[Topic] = &[];
+pub const TOPICS: &[Topic] = topics::ALL;
 
 /// Look up a topic by id.
 pub fn topic(id: &str) -> Option<&'static Topic> {
@@ -108,20 +119,121 @@ pub fn take_manual_request(ctx: &Context) -> Option<String> {
     ctx.data_mut(|d| d.get_temp_mut_or_default::<Registry>(registry_id()).manual_request.take())
 }
 
+/// Make the tooltip of topic `id` appear as if the pointer rested on its control
+/// (debug flag `--hover`). `None` switches it off.
+pub fn set_forced_hover(ctx: &Context, id: Option<&str>) {
+    ctx.data_mut(|d| {
+        match id {
+            Some(i) => {
+                d.insert_temp(forced_id(), i.to_string());
+            }
+            None => {
+                d.remove_temp::<String>(forced_id());
+            }
+        };
+    });
+}
+
+fn forced_id() -> Id {
+    Id::unique("rvox_ui_help_forced_hover")
+}
+
 /// Attach the tooltip of topic `id` to a control and remember where the
 /// control is. Unknown ids only record the rectangle.
 pub fn tip(resp: Response, id: &str) -> Response {
+    tip_with(resp, id, "")
+}
+
+/// Like [`tip`], with a dynamic `extra` sentence (for example a computed value) added under the
+/// text of the topic. The tooltip is placed by the same rules.
+pub fn tip_with(resp: Response, id: &str, extra: &str) -> Response {
+    if id.is_empty() {
+        return resp;
+    }
     record_rect(&resp.ctx, id, resp.rect);
-    match topic(id) {
-        Some(t) if !t.tip.is_empty() => resp.on_hover_text(t.tip),
-        _ => resp,
+    if let Some(t) = topic(id) {
+        let text = if extra.is_empty() { t.tip.to_string() } else { format!("{}\n{extra}", t.tip) };
+        show_tip(&resp, id, &text);
+    }
+    resp
+}
+
+/// Region (panel, menu or window) that holds `resp`, with the side where its tooltips go.
+fn region_of(resp: &Response) -> Option<Region> {
+    use egui::Order;
+    let ctx = &resp.ctx;
+    match resp.layer_id.order {
+        Order::Background => {
+            let c = resp.rect.center();
+            recorded_rects(ctx)
+                .into_iter()
+                .filter(|(k, r)| k.starts_with(REGION_PREFIX) && r.contains(c))
+                .min_by(|a, b| a.1.area().total_cmp(&b.1.area()))
+                .map(|(k, rect)| Region { rect, prefer: prefer_for_region(&k) })
+        }
+        Order::Tooltip | Order::Debug => None,
+        order => ctx.memory(|m| m.area_rect(resp.layer_id.id)).map(|rect| Region { rect, prefer: if order == Order::Foreground { Prefer::Right } else { Prefer::Beside } }),
     }
 }
 
-/// A small "i" button that opens the manual section of topic `id`.
+/// Size of the tooltip frame for `text`, measured with the real text layout.
+pub fn tip_size(ctx: &Context, text: &str) -> egui::Vec2 {
+    let style = ctx.global_style();
+    let font = egui::TextStyle::Body.resolve(&style);
+    let galley = ctx.layer_painter(egui::LayerId::background()).layout(text.to_string(), font, style.visuals.text_color(), TIP_WIDTH);
+    galley.size() + egui::Frame::popup(&style).total_margin().sum()
+}
+
+fn show_tip(resp: &Response, id: &str, text: &str) {
+    let ctx = &resp.ctx;
+    let forced = ctx.data(|d| d.get_temp::<String>(forced_id())).is_some_and(|f| f == id);
+    if !forced && !egui::Tooltip::should_show_tooltip(resp, false) {
+        return;
+    }
+    let size = tip_size(ctx, text);
+    let pos = place_tooltip(resp.rect, region_of(resp), ctx.content_rect(), size);
+    let area_id = egui::Tooltip::tooltip_id(resp.id, 0);
+    egui::Area::new(area_id).order(egui::Order::Tooltip).fixed_pos(pos).interactable(false).constrain(true).show(ctx, |ui| {
+        egui::Frame::popup(ui.style()).show(ui, |ui| {
+            ui.set_max_width(TIP_WIDTH);
+            ui.add(egui::Label::new(text));
+        });
+    });
+    if forced {
+        ctx.request_repaint();
+    }
+}
+
+const INFO_SIZE: f32 = 18.0;
+
+/// A small round "i" button that opens the manual section of topic `id`.
 pub fn info_button(ui: &mut Ui, id: &str) -> Response {
-    let resp = ui.small_button("i").on_hover_text("Open the manual at this topic");
+    let (rect, _) = ui.allocate_exact_size(vec2(INFO_SIZE, INFO_SIZE), Sense::hover());
+    info_button_at(ui, rect, id)
+}
+
+/// The "i" button at a given rectangle (for example on top of a header bar). It takes the clicks
+/// in its rectangle; the widgets below do not see them.
+pub fn info_button_at(ui: &mut Ui, rect: Rect, id: &str) -> Response {
+    let resp = ui.interact(rect, ui.scope_id().with(("rvox_info_button", id, rect.min.x as i32, rect.min.y as i32)), Sense::click());
     record_rect(ui.ctx(), &format!("{id}.info"), resp.rect);
+    if ui.is_rect_visible(rect) {
+        let hot = resp.hovered() || resp.has_focus();
+        let c = rect.center();
+        let r = rect.width().min(rect.height()) * 0.5 - 1.0;
+        let (fill, line, ink) = if hot {
+            (egui::Color32::from_rgb(110, 150, 230), egui::Color32::WHITE, egui::Color32::WHITE)
+        } else {
+            (egui::Color32::from_black_alpha(70), egui::Color32::from_gray(210), egui::Color32::from_gray(235))
+        };
+        let p = ui.painter();
+        p.circle_filled(c, r, fill);
+        p.circle_stroke(c, r, egui::Stroke::new(1.2, line));
+        p.text(c + vec2(0.0, 0.5), egui::Align2::CENTER_CENTER, "i", egui::FontId::new(r * 1.35, egui::FontFamily::Proportional), ink);
+    }
+    if let Some(t) = topic("help.info") {
+        show_tip(&resp, &format!("{id}.info"), t.tip);
+    }
     if resp.clicked() {
         request_manual(ui.ctx(), id);
     }
@@ -148,11 +260,184 @@ mod tests {
 
     #[test]
     fn topics_are_well_formed() {
+        assert!(TOPICS.len() > 200);
         for t in TOPICS {
-            assert!(!t.id.is_empty() && t.id.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '.' || c == '-'), "{}", t.id);
+            assert!(!t.id.is_empty() && !t.id.starts_with('.') && !t.id.ends_with('.'), "{}", t.id);
+            assert!(t.id.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '.' || c == '-'), "{}", t.id);
             assert!(!t.title.is_empty(), "{}", t.id);
-            assert!(t.tip.lines().count() <= MAX_TIP_LINES, "{} has too many lines", t.id);
+            assert!(!t.tip.trim().is_empty(), "{} has no tooltip", t.id);
             assert_eq!(TOPICS.iter().filter(|o| o.id == t.id).count(), 1, "duplicate id {}", t.id);
+            assert!(!t.tip.to_lowercase().contains("please"), "{}", t.id);
+            assert!(!t.tip.contains(" will "), "{}: use the present tense", t.id);
         }
+    }
+
+    #[test]
+    fn every_dotted_topic_has_its_section_topic() {
+        for t in TOPICS {
+            if let Some((section, _)) = t.id.split_once('.') {
+                assert!(topic(section).is_some(), "{} has no section topic {section}", t.id);
+            }
+        }
+    }
+
+    /// A context that has run one frame, so that fonts exist.
+    fn ctx_with_fonts() -> Context {
+        let ctx = Context::default();
+        let mut out = ctx.run_ui(Default::default(), |_| {});
+        out.textures_delta.clear();
+        ctx
+    }
+
+    /// Number of lines of `text` when wrapped at [`TIP_WIDTH`], measured with egui's text layout.
+    fn wrapped_lines(ctx: &Context, text: &str) -> usize {
+        let style = ctx.global_style();
+        let font = egui::TextStyle::Body.resolve(&style);
+        let galley = ctx.layer_painter(egui::LayerId::background()).layout(text.to_string(), font, egui::Color32::WHITE, TIP_WIDTH);
+        galley.rows.len()
+    }
+
+    #[test]
+    fn every_tooltip_fits_in_three_lines() {
+        let ctx = ctx_with_fonts();
+        let mut too_long = Vec::new();
+        for t in TOPICS {
+            let n = wrapped_lines(&ctx, t.tip);
+            assert!(n >= 1, "{}", t.id);
+            if n > MAX_TIP_LINES {
+                too_long.push(format!("{} ({n} lines): {}", t.id, t.tip));
+            }
+        }
+        assert!(too_long.is_empty(), "tooltips longer than {MAX_TIP_LINES} lines:\n{}", too_long.join("\n"));
+        // The measurement itself works: a long text needs more lines.
+        assert!(wrapped_lines(&ctx, &"word ".repeat(60)) > MAX_TIP_LINES);
+    }
+
+    #[test]
+    fn tip_size_follows_the_text() {
+        let ctx = ctx_with_fonts();
+        let short = tip_size(&ctx, "Short.");
+        let long = tip_size(&ctx, &"word ".repeat(40));
+        assert!(long.y > short.y);
+        assert!(long.x <= TIP_WIDTH + 40.0);
+    }
+
+    #[test]
+    fn manual_anchor_falls_back_to_the_section() {
+        assert_eq!(manual_anchor("render.mode"), "render.mode");
+        assert_eq!(manual_anchor("render.nonexistent"), "render");
+        assert_eq!(manual_anchor("nothing.at.all"), "nothing.at.all");
+    }
+
+    // ------------------------------------------------------------ source scan
+
+    /// Topics that name no single control: they are only the target of the manual links or of
+    /// mouse actions in the 3-D viewport and the slice viewer.
+    const MANUAL_ONLY: &[&str] = &[
+        "help.info", "menu", "dialog", "viewport", "viewport.orbit", "viewport.pan", "viewport.zoom", "viewport.fit", "viewport.carve", "viewport.drop",
+        "viewer", "viewer.navigate", "viewer.ortho",
+        "status", "status.message", "status.stats", "status.gpu",
+    ];
+
+    fn rust_sources() -> Vec<(String, String)> {
+        let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let mut out = Vec::new();
+        for entry in std::fs::read_dir(crates).unwrap().flatten() {
+            if entry.file_name() == "rvox-ui-help" {
+                continue;
+            }
+            let mut stack = vec![entry.path().join("src")];
+            while let Some(dir) = stack.pop() {
+                let Ok(rd) = std::fs::read_dir(&dir) else { continue };
+                for e in rd.flatten() {
+                    let p = e.path();
+                    if p.is_dir() {
+                        stack.push(p);
+                    } else if p.extension().is_some_and(|x| x == "rs") {
+                        out.push((p.display().to_string(), std::fs::read_to_string(&p).unwrap()));
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// End (byte index of the closing parenthesis) of the call whose arguments start at `from`.
+    fn call_end(text: &str, from: usize) -> usize {
+        let (mut depth, mut in_str, mut prev) = (1, false, '\0');
+        for (i, c) in text[from..].char_indices() {
+            match c {
+                '"' if prev != '\\' => in_str = !in_str,
+                '(' if !in_str => depth += 1,
+                ')' if !in_str => {
+                    depth -= 1;
+                    if depth == 0 {
+                        return from + i;
+                    }
+                }
+                _ => {}
+            }
+            prev = c;
+        }
+        text.len()
+    }
+
+    /// All string literals of `text` that look like topic ids.
+    fn id_literals(text: &str) -> Vec<String> {
+        let mut v = Vec::new();
+        let mut rest = text;
+        while let Some(i) = rest.find('"') {
+            let after = &rest[i + 1..];
+            let Some(j) = after.find('"') else { break };
+            let lit = &after[..j];
+            if !lit.is_empty() && lit.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '.' || c == '-') {
+                v.push(lit.to_string());
+            }
+            rest = &after[j + 1..];
+        }
+        v
+    }
+
+    #[test]
+    fn ids_used_in_the_code_exist_and_every_control_topic_is_used() {
+        let sources = rust_sources();
+        assert!(!sources.is_empty(), "no sources found");
+        let mut used = std::collections::HashSet::new();
+        let mut missing = Vec::new();
+        for (path, text) in &sources {
+            // Every id passed to tip(, tip_with( or info_button( must exist.
+            for call in ["tip(", "tip_with(", "info_button(", "info_button_at("] {
+                let mut from = 0;
+                while let Some(i) = text[from..].find(call) {
+                    let start = from + i;
+                    from = start + call.len();
+                    let prev = text[..start].chars().next_back();
+                    if prev.is_some_and(|c| c.is_alphanumeric() || c == '_') && !text[..start].ends_with("help::") {
+                        continue; // part of a longer name such as `fn tip(`'s relatives
+                    }
+                    let line_start = text[..start].rfind('\n').map_or(0, |n| n + 1);
+                    if text[line_start..start].contains("fn ") {
+                        continue;
+                    }
+                    // Look at the call up to the end of its statement (generous window).
+                    let end = call_end(text, from);
+                    let lits = id_literals(&text[from..end]);
+                    // Dotted literals are ids; the id of info_button( is its first literal (may have no dot).
+                    let main = if call.starts_with("info_button") { lits.first() } else { None };
+                    for lit in lits.iter().filter(|l| l.contains('.') || Some(*l) == main) {
+                        // `tip(resp, "")` (no topic) is allowed.
+                        if topic(lit).is_none() && !(lit.is_empty()) {
+                            missing.push(format!("{path}: {call}{lit}"));
+                        }
+                    }
+                }
+            }
+            for lit in id_literals(text) {
+                used.insert(lit);
+            }
+        }
+        assert!(missing.is_empty(), "ids that are not in TOPICS:\n{}", missing.join("\n"));
+        let unused: Vec<&str> = TOPICS.iter().map(|t| t.id).filter(|id| !MANUAL_ONLY.contains(id) && !used.contains(*id)).collect();
+        assert!(unused.is_empty(), "topics never used in the code:\n{}", unused.join("\n"));
     }
 }

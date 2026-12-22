@@ -35,33 +35,30 @@ pub fn camera_panel(ui: &mut Ui, cam: &mut CameraState) -> CameraPanelOutput {
     cam.fov_y_deg = cam.fov_y_deg.clamp(5.0, 120.0);
 
     egui::Grid::new("rvox_views").num_columns(3).spacing([4.0, 4.0]).show(ui, |ui| {
-        let mut b = |ui: &mut Ui, name: &str, tip: &str, r: ViewRequest| {
-            if ui.button(name).on_hover_text(tip).clicked() {
+        let mut b = |ui: &mut Ui, name: &str, topic: &str, r: ViewRequest| {
+            if rvox_ui_help::tip(ui.button(name), topic).clicked() {
                 out.request = Some(r);
             }
         };
-        b(ui, "Front", "View from the front (-Y side)", ViewRequest::Front);
-        b(ui, "Back", "View from the back", ViewRequest::Back);
-        b(ui, "Left", "View from the left", ViewRequest::Left);
+        b(ui, "Front", "camera.view.front", ViewRequest::Front);
+        b(ui, "Back", "camera.view.back", ViewRequest::Back);
+        b(ui, "Left", "camera.view.left", ViewRequest::Left);
         ui.end_row();
-        b(ui, "Right", "View from the right", ViewRequest::Right);
-        b(ui, "Top", "View from above", ViewRequest::Top);
-        b(ui, "Bottom", "View from below", ViewRequest::Bottom);
+        b(ui, "Right", "camera.view.right", ViewRequest::Right);
+        b(ui, "Top", "camera.view.top", ViewRequest::Top);
+        b(ui, "Bottom", "camera.view.bottom", ViewRequest::Bottom);
         ui.end_row();
-        b(ui, "Iso", "Isometric three-quarter view", ViewRequest::Isometric);
-        b(ui, "Slice", "Look along the slice axis (like a CT slice)", ViewRequest::Slice);
-        b(ui, "Fit", "Frame the whole volume", ViewRequest::Fit);
+        b(ui, "Iso", "camera.view.iso", ViewRequest::Isometric);
+        b(ui, "Slice", "camera.view.slice", ViewRequest::Slice);
+        b(ui, "Fit", "camera.view.fit", ViewRequest::Fit);
         ui.end_row();
     });
 
     ui.horizontal(|ui| {
-        ui.label("Projection");
-        out.changed |= ui.selectable_value(&mut cam.projection, Projection::Perspective, "Perspective").changed();
-        out.changed |= ui.selectable_value(&mut cam.projection, Projection::Orthographic, "Orthographic").changed();
+        rvox_ui_help::tip(ui.label("Projection"), "camera.projection");
+        out.changed |= rvox_ui_help::tip(ui.selectable_value(&mut cam.projection, Projection::Perspective, "Perspective"), "camera.projection").changed();
+        out.changed |= rvox_ui_help::tip(ui.selectable_value(&mut cam.projection, Projection::Orthographic, "Orthographic"), "camera.projection").changed();
     });
-    out.changed |= ui
-        .add(egui::Slider::new(&mut cam.fov_y_deg, 5.0..=120.0).suffix("°").text("field of view"))
-        .on_hover_text("Vertical field of view. Also sets the framing in orthographic mode.")
-        .changed();
+    out.changed |= rvox_ui_help::tip(ui.add(egui::Slider::new(&mut cam.fov_y_deg, 5.0..=120.0).suffix("°").text("field of view")), "camera.fov").changed();
     out
 }

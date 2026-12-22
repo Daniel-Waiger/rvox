@@ -15,6 +15,7 @@ use rvox_export::ImageFormat;
 use rvox_proc::Axis;
 use rvox_render::VolumeRenderer;
 use rvox_session::{Settings, WindowState};
+use rvox_ui_help::{info_button, tip};
 use rvox_ui_panels as panels;
 use rvox_ui_panels::{ClipRequest, TimelineAction, ViewRequest};
 use rvox_ui_slice::{ListView, MeasurePanelExtras, SLICE_TEXTURE_OPTIONS, SliceViewExtras, SliceViewInput, label_color32, measure_panel_with};
@@ -205,6 +206,8 @@ pub struct RvoxApp {
     debug_face: Option<crate::clipdrag::Face>,
     /// Debug (`--sections`): force all side-panel sections open or closed.
     sections_force: Option<bool>,
+    /// Debug (`--hover`): help topic whose tooltip is shown as if hovered.
+    hover: Option<String>,
     /// Most recent finished movie / frame export (file or folder).
     last_export: Option<PathBuf>,
     /// "Export finished" window: summary text of the export just completed.
@@ -327,6 +330,7 @@ impl RvoxApp {
             clip_drag: None,
             clip_hover: None,
             debug_face,
+            hover: cli.hover.clone(),
             sections_force: match cli.sections.as_deref() { Some("open") => Some(true), Some("closed") => Some(false), _ => None },
             last_export: None,
             export_done: None,
@@ -789,17 +793,18 @@ impl RvoxApp {
 
     fn menu_bar(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
+        rvox_ui_help::record_rect(&ctx, "region.panel.menubar", ui.max_rect());
         egui::MenuBar::new().ui(ui, |ui| {
-            ui.menu_button("File", |ui| {
-                if ui.button("Open folder...").on_hover_text("Ctrl+O").clicked() {
+            let m_file = ui.menu_button("File", |ui| {
+                if tip(ui.button("Open folder..."), "menu.file.open-folder").clicked() {
                     self.open_dialog(&ctx, DialogKind::OpenFolder);
                     ui.close();
                 }
-                if ui.button("Open file...").clicked() {
+                if tip(ui.button("Open file..."), "menu.file.open-file").clicked() {
                     self.open_dialog(&ctx, DialogKind::OpenFile);
                     ui.close();
                 }
-                ui.menu_button("Open recent", |ui| {
+                let recent_menu = ui.menu_button("Open recent", |ui| {
                     let recent = self.state.settings.recent_files.clone();
                     if recent.is_empty() {
                         ui.weak("No recent datasets");
@@ -811,130 +816,151 @@ impl RvoxApp {
                         }
                     }
                 });
+                tip(recent_menu.response, "menu.file.open-recent");
                 ui.separator();
-                if ui.button("Open project...").clicked() {
+                if tip(ui.button("Open project..."), "menu.file.open-project").clicked() {
                     self.open_dialog(&ctx, DialogKind::OpenProject);
                     ui.close();
                 }
-                if ui.button("Save project...").clicked() {
+                if tip(ui.button("Save project..."), "menu.file.save-project").clicked() {
                     self.open_dialog(&ctx, DialogKind::SaveProject);
                     ui.close();
                 }
                 ui.separator();
-                if ui.button("Export screenshot...").clicked() {
+                if tip(ui.button("Export screenshot..."), "menu.file.export-screenshot").clicked() {
                     self.open_export(ExportKind::Image);
                     ui.close();
                 }
-                if ui.button("Export movie / frames...").clicked() {
+                if tip(ui.button("Export movie / frames..."), "menu.file.export-movie").clicked() {
                     self.open_export(ExportKind::Movie);
                     ui.close();
                 }
                 let playable = self.last_export.as_deref().is_some_and(crate::player::browser_can_play);
-                if ui.add_enabled(playable, egui::Button::new("Play last movie in web browser")).clicked() {
+                if tip(ui.add_enabled(playable, egui::Button::new("Play last movie in web browser")), "menu.file.play-last-movie").clicked() {
                     self.play_last_export();
                     ui.close();
                 }
-                if ui.add_enabled(self.last_export.is_some(), egui::Button::new("Show last export in folder")).clicked() {
+                if tip(ui.add_enabled(self.last_export.is_some(), egui::Button::new("Show last export in folder")), "menu.file.show-last-export").clicked() {
                     self.show_last_export();
                     ui.close();
                 }
-                ui.menu_button("Export volume", |ui| {
-                    for (label, f) in [
-                        ("NRRD (.nrrd)", VolFormat::Nrrd),
-                        ("MetaImage (.mhd + .raw)", VolFormat::Mhd),
-                        ("Raw (.raw)", VolFormat::Raw),
-                        ("TIFF stack (folder)", VolFormat::TiffStack),
+                let export_menu = ui.menu_button("Export volume", |ui| {
+                    for (label, f, topic) in [
+                        ("NRRD (.nrrd)", VolFormat::Nrrd, "menu.file.export-volume.nrrd"),
+                        ("MetaImage (.mhd + .raw)", VolFormat::Mhd, "menu.file.export-volume.mhd"),
+                        ("Raw (.raw)", VolFormat::Raw, "menu.file.export-volume.raw"),
+                        ("TIFF stack (folder)", VolFormat::TiffStack, "menu.file.export-volume.tiff"),
                     ] {
-                        if ui.button(label).clicked() {
+                        if tip(ui.button(label), topic).clicked() {
                             self.open_dialog(&ctx, DialogKind::ExportVolume(f));
                             ui.close();
                         }
                     }
                 });
+                tip(export_menu.response, "menu.file.export-volume");
                 ui.separator();
-                if ui.button("Quit").clicked() {
+                if tip(ui.button("Quit"), "menu.file.quit").clicked() {
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                 }
             });
-            ui.menu_button("View", |ui| {
-                ui.menu_button("Standard views", |ui| {
-                    for (label, r) in [
-                        ("Front", ViewRequest::Front),
-                        ("Back", ViewRequest::Back),
-                        ("Left", ViewRequest::Left),
-                        ("Right", ViewRequest::Right),
-                        ("Top", ViewRequest::Top),
-                        ("Bottom", ViewRequest::Bottom),
-                        ("Isometric", ViewRequest::Isometric),
-                        ("Slice direction", ViewRequest::Slice),
+            tip(m_file.response, "menu.file");
+            let m_view = ui.menu_button("View", |ui| {
+                let views_menu = ui.menu_button("Standard views", |ui| {
+                    for (label, r, topic) in [
+                        ("Front", ViewRequest::Front, "camera.view.front"),
+                        ("Back", ViewRequest::Back, "camera.view.back"),
+                        ("Left", ViewRequest::Left, "camera.view.left"),
+                        ("Right", ViewRequest::Right, "camera.view.right"),
+                        ("Top", ViewRequest::Top, "camera.view.top"),
+                        ("Bottom", ViewRequest::Bottom, "camera.view.bottom"),
+                        ("Isometric", ViewRequest::Isometric, "camera.view.iso"),
+                        ("Slice direction", ViewRequest::Slice, "camera.view.slice"),
                     ] {
-                        if ui.button(label).clicked() {
+                        if tip(ui.button(label), topic).clicked() {
                             self.state.request_view(r);
                             ui.close();
                         }
                     }
                 });
-                if ui.button("Fit to window").on_hover_text("F or double-click").clicked() {
+                tip(views_menu.response, "menu.view.standard-views");
+                if tip(ui.button("Fit to window"), "menu.view.fit").clicked() {
                     self.state.fit_camera();
                     ui.close();
                 }
-                ui.menu_button("Projection", |ui| {
+                let proj_menu = ui.menu_button("Projection", |ui| {
                     use rvox_core::Projection::*;
                     let cur = self.state.camera.projection;
-                    if ui.radio(cur == Perspective, "Perspective").clicked() {
+                    if tip(ui.radio(cur == Perspective, "Perspective"), "camera.projection").clicked() {
                         self.state.set_projection(Perspective);
                     }
-                    if ui.radio(cur == Orthographic, "Orthographic").clicked() {
+                    if tip(ui.radio(cur == Orthographic, "Orthographic"), "camera.projection").clicked() {
                         self.state.set_projection(Orthographic);
                     }
                 });
+                tip(proj_menu.response, "menu.view.projection");
                 ui.separator();
-                ui.checkbox(&mut self.state.render.show_bbox, "Bounding box");
-                ui.checkbox(&mut self.state.render.show_axes, "Axes");
-                ui.checkbox(&mut self.state.render.show_scale_bar, "Scale bar");
+                tip(ui.checkbox(&mut self.state.render.show_bbox, "Bounding box"), "menu.view.box");
+                tip(ui.checkbox(&mut self.state.render.show_axes, "Axes"), "menu.view.axes");
+                tip(ui.checkbox(&mut self.state.render.show_scale_bar, "Scale bar"), "menu.view.scale-bar");
                 ui.separator();
-                if ui.radio(self.tab == Tab::View3d, "3D view").on_hover_text("Ctrl+1").clicked() {
+                if tip(ui.radio(self.tab == Tab::View3d, "3D view"), "menu.view.tab-3d").clicked() {
                     self.set_tab(Tab::View3d);
                     ui.close();
                 }
-                if ui.radio(self.tab == Tab::Slice, "Slice view").on_hover_text("Ctrl+2").clicked() {
+                if tip(ui.radio(self.tab == Tab::Slice, "Slice view"), "menu.view.tab-slice").clicked() {
                     self.set_tab(Tab::Slice);
                     ui.close();
                 }
                 ui.separator();
-                ui.checkbox(&mut self.show_side, "Side panel");
-                ui.add_enabled(self.tab == Tab::View3d, egui::Checkbox::new(&mut self.show_timeline, "Timeline"));
+                tip(ui.checkbox(&mut self.show_side, "Side panel"), "menu.view.side-panel");
+                tip(ui.add_enabled(self.tab == Tab::View3d, egui::Checkbox::new(&mut self.show_timeline, "Timeline")), "menu.view.timeline");
             });
-            ui.menu_button("Tools", |ui| {
-                if ui.button("Diagnostics...").clicked() {
+            tip(m_view.response, "menu.view");
+            let m_tools = ui.menu_button("Tools", |ui| {
+                if tip(ui.button("Diagnostics..."), "menu.tools.diagnostics").clicked() {
                     self.open_diagnostics();
                     ui.close();
                 }
-                if ui.button("Show log").clicked() {
+                if tip(ui.button("Show log"), "menu.tools.log").clicked() {
                     self.show_log = true;
                     ui.close();
                 }
-                if ui.button("Open log folder").clicked() {
+                if tip(ui.button("Open log folder"), "menu.tools.log-folder").clicked() {
                     self.open_log_folder();
                     ui.close();
                 }
                 ui.separator();
-                if ui.button("Clear volume cache").clicked() {
+                if tip(ui.button("Clear volume cache"), "menu.tools.clear-cache").clicked() {
                     self.state.clear_cache();
                     ui.close();
                 }
             });
-            ui.menu_button("Help", |ui| {
-                if ui.button("Mouse controls").clicked() {
+            tip(m_tools.response, "menu.tools");
+            let m_help = ui.menu_button("Help", |ui| {
+                if tip(ui.button("User manual"), "menu.help.manual").clicked() {
+                    rvox_ui_help::request_manual(&ctx, "");
+                    ui.close();
+                }
+                if tip(ui.button("Mouse controls"), "menu.help.mouse-controls").clicked() {
                     self.show_help = true;
                     ui.close();
                 }
-                if ui.button("About RVox").clicked() {
+                if tip(ui.button("About RVox"), "menu.help.about").clicked() {
                     self.show_about = true;
                     ui.close();
                 }
             });
+            tip(m_help.response, "menu.help");
         });
+    }
+
+    /// Open the user manual at `topic` in the web browser (the start page for an empty topic).
+    fn open_manual(&mut self, topic: &str) {
+        match crate::manual::open_manual(topic) {
+            Ok(crate::manual::Opened::Local(_)) => self.state.info("Opened the user manual in the web browser."),
+            Ok(crate::manual::Opened::Online(tried)) => self.state.warn(crate::manual::not_found_message(&tried)),
+            Err(e) => self.state.warn(format!("Could not open the user manual: {e}")),
+        }
     }
 
     fn open_export(&mut self, kind: ExportKind) {
@@ -979,6 +1005,7 @@ impl RvoxApp {
 
     fn status_bar(&mut self, ui: &mut egui::Ui) {
         egui::Panel::bottom("status_bar").show(ui, |ui| {
+            rvox_ui_help::record_rect(ui.ctx(), "region.panel.status", ui.max_rect().expand(8.0));
             let mut cancel_load = false;
             if let Some(l) = &self.state.load {
                 let label = if l.got_preview { "Loading full resolution" } else { "Loading" };
@@ -989,7 +1016,7 @@ impl RvoxApp {
                 ui.horizontal(|ui| {
                     ui.label(format!("Exporting frame {}/{}", m.done(), m.total()));
                     ui.add(egui::ProgressBar::new(m.fraction()).desired_width(200.0));
-                    cancel_movie = ui.button("Cancel export").clicked();
+                    cancel_movie = tip(ui.button("Cancel export"), "status.cancel").clicked();
                 });
             }
             let mut cancel_task = false;
@@ -997,7 +1024,7 @@ impl RvoxApp {
                 ui.horizontal(|ui| {
                     ui.label(&t.label);
                     ui.add(egui::ProgressBar::new(t.progress.fraction()).animate(t.progress.total() == 0).desired_width(160.0));
-                    cancel_task = ui.button("Cancel").clicked();
+                    cancel_task = tip(ui.button("Cancel"), "status.cancel").clicked();
                 });
             }
             ui.horizontal(|ui| {
@@ -1008,23 +1035,24 @@ impl RvoxApp {
                             Severity::Warn => Color32::from_rgb(230, 170, 40),
                             Severity::Error => Color32::from_rgb(235, 90, 80),
                         };
-                        ui.add(egui::Label::new(egui::RichText::new(&m.text).color(color)).truncate());
+                        tip(ui.add(egui::Label::new(egui::RichText::new(&m.text).color(color)).truncate()), "status.message");
                     }
                     None => {
-                        ui.weak("Ready. Drop a dataset folder or file onto the window to open it.");
+                        tip(ui.weak("Ready. Drop a dataset folder or file onto the window to open it."), "viewport.drop");
                     }
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    match &self.adapter {
+                    let gpu = match &self.adapter {
                         Some(a) => ui.label(format!("GPU: {} ({:?})", a.name, a.backend)),
                         None => ui.colored_label(Color32::from_rgb(235, 90, 80), "GPU: none"),
                     };
+                    tip(gpu, "status.gpu");
                     if let Some(s) = &self.state.load_stats {
                         ui.separator();
-                        ui.label(describe_stats(s));
+                        tip(ui.label(describe_stats(s)), "status.stats");
                     } else if let Some(p) = self.state.time_to_preview {
                         ui.separator();
-                        ui.label(format!("preview in {} ms", p.as_millis()));
+                        tip(ui.label(format!("preview in {} ms", p.as_millis())), "status.stats");
                     }
                 });
             });
@@ -1043,6 +1071,7 @@ impl RvoxApp {
     fn timeline_panel(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         egui::Panel::bottom("timeline").resizable(false).show(ui, |ui| {
+            rvox_ui_help::record_rect(ui.ctx(), "region.panel.timeline", ui.max_rect().expand(8.0));
             let force = self.sections_force;
             let shown = sections::section(ui, "Flight recorder", true, force, |ui| {
                 panels::timeline_panel(ui, &mut self.state.anim, &mut self.state.timeline)
@@ -1073,6 +1102,7 @@ impl RvoxApp {
         // The Slice tab needs room for the measurement table, so it keeps its own width.
         let (id, default, max) = if self.tab == Tab::Slice { ("side_slice", 810.0, 1100.0) } else { ("side", 360.0, 640.0) };
         egui::Panel::right(id).default_size(default).size_range(280.0..=max).show(ui, |ui| {
+            rvox_ui_help::record_rect(ui.ctx(), "region.panel.side", ui.max_rect().expand(8.0));
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                 sections::section(ui, "Dataset", true, force, |ui| {
                     let extra = self.info_lines();
@@ -1089,7 +1119,7 @@ impl RvoxApp {
                         self.state.mark_settings_dirty();
                     }
                     ui.horizontal(|ui| {
-                        if ui.add_enabled(self.state.dataset_path.is_some(), egui::Button::new("Reload with these options")).clicked() {
+                        if tip(ui.add_enabled(self.state.dataset_path.is_some(), egui::Button::new("Reload with these options")), "load.reload").clicked() {
                             self.state.reload();
                         }
                     });
@@ -1100,8 +1130,8 @@ impl RvoxApp {
                         self.state.note_render_edit(&old);
                     }
                     ui.horizontal(|ui| {
-                        ui.label("Quality while moving");
-                        if ui.add(egui::Slider::new(&mut self.state.settings.interactive_quality, 0.1..=2.0).logarithmic(true)).changed() {
+                        tip(ui.label("Quality while moving"), "render.interactive-quality");
+                        if tip(ui.add(egui::Slider::new(&mut self.state.settings.interactive_quality, 0.1..=2.0).logarithmic(true)), "render.interactive-quality").changed() {
                             self.state.mark_settings_dirty();
                         }
                     });
@@ -1159,12 +1189,17 @@ impl RvoxApp {
                 ui.label("Plane");
                 for (axis, name) in [(Axis::Z, "XY"), (Axis::Y, "XZ"), (Axis::X, "YZ")] {
                     debug_assert_eq!(plane_label(axis), name);
-                    if ui.selectable_label(!self.slice.is_ortho() && self.slice.plane == axis, name).clicked() {
+                    let topic = match axis {
+                        Axis::Z => "slice.plane.xy",
+                        Axis::Y => "slice.plane.xz",
+                        Axis::X => "slice.plane.yz",
+                    };
+                    if tip(ui.selectable_label(!self.slice.is_ortho() && self.slice.plane == axis, name), topic).clicked() {
                         self.slice.set_layout(Layout::Single, Some(v));
                         self.slice.set_plane(axis, Some(v));
                     }
                 }
-                if ui.selectable_label(self.slice.is_ortho(), "Ortho").on_hover_text("Orthogonal views: XY, XZ and YZ together").clicked() {
+                if tip(ui.selectable_label(self.slice.is_ortho(), "Ortho"), "slice.ortho").clicked() {
                     self.slice.set_layout(Layout::Ortho, Some(v));
                 }
             });
@@ -1174,31 +1209,31 @@ impl RvoxApp {
                     let mut idx = self.slice.index[axis_slot(axis)];
                     let src = self.slice.source_slice_of(axis, v);
                     ui.horizontal(|ui| {
-                        ui.add_sized([92.0, 18.0], egui::Label::new(egui::RichText::new(label).color(plane_color(axis))));
+                        tip(ui.add_sized([92.0, 18.0], egui::Label::new(egui::RichText::new(label).color(plane_color(axis)))), "slice.ortho.index");
                         ui.spacing_mut().slider_width = (ui.available_width() - if src.is_some() { 190.0 } else { 110.0 }).max(80.0);
-                        if ui.add(egui::Slider::new(&mut idx, 0..=n - 1)).changed() {
+                        if tip(ui.add(egui::Slider::new(&mut idx, 0..=n - 1)), "slice.ortho.index").changed() {
                             self.slice.set_index_of(axis, idx, v);
                         }
-                        ui.weak(format!("/ {}", n - 1)).on_hover_text("Slices are numbered from 0, like the slice files. The number after the slash is the last slice.");
+                        tip(ui.weak(format!("/ {}", n - 1)), "slice.last");
                         if let Some(src) = src {
-                            ui.weak(format!("(source {src})")).on_hover_text("Slice number in the full-resolution source dataset");
+                            tip(ui.weak(format!("(source {src})")), "slice.source");
                         }
                     });
                 }
-                ui.checkbox(&mut self.slice.crosshair, "Crosshair").on_hover_text("Draw the lines where the other two planes cut through each view");
+                tip(ui.checkbox(&mut self.slice.crosshair, "Crosshair"), "slice.crosshair");
             } else {
                 let n = rvox_proc::slice_count(v, self.slice.plane).max(1);
                 let mut idx = self.slice.current_index();
                 ui.horizontal(|ui| {
-                    ui.label("Slice");
+                    tip(ui.label("Slice"), "slice.index");
                     ui.spacing_mut().slider_width = (ui.available_width() - 110.0).max(80.0);
-                    if ui.add(egui::Slider::new(&mut idx, 0..=n - 1)).changed() {
+                    if tip(ui.add(egui::Slider::new(&mut idx, 0..=n - 1)), "slice.index").changed() {
                         self.slice.set_index(idx, v);
                     }
-                    ui.weak(format!("/ {}", n - 1)).on_hover_text("Slices are numbered from 0, like the slice files. The number after the slash is the last slice.");
+                    tip(ui.weak(format!("/ {}", n - 1)), "slice.last");
                 });
                 if let Some(src) = self.slice.source_slice(v) {
-                    ui.weak(format!("Source dataset slice {src} (loaded slice {})", self.slice.current_index()));
+                    tip(ui.weak(format!("Source dataset slice {src} (loaded slice {})", self.slice.current_index())), "slice.source");
                 }
             }
             // Intensity window, shared with the 3-D view.
@@ -1208,11 +1243,11 @@ impl RvoxApp {
             let mut hi = self.state.render.window[1] * max;
             let mut changed = false;
             ui.horizontal(|ui| {
-                ui.label("Window");
-                changed |= ui.add(egui::DragValue::new(&mut lo).range(0.0..=max).speed(max / 400.0).max_decimals(0)).changed();
+                tip(ui.label("Window"), "slice.window");
+                changed |= tip(ui.add(egui::DragValue::new(&mut lo).range(0.0..=max).speed(max / 400.0).max_decimals(0)), "slice.window").changed();
                 ui.label("to");
-                changed |= ui.add(egui::DragValue::new(&mut hi).range(0.0..=max).speed(max / 400.0).max_decimals(0)).changed();
-                if ui.small_button("Auto").on_hover_text("0.5 % to 99.9 % of the histogram").clicked()
+                changed |= tip(ui.add(egui::DragValue::new(&mut hi).range(0.0..=max).speed(max / 400.0).max_decimals(0)), "slice.window").changed();
+                if tip(ui.small_button("Auto"), "slice.window-auto").clicked()
                     && let Some(h) = &self.state.histogram
                 {
                     let w = rvox_proc::auto_window(h, 0.5, 99.9);
@@ -1228,8 +1263,8 @@ impl RvoxApp {
                 self.state.note_render_edit(&old);
             }
             ui.weak("The window is shared with the 3-D view.");
-            ui.checkbox(&mut self.slice.colours, "Use transfer-function colours");
-            if ui.button(if self.slice.is_ortho() { "Fit images to views" } else { "Fit image to view" }).on_hover_text("Or double-click an image").clicked() {
+            tip(ui.checkbox(&mut self.slice.colours, "Use transfer-function colours"), "slice.colours");
+            if tip(ui.button(if self.slice.is_ortho() { "Fit images to views" } else { "Fit image to view" }), "slice.fit").clicked() {
                 self.slice.fit();
             }
         });
@@ -1370,7 +1405,9 @@ impl RvoxApp {
     /// Compact tab strip over the central area.
     fn tab_strip(&mut self, ui: &mut egui::Ui) {
         let mut want = self.tab;
+        let active_topic = if self.tab == Tab::View3d { "tabs.3d" } else { "tabs.slice" };
         egui::Panel::top("tabs").resizable(false).exact_size(30.0).frame(egui::Frame::new().fill(Color32::from_gray(20))).show(ui, |ui| {
+            rvox_ui_help::record_rect(ui.ctx(), "region.panel.tabs", ui.max_rect());
             ui.horizontal_centered(|ui| {
                 ui.add_space(6.0);
                 for (tab, label) in [(Tab::View3d, "3D view"), (Tab::Slice, "Slice view")] {
@@ -1378,6 +1415,7 @@ impl RvoxApp {
                     let galley = ui.painter().layout_no_wrap(label.to_string(), egui::FontId::proportional(14.0), Color32::WHITE);
                     let size = egui::vec2(galley.size().x + 28.0, 26.0);
                     let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
+                    let resp = tip(resp, if tab == Tab::View3d { "tabs.3d" } else { "tabs.slice" });
                     let fill = if active {
                         Color32::from_gray(52)
                     } else if resp.hovered() {
@@ -1397,6 +1435,11 @@ impl RvoxApp {
                     }
                     ui.add_space(2.0);
                 }
+                // One "i" button that follows the active tab.
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.add_space(8.0);
+                    info_button(ui, active_topic);
+                });
             });
         });
         self.set_tab(want);
@@ -1771,13 +1814,13 @@ impl RvoxApp {
             }
             ui.add_space(6.0);
             ui.horizontal(|ui| {
-                if playable && ui.button("Play in web browser").clicked() {
+                if playable && tip(ui.button("Play in web browser"), "export.done.play").clicked() {
                     play = true;
                 }
-                if ui.button("Show in folder").clicked() {
+                if tip(ui.button("Show in folder"), "export.done.show").clicked() {
                     show = true;
                 }
-                if ui.button("Close").clicked() {
+                if tip(ui.button("Close"), "export.done.close").clicked() {
                     close = true;
                 }
             });
@@ -1803,13 +1846,13 @@ impl RvoxApp {
                 ui.label(&msg);
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() {
+                    if tip(ui.button("OK"), "dialog.error.ok").clicked() {
                         close = true;
                     }
-                    if ui.button("Copy message").clicked() {
+                    if tip(ui.button("Copy message"), "dialog.error.copy").clicked() {
                         ctx.copy_text(msg.clone());
                     }
-                    if ui.button("Open log folder").clicked() {
+                    if tip(ui.button("Open log folder"), "dialog.error.log-folder").clicked() {
                         self.open_log_folder();
                     }
                 });
@@ -1822,9 +1865,12 @@ impl RvoxApp {
         self.export_window(ctx);
         if self.show_log {
             egui::Window::new("Log").open(&mut self.show_log).default_size([700.0, 300.0]).show(ctx, |ui| {
-                if let Some(p) = rvox_session::log_path() {
-                    ui.weak(p.display().to_string());
-                }
+                ui.horizontal(|ui| {
+                    info_button(ui, "log");
+                    if let Some(p) = rvox_session::log_path() {
+                        ui.weak(p.display().to_string());
+                    }
+                });
                 egui::ScrollArea::both().stick_to_bottom(true).show(ui, |ui| {
                     for l in rvox_session::recent_log_lines(300) {
                         ui.label(egui::RichText::new(l).monospace().size(11.0));
@@ -1844,6 +1890,10 @@ impl RvoxApp {
         }
         if self.show_help {
             egui::Window::new("Mouse controls").open(&mut self.show_help).collapsible(false).show(ctx, |ui| {
+                ui.horizontal(|ui| {
+                    info_button(ui, "help");
+                    ui.weak("Keyboard and mouse");
+                });
                 for (k, v) in [
                     ("Left drag", "orbit"),
                     ("Right or middle drag", "pan"),
@@ -1901,12 +1951,13 @@ impl RvoxApp {
             match &self.diag.text {
                 Some(t) => {
                     ui.horizontal(|ui| {
-                        if ui.button("Copy").on_hover_text("Copy the report to the clipboard for a support e-mail").clicked() {
+                        if tip(ui.button("Copy"), "diagnostics.copy").clicked() {
                             ctx.copy_text(t.clone());
                         }
-                        if ui.button("Refresh").clicked() {
+                        if tip(ui.button("Refresh"), "diagnostics.refresh").clicked() {
                             refresh = true;
                         }
+                        info_button(ui, "diagnostics");
                     });
                     egui::ScrollArea::both().show(ui, |ui| {
                         ui.label(egui::RichText::new(t).monospace().size(12.0));
@@ -1916,6 +1967,7 @@ impl RvoxApp {
                     ui.horizontal(|ui| {
                         ui.spinner();
                         ui.label("Collecting information ...");
+                        info_button(ui, "diagnostics");
                     });
                     ctx.request_repaint_after(Duration::from_millis(100));
                 }
@@ -1936,19 +1988,20 @@ impl RvoxApp {
         let anim_frames = rvox_anim::frame_count(&self.state.anim);
         egui::Window::new("Export").open(&mut open).collapsible(false).show(ctx, |ui| {
             ui.horizontal(|ui| {
-                ui.selectable_value(&mut self.export.kind, ExportKind::Image, "Image");
-                ui.selectable_value(&mut self.export.kind, ExportKind::Movie, "Movie (AVI)");
-                ui.selectable_value(&mut self.export.kind, ExportKind::Frames, "Image sequence");
+                tip(ui.selectable_value(&mut self.export.kind, ExportKind::Image, "Image"), "export.kind.image");
+                tip(ui.selectable_value(&mut self.export.kind, ExportKind::Movie, "Movie (AVI)"), "export.kind.movie");
+                tip(ui.selectable_value(&mut self.export.kind, ExportKind::Frames, "Image sequence"), "export.kind.frames");
+                info_button(ui, "export");
             });
             ui.horizontal(|ui| {
-                ui.label("Size");
-                ui.add(egui::DragValue::new(&mut self.export.width).range(16..=16384).suffix(" px"));
+                tip(ui.label("Size"), "export.size");
+                tip(ui.add(egui::DragValue::new(&mut self.export.width).range(16..=16384).suffix(" px")), "export.size");
                 ui.label("x");
-                ui.add(egui::DragValue::new(&mut self.export.height).range(16..=16384).suffix(" px"));
+                tip(ui.add(egui::DragValue::new(&mut self.export.height).range(16..=16384).suffix(" px")), "export.size");
             });
             ui.horizontal(|ui| {
                 for (w, h) in [(1280, 720), (1920, 1080), (3840, 2160)] {
-                    if ui.small_button(format!("{w}x{h}")).clicked() {
+                    if tip(ui.small_button(format!("{w}x{h}")), "export.preset").clicked() {
                         self.export.width = w;
                         self.export.height = h;
                     }
@@ -1956,25 +2009,26 @@ impl RvoxApp {
             });
             if self.export.kind != ExportKind::Image {
                 ui.horizontal(|ui| {
-                    ui.label("Frames per second");
-                    ui.add(egui::DragValue::new(&mut self.state.anim.fps).range(1.0..=120.0));
+                    tip(ui.label("Frames per second"), "export.fps");
+                    tip(ui.add(egui::DragValue::new(&mut self.state.anim.fps).range(1.0..=120.0)), "export.fps");
                 });
-                ui.label(format!("{} frames, {:.1} s", anim_frames, self.state.anim.duration()));
+                tip(ui.label(format!("{} frames, {:.1} s", anim_frames, self.state.anim.duration())), "export.frames");
                 if anim_frames == 0 {
                     ui.colored_label(Color32::from_rgb(230, 170, 40), "The animation is empty: add keyframes or press Turntable in the timeline.");
                 }
             }
             if self.export.kind == ExportKind::Frames {
-                egui::ComboBox::from_label("Format").selected_text(["PNG", "TIFF", "JPEG"][self.export.seq_format.min(2)]).show_ui(ui, |ui| {
+                let fmt = egui::ComboBox::from_label("Format").selected_text(["PNG", "TIFF", "JPEG"][self.export.seq_format.min(2)]).show_ui(ui, |ui| {
                     for (i, n) in ["PNG", "TIFF", "JPEG"].iter().enumerate() {
                         ui.selectable_value(&mut self.export.seq_format, i, *n);
                     }
                 });
+                tip(fmt.response, "export.format");
             }
             if self.export.kind != ExportKind::Image {
                 ui.horizontal(|ui| {
-                    ui.label("Movie quality");
-                    ui.add(egui::Slider::new(&mut self.export.jpeg_quality, 40..=100));
+                    tip(ui.label("Movie quality"), "export.quality");
+                    tip(ui.add(egui::Slider::new(&mut self.export.jpeg_quality, 40..=100)), "export.quality");
                 });
             }
             ui.add_space(4.0);
@@ -1983,7 +2037,7 @@ impl RvoxApp {
                 ExportKind::Movie => "Choose file and start...",
                 ExportKind::Frames => "Choose folder and start...",
             };
-            if ui.button(label).clicked() {
+            if tip(ui.button(label), "export.go").clicked() {
                 go = Some(match self.export.kind {
                     ExportKind::Image => DialogKind::ExportImage,
                     ExportKind::Movie => DialogKind::ExportMovie,
@@ -2019,6 +2073,7 @@ fn write_volume(v: &Volume, path: &Path, fmt: VolFormat, cancel: &CancelToken, p
 impl eframe::App for RvoxApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        rvox_ui_help::set_forced_hover(&ctx, self.hover.as_deref());
         self.begin_frame(&ctx);
         egui::Panel::top("menu").show(ui, |ui| self.menu_bar(ui));
         self.status_bar(ui);
@@ -2034,6 +2089,9 @@ impl eframe::App for RvoxApp {
             Tab::Slice => self.central_slice(ui),
         }
         self.windows(&ctx);
+        if let Some(topic) = rvox_ui_help::take_manual_request(&ctx) {
+            self.open_manual(&topic);
+        }
 
         // Keep the frame loop alive only while something is in flight.
         let uploading = self.upload_fraction().is_some();
@@ -2081,15 +2139,14 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
 /// "Label new measurements as" row: a text field, a drop-down of the labels in use and a clear button.
 fn new_label_row(ui: &mut egui::Ui, text: &mut String, list: &rvox_measure::MeasureList) {
     ui.horizontal(|ui| {
-        ui.label("Label new measurements as");
+        tip(ui.label("Label new measurements as"), "measure.new-label");
     });
     ui.horizontal(|ui| {
         let w = 150.0;
-        ui.add(egui::TextEdit::singleline(text).desired_width(w).hint_text("none (unlabelled)").char_limit(rvox_measure::MAX_LABEL_CHARS))
-            .on_hover_text("Every new measurement gets this label and joins that organ. Leave empty for no label.");
+        tip(ui.add(egui::TextEdit::singleline(text).desired_width(w).hint_text("none (unlabelled)").char_limit(rvox_measure::MAX_LABEL_CHARS)), "measure.new-label");
         let labels = list.labels();
         ui.add_enabled_ui(!labels.is_empty(), |ui| {
-            egui::ComboBox::from_id_salt("new_label_pick").selected_text("").width(8.0).show_ui(ui, |ui| {
+            let pick = egui::ComboBox::from_id_salt("new_label_pick").selected_text("").width(8.0).show_ui(ui, |ui| {
                 for l in &labels {
                     let c = list.label_color(l).map(label_color32).unwrap_or(Color32::GRAY);
                     ui.horizontal(|ui| {
@@ -2101,8 +2158,9 @@ fn new_label_row(ui: &mut egui::Ui, text: &mut String, list: &rvox_measure::Meas
                     });
                 }
             });
+            tip(pick.response, "measure.new-label.pick");
         });
-        if ui.add_enabled(!text.is_empty(), egui::Button::new("Clear").small()).on_hover_text("Clear: new measurements stay unlabelled").clicked() {
+        if tip(ui.add_enabled(!text.is_empty(), egui::Button::new("Clear").small()), "measure.new-label.clear").clicked() {
             text.clear();
         }
     });

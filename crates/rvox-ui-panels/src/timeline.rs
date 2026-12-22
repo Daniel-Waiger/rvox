@@ -2,6 +2,7 @@
 
 use egui::{Color32, Pos2, Rect, Sense, Stroke, Ui, Vec2};
 use rvox_core::Animation;
+use rvox_ui_help::tip;
 
 /// UI-side timeline state, owned by the application.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -112,23 +113,24 @@ pub fn timeline_panel(ui: &mut Ui, anim: &mut Animation, state: &mut TimelineSta
     // Transport row.
     ui.horizontal(|ui| {
         let label = if state.playing { "Stop" } else { "Play" };
-        if ui.add_enabled(duration > 0.0 || state.playing, egui::Button::new(label)).clicked() {
+        if tip(ui.add_enabled(duration > 0.0 || state.playing, egui::Button::new(label)), "flight.play").clicked() {
             state.playing = !state.playing;
             if state.playing && state.time >= duration {
                 state.time = 0.0;
             }
         }
-        if ui.button("|<").on_hover_text("Rewind to the start").clicked() {
+        if tip(ui.button("|<"), "flight.rewind").clicked() {
             state.time = 0.0;
         }
-        ui.label("fps");
-        ui.add(egui::DragValue::new(&mut anim.fps).range(1.0..=240.0).speed(0.5).max_decimals(1)).on_hover_text("Frames per second for playback and export");
-        ui.checkbox(&mut anim.looped, "Loop");
+        tip(ui.label("fps"), "flight.fps");
+        tip(ui.add(egui::DragValue::new(&mut anim.fps).range(1.0..=240.0).speed(0.5).max_decimals(1)), "flight.fps");
+        tip(ui.checkbox(&mut anim.looped, "Loop"), "flight.loop");
     });
 
     // Scrub bar.
     let width = ui.available_width().max(60.0);
     let (rect, bar) = ui.allocate_exact_size(Vec2::new(width, BAR_HEIGHT), Sense::click_and_drag());
+    let bar = tip(bar, "flight.scrub");
     let drag_id = ui.scope_id().with("rvox_timeline_view_end");
     let mut vend = view_end(duration);
     let dragging_marker_end: Option<f32> = ui.data(|d| d.get_temp(drag_id));
@@ -141,7 +143,7 @@ pub fn timeline_panel(ui: &mut Ui, anim: &mut Animation, state: &mut TimelineSta
     for (i, k) in anim.keyframes.iter().enumerate() {
         let x = time_to_x(k.time, vend, left, w);
         let mrect = Rect::from_center_size(Pos2::new(x, rect.center().y), Vec2::new(MARKER_HIT * 2.0, BAR_HEIGHT));
-        hits.push((i, ui.interact(mrect, ui.scope_id().with(("rvox_kf", i)), Sense::click_and_drag())));
+        hits.push((i, tip(ui.interact(mrect, ui.scope_id().with(("rvox_kf", i)), Sense::click_and_drag()), "flight.marker")));
     }
     let mut marker_interacted = false;
     for (i, r) in &hits {
@@ -205,31 +207,31 @@ pub fn timeline_panel(ui: &mut Ui, anim: &mut Animation, state: &mut TimelineSta
     // Actions.
     let sel = state.selected;
     ui.horizontal_wrapped(|ui| {
-        if ui.button("Add key").on_hover_text("Add a keyframe from the current view").clicked() {
+        if tip(ui.button("Add key"), "flight.add-key").clicked() {
             action = Some(TimelineAction::AddKeyframe);
         }
-        if ui.add_enabled(sel.is_some(), egui::Button::new("Update")).on_hover_text("Overwrite the selected keyframe with the current view").clicked() {
+        if tip(ui.add_enabled(sel.is_some(), egui::Button::new("Update")), "flight.update").clicked() {
             action = sel.map(TimelineAction::UpdateKeyframe).or(action);
         }
-        if ui.add_enabled(sel.is_some(), egui::Button::new("Go")).on_hover_text("Jump to the selected keyframe").clicked() {
+        if tip(ui.add_enabled(sel.is_some(), egui::Button::new("Go")), "flight.go").clicked() {
             action = sel.map(TimelineAction::GotoKeyframe).or(action);
         }
-        if ui.add_enabled(sel.is_some(), egui::Button::new("Remove")).on_hover_text("Delete the selected keyframe").clicked() {
+        if tip(ui.add_enabled(sel.is_some(), egui::Button::new("Remove")), "flight.remove").clicked() {
             action = sel.map(TimelineAction::RemoveKeyframe).or(action);
         }
     });
     ui.horizontal_wrapped(|ui| {
-        if ui.button("Turntable").on_hover_text("Replace keyframes by a 360° turntable").clicked() {
+        if tip(ui.button("Turntable"), "flight.turntable").clicked() {
             action = Some(TimelineAction::MakeTurntable);
         }
         let has = !anim.keyframes.is_empty();
-        if ui.add_enabled(has, egui::Button::new("Export movie")).clicked() {
+        if tip(ui.add_enabled(has, egui::Button::new("Export movie")), "flight.export-movie").clicked() {
             action = Some(TimelineAction::ExportMovie);
         }
-        if ui.add_enabled(has, egui::Button::new("Export frames")).clicked() {
+        if tip(ui.add_enabled(has, egui::Button::new("Export frames")), "flight.export-frames").clicked() {
             action = Some(TimelineAction::ExportFrames);
         }
-        if ui.add_enabled(has, egui::Button::new("Clear")).on_hover_text("Delete all keyframes").clicked() {
+        if tip(ui.add_enabled(has, egui::Button::new("Clear")), "flight.clear").clicked() {
             action = Some(TimelineAction::Clear);
         }
     });

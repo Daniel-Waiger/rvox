@@ -1,6 +1,7 @@
 //! Clipping box and cutting plane panel.
 
-use crate::util::{MIN_GAP, range_sliders, repair};
+use crate::util::{MIN_GAP, range_sliders_with, repair};
+use rvox_ui_help::tip;
 use egui::Ui;
 use rvox_core::glam::Vec3;
 use rvox_core::{ClipBox, ClipPlane};
@@ -51,43 +52,40 @@ pub fn clip_panel(ui: &mut Ui, clip_box: &mut ClipBox, plane: &mut ClipPlane) ->
         repair(&mut clip_box.max[k], 1.0);
     }
 
-    ui.label("Clipping box (fraction of the volume)");
-    for (axis, label) in ["X (columns)", "Y (rows)", "Z (slices)"].into_iter().enumerate() {
+    tip(ui.label("Clipping box (fraction of the volume)"), "clip.box");
+    for (axis, (label, topic)) in [("X (columns)", "clip.x"), ("Y (rows)", "clip.y"), ("Z (slices)", "clip.z")].into_iter().enumerate() {
         let (mut lo, mut hi) = (clip_box.min[axis], clip_box.max[axis]);
-        if range_sliders(ui, label, &mut lo, &mut hi, 0.0, 1.0, MIN_GAP) {
+        if range_sliders_with(ui, label, &mut lo, &mut hi, 0.0, 1.0, MIN_GAP, topic) {
             clip_box.min[axis] = lo;
             clip_box.max[axis] = hi;
             out.changed = true;
         }
     }
-    if ui.add_enabled(!clip_box.is_full(), egui::Button::new("Reset box")).clicked() {
+    if tip(ui.add_enabled(!clip_box.is_full(), egui::Button::new("Reset box")), "clip.reset").clicked() {
         *clip_box = ClipBox::default();
         out.changed = true;
     }
 
     ui.separator();
     out.changed |= sanitize_plane(plane);
-    out.changed |= ui.checkbox(&mut plane.enabled, "Cutting plane").on_hover_text("Removes everything on the normal side of the plane.").changed();
+    out.changed |= tip(ui.checkbox(&mut plane.enabled, "Cutting plane"), "clip.plane").changed();
     ui.add_enabled_ui(plane.enabled, |ui| {
         ui.horizontal_wrapped(|ui| {
-            ui.label("Normal");
+            tip(ui.label("Normal"), "clip.plane.axis");
             for (name, n) in [("+X", Vec3::X), ("-X", Vec3::NEG_X), ("+Y", Vec3::Y), ("-Y", Vec3::NEG_Y), ("+Z", Vec3::Z), ("-Z", Vec3::NEG_Z)] {
-                if ui.selectable_label((plane.normal - n).length() < 1e-4, name).clicked() {
+                if tip(ui.selectable_label((plane.normal - n).length() < 1e-4, name), "clip.plane.axis").clicked() {
                     plane.normal = n;
                     out.changed = true;
                 }
             }
-            if ui.button("From view").on_hover_text("Use the current viewing direction as the plane normal").clicked() {
+            if tip(ui.button("From view"), "clip.plane.from-view").clicked() {
                 out.request = Some(ClipRequest::PlaneFromView);
             }
         });
         let n = plane.normal;
         ui.small(format!("n = ({:.2}, {:.2}, {:.2})", n.x, n.y, n.z));
-        out.changed |= ui
-            .add(egui::Slider::new(&mut plane.offset, -PLANE_OFFSET_RANGE..=PLANE_OFFSET_RANGE).fixed_decimals(3).text("offset"))
-            .on_hover_text("Signed distance from the volume centre along the normal (world units, longest edge = 1).")
-            .changed();
-        if ui.button("Flip").on_hover_text("Remove the opposite side of the plane").clicked() {
+        out.changed |= tip(ui.add(egui::Slider::new(&mut plane.offset, -PLANE_OFFSET_RANGE..=PLANE_OFFSET_RANGE).fixed_decimals(3).text("offset")), "clip.plane.offset").changed();
+        if tip(ui.button("Flip"), "clip.plane.flip").clicked() {
             flip_plane(plane);
             out.changed = true;
         }

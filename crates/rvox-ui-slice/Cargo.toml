@@ -10,3 +10,4 @@ rvox-core = { workspace = true }
 rvox-proc = { workspace = true }
 rvox-measure = { workspace = true }
 egui = { workspace = true }
+rvox-ui-help = { workspace = true }
