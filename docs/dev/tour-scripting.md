@@ -189,7 +189,7 @@ These change the program directly, without clicking. Use them for things not wor
 | Command | Meaning |
 |---|---|
 | `shot <name> [crop=<t>[,<t>...]] [pad=N] [cursor=on\|off] [caption=on\|off]` | Save `<name>.png` and `<name>.json` in the output folder. Without `crop`: the whole window. With `crop`: the bounding box of the listed targets plus `pad` pixels (default 12). `cursor=off` / `caption=off` hide the fake cursor / the caption in this picture. |
-| `record start <file.mp4> [fps=30]` | Start recording the window to an H.264 MP4 (Windows). Frames include cursor, captions and highlights. `fps` also sets the tour clock from now on. |
+| `record start <file.mp4> [fps=30] [quality=85]` | Start recording the window to an H.264 MP4 (Windows). Frames include cursor, captions and highlights. `fps` also sets the tour clock from now on. `quality` (1 - 100) sets the bitrate: 85 is sharp, 50 - 60 gives a much smaller file that is still easy to read. |
 | `record stop` | Finish the file. (If the script ends first the recording is closed with a warning.) |
 | `fps <n>` | Set the tour clock (5 - 60 fps) without recording. |
 | `dump-targets <file.json>` | Write every target available right now (see below). |

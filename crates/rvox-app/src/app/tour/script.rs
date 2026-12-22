@@ -75,7 +75,7 @@ fn tokenize(line: &str) -> PResult<Vec<String>> {
 
 /// Every `name=` option of every command. A word with another `=` in it is plain text.
 const OPTION_NAMES: &[&str] = &[
-    "dur", "button", "count", "rate", "timeout", "step", "cache", "wand-tolerance", "eight-connected", "bbox", "axes", "scale-bar", "sub", "wait", "crop", "pad", "cursor", "caption", "fps", "pos",
+    "dur", "button", "count", "rate", "timeout", "step", "cache", "wand-tolerance", "eight-connected", "bbox", "axes", "scale-bar", "sub", "wait", "crop", "pad", "cursor", "caption", "fps", "quality", "pos",
 ];
 
 /// Positional words and `key=value` options of one command line.
@@ -496,7 +496,7 @@ pub enum Cmd {
     // capture
     Fps(f32),
     Shot { name: String, crop: Vec<Target>, pad: f32, cursor: bool, caption: bool },
-    RecordStart { file: PathBuf, fps: Option<f32> },
+    RecordStart { file: PathBuf, fps: Option<f32>, quality: Option<u8> },
     RecordStop,
     DumpTargets(PathBuf),
 }
@@ -823,7 +823,7 @@ fn parse_line(tokens: &[String]) -> PResult<Cmd> {
                 if !file.to_string_lossy().to_ascii_lowercase().ends_with(".mp4") {
                     return Err("the recording file must end in .mp4".into());
                 }
-                Cmd::RecordStart { file, fps: a.opt_num("fps")?.map(|f| f.clamp(5.0, 60.0)) }
+                Cmd::RecordStart { file, fps: a.opt_num("fps")?.map(|f| f.clamp(5.0, 60.0)), quality: a.opt_num("quality")?.map(|q| q.clamp(1.0, 100.0) as u8) }
             }
             "stop" => Cmd::RecordStop,
             o => return Err(format!("record needs start <file.mp4> or stop, got {o:?}")),
@@ -1019,7 +1019,8 @@ mod tests {
             c => panic!("{c:?}"),
         }
         assert!(matches!(one("shot whole"), Cmd::Shot { .. }));
-        assert!(matches!(one("record start out/demo.mp4 fps=25"), Cmd::RecordStart { fps: Some(f), .. } if f == 25.0));
+        assert!(matches!(one("record start out/demo.mp4 fps=25"), Cmd::RecordStart { fps: Some(f), quality: None, .. } if f == 25.0));
+        assert!(matches!(one("record start a.mp4 fps=15 quality=55"), Cmd::RecordStart { fps: Some(f), quality: Some(55), .. } if f == 15.0));
         assert_eq!(one("dump-targets t.json"), Cmd::DumpTargets("t.json".into()));
         assert_eq!(one("fps 24"), Cmd::Fps(24.0));
     }

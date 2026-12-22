@@ -15,7 +15,7 @@ mod target;
 
 use super::{RvoxApp, Tab};
 use crate::cli::Cli;
-use capture::{Recorder, Slot};
+use capture::{DEFAULT_VIDEO_QUALITY, Recorder, Slot};
 use egui::{ColorImage, Context, Event, Modifiers, PointerButton, Pos2, Rect, pos2, vec2};
 use script::{Btn, Cmd, KeyCombo, ModKey, PlaneName, Step, Target, WindowName};
 use std::collections::VecDeque;
@@ -144,7 +144,7 @@ enum Op {
     Wait { cond: Cond, timeout: f32, st: Option<(Instant, u32)> },
     Act(Cmd),
     Shot { name: String, crop: Vec<Target>, pad: f32, cursor: bool, caption: bool, started: bool, t0: Option<Instant> },
-    RecordStart { file: PathBuf, fps: Option<f32> },
+    RecordStart { file: PathBuf, fps: Option<f32>, quality: Option<u8> },
     RecordStop,
     Dump(PathBuf),
 }
@@ -642,13 +642,13 @@ impl Tour {
                 }
                 Ok(Poll::Yield)
             }
-            Op::RecordStart { file, fps } => {
+            Op::RecordStart { file, fps, quality } => {
                 if let Some(f) = fps {
                     self.dt = 1.0 / *f;
                 }
                 let path = if file.is_absolute() { file.clone() } else { self.out.join(&file) };
                 let keep = self.keep_every.map(|n| (n.max(1), self.out.join("frames")));
-                let rec = Recorder::start(&path, 1.0 / self.dt, keep)?;
+                let rec = Recorder::start(&path, 1.0 / self.dt, quality.unwrap_or(DEFAULT_VIDEO_QUALITY), keep)?;
                 eprintln!("[tour]   recording {} at {} fps", path.display(), 1.0 / self.dt);
                 self.rec = Some(rec);
                 Ok(Poll::Done)
@@ -793,7 +793,7 @@ fn compile(cmd: &Cmd) -> Vec<Op> {
         }
         Cmd::Title { dur, .. } => vec![Op::Act(cmd.clone()), sleep(*dur)],
         Cmd::Shot { name, crop, pad, cursor, caption } => vec![Op::Shot { name: name.clone(), crop: crop.clone(), pad: *pad, cursor: *cursor, caption: *caption, started: false, t0: None }],
-        Cmd::RecordStart { file, fps } => vec![Op::RecordStart { file: file.clone(), fps: *fps }],
+        Cmd::RecordStart { file, fps, quality } => vec![Op::RecordStart { file: file.clone(), fps: *fps, quality: *quality }],
         Cmd::RecordStop => vec![Op::RecordStop],
         Cmd::DumpTargets(f) => vec![Op::Dump(f.clone())],
         Cmd::Show(w) => vec![Op::Act(cmd.clone()), sleep(if matches!(w, WindowName::Diagnostics) { 0.5 } else { 0.2 })],

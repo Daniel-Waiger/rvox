@@ -66,11 +66,16 @@ pub fn save_shot(dir: &Path, name: &str, frame: &Frame, json: &str) -> Result<Pa
     Ok(png)
 }
 
+/// Video quality used when a script does not give `quality=`.
+pub const DEFAULT_VIDEO_QUALITY: u8 = 85;
+
 /// Frames come back from the GPU possibly out of order; they are written in sequence.
 pub struct Recorder {
     writer: Option<Mp4Writer>,
     pub path: PathBuf,
     pub fps: f32,
+    /// Encoder quality 1..=100 (sets the bitrate).
+    pub quality: u8,
     /// Next frame number that will be requested.
     pub next_seq: u64,
     written: u64,
@@ -83,14 +88,14 @@ pub struct Recorder {
 }
 
 impl Recorder {
-    pub fn start(path: &Path, fps: f32, keep_every: Option<(u64, PathBuf)>) -> Result<Self, String> {
+    pub fn start(path: &Path, fps: f32, quality: u8, keep_every: Option<(u64, PathBuf)>) -> Result<Self, String> {
         if !Mp4Writer::supported() {
             return Err("MP4 recording needs the Windows video encoder".into());
         }
         if let Some(d) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
             std::fs::create_dir_all(d).map_err(|e| format!("could not create {}: {e}", d.display()))?;
         }
-        Ok(Self { writer: None, path: path.to_path_buf(), fps, next_seq: 0, written: 0, inbox: Arc::default(), error: None, size: None, keep_every, bytes: 0 })
+        Ok(Self { writer: None, path: path.to_path_buf(), fps, quality: quality.clamp(1, 100), next_seq: 0, written: 0, inbox: Arc::default(), error: None, size: None, keep_every, bytes: 0 })
     }
 
     /// The closure-friendly handle a screenshot callback delivers into.
@@ -124,7 +129,7 @@ impl Recorder {
     fn write(&mut self, img: &ColorImage) -> Result<(), String> {
         let frame = to_frame(img)?;
         if self.writer.is_none() {
-            self.writer = Some(Mp4Writer::create(&self.path, frame.width, frame.height, self.fps, 85).map_err(|e| e.to_string())?);
+            self.writer = Some(Mp4Writer::create(&self.path, frame.width, frame.height, self.fps, self.quality).map_err(|e| e.to_string())?);
             self.size = Some((frame.width, frame.height));
         }
         if let Some((n, dir)) = &self.keep_every
@@ -216,7 +221,7 @@ mod tests {
     #[test]
     fn recorder_reorders_frames() {
         let dir = tempfile::tempdir().unwrap();
-        let mut r = Recorder::start(&dir.path().join("m.mp4"), 30.0, None).unwrap();
+        let mut r = Recorder::start(&dir.path().join("m.mp4"), 30.0, 85, None).unwrap();
         let (_, inbox) = r.sender();
         r.next_seq = 3;
         let img = Arc::new(gradient(64, 48));
