@@ -22,7 +22,7 @@
 
 ## Why it exists
 
-The vendor viewer for SkyScan reconstructions kept failing to show data over Remote Desktop. RVox replaces it. It is an original program: it contains no vendor code or assets.
+The vendor viewer for reconstructions kept failing to show data over Remote Desktop. RVox replaces it.
 
 The priorities, in this order:
 
