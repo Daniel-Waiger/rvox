@@ -1,4 +1,4 @@
-# 4. Flight recorder and export
+# Flight recorder and export
 
 This chapter explains how to record a camera path with the flight recorder and how to save pictures, movies and image sequences. The flight recorder is the panel at the bottom of the 3D view. The **Export** window saves the result.
 

@@ -8,6 +8,7 @@ RVox shows micro-CT data in 3D and in slices. This manual tells you how to use e
 - A small picture shows the controls. Numbers on the picture point to the controls. A table below the picture gives the name and the function of each number.
 - When a control changes the picture of your data, two pictures show the result: **Before** and **After**.
 - In the program, hold the pointer on a control to read its tooltip. Click an **i** button to open this manual at that topic.
+- To find a topic, type one or more words in the **Search the manual** field. The field is at the top left of the manual page (`index.html`). See [Search the manual](01-get-started.md#manual-search).
 
 ## Chapters
 

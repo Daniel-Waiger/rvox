@@ -1,4 +1,4 @@
-# 3. Transfer function
+# Transfer function
 
 This chapter explains the **Transfer function** section of the side panel. The transfer function decides which structures you see in the 3D view and what colour they have. You edit it with a histogram, five curves and a set of presets.
 

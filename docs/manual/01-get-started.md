@@ -14,6 +14,7 @@ This chapter shows the RVox window, how to open a dataset and what the program d
 - [Status bar](#status)
 - [Error messages](#dialog)
 - [Tooltips and the "i" button](#tooltips-and-the-i-button)
+- [Search the manual](#manual-search)
 
 ## What RVox is
 
@@ -487,6 +488,21 @@ A tooltip has up to three lines. It opens outside the panel that holds the contr
 *The tooltip of **Mode**. The text is: "Composite shows opacity and colour. MIP shows the brightest voxel on each ray."*
 
 The round "i" button is at the right end of each section header, of the tab strip and of some windows. Click it. The program opens the manual in your web browser at the topic of that section or tab. **Help** > **User manual** opens the first page of the manual.
+
+<a id="manual-search"></a>
+### Search the manual
+
+**In short:** The manual page has a search field at the top left. Type one or more words. The page shows the sections that have all the words.
+
+**Details**
+
+1. Click the **Search the manual** field, or press `/`. `Ctrl` + `K` does the same.
+2. Type one or more words, for example `tolerance` or `movie quality`. Capital letters make no difference. A part of a word is sufficient: `smooth` also finds "smoothing".
+3. The list of chapters changes into a list of results. Each result is one section: its title, its chapter and a line of its text. Sections with the words in the title come first. A maximum of 40 results show.
+4. Click a result, or select it with the arrow keys and press `Enter`. The page goes to the section and marks the words in yellow.
+5. To see the list of chapters again, click **x** in the field or press `Esc`.
+
+NOTE: The search is in the manual page `index.html` only. That is the page that the "i" buttons open. It does not use the internet. If you read the chapters as separate files, for example on the website of the project, use the search of your web browser (`Ctrl` + `F`).
 
 ## See also
 

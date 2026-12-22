@@ -8,6 +8,10 @@ The program's "i" buttons open `index.html#<help topic id>`, so the page keeps
 every `<a id="...">` anchor of the chapters. Pictures and videos stay where
 they are (`img/`, `video/`), next to `index.html`.
 
+The page has a search bar (the `JS` text below). It searches the text of the
+page in the browser: each heading with the text below it is one result.
+`index.html?q=tolerance` opens the page with a search.
+
 Needs the `markdown` package (python -m pip install markdown).
 """
 
@@ -35,10 +39,34 @@ CSS = """
 html { scroll-behavior: smooth; scroll-padding-top: 16px; }
 body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.6 "Segoe UI", system-ui, sans-serif; }
 .layout { display:grid; grid-template-columns: 290px minmax(0, 1fr); min-height:100vh; }
-nav { position:sticky; top:0; align-self:start; height:100vh; overflow-y:auto; padding:22px 16px 40px;
+nav { position:sticky; top:0; align-self:start; height:100vh; display:flex; flex-direction:column;
       border-right:1px solid var(--line); background:var(--card); font-size:14px; }
+nav .navhead { padding:22px 16px 10px; border-bottom:1px solid var(--line); }
+nav .navbody { flex:1; overflow-y:auto; padding:6px 16px 40px; }
 nav .brand { font-size:19px; font-weight:650; margin:0 0 2px; }
-nav .sub { color:var(--muted); margin:0 0 16px; }
+nav .sub { color:var(--muted); margin:0 0 12px; }
+.search { position:relative; }
+.search input { width:100%; font:inherit; color:var(--fg); background:var(--bg); border:1px solid var(--line);
+      border-radius:6px; padding:7px 30px 7px 10px; outline:none; }
+.search input:focus { border-color:var(--accent); box-shadow:0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
+.search input::-webkit-search-cancel-button { display:none; }
+.search button { position:absolute; right:4px; top:4px; width:24px; height:24px; border:0; border-radius:4px; background:none;
+      color:var(--muted); font-size:16px; line-height:1; cursor:pointer; display:none; }
+.search button:hover { background:var(--line); color:var(--fg); }
+.search.has-text button { display:block; }
+.searchinfo { color:var(--muted); font-size:12.5px; margin:7px 2px 0; min-height:17px; }
+kbd { font:12px Consolas, "Cascadia Mono", monospace; background:var(--bg); border:1px solid var(--line); border-bottom-width:2px;
+      border-radius:4px; padding:0 4px; }
+#hits { display:none; }
+nav.searching #toc { display:none; }
+nav.searching #hits { display:block; }
+nav a.hit { padding:7px 8px; margin:2px 0; border:1px solid transparent; }
+nav a.hit.sel { background:var(--bg); border-color:var(--line); }
+.hit .t { display:block; font-weight:600; }
+.hit .c { display:block; color:var(--muted); font-size:12px; }
+.hit .s { display:block; color:var(--muted); font-size:12.5px; line-height:1.4; margin-top:2px; }
+mark { background:rgba(255, 196, 0, .45); color:inherit; border-radius:2px; padding:0 1px; }
+.found { animation: flash 2.2s ease-out; }
 nav a { display:block; color:var(--fg); text-decoration:none; padding:3px 8px; border-radius:5px; }
 nav a:hover { background:var(--line); }
 nav a.ch { font-weight:600; margin-top:10px; }
@@ -68,8 +96,182 @@ a[id] { scroll-margin-top:16px; }
 @keyframes flash { from { background: rgba(255, 196, 0, .38); } to { background: transparent; } }
 footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px solid var(--line); padding-top:14px; }
 @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } nav { position:static; height:auto; border-right:0;
-  border-bottom:1px solid var(--line); } main { padding:24px 18px 80px; } }
+  border-bottom:1px solid var(--line); } nav .navbody { max-height:42vh; } main { padding:24px 18px 80px; } }
 @media print { nav { display:none; } .layout { display:block; } main { max-width:none; padding:0; } }
+"""
+
+# Search of the page, in the page: no server and no other file is necessary, so it also
+# works when the "i" buttons of the program open the manual from the disk.
+JS = r"""
+(function () {
+  var nav = document.querySelector('nav'), box = document.getElementById('q'), wrap = box.parentNode;
+  var hits = document.getElementById('hits'), info = document.getElementById('searchinfo');
+  var IDLE = info.innerHTML, MAX = 40, units = [], shown = [], sel = -1;
+
+  // One unit = one heading and the text below it, up to the next heading.
+  var chapter = '', cur = null;
+  document.querySelectorAll('main h1, main h2, main h3, main h4, main p, main li, main tr, main pre').forEach(function (el) {
+    if (el.closest('footer')) return;
+    if (/^H[1-4]$/.test(el.tagName)) {
+      var title = el.textContent.trim();
+      if (el.tagName === 'H1') chapter = title;
+      cur = { el: el, title: title, chapter: chapter === title ? '' : chapter, low: title.toLowerCase(), blocks: [], all: '' };
+      units.push(cur);
+    } else if (cur && !el.parentElement.closest('li, tr')) {
+      var text = el.textContent.replace(/\s+/g, ' ').trim();
+      if (text) cur.blocks.push({ el: el, text: text, low: text.toLowerCase() });
+    }
+  });
+  units.forEach(function (u) { u.all = u.low + ' ' + u.blocks.map(function (b) { return b.low; }).join(' '); });
+
+  function words(text) { return text.toLowerCase().split(/\s+/).filter(Boolean); }
+  function count(hay, w) { var n = 0, i = -1; while ((i = hay.indexOf(w, i + 1)) >= 0 && n < 6) n++; return n; }
+  function esc(t) { return t.replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function rx(ws) {
+    var sorted = ws.slice().sort(function (a, b) { return b.length - a.length; });
+    return new RegExp('(' + sorted.map(function (w) { return w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|') + ')', 'gi');
+  }
+  function marked(text, ws) { return esc(text).replace(rx(ws.map(esc)), '<mark>$1</mark>'); }
+
+  // Every word of the question must be in the unit. Words in the heading count most.
+  function find(ws) {
+    var out = [];
+    units.forEach(function (u, order) {
+      for (var i = 0; i < ws.length; i++) if (u.all.indexOf(ws[i]) < 0) return;
+      var score = 0, best = null, bestN = 0;
+      ws.forEach(function (w) { if (u.low.indexOf(w) >= 0) score += 20; score += count(u.all, w); });
+      if (u.low === ws.join(' ')) score += 30;
+      u.blocks.forEach(function (b) {
+        var n = ws.filter(function (w) { return b.low.indexOf(w) >= 0; }).length;
+        if (n > bestN) { best = b; bestN = n; }
+      });
+      out.push({ u: u, best: best, score: score, order: order });
+    });
+    out.sort(function (a, b) { return b.score - a.score || a.order - b.order; });
+    return out;
+  }
+
+  function snippet(b, ws) {
+    var at = -1;
+    ws.forEach(function (w) { var i = b.low.indexOf(w); if (i >= 0 && (at < 0 || i < at)) at = i; });
+    var from = Math.max(0, at - 50), to = Math.min(b.text.length, from + 150);
+    if (from > 0) from = b.text.indexOf(' ', from) + 1 || from;
+    return (from > 0 ? '… ' : '') + marked(b.text.slice(from, to), ws) + (to < b.text.length ? ' …' : '');
+  }
+
+  function clearMarks() {
+    document.querySelectorAll('main mark.sr').forEach(function (m) {
+      var parent = m.parentNode;
+      parent.replaceChild(document.createTextNode(m.textContent), m);
+      parent.normalize();
+    });
+  }
+  function markIn(el, ws) {
+    var re = rx(ws), nodes = [], walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), n;
+    while ((n = walker.nextNode())) nodes.push(n);
+    nodes.forEach(function (node) {
+      var text = node.nodeValue, last = 0, m, frag = null;
+      re.lastIndex = 0;
+      while ((m = re.exec(text))) {
+        frag = frag || document.createDocumentFragment();
+        frag.appendChild(document.createTextNode(text.slice(last, m.index)));
+        var mark = document.createElement('mark');
+        mark.className = 'sr';
+        mark.textContent = m[0];
+        frag.appendChild(mark);
+        last = m.index + m[0].length;
+      }
+      if (frag) { frag.appendChild(document.createTextNode(text.slice(last))); node.parentNode.replaceChild(frag, node); }
+    });
+  }
+
+  function select(i, scroll) {
+    sel = i;
+    hits.querySelectorAll('a.hit').forEach(function (a, k) {
+      a.classList.toggle('sel', k === i);
+      if (k === i && scroll) a.scrollIntoView({ block: 'nearest' });
+    });
+  }
+
+  // Go to a result: show the place in the text and mark the words there.
+  function open(i) {
+    var h = shown[i];
+    if (!h) return;
+    select(i, true);
+    var ws = words(box.value);
+    clearMarks();
+    markIn(h.u.el, ws);
+    h.u.blocks.forEach(function (b) { markIn(b.el, ws); });
+    var target = h.best && h.u.low.indexOf(ws[0]) < 0 ? h.best.el : h.u.el;
+    var id = h.u.el.id || (h.u.el.closest('section') || {}).id;
+    if (id) history.replaceState(null, '', '#' + id);
+    target.scrollIntoView({ block: target === h.u.el ? 'start' : 'center' });
+    target.classList.remove('found');
+    void target.offsetWidth;
+    target.classList.add('found');
+  }
+
+  function run() {
+    var ws = words(box.value);
+    wrap.classList.toggle('has-text', box.value.length > 0);
+    if (!ws.length) {
+      nav.classList.remove('searching');
+      hits.innerHTML = '';
+      info.innerHTML = IDLE;
+      shown = [];
+      sel = -1;
+      clearMarks();
+      return;
+    }
+    var all = find(ws);
+    shown = all.slice(0, MAX);
+    nav.classList.add('searching');
+    info.textContent = all.length === 0 ? 'No section has all these words.'
+      : all.length === 1 ? '1 section.'
+      : all.length > MAX ? all.length + ' sections. The first ' + MAX + ' are shown.'
+      : all.length + ' sections.';
+    hits.innerHTML = shown.map(function (h, i) {
+      var id = h.u.el.id || (h.u.el.closest('section') || {}).id || '';
+      return '<a class="hit" data-i="' + i + '" href="' + '#' + esc(id) + '"><span class="t">' + marked(h.u.title, ws) + '</span>'
+        + (h.u.chapter ? '<span class="c">' + esc(h.u.chapter) + '</span>' : '')
+        + (h.best ? '<span class="s">' + snippet(h.best, ws) + '</span>'
+          : h.u.blocks.length ? '<span class="s">' + esc(h.u.blocks[0].text.slice(0, 120)) + (h.u.blocks[0].text.length > 120 ? ' …' : '') + '</span>' : '')
+        + '</a>';
+    }).join('');
+    hits.parentNode.scrollTop = 0;
+    select(shown.length ? 0 : -1, false);
+  }
+
+  box.addEventListener('input', run);
+  hits.addEventListener('click', function (e) {
+    var a = e.target.closest('a.hit');
+    if (a) { e.preventDefault(); open(+a.getAttribute('data-i')); }
+  });
+  wrap.querySelector('button').addEventListener('click', function () { box.value = ''; run(); box.focus(); });
+  box.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (shown.length) select((sel + (e.key === 'ArrowDown' ? 1 : shown.length - 1)) % shown.length, true);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      open(Math.max(sel, 0));
+    } else if (e.key === 'Escape') {
+      if (box.value) { box.value = ''; run(); } else box.blur();
+    }
+  });
+  document.addEventListener('keydown', function (e) {
+    var typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target.tagName || ''));
+    if ((e.key === '/' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) {
+      e.preventDefault();
+      box.focus();
+      box.select();
+    }
+  });
+
+  // index.html?q=words starts with a search (the fragment still selects the place).
+  var q = new URLSearchParams(location.search).get('q');
+  if (q) { box.value = q; run(); if (!location.hash) open(0); }
+})();
 """
 
 
@@ -124,13 +326,20 @@ def build():
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RVox user manual</title><style>{CSS}</style></head>
 <body><div class="layout">
-<nav><p class="brand">RVox</p><p class="sub">User manual</p>
+<nav><div class="navhead"><p class="brand">RVox</p><p class="sub">User manual</p>
+<div class="search" role="search"><input id="q" type="search" placeholder="Search the manual" aria-label="Search the manual" autocomplete="off" spellcheck="false">
+<button type="button" title="Clear the search" aria-label="Clear the search">&times;</button></div>
+<p class="searchinfo" id="searchinfo" aria-live="polite">Press <kbd>/</kbd> to search.</p></div>
+<div class="navbody"><div id="toc">
 {nav_html}
+</div><div id="hits"></div></div>
 </nav>
 <main>
 {chr(10).join(body)}
 <footer>RVox user manual. Made from the Markdown chapters in <code>docs/manual</code> by <code>build_html.py</code>.</footer>
-</main></div></body></html>
+</main></div>
+<script>{JS}</script>
+</body></html>
 """
     return page, problems
 
@@ -213,6 +422,9 @@ def check(page, problems):
     missing = [t for t in topic_ids() if t not in have]
     for t in missing:
         problems.append(f"help topic without an anchor in the manual: {t}")
+    for needed in ('id="q"', 'id="hits"', 'id="toc"', 'id="searchinfo"'):
+        if needed not in page:
+            problems.append(f"search bar: {needed} is not in the page")
     for frag in set(re.findall(r'href="#([^"]+)"', page)):
         if frag not in have:
             problems.append(f"link to a missing anchor: #{frag}")
