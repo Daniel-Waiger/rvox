@@ -1,0 +1,45 @@
+{
+ "accent": [
+  255,
+  196,
+  40
+ ],
+ "items": [
+  {
+   "type": "callout",
+   "target": "flight.play"
+  },
+  {
+   "type": "callout",
+   "target": "flight.rewind"
+  },
+  {
+   "type": "callout",
+   "target": "flight.fps"
+  },
+  {
+   "type": "callout",
+   "target": "flight.loop"
+  },
+  {
+   "type": "callout",
+   "target": "flight.scrub"
+  },
+  {
+   "type": "callout",
+   "target": "flight.add-key"
+  },
+  {
+   "type": "callout",
+   "target": "flight.turntable"
+  },
+  {
+   "type": "callout",
+   "target": "flight.export-movie"
+  },
+  {
+   "type": "callout",
+   "target": "flight.clear"
+  }
+ ]
+}
