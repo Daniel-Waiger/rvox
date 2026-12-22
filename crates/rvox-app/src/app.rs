@@ -24,6 +24,8 @@ use std::sync::mpsc::{Receiver, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+pub(crate) mod tour;
+
 const TARGET_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 /// Time budget per UI frame for movie export steps.
 const MOVIE_BUDGET: Duration = Duration::from_millis(30);
@@ -209,11 +211,17 @@ pub struct RvoxApp {
     last_export: Option<PathBuf>,
     /// "Export finished" window: summary text of the export just completed.
     export_done: Option<String>,
+    /// Scripted tour (`--tour`): injects input and captures pictures.
+    tour: Option<tour::Tour>,
 }
 
 impl RvoxApp {
     pub fn new(cc: &eframe::CreationContext<'_>, cli: &Cli, settings: Settings) -> Self {
         let mut state = AppState::new(settings, None);
+        let tour = tour::Tour::from_cli(cli);
+        if let Some(t) = &tour {
+            state.settings_dir = Some(t.settings_dir());
+        }
         let errors = GpuErrors::default();
         let mut gpu = None;
         let mut adapter = None;
@@ -330,6 +338,7 @@ impl RvoxApp {
             sections_force: match cli.sections.as_deref() { Some("open") => Some(true), Some("closed") => Some(false), _ => None },
             last_export: None,
             export_done: None,
+            tour,
         };
         match cli.plane.as_deref() {
             Some("xy") | None => {}
@@ -2020,20 +2029,28 @@ impl eframe::App for RvoxApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.begin_frame(&ctx);
+        let mut probe = tour::PanelProbe::new(ui);
         egui::Panel::top("menu").show(ui, |ui| self.menu_bar(ui));
+        probe.note(ui, "region.menu");
         self.status_bar(ui);
+        probe.note(ui, "region.status");
         if self.show_timeline && self.tab == Tab::View3d {
             self.timeline_panel(ui);
         }
+        probe.note(ui, "region.timeline");
         if self.show_side {
             self.side_panel(ui);
         }
+        probe.note(ui, "region.side");
         self.tab_strip(ui);
+        probe.note(ui, "region.tabs");
+        probe.central(ui);
         match self.tab {
             Tab::View3d => self.central(ui),
             Tab::Slice => self.central_slice(ui),
         }
         self.windows(&ctx);
+        tour::end_ui(self, &ctx);
 
         // Keep the frame loop alive only while something is in flight.
         let uploading = self.upload_fraction().is_some();
@@ -2043,6 +2060,10 @@ impl eframe::App for RvoxApp {
         if self.state.timeline.playing {
             ctx.request_repaint();
         }
+    }
+
+    fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
+        tour::hook(self, ctx, raw_input);
     }
 
     fn on_exit(&mut self) {
@@ -2058,7 +2079,16 @@ impl eframe::App for RvoxApp {
 
 /// Start the GUI.
 pub fn run(cli: Cli) -> anyhow::Result<()> {
-    let settings = Settings::load();
+    if let Some(script) = &cli.tour {
+        let n = tour::check_file(script).map_err(|e| anyhow!("{e}"))?;
+        if cli.tour_check {
+            println!("{}: {n} steps, no errors", script.display());
+            return Ok(());
+        }
+    }
+    let tour_run = cli.tour.is_some();
+    // A tour starts from clean settings and never writes the user's settings file.
+    let settings = if tour_run { Settings::default() } else { Settings::load() };
     let backend = cli.backend.unwrap_or(settings.gpu_backend);
     let w = settings.window;
     let mut viewport = egui::ViewportBuilder::default()
@@ -2066,16 +2096,26 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
         .with_min_inner_size([640.0, 420.0])
         .with_title("RVox")
         .with_drag_and_drop(true);
-    if let (Some(x), Some(y)) = (w.x, w.y) {
-        viewport = viewport.with_position([x, y]);
-    }
-    if w.maximized {
-        viewport = viewport.with_maximized(true);
+    if tour_run {
+        // Fixed size and place, and no focus stolen from the person at the desk.
+        viewport = viewport.with_inner_size([1600.0, 900.0]).with_position([30.0, 30.0]).with_active(false).with_resizable(true);
+    } else {
+        if let (Some(x), Some(y)) = (w.x, w.y) {
+            viewport = viewport.with_position([x, y]);
+        }
+        if w.maximized {
+            viewport = viewport.with_maximized(true);
+        }
     }
     let options = eframe::NativeOptions { viewport, wgpu_options: wgpu_configuration(backend), ..Default::default() };
     let cli2 = cli.clone();
     eframe::run_native("RVox", options, Box::new(move |cc| Ok(Box::new(RvoxApp::new(cc, &cli2, settings)))))
-        .map_err(|e| anyhow!("the window could not be created: {e}. Run `rvox diagnostics` to check the graphics setup."))
+        .map_err(|e| anyhow!("the window could not be created: {e}. Run `rvox diagnostics` to check the graphics setup."))?;
+    match tour::outcome() {
+        Some(Err(msg)) => Err(anyhow!("{msg}")),
+        None if tour_run => Err(anyhow!("the window was closed before the tour finished")),
+        _ => Ok(()),
+    }
 }
 
 /// "Label new measurements as" row: a text field, a drop-down of the labels in use and a clear button.

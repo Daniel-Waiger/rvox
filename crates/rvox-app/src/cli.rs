@@ -188,6 +188,18 @@ pub struct Cli {
     /// Debug: start the orthogonal views with the crosshair at this voxel, `x,y,z`.
     #[arg(long, value_name = "X,Y,Z", hide = true)]
     pub cross: Option<String>,
+    /// Run a tour script: the application is driven by injected mouse and keyboard events.
+    #[arg(long, value_name = "SCRIPT")]
+    pub tour: Option<PathBuf>,
+    /// Folder for the pictures, data and videos a tour writes (default: `tour-out`).
+    #[arg(long, value_name = "DIR", requires = "tour")]
+    pub tour_out: Option<PathBuf>,
+    /// Only parse and validate the tour script, then exit (no window).
+    #[arg(long, requires = "tour")]
+    pub tour_check: bool,
+    /// Debug: while recording, also save every n-th video frame as PNG in `<tour-out>/frames`.
+    #[arg(long, value_name = "N", hide = true, requires = "tour")]
+    pub tour_frames: Option<u64>,
 }
 
 /// `x,y,z` voxel indices for the debug `--cross` flag.

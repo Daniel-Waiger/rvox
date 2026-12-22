@@ -69,6 +69,7 @@ pub fn section<R>(
 
     ui.add_space(GAP);
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), BAR_HEIGHT), Sense::click());
+    crate::app::tour::note_section(ui.ctx(), title, id, rect);
     if resp.clicked() {
         state.toggle(ui);
     }
