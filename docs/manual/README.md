@@ -1,0 +1,37 @@
+# RVox user manual
+
+RVox shows micro-CT data in 3D and in slices. This manual tells you how to use each part of the program.
+
+## How to use this manual
+
+- Each tool has two parts. **In short** tells you what the tool does. **Details** tells you how to use it.
+- A small picture shows the controls. Numbers on the picture point to the controls. A table below the picture gives the name and the function of each number.
+- When a control changes the picture of your data, two pictures show the result: **Before** and **After**.
+- In the program, hold the pointer on a control to read its tooltip. Click an **i** button to open this manual at that topic.
+
+## Chapters
+
+| No. | Chapter | Contents |
+|---|---|---|
+| 1 | [Get started](01-get-started.md) | The window, how to open a dataset, the Dataset and Load options sections |
+| 2 | [3D view](02-3d-view.md) | Mouse controls, Render, Clipping and Camera sections |
+| 3 | [Transfer function](03-transfer-function.md) | Colour and opacity, the curve editor, presets |
+| 4 | [Flight recorder and export](04-flight-recorder-and-export.md) | Keyframes, turntable, movies, pictures |
+| 5 | [Slice view](05-slice-view.md) | Planes, slices, the orthogonal views and the crosshair |
+| 6 | [Measure](06-measure.md) | Line, freehand, polygon and magic wand; labels; totals; export |
+| 7 | [Menus and tools](07-menus-and-tools.md) | Each menu item, diagnostics, the command line, problems |
+| 8 | [Tutorials](08-tutorials.md) | Three tutorials with videos: look at a dataset, measure a structure, make a movie |
+
+## Words in this manual
+
+The manual uses one word for one thing. For example, a **slice** is one 2D picture of the volume, and a **pane** is one of the three pictures in the orthogonal views. The full list is in [the writing rules](STYLE.md#2-glossary-use-these-words-only).
+
+## The example data
+
+The pictures in this manual show a micro-CT scan of a specimen. The loaded volume has 2016 x 2016 x 878 voxels. One voxel is 7.08 µm.
+
+## For maintainers
+
+- The rules for the text and the pictures are in [STYLE.md](STYLE.md).
+- Each picture comes from a tour script in `tours/`. See `docs/dev/tour-scripting.md`.
+- `python docs/manual/build_html.py --check` makes `index.html`, the page that the **i** buttons open. It also makes sure that each help topic has an anchor.

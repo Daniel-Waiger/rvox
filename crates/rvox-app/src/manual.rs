@@ -2,7 +2,7 @@
 //!
 //! The manual is a folder of HTML pages with `index.html` as the start page. RVox looks for it in
 //! this order: the environment variable `RVOX_MANUAL_DIR`, the folder `manual` next to the
-//! program, and `docs/manual/html` two folders above the program (the developer layout).
+//! program, and `docs/manual` two folders above the program (the developer layout).
 //! A file URL with a `#fragment` cannot be given to the Windows shell directly, so RVox writes a
 //! tiny page that redirects to `index.html#<topic>` and opens that page.
 
@@ -23,7 +23,7 @@ pub fn candidate_dirs(env: Option<&OsStr>, exe_dir: Option<&Path>) -> Vec<PathBu
     }
     if let Some(d) = exe_dir {
         v.push(d.join("manual"));
-        v.push(d.join("..").join("..").join("docs").join("manual").join("html"));
+        v.push(d.join("..").join("..").join("docs").join("manual"));
     }
     v
 }
@@ -150,9 +150,9 @@ mod tests {
         let t = tempfile::tempdir().unwrap();
         let exe_dir = t.path().join("target").join("debug");
         std::fs::create_dir_all(&exe_dir).unwrap();
-        manual_in(&t.path().join("docs").join("manual").join("html"));
+        manual_in(&t.path().join("docs").join("manual"));
         let found = find_manual_dir(None, Some(&exe_dir)).unwrap();
-        assert!(found.ends_with("html") && found.join("index.html").is_file());
+        assert!(found.ends_with("manual") && found.join("index.html").is_file());
     }
 
     #[test]
