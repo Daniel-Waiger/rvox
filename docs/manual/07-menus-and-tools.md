@@ -12,6 +12,7 @@ This chapter is a reference of every item in the **File**, **View**, **Tools** a
 - [Keyboard shortcuts](#shortcuts)
 - [Command line](#cli)
 - [If something goes wrong](#trouble)
+- [Limits](#limits)
 
 <a id="menu"></a>
 ## Menu bar
@@ -115,7 +116,7 @@ If the full-resolution data is not loaded yet, the program shows "Wait until the
 
 | Item | Function |
 |---|---|
-| <a id="menu.view.standard-views"></a>**Standard views** | A submenu: **Front**, **Back**, **Left**, **Right**, **Top**, **Bottom**, **Isometric** and **Slice direction**. |
+| <a id="menu.view.standard-views"></a>**Standard views** | A submenu: **Front**, **Back**, **Left**, **Right**, **Top**, **Bottom**, **Isometric** and **Slice direction**. **Slice direction** looks along the same axis as **Bottom**, so the two views give the same camera direction. |
 | <a id="menu.view.fit"></a>**Fit to window** | Frames the whole volume. Shortcut: `F` or double-click in the 3D view. |
 | <a id="menu.view.projection"></a>**Projection** | A submenu: **Perspective** or **Orthographic**. |
 | <a id="menu.view.box"></a>**Bounding box** | Shows or hides the box around the volume. On by default. |
@@ -170,11 +171,22 @@ The three overlay items are the same settings as **Box**, **Axes** and **Scale b
 | <a id="menu.tools.diagnostics"></a>**Diagnostics...** | Opens the **Diagnostics** window. See [Diagnostics](#diagnostics). |
 | <a id="menu.tools.log"></a>**Show log** | Opens the **Log** window. See [Log](#log). |
 | <a id="menu.tools.log-folder"></a>**Open log folder** | Opens the folder of the log files in Windows Explorer. |
-| <a id="menu.tools.clear-cache"></a>**Clear volume cache** | Deletes all volumes that the program saved on disk. |
+| <a id="menu.tools.clear-cache"></a>**Clear volume cache** | Opens the window **Clear volume cache?**. After you confirm, the program deletes all volumes that it saved on disk. |
 
 **Clear volume cache.** The program saves each loaded volume in a cache folder. The next load of the same data is then very fast (under a second for the example data). The default folder is `%LOCALAPPDATA%\rvox\cache`. The default limit is 50 GB. When the limit is reached, the program removes old entries.
 
-CAUTION: **Clear volume cache** asks no question and deletes all entries at once. The next load of each dataset is slow again. The status bar then shows "Cache cleared: N entries removed."
+When you click the item, the window **Clear volume cache?** opens. It states the size of the cache, for example "This deletes all cached volumes (30.4 GB in 6 entries)." It also says that your datasets are not changed.
+
+![The window Clear volume cache? with the buttons Clear cache and Cancel](img/07/menu-clear-cache.png)
+
+*The confirmation window. The pointers show Clear cache (1) and Cancel (2).*
+
+| No. | Control | Function |
+|---|---|---|
+| 1 | **Clear cache** | Deletes all entries. The status bar then shows "Cache cleared: N entries removed." |
+| 2 | **Cancel** | Closes the window. The program deletes nothing. |
+
+NOTE: After you clear the cache, the next load of each dataset reads the slice files again. This takes longer.
 
 <a id="diagnostics"></a>
 ### Diagnostics window
@@ -233,7 +245,7 @@ The window shows the last 300 lines, with the newest at the bottom, and the path
 
 *Log lines: opening a dataset and sending it to the graphics card.*
 
-The log file is `rvox.log` in `%LOCALAPPDATA%\rvox\logs`. At 5 MB the program starts a new file and keeps 3 old ones (`rvox.log.1` to `rvox.log.3`). Warnings and errors are written at once. A crash is also written to the log.
+The paths in the log lines hold your Windows user name. Remove it before you send the text to other people. The log file is `rvox.log` in `%LOCALAPPDATA%\rvox\logs`. At 5 MB the program starts a new file and keeps 3 old ones (`rvox.log.1` to `rvox.log.3`). Warnings and errors are written at once. A crash is also written to the log.
 
 <a id="menu.help"></a>
 ## Help menu
@@ -314,35 +326,40 @@ The mouse controls of the 3D view are in [3D view](02-3d-view.md#viewport). `Ctr
 
 **Details**
 
-`rvox` without a command starts the window. `rvox PATH` starts the window and opens the dataset, the file or the project at PATH. The option `--backend auto|vulkan|dx12` chooses the graphics API for every command. Use `rvox --help` or `rvox COMMAND --help` for the options.
+`rvox` without a command starts the window. `rvox PATH` starts the window and opens the dataset folder, the slice file, the volume file or the project (`.json`) at PATH. The option `--backend auto|vulkan|dx12` chooses the graphics API. Use `rvox --help` or `rvox COMMAND --help` for the options. The help of `render`, `turntable`, `info` and `play` names PATH (or the movie), `--out` and `--fps`.
 
 | Command | Function | Example |
 |---|---|---|
-| `render` | Renders one picture. Default size 1280x960. | `rvox render D:\scan --out view.png --size 1920x1080 --mode mip --preset Bone --view iso` |
-| `turntable` | Renders a turntable movie. Default 6 s, 30 fps, 1280x720. | `rvox turntable D:\scan --out spin.mp4 --seconds 6 --fps 30 --preset Bone` |
-| `info` | Prints facts about the dataset and the load. | `rvox info D:\scan` |
+| `render` | Loads PATH, renders one picture and saves it to `--out` (`.png`, `.tif`, `.jpg` or `.bmp`). Default size 1280x960. | `rvox render D:\scan --out view.png --size 1920x1080 --mode mip --preset Bone --view iso` |
+| `turntable` | Loads PATH and renders a turntable movie to `--out` (`.mp4` or `.avi`). `--seconds` is the time of one full turn (default 6). `--fps` is the frame rate (default 30). Default size 1280x720. | `rvox turntable D:\scan --out spin.mp4 --seconds 6 --fps 30 --preset Bone` |
+| `info` | Prints facts about the dataset at PATH and the load. | `rvox info D:\scan` |
 | `diagnostics` | Prints the diagnostics report. | `rvox diagnostics` |
 | `demo` | Renders the built-in test volume. It needs no data. | `rvox demo --out demo.png` |
-| `play` | Plays an MP4 in the web browser. `--no-open` only prints the page path. | `rvox play spin.mp4` |
+| `play` | Plays the MP4 movie in the web browser. `--no-open` only writes the player page and prints its path. | `rvox play spin.mp4` |
 
-Options of `render` and `turntable`: `--size WIDTHxHEIGHT`, `--mode composite|mip|minip|average|iso`, `--preset NAME`, `--view front|back|left|right|top|bottom|iso|slice`, `--step N` (decimation, 1 is full resolution) and `--no-cache`. A picture from the command line uses the preset **Greyscale** if you give no preset, the automatic window and all three overlays. The movie format comes from the extension: `.mp4` or `.avi`, quality 90.
+`PATH` is a dataset folder, a slice file in it, or a volume file. Options of `render` and `turntable`: `--out FILE` (required), `--size WIDTHxHEIGHT`, `--mode composite|mip|minip|average|iso`, `--preset NAME`, `--view front|back|left|right|top|bottom|iso|slice`, `--step N` (fixed decimation step, 1 is full resolution; the default is automatic) and `--no-cache`. `info` takes `--step` and `--no-cache`. A picture from the command line uses the preset **Greyscale** if you give no preset, the automatic window and all three overlays. The `render` command always draws the overlays and has no option to switch them off. The movie format comes from the extension: `.mp4` or `.avi`, quality 90.
 
 Example of `rvox info` on the example data:
 
 ```text
 Dataset:      110.26_5_0.25AI_4K_3.5um__rec
+Folder:       E:/PROJECTS/WS-core/sandbox/dalit/14.9.26/110.26_5/REC
 Slices:       1755 files, 4032 x 4032 px, U8, Bmp
 Pixel size:   3.54152 um (from ...\110.26_5_0.25AI_4K_3.5um__rec.log)
 Scanner:      SkyScan1272
-loaded in 0.04 s (total 0.04 s, from cache, decimated 1/2)
+loaded in 0.04 s (total 0.03 s, from cache, decimated 1/2)
 Volume:       2016 x 2016 x 878 voxels, U8, 3403.1 MB
 Voxel size:   7.08304 x 7.08304 x 7.08304 um
 Physical:     14.28 x 14.28 x 6.22 mm
+Source:       4032x4032x1755, decimation step 2
 Intensity:    min 0 max 254 mean 4.6 sd 10.6
 Auto window:  0.004 .. 0.271
+Load time:    0.035 s total
+Read:         0 files, 0.0 MB, 0 MB/s, 0 threads
+From cache:   yes
 ```
 
-A command that fails prints a line that starts with `error:` and returns a code that is not 0. Two more commands, `annotate` and `compose`, draw pointers on pictures and join two pictures. The authors of this manual use them.
+A command that fails prints a line that starts with `error:` and returns a code that is not 0.
 
 <a id="trouble"></a>
 ## If something goes wrong
@@ -382,11 +399,21 @@ The message is "GPU out of memory uploading a ... volume (... MB) ... Load with 
 - "no slice stack found in ... (expected numbered images such as name_rec0000.bmp/.tif/.png/.jpg, at least 2)": the folder has fewer than 2 numbered slice files. Choose the folder that holds the slices.
 - "... does not exist": the path is wrong, or the drive is not connected.
 - A file type message, for example "NRRD encoding ... (only raw is supported; re-save uncompressed)" or "TIFF colour type ... (only 8/16-bit grey)": the program reads only the formats in [Get started](01-get-started.md).
-- A load that takes too long: press `Esc` to cancel it.
+- A load that takes too long: press `Esc` to cancel it. The program then keeps the low-resolution preview and the measuring tools stay off. Open the dataset again to get the full volume.
 
 **An export fails**
 
 The messages are in [Export window](04-flight-recorder-and-export.md#export): the 4096 x 2304 limit of MP4, the 1.9 GB limit of AVI, an empty path, and a preview that is not complete.
+
+<a id="limits"></a>
+## Limits
+
+- The **Export** window opens at the top left of the program window. Move it if it covers a control.
+- **Turntable** in the flight recorder switches **Loop** on.
+- **Memory** in the **Diagnostics** window shows "unknown" on Windows.
+- The **Diagnostics** and **Log** windows show your Windows user name in paths.
+- A fixed decimation step can give a volume that is too large for the graphics card. The program only shows a warning.
+- The `render` command always draws the overlays.
 
 **See also**
 

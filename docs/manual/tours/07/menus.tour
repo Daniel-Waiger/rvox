@@ -44,7 +44,14 @@ menu Tools
 wait 0.5
 dump-targets tools-open.json
 shot m-tools crop=region.menu.tools,text:"Clear volume cache" pad=40 caption=off cursor=off
-close-menu
+# the confirmation window: always click Cancel, never clear the cache
+click text:"Clear volume cache"
+wait target text:"Clear volume cache?" timeout=10
+wait 0.5
+dump-targets cache-confirm.json
+shot m-cache-confirm caption=off cursor=off
+click text:Cancel
+wait 0.5
 
 # ---- Help menu ----
 menu Help

@@ -31,7 +31,7 @@ The panel is only in the **3D view** tab. You can hide it with **View > Timeline
 
 | No. | Control | Function |
 |---|---|---|
-| 1 | Play controls | <a id="flight.play"></a>**Play** / **Stop** starts and stops the playback. <a id="flight.rewind"></a>**\|<** sets the playhead to 0 s. <a id="flight.fps"></a>**fps** is the number of frames per second (1 to 240). <a id="flight.loop"></a>**Loop** plays the path again when it ends. |
+| 1 | Play controls | <a id="flight.play"></a>**Play** / **Stop** starts and stops the playback. <a id="flight.rewind"></a>**\|<** sets the playhead to 0 s. <a id="flight.fps"></a>**fps** is the number of frames per second (1 to 120). <a id="flight.loop"></a>**Loop** plays the path again when it ends. |
 | 2 | <a id="flight.scrub"></a>Scrub bar | Click or drag to move the playhead. The red line is the playhead. |
 | 3 | Time line | Shows the playhead time, the length of the path, the number of keyframes and the number of frames. |
 | 4 | Keyframe buttons | **Add key**, **Update**, **Go**, **Remove**. |
@@ -111,7 +111,7 @@ CAUTION: When you move the playhead, the camera changes to the path. Your own ca
 
 The scrub bar is longer than the path by 25 %. The shortest bar is 1.25 s. The tick marks are 1 s apart. A click on the bar moves the playhead and stops the playback. **Play** from the end of the path starts at 0 s. Without **Loop** the playback stops at the end. With **Loop** it starts again.
 
-The number of frames of the path is the length in seconds multiplied by **fps**. For a path that does not loop, an export has one more frame than the time line shows. A looped path leaves out the last frame, because it is the same as the first.
+The time line shows the number of frames that an export writes. A path that does not loop has a frame at each end: the length in seconds multiplied by **fps**, plus one frame. A looped path has the length multiplied by **fps**. It leaves out the last frame, because that frame is the same as the first. A path of 2 s at 30 fps shows 61 frames. A looped path of 6 s at 30 fps shows 180 frames.
 
 The **fps** value is also the frame rate of the exported movie.
 
@@ -152,12 +152,12 @@ The window has three types, a size, and a button that opens a file dialog. The w
 
 | No. | Control | Function |
 |---|---|---|
-| 1 | Type | <a id="export.kind.image"></a>**Image**: one picture. <a id="export.kind.movie"></a>**Movie (AVI)**: a movie file. The name shows AVI, but the file dialog also offers MP4, and MP4 is the default. <a id="export.kind.frames"></a>**Image sequence**: one file for each frame. The **i** button opens this manual. |
+| 1 | Type | <a id="export.kind.image"></a>**Image**: one picture. <a id="export.kind.movie"></a>**Movie**: a movie file. The file dialog offers MP4 and AVI. MP4 is the default. <a id="export.kind.frames"></a>**Image sequence**: one file for each frame. The **i** button opens this manual. |
 | 2 | <a id="export.size"></a>Size | The width and the height in pixels, 16 to 16384. |
 | 3 | <a id="export.preset"></a>Size presets | **1280x720**, **1920x1080** and **3840x2160**. |
 | 4 | <a id="export.fps"></a>**Frames per second** | The frame rate of the movie or the sequence. It is the **fps** value of the flight recorder. |
 | 5 | <a id="export.frames"></a>Frames and length | The number of frames and the length of the path. A warning shows when the path is empty. |
-| 6 | <a id="export.quality"></a>**Movie quality** | A slider from 40 to 100 (default 90). A high value gives a larger file. |
+| 6 | <a id="export.quality"></a>**Movie quality** or **JPEG quality** | A slider from 40 to 100 (default 90). A high value gives a larger file. The slider is **Movie quality** for **Movie**. For **Image sequence** it shows only when the format is JPEG, as **JPEG quality**. **Image** has no slider. |
 | 7 | <a id="export.go"></a>Go button | Opens a file dialog. After you choose a file or a folder, the export starts. |
 
 The text at the bottom of the window says: "Overlays enabled in the View menu are burned into the output."
@@ -186,11 +186,11 @@ The size is set to the size of the 3D view in pixels when you open the window fr
 
 **Details**
 
-You choose an empty folder. The files are `frame_00000.png`, `frame_00001.png` and so on. The **Format** list offers PNG, TIFF and JPEG. For JPEG the **Movie quality** slider sets the quality. <a id="export.format"></a>For PNG and TIFF the slider has no effect, although the name says "Movie". Use an image sequence for work that needs no loss, or for a size above the limit of MP4.
+You choose an empty folder. The files are `frame_00000.png`, `frame_00001.png` and so on. The **Format** list offers PNG, TIFF and JPEG. <a id="export.format"></a>For JPEG the **JPEG quality** slider sets the quality. For PNG and TIFF the window has no quality slider. Use an image sequence for work that needs no loss, or for a size above the limit of MP4.
 
-![The Export window, Image sequence type, with the Format list](img/04/export-window-frames.png)
+![The Export window, Image sequence type, with the Format list set to JPEG and the JPEG quality slider](img/04/export-window-frames.png)
 
-*The Image sequence type has a Format list.*
+*The Image sequence type with the format JPEG. The pointers show the type (1), the size (2), the frame rate (3), the Format list (4), the JPEG quality slider (5) and the start button (6).*
 
 ### Movie
 

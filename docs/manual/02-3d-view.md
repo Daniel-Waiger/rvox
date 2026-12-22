@@ -145,7 +145,7 @@ For each pixel the program sends a ray through the volume and combines the voxel
 | **Average (X-ray)** | The mean of all values on the ray. Values below the window show the background. | Ignores both. | Make a picture like an X-ray. |
 | **Isosurface** | The first point where the value reaches the **iso level**. The whole surface has one colour. | Uses the light. Ignores the opacity. | Show one surface with its shape. |
 
-CAUTION: In **Min intensity** mode a ray that crosses only air shows the colour for the lowest value. The picture of the whole example volume is empty with **Hot metal** and grey with **Bone**. Cut the volume to a slab inside the specimen first. See [Clipping box](#clip.box).
+CAUTION: In **Min intensity** mode a ray that crosses only air shows the colour for the lowest value. The picture of the whole example volume is empty with **Hot metal** and grey with **Bone**. The program gives no hint. Cut the volume to a slab inside the specimen first. See [Clipping box](#clip.box).
 
 To change the mode:
 
@@ -501,7 +501,7 @@ The axes are the axes of the dataset. X goes along the columns of a slice image.
 
 *The eight standard views. Each view is followed by **Fit**.*
 
-NOTE: **Slice** and **Bottom** give the same view. The menu **View** > **Standard views** calls **Slice** "Slice direction". See [Defects and gaps](#defects-and-gaps-found-while-writing).
+NOTE: **Slice** and **Bottom** give the same view. The menu **View** > **Standard views** calls **Slice** "Slice direction".
 
 ### Projection
 
@@ -528,11 +528,6 @@ A small angle looks like a view through a telescope: little perspective, large m
 ![Two 3D views: field of view 15 degrees and field of view 90 degrees, each followed by Fit](img/02/camera-fov.jpg)
 
 *Before: 15°, then **Fit**. After: 90°, then **Fit**. **Fit** moves the camera closer for the large angle, so the perspective is stronger.*
-
-## Defects and gaps found while writing
-
-- **Slice** and **Bottom** give the same camera direction. Two buttons do the same.
-- In **Min intensity** mode, the picture of a volume with air around the specimen is empty or one colour. This is how the mode works. The program gives no hint.
 
 ## See also
 
