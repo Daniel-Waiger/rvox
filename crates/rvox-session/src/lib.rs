@@ -1,0 +1,63 @@
+//! # rvox-session — project files, settings, logging, diagnostics
+//!
+//! Everything here exists to make problems diagnosable. Typical app start-up:
+//!
+//! ```no_run
+//! use rvox_session::*;
+//! // 1. Logging first, so everything after is recorded (file + stderr).
+//! let log_file = init_logging(None, log::LevelFilter::Info).unwrap();
+//! install_panic_hook();
+//! // 2. Settings (never fails; corrupt file -> settings.bad.json + defaults).
+//! let mut settings = Settings::load();
+//! // 3. Open a dataset / project.
+//! settings.add_recent("D:/scans/mouse01");
+//! let _ = settings.save();
+//! // 4. Project files (`*.rvox.json`).
+//! let project = load_project(std::path::Path::new("a.rvox.json")).unwrap_or_default();
+//! save_project(std::path::Path::new("a.rvox.json"), &project).unwrap();
+//! // 5. Support report; the app fills adapters from wgpu.
+//! let report = Diagnostics::collect(vec![], settings.cache_dir.as_deref(), Some(&log_file));
+//! println!("{}", report.to_text());
+//! // In-app log viewer:
+//! let _tail: Vec<String> = recent_log_lines(200);
+//! ```
+//!
+//! ## Project files
+//! [`save_project`] writes pretty JSON atomically, storing the dataset path as
+//! given plus `dataset_relative_path` (relative to the project file) when
+//! possible. [`load_project`] merges the stored JSON over `Project::default()`
+//! (missing fields -> defaults, unknown ignored, invalid top-level fields ->
+//! defaults with a warning), accepts newer versions with a warning, and falls
+//! back to the relative path if the stored dataset path no longer exists.
+//!
+//! ## Settings
+//! [`Settings`] has `load()/save()` (per-user config dir) and
+//! `load_from(dir)/save_to(dir)`. `add_recent` keeps most-recent-first, capped
+//! at [`MAX_RECENT`], de-duplicated case-insensitively on Windows.
+//! `cache_limit_bytes` defaults to 50 GB; `gpu_backend` is [`GpuBackend`]
+//! (`"auto"|"vulkan"|"dx12"` in JSON).
+//!
+//! ## Logging
+//! [`init_logging`] (idempotent) writes `rvox.log` (UTC timestamps, 5 MB
+//! rotation, 3 old files `rvox.log.1..3`), also to stderr; warn/error flush
+//! immediately. [`recent_log_lines`] returns the in-memory tail.
+//!
+//! ## Diagnostics
+//! [`Diagnostics::collect`] + [`Diagnostics::to_text`]; `notes` warn about
+//! software-only GPUs and Remote Desktop sessions ([`is_remote_session`]).
+//! Total memory is only known on Linux (std-only); `None` on Windows.
+
+mod diagnostics;
+mod logging;
+mod project;
+mod settings;
+mod util;
+
+pub use diagnostics::{AdapterSummary, Diagnostics, compute_notes, dir_size, is_remote_session};
+pub use logging::{
+    KEEP_OLD, LOG_FILE, LogWriter, MAX_LOG_BYTES, civil_from_days, default_log_dir, format_line, format_timestamp,
+    init_logging, install_panic_hook, log_path, recent_log_lines,
+};
+pub use project::{RELATIVE_FIELD, load_project, save_project};
+pub use settings::{GpuBackend, MAX_RECENT, SETTINGS_BAD_FILE, SETTINGS_FILE, Settings, WindowState};
+pub use util::{atomic_write, deep_merge, relative_to};

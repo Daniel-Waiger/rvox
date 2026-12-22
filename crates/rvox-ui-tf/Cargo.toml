@@ -1,0 +1,10 @@
+[package]
+name = "rvox-ui-tf"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rvox-core = { workspace = true }
+egui = { workspace = true }

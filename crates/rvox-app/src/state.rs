@@ -1,0 +1,1072 @@
+//! GUI-free application state and controller. Every user action is a method
+//! here, so the behaviour is unit-testable without a window or a GPU. The
+//! eframe `App` only draws panels and forwards actions to this type.
+
+use glam::{Vec2, Vec3};
+use rvox_anim::AnimState;
+use rvox_cache::Cache;
+use rvox_core::{
+    Animation, CameraState, Decimation, Easing, Histogram, Keyframe, LoadOptions, Project, RenderSettings, TfLut,
+    TransferFunction, Volume,
+};
+use rvox_loader::{LoadEvent, LoadHandle, LoadInfo, LoadSource, LoadStats};
+use rvox_session::Settings;
+use rvox_ui_panels::{TimelineState, ViewRequest};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+/// Length of the baked transfer-function table.
+pub const LUT_LEN: usize = 4096;
+/// The camera counts as "moving" until this long after the last input.
+pub const INTERACT_IDLE: Duration = Duration::from_millis(180);
+/// While interacting, viewports above this many pixels render at reduced resolution.
+pub const REDUCE_ABOVE_PIXELS: u64 = 1_000_000;
+pub const REDUCED_SCALE: f32 = 0.6;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Severity {
+    Info,
+    Warn,
+    Error,
+}
+
+#[derive(Clone, Debug)]
+pub struct StatusMessage {
+    pub severity: Severity,
+    pub text: String,
+    pub at: Instant,
+}
+
+/// A load running in the background.
+pub struct ActiveLoad {
+    pub handle: LoadHandle,
+    pub path: PathBuf,
+    pub started: Instant,
+    /// Keep the current camera / window / transfer function (project open).
+    pub keep_view: bool,
+    pub got_volume: bool,
+    pub got_preview: bool,
+}
+
+/// What the GPU side must draw; produced by [`AppState::render_request`].
+#[derive(Clone, Debug)]
+pub struct RenderRequest {
+    pub camera: CameraState,
+    pub settings: RenderSettings,
+    /// Size to render at (may be smaller than the full viewport while interacting).
+    pub size: (u32, u32),
+    pub interactive: bool,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct RenderKey {
+    camera: CameraState,
+    settings: RenderSettings,
+    size: (u32, u32),
+    lut_gen: u64,
+    volume_gen: u64,
+}
+
+pub struct AppState {
+    pub settings: Settings,
+    /// Where settings are stored (`None` = the per-user default directory).
+    pub settings_dir: Option<PathBuf>,
+    pub settings_dirty: bool,
+    pub cache: Option<Arc<Cache>>,
+    /// Largest 3-D texture edge of the GPU (limits the load decimation).
+    pub gpu_max_dim: u32,
+
+    pub dataset_path: Option<PathBuf>,
+    pub project_path: Option<PathBuf>,
+    pub volume: Option<Volume>,
+    pub histogram: Option<Histogram>,
+    pub load_info: Option<LoadInfo>,
+    pub load_stats: Option<LoadStats>,
+    pub preview_only: bool,
+    pub time_to_preview: Option<Duration>,
+
+    pub tf: TransferFunction,
+    pub lut: TfLut,
+    pub camera: CameraState,
+    pub render: RenderSettings,
+    pub anim: Animation,
+    pub timeline: TimelineState,
+    /// Playhead time last applied to the camera.
+    pub applied_time: f32,
+
+    pub load: Option<ActiveLoad>,
+    pub status: Option<StatusMessage>,
+    pub history: Vec<StatusMessage>,
+    pub error_dialog: Option<String>,
+
+    pub viewport_aspect: f32,
+    /// The user edited the intensity window; do not overwrite it automatically.
+    pub window_touched: bool,
+
+    interacting: bool,
+    last_input: Option<Instant>,
+    last_key: Option<RenderKey>,
+    lut_gen: u64,
+    lut_uploaded: u64,
+    volume_gen: u64,
+    upload_pending: bool,
+}
+
+impl AppState {
+    pub fn new(settings: Settings, settings_dir: Option<PathBuf>) -> Self {
+        let render = RenderSettings { quality: settings.final_quality.clamp(0.1, 4.0), ..RenderSettings::default() };
+        let tf = TransferFunction::default();
+        let lut = rvox_tf::bake(&tf, LUT_LEN);
+        Self {
+            settings,
+            settings_dir,
+            settings_dirty: false,
+            cache: None,
+            gpu_max_dim: 2048,
+            dataset_path: None,
+            project_path: None,
+            volume: None,
+            histogram: None,
+            load_info: None,
+            load_stats: None,
+            preview_only: false,
+            time_to_preview: None,
+            tf,
+            lut,
+            camera: default_camera(),
+            render,
+            anim: Animation::default(),
+            timeline: TimelineState::default(),
+            applied_time: 0.0,
+            load: None,
+            status: None,
+            history: Vec::new(),
+            error_dialog: None,
+            viewport_aspect: 1.0,
+            window_touched: false,
+            interacting: false,
+            last_input: None,
+            last_key: None,
+            lut_gen: 1,
+            lut_uploaded: 0,
+            volume_gen: 0,
+            upload_pending: false,
+        }
+    }
+
+    // ------------------------------------------------------------ messages
+
+    pub fn message(&mut self, severity: Severity, text: impl Into<String>) {
+        let text = text.into();
+        match severity {
+            Severity::Info => log::info!("{text}"),
+            Severity::Warn => log::warn!("{text}"),
+            Severity::Error => log::error!("{text}"),
+        }
+        let m = StatusMessage { severity, text, at: Instant::now() };
+        self.history.push(m.clone());
+        if self.history.len() > 200 {
+            self.history.remove(0);
+        }
+        self.status = Some(m);
+    }
+    pub fn info(&mut self, text: impl Into<String>) {
+        self.message(Severity::Info, text);
+    }
+    pub fn warn(&mut self, text: impl Into<String>) {
+        self.message(Severity::Warn, text);
+    }
+    /// Log an error, show it in the status bar and in an error dialog.
+    pub fn error(&mut self, text: impl Into<String>) {
+        let text = text.into();
+        self.message(Severity::Error, text.clone());
+        self.error_dialog = Some(text);
+    }
+
+    // ------------------------------------------------------------ settings
+
+    pub fn save_settings(&mut self) {
+        let r = match &self.settings_dir {
+            Some(d) => self.settings.save_to(d),
+            None => self.settings.save(),
+        };
+        self.settings_dirty = false; // never retry every frame
+        if let Err(e) = r {
+            self.message(Severity::Warn, format!("Could not save settings: {e}"));
+        }
+    }
+
+    pub fn mark_settings_dirty(&mut self) {
+        self.settings_dirty = true;
+    }
+
+    /// The user changed `render.quality` (the "final" quality slider).
+    pub fn sync_quality_from_render(&mut self) {
+        let q = self.render.quality.clamp(0.1, 4.0);
+        if (self.settings.final_quality - q).abs() > 1e-6 {
+            self.settings.final_quality = q;
+            self.mark_settings_dirty();
+        }
+    }
+
+    /// Open (creating if needed) the on-disk cache from the settings.
+    pub fn ensure_cache(&mut self) -> Option<Arc<Cache>> {
+        if self.cache.is_none() {
+            let dir = self.settings.cache_dir.clone().or_else(Cache::default_dir);
+            match dir {
+                Some(d) => match Cache::new(d.clone(), self.settings.cache_limit_bytes) {
+                    Ok(c) => self.cache = Some(Arc::new(c)),
+                    Err(e) => self.message(Severity::Warn, format!("Volume cache disabled ({}): {e}", d.display())),
+                },
+                None => self.message(Severity::Warn, "No cache directory available; volumes will not be cached."),
+            }
+        }
+        self.cache.clone()
+    }
+
+    pub fn clear_cache(&mut self) {
+        match self.ensure_cache() {
+            Some(c) => match c.clear() {
+                Ok(n) => self.info(format!("Cache cleared: {n} entries removed.")),
+                Err(e) => self.message(Severity::Error, format!("Could not clear the cache: {e}")),
+            },
+            None => self.warn("There is no cache to clear."),
+        }
+    }
+
+    // ------------------------------------------------------------- loading
+
+    pub fn is_loading(&self) -> bool {
+        self.load.is_some()
+    }
+
+    /// Options for the next load: the user's options limited to what the GPU can hold.
+    pub fn effective_load_options(&self) -> LoadOptions {
+        let mut o = self.settings.load_options.clone();
+        o.max_dim = o.max_dim.min(self.gpu_max_dim.max(64));
+        o
+    }
+
+    /// Open a dataset folder, a slice/volume file or a project file.
+    pub fn open_path(&mut self, path: &Path) {
+        let lower = path.to_string_lossy().to_ascii_lowercase();
+        if lower.ends_with(".json") {
+            self.open_project(path);
+        } else {
+            self.start_load(path.to_path_buf(), false);
+        }
+    }
+
+    /// Start loading `path`, cancelling any load in progress.
+    pub fn start_load(&mut self, path: PathBuf, keep_view: bool) {
+        if let Some(old) = self.load.take() {
+            old.handle.cancel();
+        }
+        let opts = self.effective_load_options();
+        let cache = if opts.use_cache { self.ensure_cache() } else { None };
+        log::info!("loading {} (max_dim {}, cache {})", path.display(), opts.max_dim, cache.is_some());
+        let handle = rvox_loader::start_load(LoadSource::Path(path.clone()), opts, cache);
+        self.load = Some(ActiveLoad {
+            handle,
+            path: path.clone(),
+            started: Instant::now(),
+            keep_view,
+            got_volume: false,
+            got_preview: false,
+        });
+        self.settings.last_open_folder =
+            Some(if path.is_dir() { path.clone() } else { path.parent().map(Path::to_path_buf).unwrap_or_else(|| path.clone()) });
+        self.dataset_path = Some(path.clone());
+        self.info(format!("Opening {} ...", path.display()));
+    }
+
+    /// Reload the current dataset (e.g. after changing the load options).
+    pub fn reload(&mut self) {
+        match self.dataset_path.clone() {
+            Some(p) => self.start_load(p, true),
+            None => self.warn("Nothing to reload: open a dataset first."),
+        }
+    }
+
+    pub fn cancel_load(&mut self) {
+        if let Some(l) = self.load.take() {
+            l.handle.cancel();
+            self.info("Loading cancelled.");
+        }
+    }
+
+    /// Poll the loader (call every frame). Returns true when something changed.
+    pub fn poll_load(&mut self) -> bool {
+        let mut changed = false;
+        while let Some(ev) = self.load.as_ref().and_then(|l| l.handle.try_recv()) {
+            self.handle_event(ev);
+            changed = true;
+        }
+        changed
+    }
+
+    /// Apply one loader event (also used directly by tests).
+    pub fn handle_event(&mut self, ev: LoadEvent) {
+        match ev {
+            LoadEvent::Started(info) => {
+                self.info(format!(
+                    "Loading {}: {} x {} x {} voxels, step {}{}",
+                    info.name,
+                    info.target_dims.x,
+                    info.target_dims.y,
+                    info.target_dims.z,
+                    info.step,
+                    if info.from_cache { " (from cache)" } else { "" }
+                ));
+                self.load_info = Some(info);
+                self.load_stats = None;
+                self.time_to_preview = None;
+            }
+            LoadEvent::Preview { volume, histogram, elapsed } => {
+                self.time_to_preview = Some(elapsed);
+                self.install_volume(volume, histogram, true);
+                self.info(format!("Preview ready in {} ms; loading full resolution ...", elapsed.as_millis()));
+            }
+            LoadEvent::Finished(loaded) => {
+                let loaded = *loaded;
+                let name = loaded.volume.meta.name.clone();
+                self.install_volume(loaded.volume, loaded.histogram, false);
+                self.time_to_preview = loaded.stats.time_to_preview.or(self.time_to_preview);
+                self.info(format!("Loaded {name}: {}", describe_stats(&loaded.stats)));
+                self.load_stats = Some(loaded.stats);
+                self.load_info = Some(loaded.info);
+                if let Some(l) = self.load.take() {
+                    let p = self.dataset_path.clone().unwrap_or(l.path);
+                    self.settings.add_recent(p);
+                    self.save_settings();
+                }
+            }
+            LoadEvent::Failed(msg) => {
+                let had_preview = self.load.as_ref().is_some_and(|l| l.got_volume);
+                self.load = None;
+                if had_preview {
+                    self.error(format!("Loading failed: {msg}. The low-resolution preview is still shown."));
+                } else {
+                    self.error(format!("Could not open the dataset: {msg}"));
+                }
+            }
+            LoadEvent::Cancelled => {
+                self.load = None;
+                self.info("Loading cancelled.");
+            }
+        }
+    }
+
+    /// Swap a (preview or full) volume in. First volume of a load fits the camera.
+    pub fn install_volume(&mut self, volume: Volume, histogram: Histogram, preview: bool) {
+        let (keep_view, first) = match &mut self.load {
+            Some(l) => {
+                let first = !l.got_volume;
+                l.got_volume = true;
+                l.got_preview |= preview;
+                (l.keep_view, first)
+            }
+            None => (false, true),
+        };
+        if first && !keep_view {
+            self.camera = default_camera();
+            rvox_camera::fit(&mut self.camera, volume.world_size(), self.viewport_aspect);
+        }
+        if !keep_view && !self.window_touched {
+            self.render.window = rvox_proc::auto_window(&histogram, 0.5, 99.9);
+        }
+        self.preview_only = preview;
+        self.volume = Some(volume);
+        self.histogram = Some(histogram);
+        self.volume_gen += 1;
+        self.upload_pending = true;
+        self.last_key = None;
+    }
+
+    /// Show the built-in phantom as if it had been loaded (debug / tests).
+    pub fn load_phantom(&mut self, n: u32) {
+        let v = rvox_core::phantom::cube(n.clamp(8, 512));
+        let h = rvox_proc::histogram(&v);
+        self.dataset_path = None;
+        self.install_volume(v, h, false);
+        self.load_info = None;
+    }
+
+    /// Counter that changes whenever the baked transfer function changes.
+    pub fn lut_gen(&self) -> u64 {
+        self.lut_gen
+    }
+
+    /// Counter that changes whenever a different volume is installed.
+    pub fn volume_gen(&self) -> u64 {
+        self.volume_gen
+    }
+
+    /// The volume the GPU must upload next, if any (consumes the request).
+    pub fn take_upload(&mut self) -> Option<Volume> {
+        if self.upload_pending {
+            self.upload_pending = false;
+            self.volume.clone()
+        } else {
+            None
+        }
+    }
+
+    // ---------------------------------------------------------- projects
+
+    pub fn to_project(&self) -> Project {
+        Project {
+            version: rvox_core::PROJECT_VERSION,
+            dataset: self
+                .dataset_path
+                .clone()
+                .map(|path| rvox_core::DatasetRef { path, load: self.settings.load_options.clone() }),
+            tf: self.tf.clone(),
+            camera: self.camera,
+            render: self.render,
+            animation: self.anim.clone(),
+        }
+    }
+
+    pub fn save_project(&mut self, path: &Path) {
+        match rvox_session::save_project(path, &self.to_project()) {
+            Ok(()) => {
+                self.project_path = Some(path.to_path_buf());
+                self.info(format!("Project saved to {}", path.display()));
+            }
+            Err(e) => self.error(format!("Could not save the project: {e}")),
+        }
+    }
+
+    pub fn open_project(&mut self, path: &Path) {
+        match rvox_session::load_project(path) {
+            Ok(p) => {
+                self.project_path = Some(path.to_path_buf());
+                self.apply_project(p);
+                self.info(format!("Project {} opened.", path.display()));
+            }
+            Err(e) => self.error(format!("Could not open the project {}: {e}", path.display())),
+        }
+    }
+
+    pub fn apply_project(&mut self, p: Project) {
+        self.tf = p.tf;
+        self.camera = p.camera;
+        self.render = p.render;
+        self.anim = p.animation;
+        self.timeline = TimelineState::default();
+        self.window_touched = true;
+        self.rebake();
+        self.sync_quality_from_render();
+        if let Some(ds) = p.dataset {
+            self.settings.load_options = ds.load;
+            self.start_load(ds.path, true);
+        }
+        self.last_key = None;
+    }
+
+    // ----------------------------------------------------- transfer function
+
+    pub fn rebake(&mut self) {
+        rvox_tf::sanitize_tf(&mut self.tf);
+        self.lut = rvox_tf::bake(&self.tf, LUT_LEN);
+        self.lut_gen += 1;
+    }
+
+    pub fn set_tf(&mut self, tf: TransferFunction) {
+        self.tf = tf;
+        self.rebake();
+    }
+
+    pub fn apply_preset(&mut self, name: &str) -> bool {
+        match rvox_tf::preset(name) {
+            Some(tf) => {
+                self.set_tf(tf);
+                true
+            }
+            None => {
+                self.warn(format!("Unknown transfer-function preset {name:?}"));
+                false
+            }
+        }
+    }
+
+    pub fn reset_tf(&mut self) {
+        self.set_tf(TransferFunction::default());
+    }
+
+    pub fn load_tf_file(&mut self, path: &Path) {
+        match rvox_tf::load(path) {
+            Ok(tf) => {
+                self.set_tf(tf);
+                self.info(format!("Transfer function loaded from {}", path.display()));
+            }
+            Err(e) => self.error(format!("Could not load the transfer function: {e}")),
+        }
+    }
+
+    pub fn save_tf_file(&mut self, path: &Path) {
+        match rvox_tf::save(path, &self.tf) {
+            Ok(()) => self.info(format!("Transfer function saved to {}", path.display())),
+            Err(e) => self.error(format!("Could not save the transfer function: {e}")),
+        }
+    }
+
+    pub fn import_ctvox_tf(&mut self, path: &Path) {
+        let name = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "CTvox".into());
+        let r = std::fs::read(path)
+            .map_err(|e| format!("{}: {e}", path.display()))
+            .and_then(|b| rvox_tf::import_ctvox_tf(&b, &name).map_err(|e| e.to_string()));
+        match r {
+            Ok(tf) => {
+                self.set_tf(tf);
+                self.info(format!("Imported CTvox transfer function {}", path.display()));
+            }
+            Err(e) => self.error(format!("Could not import the CTvox transfer function: {e}")),
+        }
+    }
+
+    /// Take the baked LUT if it changed since the last upload.
+    pub fn take_lut(&mut self) -> Option<TfLut> {
+        if self.lut_uploaded != self.lut_gen {
+            self.lut_uploaded = self.lut_gen;
+            Some(self.lut.clone())
+        } else {
+            None
+        }
+    }
+
+    /// Call after panels edited `render`; remembers manual window edits.
+    pub fn note_render_edit(&mut self, old: &RenderSettings) {
+        if old.window != self.render.window {
+            self.window_touched = true;
+        }
+        if old.quality != self.render.quality {
+            self.sync_quality_from_render();
+        }
+    }
+
+    pub fn world_size(&self) -> Vec3 {
+        self.volume.as_ref().map(|v| v.world_size()).unwrap_or(Vec3::ONE)
+    }
+
+    /// Micrometres per screen pixel (point) at the camera target for a viewport of `viewport`.
+    pub fn um_per_pixel(&self, viewport: Vec2) -> Option<f64> {
+        let v = self.volume.as_ref()?;
+        let upp = v.um_per_world_unit() * rvox_camera::world_units_per_pixel(&self.camera, viewport) as f64;
+        (upp.is_finite() && upp > 0.0).then_some(upp)
+    }
+
+    // -------------------------------------------------------------- camera
+
+    pub fn fit_camera(&mut self) {
+        let ws = self.world_size();
+        rvox_camera::fit(&mut self.camera, ws, self.viewport_aspect);
+    }
+
+    pub fn request_view(&mut self, r: ViewRequest) {
+        use rvox_camera::StandardView as S;
+        let v = match r {
+            ViewRequest::Front => S::Front,
+            ViewRequest::Back => S::Back,
+            ViewRequest::Left => S::Left,
+            ViewRequest::Right => S::Right,
+            ViewRequest::Top => S::Top,
+            ViewRequest::Bottom => S::Bottom,
+            ViewRequest::Isometric => S::Isometric,
+            ViewRequest::Slice => S::Slice,
+            ViewRequest::Fit => {
+                self.fit_camera();
+                return;
+            }
+        };
+        rvox_camera::set_view(&mut self.camera, v);
+    }
+
+    pub fn set_projection(&mut self, p: rvox_core::Projection) {
+        self.camera.projection = p;
+    }
+
+    pub fn orbit(&mut self, delta: Vec2, viewport: Vec2, now: Instant) {
+        rvox_camera::orbit(&mut self.camera, delta, viewport);
+        self.touch_interaction(now);
+    }
+    pub fn pan(&mut self, delta: Vec2, viewport: Vec2, now: Instant) {
+        rvox_camera::pan(&mut self.camera, delta, viewport);
+        self.touch_interaction(now);
+    }
+    pub fn zoom_at(&mut self, factor: f32, cursor: Vec2, viewport: Vec2, now: Instant) {
+        rvox_camera::zoom_at(&mut self.camera, factor, cursor, viewport);
+        self.touch_interaction(now);
+    }
+
+    /// Cutting plane facing the viewer: removes everything nearer than the target.
+    pub fn plane_from_view(&mut self) {
+        self.render.clip_plane.normal = -self.camera.forward();
+        self.render.clip_plane.offset = self.render.clip_plane.normal.dot(self.camera.target);
+        self.render.clip_plane.enabled = true;
+    }
+
+    // ------------------------------------------------------------- carving
+
+    /// Grab the clip-box face under `px` (Shift + left press in the viewport).
+    pub fn begin_clip_drag(&self, px: Vec2, viewport: Vec2) -> Option<crate::clipdrag::ClipDrag> {
+        let v = self.volume.as_ref()?;
+        crate::clipdrag::ClipDrag::begin(&self.camera, &self.render.clip_box, v.world_size(), px, viewport)
+    }
+
+    /// The clip-box face under `px`, for hover highlighting.
+    pub fn clip_face_at(&self, px: Vec2, viewport: Vec2) -> Option<crate::clipdrag::Face> {
+        let v = self.volume.as_ref()?;
+        crate::clipdrag::pick_face(&self.camera, &self.render.clip_box, v.world_size(), px, viewport).map(|(f, _)| f)
+    }
+
+    /// Move the grabbed face to follow the cursor at `px`.
+    pub fn update_clip_drag(&mut self, drag: &crate::clipdrag::ClipDrag, px: Vec2, now: Instant) {
+        if drag.apply(&mut self.render.clip_box, px) {
+            self.touch_interaction(now);
+        }
+    }
+
+    /// Undo all carving: show the whole volume again.
+    pub fn reset_clip_box(&mut self) {
+        self.render.clip_box = rvox_core::ClipBox::default();
+    }
+
+    // --------------------------------------------------------- interaction
+
+    pub fn touch_interaction(&mut self, now: Instant) {
+        self.interacting = true;
+        self.last_input = Some(now);
+    }
+
+    pub fn is_interacting(&self) -> bool {
+        self.interacting
+    }
+
+    /// End the interaction when input has been idle long enough. Returns true
+    /// when the state just changed (a refined render is now due).
+    pub fn tick_interaction(&mut self, now: Instant) -> bool {
+        if self.interacting && self.last_input.is_none_or(|t| now.saturating_duration_since(t) >= INTERACT_IDLE) {
+            self.interacting = false;
+            return true;
+        }
+        false
+    }
+
+    fn draft_mode(&self) -> bool {
+        self.interacting || self.timeline.playing
+    }
+
+    /// Quality to render with right now.
+    pub fn effective_quality(&self) -> f32 {
+        if self.draft_mode() {
+            self.settings.interactive_quality.min(self.render.quality).max(0.05)
+        } else {
+            self.render.quality
+        }
+    }
+
+    /// What to draw for a viewport of `full` pixels, or `None` when the image
+    /// on screen is already up to date.
+    pub fn render_request(&mut self, full: (u32, u32)) -> Option<RenderRequest> {
+        if full.0 == 0 || full.1 == 0 {
+            return None;
+        }
+        let interactive = self.draft_mode();
+        let mut size = full;
+        if interactive && full.0 as u64 * full.1 as u64 > REDUCE_ABOVE_PIXELS {
+            size = (((full.0 as f32 * REDUCED_SCALE) as u32).max(1), ((full.1 as f32 * REDUCED_SCALE) as u32).max(1));
+        }
+        let mut settings = self.render;
+        settings.quality = self.effective_quality();
+        let key = RenderKey { camera: self.camera, settings, size, lut_gen: self.lut_gen, volume_gen: self.volume_gen };
+        if self.last_key.as_ref() == Some(&key) {
+            return None;
+        }
+        self.last_key = Some(key);
+        Some(RenderRequest { camera: self.camera, settings, size, interactive })
+    }
+
+    /// Force the next `render_request` to produce a render (texture recreated, device recovered).
+    pub fn invalidate_render(&mut self) {
+        self.last_key = None;
+    }
+
+    // ----------------------------------------------------------- animation
+
+    pub fn state_for_keyframe(&self) -> AnimState {
+        AnimState { camera: self.camera, clip_box: self.render.clip_box, clip_plane: self.render.clip_plane }
+    }
+
+    pub fn apply_anim_state(&mut self, s: &AnimState) {
+        self.camera = s.camera;
+        self.render.clip_box = s.clip_box;
+        self.render.clip_plane = s.clip_plane;
+    }
+
+    /// Apply the animation at the playhead if it moved. Returns true when applied.
+    pub fn sync_animation(&mut self) -> bool {
+        if self.anim.keyframes.is_empty() {
+            self.applied_time = self.timeline.time;
+            return false;
+        }
+        if self.timeline.playing || (self.timeline.time - self.applied_time).abs() > 1e-6 {
+            self.applied_time = self.timeline.time;
+            if let Some(s) = rvox_anim::sample(&self.anim, self.timeline.time) {
+                self.apply_anim_state(&s);
+                return true;
+            }
+        }
+        false
+    }
+
+    pub fn add_keyframe(&mut self) {
+        let dur = self.anim.duration();
+        let near = self.anim.keyframes.iter().any(|k| (k.time - self.timeline.time).abs() < 0.05);
+        let time = if self.anim.keyframes.is_empty() {
+            0.0
+        } else if near {
+            dur + 1.0
+        } else {
+            self.timeline.time
+        };
+        let s = self.state_for_keyframe();
+        let kf = Keyframe { time, camera: s.camera, clip_box: s.clip_box, clip_plane: s.clip_plane, easing: Easing::default() };
+        rvox_anim::insert_keyframe(&mut self.anim, kf);
+        self.timeline.time = time;
+        self.applied_time = time;
+    }
+
+    pub fn update_keyframe(&mut self, i: usize) {
+        if let Some(k) = self.anim.keyframes.get_mut(i) {
+            k.camera = self.camera;
+            k.clip_box = self.render.clip_box;
+            k.clip_plane = self.render.clip_plane;
+        }
+    }
+
+    pub fn remove_keyframe(&mut self, i: usize) {
+        if rvox_anim::remove_keyframe(&mut self.anim, i) {
+            self.timeline.selected = None;
+            self.timeline.time = self.timeline.time.min(self.anim.duration());
+        }
+    }
+
+    pub fn goto_keyframe(&mut self, i: usize) {
+        if let Some(k) = self.anim.keyframes.get(i) {
+            let s = AnimState::from(k);
+            self.timeline.time = k.time;
+            self.applied_time = k.time;
+            self.apply_anim_state(&s);
+        }
+    }
+
+    pub fn clear_animation(&mut self) {
+        let fps = self.anim.fps;
+        self.anim = Animation { fps, ..Animation::default() };
+        self.timeline = TimelineState::default();
+        self.applied_time = 0.0;
+    }
+
+    /// Replace the animation by a 360-degree turntable around the scan axis.
+    pub fn make_turntable(&mut self, seconds: f32) {
+        let mut a = rvox_anim::turntable(&self.camera, Vec3::Z, 1.0, seconds.clamp(0.5, 600.0));
+        for k in &mut a.keyframes {
+            k.clip_box = self.render.clip_box;
+            k.clip_plane = self.render.clip_plane;
+        }
+        a.fps = self.anim.fps;
+        self.anim = a;
+        self.timeline = TimelineState::default();
+        self.applied_time = 0.0;
+    }
+}
+
+/// Default orientation: isometric, so the scan axis (+Z) is vertical.
+pub fn default_camera() -> CameraState {
+    let mut c = CameraState::default();
+    rvox_camera::set_view(&mut c, rvox_camera::StandardView::Isometric);
+    c
+}
+
+/// One-line summary of a finished load for the status bar and logs.
+pub fn describe_stats(s: &LoadStats) -> String {
+    let mut out = String::new();
+    if let Some(p) = s.time_to_preview {
+        out += &format!("preview {} ms, ", p.as_millis());
+    }
+    out += &format!("total {:.2} s", s.elapsed.as_secs_f64());
+    if s.from_cache {
+        out += ", from cache";
+    } else {
+        out += &format!(", {:.0} MB/s, {} files, {} threads", s.mb_per_s, s.files_read, s.threads);
+    }
+    if s.step > 1 {
+        out += &format!(", decimated 1/{}", s.step);
+    }
+    out
+}
+
+/// Decimation label for the UI.
+pub fn decimation_label(d: Decimation) -> String {
+    match d {
+        Decimation::Auto => "auto".into(),
+        Decimation::Fixed(s) => format!("1/{s}"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rvox_core::{Dims, VoxelType};
+    use rvox_loader::Loaded;
+
+    fn state() -> AppState {
+        AppState::new(Settings::default(), None)
+    }
+
+    fn phantom() -> (Volume, Histogram) {
+        let v = rvox_core::phantom::cube(24);
+        let h = rvox_proc::histogram(&v);
+        (v, h)
+    }
+
+    fn info() -> LoadInfo {
+        LoadInfo {
+            name: "x".into(),
+            stack: None,
+            source_dims: Dims::new(24, 24, 24),
+            target_dims: Dims::new(24, 24, 24),
+            step: 1,
+            voxel: VoxelType::U8,
+            from_cache: false,
+        }
+    }
+
+    fn fake_load(st: &mut AppState) {
+        let h = rvox_loader::start_load(LoadSource::Path("nonexistent-dir-for-test".into()), LoadOptions::default(), None);
+        st.load = Some(ActiveLoad { handle: h, path: "d".into(), started: Instant::now(), keep_view: false, got_volume: false, got_preview: false });
+    }
+
+    #[test]
+    fn preview_then_finished_state_transitions() {
+        let mut st = state();
+        fake_load(&mut st);
+        st.dataset_path = Some("d".into());
+        let (v, h) = phantom();
+        let d0 = st.camera.distance;
+        st.handle_event(LoadEvent::Started(info()));
+        assert!(st.load_info.is_some());
+        st.handle_event(LoadEvent::Preview { volume: v.clone(), histogram: h.clone(), elapsed: Duration::from_millis(40) });
+        assert!(st.preview_only && st.volume.is_some());
+        assert!(st.take_upload().is_some());
+        assert!(st.take_upload().is_none(), "upload is consumed once");
+        assert_ne!(st.camera.distance, d0, "camera fitted on first volume");
+        let fitted = st.camera;
+        let stats = LoadStats { elapsed: Duration::from_secs(1), ..Default::default() };
+        st.handle_event(LoadEvent::Finished(Box::new(Loaded { volume: v, histogram: h, stats, info: info() })));
+        assert!(!st.preview_only && st.load.is_none());
+        assert_eq!(st.camera, fitted, "full volume keeps the camera");
+        assert!(st.take_upload().is_some());
+        assert_eq!(st.settings.recent_files.len(), 1, "added to recent files");
+        assert!(st.load_stats.is_some());
+        assert_eq!(st.time_to_preview, Some(Duration::from_millis(40)));
+    }
+
+    #[test]
+    fn failure_is_reported_and_keeps_preview() {
+        let mut st = state();
+        fake_load(&mut st);
+        st.handle_event(LoadEvent::Failed("boom".into()));
+        assert!(st.error_dialog.as_deref().unwrap().contains("boom"));
+        assert!(st.load.is_none());
+        assert_eq!(st.status.as_ref().unwrap().severity, Severity::Error);
+        let mut st = state();
+        fake_load(&mut st);
+        let (v, h) = phantom();
+        st.handle_event(LoadEvent::Preview { volume: v, histogram: h, elapsed: Duration::ZERO });
+        st.handle_event(LoadEvent::Failed("disk gone".into()));
+        assert!(st.error_dialog.as_deref().unwrap().contains("preview is still shown"));
+        assert!(st.volume.is_some());
+    }
+
+    #[test]
+    fn auto_window_unless_touched() {
+        let mut st = state();
+        let (v, h) = phantom();
+        st.install_volume(v.clone(), h.clone(), false);
+        assert_ne!(st.render.window, [0.0, 1.0]);
+        let mut st = state();
+        st.render.window = [0.1, 0.2];
+        st.note_render_edit(&RenderSettings::default());
+        st.install_volume(v, h, false);
+        assert_eq!(st.render.window, [0.1, 0.2]);
+    }
+
+    #[test]
+    fn render_only_when_something_changed() {
+        let mut st = state();
+        let now = Instant::now();
+        assert!(st.render_request((800, 600)).is_some());
+        assert!(st.render_request((800, 600)).is_none(), "nothing changed");
+        assert!(st.render_request((801, 600)).is_some(), "resize");
+        st.orbit(Vec2::new(10.0, 0.0), Vec2::new(800.0, 600.0), now);
+        let r = st.render_request((800, 600)).expect("camera moved");
+        assert!(r.interactive);
+        st.rebake();
+        assert!(st.render_request((800, 600)).is_some(), "LUT changed");
+        let (v, h) = phantom();
+        st.install_volume(v, h, false);
+        assert!(st.render_request((800, 600)).is_some(), "volume changed");
+        st.render.opacity_scale = 0.5;
+        assert!(st.render_request((800, 600)).is_some(), "settings changed");
+        assert!(st.render_request((0, 600)).is_none(), "empty viewport");
+    }
+
+    #[test]
+    fn quality_switches_while_interacting() {
+        let mut st = state();
+        st.settings.interactive_quality = 0.4;
+        st.render.quality = 2.0;
+        let t0 = Instant::now();
+        assert_eq!(st.effective_quality(), 2.0);
+        st.zoom_at(1.1, Vec2::new(10.0, 10.0), Vec2::new(100.0, 100.0), t0);
+        assert!(st.is_interacting());
+        assert_eq!(st.effective_quality(), 0.4);
+        let r = st.render_request((1920, 1080)).unwrap();
+        assert_eq!(r.settings.quality, 0.4);
+        assert!(r.size.0 < 1920, "reduced resolution while interacting");
+        assert!(!st.tick_interaction(t0 + Duration::from_millis(50)), "still interacting");
+        assert!(st.tick_interaction(t0 + Duration::from_millis(400)), "idle ends interaction");
+        let r = st.render_request((1920, 1080)).expect("refine render due");
+        assert_eq!(r.settings.quality, 2.0);
+        assert_eq!(r.size, (1920, 1080));
+        assert!(!r.interactive);
+    }
+
+    #[test]
+    fn quality_slider_updates_settings() {
+        let mut st = state();
+        let old = st.render;
+        st.render.quality = 3.0;
+        st.note_render_edit(&old);
+        assert_eq!(st.settings.final_quality, 3.0);
+        assert!(st.settings_dirty);
+    }
+
+    #[test]
+    fn settings_round_trip_through_temp_dir() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut st = AppState::new(Settings::default(), Some(dir.path().to_path_buf()));
+        st.settings.add_recent("D:/scans/a");
+        st.settings.final_quality = 1.5;
+        st.save_settings();
+        assert!(!st.settings_dirty);
+        let loaded = Settings::load_from(dir.path());
+        assert_eq!(loaded.recent_files, st.settings.recent_files);
+        assert_eq!(loaded.final_quality, 1.5);
+        let st2 = AppState::new(loaded, Some(dir.path().to_path_buf()));
+        assert_eq!(st2.render.quality, 1.5, "final quality seeds the render quality");
+    }
+
+    #[test]
+    fn project_round_trip() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut st = AppState::new(Settings { cache_dir: Some(dir.path().join("c")), ..Settings::default() }, None);
+        st.dataset_path = Some(dir.path().to_path_buf());
+        st.apply_preset("Bone");
+        st.render.opacity_scale = 0.7;
+        let file = dir.path().join("p.rvox.json");
+        st.save_project(&file);
+        assert!(file.exists());
+        let mut st2 = AppState::new(Settings { cache_dir: Some(dir.path().join("c")), ..Settings::default() }, None);
+        st2.open_project(&file);
+        assert_eq!(st2.tf.name, "Bone");
+        assert_eq!(st2.render.opacity_scale, 0.7);
+        assert!(st2.load.is_some(), "project starts loading its dataset");
+        assert!(st2.window_touched);
+        let mut st3 = state();
+        st3.open_project(&dir.path().join("missing.json"));
+        assert!(st3.error_dialog.is_some());
+    }
+
+    #[test]
+    fn presets_and_tf_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut st = state();
+        let g0 = st.lut_gen;
+        assert!(st.apply_preset("bone"));
+        assert!(st.lut_gen > g0);
+        assert!(st.take_lut().is_some() && st.take_lut().is_none());
+        assert!(!st.apply_preset("nope"));
+        let f = dir.path().join("t.json");
+        st.save_tf_file(&f);
+        st.reset_tf();
+        st.load_tf_file(&f);
+        assert_eq!(st.tf.name, "Bone");
+        st.import_ctvox_tf(&dir.path().join("none.tf"));
+        assert!(st.error_dialog.is_some());
+    }
+
+    #[test]
+    fn keyframes_and_turntable() {
+        let mut st = state();
+        st.add_keyframe();
+        st.orbit(Vec2::new(40.0, 0.0), Vec2::new(800.0, 600.0), Instant::now());
+        st.add_keyframe();
+        assert_eq!(st.anim.keyframes.len(), 2);
+        let end = st.camera;
+        st.goto_keyframe(0);
+        assert_ne!(st.camera, end);
+        st.timeline.time = st.anim.duration();
+        assert!(st.sync_animation());
+        assert!((st.camera.rotation.dot(end.rotation)).abs() > 0.999);
+        st.remove_keyframe(1);
+        assert_eq!(st.anim.keyframes.len(), 1);
+        st.make_turntable(4.0);
+        assert!(st.anim.looped && st.anim.duration() == 4.0);
+        st.clear_animation();
+        assert!(st.anim.keyframes.is_empty());
+    }
+
+    #[test]
+    fn views_and_plane() {
+        let mut st = state();
+        st.request_view(ViewRequest::Top);
+        assert_eq!(st.camera.rotation, rvox_camera::rotation(rvox_camera::StandardView::Top));
+        st.plane_from_view();
+        assert!(st.render.clip_plane.enabled);
+        assert!((st.render.clip_plane.normal.length() - 1.0).abs() < 1e-5);
+    }
+
+    #[test]
+    fn open_path_never_panics_and_reports_errors() {
+        let dir = tempfile::tempdir().unwrap();
+        let settings = Settings { cache_dir: Some(dir.path().join("c")), ..Settings::default() };
+        let mut st = AppState::new(settings, Some(dir.path().to_path_buf()));
+        st.open_path(&dir.path().join("does-not-exist"));
+        assert!(st.is_loading());
+        let t = Instant::now();
+        while st.is_loading() && t.elapsed() < Duration::from_secs(10) {
+            st.poll_load();
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert!(!st.is_loading());
+        assert!(st.error_dialog.is_some(), "a missing folder is reported");
+        st.start_load(dir.path().to_path_buf(), false);
+        st.start_load(dir.path().to_path_buf(), false);
+        st.cancel_load();
+        assert!(!st.is_loading());
+    }
+
+    #[test]
+    fn load_options_limited_by_gpu() {
+        let mut st = state();
+        st.gpu_max_dim = 1024;
+        assert_eq!(st.effective_load_options().max_dim, 1024);
+        st.gpu_max_dim = 16384;
+        assert_eq!(st.effective_load_options().max_dim, st.settings.load_options.max_dim);
+    }
+}

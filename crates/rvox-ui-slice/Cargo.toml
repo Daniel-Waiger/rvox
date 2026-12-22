@@ -1,0 +1,12 @@
+[package]
+name = "rvox-ui-slice"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rvox-core = { workspace = true }
+rvox-proc = { workspace = true }
+rvox-measure = { workspace = true }
+egui = { workspace = true }

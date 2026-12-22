@@ -1,0 +1,49 @@
+[package]
+name = "rvox-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "RVox GPU volume viewer: application and command line"
+
+[lib]
+name = "rvox_app"
+path = "src/lib.rs"
+
+[[bin]]
+name = "rvox"
+path = "src/main.rs"
+
+[dependencies]
+rvox-core = { workspace = true }
+rvox-dataset = { workspace = true }
+rvox-decode = { workspace = true }
+rvox-cache = { workspace = true }
+rvox-formats = { workspace = true }
+rvox-proc = { workspace = true }
+rvox-tf = { workspace = true }
+rvox-camera = { workspace = true }
+rvox-render = { workspace = true }
+rvox-anim = { workspace = true }
+rvox-export = { workspace = true }
+rvox-session = { workspace = true }
+rvox-ui-tf = { workspace = true }
+rvox-ui-panels = { workspace = true }
+rvox-loader = { workspace = true }
+rvox-measure = { workspace = true }
+rvox-ui-slice = { workspace = true }
+eframe = { workspace = true }
+egui = { workspace = true }
+egui-wgpu = { workspace = true }
+wgpu = { workspace = true }
+rfd = { workspace = true }
+clap = { workspace = true }
+anyhow = { workspace = true }
+log = { workspace = true }
+pollster = { workspace = true }
+image = { workspace = true }
+glam = { workspace = true }
+bytemuck = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }

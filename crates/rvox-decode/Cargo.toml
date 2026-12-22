@@ -1,0 +1,16 @@
+[package]
+name = "rvox-decode"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rvox-core = { workspace = true }
+image = { workspace = true }
+tiff = { workspace = true }
+bytemuck = { workspace = true }
+log = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }

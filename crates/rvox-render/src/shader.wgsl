@@ -1,0 +1,250 @@
+// RVox volume ray marcher. See renderer.rs for the uniform layout.
+
+struct U {
+    eye: vec4<f32>,       // xyz eye; w = 1 for orthographic
+    fwd: vec4<f32>,       // unit forward (world)
+    rs: vec4<f32>,        // right * half-extent (persp: tan(fov/2)*aspect)
+    us: vec4<f32>,        // up * half-extent
+    right: vec4<f32>,     // unit right
+    up: vec4<f32>,        // unit up
+    world_size: vec4<f32>,
+    inv_dims: vec4<f32>,
+    clip_min: vec4<f32>,
+    clip_max: vec4<f32>,
+    plane: vec4<f32>,     // xyz normal, w offset
+    light: vec4<f32>,     // xyz dir to light (view space), w ambient
+    light2: vec4<f32>,    // diffuse, specular, shininess, _
+    bg_top: vec4<f32>,    // sRGB
+    bg_bot: vec4<f32>,
+    p0: vec4<f32>,        // step_world, ref_step, opacity_scale, iso_level
+    p1: vec4<f32>,        // win_lo, win_inv_range, lut_len, max_steps
+    p2: vec4<u32>,        // mode, jitter, lighting, srgb_target
+    p3: vec4<u32>,        // width, height, linear_sampling, flags (1 plane, 2 has volume)
+};
+
+@group(0) @binding(0) var<uniform> u: U;
+@group(0) @binding(1) var vol: texture_3d<f32>;
+@group(0) @binding(2) var lut: texture_2d<f32>;
+@group(0) @binding(3) var samp_lin: sampler;
+@group(0) @binding(4) var samp_nn: sampler;
+
+@vertex
+fn vs_main(@builtin(vertex_index) vi: u32) -> @builtin(position) vec4<f32> {
+    let x = select(-1.0, 3.0, vi == 1u);
+    let y = select(-1.0, 3.0, vi == 2u);
+    return vec4<f32>(x, y, 0.0, 1.0);
+}
+
+fn srgb_to_linear(c: vec3<f32>) -> vec3<f32> {
+    let lo = c / 12.92;
+    let hi = pow((c + vec3<f32>(0.055)) / 1.055, vec3<f32>(2.4));
+    return select(hi, lo, c <= vec3<f32>(0.04045));
+}
+
+fn linear_to_srgb(c: vec3<f32>) -> vec3<f32> {
+    let x = clamp(c, vec3<f32>(0.0), vec3<f32>(1.0));
+    let lo = x * 12.92;
+    let hi = 1.055 * pow(x, vec3<f32>(1.0 / 2.4)) - vec3<f32>(0.055);
+    return select(hi, lo, x <= vec3<f32>(0.0031308));
+}
+
+fn hash2(p: vec2<u32>) -> f32 {
+    var s = p.x * 747796405u + p.y * 2891336453u + 12345u;
+    s = s * 747796405u + 2891336453u;
+    let w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u;
+    let r = (w >> 22u) ^ w;
+    return f32(r >> 8u) * (1.0 / 16777216.0);
+}
+
+fn sample_raw(p: vec3<f32>) -> f32 {
+    if u.p3.z != 0u {
+        return textureSampleLevel(vol, samp_lin, p, 0.0).r;
+    }
+    return textureSampleLevel(vol, samp_nn, p, 0.0).r;
+}
+
+fn win(v: f32) -> f32 {
+    return clamp((v - u.p1.x) * u.p1.y, 0.0, 1.0);
+}
+
+fn sample_win(p: vec3<f32>) -> f32 {
+    return win(sample_raw(p));
+}
+
+fn lut_lookup(t: f32) -> vec4<f32> {
+    let n = u.p1.z;
+    let x = (clamp(t, 0.0, 1.0) * (n - 1.0) + 0.5) / n;
+    return textureSampleLevel(lut, samp_lin, vec2<f32>(x, 0.5), 0.0);
+}
+
+// Intensity gradient in world space (central differences, windowed values).
+fn gradient(p: vec3<f32>) -> vec3<f32> {
+    let d = u.inv_dims.xyz;
+    let gx = sample_win(p + vec3<f32>(d.x, 0.0, 0.0)) - sample_win(p - vec3<f32>(d.x, 0.0, 0.0));
+    let gy = sample_win(p + vec3<f32>(0.0, d.y, 0.0)) - sample_win(p - vec3<f32>(0.0, d.y, 0.0));
+    let gz = sample_win(p + vec3<f32>(0.0, 0.0, d.z)) - sample_win(p - vec3<f32>(0.0, 0.0, d.z));
+    let vox = u.world_size.xyz * d;
+    return vec3<f32>(gx, gy, gz) / vox;
+}
+
+fn shade(base: vec3<f32>, p: vec3<f32>, dir: vec3<f32>) -> vec3<f32> {
+    let ambient = u.light.w;
+    let diffuse = u.light2.x;
+    let spec_k = u.light2.y;
+    let shin = u.light2.z;
+    let g = gradient(p);
+    let gl = length(g);
+    if gl < 1e-5 {
+        return base * (ambient + 0.5 * diffuse);
+    }
+    // Normal points towards lower intensity (outwards of a dense object).
+    var n = -g / gl;
+    n = vec3<f32>(dot(n, u.right.xyz), dot(n, u.up.xyz), -dot(n, u.fwd.xyz)); // to view space
+    let dv = vec3<f32>(dot(dir, u.right.xyz), dot(dir, u.up.xyz), -dot(dir, u.fwd.xyz));
+    let v = -dv;
+    if dot(n, v) < 0.0 {
+        n = -n;
+    }
+    let l = u.light.xyz;
+    let ndl = max(dot(n, l), 0.0);
+    let h = normalize(l + v);
+    let spec = select(0.0, pow(max(dot(n, h), 0.0), shin), ndl > 0.0);
+    return base * (ambient + diffuse * ndl) + vec3<f32>(spec_k * spec);
+}
+
+@fragment
+fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
+    let w = f32(u.p3.x);
+    let h = f32(u.p3.y);
+    let fy = clamp(frag.y / h, 0.0, 1.0);
+    let bg = srgb_to_linear(mix(u.bg_top.xyz, u.bg_bot.xyz, fy));
+    var out_c = bg;
+
+    if (u.p3.w & 2u) != 0u {
+        let ndc = vec2<f32>(2.0 * frag.x / w - 1.0, 1.0 - 2.0 * frag.y / h);
+        var o: vec3<f32>;
+        var d: vec3<f32>;
+        if u.eye.w > 0.5 {
+            o = u.eye.xyz + ndc.x * u.rs.xyz + ndc.y * u.us.xyz;
+            d = u.fwd.xyz;
+        } else {
+            o = u.eye.xyz;
+            d = normalize(u.fwd.xyz + ndc.x * u.rs.xyz + ndc.y * u.us.xyz);
+        }
+        out_c = trace(o, d, bg, vec2<u32>(u32(frag.x), u32(frag.y)));
+    }
+
+    if u.p2.w != 0u {
+        out_c = linear_to_srgb(out_c);
+    }
+    return vec4<f32>(clamp(out_c, vec3<f32>(0.0), vec3<f32>(1.0)), 1.0);
+}
+
+fn trace(o: vec3<f32>, d: vec3<f32>, bg: vec3<f32>, pix: vec2<u32>) -> vec3<f32> {
+    let size = u.world_size.xyz;
+    let o_uvw = o / size + vec3<f32>(0.5);
+    var d_uvw = d / size;
+    d_uvw = select(d_uvw, vec3<f32>(1e-8), abs(d_uvw) < vec3<f32>(1e-8));
+    let inv = 1.0 / d_uvw;
+    let ta = (u.clip_min.xyz - o_uvw) * inv;
+    let tb = (u.clip_max.xyz - o_uvw) * inv;
+    let tmn = min(ta, tb);
+    let tmx = max(ta, tb);
+    var t0 = max(max(tmn.x, tmn.y), max(tmn.z, 0.0));
+    var t1 = min(min(tmx.x, tmx.y), tmx.z);
+
+    if (u.p3.w & 1u) != 0u {
+        let n = u.plane.xyz;
+        let dn = dot(n, d);
+        let dof = dot(n, o) - u.plane.w; // keep dof + t*dn <= 0
+        if abs(dn) < 1e-7 {
+            if dof > 0.0 { t1 = t0 - 1.0; }
+        } else {
+            let tc = -dof / dn;
+            if dn > 0.0 { t1 = min(t1, tc); } else { t0 = max(t0, tc); }
+        }
+    }
+    if !(t1 > t0) {
+        return bg;
+    }
+
+    let step_w = u.p0.x;
+    let ref_step = u.p0.y;
+    let opacity_scale = u.p0.z;
+    let iso = u.p0.w;
+    let max_steps = i32(u.p1.w);
+    let mode = u.p2.x;
+    let lighting = u.p2.z != 0u;
+
+    let dt = max(step_w, (t1 - t0) / u.p1.w);
+    let jit = select(0.5, hash2(pix), u.p2.y != 0u);
+    var t = t0 + jit * dt;
+
+    if mode == 0u {
+        var col = vec3<f32>(0.0);
+        var acc = 0.0;
+        let ratio = dt / ref_step;
+        for (var i = 0; i < max_steps; i++) {
+            if t >= t1 { break; }
+            let p = o_uvw + d_uvw * t;
+            let l = lut_lookup(sample_win(p));
+            let a = clamp(l.a * opacity_scale, 0.0, 1.0);
+            if a > 0.002 {
+                let ac = 1.0 - pow(max(1.0 - a, 1e-6), ratio);
+                var c = l.rgb;
+                if lighting { c = shade(c, p, d); }
+                col += (1.0 - acc) * ac * c;
+                acc += (1.0 - acc) * ac;
+                if acc > 0.99 { break; }
+            }
+            t += dt;
+        }
+        return col + (1.0 - acc) * bg;
+    } else if mode == 1u || mode == 2u {
+        var best = select(2.0, -1.0, mode == 1u);
+        for (var i = 0; i < max_steps; i++) {
+            if t >= t1 { break; }
+            let v = sample_raw(o_uvw + d_uvw * t);
+            best = select(min(best, v), max(best, v), mode == 1u);
+            t += dt;
+        }
+        if best < -0.5 || best > 1.5 { return bg; }
+        let tw = win(best);
+        if mode == 2u { return lut_lookup(tw).rgb; }
+        // Air (below the window) shows the background instead of an opaque box.
+        return mix(bg, lut_lookup(tw).rgb, smoothstep(0.0, 0.03, tw));
+    } else if mode == 3u {
+        var sum = 0.0;
+        var cnt = 0.0;
+        for (var i = 0; i < max_steps; i++) {
+            if t >= t1 { break; }
+            sum += sample_raw(o_uvw + d_uvw * t);
+            cnt += 1.0;
+            t += dt;
+        }
+        if cnt < 0.5 { return bg; }
+        let ta = win(sum / cnt);
+        return mix(bg, lut_lookup(ta).rgb, smoothstep(0.0, 0.03, ta));
+    } else {
+        for (var i = 0; i < max_steps; i++) {
+            if t >= t1 { break; }
+            let v = sample_win(o_uvw + d_uvw * t);
+            if v >= iso {
+                var lo = max(t - dt, t0);
+                var hi = t;
+                if i > 0 {
+                    for (var k = 0; k < 6; k++) {
+                        let m = 0.5 * (lo + hi);
+                        if sample_win(o_uvw + d_uvw * m) >= iso { hi = m; } else { lo = m; }
+                    }
+                }
+                let p = o_uvw + d_uvw * hi;
+                var c = lut_lookup(iso).rgb;
+                if lighting { c = shade(c, p, d); }
+                return c;
+            }
+            t += dt;
+        }
+        return bg;
+    }
+}

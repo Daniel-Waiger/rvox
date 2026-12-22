@@ -1,0 +1,346 @@
+//! Headless egui frames through every panel and overlay, plus simulated interactions.
+
+use super::*;
+use egui::{Context, Event, Modifiers, PointerButton, Pos2, RawInput, Rect, Ui};
+use rvox_core::dataset::{ScanInfo, SliceFormat, SliceInfo};
+use rvox_core::glam::{Mat4, Quat, Vec3};
+use rvox_core::*;
+use std::path::PathBuf;
+
+const SCREEN: Rect = Rect { min: Pos2::new(0.0, 0.0), max: Pos2::new(420.0, 900.0) };
+
+fn input(events: Vec<Event>) -> RawInput {
+    RawInput { screen_rect: Some(SCREEN), events, ..Default::default() }
+}
+
+fn frame(ctx: &Context, events: Vec<Event>, f: &mut dyn FnMut(&mut Ui)) {
+    let mut o = ctx.run_ui(input(events), |ui| f(ui));
+    o.textures_delta.clear();
+}
+
+fn btn(pos: Pos2, pressed: bool) -> Event {
+    Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE }
+}
+
+fn click(ctx: &Context, pos: Pos2, f: &mut dyn FnMut(&mut Ui)) {
+    frame(ctx, vec![Event::PointerMoved(pos)], f);
+    frame(ctx, vec![btn(pos, true)], f);
+    frame(ctx, vec![btn(pos, false)], f);
+    frame(ctx, vec![], f);
+}
+
+/// Click on a grid of positions with fresh state each time until `done(state)`; returns the position.
+fn scan_click<S: Clone>(init: &S, run: &dyn Fn(&mut Ui, &mut S), done: &dyn Fn(&S) -> bool) -> Option<(Pos2, S)> {
+    let ctx = Context::default();
+    // warm up fonts
+    frame(&ctx, vec![], &mut |ui| run(ui, &mut init.clone()));
+    let mut y = 4.0;
+    while y < 500.0 {
+        let mut x = 4.0;
+        while x < 400.0 {
+            let mut st = init.clone();
+            let p = Pos2::new(x, y);
+            click(&ctx, p, &mut |ui| run(ui, &mut st));
+            if done(&st) {
+                return Some((p, st));
+            }
+            x += 7.0;
+        }
+        y += 5.0;
+    }
+    None
+}
+
+fn stack() -> SliceStack {
+    SliceStack {
+        dir: PathBuf::from("."),
+        name: "scan".into(),
+        files: (0..40).map(|i| PathBuf::from(format!("scan_rec{i:04}.bmp"))).collect(),
+        info: SliceInfo { width: 3000, height: 3000, voxel: VoxelType::U16, format: SliceFormat::Bmp },
+        scan: ScanInfo { pixel_size_um: Some(4.5), scanner: Some("SkyScan 1272".into()), source_voltage_kv: Some(60.0), source_current_ua: Some(166.0), filter: Some("Al 0.25 mm".into()), ..Default::default() },
+    }
+}
+
+fn keyframe(t: f32) -> Keyframe {
+    Keyframe { time: t, camera: CameraState::default(), clip_box: ClipBox::default(), clip_plane: ClipPlane::default(), easing: Easing::Smooth }
+}
+
+#[test]
+fn every_panel_runs_with_none_and_some() {
+    let ctx = Context::default();
+    let st = stack();
+    let vol = phantom_volume();
+    for _ in 0..3 {
+        frame(&ctx, vec![], &mut |ui| {
+            for s in [None, Some(&st)] {
+                load_options_panel(ui, &mut LoadOptions::default(), s);
+                load_options_panel(ui, &mut LoadOptions { roi: Some(Roi { x0: 9, y0: 9, z0: 9, x1: 1, y1: 1, z1: 1 }), max_bytes: 0, max_dim: 0, ..Default::default() }, s);
+                load_options_panel(ui, &mut LoadOptions { decimation: Decimation::Fixed(1), ..Default::default() }, s);
+            }
+            let mut rs = RenderSettings::default();
+            render_panel(ui, &mut rs);
+            rs.mode = RenderMode::Isosurface;
+            rs.quality = f32::NAN;
+            rs.window = [f32::NAN, 7.0];
+            rs.lighting.light_dir = Vec3::ZERO;
+            render_panel(ui, &mut rs);
+            assert!(rs.quality.is_finite() && rs.window[0] < rs.window[1]);
+
+            let mut cb = ClipBox { min: Vec3::splat(0.9), max: Vec3::splat(0.1) };
+            let mut cp = ClipPlane { enabled: true, normal: Vec3::ZERO, offset: f32::INFINITY };
+            clip_panel(ui, &mut cb, &mut cp);
+            assert!(cb.min.cmplt(cb.max).all() && cp.normal.is_finite() && cp.offset.is_finite());
+            clip_panel(ui, &mut ClipBox::default(), &mut ClipPlane::default());
+
+            let mut cam = CameraState { fov_y_deg: f32::NAN, ..Default::default() };
+            camera_panel(ui, &mut cam);
+            assert!(cam.fov_y_deg.is_finite());
+
+            let mut a = Animation::default();
+            let mut ts = TimelineState::default();
+            assert_eq!(timeline_panel(ui, &mut a, &mut ts), None);
+            ts = TimelineState { time: f32::NAN, playing: true, selected: Some(5) };
+            timeline_panel(ui, &mut a, &mut ts);
+            assert_eq!((ts.selected, ts.playing), (None, false));
+            a.keyframes = vec![keyframe(0.0), keyframe(2.0)];
+            a.fps = f32::NAN;
+            timeline_panel(ui, &mut a, &mut ts);
+            assert!(a.fps.is_finite());
+
+            info_panel(ui, None, None, &[]);
+            info_panel(ui, Some(&vol), Some(&st), &[("GPU".into(), "test".into())]);
+            info_panel(ui, None, Some(&st), &[]);
+            info_panel(ui, Some(&vol), None, &[]);
+
+            let p = Progress::new(0);
+            assert!(!progress_row(ui, "Loading", &p));
+            p.set_total(10);
+            p.add(50);
+            progress_row(ui, "Loading", &p);
+
+            let mut idx = 99;
+            slice_view(ui, None, "XY", &mut idx, 0);
+            assert_eq!(idx, 99);
+            slice_view(ui, None, "XY", &mut idx, 10);
+            assert_eq!(idx, 9);
+            slice_view(ui, None, "XY", &mut idx, 1);
+        });
+    }
+}
+
+fn phantom_volume() -> Volume {
+    Volume::from_u8(Dims::new(4, 3, 2), [2.0; 3], vec![0; 24]).unwrap()
+}
+
+#[test]
+fn slice_view_with_texture() {
+    let ctx = Context::default();
+    let tex = ctx.load_texture("t", egui::ColorImage::filled([8, 4], egui::Color32::RED), Default::default());
+    let mut idx = 3;
+    frame(&ctx, vec![], &mut |ui| {
+        slice_view(ui, Some(&tex), "XZ", &mut idx, 10);
+    });
+}
+
+#[test]
+fn overlays_survive_degenerate_input() {
+    let ctx = Context::default();
+    let rects = [
+        Rect::from_min_size(Pos2::new(10.0, 10.0), egui::vec2(300.0, 200.0)),
+        Rect::from_min_size(Pos2::ZERO, egui::vec2(0.0, 0.0)),
+        Rect::from_min_size(Pos2::ZERO, egui::vec2(-5.0, 3.0)),
+        Rect::from_min_size(Pos2::ZERO, egui::vec2(f32::NAN, 10.0)),
+        Rect::NOTHING,
+        Rect::EVERYTHING,
+        Rect::from_min_size(Pos2::ZERO, egui::vec2(1.0, 1.0)),
+    ];
+    let cam = CameraState::default();
+    let mats = [cam.view_proj(1.5), Mat4::ZERO, Mat4::NAN, Mat4::IDENTITY];
+    frame(&ctx, vec![], &mut |ui| {
+        let painter = ui.painter().clone();
+        for r in rects {
+            for vp in mats {
+                for ws in [Vec3::ONE, Vec3::ZERO, Vec3::NAN] {
+                    paint_bounding_box(&painter, r, vp, ws, &ClipBox { min: Vec3::splat(0.2), max: Vec3::splat(0.8) }, egui::Color32::WHITE);
+                }
+            }
+            for q in [Quat::IDENTITY, Quat::NAN, Quat::from_xyzw(0.0, 0.0, 0.0, 0.0)] {
+                paint_axes_gizmo(&painter, r, q);
+            }
+            for u in [1.0, 0.0, -1.0, f64::NAN, f64::INFINITY, 1e-12, 1e12] {
+                paint_scale_bar(&painter, r, u);
+            }
+        }
+    });
+}
+
+#[test]
+fn overlays_emit_shapes() {
+    let ctx = Context::default();
+    let mut out = ctx.run_ui(input(vec![]), |ui| {
+        let painter = ui.painter().clone();
+        let r = Rect::from_min_size(Pos2::new(10.0, 10.0), egui::vec2(300.0, 200.0));
+        let before = ctx_shape_count(ui);
+        paint_scale_bar(&painter, r, 5.0);
+        paint_axes_gizmo(&painter, r, Quat::IDENTITY);
+        paint_bounding_box(&painter, r, CameraState::default().view_proj(1.5), Vec3::ONE, &ClipBox::default(), egui::Color32::WHITE);
+        assert!(ctx_shape_count(ui) > before + 20);
+    });
+    out.textures_delta.clear();
+}
+
+fn ctx_shape_count(ui: &Ui) -> usize {
+    // Count shapes painted so far on this layer via the painter's list length.
+    ui.painter().add(egui::Shape::Noop).0
+}
+
+#[test]
+fn progress_cancel_click() {
+    let p = Progress::new(100);
+    p.add(40);
+    let run = |ui: &mut Ui, s: &mut bool| {
+        if progress_row(ui, "Load", &p) {
+            *s = true;
+        }
+    };
+    assert!(scan_click(&false, &run, &|s| *s).is_some(), "Cancel button never reported a click");
+}
+
+#[test]
+fn render_panel_click_toggles_something() {
+    let run = |ui: &mut Ui, s: &mut RenderSettings| {
+        render_panel(ui, s);
+    };
+    let (_, s) = scan_click(&RenderSettings::default(), &run, &|s| *s != RenderSettings::default()).expect("no control reacted");
+    assert_ne!(s, RenderSettings::default());
+}
+
+#[test]
+fn camera_panel_view_request() {
+    let run = |ui: &mut Ui, s: &mut Option<ViewRequest>| {
+        let mut cam = CameraState::default();
+        if let Some(r) = camera_panel(ui, &mut cam).request {
+            *s = Some(r);
+        }
+    };
+    let (_, s) = scan_click(&None, &run, &|s| s.is_some()).expect("no view button");
+    assert!(s.is_some());
+}
+
+#[test]
+fn clip_panel_buttons() {
+    let run = |ui: &mut Ui, s: &mut (ClipBox, ClipPlane, Option<ClipRequest>)| {
+        let o = clip_panel(ui, &mut s.0, &mut s.1);
+        if o.request.is_some() {
+            s.2 = o.request;
+        }
+    };
+    let init = (ClipBox::default(), ClipPlane { enabled: true, ..Default::default() }, None);
+    let (_, s) = scan_click(&init, &run, &|s| s.2.is_some()).expect("From view button");
+    assert_eq!(s.2, Some(ClipRequest::PlaneFromView));
+    let (_, s) = scan_click(&init, &run, &|s| s.1.normal == Vec3::NEG_X).expect("-X preset");
+    assert_eq!(s.1.normal, Vec3::NEG_X);
+    // Flip is the only control that negates offset together with the normal.
+    let init2 = (ClipBox::default(), ClipPlane { enabled: true, normal: Vec3::Z, offset: 0.25 }, None);
+    let (_, s) = scan_click(&init2, &run, &|s| s.1.offset == -0.25 && s.1.normal == Vec3::NEG_Z).expect("flip");
+    assert_eq!(s.1.normal, Vec3::NEG_Z);
+    // Reset restores a cut box.
+    let init3 = (ClipBox { min: Vec3::splat(0.2), max: Vec3::splat(0.7) }, ClipPlane::default(), None);
+    let (_, s) = scan_click(&init3, &run, &|s| s.0.is_full()).expect("reset");
+    assert!(s.0.is_full());
+}
+
+#[test]
+fn load_options_checkbox_and_roi() {
+    let st = stack();
+    let run = |ui: &mut Ui, s: &mut LoadOptions| {
+        load_options_panel(ui, s, Some(&st));
+    };
+    let (_, s) = scan_click(&LoadOptions::default(), &run, &|s| !s.preview).expect("preview checkbox");
+    assert!(!s.preview);
+    let (_, s) = scan_click(&LoadOptions::default(), &run, &|s| s.roi.is_some()).expect("roi checkbox");
+    assert_eq!(s.roi, Some(Roi::full(st.dims())));
+}
+
+#[test]
+fn timeline_actions_select_and_drag() {
+    let anim0 = Animation { keyframes: vec![keyframe(0.0), keyframe(1.0), keyframe(2.0)], ..Default::default() };
+    type S = (Animation, TimelineState, Option<TimelineAction>);
+    let init: S = (anim0.clone(), TimelineState::default(), None);
+    let run = |ui: &mut Ui, s: &mut S| {
+        if let Some(a) = timeline_panel(ui, &mut s.0, &mut s.1) {
+            s.2 = Some(a);
+        }
+    };
+    let (_, s) = scan_click(&init, &run, &|s| s.2 == Some(TimelineAction::MakeTurntable)).expect("turntable button");
+    assert_eq!(s.2, Some(TimelineAction::MakeTurntable));
+    let (_, s) = scan_click(&init, &run, &|s| s.2 == Some(TimelineAction::AddKeyframe)).expect("add button");
+    assert_eq!(s.2, Some(TimelineAction::AddKeyframe));
+    let (_, s) = scan_click(&init, &run, &|s| s.2 == Some(TimelineAction::Clear)).expect("clear button");
+    assert_eq!(s.2, Some(TimelineAction::Clear));
+
+    // Click a marker: selects it and reports Goto.
+    let (pos, s) = scan_click(&init, &run, &|s| s.2 == Some(TimelineAction::GotoKeyframe(1)) && s.1.selected == Some(1)).expect("marker click");
+    assert!((s.1.time - 1.0).abs() < 1e-6);
+
+    // Drag that marker far to the right: clamped to the next keyframe, order preserved.
+    let ctx = Context::default();
+    let mut st: S = init.clone();
+    let mut f = |ui: &mut Ui| run(ui, &mut st);
+    frame(&ctx, vec![], &mut f);
+    frame(&ctx, vec![Event::PointerMoved(pos)], &mut f);
+    frame(&ctx, vec![btn(pos, true)], &mut f);
+    for dx in [20.0, 80.0, 200.0, 300.0] {
+        frame(&ctx, vec![Event::PointerMoved(pos + egui::vec2(dx, 0.0))], &mut f);
+    }
+    frame(&ctx, vec![btn(pos + egui::vec2(300.0, 0.0), false)], &mut f);
+    let t: Vec<f32> = st.0.keyframes.iter().map(|k| k.time).collect();
+    assert_eq!(t, vec![0.0, 2.0, 2.0], "dragged marker should be clamped to its neighbour");
+}
+
+#[test]
+fn timeline_scrub_moves_playhead() {
+    type S = (Animation, TimelineState);
+    let init: S = (Animation { keyframes: vec![keyframe(0.0), keyframe(4.0)], ..Default::default() }, TimelineState::default());
+    let run = |ui: &mut Ui, s: &mut S| {
+        timeline_panel(ui, &mut s.0, &mut s.1);
+    };
+    let (_, s) = scan_click(&init, &run, &|s| s.1.time > 1.0 && s.1.selected.is_none()).expect("scrub");
+    assert!(s.1.time <= 4.0);
+}
+
+#[test]
+fn timeline_playback_advances_and_stops() {
+    let ctx = Context::default();
+    let mut a = Animation { keyframes: vec![keyframe(0.0), keyframe(0.05)], ..Default::default() };
+    let mut ts = TimelineState { playing: true, ..Default::default() };
+    for i in 0..20 {
+        let raw = RawInput { screen_rect: Some(SCREEN), time: Some(i as f64 * 0.02), ..Default::default() };
+        let mut o = ctx.run_ui(raw, |ui| {
+            timeline_panel(ui, &mut a, &mut ts);
+        });
+        o.textures_delta.clear();
+    }
+    assert!(!ts.playing);
+    assert_eq!(ts.time, 0.05);
+}
+
+#[test]
+fn slice_view_wheel_changes_index() {
+    let ctx = Context::default();
+    let mut idx = 5u32;
+    let mut changed_any = false;
+    let mut f = |ui: &mut Ui| {
+        changed_any |= slice_view(ui, None, "XY", &mut idx, 20);
+    };
+    let pos = Pos2::new(100.0, 80.0);
+    frame(&ctx, vec![], &mut f);
+    frame(&ctx, vec![Event::PointerMoved(pos)], &mut f);
+    for _ in 0..3 {
+        frame(&ctx, vec![Event::MouseWheel { unit: egui::MouseWheelUnit::Line, delta: egui::vec2(0.0, -1.0), modifiers: Modifiers::NONE, phase: egui::TouchPhase::Move, source: egui::MouseWheelSource::Wheel }], &mut f);
+    }
+    for _ in 0..5 {
+        frame(&ctx, vec![], &mut f);
+    }
+    assert!(changed_any && idx > 5, "index {idx}");
+}

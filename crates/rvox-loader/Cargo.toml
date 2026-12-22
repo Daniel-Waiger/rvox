@@ -1,0 +1,21 @@
+[package]
+name = "rvox-loader"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rvox-core = { workspace = true }
+rvox-dataset = { workspace = true }
+rvox-decode = { workspace = true }
+rvox-proc = { workspace = true }
+rvox-cache = { workspace = true }
+rvox-formats = { workspace = true }
+rayon = { workspace = true }
+crossbeam-channel = { workspace = true }
+log = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+image = { workspace = true }

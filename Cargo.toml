@@ -1,0 +1,63 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[workspace.dependencies]
+# internal
+rvox-core = { path = "crates/rvox-core" }
+rvox-dataset = { path = "crates/rvox-dataset" }
+rvox-decode = { path = "crates/rvox-decode" }
+rvox-cache = { path = "crates/rvox-cache" }
+rvox-formats = { path = "crates/rvox-formats" }
+rvox-proc = { path = "crates/rvox-proc" }
+rvox-tf = { path = "crates/rvox-tf" }
+rvox-camera = { path = "crates/rvox-camera" }
+rvox-render = { path = "crates/rvox-render" }
+rvox-anim = { path = "crates/rvox-anim" }
+rvox-export = { path = "crates/rvox-export" }
+rvox-session = { path = "crates/rvox-session" }
+rvox-ui-tf = { path = "crates/rvox-ui-tf" }
+rvox-ui-panels = { path = "crates/rvox-ui-panels" }
+rvox-loader = { path = "crates/rvox-loader" }
+rvox-measure = { path = "crates/rvox-measure" }
+rvox-ui-slice = { path = "crates/rvox-ui-slice" }
+# external
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+glam = { version = "0.34", features = ["serde", "bytemuck"] }
+thiserror = "2"
+bytemuck = { version = "1", features = ["derive"] }
+log = "0.4"
+rayon = "1"
+crossbeam-channel = "0.5"
+memmap2 = "0.9"
+blake3 = "1"
+directories = "6"
+image = { version = "0.25", default-features = false, features = ["bmp", "png", "jpeg", "tiff"] }
+tiff = "0.11"
+half = { version = "2", features = ["bytemuck"] }
+pollster = "1"
+wgpu = "30"
+egui = "0.38"
+eframe = { version = "0.38", default-features = false, features = ["wgpu", "default_fonts", "clipboard"] }
+egui-wgpu = "0.38"
+rfd = "0.18"
+clap = { version = "4", features = ["derive"] }
+anyhow = "1"
+tempfile = "3"
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+lto = "thin"
+debug = 1
