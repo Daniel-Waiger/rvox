@@ -86,6 +86,14 @@ impl Sidecar {
     }
 
     pub fn find(&self, id: &str) -> Result<Rect, String> {
+        // `text[2]:Label`: the second match, as in tour scripts.
+        if let Some(rest) = id.strip_prefix("text[")
+            && let Some((n, label)) = rest.split_once("]:")
+            && let Ok(n) = n.parse::<usize>()
+        {
+            let key = format!("text:{label}");
+            return self.targets.iter().filter(|(name, _)| *name == key).nth(n.saturating_sub(1)).map(|(_, r)| *r).ok_or_else(|| format!("match {n} of the text {label:?} is not in the sidecar file"));
+        }
         self.targets.iter().find(|(n, _)| n == id).map(|(_, r)| *r).ok_or_else(|| {
             let near: Vec<&str> = self.targets.iter().map(|(n, _)| n.as_str()).filter(|n| n.contains(id) || id.contains(n)).take(5).collect();
             if near.is_empty() { format!("target {id:?} is not in the sidecar file") } else { format!("target {id:?} is not in the sidecar file (similar: {})", near.join(", ")) }
@@ -141,6 +149,8 @@ pub struct Placed {
     /// Where the leader line meets the control's outline.
     pub anchor: Pos2,
     pub side: Side,
+    /// Large control: the badge sits inside its outline at a corner, without a leader line.
+    pub inside: bool,
 }
 
 /// Gap between a control's outline box and its leader line end.
@@ -165,6 +175,21 @@ pub fn place_callouts(image: (f32, f32), reqs: &[CalloutReq], others: &[Rect], r
             sides.retain(|s| *s != p);
             sides.insert(0, p);
         }
+        if q.rect.width() > bounds.width() * 0.3 && q.rect.height() > bounds.height() * 0.3 {
+            // A big control or region: the badge sits just inside one of its corners, the one that
+            // covers the least of the other controls.
+            let o = r + 8.0;
+            let corners = [pos2(q.rect.min.x + o, q.rect.min.y + o), pos2(q.rect.max.x - o, q.rect.min.y + o), pos2(q.rect.max.x - o, q.rect.max.y - o), pos2(q.rect.min.x + o, q.rect.max.y - o)];
+            let cost = |c: Pos2| {
+                let bbox = Rect::from_center_size(c, vec2(2.0 * r, 2.0 * r));
+                let taken = placed.iter().any(|p| (p.badge - c).length() < 2.0 * r + 6.0);
+                let covered: f32 = others.iter().map(|o| bbox.intersect(*o)).map(|i| i.width().max(0.0) * i.height().max(0.0)).sum();
+                covered + if taken { 1.0e6 } else { 0.0 }
+            };
+            let c = corners.into_iter().min_by(|a, b| cost(*a).partial_cmp(&cost(*b)).unwrap_or(std::cmp::Ordering::Equal)).unwrap_or(corners[0]);
+            placed.push(Placed { badge: c, anchor: c, side: Side::Left, inside: true });
+            continue;
+        }
         let mut best: Option<(f32, Placed)> = None;
         for (rank, side) in sides.iter().enumerate() {
             let along = match side {
@@ -172,8 +197,8 @@ pub fn place_callouts(image: (f32, f32), reqs: &[CalloutReq], others: &[Rect], r
                 _ => q.rect.width(),
             };
             let step = (r * 2.4).max(along * 0.25);
-            for (di, d) in [r + 10.0, r + 30.0, r + 56.0, r + 86.0].into_iter().enumerate() {
-                for (si, slide) in [0.0, step, -step, 2.0 * step, -2.0 * step].into_iter().enumerate() {
+            for (di, d) in [r + 10.0, r + 30.0, r + 56.0, r + 86.0, r + 120.0].into_iter().enumerate() {
+                for (si, slide) in [0.0, step, -step, 2.0 * step, -2.0 * step, 3.0 * step, -3.0 * step].into_iter().enumerate() {
                     let centre = match side {
                         Side::Left => pos2(q.rect.min.x - d, q.rect.center().y + slide),
                         Side::Right => pos2(q.rect.max.x + d, q.rect.center().y + slide),
@@ -213,16 +238,23 @@ pub fn place_callouts(image: (f32, f32), reqs: &[CalloutReq], others: &[Rect], r
                             bad += 1.0;
                         }
                     }
-                    // Softer: other controls of the picture stay readable.
+                    // Softer: other controls and texts of the picture stay readable (by covered area).
+                    let bbox = Rect::from_center_size(centre, vec2(2.0 * r, 2.0 * r));
                     let mut soft = 0.0;
                     for o in others {
-                        if !boxes.iter().any(|b| b.contains_rect(*o) || o.contains_rect(*b)) && circle_hits_rect(centre, r, *o) {
-                            soft += 1.0;
+                        if boxes.iter().any(|b| b.contains_rect(*o) || o.contains_rect(*b)) {
+                            continue;
+                        }
+                        let i = bbox.intersect(*o);
+                        let area = i.width().max(0.0) * i.height().max(0.0);
+                        if area > 0.0 {
+                            // Any overlap costs, a big one costs more.
+                            soft += 0.3 + area / (bbox.width() * bbox.height());
                         }
                     }
-                    let cost = bad * 10_000.0 + soft * 40.0 + rank as f32 * 60.0 + di as f32 * 8.0 + si as f32 * 3.0;
+                    let cost = bad * 10_000.0 + soft * 140.0 + rank as f32 * 60.0 + di as f32 * 8.0 + si as f32 * 3.0;
                     if best.as_ref().is_none_or(|(c, _)| cost < *c) {
-                        best = Some((cost, Placed { badge: centre, anchor, side: *side }));
+                        best = Some((cost, Placed { badge: centre, anchor, side: *side, inside: false }));
                     }
                 }
             }
@@ -318,7 +350,7 @@ pub fn annotate(base: &Frame, spec: &Spec, sidecar: &Sidecar) -> Result<(Frame, 
     let pl = plan(spec, sidecar)?;
     let scale = (base.width.max(base.height) as f32 / 1100.0).clamp(1.0, 2.5);
     let r = 13.0 * scale;
-    let others: Vec<Rect> = sidecar.targets.iter().map(|(_, r)| *r).filter(|r| r.width() > 3.0 && r.height() > 3.0 && r.width() < base.width as f32 * 0.6).collect();
+    let others: Vec<Rect> = sidecar.targets.iter().map(|(_, r)| *r).filter(|r| r.width() > 3.0 && r.height() > 3.0 && r.width() * r.height() < base.width as f32 * base.height as f32 * 0.08).collect();
     let placed = place_callouts((base.width as f32, base.height as f32), &pl.reqs, &others, r);
     let accent = spec.accent.map_or(Color32::from_rgb(255, 196, 40), |c| Color32::from_rgb(c[0], c[1], c[2]));
     let mut cv = Canvas::from_frame(base);
@@ -335,6 +367,9 @@ pub fn annotate(base: &Frame, spec: &Spec, sidecar: &Sidecar) -> Result<(Frame, 
             arrow_head(p, *b, *a, 13.0 * scale, accent);
         }
         for ((_, _, _, _), pc) in pl.callouts.iter().zip(&placed) {
+            if pc.inside {
+                continue;
+            }
             let dir = (pc.anchor - pc.badge).normalized();
             let start = pc.badge + dir * r;
             outlined_line(p, start, pc.anchor, accent, 2.0 * scale);
@@ -401,6 +436,9 @@ mod tests {
         for (i, (q, p)) in reqs.iter().zip(placed).enumerate() {
             assert!(p.badge.x - rad >= 0.0 && p.badge.y - rad >= 0.0 && p.badge.x + rad <= image.0 && p.badge.y + rad <= image.1, "badge {i} is inside the picture");
             for (j, q2) in reqs.iter().enumerate() {
+                if p.inside && j == i {
+                    continue;
+                }
                 assert!(!circle_hits_rect(p.badge, rad, q2.rect), "badge {i} covers control {j}");
             }
             for (j, p2) in placed.iter().enumerate().skip(i + 1) {
@@ -460,6 +498,24 @@ mod tests {
     }
 
     #[test]
+    fn a_big_region_gets_its_badge_inside_at_the_corner() {
+        let reqs = [CalloutReq { rect: r(10.0, 10.0, 500.0, 500.0), side: Some(Side::Bottom) }, CalloutReq { rect: r(540.0, 100.0, 200.0, 30.0), side: None }];
+        let p = place_callouts((800.0, 600.0), &reqs, &[], 13.0);
+        assert!(p[0].inside && reqs[0].rect.contains(p[0].badge));
+        assert!(!p[1].inside);
+        check_no_overlap((800.0, 600.0), &reqs, &p, 13.0);
+    }
+
+    #[test]
+    fn badges_prefer_spots_that_do_not_cover_other_texts() {
+        let reqs = [CalloutReq { rect: r(300.0, 200.0, 100.0, 30.0), side: Some(Side::Top) }];
+        let text = r(300.0, 150.0, 100.0, 20.0); // a line of text right above the control
+        let p = place_callouts((800.0, 600.0), &reqs, &[text], 13.0);
+        let bbox = Rect::from_center_size(p[0].badge, vec2(26.0, 26.0));
+        assert!(!bbox.intersects(text), "the badge is not on the text: {:?}", p[0].badge);
+    }
+
+    #[test]
     fn other_controls_are_avoided_when_a_clean_spot_exists() {
         let reqs = [CalloutReq { rect: r(300.0, 200.0, 100.0, 30.0), side: Some(Side::Left) }];
         let other = r(200.0, 195.0, 60.0, 40.0); // sits where the badge would go
@@ -473,6 +529,8 @@ mod tests {
         let s = Sidecar::parse(json).unwrap();
         assert_eq!(s.find("render.mode").unwrap(), r(10.0, 20.0, 30.0, 8.0));
         assert_eq!(s.find("text:Line").unwrap(), r(1.0, 2.0, 3.0, 4.0));
+        assert_eq!(s.find("text[1]:Line").unwrap(), r(1.0, 2.0, 3.0, 4.0));
+        assert!(s.find("text[2]:Line").is_err());
         let e = s.find("render").unwrap_err();
         assert!(e.contains("similar: render.mode"), "{e}");
     }
