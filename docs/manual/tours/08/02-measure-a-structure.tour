@@ -22,8 +22,7 @@ pause 1.5
 caption "Click the Slice view tab."
 click region.tab.slice
 wait settled
-caption "Click the Dataset header to close the section."
-click region.section.dataset
+caption "The Dataset section is closed here. The Slice view section is at the top."
 wait 2.5
 caption "Click the slice number and type 480."
 highlight slice.index dur=1.2
@@ -133,7 +132,7 @@ click slice.xy:0.34,0.35
 wait settled
 pause 1.5
 shot t2-slices crop=region.slice.xy,region.side pad=0 caption=off cursor=off
-caption "Select the label field. Type Oval B to use a second label."
+caption "Click the field. Press Ctrl and A. Type Oval B."
 click measure.new-label
 wait 0.6
 key Ctrl+A
@@ -182,8 +181,7 @@ click text:"Rename"
 wait 0.8
 dump-targets t2-targets-e.json
 shot t2-rename-field crop=region.slice.xy,region.side pad=0 caption=off cursor=off
-caption "Press Ctrl and A. Type Dense structure and press Enter."
-key Ctrl+A
+caption "The old name is selected. Type Dense structure and press Enter."
 type "Dense structure"
 key Enter
 wait settled
@@ -192,16 +190,16 @@ pause 3
 
 # ---------- Stage 9: export ----------
 title "Stage 9" sub="Export the tables" dur=2.5
-caption "Turn the wheel over the side panel to scroll it."
-wheel region.side -8 dur=0.8
+caption "Turn the wheel over the side panel to scroll it." pos=top
+wheel region.section.measure -20 dur=1.0
 wait 1.5
 dump-targets t2-targets-f.json
 shot t2-export crop=region.side pad=0 caption=off cursor=off
-caption "Export summary CSV saves the totals of each label."
+caption "Export summary CSV saves the totals of each label." pos=top
 highlight measure.group.export dur=2
-caption "Export CSV saves the list of all measurements."
+caption "Export CSV saves the list of all measurements." pos=top
 highlight measure.export dur=2
-caption "Windows asks for a file name. Choose a folder, click Save."
+caption "Windows asks for a file name. Choose a folder, click Save." pos=top
 wait 4
 caption
 record stop

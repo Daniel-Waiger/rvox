@@ -11,11 +11,13 @@
   },
   {
    "type": "callout",
-   "target": "measure.col.label"
+   "target": "measure.col.label",
+   "side": "top"
   },
   {
    "type": "callout",
-   "target": "measure.col.id"
+   "target": "measure.col.id",
+   "side": "top"
   }
  ]
 }

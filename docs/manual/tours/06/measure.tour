@@ -66,7 +66,6 @@ shot wand-before crop=region.slice pad=0 caption=off cursor=off
 click measure.tool.wand
 shot wand-options crop=region.section.measure,measure.diagonal pad=40 caption=off cursor=off
 click measure.tolerance
-key ctrl+a
 type "10"
 key Enter
 wait 0.3
@@ -78,7 +77,6 @@ shot tol-low crop=region.slice pad=0 caption=off cursor=off
 shot tol-low-status crop=status.message pad=6 caption=off cursor=off
 clear-measurements
 click measure.tolerance
-key ctrl+a
 type "20"
 key Enter
 click slice.xy:0.50,0.535
@@ -253,7 +251,6 @@ shot labels-slice300 crop=region.slice pad=0 caption=off cursor=off
 
 # --- the pick-list under a label field
 click measure.label
-key ctrl+a
 type "oval"
 wait 0.6
 shot picklist crop=region.section.measure,measure.export pad=40 caption=off cursor=off
@@ -267,6 +264,7 @@ shot picklist-after crop=region.section.measure,measure.export pad=8 caption=off
 click measure.view.by-label
 wait settled
 move px:1590,860 dur=0.2
+dump-targets bylabel-targets.json
 shot bylabel crop=region.section.measure,measure.group.export pad=40 caption=off cursor=off
 move measure.group.volume
 wait 1.2
@@ -284,8 +282,8 @@ move px:1590,860 dur=0.2
 shot merge1-after crop=region.section.measure,measure.group.export pad=8 caption=off cursor=off
 
 # --- tick two labels and merge them
-click px:837,371
-click px:837,491
+click px:787,369
+click px:787,489
 wait 0.4
 shot merge2-before crop=region.section.measure,measure.group.export pad=8 caption=off cursor=off
 click measure.merge
@@ -305,7 +303,6 @@ move px:1590,860 dur=0.2
 shot rename-before crop=region.section.measure,measure.group.export pad=8 caption=off cursor=off
 click text[2]:"Rename"
 wait 0.3
-key ctrl+a
 type "oval a"
 key Enter
 wait 0.5
@@ -322,6 +319,39 @@ click measure.view.all
 wait settled
 move px:1590,860 dur=0.2
 shot final-all crop=region.section.measure,measure.export pad=8 caption=off cursor=off
+
+# ======================= click a label name: all its measurements stand out =======================
+clear-measurements
+label
+tool pointer
+plane xy
+slice xy 300
+wait settled
+label "shape A"
+click measure.tool.line
+drag slice.xy:0.25,0.40 slice.xy:0.50,0.40 dur=0.8
+drag slice.xy:0.25,0.45 slice.xy:0.50,0.45 dur=0.8
+click measure.new-label
+key ctrl+a
+type "shape B"
+key Enter
+drag slice.xy:0.30,0.62 slice.xy:0.50,0.62 dur=0.8
+drag slice.xy:0.55,0.40 slice.xy:0.62,0.55 dur=0.8
+click measure.tool.pointer
+click measure.view.by-label
+wait settled
+click slice.xy:0.80,0.80
+wait settled
+move px:1590,860 dur=0.2
+shot emph-before crop=region.slice pad=0 caption=off cursor=off
+shot emph-list-before crop=region.section.measure,measure.group.export pad=8 caption=off cursor=off
+click text[1]:"shape A"
+wait settled
+move px:1590,860 dur=0.2
+shot emph-after crop=region.slice pad=0 caption=off cursor=off
+shot emph-list-after crop=region.section.measure,measure.group.export pad=8 caption=off cursor=off
+click measure.view.all
+wait settled
 
 # ======================= measuring in the orthogonal panes =======================
 clear-measurements

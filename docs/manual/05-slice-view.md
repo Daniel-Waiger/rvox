@@ -24,6 +24,8 @@ The window has three parts:
 - The **Slice view** section sets the plane, the slice, the intensity window and the colours.
 - The **Measure** section holds the measuring tools and the list of measurements.
 
+On this tab the **Dataset** section is closed at the start. The **Slice view** and **Measure** sections are then at the top of the side panel. The side panel is 860 pixels wide at the start, so the whole table of measurements is in view. Click the **Dataset** header to open the section.
+
 ![The Slice view tab with numbered pointers on the slice tag, the slice image, the scale bar and the two sections](img/05/layout.png)
 
 *The Slice view tab. The slice shown is XY slice 300 of 878.*
@@ -112,11 +114,11 @@ The source dataset slice shows only when the program loaded the data with decima
 
 | Action | Result |
 |---|---|
-| Wheel towards you, or `Down`, `Right`, `PageDown` | Next slice. |
-| Wheel away from you, or `Up`, `Left`, `PageUp` | Previous slice. |
+| One notch of the wheel towards you, or `Down`, `Right`, `PageDown` | Next slice. |
+| One notch of the wheel away from you, or `Up`, `Left`, `PageUp` | Previous slice. |
 | Drag the slider | Go to any slice. |
 
-The pointer must be on the slice image. The program does not go past slice 0 or the last slice. In **Ortho**, the key and the wheel change the slice of the pane under the pointer.
+The pointer must be on the slice image. One notch of the wheel moves one slice. A wheel with fine steps sends parts of a notch. The program adds them up and moves a slice when they make a whole notch. The program does not go past slice 0 or the last slice. In **Ortho**, the key and the wheel change the slice of the pane under the pointer.
 
 ![Slice 300 and slice 330 of the XY plane, before and after 30 wheel steps](img/05/step.png)
 
@@ -189,7 +191,7 @@ The window has two numbers. Values below the lower number show black. Values abo
 
 | Control | Function |
 |---|---|
-| **Window** (two number boxes) | Drag a number, or click it and type. The upper number is always at least 1 above the lower one. |
+| **Window** (two number boxes) | Drag a number, or click it and type. The program applies a typed number when you press `Enter` or click away. The upper number is always at least 1 above the lower one. |
 | **Auto** | Sets the window from 0.5 % to 99.9 % of the histogram. |
 
 The text "The window is shared with the 3-D view." reminds you that one change acts on both tabs. See [Render](02-3d-view.md#render.window) for the window in the 3D view.
@@ -286,11 +288,11 @@ Clear the **Crosshair** check box to hide the lines. The panes stay linked. The 
 
 ### Read-out pane
 
-The pane shows the crosshair voxel, for example "x 1008 y 1078 z 285". It also shows the position in micrometres, the position in source dataset voxels and the value of the voxel. A reminder text about the controls follows. In the program window, the last line of the reminder can be cut off at the bottom of the pane.
+The pane shows the crosshair voxel, for example "x 1008 y 1078 z 285". It also shows the position in micrometres, the position in source dataset voxels and the value of the voxel. A one-sentence reminder about the controls follows. When the pane is too small, the program leaves the reminder out and shows the position lines only.
 
 ![The read-out pane of the Ortho layout](img/05/ortho-readout.png)
 
-*The read-out pane.*
+*The read-out pane in a large window. In a small window the reminder is not shown.*
 
 NOTE: In **Ortho**, a shape that you draw in one pane belongs to the slice of that pane. If you start a shape in another pane, the program cancels the unfinished shape. See [Measure](06-measure.md#measure.ortho).
 
