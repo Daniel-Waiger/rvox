@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/img/hero.png" alt="Volume rendering of a mouse embryo micro-CT scan in the Hot metal preset, inside its bounding box" width="900">
+  <img src="docs/img/hero.png" alt="Volume rendering of an embryo micro-CT scan in the Hot metal preset, inside its bounding box" width="900">
 </p>
 
 <h1 align="center">RVox</h1>
@@ -13,7 +13,7 @@
   <img alt="Status" src="https://img.shields.io/badge/status-early%20(v0.1)-orange">
 </p>
 
-*Mouse embryo, 2016 x 2016 x 878 voxels, 7.08 um voxels, rendered by RVox (Hot metal preset).*
+*Embryo scan, 2016 x 2016 x 878 voxels, 7.08 um voxels, rendered by RVox (Hot metal preset).*
 
 ## Why it exists
 
