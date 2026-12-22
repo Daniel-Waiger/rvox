@@ -111,3 +111,10 @@ wait settled
 move px:1590,860 dur=0.2
 shot move-after crop=region.slice.xy,region.slice.xz,region.slice.yz,region.slice.readout pad=0 caption=off cursor=off
 dump-targets targets05.json
+
+# ---- the read-out pane in a larger window: the reminder text shows ----
+crosshair 1008 1078 285
+window 1920 1080
+wait settled
+move px:1910,1070 dur=0.2
+shot ortho-readout-large crop=region.slice.readout pad=0 caption=off cursor=off
