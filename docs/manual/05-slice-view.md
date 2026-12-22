@@ -9,6 +9,7 @@ In this chapter:
 All pictures in this chapter show the same dataset: 2016 x 2016 x 878 voxels, 7.08 µm per voxel. The program loaded it with decimation 1/2 from a scan of 4032 x 4032 x 1755 voxels.
 
 <a id="slice"></a>
+<a id="viewer"></a>
 ## The Slice view tab at a glance
 
 **In short:** The **Slice view** tab shows one slice of the volume as a picture. The **Slice view** section of the side panel sets which slice you see and how it looks. The **Measure** section is below it.

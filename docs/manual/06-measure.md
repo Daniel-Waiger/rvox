@@ -4,7 +4,7 @@ This chapter describes the **Measure** section of the **Slice view** tab. You me
 
 In this chapter:
 
-- [What a measurement is](#measure) - [The tools](#tools) - [Pointer](#measure.tool.pointer) - [Line](#measure.tool.line) - [Freehand](#measure.tool.freehand) - [Polygon](#measure.tool.polygon) - [Magic wand](#measure.tool.wand) - [Labels](#labels) - [The list](#list) - [Coordinates](#coordinates) - [By label](#by-label) - [Merge and rename](#merge) - [Measuring in Ortho](#measure.ortho) - [Copy and export](#export) - [When the list clears](#clears) - [See also](#see-also)
+- [What a measurement is](#measure) - [The tools](#tools) - [Pointer](#measure.tool.pointer) - [Line](#measure.tool.line) - [Freehand](#measure.tool.freehand) - [Polygon](#measure.tool.polygon) - [Magic wand](#measure.tool.wand) - [Labels](#labels) - [The list](#list) - [Coordinates](#coordinates) - [By label](#by-label) - [Merge and rename](#merge) - [Measuring in Ortho](#measure.ortho) - [Copy and export](#measure-export) - [When the list clears](#clears) - [See also](#see-also)
 
 <a id="measure"></a>
 ## What a measurement is
@@ -533,7 +533,7 @@ Select **Line**, **Freehand**, **Polygon** or **Magic wand**, and draw in any pa
 
 The lengths and areas use the voxel size of the axes of the pane. The volume estimate uses the plane with the most slices. Use the **Pointer** tool to move the crosshair. Click **Go to slice** to move the crosshair to the anchor point of the selected measurement.
 
-<a id="export"></a>
+<a id="measure-export"></a>
 ## Copy and export
 
 **In short:** Copy the list to paste it into a spreadsheet, or save it as a CSV file. The group totals have their own buttons.

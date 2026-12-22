@@ -102,7 +102,11 @@ def build():
     nav = []
     body = []
     chapter_names = {p.name for p in chapters()}
+    # Anchors written in the chapters win; generated heading ids avoid them.
     used_heading_ids = set()
+    for path in [HERE / "README.md", *chapters()]:
+        if path.exists():
+            used_heading_ids.update(re.findall(r'<a id="([^"]+)"', read(path)))
 
     intro = HERE / "README.md"
     if intro.exists():
