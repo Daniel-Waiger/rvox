@@ -916,7 +916,8 @@ fn group_rename_reports_rename_label_and_confirms_merges() {
     assert!(p.has("group_rename_field"));
     assert!(p.send(vec![text("2")]).is_empty());
     let a = p.send(vec![key(Key::Enter)]);
-    assert_eq!(a, [MeasureAction::RenameLabel { from: "alpha".into(), to: "alpha2".into() }]);
+    // The old name is selected when the field opens, so typing replaces it.
+    assert_eq!(a, [MeasureAction::RenameLabel { from: "alpha".into(), to: "2".into() }]);
     assert!(p.state.group_rename.is_none());
 
     // Esc cancels.
