@@ -4,7 +4,7 @@
 
 <h1 align="center">RVox</h1>
 
-<p align="center"><b>A fast GPU volume viewer for micro-CT reconstructions, for people who work with Bruker SkyScan data.</b></p>
+<p align="center"><b>A fast GPU volume viewer for CT reconstructions, for people who work with Bruker SkyScan data.</b></p>
 
 <p align="center">
   <img alt="Rust" src="https://img.shields.io/badge/language-Rust-b7410e">
@@ -14,6 +14,8 @@
 </p>
 
 *Embryo scan, 2016 x 2016 x 878 voxels, 7.08 um voxels, rendered by RVox (Hot metal preset).*
+
+<p align="center"><a href="docs/video/rvox-intro.mp4"><b>Watch the 30-second intro video</b></a></p>
 
 ## Why it exists
 
@@ -115,6 +117,7 @@ Use `rvox <command> --help` for all options. The global option `--backend auto|v
 ## Documentation
 
 - [User manual](docs/manual/README.md) - every menu and tool in eight chapters, with before and after pictures. In the program, an **i** button opens the manual at the topic. The manual page has a search field.
+- [Intro video](docs/video/rvox-intro.mp4) - RVox in 30 seconds, without sound.
 - [Tutorials](docs/manual/08-tutorials.md) - three step-by-step tutorials, each with a video: look at a dataset, measure a structure, make a movie.
 - [DESIGN.md](DESIGN.md) - goals, conventions and structure.
 - [docs/README.md](docs/README.md) - index of the documentation folder.

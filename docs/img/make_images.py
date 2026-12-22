@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Regenerate the README pictures from the embryo scan (needs Pillow and a built rvox.exe).
 
-Usage:  python docs/img/make_images.py [path\\to\\rvox.exe] [path\\to\\REC folder]
+Usage:  python docs/img/make_images.py [--hero-only] [path\\to\\rvox.exe] [path\\to\\REC folder]
+
+--hero-only makes only hero.png and social-preview.png (the link-preview card).
 
 The window shots open a real RVox window for a few seconds each; do not use the
 mouse while the script runs. The measurement picture uses the built-in synthetic
@@ -12,8 +14,10 @@ from pathlib import Path
 from PIL import Image, ImageChops
 
 HERE = Path(__file__).resolve().parent
-EXE = sys.argv[1] if len(sys.argv) > 1 else r"target\release\rvox.exe"
-DATA = sys.argv[2] if len(sys.argv) > 2 else r"E:\PROJECTS\WS-core\sandbox\dalit\14.9.26\110.26_5\REC"
+ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
+HERO_ONLY = "--hero-only" in sys.argv
+EXE = ARGS[0] if len(ARGS) > 0 else r"target\release\rvox.exe"
+DATA = ARGS[1] if len(ARGS) > 1 else r"E:\PROJECTS\WS-core\sandbox\dalit\14.9.26\110.26_5\REC"
 TMP = Path(tempfile.mkdtemp(prefix="rvox_img_"))
 
 
@@ -57,8 +61,7 @@ def save(im, name, width):
     print(name, im.size, (HERE / name).stat().st_size // 1024, "KB")
 
 
-# NOTE: this regenerates every picture below; to redo only the hero and card, run it and restore
-# the others with git checkout. 1. Hero: "Hot metal" preset, the front of the specimen (bottom view orbited 30 deg right and 30 deg
+# 1. Hero: "Hot metal" preset, the front of the specimen (bottom view orbited 30 deg right and 30 deg
 #    up, zoomed in). A tour script drives the real program for the camera; overlays are off.
 def front_shot():
     tour = TMP / "front.tour"
@@ -87,9 +90,11 @@ sp = sp.resize((round(sp.width * 480 / sp.height), 480), Image.LANCZOS)
 card.paste(sp, (1200 - sp.width, 80))
 d = ImageDraw.Draw(card)
 d.text((80, 215), "RVox", font=ImageFont.truetype("C:/Windows/Fonts/segoeuib.ttf", 120), fill=(255, 200, 90))
-d.text((84, 365), "Fast GPU viewer for micro-CT data", font=ImageFont.truetype("C:/Windows/Fonts/segoeui.ttf", 38), fill=(235, 235, 235))
+d.text((84, 365), "Fast GPU viewer for CT data", font=ImageFont.truetype("C:/Windows/Fonts/segoeui.ttf", 38), fill=(235, 235, 235))
 card.save(HERE / "social-preview.png", optimize=True)
 print("social-preview.png", card.size, (HERE / "social-preview.png").stat().st_size // 1024, "KB")
+if HERO_ONLY:
+    sys.exit(0)
 
 # 2. Presets montage (four renders, same view).
 names = ["Bone", "Soft tissue", "Hot metal", "Translucent shell"]

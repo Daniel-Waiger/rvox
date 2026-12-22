@@ -136,4 +136,12 @@ python docs/manual/tours/check_tutorials.py
    tutorial video 2, which was recorded again.
 3. Search bar in the single-page manual, described in chapter 1 "Search the manual".
 
+4. The README hero shows the front of the specimen (`docs/img/make_images.py --hero-only`
+   makes it and the link-preview card `docs/img/social-preview.png`). The card must be
+   uploaded by hand: GitHub, Settings, General, Social preview. A link shows it to other
+   people only when the repository is public.
+5. A 30-second intro video for social media: `docs/video/rvox-intro.mp4`, made by
+   `docs/dev/tours/intro.tour`. New tour commands for such videos: `text-scale` and `panels`.
+6. The slogan is "Fast GPU viewer for CT data" (the owner removed "micro").
+
 No work is in progress. Update this section when you start or complete work.

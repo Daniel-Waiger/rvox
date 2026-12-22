@@ -56,11 +56,11 @@ pub fn paint_ripple(p: &Painter, at: Pos2, age: f32, button: egui::PointerButton
 }
 
 /// Caption bar: at most two lines, white on a dark rounded box, centred near the bottom.
-pub fn paint_caption(p: &Painter, screen: Rect, text: &str, top: bool) {
+pub fn paint_caption(p: &Painter, screen: Rect, text: &str, top: bool, scale: f32) {
     if text.trim().is_empty() {
         return;
     }
-    let size = (screen.height() * 0.032).clamp(16.0, 34.0);
+    let size = (screen.height() * 0.032).clamp(16.0, 34.0) * scale;
     let max_w = screen.width() * 0.8;
     let mut job = egui::text::LayoutJob::simple(text.to_string(), FontId::proportional(size), Color32::WHITE, max_w);
     job.wrap = egui::text::TextWrapping { max_width: max_w, max_rows: 2, break_anywhere: false, overflow_character: Some('\u{2026}') };
@@ -78,10 +78,10 @@ pub fn paint_caption(p: &Painter, screen: Rect, text: &str, top: bool) {
 }
 
 /// A title card over the whole window. `k` is the fade (0..1).
-pub fn paint_title(p: &Painter, screen: Rect, text: &str, sub: &str, k: f32) {
+pub fn paint_title(p: &Painter, screen: Rect, text: &str, sub: &str, k: f32, scale: f32) {
     let a = |v: f32| (v * k.clamp(0.0, 1.0)) as u8;
     p.rect_filled(screen, 0.0, Color32::from_rgba_unmultiplied(6, 8, 14, a(238.0)));
-    let big = (screen.height() * 0.075).clamp(28.0, 84.0);
+    let big = (screen.height() * 0.075).clamp(28.0, 84.0) * scale;
     let c = screen.center();
     let main = p.layout(text.to_string(), FontId::proportional(big), Color32::from_rgba_unmultiplied(255, 255, 255, a(255.0)), screen.width() * 0.8);
     let h = main.size().y;

@@ -258,6 +258,7 @@ pub struct Tour {
     // overlay
     caption: String,
     caption_top: bool,
+    text_scale: f32,
     title: Option<TitleCard>,
     highlights: Vec<Highlight>,
     hide_cursor: bool,
@@ -306,6 +307,7 @@ impl Tour {
             cur_src: String::new(),
             idle_frames: 0,
             caption: String::new(),
+            text_scale: 1.0,
             caption_top: false,
             title: None,
             highlights: Vec::new(),
@@ -684,6 +686,7 @@ impl Tour {
                 self.caption = text.clone();
                 self.caption_top = *top;
             }
+            Cmd::TextScale(s) => self.text_scale = *s,
             Cmd::Title { text, sub, dur } => self.title = Some(TitleCard { text: text.clone(), sub: sub.clone(), t0: self.time, dur: *dur }),
             Cmd::Highlight { t, dur, .. } => {
                 // Fail early when the target does not exist.
@@ -911,7 +914,7 @@ impl Tour {
             }
         }
         if !self.hide_caption {
-            overlay::paint_caption(&p, screen, &self.caption, self.caption_top);
+            overlay::paint_caption(&p, screen, &self.caption, self.caption_top, self.text_scale);
         }
         if let Some(t) = &self.title {
             let age = (self.time - t.t0) as f32;
@@ -919,7 +922,7 @@ impl Tour {
                 self.title = None;
             } else {
                 let k = (age / 0.35).min(((t.dur - age) / 0.35).max(0.0)).min(1.0);
-                overlay::paint_title(&p, screen, &t.text, &t.sub, k);
+                overlay::paint_title(&p, screen, &t.text, &t.sub, k, self.text_scale);
             }
         }
         self.ripples.retain(|r| self.time - r.t0 < 0.5);

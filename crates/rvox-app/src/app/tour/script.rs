@@ -75,7 +75,7 @@ fn tokenize(line: &str) -> PResult<Vec<String>> {
 
 /// Every `name=` option of every command. A word with another `=` in it is plain text.
 const OPTION_NAMES: &[&str] = &[
-    "dur", "button", "count", "rate", "timeout", "step", "cache", "wand-tolerance", "wand-smoothing", "eight-connected", "bbox", "axes", "scale-bar", "sub", "wait", "crop", "pad", "cursor", "caption", "fps", "quality", "pos",
+    "dur", "button", "count", "rate", "timeout", "step", "cache", "wand-tolerance", "wand-smoothing", "eight-connected", "side", "timeline", "bbox", "axes", "scale-bar", "sub", "wait", "crop", "pad", "cursor", "caption", "fps", "quality", "pos",
 ];
 
 /// Positional words and `key=value` options of one command line.
@@ -490,6 +490,10 @@ pub enum Cmd {
     // presentation
     /// `top`: at the top of the window instead of the bottom.
     Caption { text: String, top: bool },
+    /// Size factor for captions and title cards (1 = normal).
+    TextScale(f32),
+    /// Show or hide the side panel and the flight recorder panel (View menu items).
+    Panels { side: Option<bool>, timeline: Option<bool> },
     Title { text: String, sub: String, dur: f32 },
     Highlight { t: Target, dur: f32, wait: bool },
     Pause(f32),
@@ -791,6 +795,14 @@ fn parse_line(tokens: &[String]) -> PResult<Cmd> {
             };
             Cmd::Caption { text, top }
         }
+        "text-scale" => Cmd::TextScale(a.number("text scale (0.5 to 3)")?.clamp(0.5, 3.0)),
+        "panels" => {
+            let (side, timeline) = (a.opt_onoff("side")?, a.opt_onoff("timeline")?);
+            if side.is_none() && timeline.is_none() {
+                return Err("panels needs side= and / or timeline= (on or off)".into());
+            }
+            Cmd::Panels { side, timeline }
+        }
         "title" => {
             let text = a.word("title text")?;
             let sub = a.opt("sub").unwrap_or_default();
@@ -1011,6 +1023,10 @@ mod tests {
     fn presentation_and_capture() {
         assert_eq!(one(r#"caption "Drag to orbit""#), Cmd::Caption { text: "Drag to orbit".into(), top: false });
         assert_eq!(one("caption"), Cmd::Caption { text: String::new(), top: false });
+        assert_eq!(one("text-scale 1.6"), Cmd::TextScale(1.6));
+        assert_eq!(one("text-scale 9"), Cmd::TextScale(3.0));
+        assert_eq!(one("panels side=off timeline=on"), Cmd::Panels { side: Some(false), timeline: Some(true) });
+        assert!(parse_script("panels").is_err());
         assert_eq!(one(r#"caption "Up here" pos=top"#), Cmd::Caption { text: "Up here".into(), top: true });
         assert_eq!(one(r#"title "RVox" sub="A tour" dur=2"#), Cmd::Title { text: "RVox".into(), sub: "A tour".into(), dur: 2.0 });
         assert!(matches!(one("highlight render.mode dur=2 wait=off"), Cmd::Highlight { wait: false, dur, .. } if dur == 2.0));

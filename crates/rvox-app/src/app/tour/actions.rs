@@ -175,6 +175,14 @@ pub fn run_action(app: &mut RvoxApp, ctx: &Context, cmd: &Cmd) -> Result<(), Str
                 r.show_scale_bar = *s;
             }
         }),
+        Cmd::Panels { side, timeline } => {
+            if let Some(s) = side {
+                app.show_side = *s;
+            }
+            if let Some(t) = timeline {
+                app.show_timeline = *t;
+            }
+        }
         Cmd::Section { name, open } => {
             let key = super::section_key(name);
             let id = ctx.data(|d| d.get_temp::<egui::Id>(egui::Id::unique(("rvox_tour_section", key.clone())))).ok_or_else(|| format!("section {name:?} is not on the screen (is its tab shown?)"))?;

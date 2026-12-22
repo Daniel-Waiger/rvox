@@ -182,6 +182,8 @@ These change the program directly, without clicking. Use them for things not wor
 |---|---|
 | `caption "text" [pos=top\|bottom]` | A subtitle bar, at most two lines (longer text ends with an ellipsis), white on dark, readable on any background. `caption` with no text removes it. `pos=top` keeps it away from controls at the bottom. |
 | `title "text" [sub="text"] [dur=s]` | A centred title card over the window, fades in and out (default 3 s). |
+| `text-scale <f>` | Size factor for captions and title cards from now on (0.5 to 3, start value 1). Use about 1.6 for a video that people see small, for example in a social media feed. |
+| `panels [side=on\|off] [timeline=on\|off]` | Show or hide the side panel and the flight recorder panel (the two items of the View menu). With both off the 3D view fills the window. |
 | `highlight <target> [dur=s] [wait=on\|off]` | An amber outline that pulses around a control or region (default 1.5 s, the script waits; `wait=off` continues at once). |
 
 ### Capture
