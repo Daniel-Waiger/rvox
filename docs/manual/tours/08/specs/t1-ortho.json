@@ -7,42 +7,27 @@
  "items": [
   {
    "type": "callout",
-   "rect": [
-    645,
-    106,
-    58,
-    22
-   ],
-   "side": "bottom"
+   "target": "slice.ortho",
+   "side": "top"
   },
   {
    "type": "callout",
-   "rect": [
-    0,
-    55,
-    233,
-    318
-   ],
+   "target": "region.slice.xy",
    "side": "right"
   },
   {
    "type": "callout",
    "rect": [
-    0,
-    376,
-    233,
-    318
+    7,
+    492,
+    194,
+    88
    ],
-   "side": "right"
+   "side": "top"
   },
   {
    "type": "callout",
-   "rect": [
-    237,
-    376,
-    234,
-    318
-   ],
+   "target": "region.slice.readout",
    "side": "right"
   }
  ]

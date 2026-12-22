@@ -67,9 +67,28 @@ def text_rect(side, pred, pad=2):
 
 
 # 1. Pointers from spec files.
+def resolved_spec(spec: Path) -> Path:
+    """An item with "union": [ids or text:...] gets the rectangle around all of them (from the sidecar of the picture)."""
+    data = json.load(open(spec, encoding="utf-8"))
+    if not any("union" in it for it in data["items"]):
+        return spec.resolve()
+    side = json.load(open(OUT / f"{spec.stem}.json", encoding="utf-8"))
+    boxes = {t["id"]: t for t in side["targets"]}
+    boxes.update({"text:" + t["text"]: t for t in side["texts"]})
+    for it in data["items"]:
+        if "union" in it:
+            rs = [boxes[k] for k in it.pop("union")]
+            x0 = min(r["x"] for r in rs); y0 = min(r["y"] for r in rs)
+            x1 = max(r["x"] + r["w"] for r in rs); y1 = max(r["y"] + r["h"] for r in rs)
+            it["rect"] = [x0, y0, x1 - x0, y1 - y0]
+    out = TMP / f"{spec.stem}.resolved.json"
+    json.dump(data, open(out, "w"))
+    return out.resolve()
+
+
 for spec in sorted(Path(SPECS).glob("*.json")):
     name = spec.stem
-    run(a.rvox, "annotate", OUT / f"{name}.png", "--spec", spec.resolve(), "--out", IMG / f"{name}-annot.png")
+    run(a.rvox, "annotate", OUT / f"{name}.png", "--spec", resolved_spec(spec), "--out", IMG / f"{name}-annot.png")
     finish(IMG / f"{name}-annot.png")
 
 # 2. The By label list: the pointers need the positions of texts that change with the data.

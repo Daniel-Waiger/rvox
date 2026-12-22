@@ -27,7 +27,7 @@ mkdir -p "$OUT" "$IMG" "$VID"
 # 1. Run the tours (they open real windows; do not touch the mouse or keyboard).
 for t in 01-look-at-a-dataset 02-measure-a-structure 02b-stills 03-make-a-movie; do
   "$RVOX" --tour "$TOURS/$t.tour" --tour-check
-  "$RVOX" --tour "$TOURS/$t.tour" --tour-out "$OUT"
+  "$RVOX" --tour "$TOURS/$t.tour" --tour-out "$OUT" ${TOUR_EXTRA:-}
 done
 cp "$OUT"/0[123]-*.mp4 "$VID"/
 

@@ -24,6 +24,7 @@ In this chapter:
 - A click is a click with the left button. Other buttons are named.
 - The side panel has sections. Click the header of a section to open it or to close it. Close the sections that you do not need. Then the other sections fit in the window.
 - To scroll the side panel, turn the wheel when the pointer is on the side panel.
+- On the **Slice view** tab the **Dataset** section is closed at the start, and the side panel is 860 pixels wide.
 
 NOTE: The videos show a pointer and subtitles. The program draws them only in the videos.
 
@@ -221,11 +222,7 @@ NOTE: `Shift` + double-click in the 3D view also removes all cuts.
 
 24. Click the **Slice view** tab.
 
-    The program shows one slice image in the left area.
-
-25. Click the **Dataset** header.
-
-    The section closes. The **Slice view** and **Measure** sections move up.
+    The program shows one slice image in the left area. The **Dataset** section is closed on this tab. The **Slice view** and **Measure** sections are at the top.
 
 ![The Slice view tab. Four pointers show the tab, the plane buttons, the Slice slider and the slice image.](img/08/t1-slice-annot.png)
 
@@ -238,7 +235,7 @@ NOTE: `Shift` + double-click in the 3D view also removes all cuts.
 | 3 | **Slice** | The slice number. It starts at 0. |
 | 4 | Slice image | One slice of the volume. |
 
-26. Turn the wheel towards you on the slice image.
+25. Turn the wheel towards you on the slice image.
 
     Each wheel step moves one slice on. The slice number gets higher.
 
@@ -246,11 +243,11 @@ NOTE: `Shift` + double-click in the 3D view also removes all cuts.
 
 *Before and after: eight wheel steps.*
 
-27. Drag the **Slice** slider to the right.
+26. Drag the **Slice** slider to the right.
 
     The slice number gets higher. The slice image changes.
 
-28. Click **XZ**.
+27. Click **XZ**.
 
     The slice image shows a slice across the Y axis.
 
@@ -258,7 +255,7 @@ NOTE: `Shift` + double-click in the 3D view also removes all cuts.
 
 *Before and after: the plane changes from XY to XZ.*
 
-29. Click **Ortho**.
+28. Click **Ortho**.
 
     The program shows three panes (XY, YZ and XZ) and the crosshair read-out.
 
@@ -273,7 +270,7 @@ NOTE: `Shift` + double-click in the 3D view also removes all cuts.
 | 3 | XZ pane | The slice across Y. |
 | 4 | Crosshair read-out | The voxel under the crosshair. |
 
-30. Drag in the XY pane.
+29. Drag in the XY pane.
 
     The crosshair moves. The other two panes show the slices under the crosshair.
 
@@ -285,7 +282,7 @@ NOTE: `Shift` + double-click in the 3D view also removes all cuts.
 
 - The **3D view** shows the specimen in orange and yellow, without the container.
 - After step 23 the whole volume is visible again.
-- The **Slice view** tab shows three panes with a crosshair. The read-out shows new numbers after step 30.
+- The **Slice view** tab shows three panes with a crosshair. The read-out shows new numbers after step 29.
 
 **Where to read more**
 
@@ -337,13 +334,9 @@ The structure in this tutorial is a bright, dense structure with an oval shape. 
 
 2. Click the **Slice view** tab.
 
-   The program shows one slice image.
+   The program shows one slice image. The **Dataset** section is closed on this tab.
 
-3. Click the **Dataset** header.
-
-   The section closes.
-
-4. Click the slice number. Type 480. Press `Enter`.
+3. Click the slice number. Type 480. Press `Enter`.
 
    The slice image shows slice 480. The slice image has the text **XY slice 480 / 877**.
 
@@ -356,11 +349,11 @@ The structure in this tutorial is a bright, dense structure with an oval shape. 
 | 1 | Slice number | Click it, type a number and press `Enter`. |
 | 2 | Slice image | Shows slice 480. |
 
-5. Click the **Slice view** header.
+4. Click the **Slice view** header.
 
    The section closes. The **Measure** section moves up.
 
-6. Hold `Ctrl`. Turn the wheel on the dense structure.
+5. Hold `Ctrl`. Turn the wheel on the dense structure.
 
    The slice image becomes larger around the pointer.
 
@@ -370,11 +363,11 @@ The structure in this tutorial is a bright, dense structure with an oval shape. 
 
 ### Part B: Measure a distance with Line
 
-7. In the **Measure** section, click **Line**.
+6. In the **Measure** section, click **Line**.
 
    The hint text changes. It says that you press, drag and release.
 
-8. Drag across the dense structure.
+7. Drag across the dense structure.
 
    The program draws the line. It adds a row with id 1 to the list.
 
@@ -390,15 +383,15 @@ The structure in this tutorial is a bright, dense structure with an oval shape. 
 
 ### Part C: Outline with Polygon
 
-9. Click **Polygon**.
+8. Click **Polygon**.
 
    The hint text says that you click the corners.
 
-10. Click the corners around the dense structure, one after the other.
+9. Click the corners around the dense structure, one after the other.
 
     The program draws the sides of the shape.
 
-11. Double-click the last corner.
+10. Double-click the last corner.
 
     The program closes the shape. It adds a row with id 2. The **area** column shows the area.
 
@@ -414,15 +407,15 @@ The structure in this tutorial is a bright, dense structure with an oval shape. 
 
 ### Part D: Outline with Magic wand
 
-12. Click **Magic wand**.
+11. Click **Magic wand**.
 
     The section shows the **Tolerance** value.
 
-13. Click the **Tolerance** value. Type 20. Press `Enter`.
+12. Click the **Tolerance** value. Type 20. Press `Enter`.
 
     The tolerance is 20 intensity units.
 
-14. Click inside the dense structure.
+13. Click inside the dense structure.
 
     The program marks the connected voxels of similar intensity. It adds a row with id 3.
 
@@ -445,11 +438,11 @@ CAUTION: The Magic wand uses the one pixel that you click. This pixel has noise.
 
 ### Part E: Give the structure a label
 
-15. Click the **label** field in the row of id 3. Type Oval. Press `Enter`.
+14. Click the **label** field in the row of id 3. Type Oval. Press `Enter`.
 
     The program shows the label in the row. The row gets a colour. The structure on the slice image gets the same colour.
 
-16. Click the **Label new measurements as** field. Type Oval. Press `Enter`.
+15. Click the **Label new measurements as** field. Type Oval. Press `Enter`.
 
     Each new measurement gets the label Oval.
 
@@ -466,27 +459,29 @@ NOTE: Measurements with the same label are one structure. The id of each measure
 
 ### Part F: The same structure on more slices
 
-17. Turn the wheel away from you 10 steps on the slice image.
+16. Turn the wheel away from you 10 steps on the slice image.
 
     The slice image shows slice 470.
 
-18. With **Magic wand**, click inside the structure.
+17. With **Magic wand**, click inside the structure.
 
     The program adds a measurement with id 4 and the label Oval.
 
-19. Turn the wheel away from you 10 steps. Click inside the structure.
+18. Turn the wheel away from you 10 steps. Click inside the structure.
 
     The program adds id 5 on slice 460.
 
-20. Click the **Label new measurements as** field. Press `Ctrl` + `A`. Type Oval B. Press `Enter`.
+19. Click the **Label new measurements as** field. Press `Ctrl` + `A`. Type Oval B. Press `Enter`.
 
     The next measurements get the label Oval B.
 
-21. Turn the wheel towards you 30 steps. Click inside the structure.
+NOTE: In the **Label new measurements as** field the cursor goes to the end of the old name. `Ctrl` + `A` selects the old name, so that your text replaces it. In the **label** field of a row the program selects the old name for you.
+
+20. Turn the wheel towards you 30 steps. Click inside the structure.
 
     The program adds id 6 on slice 490.
 
-22. Turn the wheel towards you 10 steps. Click inside the structure.
+21. Turn the wheel towards you 10 steps. Click inside the structure.
 
     The program adds id 7 on slice 500.
 
@@ -504,11 +499,11 @@ NOTE: In the video the label Oval B shows how to merge two labels. In your work,
 
 ### Part G: Read the totals
 
-23. Click **By label**.
+22. Click **By label**.
 
     The list shows one block for each label. The block shows the count, the area and the volume.
 
-24. Read the **volume** value of the label Oval.
+23. Read the **volume** value of the label Oval.
 
     The value is the volume estimate. The program makes it from the areas on the slices.
 
@@ -527,11 +522,11 @@ NOTE: The program needs areas on two slices or more for a volume. A line has a l
 
 ### Part H: Merge and rename
 
-25. In the block of Oval B, click **Merge into**.
+24. In the block of Oval B, click **Merge into**.
 
     A menu shows the other labels.
 
-26. Click **Oval** in the menu.
+25. Click **Oval** in the menu.
 
     The program moves the two measurements to Oval. The block Oval has five measurements. The volume uses five slices.
 
@@ -539,21 +534,19 @@ NOTE: The program needs areas on two slices or more for a volume. A line has a l
 
 *Before and after: the merge.*
 
-27. Click **Rename** in the block of Oval.
+26. Click **Rename** in the block of Oval.
 
-    A field opens. It shows the old name, and the cursor is at the end.
+    A field opens. It shows the old name, and the old name is selected.
 
-28. Press `Ctrl` + `A`. Type Dense structure. Press `Enter`.
+27. Type Dense structure. Press `Enter`.
 
-    The label has a new name in all five rows.
-
-CAUTION: Without `Ctrl` + `A` the program adds your text to the old name. The result is OvalDense structure.
+    The new name replaces the old name. The label has a new name in all five rows.
 
 NOTE: You can also tick two or more labels and click **Merge** in the bar that appears. Then you choose the label that stays.
 
 ### Part I: Export the tables
 
-29. Turn the wheel on the side panel to scroll down.
+28. Turn the wheel on the side panel to scroll down.
 
     The buttons **Export CSV...** and **Export summary CSV...** are visible.
 
@@ -567,15 +560,15 @@ NOTE: You can also tick two or more labels and click **Merge** in the bar that a
 | 2 | **Export summary CSV...** | Saves one row for each label. |
 | 3 | **Copy table** | Copies the list. You can paste it into a spreadsheet. |
 
-30. Click **Export summary CSV...**.
+29. Click **Export summary CSV...**.
 
     Windows shows a window with the title **Export per-label summary**. The file name is the dataset name and `_measurement_summary.csv`.
 
-31. Choose a folder. Click **Save**.
+30. Choose a folder. Click **Save**.
 
     The program writes the CSV file. You can open it in a spreadsheet program.
 
-32. Click **Export CSV...**. Choose a folder. Click **Save**.
+31. Click **Export CSV...**. Choose a folder. Click **Save**.
 
     The program writes the file. The default name is the dataset name and `_measurements.csv`.
 
@@ -721,7 +714,7 @@ NOTE: Turntable switches **Loop** on. The playback starts again at the end until
 
 20. Click **Add key**.
 
-    The program adds a third keyframe at 2.00 s. The timeline shows 2.00 s and 60 frames.
+    The program adds a third keyframe at 2.00 s. The timeline shows 2.00 s and 61 frames.
 
 ![The Flight recorder with three keyframes. Nine pointers show the controls.](img/08/t3-timeline-keys-annot.png)
 
@@ -757,7 +750,7 @@ NOTE: When the playhead is on a keyframe, **Add key** puts the new keyframe 1 se
 
 24. Click **Export movie**.
 
-    The program shows the **Export** window. **Movie (AVI)** is selected.
+    The program shows the **Export** window. **Movie** is selected.
 
 ![The Export window. Five pointers show the movie type, the size buttons, the movie quality and the Choose file and start button.](img/08/t3-export-window-annot.png)
 
@@ -765,7 +758,7 @@ NOTE: When the playhead is on a keyframe, **Add key** puts the new keyframe 1 se
 
 | No. | Control | Function |
 |---|---|---|
-| 1 | **Movie (AVI)** | The movie type. You choose MP4 in step 28. |
+| 1 | **Movie** | The movie type. |
 | 2 | **1280x720** | Sets the size of the picture. |
 | 3 | **Movie quality** | A high value gives a better picture and a larger file. |
 | 4 | **Choose file and start...** | Opens the Windows window for the file name. |
@@ -782,7 +775,7 @@ NOTE: When the playhead is on a keyframe, **Add key** puts the new keyframe 1 se
 
     Windows shows a window with the title **Export movie**. The file name is `rvox.mp4`.
 
-28. In the Windows window, choose **MP4 movie (H.264)** as the file type.
+28. In the Windows window, check that the file type is **MP4 movie (H.264)**.
 
     The file name ends with `.mp4`.
 
@@ -798,7 +791,7 @@ NOTE: When the playhead is on a keyframe, **Add key** puts the new keyframe 1 se
 
     Your web browser opens a page that plays the movie. The movie plays again and again.
 
-NOTE: The type **AVI** gives an AVI file. A web browser does not play AVI files. Use MP4 for the web browser.
+NOTE: The Windows window also offers the file type **AVI movie (Motion JPEG)**. A web browser does not play AVI files. Use MP4 for the web browser.
 
 NOTE: A tour script cannot use the Windows file window. For this reason the video does not show steps 27 to 31. The pictures below come from the command `rvox turntable`. This command makes the same type of movie without a window.
 

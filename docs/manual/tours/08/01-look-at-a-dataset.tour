@@ -91,7 +91,6 @@ caption "Click the lower Window value and type 25."
 highlight text[1]:"1" dur=1.2
 shot t1-window-field crop=region.side pad=0 caption=off cursor=off
 click text[1]:"1"
-key Ctrl+A
 type "25"
 key Enter
 wait settled
@@ -131,8 +130,7 @@ title "Stage 3" sub="The Slice view" dur=2.5
 caption "Click the Slice view tab."
 click region.tab.slice
 wait settled
-caption "Click the Dataset header to close the section."
-click region.section.dataset
+caption "The Dataset section is closed here. The Slice view section is at the top."
 wait 2.5
 shot t1-slice caption=off cursor=off
 shot t1-slice-before crop=region.slice pad=0 caption=off cursor=off

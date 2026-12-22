@@ -11,7 +11,10 @@
   },
   {
    "type": "callout",
-   "target": "text:Plane"
+   "union": [
+    "slice.plane.xy",
+    "slice.ortho"
+   ]
   },
   {
    "type": "callout",
