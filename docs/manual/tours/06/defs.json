@@ -1,0 +1,205 @@
+{
+ "wand-options": [
+  {
+   "t": "measure.new-label",
+   "side": "top"
+  },
+  {
+   "t": "measure.new-label.pick",
+   "side": "top"
+  },
+  {
+   "t": "measure.new-label.clear",
+   "side": "top"
+  },
+  {
+   "t": [
+    "measure.tool.pointer",
+    "measure.tool.line",
+    "measure.tool.freehand",
+    "measure.tool.polygon",
+    "measure.tool.wand"
+   ],
+   "side": "left"
+  },
+  {
+   "t": [
+    "text:Tolerance",
+    "measure.tolerance"
+   ],
+   "side": "left"
+  },
+  {
+   "t": "measure.diagonal",
+   "side": "left"
+  },
+  {
+   "t": "measure.info",
+   "side": "right"
+  }
+ ],
+ "list": [
+  {
+   "t": "measure.coords",
+   "side": "top"
+  },
+  {
+   "t": "measure.stats",
+   "side": "top"
+  },
+  {
+   "t": "measure.xyz",
+   "side": "top"
+  },
+  {
+   "t": [
+    "measure.view.all",
+    "measure.view.by-label"
+   ],
+   "side": "left"
+  },
+  {
+   "t": "measure.delete",
+   "side": "left"
+  },
+  {
+   "t": "measure.row",
+   "side": "left"
+  },
+  {
+   "t": "measure.label",
+   "side": "bottom"
+  },
+  {
+   "t": "measure.goto",
+   "side": "left"
+  },
+  {
+   "t": "measure.copy",
+   "side": "bottom"
+  },
+  {
+   "t": "measure.export",
+   "side": "bottom"
+  },
+  {
+   "t": "measure.clear",
+   "side": "bottom"
+  }
+ ],
+ "list-columns": [
+  {
+   "t": "measure.col.id"
+  },
+  {
+   "t": "measure.col.label"
+  },
+  {
+   "t": "measure.col.kind"
+  },
+  {
+   "t": "measure.col.slice"
+  },
+  {
+   "t": "measure.col.length"
+  },
+  {
+   "t": "measure.col.area"
+  },
+  {
+   "t": "measure.col.stats"
+  },
+  {
+   "t": "measure.col.xyz"
+  }
+ ],
+ "picklist": [
+  {
+   "t": "measure.label",
+   "side": "left"
+  },
+  {
+   "t": {
+    "near": "measure.label",
+    "d": [
+     0,
+     22,
+     112,
+     104
+    ]
+   },
+   "side": "right"
+  }
+ ],
+ "bylabel": [
+  {
+   "t": {
+    "near": "text:oval A",
+    "d": [
+     -50,
+     -3,
+     22,
+     22
+    ]
+   },
+   "side": "left"
+  },
+  {
+   "t": "text:oval A",
+   "side": "top"
+  },
+  {
+   "t": {
+    "textn": [
+     "3 meas.",
+     1
+    ]
+   },
+   "side": "top"
+  },
+  {
+   "t": {
+    "textn": [
+     "area 1.991 mm²",
+     1
+    ]
+   },
+   "side": "top"
+  },
+  {
+   "t": {
+    "textn": [
+     "volume 0.1369 mm³",
+     1
+    ]
+   },
+   "side": "top"
+  },
+  {
+   "t": {
+    "textn": [
+     "Rename",
+     1
+    ]
+   },
+   "side": "top"
+  },
+  {
+   "t": {
+    "textn": [
+     "Merge into",
+     1
+    ]
+   },
+   "side": "top"
+  },
+  {
+   "t": "measure.group.copy",
+   "side": "bottom"
+  },
+  {
+   "t": "measure.group.export",
+   "side": "bottom"
+  }
+ ]
+}

@@ -1,0 +1,346 @@
+# Chapter 6 pictures: the Measure section.  Run by make.sh.
+# Every measurement below is made with injected mouse and keyboard input.
+window 1600 900
+open E:/PROJECTS/WS-core/sandbox/dalit/14.9.26/110.26_5/REC
+wait loaded timeout=600
+tab slice
+wait settled
+section "Dataset" close
+section "Slice view" close
+wait settled
+slice xy 300
+wait settled
+move px:1590,860 dur=0.2
+shot panel-empty crop=region.section.measure,measure.readout pad=40 caption=off cursor=off
+
+# ======================= the four tools, before and after =======================
+# --- Line
+shot line-before crop=region.slice pad=0 caption=off cursor=off
+click measure.tool.line
+drag slice.xy:0.34,0.40 slice.xy:0.58,0.40 dur=1.2
+wait settled
+move px:1590,860 dur=0.2
+shot line-after crop=region.slice pad=0 caption=off cursor=off
+shot line-status crop=status.message pad=6 caption=off cursor=off
+clear-measurements
+wait settled
+
+# --- Freehand
+move px:1590,860 dur=0.2
+shot freehand-before crop=region.slice pad=0 caption=off cursor=off
+click measure.tool.freehand
+drag slice.xy:0.28,0.47 slice.xy:0.64,0.40 via slice.xy:0.34,0.43 slice.xy:0.41,0.47 slice.xy:0.48,0.42 slice.xy:0.55,0.46 dur=2.0
+wait settled
+move px:1590,860 dur=0.2
+shot freehand-after crop=region.slice pad=0 caption=off cursor=off
+shot freehand-status crop=status.message pad=6 caption=off cursor=off
+clear-measurements
+wait settled
+
+# --- Polygon
+move px:1590,860 dur=0.2
+shot polygon-before crop=region.slice pad=0 caption=off cursor=off
+click measure.tool.polygon
+click slice.xy:0.510,0.385
+click slice.xy:0.494,0.424
+click slice.xy:0.455,0.440
+click slice.xy:0.416,0.424
+click slice.xy:0.400,0.385
+click slice.xy:0.416,0.346
+click slice.xy:0.455,0.330
+double-click slice.xy:0.494,0.346
+wait settled
+move px:1590,860 dur=0.2
+shot polygon-after crop=region.slice pad=0 caption=off cursor=off
+shot polygon-status crop=status.message pad=6 caption=off cursor=off
+clear-measurements
+wait settled
+
+# --- Magic wand (zoom in on the small oval body first)
+hold ctrl
+wheel slice.xy:0.50,0.535 7 dur=1.0
+release ctrl
+wait settled
+move px:1590,860 dur=0.2
+shot wand-before crop=region.slice pad=0 caption=off cursor=off
+click measure.tool.wand
+shot wand-options crop=region.section.measure,measure.diagonal pad=40 caption=off cursor=off
+click measure.tolerance
+key ctrl+a
+type "10"
+key Enter
+wait 0.3
+shot tolerance-typed crop=region.section.measure,measure.diagonal pad=40 caption=off cursor=off
+click slice.xy:0.50,0.535
+wait settled
+move px:1590,860 dur=0.2
+shot tol-low crop=region.slice pad=0 caption=off cursor=off
+shot tol-low-status crop=status.message pad=6 caption=off cursor=off
+clear-measurements
+click measure.tolerance
+key ctrl+a
+type "20"
+key Enter
+click slice.xy:0.50,0.535
+wait settled
+move px:1590,860 dur=0.2
+shot tol-high crop=region.slice pad=0 caption=off cursor=off
+shot tol-high-status crop=status.message pad=6 caption=off cursor=off
+shot wand-after crop=region.slice pad=0 caption=off cursor=off
+shot wand-status crop=status.message pad=6 caption=off cursor=off
+clear-measurements
+
+# --- Diagonal neighbours: same seed, same tolerance
+tool-option wand-tolerance=12
+click slice.xy:0.50,0.535
+wait settled
+move px:1590,860 dur=0.2
+shot diag-off crop=region.slice pad=0 caption=off cursor=off
+shot diag-off-status crop=status.message pad=6 caption=off cursor=off
+clear-measurements
+click measure.diagonal
+click slice.xy:0.50,0.535
+wait settled
+move px:1590,860 dur=0.2
+shot diag-on crop=region.slice pad=0 caption=off cursor=off
+shot diag-on-status crop=status.message pad=6 caption=off cursor=off
+shot diag-ctl crop=region.section.measure,measure.diagonal pad=40 caption=off cursor=off
+clear-measurements
+click measure.diagonal
+
+# --- the wand on noisy data: big structure, wand against polygon
+tool pointer
+double-click region.slice
+wait settled
+hold ctrl
+wheel slice.xy:0.455,0.385 4 dur=0.8
+release ctrl
+wait settled
+tool-option wand-tolerance=14
+click measure.tool.wand
+click slice.xy:0.46,0.44
+wait settled
+move px:1590,860 dur=0.2
+shot noise-wand crop=region.slice pad=0 caption=off cursor=off
+shot noise-wand-status crop=status.message pad=6 caption=off cursor=off
+clear-measurements
+click measure.tool.polygon
+click slice.xy:0.510,0.385
+click slice.xy:0.494,0.424
+click slice.xy:0.455,0.440
+click slice.xy:0.416,0.424
+click slice.xy:0.400,0.385
+click slice.xy:0.416,0.346
+click slice.xy:0.455,0.330
+double-click slice.xy:0.494,0.346
+wait settled
+move px:1590,860 dur=0.2
+shot noise-polygon crop=region.slice pad=0 caption=off cursor=off
+shot noise-polygon-status crop=status.message pad=6 caption=off cursor=off
+clear-measurements
+tool pointer
+double-click region.slice
+wait settled
+tool-option wand-tolerance=20
+
+# ======================= a list with four measurements =======================
+click measure.new-label
+type "dense structure"
+key Enter
+click measure.tool.line
+drag slice.xy:0.34,0.40 slice.xy:0.58,0.40 dur=1.0
+click measure.tool.freehand
+drag slice.xy:0.28,0.47 slice.xy:0.64,0.40 via slice.xy:0.34,0.43 slice.xy:0.41,0.47 slice.xy:0.48,0.42 slice.xy:0.55,0.46 dur=1.6
+click measure.tool.polygon
+click slice.xy:0.510,0.385
+click slice.xy:0.494,0.424
+click slice.xy:0.455,0.440
+click slice.xy:0.416,0.424
+click slice.xy:0.400,0.385
+click slice.xy:0.416,0.346
+click slice.xy:0.455,0.330
+double-click slice.xy:0.494,0.346
+wait 0.3
+click measure.new-label
+key ctrl+a
+type "oval A"
+key Enter
+slice xy 270
+wait settled
+click measure.tool.wand
+click slice.xy:0.50,0.535
+wait settled
+move px:1590,860 dur=0.2
+shot list crop=region.section.measure,measure.export pad=40 caption=off cursor=off
+shot list-columns crop=measure.col.id,measure.col.xyz,measure.row pad=30 caption=off cursor=off
+shot jump-before crop=region.slice pad=0 caption=off cursor=off
+click text[1]:"XY 300"
+wait settled
+move px:1590,860 dur=0.2
+shot jump-after crop=region.slice pad=0 caption=off cursor=off
+shot jump-list crop=region.section.measure,measure.export pad=8 caption=off cursor=off
+
+# --- coordinates, Stats and xyz
+click measure.coords
+wait 0.4
+shot coords-menu crop=region.section.measure,measure.export pad=8 caption=off cursor=off
+click text:"source voxels"
+wait settled
+shot coords-source crop=region.section.measure,measure.export pad=8 caption=off cursor=off
+click measure.coords
+click text:"loaded voxels"
+wait settled
+shot coords-loaded crop=region.section.measure,measure.export pad=8 caption=off cursor=off
+click measure.coords
+click text:"µm"
+click measure.stats
+click measure.xyz
+wait settled
+shot stats-xyz-off crop=region.section.measure,measure.export pad=8 caption=off cursor=off
+click measure.stats
+click measure.xyz
+wait settled
+
+# --- Clear asks for a confirmation
+click measure.clear
+wait 0.3
+shot clear-confirm crop=region.section.measure,measure.export pad=8 caption=off cursor=off
+click text:Cancel
+wait 0.3
+
+# ======================= shared labels =======================
+clear-measurements
+label
+tool pointer
+move px:1590,860 dur=0.2
+click measure.new-label
+type "oval A"
+key Enter
+slice xy 270
+click measure.tool.wand
+click slice.xy:0.50,0.535
+slice xy 276
+wait settled
+click slice.xy:0.50,0.535
+click measure.new-label
+key ctrl+a
+type "oval B"
+key Enter
+slice xy 282
+wait settled
+click slice.xy:0.50,0.535
+slice xy 288
+wait settled
+click slice.xy:0.50,0.535
+click measure.new-label
+key ctrl+a
+type "oval C"
+key Enter
+slice xy 294
+wait settled
+click slice.xy:0.50,0.535
+click measure.new-label
+key ctrl+a
+type "oval A2"
+key Enter
+slice xy 300
+wait settled
+click slice.xy:0.50,0.535
+wait settled
+move px:1590,860 dur=0.2
+shot labels-all crop=region.section.measure,measure.export pad=40 caption=off cursor=off
+shot labels-slice300 crop=region.slice pad=0 caption=off cursor=off
+
+# --- the pick-list under a label field
+click measure.label
+key ctrl+a
+type "oval"
+wait 0.6
+shot picklist crop=region.section.measure,measure.export pad=40 caption=off cursor=off
+key Down
+key Enter
+wait 0.5
+move px:1590,860 dur=0.2
+shot picklist-after crop=region.section.measure,measure.export pad=8 caption=off cursor=off
+
+# --- list view: All and By label
+click measure.view.by-label
+wait settled
+move px:1590,860 dur=0.2
+shot bylabel crop=region.section.measure,measure.group.export pad=40 caption=off cursor=off
+move measure.group.volume
+wait 1.2
+shot volume-tip crop=region.tooltip pad=20 caption=off cursor=off
+move px:1590,860 dur=0.2
+
+# --- Merge into (menu)
+shot merge1-before crop=region.section.measure,measure.group.export pad=8 caption=off cursor=off
+click text[3]:"Merge into"
+wait 0.5
+shot merge1-menu crop=region.section.measure,measure.group.export pad=8 caption=off cursor=off
+click text[4]:"oval B"
+wait settled
+move px:1590,860 dur=0.2
+shot merge1-after crop=region.section.measure,measure.group.export pad=8 caption=off cursor=off
+
+# --- tick two labels and merge them
+click px:837,371
+click px:837,491
+wait 0.4
+shot merge2-before crop=region.section.measure,measure.group.export pad=8 caption=off cursor=off
+click measure.merge
+wait settled
+move px:1590,860 dur=0.2
+shot merge2-after crop=region.section.measure,measure.group.export pad=8 caption=off cursor=off
+
+# --- a line across the structure, typed label "oval A1"; rename it onto "oval a"
+click measure.new-label
+key ctrl+a
+type "oval A1"
+key Enter
+click measure.tool.line
+drag slice.xy:0.47,0.545 slice.xy:0.525,0.545 dur=0.8
+wait settled
+move px:1590,860 dur=0.2
+shot rename-before crop=region.section.measure,measure.group.export pad=8 caption=off cursor=off
+click text[2]:"Rename"
+wait 0.3
+key ctrl+a
+type "oval a"
+key Enter
+wait 0.5
+shot rename-confirm crop=region.section.measure,measure.group.export pad=8 caption=off cursor=off
+click measure.merge
+wait settled
+move px:1590,860 dur=0.2
+shot rename-after crop=region.section.measure,measure.group.export pad=8 caption=off cursor=off
+move measure.group.volume
+wait 1.2
+shot volume-tip2 crop=region.tooltip pad=20 caption=off cursor=off
+move px:1590,860 dur=0.2
+click measure.view.all
+wait settled
+move px:1590,860 dur=0.2
+shot final-all crop=region.section.measure,measure.export pad=8 caption=off cursor=off
+
+# ======================= measuring in the orthogonal panes =======================
+clear-measurements
+label
+plane ortho
+crosshair 1008 1078 285
+wait settled
+click measure.new-label
+type "oval A"
+key Enter
+click measure.tool.line
+drag slice.xz:0.47,0.325 slice.xz:0.53,0.325 dur=0.8
+click measure.tool.polygon
+click slice.yz:0.50,0.28
+click slice.yz:0.57,0.28
+click slice.yz:0.59,0.34
+click slice.yz:0.55,0.37
+double-click slice.yz:0.50,0.36
+wait settled
+move px:1590,860 dur=0.2
+shot ortho-measure caption=off cursor=off
+shot ortho-measure-list crop=region.section.measure,measure.export pad=8 caption=off cursor=off
