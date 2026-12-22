@@ -4,7 +4,7 @@ open E:/PROJECTS/WS-core/sandbox/dalit/14.9.26/110.26_5/REC
 wait loaded timeout=600
 preset "Hot metal"
 camera iso
-zoom 1.25
+zoom 1.1
 section "Flight recorder" close
 section "Dataset" close
 section "Transfer function" close
@@ -58,9 +58,6 @@ move region.viewport@0.5,0.3 dur=1
 shot headon-drag crop=region.viewport pad=0 caption=off cursor=off
 mouse-up
 release shift
-camera iso
-camera fit
-zoom 1.25
 wait settled
 shot headon-after crop=region.viewport pad=0 caption=off cursor=off
 clip-reset
