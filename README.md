@@ -22,7 +22,7 @@
 
 ## Why it exists
 
-The vendor viewer for reconstructions kept failing to show data over Remote Desktop. RVox replaces it.
+The vendor's viewer for reconstructions kept failing to show data over a Remote Desktop Session. RVox replaces it.
 
 The priorities, in this order:
 
