@@ -32,9 +32,9 @@ rvox-ui-panels = { workspace = true }
 rvox-loader = { workspace = true }
 rvox-measure = { workspace = true }
 rvox-ui-slice = { workspace = true }
+rvox-ui-help = { workspace = true }
 eframe = { workspace = true }
 egui = { workspace = true }
-rvox-ui-help = { workspace = true }
 egui-wgpu = { workspace = true }
 wgpu = { workspace = true }
 rfd = { workspace = true }
@@ -45,6 +45,8 @@ pollster = { workspace = true }
 image = { workspace = true }
 glam = { workspace = true }
 bytemuck = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }

@@ -2217,6 +2217,8 @@ dependencies = [
  "rvox-ui-panels",
  "rvox-ui-slice",
  "rvox-ui-tf",
+ "serde",
+ "serde_json",
  "tempfile",
  "wgpu",
 ]

@@ -88,6 +88,7 @@ pub fn section<R>(
     // The round "i" button sits on the right end of the bar; a click on it must not toggle the section.
     let info_rect = Rect::from_center_size(Pos2::new(rect.right() - 16.0, rect.center().y), Vec2::splat(18.0));
     let on_info = ui.input(|i| i.pointer.interact_pos()).is_some_and(|p| info_rect.contains(p));
+    crate::app::tour::note_section(ui.ctx(), title, id, rect);
     if resp.clicked() && !on_info {
         state.toggle(ui);
     }

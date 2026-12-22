@@ -137,6 +137,29 @@ pub enum Command {
         #[arg(long)]
         no_open: bool,
     },
+    /// Draw numbered callouts, arrows and notes on a screenshot (no window).
+    Annotate {
+        /// The picture to annotate.
+        input: PathBuf,
+        /// JSON file naming the controls to point at (see docs/dev/tour-scripting.md).
+        #[arg(long)]
+        spec: PathBuf,
+        #[arg(long, short = 'o')]
+        out: PathBuf,
+    },
+    /// Put two pictures side by side (or stacked) with labels and an arrow (no window).
+    Compose {
+        a: PathBuf,
+        b: PathBuf,
+        #[arg(long, short = 'o')]
+        out: PathBuf,
+        /// Two texts, e.g. --labels Before After.
+        #[arg(long, num_args = 2, value_names = ["FIRST", "SECOND"])]
+        labels: Option<Vec<String>>,
+        /// Draw an arrow from the first to the second picture.
+        #[arg(long)]
+        arrow: bool,
+    },
     /// Render the built-in phantom volume (works without any dataset).
     Demo {
         #[arg(long, short = 'o')]
@@ -191,6 +214,18 @@ pub struct Cli {
     /// Debug: show the tooltip of this help topic as if the pointer rested on its control, e.g. `render.quality`.
     #[arg(long, value_name = "TOPIC-ID", hide = true)]
     pub hover: Option<String>,
+    /// Run a tour script: the application is driven by injected mouse and keyboard events.
+    #[arg(long, value_name = "SCRIPT")]
+    pub tour: Option<PathBuf>,
+    /// Folder for the pictures, data and videos a tour writes (default: `tour-out`).
+    #[arg(long, value_name = "DIR", requires = "tour")]
+    pub tour_out: Option<PathBuf>,
+    /// Only parse and validate the tour script, then exit (no window).
+    #[arg(long, requires = "tour")]
+    pub tour_check: bool,
+    /// Debug: while recording, also save every n-th video frame as PNG in `<tour-out>/frames`.
+    #[arg(long, value_name = "N", hide = true, requires = "tour")]
+    pub tour_frames: Option<u64>,
 }
 
 /// `x,y,z` voxel indices for the debug `--cross` flag.

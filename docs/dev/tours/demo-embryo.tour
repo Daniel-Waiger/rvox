@@ -1,0 +1,82 @@
+# RVox demo tour on a real micro-CT scan (an embryo, 2016 x 2016 x 878 voxels, already in the cache).
+# Run:  rvox --tour docs/dev/tours/demo-embryo.tour --tour-out out/embryo
+# Everything below is done with injected mouse and keyboard events only.
+window 1600 900
+open E:/PROJECTS/WS-core/sandbox/dalit/14.9.26/110.26_5/REC
+wait loaded timeout=600
+preset "Soft tissue"
+wait settled
+camera iso
+
+record start demo-embryo.mp4 fps=30
+title "RVox" sub="Volume viewing and measuring, driven by a script" dur=2.2
+
+caption "Hold Shift and drag a face of the box to carve"
+shot embryo-before-carve caption=off cursor=off
+hold shift
+drag region.viewport@0.5,0.5 region.viewport@0.5,0.7 dur=1.2
+wait settled
+shot embryo-after-carve caption=off
+release shift
+hold shift
+double-click region.viewport@0.5,0.5
+release shift
+wait settled
+
+caption "Left drag orbits the volume"
+drag region.viewport@0.35,0.55 region.viewport@0.62,0.42 dur=1.5
+wait settled
+shot embryo-3d
+
+caption "The mouse wheel zooms at the cursor"
+wheel region.viewport@0.5,0.5 4 dur=1.0
+wait 0.2
+wheel -4 dur=0.8
+wait settled
+
+caption "The Slice view tab shows the slices"
+click region.tab.slice
+wait settled
+section "Dataset" close
+wait 0.5
+wheel region.slice.xy -4 dur=0.8
+wait settled
+shot embryo-slice
+
+caption "Type a label first: new measurements join that organ" pos=top
+click text:"none (unlabelled)"
+type "Embryo"
+key Enter
+wait 0.4
+
+caption "Line: press, drag, release" pos=top
+click text:Line
+drag slice.xy:0.30,0.62 slice.xy:0.70,0.62 dur=1.3
+wait 0.4
+
+caption "Polygon: click the corners, double-click to close" pos=top
+click text:Polygon
+click slice.xy:0.40,0.30
+click slice.xy:0.60,0.30
+click slice.xy:0.62,0.45
+double-click slice.xy:0.42,0.46
+wait 0.4
+
+caption "Magic wand: one click selects a connected region" pos=top
+click text:"Magic wand"
+click slice.xy:0.36,0.42
+wait 0.6
+shot embryo-measure crop=region.side,region.slice.xy pad=0 caption=off
+
+caption "Ortho shows all three planes; drag moves the crosshair" pos=top
+move text:Ortho
+wait 1.3
+shot embryo-tooltip crop=text:Ortho,region.tooltip pad=40 caption=off
+click text:Ortho
+wait settled
+tool pointer
+drag slice.xy:0.92,0.1 slice.xy:0.45,0.45 dur=1.2
+wait 0.8
+shot embryo-ortho
+caption
+record stop
