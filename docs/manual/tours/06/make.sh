@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Chapter 6 pictures. Run from the repository root:  docs/manual/tours/06/make.sh
 set -euo pipefail
-RVOX="${RVOX:-c:/Skyscan/software transfer/rvox-wt/bin/rvox.exe}"
-RAW="${RAW:-C:/Users/Danielw/AppData/Local/Temp/4/claude/s/942508183114/scratchpad/manual-slice/06}"
+RVOX="${RVOX:-target/release/rvox.exe}"
+RAW="${RAW:-tour-out/manual/06}"
 OUT=docs/manual/img/06
 T=docs/manual/tours
 mkdir -p "$RAW" "$OUT"
@@ -28,7 +28,9 @@ pair polygon-before polygon-after polygon "Before" "After the double-click"
 pair wand-before wand-after wand "Before" "After one click"
 pair tol-low tol-high tolerance "Tolerance 10" "Tolerance 20"
 pair diag-off diag-on diagonal "Diagonal neighbours off" "Diagonal neighbours on"
-pair noise-wand noise-polygon noise "Magic wand, tolerance 14" "Polygon"
+pair noise-wand noise-smooth smoothing "Smoothing 0" "Smoothing 3"
+pair noise-smooth noise-polygon noise "Magic wand, Smoothing 3" "Polygon"
+pair noise-smooth1 noise-smooth4 smoothing-radius "Smoothing 1" "Smoothing 4"
 pair jump-before jump-after jump "Slice 270 on screen" "After a click on a row of slice 300"
 pair coords-menu coords-source coords "Coordinates: µm" "Coordinates: source voxels"
 pair list stats-xyz-off stats-xyz "Stats and xyz on" "Stats and xyz off"
@@ -38,6 +40,6 @@ pair emph-before-c emph-after-c emphasis "Before" "After a click on the name sha
 pair merge1-before merge1-after merge-into "Before" "After Merge into oval B"
 pair merge2-before merge2-after merge-ticked "Two labels ticked" "After Merge"
 pair rename-confirm rename-after rename-join "Rename onto an existing label" "After Merge"
-for p in tolerance-typed panel-empty clear-confirm volume-tip2 ortho-measure ortho-measure-list line-status freehand-status polygon-status wand-status; do
+for p in tolerance-typed smoothing-typed smoothing-off panel-empty clear-confirm volume-tip2 ortho-measure ortho-measure-list line-status freehand-status polygon-status wand-status noise-wand-status noise-smooth-status; do
   python $T/finish.py "$RAW/$p.png" "$OUT/$p.png"
 done

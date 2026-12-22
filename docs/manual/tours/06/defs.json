@@ -30,6 +30,13 @@
    "side": "left"
   },
   {
+   "t": [
+    "text:Smoothing",
+    "measure.smoothing"
+   ],
+   "side": "left"
+  },
+  {
    "t": "measure.diagonal",
    "side": "left"
   },

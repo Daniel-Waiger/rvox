@@ -1,4 +1,4 @@
-# 7. Menus and tools
+# Menus and tools
 
 This chapter is a reference of every item in the **File**, **View**, **Tools** and **Help** menus. It also lists the keyboard shortcuts and the command line. At the end it helps you when something goes wrong.
 
@@ -260,11 +260,11 @@ The paths in the log lines hold your Windows user name. Remove it before you sen
 
 | Item | Function |
 |---|---|
-| <a id="menu.help.manual"></a>**User manual** | Opens this manual in your web browser. |
+| <a id="menu.help.manual"></a>**User manual** | Opens this manual in your web browser. The manual page has a search field. See [Search the manual](01-get-started.md#manual-search). |
 | <a id="menu.help.mouse-controls"></a>**Mouse controls** | Opens the **Mouse controls** window. |
 | <a id="menu.help.about"></a>**About RVox** | Opens the **About RVox** window. |
 
-**User manual.** The program looks for the manual in this order: the folder in the variable `RVOX_MANUAL_DIR`; the folder `manual` next to the program; the folder `docs/manual/html` two folders above the program. If it finds none, the status bar shows a warning, "The user manual is not installed", and the program opens the online copy.
+**User manual.** The program looks for the manual in this order: the folder in the variable `RVOX_MANUAL_DIR`; the folder `manual` next to the program; the folder `docs/manual` two folders above the program. If it finds none, the status bar shows a warning, "The user manual is not installed", and the program opens the online copy.
 
 Each **i** button in the program opens the manual at the page of its control.
 

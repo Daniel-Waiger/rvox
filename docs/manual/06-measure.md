@@ -4,7 +4,7 @@ This chapter describes the **Measure** section of the **Slice view** tab. You me
 
 In this chapter:
 
-- [What a measurement is](#measure) - [The tools](#tools) - [Pointer](#measure.tool.pointer) - [Line](#measure.tool.line) - [Freehand](#measure.tool.freehand) - [Polygon](#measure.tool.polygon) - [Magic wand](#measure.tool.wand) - [Labels](#labels) - [The list](#list) - [Coordinates](#coordinates) - [By label](#by-label) - [Merge and rename](#merge) - [Measuring in Ortho](#measure.ortho) - [Copy and export](#measure-export) - [When the list clears](#clears) - [Limits](#limits-06) - [See also](#see-also)
+- [What a measurement is](#measure) - [The tools](#tools) - [Pointer](#measure.tool.pointer) - [Line](#measure.tool.line) - [Freehand](#measure.tool.freehand) - [Polygon](#measure.tool.polygon) - [Magic wand](#measure.tool.wand) - [Smoothing](#measure.smoothing) - [Labels](#labels) - [The list](#list) - [Coordinates](#coordinates) - [By label](#by-label) - [Merge and rename](#merge) - [Measuring in Ortho](#measure.ortho) - [Copy and export](#measure-export) - [When the list clears](#clears) - [Limits](#limits-06) - [See also](#see-also)
 
 <a id="measure"></a>
 ## What a measurement is
@@ -26,7 +26,7 @@ The program measures the raw voxel values of the loaded volume. It uses the true
 
 The side panel shows the **Measure** section below the **Slice view** section. This picture shows the label row, the tool row and the options of the magic wand:
 
-![The top of the Measure section with seven numbered pointers](img/06/wand-options.png)
+![The top of the Measure section with eight numbered pointers](img/06/wand-options.png)
 
 *The top of the **Measure** section, with the **Magic wand** tool selected.*
 
@@ -37,8 +37,9 @@ The side panel shows the **Measure** section below the **Slice view** section. T
 | 3 | **Clear** (small button) | Empties the label field. |
 | 4 | Tool row | Selects the tool. |
 | 5 | **Tolerance** | Magic wand only. How different a pixel can be. |
-| 6 | **Diagonal neighbours** | Magic wand only. Lets the region grow across corners. |
-| 7 | (i) button | Opens this chapter. |
+| 6 | **Smoothing** | Magic wand only. Averages the noise before the wand compares pixels. |
+| 7 | **Diagonal neighbours** | Magic wand only. Lets the region grow across corners. |
+| 8 | (i) button | Opens this chapter. |
 
 Under the tool row, a short hint line explains the tool. Below it is the value read-out line. See [Scale bar and value read-out](05-slice-view.md#readout).
 
@@ -203,7 +204,7 @@ The program draws the outline of the region and adds the measurement to the list
 
 How the region grows:
 
-1. The seed is the pixel under the pointer. Its raw value is V.
+1. The seed is the pixel under the pointer. Its value is V. With **Smoothing** 0, V is the raw value. See [Smoothing](#measure.smoothing).
 2. A pixel joins the region when its value is from V minus the tolerance to V plus the tolerance.
 3. The pixel must touch the region at one of its four sides. With **Diagonal neighbours** on, a touch at a corner is enough.
 
@@ -211,14 +212,14 @@ How the region grows:
 |---|---|
 | Area | The number of voxels in the region, times the voxel area. |
 | Length | The perimeter. The program counts every pixel edge between a selected and a non-selected pixel, and every edge on the border of the slice. Holes count too. |
-| Mean ± sd | The values of all voxels in the region. |
+| Mean ± sd | The raw values of all voxels in the region. |
 | Anchor | The centre of the selected pixels. |
 
-Example: the region in the picture has 11451 voxels. 11451 x (7.083 µm)² = 574 490 µm², which is the area in the list. Its perimeter is 33.11 mm. That is much more than the perimeter of a smooth shape of this area, because the region has many small holes.
+Example: the region in the picture has 11451 voxels. 11451 x (7.083 µm)² = 574 490 µm², which is the area in the list. Its perimeter is 33.11 mm. That is much more than the perimeter of a smooth shape of this area, because the region has many small holes. **Smoothing** removes such holes. The status bar ends with the hint "The outline is ragged: increase Smoothing".
 
 ![The status bar text of the magic wand measurement](img/06/wand-status.png)
 
-*The result of the wand measurement.*
+*The result of the wand measurement, with **Smoothing** 0.*
 
 #### Tolerance
 
@@ -233,6 +234,57 @@ Example: the region in the picture has 11451 voxels. 11451 x (7.083 µm)² = 574
 
 *The **Tolerance** field in edit mode.*
 
+<a id="measure.smoothing"></a>
+#### Smoothing
+
+**In short:** **Smoothing** averages the noise before the wand compares pixels. Use 1 to 3 px on noisy data. The start value is 0 (off).
+
+**Details**
+
+**Smoothing** is a number of pixels. The range is 0 to 10 px. The start value is 0, which means off. To change it, drag the number, or click it, type a number and press `Enter`. The change applies to the next click. It does not change measurements that exist.
+
+![The Smoothing field in edit mode](img/06/smoothing-typed.png)
+
+*The **Smoothing** field in edit mode. The number is 3 px.*
+
+With **Smoothing** N bigger than 0, the program makes a smoothed copy of the slice:
+
+1. Each pixel becomes the mean of the square of (2N + 1) x (2N + 1) pixels around it.
+2. The program does this two times.
+3. A pixel past the border of the slice has the value of the nearest border pixel.
+
+The wand then compares the smoothed value of each pixel with the smoothed value at the seed. The rule is the same as before: a pixel joins the region when its value is from V minus the tolerance to V plus the tolerance. One noisy pixel under the pointer does not decide the result. Single noisy pixels do not make holes.
+
+Only the comparison uses the smoothed copy. The slice image does not change. The numbers of the measurement come from the raw pixels:
+
+| Number | Source |
+|---|---|
+| Area | The number of pixels in the region, times the voxel area. |
+| Length | The perimeter of the region, as without smoothing. |
+| Mean ± sd, min, max | The raw voxel values. |
+
+![The same click with Smoothing 0 and Smoothing 3](img/06/smoothing.png)
+
+*Slice 300, same seed, **Tolerance** 14. **Smoothing** 0 (left): 63 015 voxels, area 3.161 mm², perimeter 354.3 mm. **Smoothing** 3 (right): 87 236 voxels, area 4.377 mm², perimeter 15.54 mm. The region is one shape with a few small holes.*
+
+Which value to use:
+
+| Smoothing | Use |
+|---|---|
+| 0 | Clean data with a high contrast, and structures of a few pixels. |
+| 1 to 3 px | Noisy data. Start with 2. |
+| 4 px or more | Only a large structure with a wide, clear edge. |
+
+Smoothing has side effects. It rounds sharp corners. It removes details that are smaller than about N pixels. In the tests of the program, a clean square of 20 x 20 pixels loses at most 1 % of its pixels with **Smoothing** 1, and about 14 % with **Smoothing** 4. The pixels are lost at the corners. The straight sides do not move.
+
+Use a radius that is much smaller than the structure. If the radius is near the size of the structure, the smoothed value at the seed moves towards the value of the surroundings. The region can then flow out. The outline stays on the true edge when **Tolerance** is about half of the difference in intensity between the structure and its surroundings. A smaller **Tolerance** moves the outline inwards a little.
+
+![The same click with Smoothing 1 and Smoothing 4](img/06/smoothing-radius.png)
+
+*Same seed, **Tolerance** 14. **Smoothing** 1 (left): 85 424 voxels, perimeter 55.81 mm. The region still has many small holes. **Smoothing** 4 (right): 98 622 voxels, perimeter 23.52 mm. The region flows out through a narrow neck at the left.*
+
+NOTE: Smoothing takes about 0.3 seconds more on a slice of 4000 x 4000 pixels. On the example dataset you do not see the delay.
+
 #### Diagonal neighbours
 
 <a id="measure.diagonal"></a>
@@ -244,15 +296,19 @@ Without the check box, the region grows over the four sides of each pixel. On no
 
 #### The wand on noisy data
 
-The wand compares each pixel with the value of the seed pixel only. It does not smooth the image. If the noise is as big as the difference between the structure and its surroundings, the result is not good. The region has holes (pixels that are outside the range) or it leaks out into a neighbour structure. The result also depends on the noise in the seed pixel.
+Noise is a problem for the wand. Without **Smoothing**, the wand compares each pixel with the value of the seed pixel. If the noise is as big as the difference between the structure and its surroundings, the region has holes (pixels that are outside the range). The result also depends on the noise in the one seed pixel.
 
-In the example data, the noise (standard deviation) of a dense structure is about 6.6 grey values. The difference to the tissue around it is about 12 grey values. Tolerance 14 gives a ragged region with a perimeter of 354 mm. A polygon around the same structure gives a perimeter of 4.8 mm.
+In the example data, the noise (standard deviation) of a dense structure is about 6.6 grey values. The difference to the tissue around it is about 12 grey values. **Tolerance** 14 without **Smoothing** gives a ragged region with a perimeter of 354.3 mm. The status bar then shows the hint "The outline is ragged: increase Smoothing". The hint shows when **Smoothing** is 0 and the region has many holes or a very long outline.
 
-![Magic wand and polygon on the same dense structure](img/06/noise.png)
+The solution is **Smoothing**. Set it to 3 px, and click the same seed again (see the first picture of [Smoothing](#measure.smoothing)). The region is one shape, and its perimeter is 15.54 mm.
 
-*Left: wand, tolerance 14. The region has 63 015 voxels, an area of 3.161 mm² and a perimeter of 354.3 mm. Right: polygon, area 1.749 mm², perimeter 4.816 mm.*
+![Magic wand with Smoothing 3 and polygon on the same dense structure](img/06/noise.png)
 
-Use the wand where a structure has a high contrast to its surroundings, for example a structure in a cavity. Use a polygon on noisy tissue. Click a seed in a uniform area of the structure. Try a few tolerances and look at the outline.
+*Left: wand, **Tolerance** 14, **Smoothing** 3. The region has 87 236 voxels, an area of 4.377 mm² and a perimeter of 15.54 mm. Right: a polygon with 14 corners around the same structure. The area is 5.129 mm² and the perimeter is 8.388 mm.*
+
+The two results are different. The polygon follows your clicks. It includes some material outside the dense structure, and its area is bigger. The wand follows the edge of the structure. The wand perimeter is longer, because the edge is not straight.
+
+Use the wand where a structure has a clear intensity difference to its neighbours. Increase **Smoothing** when the region is ragged, and look at the outline. Use a polygon where a structure has no clear intensity difference to its neighbours. The wand cannot find an edge that is not in the data.
 
 <a id="labels"></a>
 ## Labels
@@ -472,7 +528,7 @@ When you measure every slice, the result is the sum of all areas times t. If a l
 
 *The tooltip of the volume estimate.*
 
-The accuracy depends on the number of slices. In the tests of the program, a ball outlined on every slice gives a volume about 0.2 % too small. A ball outlined on every fourth slice gives a volume about 6 % too small. The areas of a wand region can be too small when the region has holes. See [The wand on noisy data](#measure.tool.wand).
+The accuracy depends on the number of slices. In the tests of the program, a ball outlined on every slice gives a volume about 0.2 % too small. A ball outlined on every fourth slice gives a volume about 6 % too small. The areas of a wand region can be too small when the region has holes. Use **Smoothing** to remove the holes. See [The wand on noisy data](#measure.tool.wand).
 
 Example: the label "oval A" has six wand regions on the slices 270, 276, 282, 288, 294 and 300. The areas are 790 570, 625 613, 723 694, 667 605, 637 905 and 574 490 µm². The step between slices is 6. The sum of the areas is 4.020 mm², the number that the group shows. By the rule, the volume is (20.025 + 0.683) mm² x 7.083 µm = 0.1467 mm³. The group shows 0.1467 mm³.
 
@@ -615,7 +671,9 @@ If you cancel a load, only the preview stays loaded. The overlay and the **Measu
 <a id="limits-06"></a>
 ## Limits
 
-- The magic wand compares each pixel with the one pixel that you click. On noisy data the region can be ragged, or it can flow out into the material around. Use a polygon, click a seed in a uniform area, or change the tolerance.
+- The magic wand compares each pixel with the pixel that you click. On noisy data the region can be ragged. Increase **Smoothing** to 1 to 3 px.
+- **Smoothing** rounds sharp corners and removes details smaller than about N pixels. If the radius is near the size of the structure, the region can flow out into the material around. Use a small radius, or use a polygon.
+- **Smoothing** changes only the next click. It does not change measurements that exist.
 - The program does not use an id again, also after **Clear**. The first measurement after **Clear** does not start at id 1 again.
 - The **Clear** button cannot be undone. Export the table first.
 
