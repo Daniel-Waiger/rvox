@@ -3,7 +3,7 @@
 # Needs: rvox.exe (RVOX), Python with Pillow, the example dataset named in the tour.
 set -euo pipefail
 RVOX="${RVOX:-c:/Skyscan/software transfer/rvox-wt/bin/rvox.exe}"
-RAW="${RAW:-C:/Users/Danielw/AppData/Local/Temp/4/claude/s/942508183114/scratchpad/manual-slice/05}"
+RAW="${RAW:-tour-out/manual/05}"
 OUT=docs/manual/img/05
 T=docs/manual/tours
 mkdir -p "$RAW" "$OUT"
