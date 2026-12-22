@@ -12,7 +12,8 @@ what is open.
 - Priorities, in the owner's words: load datasets "rocket fast", then reliability with
   clear error messages.
 - Target machine: Windows Server 2019, 2 x NVIDIA RTX A6000, used over Remote Desktop.
-- Repository: `github.com/Daniel-Waiger/rvox` (private), branch `main`. Licence: MIT.
+- Repository: `github.com/Daniel-Waiger/rvox`, branch `main`. Licence: MIT. The repository is
+  PUBLIC since 2026-12-22: each push is visible to all.
 - No file in the repository depends on the place of the working copy, and no file names
   a folder of one machine or a person. Keep it so: the repository is made for the public.
 
@@ -148,5 +149,9 @@ python docs/manual/tours/check_tutorials.py
    window, the command-line help and the repository description say "CT" too.
 7. Anonymous files: the dataset folder is `${RVOX_EXAMPLE_DATA}` in all scripts, and the
    pictures of the recent-files menu and the Log window show a neutral folder.
+
+8. The README plays the intro as an animated WebP picture (`docs/video/rvox-intro.webp`,
+   made by `docs/video/make_webp.py`), because GitHub does not play a video file of the
+   repository in a README.
 
 No work is in progress. Update this section when you start or complete work.

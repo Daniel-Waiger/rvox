@@ -15,7 +15,10 @@
 
 *Embryo scan, 2016 x 2016 x 878 voxels, 7.08 um voxels, rendered by RVox (Hot metal preset).*
 
-<p align="center"><a href="docs/video/rvox-intro.mp4"><b>Watch the 30-second intro video</b></a></p>
+<p align="center">
+  <a href="docs/video/rvox-intro.mp4"><img src="docs/video/rvox-intro.webp" alt="RVox in 30 seconds: 3D volume rendering, colour presets, carving, linked slice views, a magic-wand measurement and a turntable flight" width="900"></a>
+  <br><sub>RVox in 30 seconds. Click the picture for the video file.</sub>
+</p>
 
 ## Why it exists
 
