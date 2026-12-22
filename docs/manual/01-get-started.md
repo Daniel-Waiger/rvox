@@ -183,7 +183,7 @@ The other rows:
 |---|---|
 | **Bit depth** | 8-bit or 16-bit. The program does not change it. |
 | **ROI** | The region of interest in source voxels. The row appears only when you loaded a region. |
-| **Preview** | **yes (full resolution loading)** while the preview is on the screen. The row keeps this text after a cancel. |
+| **Preview** | **yes (low resolution)** while the preview is on the screen. The **State** row tells you if the full data is loading or if loading stopped. |
 | **State**, **Time to preview** | Appear while the preview is on the screen. **State** says **low-resolution preview; full data is loading** while the load runs, and **low-resolution preview only; loading stopped** after a cancel. The time is in milliseconds. |
 | **Load time** | The seconds that the load took. |
 | **Throughput** | The megabytes per second that the program read. The text **from cache** replaces it when the cache had the volume. |

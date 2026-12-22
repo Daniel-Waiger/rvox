@@ -47,7 +47,7 @@ pub fn info_panel(ui: &mut Ui, volume: Option<&Volume>, stack: Option<&SliceStac
                 row(ui, "ROI", format!("x {}..{}, y {}..{}, z {}..{}", r.x0, r.x1, r.y0, r.y1, r.z0, r.z1));
             }
             if v.meta.is_preview {
-                row(ui, "Preview", "yes (full resolution loading)");
+                row(ui, "Preview", "yes (low resolution)");
             }
         } else if let Some(st) = stack {
             let d = st.dims();
