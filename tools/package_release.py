@@ -1,0 +1,186 @@
+#!/usr/bin/env python3
+"""Build the Windows download of RVox: one zip with the program, the manual and the licences.
+
+    python tools/package_release.py            # writes dist/rvox-<version>-windows-x64.zip
+
+Run it from the repository root on Windows, with the Rust toolchain installed.
+
+What it does:
+1. Builds `rvox.exe` in `target/dist` (not the normal `target`), with the C runtime linked
+   in (no Visual C++ redistributable is necessary on the user's computer), without debug
+   data, and with the folder names of this computer removed from the program file.
+2. Checks that the program file holds no folder name of this computer and no user name.
+3. Collects the licence texts of all third-party crates into THIRD-PARTY-LICENSES.txt.
+4. Copies the manual (`index.html`, pictures, videos) into `manual/` next to the program:
+   that is where the "i" buttons of the program look for it.
+5. Writes the zip and prints its SHA-256 sum.
+"""
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+DIST = ROOT / "dist"
+TARGET = ROOT / "target" / "dist"
+START = """RVox {version} for Windows (64-bit)
+===================================
+
+Start:      double-click rvox.exe
+            or drag a dataset folder onto rvox.exe
+Open data:  File > Open folder (Ctrl+O), or drag a folder onto the window
+Manual:     manual\\index.html (the "i" buttons in the program open it at the right topic)
+            Tutorials with videos are in chapter 8.
+
+You need Windows 10 or later (64-bit) and a graphics card with a Vulkan or DirectX 12 driver.
+There is nothing to install. Keep rvox.exe and the folder "manual" together.
+
+The program is not signed. Windows can show "Windows protected your PC" at the first
+start: click "More info", then "Run anyway".
+
+RVox keeps a cache of loaded volumes and a log file in %LOCALAPPDATA%\\rvox.
+Tools > Clear volume cache frees the disk space.
+
+Source code, problems and questions: https://github.com/Daniel-Waiger/rvox
+Licence: MIT (LICENSE.txt). Licences of the libraries in the program: THIRD-PARTY-LICENSES.txt.
+"""
+
+
+def run(cmd, **kw):
+    print(">", " ".join(str(c) for c in cmd))
+    return subprocess.run(cmd, check=True, cwd=ROOT, **kw)
+
+
+def home_dirs():
+    """Folders of this computer that the compiler would write into the program file."""
+    home = Path.home()
+    cargo = Path(os.environ.get("CARGO_HOME", home / ".cargo"))
+    rustup = Path(os.environ.get("RUSTUP_HOME", home / ".rustup"))
+    return [(cargo, "cargo"), (rustup, "rustup"), (ROOT, "rvox"), (home, "home")]
+
+
+def build():
+    flags = ["-C", "target-feature=+crt-static"]
+    for path, name in home_dirs():
+        flags.append(f"--remap-path-prefix={path}={name}")
+    env = dict(os.environ)
+    env["RUSTFLAGS"] = " ".join(flags)
+    env["CARGO_PROFILE_RELEASE_DEBUG"] = "false"
+    env["CARGO_PROFILE_RELEASE_STRIP"] = "true"
+    env["CARGO_TARGET_DIR"] = str(TARGET)
+    run(["cargo", "build", "--release", "-p", "rvox-app", "--locked"], env=env)
+    exe = TARGET / "release" / "rvox.exe"
+    if not exe.exists():
+        sys.exit(f"{exe} was not built")
+    return exe
+
+
+def check_no_local_paths(exe):
+    data = exe.read_bytes()
+    words = {str(Path.home()), Path.home().name, str(ROOT)}
+    words |= {w.replace("\\", "/") for w in words}
+    found = []
+    for w in sorted(words):
+        if len(w) < 4:
+            continue
+        for enc in ("utf-8", "utf-16-le"):
+            if w.lower().encode(enc) in data.lower():
+                found.append(f"{w!r} ({enc})")
+    if found:
+        sys.exit("the program file holds names of this computer: " + ", ".join(found))
+    print("program file: no folder or user name of this computer,", len(data) // 1024, "KB")
+
+
+def version():
+    meta = json.loads(subprocess.run(["cargo", "metadata", "--format-version", "1", "--no-deps"], check=True, cwd=ROOT, capture_output=True, text=True).stdout)
+    return next(p["version"] for p in meta["packages"] if p["name"] == "rvox-app")
+
+
+def third_party(out):
+    """Licence texts of the crates that are linked into the Windows program."""
+    meta = json.loads(
+        subprocess.run(
+            ["cargo", "metadata", "--format-version", "1", "--filter-platform", "x86_64-pc-windows-msvc", "--locked"], check=True, cwd=ROOT, capture_output=True, text=True
+        ).stdout
+    )
+    packages = {p["id"]: p for p in meta["packages"]}
+    nodes = {n["id"]: n for n in meta["resolve"]["nodes"]}
+    root = next(p["id"] for p in meta["packages"] if p["name"] == "rvox-app")
+    # Normal and build dependencies only: test-only crates are not in the program.
+    seen, todo = set(), [root]
+    while todo:
+        pid = todo.pop()
+        if pid in seen:
+            continue
+        seen.add(pid)
+        for dep in nodes[pid]["deps"]:
+            if any(k["kind"] in (None, "build") for k in dep["dep_kinds"]):
+                todo.append(dep["pkg"])
+    third = sorted((packages[i] for i in seen if packages[i]["source"] is not None), key=lambda p: (p["name"].lower(), p["version"]))
+    lines = [
+        "Third-party software in RVox",
+        "============================",
+        "",
+        "rvox.exe contains the open-source libraries (Rust crates) below. Each entry gives the",
+        "name, the version, the licence and the home of the source code, then the licence",
+        "texts that the library ships. The user-interface library egui also contains fonts:",
+        "Ubuntu Light (Ubuntu Font Licence 1.0), Hack (MIT), Noto Emoji (SIL Open Font",
+        "Licence 1.1) and emoji-icon-font (MIT); their texts are in the egui entries.",
+        "",
+        f"{len(third)} libraries.",
+        "",
+    ]
+    missing = []
+    for p in third:
+        lines += ["=" * 78, f"{p['name']} {p['version']}", f"Licence: {p.get('license') or 'see the files below'}", f"Source:  {p.get('repository') or p.get('homepage') or 'https://crates.io/crates/' + p['name']}", ""]
+        folder = Path(p["manifest_path"]).parent
+        files = sorted(f for f in folder.iterdir() if f.is_file() and f.name.lower().startswith(("license", "licence", "copying", "notice", "unlicense", "ofl", "ufl")))
+        if p.get("license_file"):
+            lf = folder / p["license_file"]
+            if lf.exists() and lf not in files:
+                files.append(lf)
+        if not files:
+            missing.append(f"{p['name']} {p['version']} ({p.get('license')})")
+            lines += ["(This library ships no licence file. Its licence is named above;", " the standard text of that licence applies.)", ""]
+        for f in files:
+            lines += [f"--- {f.name} ---", f.read_text(encoding="utf-8", errors="replace").strip(), ""]
+    out.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print(out.name, len(third), "libraries,", out.stat().st_size // 1024, "KB;", len(missing), "without a licence file")
+    return missing
+
+
+def main():
+    ver = version()
+    exe = build()
+    check_no_local_paths(exe)
+    stage = DIST / f"rvox-{ver}-windows-x64"
+    if stage.exists():
+        shutil.rmtree(stage)
+    (stage / "manual").mkdir(parents=True)
+    shutil.copy2(exe, stage / "rvox.exe")
+    shutil.copy2(ROOT / "LICENSE", stage / "LICENSE.txt")
+    (stage / "START HERE.txt").write_text(START.format(version=ver).replace("\n", "\r\n"), encoding="utf-8", newline="")
+    third_party(stage / "THIRD-PARTY-LICENSES.txt")
+    man = ROOT / "docs" / "manual"
+    run([sys.executable, str(man / "build_html.py"), "--check"])
+    shutil.copy2(man / "index.html", stage / "manual" / "index.html")
+    for sub in ("img", "video"):
+        shutil.copytree(man / sub, stage / "manual" / sub)
+    zip_path = DIST / f"{stage.name}.zip"
+    if zip_path.exists():
+        zip_path.unlink()
+    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        for f in sorted(stage.rglob("*")):
+            if f.is_file():
+                z.write(f, Path(stage.name) / f.relative_to(stage))
+    digest = hashlib.sha256(zip_path.read_bytes()).hexdigest()
+    print(f"{zip_path.relative_to(ROOT)}  {zip_path.stat().st_size / 1e6:.1f} MB")
+    print("SHA-256:", digest)
+
+
+if __name__ == "__main__":
+    main()

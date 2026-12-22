@@ -73,7 +73,11 @@ These times were measured with the files already in the operating system file ca
 
 ## Get started
 
-**You need:** Windows, a GPU with a Vulkan or DirectX 12 driver, and the [Rust toolchain](https://rustup.rs) (Rust 1.100 or newer, edition 2024).
+**Download:** get the zip file from the [Releases page](https://github.com/Daniel-Waiger/rvox/releases/latest), unpack it and start `rvox.exe`. Nothing is installed. The zip holds the program, the user manual and the licences.
+
+**You need:** Windows 10 or later (64-bit) and a GPU with a Vulkan or DirectX 12 driver. The program is not code-signed: at the first start Windows can show "Windows protected your PC"; click **More info**, then **Run anyway**.
+
+**Or build from source** with the [Rust toolchain](https://rustup.rs) (Rust 1.100 or newer, edition 2024):
 
 ```powershell
 git clone https://github.com/Daniel-Waiger/rvox.git
@@ -177,7 +181,8 @@ In the diagram, "UI crates" are `rvox-ui-tf`, `rvox-ui-panels`, `rvox-ui-slice` 
 - Early software (v0.1). Checked on a synthetic phantom and on one real embryo scan. Other scanners and data are untested.
 - About 400 automated tests cover the crates. Windows is the first target; other systems are not tested.
 - The user manual, the tooltips and the three video tutorials were made with one example scan. Windows file dialogs are described in words; a script cannot show them.
-- There is no installer yet. Build from source.
+- There is no installer. Download the zip from the Releases page, or build from source. The program is not code-signed.
+- The download was tested on Windows Server 2019 only. Windows 10 and 11 are expected to work, but are not tested.
 - Load times on cold disks and network shares are not measured.
 
 ## License

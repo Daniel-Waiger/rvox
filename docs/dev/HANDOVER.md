@@ -49,6 +49,7 @@ what is open.
 
 ```
 cargo build --release -p rvox-app          # target/release/rvox.exe
+python tools/package_release.py            # dist/rvox-<version>-windows-x64.zip (the download)
 cargo test --workspace                     # 476 tests on 2026-12-22
 cargo clippy --workspace --all-targets     # must give 0 warnings
 python docs/manual/build_html.py --check   # must give "0 problem(s)"
@@ -153,5 +154,11 @@ python docs/manual/tours/check_tutorials.py
 8. The README plays the intro as an animated WebP picture (`docs/video/rvox-intro.webp`,
    made by `docs/video/make_webp.py`), because GitHub does not play a video file of the
    repository in a README.
+
+9. Release v0.1.0 on GitHub with the Windows download (program, manual, licences), made by
+   `tools/package_release.py`. The script builds without the folder names of the build
+   computer in the program file and stops if it finds one. To publish a new version:
+   change `version` in `Cargo.toml`, run the script, then `gh release create v<version>`
+   with the zip.
 
 No work is in progress. Update this section when you start or complete work.
