@@ -1280,7 +1280,8 @@ impl RvoxApp {
         sections::section(ui, "Measure", true, force, |ui| {
             let preview = self.state.preview_only;
             if preview {
-                ui.colored_label(Color32::from_rgb(240, 200, 80), "Measuring is off: full resolution is still loading.");
+                let why = if self.state.is_loading() { "Measuring is off: full resolution is still loading." } else { "Measuring is off: only the preview is loaded. Open the dataset again for full resolution." };
+                ui.colored_label(Color32::from_rgb(240, 200, 80), why);
             }
             let hover = self.slice.hover_text.clone();
             let mut action = None;
@@ -1311,7 +1312,8 @@ impl RvoxApp {
     fn info_lines(&self) -> Vec<(String, String)> {
         let mut v = Vec::new();
         if self.state.preview_only {
-            v.push(("State".into(), "low-resolution preview; full data is loading".into()));
+            let state = if self.state.is_loading() { "low-resolution preview; full data is loading" } else { "low-resolution preview only; loading stopped" };
+            v.push(("State".into(), state.into()));
         }
         if let Some(p) = self.state.time_to_preview {
             v.push(("Time to preview".into(), format!("{} ms", p.as_millis())));
@@ -1555,7 +1557,7 @@ impl RvoxApp {
                 ui.painter().text(
                     rect.left_top() + egui::vec2(12.0, 10.0),
                     egui::Align2::LEFT_TOP,
-                    "Preview (low resolution) - full data loading ... measuring is off",
+                    if self.state.is_loading() { "Preview (low resolution) - full data loading ... measuring is off" } else { "Preview only (low resolution) - loading stopped. Open the dataset again to measure." },
                     egui::FontId::proportional(14.0),
                     Color32::from_rgb(240, 200, 80),
                 );
@@ -1610,7 +1612,7 @@ impl RvoxApp {
             ui.painter().text(
                 rect.left_top() + egui::vec2(12.0, 10.0),
                 egui::Align2::LEFT_TOP,
-                "Preview (low resolution) - full data loading ... measuring is off",
+                if self.state.is_loading() { "Preview (low resolution) - full data loading ... measuring is off" } else { "Preview only (low resolution) - loading stopped. Open the dataset again to measure." },
                 egui::FontId::proportional(14.0),
                 Color32::from_rgb(240, 200, 80),
             );
@@ -1741,7 +1743,7 @@ impl RvoxApp {
             painter.text(
                 rect.left_top() + egui::vec2(12.0, 10.0),
                 egui::Align2::LEFT_TOP,
-                "Preview (low resolution) - full data loading ...",
+                if self.state.is_loading() { "Preview (low resolution) - full data loading ..." } else { "Preview only (low resolution) - loading stopped. Open the dataset again for full resolution." },
                 egui::FontId::proportional(14.0),
                 Color32::from_rgb(240, 200, 80),
             );

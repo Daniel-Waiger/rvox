@@ -478,7 +478,7 @@ impl SliceTab {
         }
         if let Some(draft) = &out.finished {
             if preview_only {
-                note = Some((Severity::Warn, "Full resolution is still loading: measuring is not available yet.".to_string()));
+                note = Some((Severity::Warn, "Only the low-resolution preview is loaded: measuring is not available.".to_string()));
             } else {
                 note = self.measure_draft(vol, slice, draft);
             }
