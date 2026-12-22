@@ -2374,6 +2374,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "rvox-ui-help"
+version = "0.1.0"
+dependencies = [
+ "egui",
+]
+
+[[package]]
 name = "rvox-ui-panels"
 version = "0.1.0"
 dependencies = [
