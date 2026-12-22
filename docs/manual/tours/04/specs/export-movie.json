@@ -1,0 +1,81 @@
+{
+ "items": [
+  {
+   "type": "callout",
+   "rect": [
+    23,
+    57,
+    284,
+    20
+   ],
+   "number": 1,
+   "side": "right"
+  },
+  {
+   "type": "callout",
+   "rect": [
+    23,
+    81,
+    177,
+    20
+   ],
+   "number": 2,
+   "side": "right"
+  },
+  {
+   "type": "callout",
+   "rect": [
+    23,
+    105,
+    255,
+    20
+   ],
+   "number": 3,
+   "side": "right"
+  },
+  {
+   "type": "callout",
+   "rect": [
+    23,
+    129,
+    157,
+    20
+   ],
+   "number": 4,
+   "side": "right"
+  },
+  {
+   "type": "callout",
+   "rect": [
+    23,
+    153,
+    97,
+    15
+   ],
+   "number": 5,
+   "side": "right"
+  },
+  {
+   "type": "callout",
+   "rect": [
+    23,
+    172,
+    233,
+    20
+   ],
+   "number": 6,
+   "side": "right"
+  },
+  {
+   "type": "callout",
+   "rect": [
+    23,
+    200,
+    144,
+    20
+   ],
+   "number": 7,
+   "side": "right"
+  }
+ ]
+}

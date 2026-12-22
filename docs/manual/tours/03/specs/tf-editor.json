@@ -1,0 +1,12 @@
+{
+  "sidecar": "a-wide-selected.json",
+  "items": [
+    { "type": "callout", "target": "tf.canvas", "number": 1, "side": "left" },
+    { "type": "callout", "target": "tf.preview", "number": 2, "side": "left" },
+    { "type": "callout", "rect": [58, 468, 196, 20], "number": 3, "side": "left" },
+    { "type": "callout", "rect": [58, 492, 302, 20], "number": 4, "side": "left" },
+    { "type": "callout", "target": "tf.interp.linear", "number": 5, "side": "bottom" },
+    { "type": "callout", "target": "tf.interp.smooth", "number": 6, "side": "left" },
+    { "type": "callout", "target": "tf.log-histogram", "number": 7, "side": "bottom" }
+  ]
+}

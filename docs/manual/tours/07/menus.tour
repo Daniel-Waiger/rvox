@@ -1,0 +1,185 @@
+# Chapter 7 pictures: menus, windows and dialogs. Example data: the embryo scan.
+window 1600 900
+open E:/PROJECTS/WS-core/sandbox/dalit/14.9.26/110.26_5/REC
+wait loaded timeout=600
+wait settled
+section "Dataset" close
+wait settled
+move region.tabs@0.6,0.5
+wait 0.3
+shot m-bar crop=region.menu.file,region.menu.help,region.tab.slice pad=26 caption=off cursor=off
+
+# ---- File menu ----
+menu File
+wait 0.5
+dump-targets file-open.json
+shot m-file crop=region.menu.file,text:Quit,text:"Play last movie in web browser" pad=40 caption=off cursor=off
+click text:"Open recent"
+wait 0.8
+dump-targets file-recent.json
+shot m-recent crop=region.menu.file,text:Quit,text:"E:/PROJECTS/WS-core/sandbox/dalit/14.9.26/110.26_5/REC" pad=40 caption=off cursor=off
+move text:"Export volume"
+wait 0.8
+dump-targets file-export.json
+shot m-export-volume crop=region.menu.file,text:Quit,text:"MetaImage (.mhd + .raw)" pad=40 caption=off cursor=off
+close-menu
+close-menu
+
+# ---- View menu ----
+menu View
+wait 0.5
+dump-targets view-open.json
+shot m-view crop=region.menu.view,text:Timeline pad=60 caption=off cursor=off
+move text:"Standard views"
+wait 0.8
+shot m-views crop=region.menu.view,text:Timeline,text:"Slice direction" pad=60 caption=off cursor=off
+move text:Projection
+wait 0.8
+shot m-projection crop=region.menu.view,text:Timeline,text:Orthographic pad=60 caption=off cursor=off
+close-menu
+close-menu
+
+# ---- Tools menu ----
+menu Tools
+wait 0.5
+dump-targets tools-open.json
+shot m-tools crop=region.menu.tools,text:"Clear volume cache" pad=40 caption=off cursor=off
+close-menu
+
+# ---- Help menu ----
+menu Help
+wait 0.5
+dump-targets help-open.json
+shot m-help crop=region.menu.help,text:"About RVox" pad=60 caption=off cursor=off
+close-menu
+
+# ---- windows ----
+show help
+wait 0.8
+dump-targets win-help.json
+shot w-help caption=off cursor=off
+close-windows
+show about
+wait 0.8
+shot w-about crop=text:"About RVox",text:"GPU volume viewer for micro-CT slice stacks." pad=24 caption=off cursor=off
+close-windows
+show diagnostics
+wait 3
+dump-targets win-diag.json
+shot w-diag crop=diagnostics.copy,diagnostics.info,text:Diagnostics pad=82 caption=off cursor=off
+close-windows
+reload
+wait loaded timeout=600
+reload
+wait loaded timeout=600
+reload
+wait loaded timeout=600
+show log
+wait 1
+dump-targets win-log.json
+shot w-log caption=off cursor=off
+close-windows
+
+# ---- error dialog: a folder without a slice stack ----
+open C:/Windows/System32/drivers/etc
+wait target text:"Something went wrong" timeout=30
+wait 0.5
+shot e-dialog-full caption=off cursor=off
+dump-targets win-error.json
+close-windows
+
+# ---- View menu items that change the picture ----
+open E:/PROJECTS/WS-core/sandbox/dalit/14.9.26/110.26_5/REC
+wait loaded timeout=600
+wait settled
+preset "Hot metal"
+overlays bbox=off axes=off scale-bar=off
+camera iso
+zoom 1.5
+section "Dataset" close
+section "Render" close
+wait settled
+# standard views
+camera front
+camera fit
+zoom 1.5
+caption "Front" pos=top
+wait settled
+shot v-front crop=region.viewport pad=0 caption=on cursor=off
+camera back
+camera fit
+zoom 1.5
+caption "Back" pos=top
+wait settled
+shot v-back crop=region.viewport pad=0 caption=on cursor=off
+camera left
+camera fit
+zoom 1.5
+caption "Left" pos=top
+wait settled
+shot v-left crop=region.viewport pad=0 caption=on cursor=off
+camera right
+camera fit
+zoom 1.5
+caption "Right" pos=top
+wait settled
+shot v-right crop=region.viewport pad=0 caption=on cursor=off
+camera top
+camera fit
+zoom 1.5
+caption "Top" pos=top
+wait settled
+shot v-top crop=region.viewport pad=0 caption=on cursor=off
+camera bottom
+camera fit
+zoom 1.5
+caption "Bottom" pos=top
+wait settled
+shot v-bottom crop=region.viewport pad=0 caption=on cursor=off
+camera iso
+camera fit
+zoom 1.5
+caption "Isometric" pos=top
+wait settled
+shot v-iso crop=region.viewport pad=0 caption=on cursor=off
+camera slice
+camera fit
+zoom 1.5
+caption "Slice direction" pos=top
+wait settled
+shot v-slice crop=region.viewport pad=0 caption=on cursor=off
+caption
+# projection: real menu clicks
+camera iso
+camera fit
+zoom 1.5
+wait settled
+shot j-persp crop=region.viewport pad=0 caption=off cursor=off
+menu View
+click text:Projection
+wait 0.5
+click text:Orthographic
+wait 0.3
+close-menu
+move region.tabs@0.6,0.5
+wait settled
+shot j-ortho crop=region.viewport pad=0 caption=off cursor=off
+menu View
+click text:Projection
+wait 0.5
+click text:Perspective
+wait 0.3
+close-menu
+# side panel and timeline hidden: whole window
+move region.tabs@0.6,0.5
+wait settled
+shot s-with caption=off cursor=off
+menu View
+click text:"Side panel"
+wait 0.3
+menu View
+click text:Timeline
+wait 0.3
+move region.tabs@0.6,0.5
+wait settled
+shot s-without caption=off cursor=off

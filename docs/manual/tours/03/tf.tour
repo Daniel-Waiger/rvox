@@ -1,0 +1,206 @@
+# Chapter 3 pictures: the transfer function. Example data: the embryo scan (cached, opens fast).
+# Raw pictures go to the --tour-out folder; make.sh crops, composes and annotates them.
+window 1600 900
+open E:/PROJECTS/WS-core/sandbox/dalit/14.9.26/110.26_5/REC
+wait loaded timeout=600
+wait settled
+overlays bbox=off axes=off scale-bar=off
+camera iso
+zoom 1.6
+section "Dataset" close
+section "Render" close
+section "Camera" close
+wait settled
+
+# ---- A. the section as it is after loading (Greyscale, automatic window) ----
+shot a-panel crop=region.section.transfer-function,tf.reset pad=6 caption=off cursor=off
+shot a-wide crop=region.section.transfer-function,tf.reset pad=48 caption=off cursor=off
+shot a-view crop=region.viewport pad=0 caption=off cursor=off
+# a point is added by a click on the canvas; the point row then shows its numbers
+click tf.canvas@0.5,0.5
+wait settled
+shot a-panel-selected crop=region.section.transfer-function,tf.reset pad=6 caption=off cursor=off
+shot a-wide-selected crop=region.section.transfer-function,tf.reset pad=48 caption=off cursor=off
+shot a-canvas crop=tf.canvas,tf.point pad=84 caption=off cursor=off
+shot a-rows crop=tf.channel.opacity,tf.interp.linear,tf.interp.smooth,tf.log-histogram pad=84 caption=off cursor=off
+shot a-buttons crop=tf.presets,tf.reset pad=44 caption=off cursor=off
+# tooltip of the canvas
+move tf.canvas@0.2,0.2
+wait 1.2
+shot a-tooltip crop=region.tooltip,tf.canvas pad=10 caption=off cursor=off
+click tf.reset
+move region.tabs@0.6,0.5
+wait settled
+
+# ---- B. intensity window: drag both handles ----
+shot b-before-v crop=region.viewport pad=0 caption=off cursor=off
+shot b-before-p crop=tf.window,tf.histogram pad=6 caption=off cursor=off
+drag tf.histogram@0.0262,0.5 tf.histogram@0.0973,0.5 dur=0.8
+drag tf.histogram@0.2809,0.5 tf.histogram@0.2135,0.5 dur=0.8
+move region.tabs@0.6,0.5
+wait settled
+shot b-after-v crop=region.viewport pad=0 caption=off cursor=off
+shot b-after-p crop=tf.window,tf.histogram pad=6 caption=off cursor=off
+# Log checkbox of the histogram
+click tf.log
+wait settled
+shot b-log crop=tf.window,tf.histogram pad=6 caption=off cursor=off
+click tf.log
+intensity-window auto
+wait settled
+
+# ---- C. opacity: lower the curve at low values (Hot metal) ----
+preset "Hot metal"
+wait settled
+shot c-before-v crop=region.viewport pad=0 caption=off cursor=off
+shot c-before-p crop=region.section.transfer-function,tf.reset pad=6 caption=off cursor=off
+click tf.canvas@0.3567,0.9364
+move region.tabs@0.6,0.5
+wait settled
+shot c-after-v crop=region.viewport pad=0 caption=off cursor=off
+shot c-after-p crop=region.section.transfer-function,tf.reset pad=6 caption=off cursor=off
+# the same edit in MIP mode: the opacity curve is not used there
+render-mode mip
+wait settled
+shot c-mip-after crop=region.viewport pad=0 caption=off cursor=off
+preset "Hot metal"
+wait settled
+shot c-mip-before crop=region.viewport pad=0 caption=off cursor=off
+render-mode composite
+
+# ---- D. colour: add a point on the blue curve (default transfer function) ----
+click tf.reset
+move region.tabs@0.6,0.5
+wait settled
+shot d-before-v crop=region.viewport pad=0 caption=off cursor=off
+click tf.channel.blue
+click tf.canvas@0.4045,0.9545
+move region.tabs@0.6,0.5
+wait settled
+shot d-after-v crop=region.viewport pad=0 caption=off cursor=off
+shot d-after-p crop=region.section.transfer-function,tf.reset pad=6 caption=off cursor=off
+
+# ---- E. luminance: drag the left end point down (default transfer function) ----
+click tf.reset
+click tf.channel.luminance
+wait settled
+shot e-before-v crop=region.viewport pad=0 caption=off cursor=off
+drag tf.canvas@0.0224,0.0455 tf.canvas@0.0224,0.7727 dur=0.8
+move region.tabs@0.6,0.5
+wait settled
+shot e-after-v crop=region.viewport pad=0 caption=off cursor=off
+shot e-after-p crop=region.section.transfer-function,tf.reset pad=6 caption=off cursor=off
+
+# ---- F. Linear against Smooth (default transfer function, two new opacity points) ----
+click tf.reset
+click tf.channel.opacity
+click tf.canvas@0.309,0.9545
+click tf.canvas@0.5,0.1364
+wait settled
+shot f-before-v crop=region.viewport pad=0 caption=off cursor=off
+shot f-before-p crop=region.section.transfer-function,tf.reset pad=6 caption=off cursor=off
+click tf.interp.smooth
+move region.tabs@0.6,0.5
+wait settled
+shot f-after-v crop=region.viewport pad=0 caption=off cursor=off
+shot f-after-p crop=region.section.transfer-function,tf.reset pad=6 caption=off cursor=off
+
+# ---- G. presets: real clicks Greyscale -> Bone, open list ----
+preset "Greyscale"
+wait settled
+shot g-before-v crop=region.viewport pad=0 caption=off cursor=off
+click tf.presets
+wait 0.6
+shot g-list crop=tf.presets,text:Rainbow pad=8 caption=off cursor=off
+click text:"Bone"
+move region.tabs@0.6,0.5
+wait settled
+shot g-after-v crop=region.viewport pad=0 caption=off cursor=off
+shot g-after-p crop=region.section.transfer-function,tf.reset pad=6 caption=off cursor=off
+
+# ---- H. Reset: Bone -> default ----
+shot h-before-v crop=region.viewport pad=0 caption=off cursor=off
+click tf.reset
+move region.tabs@0.6,0.5
+wait settled
+shot h-after-v crop=region.viewport pad=0 caption=off cursor=off
+shot h-after-p crop=region.section.transfer-function,tf.reset pad=6 caption=off cursor=off
+
+# ---- I. every preset, with its name as a caption ----
+preset "Greyscale"
+caption "Greyscale" pos=top
+wait settled
+shot p-greyscale crop=region.viewport pad=0 caption=on cursor=off
+preset "Inverted"
+caption "Inverted" pos=top
+wait settled
+shot p-inverted crop=region.viewport pad=0 caption=on cursor=off
+preset "Bone"
+caption "Bone" pos=top
+wait settled
+shot p-bone crop=region.viewport pad=0 caption=on cursor=off
+preset "Soft tissue"
+caption "Soft tissue" pos=top
+wait settled
+shot p-soft-tissue crop=region.viewport pad=0 caption=on cursor=off
+preset "Hot metal"
+caption "Hot metal" pos=top
+wait settled
+shot p-hot-metal crop=region.viewport pad=0 caption=on cursor=off
+preset "Viridis-like"
+caption "Viridis-like" pos=top
+wait settled
+shot p-viridis-like crop=region.viewport pad=0 caption=on cursor=off
+preset "Cool-warm"
+caption "Cool-warm" pos=top
+wait settled
+shot p-cool-warm crop=region.viewport pad=0 caption=on cursor=off
+preset "Rainbow"
+caption "Rainbow" pos=top
+wait settled
+shot p-rainbow crop=region.viewport pad=0 caption=on cursor=off
+preset "X-ray film"
+caption "X-ray film" pos=top
+wait settled
+shot p-x-ray-film crop=region.viewport pad=0 caption=on cursor=off
+preset "Dense only"
+caption "Dense only" pos=top
+wait settled
+shot p-dense-only crop=region.viewport pad=0 caption=on cursor=off
+preset "One peak"
+caption "One peak" pos=top
+wait settled
+shot p-one-peak crop=region.viewport pad=0 caption=on cursor=off
+preset "Two peaks"
+caption "Two peaks" pos=top
+wait settled
+shot p-two-peaks crop=region.viewport pad=0 caption=on cursor=off
+preset "Translucent shell"
+caption "Translucent shell" pos=top
+wait settled
+shot p-translucent-shell crop=region.viewport pad=0 caption=on cursor=off
+
+# ---- J. one transfer function (Hot metal) in the five render modes ----
+preset "Hot metal"
+caption "Composite" pos=top
+render-mode composite
+wait settled
+shot m-composite crop=region.viewport pad=0 caption=on cursor=off
+caption "Max intensity (MIP)" pos=top
+render-mode mip
+wait settled
+shot m-mip crop=region.viewport pad=0 caption=on cursor=off
+caption "Min intensity" pos=top
+render-mode minip
+wait settled
+shot m-minip crop=region.viewport pad=0 caption=on cursor=off
+caption "Average (X-ray)" pos=top
+render-mode average
+wait settled
+shot m-average crop=region.viewport pad=0 caption=on cursor=off
+caption "Isosurface" pos=top
+render-mode iso
+wait settled
+shot m-iso crop=region.viewport pad=0 caption=on cursor=off
+caption
+render-mode composite
