@@ -8,6 +8,7 @@ pub mod clipdrag;
 pub mod export;
 pub mod gpu;
 pub mod headless;
+pub mod manual;
 pub mod player;
 pub mod sections;
 pub mod slicetab;

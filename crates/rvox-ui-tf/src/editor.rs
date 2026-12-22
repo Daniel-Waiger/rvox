@@ -2,6 +2,7 @@
 
 use crate::draw::{PAD, draw_checker, draw_grid, draw_histogram, polyline, to_srgb_u8};
 use crate::logic::{PlotMap, delete_point, eval_curve, hit_test, insert_point, is_endpoint, move_point, nudge_point};
+use rvox_ui_help::tip;
 use egui::{Color32, Key, Modifiers, Pos2, Rect, Sense, Stroke, Ui, pos2, vec2};
 use rvox_core::{Curve, CurveInterp, CurvePoint, Histogram, TfLut, TransferFunction};
 
@@ -140,6 +141,7 @@ impl TfEditor {
             return false;
         }
         let (rect, resp) = ui.allocate_exact_size(vec2(w.min(8192.0), CANVAS_HEIGHT), Sense::click_and_drag());
+        let resp = tip(resp, "tf.canvas");
         self.last_canvas = Some(rect);
         let map = Self::plot_map(rect);
         let plot = Rect::from_min_size(pos2(map.left, map.top), vec2(map.width, map.height));
@@ -287,7 +289,8 @@ impl TfEditor {
             return;
         }
         let map = Self::plot_map(canvas);
-        let (rect, _) = ui.allocate_exact_size(vec2(canvas.width(), STRIP_HEIGHT), Sense::hover());
+        let (rect, strip_resp) = ui.allocate_exact_size(vec2(canvas.width(), STRIP_HEIGHT), Sense::hover());
+        tip(strip_resp, "tf.preview");
         let strip = Rect::from_min_size(pos2(map.left, rect.top()), vec2(map.width, STRIP_HEIGHT));
         let painter = ui.painter_at(strip);
         draw_checker(&painter, strip);
@@ -313,11 +316,11 @@ impl TfEditor {
                 Some((i, p)) => {
                     let endpoint = is_endpoint(curve.points.len(), i);
                     let (mut x, mut y) = (p.x, p.y);
-                    ui.label(format!("Point {}:", i + 1));
+                    tip(ui.label(format!("Point {}:", i + 1)), "tf.point");
                     ui.label("x");
-                    let rx = ui.add_enabled(!endpoint, egui::DragValue::new(&mut x).speed(0.002).range(0.0..=1.0).fixed_decimals(4));
+                    let rx = tip(ui.add_enabled(!endpoint, egui::DragValue::new(&mut x).speed(0.002).range(0.0..=1.0).fixed_decimals(4)), "tf.point");
                     ui.label("y");
-                    let ry = ui.add(egui::DragValue::new(&mut y).speed(0.002).range(0.0..=1.0).fixed_decimals(4));
+                    let ry = tip(ui.add(egui::DragValue::new(&mut y).speed(0.002).range(0.0..=1.0).fixed_decimals(4)), "tf.point");
                     if (rx.changed() || ry.changed()) && move_point(&mut curve.points, i, x, y) {
                         out.changed = true;
                     }
@@ -332,7 +335,14 @@ impl TfEditor {
     fn controls(&mut self, ui: &mut Ui, tf: &mut TransferFunction, preset_names: &[&str], out: &mut TfEditorOutput) {
         ui.horizontal_wrapped(|ui| {
             for ch in Channel::ALL {
-                if ui.selectable_label(self.active == ch, egui::RichText::new(ch.label()).color(ch.color())).clicked() && self.active != ch {
+                let topic = match ch {
+                    Channel::Opacity => "tf.channel.opacity",
+                    Channel::Red => "tf.channel.red",
+                    Channel::Green => "tf.channel.green",
+                    Channel::Blue => "tf.channel.blue",
+                    Channel::Luminance => "tf.channel.luminance",
+                };
+                if tip(ui.selectable_label(self.active == ch, egui::RichText::new(ch.label()).color(ch.color())), topic).clicked() && self.active != ch {
                     self.active = ch;
                     self.selected = None;
                     self.dragging = None;
@@ -341,10 +351,10 @@ impl TfEditor {
             ui.separator();
             let curve = self.active.curve_mut(tf);
             let mut smooth = curve.interp == CurveInterp::Smooth;
-            if ui.selectable_label(!smooth, "Linear").clicked() {
+            if tip(ui.selectable_label(!smooth, "Linear"), "tf.interp.linear").clicked() {
                 smooth = false;
             }
-            if ui.selectable_label(smooth, "Smooth").clicked() {
+            if tip(ui.selectable_label(smooth, "Smooth"), "tf.interp.smooth").clicked() {
                 smooth = true;
             }
             let new = if smooth { CurveInterp::Smooth } else { CurveInterp::Linear };
@@ -353,28 +363,29 @@ impl TfEditor {
                 out.changed = true;
             }
             ui.separator();
-            ui.checkbox(&mut self.log_scale, "Log histogram");
+            tip(ui.checkbox(&mut self.log_scale, "Log histogram"), "tf.log-histogram");
         });
         ui.horizontal_wrapped(|ui| {
             if !preset_names.is_empty() {
-                egui::ComboBox::from_id_salt("rvox_tf_presets").selected_text("Presets").show_ui(ui, |ui| {
+                let combo = egui::ComboBox::from_id_salt("rvox_tf_presets").selected_text("Presets").show_ui(ui, |ui| {
                     for (i, name) in preset_names.iter().enumerate() {
                         if ui.selectable_label(tf.name == *name, *name).clicked() {
                             out.action = Some(TfAction::PresetChosen(i));
                         }
                     }
                 });
+                tip(combo.response, "tf.presets");
             }
-            if ui.button("Load").clicked() {
+            if tip(ui.button("Load"), "tf.load").clicked() {
                 out.action = Some(TfAction::LoadRequested);
             }
-            if ui.button("Save").clicked() {
+            if tip(ui.button("Save"), "tf.save").clicked() {
                 out.action = Some(TfAction::SaveRequested);
             }
-            if ui.button("Import CTvox .tf").clicked() {
+            if tip(ui.button("Import CTvox .tf"), "tf.import").clicked() {
                 out.action = Some(TfAction::ImportCtvoxRequested);
             }
-            if ui.button("Reset").clicked() {
+            if tip(ui.button("Reset"), "tf.reset").clicked() {
                 out.action = Some(TfAction::ResetRequested);
             }
         });

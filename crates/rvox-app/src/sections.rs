@@ -52,6 +52,22 @@ pub fn body_color(c: Color32) -> Color32 {
     Color32::from_rgb(d(c.r()), d(c.g()), d(c.b()))
 }
 
+/// Help topic of the named section (also the anchor of its manual chapter).
+pub fn topic_of(title: &str) -> &'static str {
+    match title {
+        "Dataset" => "dataset",
+        "Load options" => "load",
+        "Render" => "render",
+        "Transfer function" => "tf",
+        "Clipping" => "clip",
+        "Camera" => "camera",
+        "Flight recorder" => "flight",
+        "Slice view" => "slice",
+        "Measure" => "measure",
+        _ => "",
+    }
+}
+
 /// Draw one colour-coded collapsible section. `force_open` (debug) overrides the state.
 pub fn section<R>(
     ui: &mut Ui,
@@ -69,10 +85,14 @@ pub fn section<R>(
 
     ui.add_space(GAP);
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), BAR_HEIGHT), Sense::click());
-    if resp.clicked() {
+    // The round "i" button sits on the right end of the bar; a click on it must not toggle the section.
+    let info_rect = Rect::from_center_size(Pos2::new(rect.right() - 16.0, rect.center().y), Vec2::splat(18.0));
+    let on_info = ui.input(|i| i.pointer.interact_pos()).is_some_and(|p| info_rect.contains(p));
+    if resp.clicked() && !on_info {
         state.toggle(ui);
     }
-    let resp = resp.on_hover_cursor(CursorIcon::PointingHand);
+    let topic = topic_of(title);
+    let resp = rvox_ui_help::tip(resp.on_hover_cursor(CursorIcon::PointingHand), topic);
     let fill = if resp.hovered() { hover_color(color) } else { color };
     let painter = ui.painter();
     painter.rect_filled(rect, CornerRadiusF32::same(3.0), fill);
@@ -94,6 +114,10 @@ pub fn section<R>(
         egui::FontId::proportional(14.5),
         HEADER_TEXT,
     );
+
+    if !topic.is_empty() {
+        rvox_ui_help::info_button_at(ui, info_rect, topic);
+    }
 
     let out = state.show_body_unindented(ui, |ui| {
         ui.add_space(2.0);

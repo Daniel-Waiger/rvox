@@ -3,6 +3,7 @@
 use crate::format::{format_area_um2, format_length_um, or_dash, plane_name, sig_digits};
 use crate::labels::{GroupRow, format_volume_um3, group_rows, is_ticked, label_color32, merge_choice, merge_targets, prune_ticks, set_tick, suggest_labels};
 use egui::{Align, Button, Color32, ComboBox, DragValue, Key, Label, Layout, Modifiers, Rect, RichText, ScrollArea, Sense, Stroke, TextEdit, Ui, vec2};
+use rvox_ui_help::{info_button, tip, tip_with};
 use rvox_measure::{LabelSummary, MeasureList, MeasureOptions, Measurement, Tool, clean_label, label_key};
 
 /// What the user asked for in the panel.
@@ -246,20 +247,27 @@ pub fn measure_panel_with(
     // Tools.
     ui.horizontal_wrapped(|ui| {
         for t in Tool::ALL {
-            if ui.selectable_label(*tool == t, t.label()).clicked() {
+            let topic = match t {
+                Tool::Pointer => "measure.tool.pointer",
+                Tool::Line => "measure.tool.line",
+                Tool::Freehand => "measure.tool.freehand",
+                Tool::Polygon => "measure.tool.polygon",
+                Tool::Wand => "measure.tool.wand",
+            };
+            if tip(ui.selectable_label(*tool == t, t.label()), topic).clicked() {
                 *tool = t;
             }
         }
+        info_button(ui, "measure");
     });
     ui.add(Label::new(RichText::new(tool_hint(*tool)).small().weak()).wrap());
 
     if *tool == Tool::Wand {
         ui.horizontal(|ui| {
-            ui.label("Tolerance");
-            ui.add(DragValue::new(&mut opts.wand_tolerance).range(0..=65535).speed(1.0))
-                .on_hover_text("Raw intensity units: a pixel joins when within \u{b1} this of the seed value");
+            tip(ui.label("Tolerance"), "measure.tolerance");
+            tip(ui.add(DragValue::new(&mut opts.wand_tolerance).range(0..=65535).speed(1.0)), "measure.tolerance");
         });
-        ui.checkbox(&mut opts.wand_eight_connected, "Diagonal neighbours");
+        tip(ui.checkbox(&mut opts.wand_eight_connected, "Diagonal neighbours"), "measure.diagonal");
     }
 
     // Value readout in a fixed-height row.
@@ -267,7 +275,7 @@ pub fn measure_panel_with(
     ui.allocate_ui_with_layout(vec2(ui.available_width(), row_h), Layout::left_to_right(Align::Center), |ui| {
         ui.set_min_height(row_h);
         let t = hover_text.filter(|t| !t.is_empty()).unwrap_or("-");
-        ui.add(Label::new(RichText::new(t).monospace().small()).truncate());
+        tip(ui.add(Label::new(RichText::new(t).monospace().small()).truncate()), "measure.readout");
     });
     ui.separator();
 
@@ -297,20 +305,21 @@ pub fn measure_panel_with(
     }
 
     ui.horizontal_wrapped(|ui| {
-        ui.label("Coordinates");
-        ComboBox::from_id_salt("measure_coords").selected_text(state.coords.label()).show_ui(ui, |ui| {
+        tip(ui.label("Coordinates"), "measure.coords");
+        let combo = ComboBox::from_id_salt("measure_coords").selected_text(state.coords.label()).show_ui(ui, |ui| {
             for c in CoordSystem::ALL {
                 ui.selectable_value(&mut state.coords, c, c.label());
             }
         });
-        ui.checkbox(&mut state.show_stats, "Stats");
-        ui.checkbox(&mut state.show_coords, "xyz");
+        tip(combo.response, "measure.coords");
+        tip(ui.checkbox(&mut state.show_stats, "Stats"), "measure.stats");
+        tip(ui.checkbox(&mut state.show_coords, "xyz"), "measure.xyz");
     });
 
     ui.horizontal(|ui| {
         ui.label("List");
-        for (v, text) in [(ListView::All, "All"), (ListView::ByLabel, "By label")] {
-            let r = ui.selectable_label(state.view == v, text);
+        for (v, text, topic) in [(ListView::All, "All", "measure.view.all"), (ListView::ByLabel, "By label", "measure.view.by-label")] {
+            let r = tip(ui.selectable_label(state.view == v, text), topic);
             note(|| format!("view:{text}"), r.rect);
             if r.clicked() && state.view != v {
                 state.view = v;
@@ -318,6 +327,7 @@ pub fn measure_panel_with(
                 state.popup_owner = None;
             }
         }
+        info_button(ui, "measure.view.by-label");
     });
 
     match state.view {
@@ -337,37 +347,37 @@ pub fn measure_panel_with(
 
     ui.add_space(4.0);
     if let Some(id) = selected.filter(|id| list.get(*id).is_some())
-        && ui.button("Go to slice").on_hover_text("Show the slice of the selected measurement (or double-click its row)").clicked()
+        && tip(ui.button("Go to slice"), "measure.goto").clicked()
     {
         action = Some(MeasureAction::GoTo(id));
     }
     ui.horizontal_wrapped(|ui| {
-        if ui.button("Copy table").clicked() {
+        if tip(ui.button("Copy table"), "measure.copy").clicked() {
             action = Some(MeasureAction::CopyTable);
         }
-        if ui.button("Export CSV...").clicked() {
+        if tip(ui.button("Export CSV..."), "measure.export").clicked() {
             action = Some(MeasureAction::ExportCsv);
         }
         if state.confirm_clear {
-            if ui.add(Button::new(format!("Really clear {}?", list.len()))).clicked() {
+            if tip(ui.add(Button::new(format!("Really clear {}?", list.len()))), "measure.clear").clicked() {
                 state.confirm_clear = false;
                 action = Some(MeasureAction::Clear);
             }
             if ui.button("Cancel").clicked() {
                 state.confirm_clear = false;
             }
-        } else if ui.button("Clear").clicked() {
+        } else if tip(ui.button("Clear"), "measure.clear").clicked() {
             state.confirm_clear = true;
         }
     });
     if state.view == ListView::ByLabel {
         ui.horizontal_wrapped(|ui| {
-            let r = ui.button("Copy summary").on_hover_text("Copy the per-label totals");
+            let r = tip(ui.button("Copy summary"), "measure.group.copy");
             note(|| "copy_groups".into(), r.rect);
             if r.clicked() {
                 action = Some(MeasureAction::CopyGroups);
             }
-            let r = ui.button("Export summary CSV...").on_hover_text("Save the per-label totals as CSV");
+            let r = tip(ui.button("Export summary CSV..."), "measure.group.export");
             note(|| "export_groups".into(), r.rect);
             if r.clicked() {
                 action = Some(MeasureAction::ExportGroupsCsv);
@@ -413,16 +423,25 @@ fn member_table(
     egui::Grid::new(salt).striped(true).num_columns(headers.len() + 2).show(ui, |ui| {
         ui.label("");
         for (i, h) in headers.iter().enumerate() {
-            ui.label(RichText::new(h).strong());
+            let topic = match h.as_str() {
+                "id" => "measure.col.id",
+                "kind" => "measure.col.kind",
+                "slice" => "measure.col.slice",
+                "length" => "measure.col.length",
+                "area" => "measure.col.area",
+                s if s.starts_with("mean") => "measure.col.stats",
+                _ => "measure.col.xyz",
+            };
+            tip(ui.label(RichText::new(h).strong()), topic);
             if i == 0 {
                 // The editable label column sits right after the id.
-                ui.label(RichText::new("label").strong());
+                tip(ui.label(RichText::new("label").strong()), "measure.col.label");
             }
         }
         ui.end_row();
         for m in ids.iter().filter_map(|id| list.get(*id)) {
             let sel = selected == Some(m.id);
-            if ui.small_button("x").on_hover_text("Delete this measurement").clicked() {
+            if tip(ui.small_button("x"), "measure.delete").clicked() {
                 *action = Some(MeasureAction::Delete(m.id));
             }
             for (i, text) in row_cells(m, state).into_iter().enumerate() {
@@ -438,6 +457,7 @@ fn member_table(
                 };
                 if i == 0 {
                     note(|| format!("row:{}", m.id), r.rect);
+                    tip(r.clone(), "measure.row");
                 }
                 if r.double_clicked() {
                     *action = Some(MeasureAction::GoTo(m.id));
@@ -497,7 +517,7 @@ fn label_field(ui: &mut Ui, state: &mut MeasurePanelState, list: &MeasureList, l
     let edit = TextEdit::singleline(&mut text).id(field_id).hint_text("label").char_limit(rvox_measure::MAX_LABEL_CHARS).desired_width(LABEL_WIDTH);
     // `add_sized`: inside a grid a text field otherwise shrinks to a few characters.
     let size = vec2(LABEL_WIDTH, ui.spacing().interact_size.y);
-    let r = ui.add_sized(size, edit).on_hover_text("Name this measurement. Measurements with the same label are one structure (organ).");
+    let r = tip(ui.add_sized(size, edit), "measure.label");
     note(|| format!("label_field:{id}"), r.rect);
 
     if cancelled {
@@ -600,7 +620,7 @@ fn groups_view(ui: &mut Ui, state: &mut MeasurePanelState, list: &MeasureList, l
     if let Some((from, to)) = state.merge_confirm.clone() {
         ui.horizontal_wrapped(|ui| {
             ui.label(format!("Merge into existing label \"{to}\"?"));
-            let r = ui.button("Merge");
+            let r = tip(ui.button("Merge"), "measure.merge");
             note(|| "merge_confirm_ok".into(), r.rect);
             if r.clicked() {
                 *action = Some(MeasureAction::RenameLabel { from, to });
@@ -618,13 +638,14 @@ fn groups_view(ui: &mut Ui, state: &mut MeasurePanelState, list: &MeasureList, l
         ui.horizontal_wrapped(|ui| {
             ui.label(format!("Merge {} labels into", ticked.len()));
             let mut pick = chosen.clone();
-            ComboBox::from_id_salt("measure_merge_into").selected_text(chosen.clone()).show_ui(ui, |ui| {
+            let combo = ComboBox::from_id_salt("measure_merge_into").selected_text(chosen.clone()).show_ui(ui, |ui| {
                 for t in &ticked {
                     ui.selectable_value(&mut pick, t.clone(), t);
                 }
             });
+            tip(combo.response, "measure.merge-into");
             state.merge_into = pick.clone();
-            let r = ui.button("Merge");
+            let r = tip(ui.button("Merge"), "measure.merge");
             note(|| "multi_merge".into(), r.rect);
             if r.clicked() {
                 *action = Some(MeasureAction::MergeLabels { from: ticked.clone(), into: pick });
@@ -649,7 +670,7 @@ fn group_block(ui: &mut Ui, state: &mut MeasurePanelState, list: &MeasureList, l
     let header = egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), cid, true).show_header(ui, |ui| {
         if !g.is_unlabelled() {
             let mut on = is_ticked(&state.ticked, &g.label);
-            let r = ui.checkbox(&mut on, "").on_hover_text("Tick two or more labels to merge them");
+            let r = tip(ui.checkbox(&mut on, ""), "measure.group.tick");
             note(|| format!("group_tick:{}", g.label), r.rect);
             if r.changed() {
                 set_tick(&mut state.ticked, &g.label, on);
@@ -660,7 +681,7 @@ fn group_block(ui: &mut Ui, state: &mut MeasurePanelState, list: &MeasureList, l
         if renaming {
             group_rename_field(ui, state, labels, g, action);
         } else {
-            let r = ui.selectable_label(false, RichText::new(g.title()).strong());
+            let r = tip(ui.selectable_label(false, RichText::new(g.title()).strong()), "measure.group.title");
             note(|| format!("group_title:{}", g.label), r.rect);
             if r.clicked() && !g.is_unlabelled() {
                 *action = Some(MeasureAction::SelectLabel(g.label.clone()));
@@ -668,14 +689,14 @@ fn group_block(ui: &mut Ui, state: &mut MeasurePanelState, list: &MeasureList, l
         }
         // Normal text size: these totals are the point of the grouped view.
         ui.label(RichText::new(format!("{} meas.", g.count())).weak());
-        for (t, tip) in group_totals(g) {
+        for (t, extra_tip) in group_totals(g) {
             let r = ui.label(RichText::new(t));
-            if let Some(tip) = tip {
-                r.on_hover_text(tip);
+            if let Some(extra) = extra_tip {
+                tip_with(r, "measure.group.volume", &extra);
             }
         }
         if !g.is_unlabelled() {
-            let r = ui.small_button("Rename").on_hover_text("Rename this label on all its measurements");
+            let r = tip(ui.small_button("Rename"), "measure.group.rename");
             note(|| format!("group_rename:{}", g.label), r.rect);
             if r.clicked() {
                 state.group_rename = Some(GroupRename { from: g.label.clone(), buffer: g.label.clone(), focus_pending: true });
@@ -700,6 +721,7 @@ fn group_block(ui: &mut Ui, state: &mut MeasurePanelState, list: &MeasureList, l
                 }
             });
             note(|| format!("group_merge_into:{}", g.label), r.response.rect);
+            tip(r.response, "measure.group.merge-into");
         }
     });
     header.body(|ui| {

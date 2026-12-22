@@ -55,7 +55,7 @@ pub fn slice_view(ui: &mut Ui, texture: Option<&egui::TextureHandle>, title: &st
             }
         }
         let mut v = *index;
-        if ui.add(egui::Slider::new(&mut v, 0..=count - 1).text(format!("/ {}", count - 1))).changed() {
+        if rvox_ui_help::tip(ui.add(egui::Slider::new(&mut v, 0..=count - 1).text(format!("/ {}", count - 1))), "slice.index").changed() {
             *index = v;
             changed = true;
         }

@@ -2,6 +2,7 @@
 
 use crate::util::{clamp_hi, clamp_lo, format_bytes};
 use egui::Ui;
+use rvox_ui_help::tip;
 use rvox_core::{Decimation, Dims, LoadOptions, LoadQuality, Roi, SliceStack};
 
 const GIB: f64 = (1u64 << 30) as f64;
@@ -61,21 +62,21 @@ pub fn clamp_roi(roi: Roi, dims: Dims) -> Roi {
     Roi { x0, y0, z0, x1, y1, z1 }
 }
 
-fn int_range(ui: &mut Ui, label: &str, lo: &mut u32, hi: &mut u32, limit: u32, tip: &str) -> bool {
+fn int_range(ui: &mut Ui, label: &str, lo: &mut u32, hi: &mut u32, limit: u32, topic: &str) -> bool {
     let mut changed = false;
     ui.horizontal(|ui| {
-        ui.label(label).on_hover_text(tip);
+        tip(ui.label(label), topic);
         let mut a = *lo;
         let hi_now = *hi;
         let max_a = hi_now.saturating_sub(1);
-        if ui.add(egui::DragValue::new(&mut a).range(0..=max_a).speed(1.0)).on_hover_text("first voxel (inclusive)").changed() {
+        if tip(ui.add(egui::DragValue::new(&mut a).range(0..=max_a).speed(1.0)), topic).changed() {
             *lo = clamp_lo(a as f64, hi_now as f64, 1.0, 0.0) as u32;
             changed = true;
         }
         ui.label("to");
         let mut b = *hi;
         let lo_now = *lo;
-        if ui.add(egui::DragValue::new(&mut b).range((lo_now + 1)..=limit).speed(1.0)).on_hover_text("end voxel (exclusive)").changed() {
+        if tip(ui.add(egui::DragValue::new(&mut b).range((lo_now + 1)..=limit).speed(1.0)), topic).changed() {
             *hi = clamp_hi(b as f64, lo_now as f64, 1.0, limit as f64) as u32;
             changed = true;
         }
@@ -91,13 +92,13 @@ pub fn load_options_panel(ui: &mut Ui, opts: &mut LoadOptions, stack: Option<&Sl
     let full = stack.map(|s| s.dims());
 
     egui::Grid::new("rvox_load_opts").num_columns(2).spacing([8.0, 4.0]).show(ui, |ui| {
-        ui.label("Decimation").on_hover_text("Shrink factor applied on every axis while loading.");
+        tip(ui.label("Decimation"), "load.decimation");
         let text = match opts.decimation {
             Decimation::Auto => "Auto".to_string(),
             Decimation::Fixed(s) => format!("1/{s}"),
         };
-        egui::ComboBox::from_id_salt("rvox_decimation").selected_text(text).show_ui(ui, |ui| {
-            if ui.selectable_label(opts.decimation == Decimation::Auto, "Auto").on_hover_text("Smallest step that fits the memory budget and texture limit").clicked() {
+        let combo = egui::ComboBox::from_id_salt("rvox_decimation").selected_text(text).show_ui(ui, |ui| {
+            if tip(ui.selectable_label(opts.decimation == Decimation::Auto, "Auto"), "load.decimation.auto").clicked() {
                 opts.decimation = Decimation::Auto;
                 changed = true;
             }
@@ -109,43 +110,44 @@ pub fn load_options_panel(ui: &mut Ui, opts: &mut LoadOptions, stack: Option<&Sl
                 }
             }
         });
+        tip(combo.response, "load.decimation");
         ui.end_row();
 
-        ui.label("Quality").on_hover_text("Fast reads only every step-th slice file; Best averages all slices.");
+        tip(ui.label("Quality"), "load.quality");
         ui.horizontal(|ui| {
-            changed |= ui.selectable_value(&mut opts.quality, LoadQuality::Fast, "Fast").changed();
-            changed |= ui.selectable_value(&mut opts.quality, LoadQuality::Best, "Best").changed();
+            changed |= tip(ui.selectable_value(&mut opts.quality, LoadQuality::Fast, "Fast"), "load.quality").changed();
+            changed |= tip(ui.selectable_value(&mut opts.quality, LoadQuality::Best, "Best"), "load.quality").changed();
         });
         ui.end_row();
 
-        ui.label("Memory budget").on_hover_text("Largest loaded volume (used by Auto decimation).");
+        tip(ui.label("Memory budget"), "load.memory");
         let mut gb = opts.max_bytes as f64 / GIB;
-        if ui.add(egui::DragValue::new(&mut gb).range(0.05..=1024.0).speed(0.05).suffix(" GB").max_decimals(2)).changed() {
+        if tip(ui.add(egui::DragValue::new(&mut gb).range(0.05..=1024.0).speed(0.05).suffix(" GB").max_decimals(2)), "load.memory").changed() {
             opts.max_bytes = ((gb.clamp(0.05, 1024.0)) * GIB) as u64;
             changed = true;
         }
         ui.end_row();
 
-        ui.label("Max dimension").on_hover_text("Largest edge in voxels (GPU 3-D texture limit).");
-        changed |= ui.add(egui::DragValue::new(&mut opts.max_dim).range(64..=16384).suffix(" vox")).changed();
+        tip(ui.label("Max dimension"), "load.max-dim");
+        changed |= tip(ui.add(egui::DragValue::new(&mut opts.max_dim).range(64..=16384).suffix(" vox")), "load.max-dim").changed();
         ui.end_row();
 
-        ui.label("Threads").on_hover_text("Worker threads for reading and decoding. 0 = automatic.");
-        changed |= ui.add(egui::DragValue::new(&mut opts.threads).range(0..=256).custom_formatter(|v, _| {
+        tip(ui.label("Threads"), "load.threads");
+        changed |= tip(ui.add(egui::DragValue::new(&mut opts.threads).range(0..=256).custom_formatter(|v, _| {
             if v == 0.0 { "auto".to_string() } else { format!("{v}") }
-        })).changed();
+        })), "load.threads").changed();
         ui.end_row();
     });
 
     ui.separator();
     ui.horizontal(|ui| {
-        changed |= ui.checkbox(&mut opts.preview, "Preview").on_hover_text("Show a coarse volume first, then replace it with the full load.").changed();
-        changed |= ui.checkbox(&mut opts.use_cache, "Cache").on_hover_text("Read from / write to the on-disk volume cache.").changed();
+        changed |= tip(ui.checkbox(&mut opts.preview, "Preview"), "load.preview").changed();
+        changed |= tip(ui.checkbox(&mut opts.use_cache, "Cache"), "load.cache").changed();
     });
     if opts.preview {
         ui.horizontal(|ui| {
-            ui.label("Preview size");
-            changed |= ui.add(egui::DragValue::new(&mut opts.preview_max_dim).range(32..=1024).suffix(" vox")).on_hover_text("Longest edge of the preview volume.").changed();
+            tip(ui.label("Preview size"), "load.preview-size");
+            changed |= tip(ui.add(egui::DragValue::new(&mut opts.preview_max_dim).range(32..=1024).suffix(" vox")), "load.preview-size").changed();
         });
     }
 
@@ -153,7 +155,7 @@ pub fn load_options_panel(ui: &mut Ui, opts: &mut LoadOptions, stack: Option<&Sl
     ui.separator();
     let limits = full.unwrap_or(Dims::new(UNKNOWN_LIMIT, UNKNOWN_LIMIT, UNKNOWN_LIMIT));
     let mut enabled = opts.roi.is_some();
-    if ui.checkbox(&mut enabled, "Region of interest").on_hover_text("Load only a sub-box of the source stack (source voxel coordinates).").changed() {
+    if tip(ui.checkbox(&mut enabled, "Region of interest"), "load.roi").changed() {
         opts.roi = if enabled { Some(Roi::full(limits)) } else { None };
         changed = true;
     }
@@ -163,10 +165,10 @@ pub fn load_options_panel(ui: &mut Ui, opts: &mut LoadOptions, stack: Option<&Sl
             *roi = fixed;
             changed = true;
         }
-        changed |= int_range(ui, "Z (slices)", &mut roi.z0, &mut roi.z1, limits.z, "Slice range");
-        changed |= int_range(ui, "X (columns)", &mut roi.x0, &mut roi.x1, limits.x, "Column range");
-        changed |= int_range(ui, "Y (rows)", &mut roi.y0, &mut roi.y1, limits.y, "Row range");
-        if ui.small_button("Reset ROI").clicked() {
+        changed |= int_range(ui, "Z (slices)", &mut roi.z0, &mut roi.z1, limits.z, "load.roi.z");
+        changed |= int_range(ui, "X (columns)", &mut roi.x0, &mut roi.x1, limits.x, "load.roi.x");
+        changed |= int_range(ui, "Y (rows)", &mut roi.y0, &mut roi.y1, limits.y, "load.roi.y");
+        if tip(ui.small_button("Reset ROI"), "load.roi.reset").clicked() {
             *roi = Roi::full(limits);
             changed = true;
         }
@@ -176,7 +178,7 @@ pub fn load_options_panel(ui: &mut Ui, opts: &mut LoadOptions, stack: Option<&Sl
         ui.separator();
         let bpv = stack.info.voxel.bytes();
         let o = load_outcome(opts, full, bpv);
-        egui::Grid::new("rvox_load_outcome").num_columns(2).show(ui, |ui| {
+        let grid = egui::Grid::new("rvox_load_outcome").num_columns(2).show(ui, |ui| {
             ui.label("Source");
             ui.label(format!("{} x {} x {}", o.source.x, o.source.y, o.source.z));
             ui.end_row();
@@ -190,6 +192,7 @@ pub fn load_options_panel(ui: &mut Ui, opts: &mut LoadOptions, stack: Option<&Sl
             ui.label(format!("{:.2} GB ({})", o.bytes as f64 / GIB, format_bytes(o.bytes)));
             ui.end_row();
         });
+        tip(grid.response, "load.outcome");
         if o.exceeds_max_dim {
             ui.colored_label(ui.visuals().warn_fg_color, format!("Warning: longest edge {} exceeds the {} voxel limit.", o.dims.max_dim(), opts.max_dim));
         }

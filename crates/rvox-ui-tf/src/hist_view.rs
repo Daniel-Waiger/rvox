@@ -2,6 +2,7 @@
 
 use crate::draw::{PAD, draw_grid, draw_histogram};
 use crate::logic::{PlotMap, min_window_gap, move_window_handle, sanitize_window};
+use rvox_ui_help::tip;
 use egui::{Color32, Rect, Sense, Stroke, Ui, pos2, vec2};
 use rvox_core::Histogram;
 
@@ -33,11 +34,11 @@ impl HistogramView {
         let maxf = max_value as f64;
 
         ui.horizontal(|ui| {
-            ui.checkbox(&mut self.log_scale, "Log");
-            ui.label("Window:");
+            tip(ui.checkbox(&mut self.log_scale, "Log"), "tf.log");
+            tip(ui.label("Window:"), "tf.window");
             for h in 0..2 {
                 let mut raw = window[h] as f64 * maxf;
-                let r = ui.add(egui::DragValue::new(&mut raw).speed(maxf / 500.0).range(0.0..=maxf).max_decimals(0));
+                let r = tip(ui.add(egui::DragValue::new(&mut raw).speed(maxf / 500.0).range(0.0..=maxf).max_decimals(0)), "tf.window");
                 if r.changed() {
                     changed |= move_window_handle(window, h, (raw / maxf) as f32, gap);
                 }
@@ -51,6 +52,7 @@ impl HistogramView {
             return changed;
         }
         let (rect, resp) = ui.allocate_exact_size(vec2(w.min(8192.0), HEIGHT), Sense::click_and_drag());
+        let resp = tip(resp, "tf.histogram");
         self.last_canvas = Some(rect);
         let plot = rect.shrink2(vec2(PAD, 6.0));
         let map = PlotMap::new(plot.left(), plot.top(), plot.width(), plot.height());
