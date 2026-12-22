@@ -14,7 +14,7 @@ if [ -z "$SKIP_TOURS" ]; then
 fi
 
 # ---- the window at a glance ---------------------------------------------------------------
-ann $OUT/window-3d.png 01a window-3d -- \
+ann $OUT/window-3d.jpg 01a window-3d -- \
   "rect:8/2/146/20;side=bottom" "rect:6/27/176/24;side=bottom" "rect:300/120/500/300;side=top;box=0" \
   "region.section.dataset;side=left" "region.section.flight-recorder;side=top" "status.message;dx=-2;dy=-2;dw=4;dh=4;side=top"
 ann $OUT/window-slice.jpg 01a window-slice -- \
