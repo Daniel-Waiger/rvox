@@ -1,0 +1,166 @@
+# Manual chapter 8, tutorial 3: Make a movie (3D view tab, flight recorder, Export).
+# Run through make.sh. Output: video/03-make-a-movie.mp4 and the pictures t3-*.
+window 1280 720
+record start 03-make-a-movie.mp4 fps=15 quality=55
+
+title "Tutorial 3" sub="Make a movie" dur=3
+wait 0.5
+
+# ---------- Stage 1: open the dataset ----------
+title "Stage 1" sub="Open the dataset" dur=2.5
+caption "Click File, then Open folder."
+menu File
+highlight text:"Open folder..." dur=1.5
+caption "Windows shows a folder window. Choose the dataset folder."
+wait 3
+close-menu
+caption "RVox opens the dataset."
+open E:/PROJECTS/WS-core/sandbox/dalit/14.9.26/110.26_5/REC
+wait loaded timeout=600
+wait settled
+shot t3-start crop=region.viewport pad=0 caption=off cursor=off
+shot t3-layout caption=off cursor=off
+pause 2
+
+# ---------- Stage 2: set up the picture ----------
+title "Stage 2" sub="Set up the picture" dur=2.5
+caption "Click the Dataset header to close the section."
+click region.section.dataset
+wait 1.5
+caption "Click the Render header to close the section."
+click region.section.render
+wait 1.5
+caption "Turn the wheel over the side panel to scroll it."
+wheel region.side -6 dur=0.8
+wait 1.5
+caption "Click the Presets list."
+highlight tf.presets dur=1.2
+click text:Presets
+wait 1.5
+caption "Click Hot metal."
+click text:"Hot metal"
+wait settled
+shot t3-preset crop=region.viewport pad=0 caption=off cursor=off
+pause 1.5
+caption "Scroll the side panel up again."
+wheel region.side 8 dur=0.8
+wait 1.5
+caption "Click the lower Window value and type 25."
+highlight text[1]:"1" dur=1.2
+click text[1]:"1"
+type "25"
+key Enter
+wait settled
+pause 1.5
+caption "Click the Transfer function header to close it."
+click region.section.transfer-function
+wait 1
+caption "Click Iso in the Camera section."
+highlight camera.view.iso dur=1.2
+click camera.view.iso
+wait settled
+caption "Click the Clipping header to open it."
+click region.section.clipping
+wait 1.5
+shot t3-before-cut crop=region.viewport,region.side pad=0 caption=off cursor=off
+caption "Hold Shift and drag the top face of the box down."
+hold shift
+move region.viewport@0.5,0.5
+wait 1.5
+drag region.viewport@0.5,0.5 region.viewport@0.5,0.60 dur=1.4
+release shift
+wait settled
+shot t3-after-cut crop=region.viewport,region.side pad=0 caption=off cursor=off
+pause 2
+
+# ---------- Stage 3: turntable ----------
+title "Stage 3" sub="Make a turntable" dur=2.5
+caption "Click Turntable in the Flight recorder." pos=top
+highlight flight.turntable dur=1.2
+shot t3-timeline-empty crop=region.timeline pad=0 caption=off cursor=off
+click flight.turntable
+wait 1.5
+shot t3-timeline-turntable crop=region.timeline pad=0 caption=off cursor=off
+caption "The timeline now holds one full turn. It lasts 6 seconds." pos=top
+pause 3
+caption "Click Play." pos=top
+highlight flight.play dur=1.0
+click flight.play
+caption "The view turns. Turntable switches Loop on." pos=top
+wait 7
+caption "Click Stop to end the loop." pos=top
+click flight.play
+wait settled
+pause 1.5
+
+# ---------- Stage 4: own keyframes ----------
+title "Stage 4" sub="Make your own keyframes" dur=2.5
+caption "Click the rewind button." pos=top
+click flight.rewind
+wait settled
+caption "Click Clear to delete all keyframes." pos=top
+click flight.clear
+wait 1.5
+caption "Click Add key to store this view." pos=top
+click flight.add-key
+wait 1.5
+shot t3-timeline-key1 crop=region.timeline pad=0 caption=off cursor=off
+caption "Left drag turns the volume." pos=top
+drag region.viewport@0.40,0.50 region.viewport@0.52,0.50 dur=1.4
+wait settled
+caption "Click Add key again. The new key is 1 second later." pos=top
+click flight.add-key
+wait 1.5
+caption "Hold Shift and drag the top face down." pos=top
+hold shift
+move region.viewport@0.5,0.5
+wait 1.5
+drag region.viewport@0.5,0.5 region.viewport@0.5,0.57 dur=1.4
+release shift
+wait settled
+caption "Click Add key a third time." pos=top
+click flight.add-key
+wait 1.5
+shot t3-timeline-keys crop=region.timeline pad=0 caption=off cursor=off
+caption "Click the scrub bar to move in time." pos=top
+click flight.scrub@0.5,0.5
+wait settled
+pause 1.5
+caption "Click the rewind button." pos=top
+click flight.rewind
+wait settled
+caption "Click Play." pos=top
+click flight.play
+wait 5.5
+caption "The view turns and the cut moves in. Click Stop." pos=top
+click flight.play
+wait settled
+pause 1.5
+
+# ---------- Stage 5: export ----------
+title "Stage 5" sub="Export the movie" dur=2.5
+caption "Click Export movie." pos=top
+click flight.export-movie
+wait target text:"Choose file and start..."
+wait settled
+shot t3-export-window crop=export.kind.image,export.kind.frames,export.go,export.size pad=45 caption=off cursor=off
+caption "In the Export window, click 1280x720." pos=top
+highlight text:"1280x720" dur=1.2
+click text:"1280x720"
+wait 1
+caption "Set the movie quality with the slider." pos=top
+highlight export.quality dur=1.5
+wait 1.5
+caption "Click Choose file and start." pos=top
+highlight export.go dur=1.5
+caption "Windows asks for a file name. Keep rvox.mp4 and click Save." pos=top
+wait 4
+caption "The program renders the movie. A message tells you when it is ready." pos=top
+wait 3.5
+caption "In that message, click Play in web browser." pos=top
+wait 3.5
+close-windows
+wait 1
+caption
+title "You have made a movie" sub="The movie plays in your web browser" dur=3
+record stop

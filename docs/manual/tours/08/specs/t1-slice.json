@@ -1,0 +1,25 @@
+{
+ "accent": [
+  255,
+  196,
+  40
+ ],
+ "items": [
+  {
+   "type": "callout",
+   "target": "region.tab.slice"
+  },
+  {
+   "type": "callout",
+   "target": "text:Plane"
+  },
+  {
+   "type": "callout",
+   "target": "slice.index"
+  },
+  {
+   "type": "callout",
+   "target": "region.slice.xy"
+  }
+ ]
+}

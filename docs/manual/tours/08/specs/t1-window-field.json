@@ -1,0 +1,17 @@
+{
+ "accent": [
+  255,
+  196,
+  40
+ ],
+ "items": [
+  {
+   "type": "callout",
+   "target": "text:Window:"
+  },
+  {
+   "type": "callout",
+   "target": "tf.histogram"
+  }
+ ]
+}

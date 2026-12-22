@@ -1,0 +1,166 @@
+# Manual chapter 8, tutorial 1: Look at a dataset (both tabs).
+# Run through make.sh. Output: video/01-look-at-a-dataset.mp4 and the pictures t1-*.
+window 1280 720
+record start 01-look-at-a-dataset.mp4 fps=15 quality=55
+
+title "Tutorial 1" sub="Look at a dataset" dur=3
+wait 0.5
+
+# ---------- Stage 1: open the dataset ----------
+title "Stage 1" sub="Open the dataset" dur=2.5
+caption "Click File, then Open folder."
+menu File
+highlight text:"Open folder..." dur=1.5
+caption "Windows shows a folder window. Choose the dataset folder."
+wait 3
+close-menu
+caption "RVox opens the dataset."
+open E:/PROJECTS/WS-core/sandbox/dalit/14.9.26/110.26_5/REC
+wait loaded timeout=600
+wait settled
+shot t1-layout caption=off cursor=off
+pause 2.5
+caption "The Dataset section shows the size of the volume."
+highlight dataset.dimensions dur=1.5
+shot t1-dataset crop=region.section.dataset,dataset.dimensions,text:"Physical size",dataset.voxel-size pad=10 caption=off cursor=off
+caption "The voxel size is the edge of one voxel."
+highlight dataset.voxel-size dur=1.5
+pause 1.5
+caption "Click the Dataset header to close the section."
+click region.section.dataset
+wait 2
+
+# ---------- Stage 2: the 3D view ----------
+title "Stage 2" sub="The 3D view" dur=2.5
+wait settled
+shot t1-fit crop=region.viewport pad=0 caption=off cursor=off
+caption "Left drag turns the volume."
+drag region.viewport@0.40,0.50 region.viewport@0.52,0.46 dur=1.6
+wait settled
+caption "Right drag moves the volume."
+drag region.viewport@0.50,0.50 region.viewport@0.44,0.52 dur=1.4 button=right
+wait settled
+caption "Turn the wheel to zoom in."
+wheel region.viewport@0.5,0.5 3 dur=1.2
+wait settled
+shot t1-turned crop=region.viewport pad=0 caption=off cursor=off
+pause 1.5
+caption "Double-click the view to fit the volume again."
+double-click region.viewport@0.5,0.5
+wait settled
+pause 1.5
+
+caption "In the Render section, click the Mode list."
+shot t1-mode-before crop=region.viewport pad=0 caption=off cursor=off
+click text:Composite
+wait 1
+shot t1-mode-list crop=region.side pad=0 caption=off cursor=off
+caption "Click Max intensity (MIP)."
+click text:"Max intensity (MIP)"
+wait settled
+shot t1-mode-after crop=region.viewport pad=0 caption=off cursor=off
+pause 2
+caption "Choose Composite again."
+click text:"Max intensity (MIP)"
+click text:Composite
+wait settled
+pause 1
+
+caption "Click the Render header to close the section."
+click region.section.render
+wait 1
+caption "Turn the wheel over the side panel to scroll it."
+wheel region.side -6 dur=0.8
+wait 1.5
+caption "Click the Presets list."
+highlight tf.presets dur=1.2
+shot t1-preset-before crop=region.viewport pad=0 caption=off cursor=off
+click text:Presets
+wait 1
+shot t1-preset-list crop=region.side,region.timeline pad=0 caption=off cursor=off
+caption "Click Hot metal."
+click text:"Hot metal"
+wait settled
+shot t1-preset-after crop=region.viewport pad=0 caption=off cursor=off
+pause 2.5
+
+caption "Scroll the side panel up again."
+wheel region.side 8 dur=0.8
+wait 1
+caption "Click the lower Window value and type 25."
+highlight text[1]:"1" dur=1.2
+shot t1-window-field crop=region.side pad=0 caption=off cursor=off
+click text[1]:"1"
+key Ctrl+A
+type "25"
+key Enter
+wait settled
+shot t1-window crop=region.viewport pad=0 caption=off cursor=off
+pause 2.5
+
+caption "Click the Transfer function header to close it."
+click region.section.transfer-function
+caption "In the Camera section, click Iso for a standard view."
+highlight camera.view.iso dur=1.2
+click camera.view.iso
+wait settled
+pause 1
+caption "Click the Clipping header to open it."
+click region.section.clipping
+wait 1.5
+shot t1-cut-before crop=region.viewport,region.side pad=0 caption=off cursor=off
+caption "Hold Shift and drag the top face of the box down."
+hold shift
+move region.viewport@0.5,0.5
+wait 1.5
+drag region.viewport@0.5,0.5 region.viewport@0.5,0.66 dur=1.6
+release shift
+wait settled
+shot t1-cut-after crop=region.viewport,region.side pad=0 caption=off cursor=off
+caption "The Z max value shows how much you cut."
+highlight clip.z dur=1.5
+pause 1.5
+caption "Click Reset box to remove the cut."
+click text:"Reset box"
+wait settled
+shot t1-cut-reset crop=region.viewport,region.side pad=0 caption=off cursor=off
+pause 2
+
+# ---------- Stage 3: the Slice view ----------
+title "Stage 3" sub="The Slice view" dur=2.5
+caption "Click the Slice view tab."
+click region.tab.slice
+wait settled
+caption "Click the Dataset header to close the section."
+click region.section.dataset
+wait 2.5
+shot t1-slice caption=off cursor=off
+shot t1-slice-before crop=region.slice pad=0 caption=off cursor=off
+pause 1.5
+caption "Turn the wheel over the slice image to change slice."
+wheel region.slice.xy -8 dur=1.4
+wait settled
+shot t1-slice-after crop=region.slice pad=0 caption=off cursor=off
+pause 1.5
+caption "Drag the Slice slider to go further."
+drag slice.index@0.34,0.5 slice.index@0.62,0.5 dur=1.2
+wait settled
+caption "Click XZ to change the plane."
+click text:XZ
+wait settled
+shot t1-plane-xz crop=region.slice pad=0 caption=off cursor=off
+pause 2
+caption "Click Ortho to see three planes."
+click text:Ortho
+wait settled
+shot t1-ortho caption=off cursor=off
+shot t1-ortho-a crop=region.slice pad=0 caption=off cursor=off
+pause 2
+caption "Drag in a view to move the crosshair."
+drag slice.xy:0.35,0.5 slice.xy:0.6,0.4 dur=1.4
+wait settled
+shot t1-ortho-b crop=region.slice pad=0 caption=off cursor=off
+pause 3
+caption
+title "You can now look at a dataset" sub="Next: Tutorial 2, Measure a structure" dur=3
+record stop

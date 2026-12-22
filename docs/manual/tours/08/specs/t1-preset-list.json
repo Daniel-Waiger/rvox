@@ -1,0 +1,17 @@
+{
+ "accent": [
+  255,
+  196,
+  40
+ ],
+ "items": [
+  {
+   "type": "callout",
+   "target": "tf.presets"
+  },
+  {
+   "type": "callout",
+   "target": "text:Hot metal"
+  }
+ ]
+}

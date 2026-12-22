@@ -1,0 +1,25 @@
+{
+ "accent": [
+  255,
+  196,
+  40
+ ],
+ "items": [
+  {
+   "type": "callout",
+   "target": "export.kind.movie"
+  },
+  {
+   "type": "callout",
+   "target": "text:1280x720"
+  },
+  {
+   "type": "callout",
+   "target": "export.quality"
+  },
+  {
+   "type": "callout",
+   "target": "export.go"
+  }
+ ]
+}

@@ -1,0 +1,49 @@
+{
+ "accent": [
+  255,
+  196,
+  40
+ ],
+ "items": [
+  {
+   "type": "callout",
+   "rect": [
+    0,
+    28,
+    190,
+    24
+   ],
+   "side": "right"
+  },
+  {
+   "type": "callout",
+   "rect": [
+    2,
+    58,
+    796,
+    444
+   ],
+   "side": "left"
+  },
+  {
+   "type": "callout",
+   "rect": [
+    810,
+    33,
+    462,
+    26
+   ],
+   "side": "left"
+  },
+  {
+   "type": "callout",
+   "rect": [
+    8,
+    516,
+    1264,
+    26
+   ],
+   "side": "top"
+  }
+ ]
+}

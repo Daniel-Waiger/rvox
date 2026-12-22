@@ -1,0 +1,21 @@
+{
+ "accent": [
+  255,
+  196,
+  40
+ ],
+ "items": [
+  {
+   "type": "callout",
+   "target": "dataset.dimensions"
+  },
+  {
+   "type": "callout",
+   "target": "dataset.voxel-size"
+  },
+  {
+   "type": "callout",
+   "target": "text:Physical size"
+  }
+ ]
+}

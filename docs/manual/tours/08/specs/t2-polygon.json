@@ -1,0 +1,21 @@
+{
+ "accent": [
+  255,
+  196,
+  40
+ ],
+ "items": [
+  {
+   "type": "callout",
+   "target": "measure.tool.polygon"
+  },
+  {
+   "type": "callout",
+   "target": "region.slice.xy"
+  },
+  {
+   "type": "callout",
+   "target": "measure.col.area"
+  }
+ ]
+}
