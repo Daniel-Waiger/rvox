@@ -1,0 +1,396 @@
+# 7. Menus and tools
+
+This chapter is a reference of every item in the **File**, **View**, **Tools** and **Help** menus. It also lists the keyboard shortcuts and the command line. At the end it helps you when something goes wrong.
+
+**In this chapter**
+
+- [Menu bar](#menu)
+- [File menu](#menu.file)
+- [View menu](#menu.view)
+- [Tools menu](#menu.tools)
+- [Help menu](#menu.help)
+- [Keyboard shortcuts](#shortcuts)
+- [Command line](#cli)
+- [If something goes wrong](#trouble)
+
+<a id="menu"></a>
+## Menu bar
+
+**In short:** The menu bar is at the top left of the window. It has four menus: **File**, **View**, **Tools** and **Help**. Rest the pointer on an item to read a tooltip.
+
+**Details**
+
+Click a menu name to open the menu. Click an item to run it. Click outside the menu, or press `Esc`, to close it. A grey item cannot be used now.
+
+![The menu bar with the four menus](img/07/menu-bar.png)
+
+*The menu bar. The pointers show File (1), View (2), Tools (3) and Help (4).*
+
+<a id="menu.file"></a>
+## File menu
+
+**In short:** **File** opens data, saves projects, exports pictures, movies and volumes, and closes the program.
+
+**Details**
+
+![The File menu](img/07/menu-file.png)
+
+*The File menu. The two grey items need an earlier export.*
+
+| Item | Function |
+|---|---|
+| <a id="menu.file.open-folder"></a>**Open folder...** (`Ctrl`+`O`) | Opens a folder of slice files. A folder dialog opens. It starts in the folder of the last dataset. |
+| <a id="menu.file.open-file"></a>**Open file...** | Opens one slice file or one volume file. The dialog shows "Images and volumes" (bmp, tif, tiff, png, jpg, jpeg, nrrd, nhdr, mhd, mha, raw, vol) and "All files". |
+| <a id="menu.file.open-recent"></a>**Open recent** | A list of datasets that you opened before. Click one to open it. The list keeps 20 entries. It shows "No recent datasets" when it is empty. |
+| <a id="menu.file.open-project"></a>**Open project...** | Opens a project file. |
+| <a id="menu.file.save-project"></a>**Save project...** | Saves a project file. |
+| <a id="menu.file.export-screenshot"></a>**Export screenshot...** | Opens the **Export** window for one image. See [Export window](04-flight-recorder-and-export.md#export). |
+| <a id="menu.file.export-movie"></a>**Export movie / frames...** | Opens the **Export** window for a movie. |
+| <a id="menu.file.play-last-movie"></a>**Play last movie in web browser** | Plays the last exported MP4 in your web browser. It is grey for an AVI file and before the first export. |
+| <a id="menu.file.show-last-export"></a>**Show last export in folder** | Opens the folder of the last exported file. |
+| <a id="menu.file.export-volume"></a>**Export volume** | A submenu with four formats. See below. |
+| <a id="menu.file.quit"></a>**Quit** | Closes the program. The program saves your settings. |
+
+Loading is described in [Get started](01-get-started.md). A dropped folder or file opens as well (only the first one if you drop several).
+
+![The Open recent submenu](img/07/menu-recent.png)
+
+*Open recent shows the full path of each dataset.*
+
+### Projects
+
+**In short:** A project file saves your viewing session, so that you can continue later. It does not hold the data and it does not hold measurements.
+
+**Details**
+
+A project file is a text file with the name `<folder>.rvox.json`. It stores:
+
+- the path of the dataset and the load options (decimation, region and so on);
+- the transfer function, with the five curves;
+- the camera;
+- the render settings: mode, quality, window, opacity, lighting, clipping box, cutting plane, background and overlays;
+- the flight recorder: keyframes, **fps** and **Loop**.
+
+A project does **not** store the slice view (plane, slice number, window of the slice), the measurements and labels, the size of the window and the open sections.
+
+CAUTION: Export the measurements to a CSV file before you close the program. The project does not keep them. See [Measure](06-measure.md).
+
+To save a project, click **Save project...**, choose a name and click **Save**. To open one, click **Open project...**, or drop the `.json` file on the window, or start `rvox project.rvox.json`. The program restores the settings and then loads the dataset again, with your view.
+
+The project also stores the path of the dataset relative to the project file. When the data or the project moved, the program tries the stored path first. If it is not there, the program tries the relative path next to the project file. If both fail, the program shows "Could not open the dataset" and keeps your settings. Open the dataset by hand then.
+
+A project of a newer program version still opens. Fields that the program does not know are ignored. Fields that are missing get default values.
+
+### Export volume
+
+**In short:** **Export volume** saves the loaded volume as a new file in a format that other programs read.
+
+**Details**
+
+The program saves the volume as it is in memory. If the program loaded the data with decimation or a region, the file has that smaller size. The window and the transfer function are not applied. A progress bar and a **Cancel** button show in the status bar.
+
+| Item | Function |
+|---|---|
+| <a id="menu.file.export-volume.nrrd"></a>**NRRD (.nrrd)** | One file. Raw data, little endian, 8-bit or 16-bit. The voxel size is in micrometres. |
+| <a id="menu.file.export-volume.mhd"></a>**MetaImage (.mhd + .raw)** | A text header and a data file with the same name and the extension `.raw`. The voxel size is in millimetres. |
+| <a id="menu.file.export-volume.raw"></a>**Raw (.raw)** | Voxel data only, little endian, no header. You must know the size and the type. |
+| <a id="menu.file.export-volume.tiff"></a>**TIFF stack (folder)** | One grey TIFF file for each slice in a folder, with names `<name>_0000.tif`. |
+
+![The Export volume submenu](img/07/menu-export-volume.png)
+
+*The four volume formats.*
+
+If the full-resolution data is not loaded yet, the program shows "Wait until the full-resolution data has loaded before exporting." If no data is open it shows "Open a dataset first."
+
+<a id="menu.view"></a>
+## View menu
+
+**In short:** **View** changes the camera, the overlays, the tab and the panels.
+
+**Details**
+
+![The View menu](img/07/menu-view.png)
+
+*The View menu.*
+
+| Item | Function |
+|---|---|
+| <a id="menu.view.standard-views"></a>**Standard views** | A submenu: **Front**, **Back**, **Left**, **Right**, **Top**, **Bottom**, **Isometric** and **Slice direction**. |
+| <a id="menu.view.fit"></a>**Fit to window** | Frames the whole volume. Shortcut: `F` or double-click in the 3D view. |
+| <a id="menu.view.projection"></a>**Projection** | A submenu: **Perspective** or **Orthographic**. |
+| <a id="menu.view.box"></a>**Bounding box** | Shows or hides the box around the volume. On by default. |
+| <a id="menu.view.axes"></a>**Axes** | Shows or hides the X, Y and Z axes at the bottom left. On by default. |
+| <a id="menu.view.scale-bar"></a>**Scale bar** | Shows or hides the scale bar at the bottom right. On by default. |
+| <a id="menu.view.tab-3d"></a>**3D view** (`Ctrl`+`1`) | Shows the 3D view tab. |
+| <a id="menu.view.tab-slice"></a>**Slice view** (`Ctrl`+`2`) | Shows the Slice view tab. See [Slice view](05-slice-view.md). |
+| <a id="menu.view.side-panel"></a>**Side panel** | Shows or hides the side panel on the right. |
+| <a id="menu.view.timeline"></a>**Timeline** | Shows or hides the flight recorder. It is grey in the Slice view tab. |
+
+The three overlay items are the same settings as **Box**, **Axes** and **Scale bar** in the Render section. An export draws them into the picture. See [Overlays in exported pictures](04-flight-recorder-and-export.md#export-overlays).
+
+**Standard views.** The camera turns to a fixed direction and keeps the distance. Use **Fit to window** after it. See [Camera](02-3d-view.md#camera).
+
+![The eight standard views of the example data](img/07/views.jpg)
+
+*Front, Back, Left, Right (top row); Top, Bottom, Isometric, Slice direction (bottom row).*
+
+![The Standard views submenu](img/07/menu-views.png)
+
+*The Standard views submenu.*
+
+**Projection.** **Perspective** shows depth: far parts look smaller. **Orthographic** keeps parallel lines parallel. The first picture below is Perspective. The second is Orthographic.
+
+![Before: Perspective. After: Orthographic.](img/07/projection.png)
+
+*The same view in Perspective and in Orthographic projection.*
+
+![The Projection submenu](img/07/menu-projection.png)
+
+*The Projection submenu.*
+
+**Side panel and Timeline.** Hide both to give the 3D view the whole window. Show them again with the same items.
+
+![Before: side panel and timeline shown. After: both hidden.](img/07/panels.jpg)
+
+*The window with and without the side panel and the timeline.*
+
+<a id="menu.tools"></a>
+## Tools menu
+
+**In short:** **Tools** checks the system, shows the log and clears the cache.
+
+**Details**
+
+![The Tools menu](img/07/menu-tools.png)
+
+*The Tools menu.*
+
+| Item | Function |
+|---|---|
+| <a id="menu.tools.diagnostics"></a>**Diagnostics...** | Opens the **Diagnostics** window. See [Diagnostics](#diagnostics). |
+| <a id="menu.tools.log"></a>**Show log** | Opens the **Log** window. See [Log](#log). |
+| <a id="menu.tools.log-folder"></a>**Open log folder** | Opens the folder of the log files in Windows Explorer. |
+| <a id="menu.tools.clear-cache"></a>**Clear volume cache** | Deletes all volumes that the program saved on disk. |
+
+**Clear volume cache.** The program saves each loaded volume in a cache folder. The next load of the same data is then very fast (under a second for the example data). The default folder is `%LOCALAPPDATA%\rvox\cache`. The default limit is 50 GB. When the limit is reached, the program removes old entries.
+
+CAUTION: **Clear volume cache** asks no question and deletes all entries at once. The next load of each dataset is slow again. The status bar then shows "Cache cleared: N entries removed."
+
+<a id="diagnostics"></a>
+### Diagnostics window
+
+**In short:** The **Diagnostics** window shows a report about your graphics card, your system and the program. Send it with a support request.
+
+**Details**
+
+<a id="diagnostics.copy"></a>**Copy** puts the whole report on the clipboard. <a id="diagnostics.refresh"></a>**Refresh** collects the data again. The **i** button opens this manual. While the program collects the data, the window shows "Collecting information ...".
+
+![The top of the Diagnostics window](img/07/diagnostics.png)
+
+*The top of the Diagnostics window: Copy, Refresh and the **i** button, then the first lines of the report.*
+
+The report has these parts (the text in angle brackets depends on your PC):
+
+```text
+RVox diagnostics
+================
+Version:        0.1.0
+OS:             windows x86_64
+CPU threads:    40
+Memory:         unknown
+Remote session: yes (RDP-Tcp#3)
+Cache:          C:\Users\<name>\AppData\Local\rvox\cache (31129.7 MB)
+Log file:       C:\Users\<name>\AppData\Local\rvox\logs\rvox.log
+
+GPU adapters (5):
+  [0] *selected* NVIDIA RTX A6000 | backend Vulkan | type DiscreteGpu | driver ...
+  ...
+Notes:
+  - Running in a Remote Desktop (RDP) session: Windows usually hides the real GPU ...
+```
+
+| Line | Meaning |
+|---|---|
+| Version, OS, CPU threads | The program version and the computer. |
+| Memory | The memory of the computer. On Windows it shows "unknown". |
+| Remote session | "yes" in a Remote Desktop session. |
+| Cache, Log file | The folders and the size of the cache. |
+| GPU adapters | Each graphics adapter, its graphics API (Vulkan or Dx12), its type and its driver. `*selected*` marks the adapter that the program uses. |
+| Notes | Warnings: no adapter was found, only a software renderer is available, or you use Remote Desktop. |
+
+Send the report when the 3D view is black or very slow, when the program names no GPU, or when the program stops. The report holds the path of your user folder. You can remove it before you send the report.
+
+<a id="log"></a>
+### Log window
+
+**In short:** The **Log** window shows the latest lines of the log file. Use it to see what the program did.
+
+**Details**
+
+The window shows the last 300 lines, with the newest at the bottom, and the path of the log file at the top, next to an **i** button. Each line has a time, a level (INFO, WARN or ERROR) and a message.
+
+![The lines in the Log window](img/07/log-window.png)
+
+*Log lines: opening a dataset and sending it to the graphics card.*
+
+The log file is `rvox.log` in `%LOCALAPPDATA%\rvox\logs`. At 5 MB the program starts a new file and keeps 3 old ones (`rvox.log.1` to `rvox.log.3`). Warnings and errors are written at once. A crash is also written to the log.
+
+<a id="menu.help"></a>
+## Help menu
+
+**In short:** **Help** opens the manual, the list of mouse controls and the About window.
+
+**Details**
+
+![The Help menu](img/07/menu-help.png)
+
+*The Help menu.*
+
+| Item | Function |
+|---|---|
+| <a id="menu.help.manual"></a>**User manual** | Opens this manual in your web browser. |
+| <a id="menu.help.mouse-controls"></a>**Mouse controls** | Opens the **Mouse controls** window. |
+| <a id="menu.help.about"></a>**About RVox** | Opens the **About RVox** window. |
+
+**User manual.** The program looks for the manual in this order: the folder in the variable `RVOX_MANUAL_DIR`; the folder `manual` next to the program; the folder `docs/manual/html` two folders above the program. If it finds none, the status bar shows a warning, "The user manual is not installed", and the program opens the online copy.
+
+Each **i** button in the program opens the manual at the page of its control.
+
+<a id="help"></a>
+### Mouse controls window
+
+**In short:** The window lists all mouse and keyboard controls on one page.
+
+**Details**
+
+<a id="help.info"></a>The **i** button at the top opens this manual. The first part is for the 3D view. The second part is for the Slice view tab.
+
+![The Mouse controls window](img/07/mouse-controls.png)
+
+*The Mouse controls window.*
+
+<a id="about"></a>
+### About window
+
+**In short:** The window shows the version of the program and your graphics card.
+
+**Details**
+
+It shows "RVox 0.1.0", the short description, the priorities (load speed, clear errors, features) and the line "GPU: name (graphics API)".
+
+![The About RVox window](img/07/about.png)
+
+*The About RVox window.*
+
+<a id="shortcuts"></a>
+## Keyboard shortcuts
+
+**In short:** One table lists all keys.
+
+**Details**
+
+| Key | Where | Function |
+|---|---|---|
+| `Ctrl` + `O` | Everywhere | Open folder |
+| `Ctrl` + `1` | Everywhere | 3D view tab |
+| `Ctrl` + `2` | Everywhere | Slice view tab |
+| `F` | 3D view | Fit to window (not while you type in a field) |
+| `Esc` | Everywhere | Cancel a load that is running |
+| `Esc` | Slice view | Cancel a shape that you draw |
+| `Enter`, `Backspace` | Slice view, polygon | Close the polygon, remove the last corner |
+| Wheel, arrow keys, `PageUp`, `PageDown` | Slice view | Step to the previous or next slice (pointer on the image) |
+| `Ctrl` + wheel | Slice view | Zoom |
+| `Shift` + left drag | 3D view | Cut into the volume at a box face |
+| `Shift` + double-click | 3D view | Undo all cuts |
+| Arrow keys | Curve editor | Move the selected point by 0.005 |
+| `Shift` + arrow keys | Curve editor | Move the selected point by 0.05 |
+
+The mouse controls of the 3D view are in [3D view](02-3d-view.md#viewport). `Ctrl` is the command key on Windows.
+
+<a id="cli"></a>
+## Command line
+
+**In short:** `rvox` also works without a window. Use it to render pictures and movies in a script.
+
+**Details**
+
+`rvox` without a command starts the window. `rvox PATH` starts the window and opens the dataset, the file or the project at PATH. The option `--backend auto|vulkan|dx12` chooses the graphics API for every command. Use `rvox --help` or `rvox COMMAND --help` for the options.
+
+| Command | Function | Example |
+|---|---|---|
+| `render` | Renders one picture. Default size 1280x960. | `rvox render D:\scan --out view.png --size 1920x1080 --mode mip --preset Bone --view iso` |
+| `turntable` | Renders a turntable movie. Default 6 s, 30 fps, 1280x720. | `rvox turntable D:\scan --out spin.mp4 --seconds 6 --fps 30 --preset Bone` |
+| `info` | Prints facts about the dataset and the load. | `rvox info D:\scan` |
+| `diagnostics` | Prints the diagnostics report. | `rvox diagnostics` |
+| `demo` | Renders the built-in test volume. It needs no data. | `rvox demo --out demo.png` |
+| `play` | Plays an MP4 in the web browser. `--no-open` only prints the page path. | `rvox play spin.mp4` |
+
+Options of `render` and `turntable`: `--size WIDTHxHEIGHT`, `--mode composite|mip|minip|average|iso`, `--preset NAME`, `--view front|back|left|right|top|bottom|iso|slice`, `--step N` (decimation, 1 is full resolution) and `--no-cache`. A picture from the command line uses the preset **Greyscale** if you give no preset, the automatic window and all three overlays. The movie format comes from the extension: `.mp4` or `.avi`, quality 90.
+
+Example of `rvox info` on the example data:
+
+```text
+Dataset:      110.26_5_0.25AI_4K_3.5um__rec
+Slices:       1755 files, 4032 x 4032 px, U8, Bmp
+Pixel size:   3.54152 um (from ...\110.26_5_0.25AI_4K_3.5um__rec.log)
+Scanner:      SkyScan1272
+loaded in 0.04 s (total 0.04 s, from cache, decimated 1/2)
+Volume:       2016 x 2016 x 878 voxels, U8, 3403.1 MB
+Voxel size:   7.08304 x 7.08304 x 7.08304 um
+Physical:     14.28 x 14.28 x 6.22 mm
+Intensity:    min 0 max 254 mean 4.6 sd 10.6
+Auto window:  0.004 .. 0.271
+```
+
+A command that fails prints a line that starts with `error:` and returns a code that is not 0. Two more commands, `annotate` and `compose`, draw pointers on pictures and join two pictures. The authors of this manual use them.
+
+<a id="trouble"></a>
+## If something goes wrong
+
+**In short:** Read the message in the status bar or in the window "Something went wrong". Then look for the message below.
+
+**Details**
+
+The window "Something went wrong" has **OK**, **Copy message** and **Open log folder**. Use **Copy message** to send the text. The log has the same text.
+
+![The window Something went wrong after a folder without slices](img/07/error-dialog.png)
+
+*The window shows the reason in plain words. Here the folder has no slice files.*
+
+**There is no 3D picture, or it is black**
+
+1. Look at the right of the status bar. It shows the GPU.
+2. Open **Tools > Diagnostics...** and read the **Notes**.
+3. Update the graphics driver. Restart the program.
+4. Try another graphics API. Start `rvox --backend vulkan` or `rvox --backend dx12`.
+
+Messages: "No GPU backend is available: the program cannot draw 3-D views. See Tools > Diagnostics." and "The 3-D renderer could not start: ...". In a Remote Desktop session Windows often hides the real GPU. The program then uses a software adapter and says: "Only a software graphics adapter is available: 3-D rendering will be very slow." Use the computer directly, or a remote tool that keeps the GPU. After a driver reset the program says "The GPU device was lost ... Restart RVox".
+
+**The program is slow**
+
+- The first picture is a low-resolution preview. The full data follows. The 3D view shows "Sending full resolution to the graphics card ... n %" while it loads. For the example data this takes about 3.5 s.
+- Lower **Quality while moving** in the Render section.
+- Load the data with a larger decimation step. See [Load options](01-get-started.md).
+- A software adapter is slow. See above.
+
+**Out of GPU memory**
+
+The message is "GPU out of memory uploading a ... volume (... MB) ... Load with a larger decimation factor." Open **Load options**, raise **Decimation** or set a region, and click **Reload with these options**.
+
+**A dataset does not open**
+
+- "no slice stack found in ... (expected numbered images such as name_rec0000.bmp/.tif/.png/.jpg, at least 2)": the folder has fewer than 2 numbered slice files. Choose the folder that holds the slices.
+- "... does not exist": the path is wrong, or the drive is not connected.
+- A file type message, for example "NRRD encoding ... (only raw is supported; re-save uncompressed)" or "TIFF colour type ... (only 8/16-bit grey)": the program reads only the formats in [Get started](01-get-started.md).
+- A load that takes too long: press `Esc` to cancel it.
+
+**An export fails**
+
+The messages are in [Export window](04-flight-recorder-and-export.md#export): the 4096 x 2304 limit of MP4, the 1.9 GB limit of AVI, an empty path, and a preview that is not complete.
+
+**See also**
+
+- [Get started](01-get-started.md)
+- [3D view](02-3d-view.md)
+- [Flight recorder and export](04-flight-recorder-and-export.md)
+- [Tutorials](08-tutorials.md)
