@@ -2,7 +2,7 @@
 # Chapter 5 pictures. Run from the repository root:  docs/manual/tours/05/make.sh
 # Needs: rvox.exe (RVOX), Python with Pillow, the example dataset named in the tour.
 set -euo pipefail
-RVOX="${RVOX:-c:/Skyscan/software transfer/rvox-wt/bin/rvox.exe}"
+RVOX="${RVOX:-target/release/rvox.exe}"
 RAW="${RAW:-tour-out/manual/05}"
 OUT=docs/manual/img/05
 T=docs/manual/tours

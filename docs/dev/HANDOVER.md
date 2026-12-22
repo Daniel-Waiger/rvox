@@ -13,6 +13,8 @@ what is open.
   clear error messages.
 - Target machine: Windows Server 2019, 2 x NVIDIA RTX A6000, used over Remote Desktop.
 - Repository: `github.com/Daniel-Waiger/rvox` (private), branch `main`. Licence: MIT.
+- Working copy on the target machine: `D:\rvox` (moved there on 2026-12-22 from
+  `C:\Skyscan\software transfer\rvox`). No file in the repository depends on this path.
 
 ## 2. What it does today
 
@@ -60,8 +62,8 @@ python docs/manual/tours/check_tutorials.py
   `rvox --tour script.tour --tour-out folder`. `rvox annotate` adds numbered pointers,
   `rvox compose` makes before / after pictures, `record start … quality=` makes MP4.
 - To make the pictures of one manual chapter again: `bash docs/manual/tours/NN/make.sh`.
-  Always set `RVOX` to the current `target/release/rvox.exe` and `RAW` to a scratch folder:
-  some scripts still have an old program path as their default. `tours/08/make.sh`
+  Run it from the repository root. Set `RVOX` to the current `target/release/rvox.exe`
+  (the default of some scripts is `rvox` on the PATH) and `RAW` to a scratch folder. `tours/08/make.sh`
   records all three videos; to make one again, run its tour by hand.
 - The search bar of the manual is the `JS` text in `build_html.py`. It runs in the browser
   on the text of the page. `index.html?q=words` opens the page with a search.
@@ -124,7 +126,7 @@ python docs/manual/tours/check_tutorials.py
 | Ids after Clear | Owner to decide if ids start again at 1 |
 | NVIDIA driver update | Proposed for the original CTvox failures. Not done |
 | Windows Media Player | Cannot play any video in the Remote Desktop session. Cause not found. RVox has "Play in web browser" as the workaround |
-| Leftover folder | `../rvox-wt` holds a program copy and build logs. Safe to delete |
+| Leftover folder | `C:\Skyscan\software transfer\rvox-wt` (from before the move to `D:\rvox`) holds an old program copy and build logs. Safe to delete |
 
 ## 10. Last work completed (2026-12-22)
 
