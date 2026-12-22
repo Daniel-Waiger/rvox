@@ -1005,7 +1005,7 @@ impl RvoxApp {
 
     fn status_bar(&mut self, ui: &mut egui::Ui) {
         egui::Panel::bottom("status_bar").show(ui, |ui| {
-            rvox_ui_help::record_rect(ui.ctx(), "region.panel.status", ui.max_rect());
+            rvox_ui_help::record_rect(ui.ctx(), "region.panel.status", ui.max_rect().expand(8.0));
             let mut cancel_load = false;
             if let Some(l) = &self.state.load {
                 let label = if l.got_preview { "Loading full resolution" } else { "Loading" };
@@ -1071,7 +1071,7 @@ impl RvoxApp {
     fn timeline_panel(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         egui::Panel::bottom("timeline").resizable(false).show(ui, |ui| {
-            rvox_ui_help::record_rect(ui.ctx(), "region.panel.timeline", ui.max_rect());
+            rvox_ui_help::record_rect(ui.ctx(), "region.panel.timeline", ui.max_rect().expand(8.0));
             let force = self.sections_force;
             let shown = sections::section(ui, "Flight recorder", true, force, |ui| {
                 panels::timeline_panel(ui, &mut self.state.anim, &mut self.state.timeline)
@@ -1102,7 +1102,7 @@ impl RvoxApp {
         // The Slice tab needs room for the measurement table, so it keeps its own width.
         let (id, default, max) = if self.tab == Tab::Slice { ("side_slice", 810.0, 1100.0) } else { ("side", 360.0, 640.0) };
         egui::Panel::right(id).default_size(default).size_range(280.0..=max).show(ui, |ui| {
-            rvox_ui_help::record_rect(ui.ctx(), "region.panel.side", ui.max_rect());
+            rvox_ui_help::record_rect(ui.ctx(), "region.panel.side", ui.max_rect().expand(8.0));
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                 sections::section(ui, "Dataset", true, force, |ui| {
                     let extra = self.info_lines();
