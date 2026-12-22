@@ -1,0 +1,8 @@
+{ "sidecar": "r-selected.json", "items": [
+  { "type": "callout", "rect": [18, 77, 205, 20], "number": 1, "side": "right" },
+  { "type": "callout", "target": "flight.scrub", "number": 2 },
+  { "type": "callout", "rect": [18, 138, 230, 16], "number": 3, "side": "right" },
+  { "type": "callout", "rect": [18, 158, 240, 20], "number": 4, "side": "right" },
+  { "type": "callout", "rect": [18, 182, 335, 20], "number": 5, "side": "right" },
+  { "type": "callout", "target": "flight.info", "number": 6, "side": "left" }
+]}

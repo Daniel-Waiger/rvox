@@ -1,0 +1,8 @@
+{
+  "sidecar": "a-wide.json",
+  "items": [
+    { "type": "callout", "target": "tf.log", "number": 1, "side": "left" },
+    { "type": "callout", "rect": [164, 86, 88, 20], "number": 2, "side": "top" },
+    { "type": "callout", "target": "tf.histogram", "number": 3, "side": "left" }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "sidecar": "a-rows.json",
+  "items": [
+    { "type": "callout", "target": "tf.channel.opacity", "number": 1, "side": "left" },
+    { "type": "callout", "target": "tf.interp.linear", "number": 2, "side": "right" },
+    { "type": "callout", "target": "tf.interp.smooth", "number": 3, "side": "left" },
+    { "type": "callout", "target": "tf.log-histogram", "number": 4, "side": "right" }
+  ]
+}

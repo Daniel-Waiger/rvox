@@ -1,0 +1,29 @@
+{
+ "items": [
+  {
+   "target": "menu.file",
+   "side": "bottom",
+   "number": 1,
+   "type": "callout"
+  },
+  {
+   "target": "menu.view",
+   "side": "bottom",
+   "number": 2,
+   "type": "callout"
+  },
+  {
+   "target": "menu.tools",
+   "side": "bottom",
+   "number": 3,
+   "type": "callout"
+  },
+  {
+   "target": "menu.help",
+   "side": "bottom",
+   "number": 4,
+   "type": "callout"
+  }
+ ],
+ "sidecar": "m-bar.json"
+}

@@ -1,0 +1,8 @@
+{
+  "sidecar": "a-canvas.json",
+  "items": [
+    { "type": "callout", "target": "tf.canvas", "number": 1, "side": "left" },
+    { "type": "callout", "target": "tf.preview", "number": 2, "side": "left" },
+    { "type": "callout", "rect": [84, 326, 200, 22], "number": 3, "side": "left" }
+  ]
+}

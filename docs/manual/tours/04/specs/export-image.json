@@ -1,0 +1,48 @@
+{
+ "items": [
+  {
+   "type": "callout",
+   "rect": [
+    23,
+    57,
+    284,
+    20
+   ],
+   "number": 1,
+   "side": "right"
+  },
+  {
+   "type": "callout",
+   "rect": [
+    23,
+    81,
+    177,
+    20
+   ],
+   "number": 2,
+   "side": "right"
+  },
+  {
+   "type": "callout",
+   "rect": [
+    23,
+    105,
+    255,
+    20
+   ],
+   "number": 3,
+   "side": "right"
+  },
+  {
+   "type": "callout",
+   "rect": [
+    23,
+    133,
+    156,
+    20
+   ],
+   "number": 4,
+   "side": "right"
+  }
+ ]
+}

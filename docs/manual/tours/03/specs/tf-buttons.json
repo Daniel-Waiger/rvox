@@ -1,0 +1,10 @@
+{
+  "sidecar": "a-buttons.json",
+  "items": [
+    { "type": "callout", "target": "tf.presets", "number": 1, "side": "bottom" },
+    { "type": "callout", "target": "tf.load", "number": 2, "side": "bottom" },
+    { "type": "callout", "target": "tf.save", "number": 3, "side": "bottom" },
+    { "type": "callout", "target": "tf.import", "number": 4, "side": "bottom" },
+    { "type": "callout", "target": "tf.reset", "number": 5, "side": "bottom" }
+  ]
+}

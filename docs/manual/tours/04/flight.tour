@@ -1,0 +1,172 @@
+# Chapter 4 pictures: the flight recorder and the export window. Example data: the embryo scan.
+window 1600 900
+open E:/PROJECTS/WS-core/sandbox/dalit/14.9.26/110.26_5/REC
+wait loaded timeout=600
+wait settled
+preset "Hot metal"
+overlays bbox=off axes=off scale-bar=off
+section "Dataset" close
+section "Render" close
+section "Camera" close
+section "Transfer function" close
+recorder clear
+camera front
+camera fit
+zoom 1.35
+wait settled
+
+# ---- A. an empty recorder, then three keyframes added with real clicks ----
+shot r-empty crop=region.timeline pad=40 caption=off cursor=off
+click flight.add-key
+camera iso
+camera fit
+zoom 1.35
+wait settled
+click flight.add-key
+camera top
+camera fit
+zoom 1.35
+wait settled
+click flight.add-key
+wait settled
+move region.tabs@0.6,0.5
+shot r-three crop=region.timeline pad=40 caption=off cursor=off
+# a click on the second marker selects it and goes to it
+click flight.scrub@0.4008,0.5
+wait settled
+move region.tabs@0.6,0.5
+shot r-selected crop=region.timeline pad=40 caption=off cursor=off
+
+# ---- B. the path: five frames at t = 0, 0.5, 1, 1.5, 2 seconds ----
+recorder time 0
+caption "t = 0.0 s" pos=top
+wait settled
+shot k-0 crop=region.viewport pad=0 caption=on cursor=off
+recorder time 0.5
+caption "t = 0.5 s" pos=top
+wait settled
+shot k-1 crop=region.viewport pad=0 caption=on cursor=off
+recorder time 1
+caption "t = 1.0 s" pos=top
+wait settled
+shot k-2 crop=region.viewport pad=0 caption=on cursor=off
+recorder time 1.5
+caption "t = 1.5 s" pos=top
+wait settled
+shot k-3 crop=region.viewport pad=0 caption=on cursor=off
+recorder time 2
+caption "t = 2.0 s" pos=top
+wait settled
+shot k-4 crop=region.viewport pad=0 caption=on cursor=off
+caption
+
+# ---- C. a keyframe stores the clipping too ----
+recorder clear
+camera iso
+camera fit
+zoom 1.35
+clip-reset
+wait settled
+click flight.add-key
+clip-box 0 1 0 1 0 0.5
+wait settled
+click flight.add-key
+wait settled
+recorder time 0
+caption "t = 0.0 s: whole volume" pos=top
+wait settled
+shot c-0 crop=region.viewport pad=0 caption=on cursor=off
+recorder time 0.5
+caption "t = 0.5 s" pos=top
+wait settled
+shot c-1 crop=region.viewport pad=0 caption=on cursor=off
+recorder time 1
+caption "t = 1.0 s: upper half cut away" pos=top
+wait settled
+shot c-2 crop=region.viewport pad=0 caption=on cursor=off
+caption
+clip-reset
+
+# ---- D. turntable: four frames of one turn ----
+recorder clear
+camera iso
+camera fit
+zoom 1.35
+wait settled
+move region.tabs@0.6,0.5
+click flight.turntable
+wait settled
+move region.tabs@0.6,0.5
+shot t-panel crop=region.timeline pad=40 caption=off cursor=off
+recorder time 0
+caption "t = 0 s (0 degrees)" pos=top
+wait settled
+shot t-0 crop=region.viewport pad=0 caption=on cursor=off
+recorder time 1.5
+caption "t = 1.5 s (90 degrees)" pos=top
+wait settled
+shot t-1 crop=region.viewport pad=0 caption=on cursor=off
+recorder time 3
+caption "t = 3 s (180 degrees)" pos=top
+wait settled
+shot t-2 crop=region.viewport pad=0 caption=on cursor=off
+recorder time 4.5
+caption "t = 4.5 s (270 degrees)" pos=top
+wait settled
+shot t-3 crop=region.viewport pad=0 caption=on cursor=off
+caption
+recorder time 0
+
+# ---- E. the export window (animation exists: 180 frames) ----
+show export-movie
+wait settled
+shot x-movie crop=export.kind.image,export.info,export.go,export.quality pad=90 caption=off cursor=off
+click export.kind.frames
+wait settled
+shot x-frames crop=export.kind.image,export.info,export.go,export.quality pad=90 caption=off cursor=off
+click export.kind.image
+wait settled
+shot x-image crop=export.kind.image,export.info,export.go pad=90 caption=off cursor=off
+dump-targets x-targets.json
+close-windows
+
+# ---- F. overlays on screen: with and without (smaller window) ----
+window 1000 700
+recorder clear
+camera iso
+camera fit
+zoom 1.0
+overlays bbox=on axes=on scale-bar=on
+wait settled
+shot o-with crop=region.viewport pad=0 caption=off cursor=off
+overlays bbox=off axes=off scale-bar=off
+wait settled
+shot o-without crop=region.viewport pad=0 caption=off cursor=off
+
+# ---- H. recorder snippets in a narrow window ----
+window 800 640
+recorder clear
+preset "Hot metal"
+camera front
+camera fit
+wait settled
+move region.tabs@0.6,0.5
+shot r-empty crop=region.timeline pad=30 caption=off cursor=off
+recorder add-keyframe
+camera iso
+camera fit
+recorder add-keyframe
+camera top
+camera fit
+recorder add-keyframe
+wait settled
+move region.tabs@0.6,0.5
+shot r-three crop=region.timeline pad=30 caption=off cursor=off
+click flight.scrub@0.4056,0.5
+wait settled
+move region.tabs@0.6,0.5
+shot r-selected crop=region.timeline pad=30 caption=off cursor=off
+dump-targets r-targets.json
+recorder turntable 6
+wait settled
+shot r-turntable crop=region.timeline pad=30 caption=off cursor=off
