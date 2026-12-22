@@ -1,0 +1,242 @@
+# Chapter 2: the Render section. Every pair differs in ONE setting. Example data: the embryo scan.
+# Base state: Hot metal preset, composite, linear, quality 1, lighting on, iso camera, Fit.
+window 1600 900
+open E:/PROJECTS/WS-core/sandbox/dalit/14.9.26/110.26_5/REC
+wait loaded timeout=600
+preset "Hot metal"
+camera iso
+zoom 1.1
+section "Flight recorder" close
+section "Dataset" close
+section "Transfer function" close
+section "Camera" close
+section "Render" open
+wait settled
+click render.lighting
+click render.background
+wait settled
+
+# the whole section, for the pointers
+shot render-section crop=region.section.render,render.interactive-quality pad=40 caption=off cursor=off
+shot base crop=region.viewport pad=0 caption=off cursor=off
+
+# modes
+render-mode mip
+wait settled
+shot mode-mip crop=region.viewport pad=0 caption=off cursor=off
+render-mode minip
+wait settled
+shot mode-minip crop=region.viewport pad=0 caption=off cursor=off
+render-mode average
+wait settled
+shot mode-average crop=region.viewport pad=0 caption=off cursor=off
+render-mode iso
+wait settled
+shot mode-iso crop=region.viewport pad=0 caption=off cursor=off
+shot mode-iso-side crop=region.section.render,render.interactive-quality pad=40 caption=off cursor=off
+# iso level 0.25 against 0.75 (type the value in the iso level box)
+click render.iso@0.62,0.5
+type "0.25"
+key Enter
+wait settled
+shot iso-low crop=region.viewport pad=0 caption=off cursor=off
+click render.iso@0.62,0.5
+type "0.75"
+key Enter
+wait settled
+shot iso-high crop=region.viewport pad=0 caption=off cursor=off
+click render.iso@0.62,0.5
+type "0.5"
+key Enter
+# min intensity needs dense structure on the ray: clip the volume to a slab first
+render-mode minip
+clip-box 0 1 0 1 0.44 0.56
+wait settled
+shot mode-minip-slab crop=region.viewport pad=0 caption=off cursor=off
+clip-reset
+render-mode composite
+wait settled
+
+# opacity 0.3 against 3
+opacity 0.3
+wait settled
+shot opacity-low crop=region.viewport pad=0 caption=off cursor=off
+opacity 3
+wait settled
+shot opacity-high crop=region.viewport pad=0 caption=off cursor=off
+opacity 1
+
+# intensity window: narrow against automatic
+intensity-window 0.08 0.271
+wait settled
+shot window-narrow crop=region.viewport pad=0 caption=off cursor=off
+intensity-window 0.004 0.12
+wait settled
+shot window-low crop=region.viewport pad=0 caption=off cursor=off
+intensity-window auto
+wait settled
+
+# lighting
+lighting off
+wait settled
+shot light-off crop=region.viewport pad=0 caption=off cursor=off
+lighting on
+wait settled
+
+# background
+background "#1d3b66" "#050a14"
+wait settled
+shot background-blue crop=region.viewport pad=0 caption=off cursor=off
+background white
+wait settled
+shot background-white crop=region.viewport pad=0 caption=off cursor=off
+background black
+wait settled
+
+# overlays
+overlays bbox=off
+wait settled
+shot ov-nobox crop=region.viewport pad=0 caption=off cursor=off
+overlays bbox=on axes=off
+wait settled
+shot ov-noaxes crop=region.viewport pad=0 caption=off cursor=off
+overlays axes=on scale-bar=off
+wait settled
+shot ov-noscale crop=region.viewport pad=0 caption=off cursor=off
+overlays scale-bar=on
+wait settled
+
+
+# ---- details that need a close look: the camera is moved to the edge of the specimen ----
+camera fit
+zoom 6
+drag region.viewport@0.5,0.12 region.viewport@0.5,0.55 button=right dur=1
+wait settled
+shot detail-base crop=region.viewport pad=0 caption=off cursor=off
+quality 0.25
+wait settled
+shot quality-low crop=region.viewport pad=0 caption=off cursor=off
+quality 4
+wait settled
+shot quality-high crop=region.viewport pad=0 caption=off cursor=off
+# jitter on against off, both at quality 0.25
+quality 0.25
+click render.jitter@0.1,0.5
+wait settled
+shot jitter-off crop=region.viewport pad=0 caption=off cursor=off
+click render.jitter@0.1,0.5
+wait settled
+shot jitter-on crop=region.viewport pad=0 caption=off cursor=off
+quality 1
+# quality while moving: set it to 0.1, then press in the viewport and shoot while the pointer moves
+click render.interactive-quality@0.82,0.5
+type "0.1"
+key Enter
+wait settled
+move region.viewport@0.5,0.5
+mouse-down
+move region.viewport@0.54,0.52 dur=0.4
+shot moving-draft crop=region.viewport pad=0 caption=off cursor=off
+mouse-up
+wait settled
+shot moving-final crop=region.viewport pad=0 caption=off cursor=off
+click render.interactive-quality@0.82,0.5
+type "0.5"
+key Enter
+camera fit
+zoom 6
+drag region.viewport@0.5,0.12 region.viewport@0.5,0.55 button=right dur=1
+zoom 6
+wait settled
+shot sampling-linear crop=region.viewport pad=0 caption=off cursor=off
+sampling nearest
+wait settled
+shot sampling-nearest crop=region.viewport pad=0 caption=off cursor=off
+sampling linear
+
+# ---- lighting sliders, extremes (isosurface mode, zoomed on the specimen) ----
+render-mode iso
+camera fit
+zoom 2.2
+wait settled
+shot ls-default crop=region.viewport pad=0 caption=off cursor=off
+click render.light.ambient@0.62,0.5
+type "0"
+key Enter
+wait settled
+shot ls-ambient0 crop=region.viewport pad=0 caption=off cursor=off
+click render.light.ambient@0.62,0.5
+type "1"
+key Enter
+wait settled
+shot ls-ambient1 crop=region.viewport pad=0 caption=off cursor=off
+click render.light.ambient@0.62,0.5
+type "0.35"
+key Enter
+click render.light.diffuse@0.62,0.5
+type "0"
+key Enter
+wait settled
+shot ls-diffuse0 crop=region.viewport pad=0 caption=off cursor=off
+click render.light.diffuse@0.62,0.5
+type "1"
+key Enter
+wait settled
+shot ls-diffuse1 crop=region.viewport pad=0 caption=off cursor=off
+click render.light.diffuse@0.62,0.5
+type "0.7"
+key Enter
+click render.light.specular@0.62,0.5
+type "0"
+key Enter
+wait settled
+shot ls-specular0 crop=region.viewport pad=0 caption=off cursor=off
+click render.light.specular@0.62,0.5
+type "1"
+key Enter
+wait settled
+shot ls-specular1 crop=region.viewport pad=0 caption=off cursor=off
+click render.light.shininess@0.61,0.5
+type "6"
+key Enter
+wait settled
+shot ls-shin6 crop=region.viewport pad=0 caption=off cursor=off
+click render.light.shininess@0.61,0.5
+type "24"
+key Enter
+wait settled
+shot ls-shin24 crop=region.viewport pad=0 caption=off cursor=off
+click render.light.shininess@0.61,0.5
+type "128"
+key Enter
+wait settled
+shot ls-shin128 crop=region.viewport pad=0 caption=off cursor=off
+click render.light.specular@0.62,0.5
+type "0.25"
+key Enter
+click render.light.azimuth@0.61,0.5
+type "-80"
+key Enter
+wait settled
+shot ls-az-left crop=region.viewport pad=0 caption=off cursor=off
+click render.light.azimuth@0.61,0.5
+type "80"
+key Enter
+wait settled
+shot ls-az-right crop=region.viewport pad=0 caption=off cursor=off
+click render.light.azimuth@0.61,0.5
+type "16.7"
+key Enter
+click render.light.elevation@0.61,0.5
+type "-70"
+key Enter
+wait settled
+shot ls-el-down crop=region.viewport pad=0 caption=off cursor=off
+click render.light.elevation@0.61,0.5
+type "70"
+key Enter
+wait settled
+shot ls-el-up crop=region.viewport pad=0 caption=off cursor=off
+click render.light.elevation@0.61,0.5
+type "20.96"
+key Enter

@@ -1,0 +1,500 @@
+# Get started
+
+This chapter shows the RVox window, how to open a dataset and what the program does while it loads the data. It explains the **Dataset** section, the **Load options** section, the two tabs, the status bar and the error messages. Read it first. The other chapters use the words and the window parts that you learn here.
+
+## In this chapter
+
+- [What RVox is](#what-rvox-is)
+- [The window at a glance](#the-window-at-a-glance)
+- [Open a dataset](#open-a-dataset)
+- [What happens while a dataset loads](#what-happens-while-a-dataset-loads)
+- [Dataset section](#dataset)
+- [Load options section](#load)
+- [The two tabs](#tabs)
+- [Status bar](#status)
+- [Error messages](#dialog)
+- [Tooltips and the "i" button](#tooltips-and-the-i-button)
+
+## What RVox is
+
+RVox is a viewer for micro-CT data on Windows. It shows a dataset as a 3D volume and as flat slices, and it lets you measure on the slices. It uses the graphics card to draw the volume, so that a large dataset opens in a short time.
+
+## The window at a glance
+
+**In short:** The window has a menu bar at the top and two tabs below it. A large picture is on the left and a side panel is on the right. A status bar is at the bottom.
+
+**Details**
+
+The window has the same parts on both tabs. The side panel shows other sections on each tab. The pictures in this manual show the example dataset: a 2016 x 2016 x 878 voxel volume with a voxel size of 7.08 µm. A specimen in a container is in the volume.
+
+![The 3D view tab: the menu bar, the tab strip, the 3D view, the side panel, the flight recorder and the status bar, each with a number](img/01/window-3d.jpg)
+
+*The 3D view tab with six numbered parts.*
+
+| No. | Part | Function |
+|---|---|---|
+| 1 | Menu bar | The menus **File**, **View**, **Tools** and **Help**. See [Menus and tools](07-menus-and-tools.md). |
+| 2 | Tab strip | Switches between **3D view** and **Slice view**. See [The two tabs](#tabs). |
+| 3 | 3D view | The picture of the volume. You turn, move and zoom it with the mouse. See [The 3D view and the mouse](02-3d-view.md#viewport). |
+| 4 | Side panel | The sections for this tab. Each section has a coloured header and an "i" button. |
+| 5 | Flight recorder | Records a camera path. Only the **3D view** tab shows it. See [Flight recorder and export](04-flight-recorder-and-export.md). |
+| 6 | Status bar | Shows messages, the progress of a load and the graphics card. See [Status bar](#status). |
+
+![The Slice view tab: the menu bar, the tab strip, the slice image, the side panel and the status bar, each with a number](img/01/window-slice.jpg)
+
+*The Slice view tab with five numbered parts.*
+
+| No. | Part | Function |
+|---|---|---|
+| 1 | Menu bar | The same menus as on the other tab. |
+| 2 | Tab strip | Switches between the tabs. |
+| 3 | Slice image | One slice of the volume. See [Slice view](05-slice-view.md). |
+| 4 | Side panel | The sections **Dataset**, **Slice view** and **Measure**. The panel is wider than on the other tab. |
+| 5 | Status bar | The same status bar as on the other tab. |
+
+NOTE: A section has a header with a triangle. Click the header to open or close the section. The program remembers which sections are open.
+
+## Open a dataset
+
+**In short:** Open a folder of slice files, one slice file, or one volume file. You can use a menu, drag and drop, the recent list or the command line.
+
+**Details**
+
+A *dataset* is the folder of slice files that a scanner wrote, or one volume file. RVox reads these files:
+
+- Slice files: BMP, TIFF, PNG and JPEG files with a number at the end of the name, for example `name_rec00000380.bmp`. A stack needs at least 2 files.
+- Volume files: NRRD (`.nrrd`, `.nhdr`), MetaImage (`.mhd`, `.mha`) and raw files (`.raw`, `.vol`). A TIFF file with more than one page also counts as a volume file.
+- Projects: a `.json` file that you saved with **File** > **Save project...**.
+
+The program does these things when it looks at a folder:
+
+- It sorts the slice files by the number at the end of the name.
+- It ignores the side images of a scanner (names that end in `_spr`, `_arc` or `_pp`).
+- It reads the scanner log file in the folder, when there is one. The log gives the pixel size and the scan settings.
+- It uses the stack with the most files when the folder holds more than one stack. When you pick one slice file, the stack of that file comes first.
+
+NOTE: A raw file needs its size in the file name, for example `name_512x512x300_u16.raw`. Without it the program shows an error. The program reads 8-bit and 16-bit unsigned data only.
+
+| Way to open | What you do |
+|---|---|
+| Folder | Select **File** > **Open folder...** or press `Ctrl` + `O`. Windows shows a folder window. Select the dataset folder and confirm. |
+| File | Select **File** > **Open file...**. Windows shows a file window. Select one slice file or one volume file. |
+| Recent list | Select **File** > **Open recent**, then a path. The program keeps the last 20 datasets. The welcome screen shows the last 8. |
+| Drag and drop | Drag a folder, a file or a project from Windows onto the window. See [Drop to open](02-3d-view.md#viewport.drop). |
+| Command line | Start the program with the path: `rvox "D:\scans\sample"`. The path can be a folder, a slice file, a volume file or a project. |
+
+![The welcome screen with the Open folder button and the text Drop a dataset folder, slice file or project here](img/01/welcome.png)
+
+*The welcome screen before you open a dataset. The list of recent datasets appears under the button when the program has one.*
+
+| No. | Control | Function |
+|---|---|---|
+| 1 | **Open folder...** | Opens the same folder window as **File** > **Open folder...**. |
+
+To open a dataset from the menu:
+
+1. Select **File** > **Open folder...**.
+2. Select the dataset folder in the window that Windows shows.
+3. Confirm the folder.
+4. Look at the status bar. The program shows a progress bar and a message.
+
+The program draws a coarse picture of the volume first. Then it draws the full picture. See the next section.
+
+CAUTION: A new dataset replaces the loaded volume. The program drops all measurements of the old volume and shows a yellow message.
+
+## What happens while a dataset loads
+
+**In short:** The program shows a coarse preview in a fraction of a second. It then loads the full volume and replaces the preview. You can work with the preview, and you can cancel the load.
+
+**Details**
+
+A load has these stages:
+
+1. The status bar shows **Opening ...** and the path. The program looks at the files.
+2. The message changes to **Loading** and the name, the size and the decimation step. The text **(from cache)** appears when the cache has the volume.
+3. The program reads a few slices and builds the preview. The 3D view shows the preview. A yellow text in the top left corner says **Preview (low resolution) - full data loading ...**.
+4. The status bar shows the progress bar **Loading full resolution** with a percentage and a **Cancel** button.
+5. The program replaces the preview with the full volume. The yellow text changes to **Sending full resolution to the graphics card ...** and a percentage. The window stays usable.
+6. The message **Loaded** shows the load time. The **Dataset** section lists the load statistics.
+
+When the cache has the volume, the program skips the preview and shows the full volume at once. A cached load of the example dataset takes 0.04 seconds.
+
+![Two 3D views of the same specimen: the preview on the left and the full volume at decimation 1/8 on the right](img/01/preview-before-after.jpg)
+
+*Before: the preview (192 x 192 x 84 voxels). After: the full volume (504 x 504 x 220 voxels) at decimation 1/8.*
+
+![The status bar during a load: Loading full resolution with a progress bar, the Cancel button and a message](img/01/status-loading.png)
+
+*The status bar during a load.*
+
+| No. | Part | Function |
+|---|---|---|
+| 1 | Progress label | Names the stage: **Loading** or **Loading full resolution**. |
+| 2 | **Cancel** | Stops the load. You can also press `Esc`. |
+| 3 | Message | Tells what the program did last, for example **Preview ready in 33 ms; loading full resolution ...**. |
+| 4 | Load statistics | Shows the time to the preview. |
+
+Observe these rules during a preview:
+
+- The measuring tools of the **Slice view** tab are off. The **Measure** section shows the message **Measuring is off: full resolution is still loading.**
+- You can turn, move and zoom the 3D view, and you can change the render settings.
+- A second load cancels the first load.
+
+NOTE: A volume file (NRRD, MetaImage, raw or multi-page TIFF) has no preview and no cache. The program reads the whole file first. Then it applies the region of interest and the decimation.
+
+CAUTION: After you cancel a load, the preview stays on the screen. The texts **Preview (low resolution) - full data loading ...** and **State: low-resolution preview** stay too, although no load runs. Measuring stays off. Press **Reload with these options** to get the full volume. See [Defects and gaps](#defects-and-gaps-found-while-writing).
+
+<a id="dataset"></a>
+## Dataset section
+
+**In short:** The **Dataset** section lists the facts about the loaded volume: size, voxel size, memory, decimation and the load statistics. It changes no setting.
+
+**Details**
+
+The section is at the top of the side panel on both tabs. It is empty (**No dataset loaded.**) until you open a dataset. The rows that the program shows depend on the data. The table lists all rows. Rows with a tooltip are marked.
+
+![The Dataset section with eight numbered parts](img/01/dataset.png)
+
+*The **Dataset** section of the example dataset.*
+
+| No. | Rows | Function |
+|---|---|---|
+| 1 | **Name** | The name of the stack (the file name without the number) or the volume file. |
+| 2 | **Dimensions** | See the table below. |
+| 3 | **Voxel size** | See the table below. |
+| 4 | **Physical size** | The edge lengths of the volume in mm, for example 14.279 mm x 14.279 mm x 6.219 mm. |
+| 5 | **Memory** | See the table below. |
+| 6 | **Source**, **Decimation** | The size of the dataset on disk, and the shrink factor that the program used. |
+| 7 | **Pixel size**, **Scanner**, **Source voltage**, **Source current**, **Filter**, **Slices** | Facts from the scanner log file and the number of slice files. The rows are only present when the log has the values. |
+| 8 | **Load time**, **Throughput**, **Files read**, **Threads**, **Decimation step**, **Cache** | The statistics of the last load. See below. |
+
+| Row | What it shows |
+|---|---|
+| <a id="dataset.dimensions"></a>**Dimensions** | The number of voxels in X, Y and Z of the loaded volume. The example is 2016 x 2016 x 878 voxels. |
+| <a id="dataset.voxel-size"></a>**Voxel size** | The edge length of one voxel, in nm, µm or mm. The example is 7.08 µm. The text **(assumed)** follows the value when the data has no voxel size. Then the program uses 1 µm. When the three edges differ, the program shows three values. |
+| <a id="dataset.memory"></a>**Memory** | The memory that the volume uses on your computer. The example uses 3.32 GB. |
+| <a id="dataset.decimation"></a>**Decimation** | **none** when the program loaded every voxel. **1/2** means that the volume has half the voxels on each axis. See [Decimation](#load.decimation). |
+
+The other rows:
+
+| Row | What it shows |
+|---|---|
+| **Bit depth** | 8-bit or 16-bit. The program does not change it. |
+| **ROI** | The region of interest in source voxels. The row appears only when you loaded a region. |
+| **Preview** | **yes (full resolution loading)** while the preview is on the screen. |
+| **State**, **Time to preview** | Appear during a load. The time is in milliseconds. |
+| **Load time** | The seconds that the load took. |
+| **Throughput** | The megabytes per second that the program read. The text **from cache** replaces it when the cache had the volume. |
+| **Files read** | The number of files and their size in MB. It is 0 for a cached load. |
+| **Threads** | The number of reading threads. It is 0 for a cached load. |
+| **Decimation step** | The step that the program used, as a number. |
+| **Cache** | **hit** when the cache had the volume. **miss** when the program read the files. |
+
+NOTE: The voxel size of a decimated volume is the pixel size of the scanner multiplied by the decimation step. The example has a pixel size of 3.54 µm and a step of 2. The voxel size is 7.08 µm.
+
+<a id="load"></a>
+## Load options section
+
+**In short:** The **Load options** section sets how the program reads the next dataset. It sets how much the program shrinks the data, how fast it reads and which part it loads. A change takes effect only when you reload.
+
+**Details**
+
+The section is closed at first. It is on the **3D view** tab only. Changing a control does nothing to the loaded volume. Press **Reload with these options** to load the dataset again with the new options. The program saves your load options for the next start.
+
+![The Load options section with ten numbered controls](img/01/load-options.png)
+
+*The **Load options** section with the default values.*
+
+| No. | Control | Function |
+|---|---|---|
+| 1 | **Decimation** | The shrink factor on every axis. See [Decimation](#load.decimation). |
+| 2 | **Quality** | **Fast** or **Best**. See [Quality](#load.quality). |
+| 3 | **Memory budget** | The largest volume that automatic decimation allows. See [Memory budget](#load.memory). |
+| 4 | **Max dimension** | The longest edge that automatic decimation allows. See [Max dimension](#load.max-dim). |
+| 5 | **Threads** | The number of reading threads. See [Threads](#load.threads). |
+| 6 | **Preview**, **Cache** | Two check boxes. See [Preview](#load.preview) and [Cache](#load.cache). |
+| 7 | **Preview size** | The size of the preview. See [Preview size](#load.preview-size). |
+| 8 | **Region of interest** | Loads only a box of the dataset. See [Region of interest](#load.roi). |
+| 9 | Result block | Shows what a load with these options gives. See [Result of a load](#load.outcome). |
+| 10 | **Reload with these options** | Loads the dataset again. See [Reload](#load.reload). |
+
+### Decimation
+
+<a id="load.decimation"></a>
+**In short:** Decimation makes the volume smaller by loading only a part of the voxels. A large step loads fast and uses little memory, but the volume has less detail.
+
+**Details**
+
+A step of 2 combines 2 x 2 voxels of a slice into one voxel and keeps every second slice. This halves the number of voxels on each axis. The volume has one eighth of the voxels. The voxel size doubles.
+
+The list has these entries: **Auto**, **1 (full)**, **1/2**, **1/3**, **1/4**, **1/6** and **1/8**.
+
+![The decimation list with the entries Auto, 1 (full), 1/2, 1/3, 1/4, 1/6 and 1/8](img/01/decimation-list.png)
+
+*The open **Decimation** list.*
+
+| Entry | Result |
+|---|---|
+| <a id="load.decimation.auto"></a>**Auto** | The program uses the smallest step that fits the memory budget and the maximum dimension. The graphics card can lower the maximum dimension. The example dataset (4032 x 4032 x 1755 voxels, 8 bit) gets step 2. |
+| **1 (full)** | Every voxel. The volume can be too large for the graphics card. |
+| **1/2** to **1/8** | A fixed step. The program uses it, whatever the memory budget is. |
+
+![Two 3D views of the same specimen: decimation 1/2 on the left and decimation 1/8 on the right](img/01/decimation-before-after.jpg)
+
+*Before: decimation 1/2. After: decimation 1/8. The camera is the same. The right picture has less noise and less detail.*
+
+To change the decimation:
+
+1. Open the **Load options** section.
+2. Select an entry in the **Decimation** list.
+3. Click **Reload with these options**.
+4. Look at **Dimensions** in the **Dataset** section. The size has changed.
+
+NOTE: The result block shows the size and the memory before you reload. A warning in yellow appears when the result exceeds the limits.
+
+CAUTION: A new decimation loads a different volume. The program drops the measurements of the old volume.
+
+### Quality
+
+<a id="load.quality"></a>
+**In short:** **Fast** is quick. **Best** is slower and gives a smoother volume. Quality has an effect only when the decimation step is larger than 1.
+
+**Details**
+
+**Fast** reads only every n-th slice file (n is the step) and averages the voxels in X and Y. **Best** reads all slice files and averages the voxels in X, Y and Z. **Best** reads n times more files than **Fast**, so it is slower. A volume file ignores this setting.
+
+NOTE: The cache keeps a separate volume for each quality.
+
+### Memory budget
+
+<a id="load.memory"></a>
+**In short:** The memory budget is the largest volume that **Auto** decimation loads. The default is 4 GB.
+
+**Details**
+
+The range is 0.05 GB to 1024 GB. A fixed step ignores the budget. The program shows the warning **Warning: result exceeds the memory budget.** when a fixed step gives a larger volume.
+
+### Max dimension
+
+<a id="load.max-dim"></a>
+**In short:** The maximum dimension is the longest edge that **Auto** decimation allows. The default is 2048 voxels.
+
+**Details**
+
+The range is 64 to 16384 voxels. The graphics card limits the size of a 3D texture. The program uses the lower value of your setting and the limit of the graphics card. A fixed step ignores the limit. The program then shows the warning **Warning: longest edge N exceeds the M voxel limit.** The graphics card can refuse such a volume.
+
+### Threads
+
+<a id="load.threads"></a>
+**In short:** Threads sets how many workers read and decode files at the same time. **auto** is the best choice.
+
+**Details**
+
+The range is 0 to 256. The program shows the value 0 as **auto**. It then selects the number. The **Dataset** section shows the number that the last load used.
+
+### Preview and Preview size
+
+<a id="load.preview"></a>
+**In short:** **Preview** shows a coarse volume first. The full volume replaces it when it is ready.
+
+**Details**
+
+Keep **Preview** on for a large dataset on a slow disk. The preview appears in a fraction of a second. Switch it off to skip the extra pass.
+
+<a id="load.preview-size"></a>
+**Preview size** is the longest edge of the preview in voxels. The range is 32 to 1024 voxels and the default is 192. The control is only visible when **Preview** is on. The preview step is the larger one of two values: the step for this size and the step of the full volume. The example preview has 192 x 192 x 84 voxels (decimation 1/21).
+
+### Cache
+
+<a id="load.cache"></a>
+**In short:** **Cache** keeps the loaded volume on disk. A later load of the same data is much faster.
+
+**Details**
+
+With **Cache** on, the program writes the volume to the cache after you have it. It reads the volume from the cache the next time. The program makes a new cache entry when one of these things changes: the folder, the files, the decimation step, the quality or the region.
+
+- The cache folder is `%LOCALAPPDATA%\rvox\cache`.
+- The cache holds at most 50 GB. The program removes the oldest entries first.
+- **Tools** > **Clear volume cache** deletes all entries. See [Menus and tools](07-menus-and-tools.md).
+
+The example dataset needs 0.04 seconds from the cache.
+
+### Region of interest
+
+<a id="load.roi"></a>
+**In short:** **Region of interest** loads only a box of the dataset. This saves time and memory when you need a small part.
+
+**Details**
+
+Select the check box. The three ranges appear. They show the whole dataset. All numbers are voxels of the source dataset, not voxels of the decimated volume.
+
+![The Load options section with a region of interest set](img/01/roi-fields.png)
+
+*The region Z 700 to 1300, X 1500 to 2900 and Y 1100 to 2900.*
+
+| No. | Control | Function |
+|---|---|---|
+| 1 | **Region of interest** | Switches the region on or off. |
+| 2 | <a id="load.roi.z"></a>**Z (slices)** | The first slice (included) and the end slice (not included). |
+| 3 | <a id="load.roi.x"></a>**X (columns)** | The first column (included) and the end column (not included). |
+| 4 | <a id="load.roi.y"></a>**Y (rows)** | The first row (included) and the end row (not included). |
+| 5 | <a id="load.roi.reset"></a>**Reset ROI** | Sets the region to the whole dataset. |
+| 6 | Result block | Shows the size of the region as **Source**. |
+| 7 | **Reload with these options** | Loads the region. |
+
+To load a region:
+
+1. Select **Region of interest**.
+2. Click a number, type a new value and press `Enter`. Set the end values first.
+3. Check the **Source** and **Result** rows.
+4. Click **Reload with these options**.
+
+The program makes sure that each range holds at least one voxel. It swaps a first value that is larger than the end value.
+
+![Two 3D views: the whole dataset on the left and the region of interest on the right, both at decimation 1/4](img/01/roi-before-after.jpg)
+
+*Before: the whole dataset at 1/4. After: the region of interest at 1/4. The scale bar changes from 5 mm to 2 mm, because the picture shows less of the dataset.*
+
+CAUTION: A region loads a different volume. The program drops the measurements of the old volume.
+
+### Result of a load
+
+<a id="load.outcome"></a>
+**In short:** The result block shows what a load with the current options gives, before you load.
+
+**Details**
+
+| Row | What it shows |
+|---|---|
+| **Source** | The size of the dataset, or of the region of interest, in source voxels. |
+| **Step** | The decimation step. For **Auto**, it is the step that the program calculates. |
+| **Result** | The size of the loaded volume in voxels. |
+| **Memory** | The size of the loaded volume in GB and in MB. |
+
+The block is only visible when the program knows the stack. A volume file has no result block.
+
+### Reload
+
+<a id="load.reload"></a>
+**In short:** **Reload with these options** loads the open dataset again with the options above it.
+
+**Details**
+
+The button is off until you open a dataset. A reload keeps your camera, your intensity window and your transfer function. It cancels a load that is still running. Use it after each change of the load options.
+
+<a id="tabs"></a>
+## The two tabs
+
+**In short:** The tab **3D view** shows the volume in 3D. The tab **Slice view** shows flat slices and has the measuring tools.
+
+**Details**
+
+The tab strip is above the picture. The active tab is lighter and has a blue line. The "i" button at the right end of the strip opens the manual for the active tab.
+
+![The tab strip with the 3D view tab, the Slice view tab and the i button](img/01/tabs.png)
+
+*The tab strip.*
+
+| No. | Control | Function |
+|---|---|---|
+| 1 | <a id="tabs.3d"></a>**3D view** | Shows the volume in 3D. Shortcut: `Ctrl` + `1`. See [The 3D view](02-3d-view.md). |
+| 2 | <a id="tabs.slice"></a>**Slice view** | Shows slices and the measuring tools. Shortcut: `Ctrl` + `2`. See [Slice view](05-slice-view.md) and [Measure](06-measure.md). |
+| 3 | "i" button | Opens the manual at the topic of the active tab. |
+
+Both tabs share the loaded volume, the intensity window and the transfer function. Each tab has its own side panel sections:
+
+| Tab | Sections |
+|---|---|
+| **3D view** | **Dataset**, **Load options**, **Render**, **Transfer function**, **Clipping**, **Camera**, and the **Flight recorder** at the bottom |
+| **Slice view** | **Dataset**, **Slice view**, **Measure** |
+
+NOTE: You can also switch the tab with **View** > **3D view** and **View** > **Slice view**. The key `F` fits the volume on the **3D view** tab only.
+
+<a id="status"></a>
+## Status bar
+
+**In short:** The status bar at the bottom of the window shows the latest message, the progress of a load and the graphics card.
+
+**Details**
+
+![The status bar with the message, the load statistics and the graphics card](img/01/status.png)
+
+*The status bar after a load.*
+
+| No. | Part | Function |
+|---|---|---|
+| 1 | <a id="status.message"></a>Message | The latest message. White is information, yellow is a warning, red is an error. The program cuts a long message. |
+| 2 | <a id="status.stats"></a>Load statistics | The time and the speed of the last load, for example **total 0.03 s, from cache, decimated 1/2**. During a load it shows **preview in 33 ms**. |
+| 3 | <a id="status.gpu"></a>GPU | The graphics card and the graphics interface (Vulkan or DirectX 12). **GPU: none** in red means that no graphics card is usable. |
+
+The bar shows more rows while the program works:
+
+| Row | When | Function |
+|---|---|---|
+| **Loading** or **Loading full resolution** | During a load | A progress bar with a percentage. A bar without a percentage means that the size is not known yet. |
+| **Exporting frame n/m** | During a movie export | A progress bar and **Cancel export**. |
+| A label with a progress bar | During a volume export | A progress bar and **Cancel**. |
+| <a id="status.cancel"></a>**Cancel** | During a load or an export | Stops the work. During a load, `Esc` does the same. |
+
+Before you open a dataset the bar shows **Ready. Drop a dataset folder or file onto the window to open it.**
+
+NOTE: The program writes each message to a log file too. **Tools** > **Show log** opens the log.
+
+<a id="dialog"></a>
+## Error messages
+
+**In short:** When something fails, the program opens a window with the title **Something went wrong** and the reason. It also writes the message in the status bar in red.
+
+**Details**
+
+![The window Something went wrong with the buttons OK, Copy message and Open log folder](img/01/error-dialog.png)
+
+*The error window. The example message says that the folder has no slice stack.*
+
+| No. | Control | Function |
+|---|---|---|
+| 1 | <a id="dialog.error.ok"></a>**OK** | Closes the window. |
+| 2 | <a id="dialog.error.copy"></a>**Copy message** | Copies the message text to the clipboard. Paste it into a message to support. |
+| 3 | <a id="dialog.error.log-folder"></a>**Open log folder** | Opens the folder with the log files in Windows. |
+
+The messages that you see most often:
+
+| Message starts with | Meaning and action |
+|---|---|
+| **Could not open the dataset: not found: no slice stack found in ...** | The folder has no numbered image files, or only one. Select the folder that holds the slice files. |
+| **Could not open the dataset: ... does not exist** | The path is wrong or the drive is not available. |
+| **Loading failed: ... The low-resolution preview is still shown.** | The full load failed after the preview. Check the disk, then reload. |
+| **The volume could not be shown: ...** | The graphics card refused the volume, often because it is too large. Use a larger decimation step. |
+| **Rendering failed: ...** | The graphics card failed to draw. Open **Tools** > **Diagnostics...** and send the report to support. |
+| **No GPU backend is available ...** | The program found no usable graphics card. Install a driver for Vulkan or DirectX 12. |
+
+NOTE: A yellow warning, for example **Only a software graphics adapter is available**, does not open a window. It appears in the status bar only.
+
+## Tooltips and the "i" button
+
+**In short:** Rest the pointer on a control for half a second and a tooltip appears. The "i" button next to a section title opens this manual at the topic of the section.
+
+**Details**
+
+A tooltip has up to three lines. It opens outside the panel that holds the control, so it does not hide the controls around it. For the side panel it opens on the left of the panel. For the status bar it opens above the bar. For the menu bar and the tab strip it opens below.
+
+![A tooltip for the Mode control, shown next to the side panel](img/01/tooltip.png)
+
+*The tooltip of **Mode**. The text is: "Composite shows opacity and colour. MIP shows the brightest voxel on each ray."*
+
+The round "i" button is at the right end of each section header, of the tab strip and of some windows. Click it. The program opens the manual in your web browser at the topic of that section or tab. **Help** > **User manual** opens the first page of the manual.
+
+## Defects and gaps found while writing
+
+These points are about the version of the program that this manual describes.
+
+- After **Cancel** or `Esc` during the full load, the preview texts stay on the screen and measuring stays off. See [What happens while a dataset loads](#what-happens-while-a-dataset-loads).
+- With a fixed decimation step that gives an edge above the maximum dimension, the program only shows a warning. The graphics card can then refuse the volume.
+
+## See also
+
+- [The 3D view](02-3d-view.md) for the mouse, **Render**, **Clipping** and **Camera**.
+- [Transfer function](03-transfer-function.md) for colours and opacity.
+- [Slice view](05-slice-view.md) and [Measure](06-measure.md) for the **Slice view** tab.
+- [Menus and tools](07-menus-and-tools.md) for the menus, the cache and the log.
+- [Tutorials](08-tutorials.md) for complete examples.

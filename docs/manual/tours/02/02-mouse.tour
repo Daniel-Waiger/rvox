@@ -1,0 +1,39 @@
+# Chapter 2: the mouse in the 3D view. Before / after pairs for orbit, pan, zoom and fit.
+window 1600 900
+open E:/PROJECTS/WS-core/sandbox/dalit/14.9.26/110.26_5/REC
+wait loaded timeout=600
+preset "Hot metal"
+camera iso
+zoom 1.1
+section "Flight recorder" close
+section "Dataset" close
+section "Transfer function" close
+wait settled
+shot start crop=region.viewport pad=0 caption=off cursor=off
+
+# orbit: left drag to the right and a little up
+drag region.viewport@0.35,0.55 region.viewport@0.55,0.45 dur=1.2
+wait settled
+shot orbit-after crop=region.viewport pad=0 caption=off cursor=off
+
+# pan: right drag
+camera iso
+camera fit
+zoom 1.1
+wait settled
+drag region.viewport@0.5,0.5 region.viewport@0.7,0.4 button=right dur=1.2
+wait settled
+shot pan-after crop=region.viewport pad=0 caption=off cursor=off
+
+# zoom: wheel towards the top right of the specimen
+camera fit
+zoom 1.1
+wait settled
+wheel region.viewport@0.6,0.4 5 dur=1
+wait settled
+shot zoom-after crop=region.viewport pad=0 caption=off cursor=off
+
+# fit: double-click
+double-click region.viewport@0.3,0.8
+wait settled
+shot fit-after crop=region.viewport pad=0 caption=off cursor=off

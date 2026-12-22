@@ -1,0 +1,76 @@
+# Chapter 2: clipping. Box, carving with Shift + drag, cutting plane.
+window 1600 900
+open E:/PROJECTS/WS-core/sandbox/dalit/14.9.26/110.26_5/REC
+wait loaded timeout=600
+preset "Hot metal"
+camera iso
+zoom 1.1
+section "Flight recorder" close
+section "Dataset" close
+section "Transfer function" close
+section "Render" close
+section "Camera" close
+section "Clipping" open
+wait settled
+shot base crop=region.viewport pad=0 caption=off cursor=off
+shot clip-section-default crop=region.section.clipping,clip.reset pad=40 caption=off cursor=off
+dump-targets targets-clip-default.json
+
+# the box: keep the left half in X, the lower part in Z
+clip-box 0 0.55 0 1 0 0.7
+wait settled
+shot box-after crop=region.viewport pad=0 caption=off cursor=off
+shot clip-section-box crop=region.section.clipping,clip.reset pad=40 caption=off cursor=off
+clip-reset
+wait settled
+
+# carving: Shift held, the pointer on a face of the box highlights the face
+hold shift
+move region.viewport@0.5,0.42
+wait 0.6
+shot carve-hover crop=region.viewport pad=0 caption=off cursor=off
+# drag the face down (the message at the top says where the cut is)
+mouse-down
+move region.viewport@0.5,0.58 dur=1
+shot carve-drag crop=region.viewport pad=0 caption=off cursor=off
+mouse-up
+release shift
+wait settled
+shot carve-after crop=region.viewport pad=0 caption=off cursor=off
+
+# Shift + double-click undoes the cuts
+hold shift
+double-click region.viewport@0.5,0.5
+release shift
+wait settled
+shot carve-undone crop=region.viewport pad=0 caption=off cursor=off
+
+# a face seen head-on: the top view, drag UP pushes the face in
+camera top
+camera fit
+wait settled
+shot headon-before crop=region.viewport pad=0 caption=off cursor=off
+hold shift
+move region.viewport@0.5,0.5
+wait 0.4
+mouse-down
+move region.viewport@0.5,0.3 dur=1
+shot headon-drag crop=region.viewport pad=0 caption=off cursor=off
+mouse-up
+release shift
+wait settled
+shot headon-after crop=region.viewport pad=0 caption=off cursor=off
+clip-reset
+wait settled
+
+# the cutting plane
+click clip.plane
+wait settled
+shot clip-section-plane crop=region.section.clipping,clip.plane.flip pad=40 caption=off cursor=off
+dump-targets targets-clip-plane.json
+click clip.plane.from-view
+wait settled
+shot plane-after crop=region.viewport pad=0 caption=off cursor=off
+click clip.plane.flip
+wait settled
+shot plane-flipped crop=region.viewport pad=0 caption=off cursor=off
