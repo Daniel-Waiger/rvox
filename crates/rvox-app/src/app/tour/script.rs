@@ -157,7 +157,8 @@ impl Args {
     /// Fail on anything not consumed.
     fn done(&self) -> PResult<()> {
         if let Some(extra) = self.pos.get(self.next) {
-            return Err(format!("unexpected extra argument {extra:?}"));
+            let hint = if self.pos.iter().any(|p| p.starts_with("text:") || p.starts_with("text[")) { " (a text target that contains spaces needs quotes: text:\"Magic wand\")" } else { "" };
+            return Err(format!("unexpected extra argument {extra:?}{hint}"));
         }
         if let Some(o) = self.opts.iter().find(|o| !o.2) {
             return Err(format!("unknown option {}= for this command", o.0));

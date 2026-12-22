@@ -227,6 +227,8 @@ pub fn run(cmd: Command, backend: Option<GpuBackend>) -> Result<()> {
     let settings = Settings::load();
     let backend = backend.unwrap_or(settings.gpu_backend);
     match cmd {
+        Command::Annotate { input, spec, out } => crate::imgtools::annotate::run_annotate(&input, &spec, &out).map_err(|e| anyhow!("{e}")),
+        Command::Compose { a, b, out, labels, arrow } => crate::imgtools::compose::run_compose(&a, &b, &out, labels.as_deref(), arrow).map_err(|e| anyhow!("{e}")),
         Command::Demo { out, render } => demo(&out, &render, backend).context("demo failed"),
         Command::Render { path, out, render, load } => self::render(&path, &out, &render, &load, &settings, backend),
         Command::Turntable { path, out, seconds, fps, render, load } => {

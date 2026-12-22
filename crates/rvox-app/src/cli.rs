@@ -137,6 +137,29 @@ pub enum Command {
         #[arg(long)]
         no_open: bool,
     },
+    /// Draw numbered callouts, arrows and notes on a screenshot (no window).
+    Annotate {
+        /// The picture to annotate.
+        input: PathBuf,
+        /// JSON file naming the controls to point at (see docs/dev/tour-scripting.md).
+        #[arg(long)]
+        spec: PathBuf,
+        #[arg(long, short = 'o')]
+        out: PathBuf,
+    },
+    /// Put two pictures side by side (or stacked) with labels and an arrow (no window).
+    Compose {
+        a: PathBuf,
+        b: PathBuf,
+        #[arg(long, short = 'o')]
+        out: PathBuf,
+        /// Two texts, e.g. --labels Before After.
+        #[arg(long, num_args = 2, value_names = ["FIRST", "SECOND"])]
+        labels: Option<Vec<String>>,
+        /// Draw an arrow from the first to the second picture.
+        #[arg(long)]
+        arrow: bool,
+    },
     /// Render the built-in phantom volume (works without any dataset).
     Demo {
         #[arg(long, short = 'o')]

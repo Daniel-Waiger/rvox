@@ -527,20 +527,22 @@ impl Tour {
                 Ok(Poll::Done)
             }
             Op::Wheel { notches, dur, st } => {
+                // A real wheel sends whole notches (one event each), evenly spread over `dur`.
+                let total = notches.abs().round() as i32;
                 let (t0, emitted) = st.get_or_insert((self.time, 0.0));
                 let k = if *dur <= 0.0 { 1.0 } else { (((self.time - *t0) / *dur as f64) as f32).clamp(0.0, 1.0) };
-                let due = *notches * k - *emitted;
-                if due.abs() > 1e-4 {
+                let due = (total as f32 * k).floor() as i32 - *emitted as i32;
+                for _ in 0..due.max(0) {
                     ev.push(Event::MouseWheel {
                         unit: egui::MouseWheelUnit::Line,
-                        delta: vec2(0.0, due),
+                        delta: vec2(0.0, notches.signum()),
                         phase: egui::TouchPhase::Move,
                         source: egui::MouseWheelSource::Wheel,
                         modifiers: self.mods_now(),
                     });
-                    *emitted += due;
+                    *emitted += 1.0;
                 }
-                if k >= 1.0 { Ok(Poll::Done) } else { Ok(Poll::Yield) }
+                if k >= 1.0 && *emitted as i32 >= total { Ok(Poll::Done) } else { Ok(Poll::Yield) }
             }
             Op::Key(c) => {
                 let mut m = self.mods_now();

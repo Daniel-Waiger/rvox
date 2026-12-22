@@ -67,12 +67,13 @@ pub fn paint_caption(p: &Painter, screen: Rect, text: &str) {
     job.halign = egui::Align::Center;
     let galley = p.layout_job(job);
     let pad = vec2(size * 0.7, size * 0.4);
-    let box_size = galley.size() + pad * 2.0;
+    // With centred text the galley rectangle is centred on the anchor, so the box is too.
+    let box_size = vec2(galley.rect.width(), galley.rect.height()) + pad * 2.0;
     let bottom = screen.bottom() - (screen.height() * 0.05).max(28.0);
     let rect = Rect::from_min_size(pos2(screen.center().x - box_size.x / 2.0, bottom - box_size.y), box_size);
     p.rect_filled(rect, CornerRadius::same((size * 0.45) as u8), Color32::from_rgba_unmultiplied(8, 10, 16, 215));
     p.rect_stroke(rect, CornerRadius::same((size * 0.45) as u8), Stroke::new(1.0, Color32::from_white_alpha(40)), StrokeKind::Inside);
-    p.galley(rect.min + pad, galley, Color32::WHITE);
+    p.galley(pos2(rect.center().x, rect.min.y + pad.y), galley, Color32::WHITE);
 }
 
 /// A title card over the whole window. `k` is the fade (0..1).
