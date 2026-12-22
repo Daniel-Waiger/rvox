@@ -760,9 +760,16 @@ fn group_rename_field(ui: &mut Ui, state: &mut MeasurePanelState, labels: &[Stri
         return;
     }
     let r = ui.add(TextEdit::singleline(&mut rn.buffer).id(field_id).char_limit(rvox_measure::MAX_LABEL_CHARS).desired_width(LABEL_WIDTH));
+
     note(|| "group_rename_field".into(), r.rect);
     if rn.focus_pending {
         r.request_focus();
+        // The field gets the focus from the program, not from a click: select the old name
+        // here, so that typing replaces it.
+        let mut st = TextEdit::load_state(ui.ctx(), field_id).unwrap_or_default();
+        let end = egui::text::CCursor::new(rn.buffer.chars().count());
+        st.cursor.set_char_range(Some(egui::text::CCursorRange::two(egui::text::CCursor::new(0), end)));
+        st.store(ui.ctx(), field_id);
         rn.focus_pending = false;
         return;
     }

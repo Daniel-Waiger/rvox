@@ -1116,7 +1116,8 @@ impl RvoxApp {
         egui::Panel::right(id).default_size(default).size_range(280.0..=max).show(ui, |ui| {
             rvox_ui_help::record_rect(ui.ctx(), "region.panel.side", ui.max_rect().expand(8.0));
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-                sections::section(ui, "Dataset", true, force, |ui| {
+                // On the Slice tab the Dataset section starts closed, so that Measure is in view.
+                sections::section(ui, "Dataset", self.tab != Tab::Slice, force, |ui| {
                     let extra = self.info_lines();
                     let stack = self.state.load_info.as_ref().and_then(|i| i.stack.as_deref());
                     panels::info_panel(ui, self.state.volume.as_ref(), stack, &extra);
@@ -1257,9 +1258,9 @@ impl RvoxApp {
             let mut changed = false;
             ui.horizontal(|ui| {
                 tip(ui.label("Window"), "slice.window");
-                changed |= tip(ui.add(egui::DragValue::new(&mut lo).range(0.0..=max).speed(max / 400.0).max_decimals(0)), "slice.window").changed();
+                changed |= tip(ui.add(egui::DragValue::new(&mut lo).range(0.0..=max).speed(max / 400.0).max_decimals(0).update_while_editing(false)), "slice.window").changed();
                 ui.label("to");
-                changed |= tip(ui.add(egui::DragValue::new(&mut hi).range(0.0..=max).speed(max / 400.0).max_decimals(0)), "slice.window").changed();
+                changed |= tip(ui.add(egui::DragValue::new(&mut hi).range(0.0..=max).speed(max / 400.0).max_decimals(0).update_while_editing(false)), "slice.window").changed();
                 if tip(ui.small_button("Auto"), "slice.window-auto").clicked()
                     && let Some(h) = &self.state.histogram
                 {
