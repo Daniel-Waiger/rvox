@@ -33,6 +33,8 @@ pair jump-before jump-after jump "Slice 270 on screen" "After a click on a row o
 pair coords-menu coords-source coords "Coordinates: µm" "Coordinates: source voxels"
 pair list stats-xyz-off stats-xyz "Stats and xyz on" "Stats and xyz off"
 pair picklist picklist-after pick "Typing in a label field" "After Down and Enter"
+for e in emph-before emph-after; do python $T/pics.py crop "$RAW/$e.png" "$RAW/$e-c.png" 0.10 0.28 0.78 0.72; done
+pair emph-before-c emph-after-c emphasis "Before" "After a click on the name shape A"
 pair merge1-before merge1-after merge-into "Before" "After Merge into oval B"
 pair merge2-before merge2-after merge-ticked "Two labels ticked" "After Merge"
 pair rename-confirm rename-after rename-join "Rename onto an existing label" "After Merge"

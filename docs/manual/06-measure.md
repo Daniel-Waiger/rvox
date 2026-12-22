@@ -4,7 +4,7 @@ This chapter describes the **Measure** section of the **Slice view** tab. You me
 
 In this chapter:
 
-- [What a measurement is](#measure) - [The tools](#tools) - [Pointer](#measure.tool.pointer) - [Line](#measure.tool.line) - [Freehand](#measure.tool.freehand) - [Polygon](#measure.tool.polygon) - [Magic wand](#measure.tool.wand) - [Labels](#labels) - [The list](#list) - [Coordinates](#coordinates) - [By label](#by-label) - [Merge and rename](#merge) - [Measuring in Ortho](#measure.ortho) - [Copy and export](#measure-export) - [When the list clears](#clears) - [See also](#see-also)
+- [What a measurement is](#measure) - [The tools](#tools) - [Pointer](#measure.tool.pointer) - [Line](#measure.tool.line) - [Freehand](#measure.tool.freehand) - [Polygon](#measure.tool.polygon) - [Magic wand](#measure.tool.wand) - [Labels](#labels) - [The list](#list) - [Coordinates](#coordinates) - [By label](#by-label) - [Merge and rename](#merge) - [Measuring in Ortho](#measure.ortho) - [Copy and export](#measure-export) - [When the list clears](#clears) - [Limits](#limits) - [See also](#see-also)
 
 <a id="measure"></a>
 ## What a measurement is
@@ -223,7 +223,7 @@ Example: the region in the picture has 11451 voxels. 11451 x (7.083 µm)² = 574
 #### Tolerance
 
 <a id="measure.tolerance"></a>
-**Tolerance** is a raw voxel value. The start value is 16. The range is 0 to 65535. A bigger value gives a bigger region. To change it, drag the number, or click it, press `Ctrl` + `A`, type a number and press `Enter`. The change applies to the next click. It does not change measurements that exist.
+**Tolerance** is a raw voxel value. The start value is 16. The range is 0 to 65535. A bigger value gives a bigger region. To change it, drag the number, or click it, type a number and press `Enter`. The change applies to the next click. It does not change measurements that exist.
 
 ![Two wand regions made with the same seed: tolerance 10 and tolerance 20](img/06/tolerance.png)
 
@@ -252,7 +252,7 @@ In the example data, the noise (standard deviation) of a dense structure is abou
 
 *Left: wand, tolerance 14. The region has 63 015 voxels, an area of 3.161 mm² and a perimeter of 354.3 mm. Right: polygon, area 1.749 mm², perimeter 4.816 mm.*
 
-Use the wand where a structure has a high contrast to its surroundings, for example a structure in a cavity. Use a polygon on noisy tissue. Try a few tolerances and look at the outline.
+Use the wand where a structure has a high contrast to its surroundings, for example a structure in a cavity. Use a polygon on noisy tissue. Click a seed in a uniform area of the structure. Try a few tolerances and look at the outline.
 
 <a id="labels"></a>
 ## Labels
@@ -282,12 +282,14 @@ To label the outline of one structure on many slices:
 
 Each measurement shows the name in the list, and the name and id on the slice image.
 
+NOTE: When you click the **Label new measurements as** field, the program puts the cursor at the end of the name. Typing then adds to the name. To replace the name, press `Ctrl` + `A` first, or click **Clear**.
+
 <a id="measure.label"></a>
 ### Change the label of a measurement
 
 The list has a label field in each row. Click it, type a name, and press `Enter`. The program stores the name when you press `Enter`, when you click outside the field, or when you click a name in the pick-list. `Esc` restores the old name. An empty field removes the label.
 
-CAUTION: When you click a label field that has a name, the program puts the cursor at the end of the text. It does not select the text. If you type, the new text is added to the old name, and you can make a new label by mistake. Press `Ctrl` + `A` first.
+When you click a label field that has a name, the program selects the whole name. If you type, the new text replaces the old name.
 
 While you type, a pick-list shows the labels that contain your text. It shows up to 8 names, each with its colour square. Press `Down` and `Enter`, or click a name, to use it.
 
@@ -343,7 +345,7 @@ The columns:
 
 | No. | Column | Meaning |
 |---|---|---|
-| 1 | <a id="measure.col.id"></a>**id** | The number of the measurement, with the colour square of its label. |
+| 1 | <a id="measure.col.id"></a>**id** | The number of the measurement, with the colour square of its label. The square is hollow when the measurement has no label. |
 | 2 | <a id="measure.col.label"></a>**label** | The label. You can edit it. |
 | 3 | <a id="measure.col.kind"></a>**kind** | Line, Freehand, Polygon or Wand. |
 | 4 | <a id="measure.col.slice"></a>**slice** | The plane and the slice number of the loaded volume, for example `XY 300`. |
@@ -357,7 +359,7 @@ The program shows lengths in nm, µm or mm, and areas in µm² or mm², with 4 s
 ### Select a row and go to its slice
 
 <a id="measure.row"></a>
-Click a row to select the measurement. The shape on the slice image gets a halo. If the slice of the measurement is not on screen, the program goes to that plane and slice. If you see the slice already, nothing moves. A double-click on a row always goes to the slice.
+Click a row to select the measurement. The shape on the slice image gets a halo. If the slice of the measurement is not on screen, the program goes to that plane and slice. If you see the slice already, nothing moves. A double-click on a row always goes to the slice. The tooltip of a row says this.
 
 <a id="measure.goto"></a>
 The **Go to slice** button shows when a measurement is selected. It does the same as a double-click. In **Ortho**, the crosshair moves to the anchor of the measurement.
@@ -382,7 +384,7 @@ CAUTION: **Clear** cannot be undone.
 
 *After a click on **Clear**, the program asks for a confirmation.*
 
-NOTE: The list has a scroll area of 240 pixels height. It shows about 9 rows. When you add a measurement, the list does not scroll to the new row. Scroll down to see it. The table is also wider than the side panel, so use the horizontal scroll bar to see the last column.
+NOTE: The table has a scroll area of 240 pixels height. It shows about 9 rows. When a measurement becomes selected, the list scrolls so that its row is in view. This happens for a new measurement and for a measurement that you click on the slice.
 
 <a id="coordinates"></a>
 ## Coordinates
@@ -434,7 +436,7 @@ Compare the two pictures: the **All** view is in [The list](#list), and the **By
 | No. | Control | Function |
 |---|---|---|
 | 1 | <a id="measure.group.tick"></a>Check box | Ticks the label for a merge. |
-| 2 | <a id="measure.group.title"></a>Label name | The name of the label, with its colour square. |
+| 2 | <a id="measure.group.title"></a>Label name | The name of the label, with its colour square. Click it to emphasise the label on the slice. |
 | 3 | Count | The number of measurements, for example "3 meas.". |
 | 4 | Area | The sum of the areas of the polygons and the wand regions. |
 | 5 | <a id="measure.group.volume"></a>Volume | The volume estimate. |
@@ -443,7 +445,15 @@ Compare the two pictures: the **All** view is in [The list](#list), and the **By
 | 8 | <a id="measure.group.copy"></a>**Copy summary** | Copies the totals to the clipboard. |
 | 9 | <a id="measure.group.export"></a>**Export summary CSV...** | Saves the totals as a file. |
 
-A group shows "length" when it has a line or a freehand line. It shows "area" when it has a polygon or a wand region. A click on the label name does not change the picture in this version of the program.
+A group shows "length" when it has a line or a freehand line. It shows "area" when it has a polygon or a wand region.
+
+### Emphasise a label
+
+Click the name of a label. The program draws all measurements of this label on the slice with thick lines. The other measurements stay thin. Select one measurement to end the emphasis. The tooltip of the name says this.
+
+![The slice before and after a click on the name shape A](img/06/emphasis.png)
+
+*Before: all lines are thin. After a click on the name shape A: the two lines of this label are thick.*
 
 ### The volume estimate
 
@@ -503,7 +513,7 @@ The bar "Merge 2 labels into" shows above the groups when two labels are ticked.
 ### Rename
 
 1. Click **Rename** in the block of the label.
-2. Type the new name in the field that replaces the name.
+2. Type the new name. The field opens with the old name selected, so the new name replaces it.
 3. Press `Enter`.
 
 The program changes the label of all measurements of the group. `Esc` cancels. An empty name or the same name changes nothing. A change of only capital letters changes the spelling.
@@ -599,6 +609,15 @@ The file windows and the clipboard are part of Windows. This manual does not sho
 The positions of the measurements are valid only for one volume. The program keeps the list when these are the same: the dataset, the size, the decimation, the region of interest and the voxel size. An example is a reload. In all other cases it clears the list. A message in the status bar tells how many measurements it removed. Export the table before you load another dataset or change the decimation or the region.
 
 When the program shows the low-resolution preview, the **Measure** section shows the text "Measuring is off: full resolution is still loading." The section is grey and the tool changes to **Pointer**. Wait until the full volume is loaded. See [Get started](01-get-started.md).
+
+If you cancel a load, only the preview stays loaded. The overlay and the **Measure** section then show "Measuring is off: only the preview is loaded. Open the dataset again for full resolution." Open the dataset again to measure.
+
+<a id="limits"></a>
+## Limits
+
+- The magic wand compares each pixel with the one pixel that you click. On noisy data the region can be ragged, or it can flow out into the material around. Use a polygon, click a seed in a uniform area, or change the tolerance.
+- The program does not use an id again, also after **Clear**. The first measurement after **Clear** does not start at id 1 again.
+- The **Clear** button cannot be undone. Export the table first.
 
 ## See also
 
