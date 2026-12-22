@@ -106,9 +106,12 @@ pub fn run_action(app: &mut RvoxApp, ctx: &Context, cmd: &Cmd) -> Result<(), Str
                 ToolName::Wand => Tool::Wand,
             };
         }
-        Cmd::ToolOption { tolerance, eight } => {
+        Cmd::ToolOption { tolerance, eight, smoothing } => {
             if let Some(t) = tolerance {
                 app.slice.opts.wand_tolerance = *t;
+            }
+            if let Some(s) = smoothing {
+                app.slice.opts.wand_smooth = (*s).min(rvox_measure::MAX_WAND_SMOOTH);
             }
             if let Some(e) = eight {
                 app.slice.opts.wand_eight_connected = *e;

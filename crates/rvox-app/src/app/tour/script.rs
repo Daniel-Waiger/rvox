@@ -75,7 +75,7 @@ fn tokenize(line: &str) -> PResult<Vec<String>> {
 
 /// Every `name=` option of every command. A word with another `=` in it is plain text.
 const OPTION_NAMES: &[&str] = &[
-    "dur", "button", "count", "rate", "timeout", "step", "cache", "wand-tolerance", "eight-connected", "bbox", "axes", "scale-bar", "sub", "wait", "crop", "pad", "cursor", "caption", "fps", "quality", "pos",
+    "dur", "button", "count", "rate", "timeout", "step", "cache", "wand-tolerance", "wand-smoothing", "eight-connected", "bbox", "axes", "scale-bar", "sub", "wait", "crop", "pad", "cursor", "caption", "fps", "quality", "pos",
 ];
 
 /// Positional words and `key=value` options of one command line.
@@ -461,7 +461,7 @@ pub enum Cmd {
     Slice { plane: PlaneName, index: IndexSpec },
     Crosshair { x: IndexSpec, y: IndexSpec, z: IndexSpec },
     Tool(ToolName),
-    ToolOption { tolerance: Option<u32>, eight: Option<bool> },
+    ToolOption { tolerance: Option<u32>, eight: Option<bool>, smoothing: Option<u32> },
     ListView { by_label: bool },
     Label(String),
     ClearMeasurements,
@@ -668,10 +668,11 @@ fn parse_line(tokens: &[String]) -> PResult<Cmd> {
         "tool-option" => {
             let tolerance = a.opt_num("wand-tolerance")?.map(|v| v.max(0.0) as u32);
             let eight = a.opt_onoff("eight-connected")?;
-            if tolerance.is_none() && eight.is_none() {
-                return Err("tool-option needs wand-tolerance=<n> and / or eight-connected=on|off".into());
+            let smoothing = a.opt_num("wand-smoothing")?.map(|v| v.max(0.0) as u32);
+            if tolerance.is_none() && eight.is_none() && smoothing.is_none() {
+                return Err("tool-option needs wand-tolerance=<n>, wand-smoothing=<px> and / or eight-connected=on|off".into());
             }
-            Cmd::ToolOption { tolerance, eight }
+            Cmd::ToolOption { tolerance, eight, smoothing }
         }
         "list-view" => Cmd::ListView { by_label: one_of(&a.word("view")?, "list view", &[("all", false), ("label", true), ("bylabel", true), ("by-label", true)])? },
         "label" => Cmd::Label(a.maybe_word().unwrap_or_default()),
@@ -970,7 +971,8 @@ mod tests {
         assert_eq!(one("slice yz 12"), Cmd::Slice { plane: PlaneName::Yz, index: IndexSpec::Abs(12) });
         assert_eq!(one("crosshair mid 10 mid"), Cmd::Crosshair { x: IndexSpec::Frac(0.5), y: IndexSpec::Abs(10), z: IndexSpec::Frac(0.5) });
         assert_eq!(one("tool wand"), Cmd::Tool(ToolName::Wand));
-        assert_eq!(one("tool-option wand-tolerance=30 eight-connected=on"), Cmd::ToolOption { tolerance: Some(30), eight: Some(true) });
+        assert_eq!(one("tool-option wand-tolerance=30 eight-connected=on"), Cmd::ToolOption { tolerance: Some(30), eight: Some(true), smoothing: None });
+        assert_eq!(one("tool-option wand-smoothing=2"), Cmd::ToolOption { tolerance: None, eight: None, smoothing: Some(2) });
         assert_eq!(one("list-view label"), Cmd::ListView { by_label: true });
         assert_eq!(one(r#"label "Left lung""#), Cmd::Label("Left lung".into()));
         assert_eq!(one("label"), Cmd::Label(String::new()));

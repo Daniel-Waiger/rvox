@@ -55,7 +55,10 @@
 //!   centroid (mean of the vertices if the area is ~0). `closed = true`.
 //! * **Wand.** Flood fill on the slice from the seed pixel `floor(seed)` over pixels with raw
 //!   value in `[seed - tol, seed + tol]` (saturating, so tolerance 65535 selects everything
-//!   connected), 4- or 8-connected (`wand_eight_connected`). `pixels` = region size, `area_um2` =
+//!   connected), 4- or 8-connected (`wand_eight_connected`). With `wand_smooth = r > 0` the
+//!   comparison uses a smoothed copy of the slice (mean of the `(2r+1) x (2r+1)` square, two
+//!   passes, border repeated) and the smoothed seed value; statistics still use the raw
+//!   pixels. `pixels` = region size, `area_um2` =
 //!   `pixels * pu * pv`, statistics over the region, `anchor` = centroid of the pixel centres.
 //!   `paths` = boundary loops along pixel EDGES (outer boundaries clockwise on screen, holes
 //!   counter-clockwise; collinear points merged); where two selected pixels touch only at a
@@ -86,6 +89,7 @@ pub mod groups;
 pub mod measure;
 pub mod model;
 pub mod slicedata;
+pub mod smooth;
 mod stats;
 pub mod text;
 pub mod wand;
@@ -98,5 +102,6 @@ pub use model::{
 pub use rvox_core::Volume;
 pub use rvox_proc::Axis;
 pub use slicedata::{SliceBuf, SliceData};
+pub use smooth::{MAX_WAND_SMOOTH, SMOOTH_PASSES, smooth_slice};
 pub use text::{format_area, format_length, plane_name, save_csv, summary, to_csv, to_tsv};
 pub use wand::{Mask, Span, WandRegion, wand_preview, wand_region};

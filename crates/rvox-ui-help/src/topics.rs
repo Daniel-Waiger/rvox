@@ -213,6 +213,7 @@ pub(crate) const ALL: &[Topic] = &[
     t("measure.tool.polygon", "Polygon", "Click each corner. Double-click or press Enter to close the shape."),
     t("measure.tool.wand", "Magic wand", "Click in a structure to select the connected region of similar intensity."),
     t("measure.tolerance", "Tolerance", "A pixel joins the region when its intensity is within this value of the seed. Raw units."),
+    t("measure.smoothing", "Smoothing", "Averages the noise before the wand compares pixels. Use 1 to 3 px on noisy data. 0 = off."),
     t("measure.diagonal", "Diagonal neighbours", "Let the region grow across diagonal pixels."),
     t("measure.readout", "Readout", "Shows the intensity and the position under the pointer."),
     t("measure.coords", "Coordinates", "Unit of the xyz columns: micrometres, source voxels or loaded voxels."),

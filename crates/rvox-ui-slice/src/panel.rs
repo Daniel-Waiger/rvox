@@ -4,7 +4,7 @@ use crate::format::{format_area_um2, format_length_um, or_dash, plane_name, sig_
 use crate::labels::{GroupRow, format_volume_um3, group_rows, is_ticked, label_color32, merge_choice, merge_targets, prune_ticks, set_tick, suggest_labels};
 use egui::{Align, Button, Color32, ComboBox, DragValue, Key, Label, Layout, Modifiers, Rect, RichText, ScrollArea, Sense, Stroke, TextEdit, Ui, vec2};
 use rvox_ui_help::{info_button, tip, tip_with};
-use rvox_measure::{LabelSummary, MeasureList, MeasureOptions, Measurement, Tool, clean_label, label_key};
+use rvox_measure::{LabelSummary, MAX_WAND_SMOOTH, MeasureList, MeasureOptions, Measurement, Tool, clean_label, label_key};
 
 /// What the user asked for in the panel.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -147,7 +147,7 @@ pub fn tool_hint(tool: Tool) -> &'static str {
         Tool::Line => "Press, drag and release to measure a straight line.",
         Tool::Freehand => "Press and draw a free line; release to finish.",
         Tool::Polygon => "Click the corners; double-click, Enter or the first corner closes it. Backspace undoes, Esc cancels.",
-        Tool::Wand => "Click inside a structure to select the connected region of similar intensity.",
+        Tool::Wand => "Click inside a structure to select the connected region of similar intensity. On noisy data, increase Smoothing.",
     }
 }
 
@@ -275,6 +275,9 @@ pub fn measure_panel_with(
         ui.horizontal(|ui| {
             tip(ui.label("Tolerance"), "measure.tolerance");
             tip(ui.add(DragValue::new(&mut opts.wand_tolerance).range(0..=65535).speed(1.0)), "measure.tolerance");
+            ui.add_space(8.0);
+            tip(ui.label("Smoothing"), "measure.smoothing");
+            tip(ui.add(DragValue::new(&mut opts.wand_smooth).range(0..=MAX_WAND_SMOOTH).speed(0.05).suffix(" px")), "measure.smoothing");
         });
         tip(ui.checkbox(&mut opts.wand_eight_connected, "Diagonal neighbours"), "measure.diagonal");
     }

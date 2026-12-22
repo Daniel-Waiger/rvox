@@ -240,6 +240,22 @@ pub fn hover_line(p: &Probe) -> String {
     format!("val {}  x {:.1} y {:.1} z {:.1} \u{b5}m  src {:.1} {:.1} {:.1}", p.value, u[0], u[1], u[2], s[0], s[1], s[2])
 }
 
+/// True when a magic-wand region is speckled: many holes, or an outline that is very long
+/// for the area (a disc gives about 1.6 here, a region grown on noise gives hundreds).
+/// Used to point the user at the Smoothing option.
+pub fn is_ragged(m: &rvox_measure::Measurement) -> bool {
+    if m.kind != rvox_measure::Kind::Wand {
+        return false;
+    }
+    let (Some(pixels), Some(area), Some(len)) = (m.pixels, m.area_um2, m.length_um) else { return false };
+    if pixels < 200 || area <= 0.0 {
+        return false;
+    }
+    let edge = (area / pixels as f64).sqrt(); // pixel edge in micrometres
+    let perimeter_px = len / edge;
+    m.paths.len() >= 20 || perimeter_px * perimeter_px / (4.0 * std::f64::consts::PI * pixels as f64) > 40.0
+}
+
 impl SliceTab {
     pub fn new() -> Self {
         Self {
@@ -489,7 +505,10 @@ impl SliceTab {
     fn measure_draft(&mut self, vol: &Volume, slice: SliceRef, draft: &Draft) -> Option<Note> {
         match measure(vol, slice, draft, &self.opts) {
             Ok(m) => {
-                let text = rvox_measure::summary(&m);
+                let mut text = rvox_measure::summary(&m);
+                if self.opts.wand_smooth == 0 && is_ragged(&m) {
+                    text += ". The outline is ragged: increase Smoothing";
+                }
                 let id = self.list.push(m);
                 if !clean_label(&self.new_label).is_empty() {
                     self.list.set_label(id, &self.new_label);
@@ -1034,6 +1053,7 @@ mod tests {
         t.on_volume(Some(&v));
         let sl = SliceRef { axis: Axis::Z, index: 10 };
         let wand = |x: f32| Draft::Wand { seed: SlicePoint::new(x, 16.0) };
+        assert!(!is_ragged(&measure(&v, sl, &wand(23.0), &t.opts).unwrap()), "a clean phantom region is not ragged");
         t.measure_draft(&v, sl, &wand(23.0));
         assert!(t.list.get(1).unwrap().label.is_empty(), "no label while the field is empty");
         t.new_label = "  ball ".into();

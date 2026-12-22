@@ -2,6 +2,7 @@
 
 use crate::model::{MeasureOptions, SlicePoint, SliceRef};
 use crate::slicedata::SliceData;
+use crate::smooth::{MAX_WAND_SMOOTH, smooth_slice};
 use rvox_core::{Error, Result, Volume};
 
 /// Bit mask of selected pixels, row-major with 64-bit words per row.
@@ -58,7 +59,8 @@ pub struct WandRegion {
     pub spans: Vec<Span>,
     /// Number of selected pixels.
     pub pixels: u64,
-    /// Seed pixel `(i, j)` and its raw value.
+    /// Seed pixel `(i, j)` and the value every pixel was compared with: the raw value of
+    /// the seed pixel, or its smoothed value when `wand_smooth > 0`.
     pub seed_pixel: (u32, u32),
     pub seed_value: u32,
     /// Boundary loops running along pixel edges (slice coordinates, collinear points
@@ -103,18 +105,30 @@ pub fn wand_region(data: &SliceData, seed: SlicePoint, opts: &MeasureOptions) ->
         return Err(Error::invalid(format!("wand seed ({}, {}) is outside the {w}x{h} slice", seed.u, seed.v)));
     }
     let (sx, sy) = (seed.u.floor() as usize, seed.v.floor() as usize);
-    let seed_value = data.get(sx, sy);
-    let lo = seed_value.saturating_sub(opts.wand_tolerance);
-    let hi = seed_value.saturating_add(opts.wand_tolerance);
     let mut mask = Mask::new(w, h);
     let mut spans = Vec::new();
     let eight = opts.wand_eight_connected;
     let (wu, hu) = (w as usize, h as usize);
-    let pixels = data.with_u8_u16(
-        (&mut mask, &mut spans),
-        |d, (m, s)| flood(d, wu, hu, sx, sy, lo, hi, eight, m, s),
-        |d, (m, s)| flood(d, wu, hu, sx, sy, lo, hi, eight, m, s),
-    );
+    let tol = opts.wand_tolerance;
+    let range = |v: u32| (v.saturating_sub(tol), v.saturating_add(tol));
+    let radius = opts.wand_smooth.min(MAX_WAND_SMOOTH);
+    let (seed_value, pixels) = if radius == 0 {
+        let seed_value = data.get(sx, sy);
+        let (lo, hi) = range(seed_value);
+        let pixels = data.with_u8_u16(
+            (&mut mask, &mut spans),
+            |d, (m, s)| flood(d, wu, hu, sx, sy, lo, hi, eight, m, s),
+            |d, (m, s)| flood(d, wu, hu, sx, sy, lo, hi, eight, m, s),
+        );
+        (seed_value, pixels)
+    } else {
+        // Noisy data: grow the region on a smoothed copy, so that single pixels outside
+        // the tolerance do not leave holes and a ragged outline.
+        let smooth = data.with_u8_u16((), |d, _| smooth_slice(d, wu, hu, radius), |d, _| smooth_slice(d, wu, hu, radius));
+        let seed_value = smooth[sy * wu + sx] as u32;
+        let (lo, hi) = range(seed_value);
+        (seed_value, flood(&smooth, wu, hu, sx, sy, lo, hi, eight, &mut mask, &mut spans))
+    };
     let (contours, horizontal_edges, vertical_edges) = trace_contours(&mask, opts.wand_eight_connected);
     Ok(WandRegion { mask, spans, pixels, seed_pixel: (sx as u32, sy as u32), seed_value, contours, horizontal_edges, vertical_edges })
 }

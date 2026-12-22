@@ -155,7 +155,7 @@ These change the program directly, without clicking. Use them for things not wor
 | `slice <xy\|xz\|yz> <index>` | Slice index: a number, a percentage (`40%`) or `mid`. |
 | `crosshair <x> <y> <z>` | Crosshair voxel (numbers, percentages or `mid`). |
 | `tool pointer\|line\|freehand\|polygon\|wand` | Measuring tool. |
-| `tool-option [wand-tolerance=<n>] [eight-connected=on\|off]` | Magic-wand options. |
+| `tool-option [wand-tolerance=<n>] [wand-smoothing=<px>] [eight-connected=on\|off]` | Magic-wand options. Smoothing is 0 (off) to 10 pixels. |
 | `list-view all\|label` | Measurement list view. |
 | `label ["text"]` | Label for new measurements (no text clears it). |
 | `clear-measurements` | Remove all measurements. |

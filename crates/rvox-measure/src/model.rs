@@ -152,11 +152,15 @@ pub struct MeasureOptions {
     pub wand_tolerance: u32,
     /// Magic wand: grow through diagonal neighbours too.
     pub wand_eight_connected: bool,
+    /// Magic wand: smoothing radius in pixels, `0..=MAX_WAND_SMOOTH`. 0 = off (compare the
+    /// raw pixels). With a radius the region grows on a smoothed copy of the slice (see
+    /// `smooth.rs`); statistics still come from the raw pixels.
+    pub wand_smooth: u32,
 }
 
 impl Default for MeasureOptions {
     fn default() -> Self {
-        Self { wand_tolerance: 16, wand_eight_connected: false }
+        Self { wand_tolerance: 16, wand_eight_connected: false, wand_smooth: 0 }
     }
 }
 
