@@ -39,7 +39,7 @@ The priorities, in this order:
 
 *Shift + drag pushes a box face in. Shift + double-click undoes all cuts.*
 
-**Slice view with measurements.** Measure with a line (straight), freehand line, polygon or magic wand. Each measurement gets an id, an xyz position and statistics. Labels are shared: one label is one structure, and many measurements can use it. The list shows per-label totals and a volume estimate, and exports to CSV.
+**Slice view with measurements.** Measure with a line (straight), freehand line, polygon or magic wand. The wand has a smoothing option for noisy scans. Each measurement gets an id, an xyz position and statistics. Labels are shared: one label is one structure, and many measurements can use it. The list shows per-label totals and a volume estimate, and exports to CSV.
 
 ![The Slice view tab with a measurement list next to the slice image, on the built-in synthetic phantom](docs/img/measure.png)
 
@@ -114,7 +114,7 @@ Use `rvox <command> --help` for all options. The global option `--backend auto|v
 
 ## Documentation
 
-- [User manual](docs/manual/README.md) - every menu and tool in eight chapters, with before and after pictures. In the program, an **i** button opens the manual at the topic.
+- [User manual](docs/manual/README.md) - every menu and tool in eight chapters, with before and after pictures. In the program, an **i** button opens the manual at the topic. The manual page has a search field.
 - [Tutorials](docs/manual/08-tutorials.md) - three step-by-step tutorials, each with a video: look at a dataset, measure a structure, make a movie.
 - [DESIGN.md](DESIGN.md) - goals, conventions and structure.
 - [docs/README.md](docs/README.md) - index of the documentation folder.

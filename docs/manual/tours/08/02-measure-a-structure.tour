@@ -84,14 +84,22 @@ title "Stage 4" sub="Outline with Magic wand" dur=2.5
 caption "Click Magic wand."
 click measure.tool.wand
 wait 1
-caption "Click the Tolerance value and type 20."
+caption "Click the Tolerance value and type 7."
 highlight text:"16" dur=1.2
 click text:"16"
-type "20"
+type "7"
 key Enter
 wait 1
-caption "Click inside the dense structure."
-click slice.xy:0.30,0.40
+caption "Click the Smoothing value and type 5."
+highlight measure.smoothing dur=1.2
+click measure.smoothing
+type "5"
+key Enter
+wait 1
+caption "Smoothing averages the noise before the wand compares pixels."
+pause 3
+caption "Click inside the dense structure, away from its edge."
+click slice.xy:0.32,0.36
 wait settled
 shot t2-wand crop=region.slice.xy,region.side pad=0 caption=off cursor=off
 pause 3
@@ -118,17 +126,17 @@ pause 3
 
 # ---------- Stage 6: more slices ----------
 title "Stage 6" sub="The same structure on more slices" dur=2.5
-caption "Turn the wheel up 10 notches. The slice number goes to 470."
-wheel slice.xy:0.5,0.5 10 dur=1.2
+caption "Turn the wheel towards you 5 notches. The slice number goes to 485."
+wheel slice.xy:0.5,0.5 -5 dur=0.8
 wait settled
 caption "Click inside the structure with Magic wand."
-click slice.xy:0.34,0.30
+click slice.xy:0.32,0.36
 wait settled
 pause 1.5
-caption "Turn the wheel up 10 notches. Click inside the structure."
-wheel slice.xy:0.5,0.5 10 dur=1.2
+caption "Turn the wheel towards you 5 notches. Click inside the structure."
+wheel slice.xy:0.5,0.5 -5 dur=0.8
 wait settled
-click slice.xy:0.34,0.35
+click slice.xy:0.32,0.36
 wait settled
 pause 1.5
 shot t2-slices crop=region.slice.xy,region.side pad=0 caption=off cursor=off
@@ -138,16 +146,16 @@ wait 0.6
 type "Oval B"
 key Enter
 wait 1
-caption "Turn the wheel down 30 notches. Click inside the structure."
-wheel slice.xy:0.5,0.5 -30 dur=1.5
+caption "Turn the wheel towards you 5 notches. Click inside the structure."
+wheel slice.xy:0.5,0.5 -5 dur=0.8
 wait settled
-click slice.xy:0.38,0.30
+click slice.xy:0.32,0.36
 wait settled
 pause 1
-caption "Turn the wheel down 10 notches. Click inside the structure."
-wheel slice.xy:0.5,0.5 -10 dur=1.2
+caption "Turn the wheel towards you 5 notches. Click inside the structure."
+wheel slice.xy:0.5,0.5 -5 dur=0.8
 wait settled
-click slice.xy:0.36,0.33
+click slice.xy:0.32,0.36
 wait settled
 pause 1.5
 shot t2-list crop=region.slice.xy,region.side pad=0 caption=off cursor=off

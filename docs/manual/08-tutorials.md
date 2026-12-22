@@ -314,7 +314,7 @@ NOTE: `Shift` + double-click in the 3D view also removes all cuts.
 **What you learn**
 
 - How to measure a distance with **Line**.
-- How to outline a structure with **Polygon** and with **Magic wand**.
+- How to outline a structure with **Polygon** and with **Magic wand**, and how **Smoothing** helps on noisy data.
 - How to give measurements a label and how to use one label on many slices.
 - How to read the totals and the volume in the **By label** list.
 - How to rename and merge labels, and how to export the tables.
@@ -411,15 +411,21 @@ The structure in this tutorial is a bright, dense structure with an oval shape. 
 
     The section shows the **Tolerance** value.
 
-12. Click the **Tolerance** value. Type 20. Press `Enter`.
+12. Click the **Tolerance** value. Type 7. Press `Enter`.
 
-    The tolerance is 20 intensity units.
+    The tolerance is 7 intensity units.
 
-13. Click inside the dense structure.
+13. Click the **Smoothing** value. Type 5. Press `Enter`.
+
+    The field shows 5 px. Smoothing averages the noise before the wand compares pixels.
+
+NOTE: 5 px is right here because the structure is large (more than 2 mm across, some hundred pixels wide). A radius of 5 px is small against it. See the table in [Smoothing](06-measure.md#measure.smoothing).
+
+14. Click inside the dense structure, away from its edge.
 
     The program marks the connected voxels of similar intensity. It adds a row with id 3.
 
-![The Measure section after the Magic wand. Four pointers show the Magic wand tool, Tolerance, the marked region and the area column.](img/08/t2-wand-annot.png)
+![The Measure section after the Magic wand. Five pointers show the Magic wand tool, Tolerance, Smoothing, the marked region and the area column.](img/08/t2-wand-annot.png)
 
 *The Magic wand region.*
 
@@ -427,22 +433,25 @@ The structure in this tutorial is a bright, dense structure with an oval shape. 
 |---|---|---|
 | 1 | **Magic wand** | The tool for a region of similar intensity. |
 | 2 | **Tolerance** | A pixel joins the region when it is within this value of the pixel that you click. |
-| 3 | Region | The pixels that the program selected. |
-| 4 | **area** | The area of the region. |
+| 3 | **Smoothing** | The number of pixels that the program averages before it compares. 0 = off. |
+| 4 | Region | The pixels that the program selected. |
+| 5 | **area** | The area of the region. |
 
-CAUTION: The Magic wand uses the one pixel that you click. This pixel has noise. A pixel with a low value gives a region that is too large. The region then covers the whole specimen. Move the pointer in the structure and read **val** in the read-out. Click where **val** is 55 or more. If the region is too large, click **x** in its row and try again.
+NOTE: The structure is only a little brighter than its surroundings. The wand region is one outline around the structure. It has a few small holes. The holes are pixels that are outside the tolerance.
 
-![Two pictures of the Magic wand with the same click. Left: Tolerance 45, the region covers the whole specimen. Right: Tolerance 20, the region covers the structure.](img/08/t2-tolerance-ba.png)
+CAUTION: Smoothing makes the wand less sensitive to the noise in the pixel that you click. A big **Tolerance** can still make the region too large. The region then covers the whole specimen. Click in the middle of the structure, and use a small **Tolerance**. If the region is too large, click **x** in its row, reduce **Tolerance** and try again.
 
-*Before and after: Tolerance 45 and Tolerance 20.*
+![Two pictures of the Magic wand with the same click and Smoothing 5. Left: Tolerance 20, the region covers the whole specimen. Right: Tolerance 7, the region covers the structure.](img/08/t2-tolerance-ba.png)
+
+*Before and after: Tolerance 20 and Tolerance 7.*
 
 ### Part E: Give the structure a label
 
-14. Click the **label** field in the row of id 3. Type Oval. Press `Enter`.
+15. Click the **label** field in the row of id 3. Type Oval. Press `Enter`.
 
     The program shows the label in the row. The row gets a colour. The structure on the slice image gets the same colour.
 
-15. Click the **Label new measurements as** field. Type Oval. Press `Enter`.
+16. Click the **Label new measurements as** field. Type Oval. Press `Enter`.
 
     Each new measurement gets the label Oval.
 
@@ -459,29 +468,29 @@ NOTE: Measurements with the same label are one structure. The id of each measure
 
 ### Part F: The same structure on more slices
 
-16. Turn the wheel away from you 10 steps on the slice image.
+17. Turn the wheel towards you 5 steps on the slice image.
 
-    The slice image shows slice 470.
+    The slice image shows slice 485.
 
-17. With **Magic wand**, click inside the structure.
+18. With **Magic wand**, click inside the structure.
 
     The program adds a measurement with id 4 and the label Oval.
 
-18. Turn the wheel away from you 10 steps. Click inside the structure.
+19. Turn the wheel towards you 5 steps. Click inside the structure.
 
-    The program adds id 5 on slice 460.
+    The program adds id 5 on slice 490.
 
-19. Click the **Label new measurements as** field. Type Oval B. Press `Enter`.
+20. Click the **Label new measurements as** field. Type Oval B. Press `Enter`.
 
     The next measurements get the label Oval B.
 
 NOTE: When you click the **Label new measurements as** field or the **label** field of a row, the program selects the old name. Your text replaces it.
 
-20. Turn the wheel towards you 30 steps. Click inside the structure.
+21. Turn the wheel towards you 5 steps. Click inside the structure.
 
-    The program adds id 6 on slice 490.
+    The program adds id 6 on slice 495.
 
-21. Turn the wheel towards you 10 steps. Click inside the structure.
+22. Turn the wheel towards you 5 steps. Click inside the structure.
 
     The program adds id 7 on slice 500.
 
@@ -499,11 +508,11 @@ NOTE: In the video the label Oval B shows how to merge two labels. In your work,
 
 ### Part G: Read the totals
 
-22. Click **By label**.
+23. Click **By label**.
 
     The list shows one block for each label. The block shows the count, the area and the volume.
 
-23. Read the **volume** value of the label Oval.
+24. Read the **volume** value of the label Oval.
 
     The value is the volume estimate. The program makes it from the areas on the slices.
 
@@ -518,15 +527,17 @@ NOTE: In the video the label Oval B shows how to merge two labels. In your work,
 | 3 | **volume** | The volume estimate of the label. |
 | 4 | **Merge into** | Moves the measurements to another label. |
 
+NOTE: The volume is the volume of the part between the first and the last outlined slice, with half a slice at each end. Here it is slice 480 to slice 500. It is not the volume of the whole structure. See [The volume estimate](06-measure.md#measure.group.volume).
+
 NOTE: The program needs areas on two slices or more for a volume. A line has a length but no area. The line and the polygon in this tutorial have no label. They are in the block **(no label)**.
 
 ### Part H: Merge and rename
 
-24. In the block of Oval B, click **Merge into**.
+25. In the block of Oval B, click **Merge into**.
 
     A menu shows the other labels.
 
-25. Click **Oval** in the menu.
+26. Click **Oval** in the menu.
 
     The program moves the two measurements to Oval. The block Oval has five measurements. The volume uses five slices.
 
@@ -534,11 +545,11 @@ NOTE: The program needs areas on two slices or more for a volume. A line has a l
 
 *Before and after: the merge.*
 
-26. Click **Rename** in the block of Oval.
+27. Click **Rename** in the block of Oval.
 
     A field opens. It shows the old name, and the old name is selected.
 
-27. Type Dense structure. Press `Enter`.
+28. Type Dense structure. Press `Enter`.
 
     The new name replaces the old name. The label has a new name in all five rows.
 
@@ -546,7 +557,7 @@ NOTE: You can also tick two or more labels and click **Merge** in the bar that a
 
 ### Part I: Export the tables
 
-28. Turn the wheel on the side panel to scroll down.
+29. Turn the wheel on the side panel to scroll down.
 
     The buttons **Export CSV...** and **Export summary CSV...** are visible.
 
@@ -560,22 +571,22 @@ NOTE: You can also tick two or more labels and click **Merge** in the bar that a
 | 2 | **Export summary CSV...** | Saves one row for each label. |
 | 3 | **Copy table** | Copies the list. You can paste it into a spreadsheet. |
 
-29. Click **Export summary CSV...**.
+30. Click **Export summary CSV...**.
 
     Windows shows a window with the title **Export per-label summary**. The file name is the dataset name and `_measurement_summary.csv`.
 
-30. Choose a folder. Click **Save**.
+31. Choose a folder. Click **Save**.
 
     The program writes the CSV file. You can open it in a spreadsheet program.
 
-31. Click **Export CSV...**. Choose a folder. Click **Save**.
+32. Click **Export CSV...**. Choose a folder. Click **Save**.
 
     The program writes the file. The default name is the dataset name and `_measurements.csv`.
 
 **Check your result**
 
 - The list has seven measurements. Five have the label Dense structure.
-- The block Dense structure shows five measurements, an area and a volume (about 1.5 mm³ in the example dataset).
+- The block Dense structure shows five measurements, an area (29.5 mm²) and a volume (0.8782 mm³ in the example dataset). The volume is for slices 480 to 500 only.
 - The CSV files are in your folder.
 
 **Where to read more**
@@ -585,6 +596,7 @@ NOTE: You can also tick two or more labels and click **Merge** in the bar that a
 [Polygon](06-measure.md#measure.tool.polygon) -
 [Magic wand](06-measure.md#measure.tool.wand) -
 [Tolerance](06-measure.md#measure.tolerance) -
+[Smoothing](06-measure.md#measure.smoothing) -
 [Label new measurements as](06-measure.md#measure.new-label) -
 [By label](06-measure.md#measure.view.by-label) -
 [Volume](06-measure.md#measure.group.volume) -

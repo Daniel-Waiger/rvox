@@ -23,9 +23,9 @@ what is open.
 | Colour | Transfer-function editor with histogram, presets, CTvox `.tf` import |
 | Movies | Flight recorder with key frames, export to MP4 (H.264, Media Foundation), AVI, image sequence; "Play in web browser" |
 | Slice view | XY / XZ / YZ / Ortho (linked crosshair), intensity window |
-| Measure | Line, freehand, polygon, magic wand; shared labels with colours, rename, merge, per-label totals and a volume estimate; CSV / TSV |
-| Help | 238 help topics: tooltips (3 lines at most, placed outside the panel) and "i" buttons that open the manual at the topic |
-| Manual | `docs/manual`: 8 chapters in Simplified Technical English, about 170 pictures, 3 tutorials, 3 tutorial videos, single-page `index.html` |
+| Measure | Line, freehand, polygon, magic wand (with a Smoothing option for noisy data); shared labels with colours, rename, merge, per-label totals and a volume estimate; CSV / TSV |
+| Help | 239 help topics: tooltips (3 lines at most, placed outside the panel) and "i" buttons that open the manual at the topic |
+| Manual | `docs/manual`: 8 chapters in Simplified Technical English, about 170 pictures, 3 tutorials, 3 tutorial videos, single-page `index.html` with a search bar |
 
 ## 3. Where things are
 
@@ -46,7 +46,7 @@ what is open.
 
 ```
 cargo build --release -p rvox-app          # target/release/rvox.exe
-cargo test --workspace                     # 471 tests on 2026-12-22
+cargo test --workspace                     # 476 tests on 2026-12-22
 cargo clippy --workspace --all-targets     # must give 0 warnings
 python docs/manual/build_html.py --check   # must give "0 problem(s)"
 python docs/manual/tours/check_tutorials.py
@@ -59,8 +59,14 @@ python docs/manual/tours/check_tutorials.py
 - Tours drive the real program with injected mouse and keyboard events:
   `rvox --tour script.tour --tour-out folder`. `rvox annotate` adds numbered pointers,
   `rvox compose` makes before / after pictures, `record start … quality=` makes MP4.
-- To make the pictures of one manual chapter again: `bash docs/manual/tours/NN/make.sh`
-  (set `RVOX`, `RAW`, and `DATASET` if the example dataset is in a different place).
+- To make the pictures of one manual chapter again: `bash docs/manual/tours/NN/make.sh`.
+  Always set `RVOX` to the current `target/release/rvox.exe` and `RAW` to a scratch folder:
+  some scripts still have an old program path as their default. `tours/08/make.sh`
+  records all three videos; to make one again, run its tour by hand.
+- The search bar of the manual is the `JS` text in `build_html.py`. It runs in the browser
+  on the text of the page. `index.html?q=words` opens the page with a search.
+- Magic wand smoothing: `crates/rvox-measure/src/smooth.rs` (box mean, two passes), used
+  by `wand.rs` for the comparison only. Statistics always use the raw pixels.
 
 ## 5. Rules in force
 
@@ -112,20 +118,20 @@ python docs/manual/tours/check_tutorials.py
 
 | Item | State |
 |---|---|
-| Magic wand on noisy data | In work: smoothing option (see section 10) |
-| Search in the manual | In work (see section 10) |
+| Magic wand | The Smoothing option is done. The wand still has one symmetric Tolerance: a structure that is brighter in one part gets holes there or needs a tolerance that lets the region flow out. A lower and an upper limit, and a live preview under the pointer, are possible next steps. Not requested |
+| Chapter 6 and 8 make scripts | `tours/08/make.sh` cannot make only one tutorial again. A parameter for that is not written |
 | Licence | MIT was selected without a decision from the owner. Confirm |
 | Ids after Clear | Owner to decide if ids start again at 1 |
 | NVIDIA driver update | Proposed for the original CTvox failures. Not done |
 | Windows Media Player | Cannot play any video in the Remote Desktop session. Cause not found. RVox has "Play in web browser" as the workaround |
 | Leftover folder | `../rvox-wt` holds a program copy and build logs. Safe to delete |
 
-## 10. Work in progress on 2026-12-22
+## 10. Last work completed (2026-12-22)
 
-Requested by the owner, in this order:
+1. Smoothing option for the magic wand (0 to 10 px, start value 0 = off), with a
+   status-bar hint when an outline is ragged and Smoothing is off.
+2. The option is in the manual (chapter 6 section "Smoothing", tutorial 2) and in
+   tutorial video 2, which was recorded again.
+3. Search bar in the single-page manual, described in chapter 1 "Search the manual".
 
-1. A smoothing option for the magic wand.
-2. The smoothing option in the manual (chapter 6, tutorial 2) and in tutorial video 2.
-3. A search bar in the single-page manual.
-
-Update this section and section 9 when the work is complete.
+No work is in progress. Update this section when you start or complete work.

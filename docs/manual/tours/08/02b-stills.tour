@@ -1,4 +1,4 @@
-# Manual chapter 8, tutorial 2: extra pictures for the Tolerance note (no video).
+# Manual chapter 8, tutorial 2: extra pictures for the Tolerance note (Smoothing 5) (no video).
 window 1280 720
 open E:/PROJECTS/WS-core/sandbox/dalit/14.9.26/110.26_5/REC
 wait loaded timeout=600
@@ -13,12 +13,13 @@ wheel slice.xy:0.40,0.45 4 dur=0.8
 release ctrl
 wait settled
 tool wand
-tool-option wand-tolerance=45
-click slice.xy:0.30,0.40
-wait settled
-shot t2s-tol45 crop=region.slice.xy,region.side pad=0 caption=off cursor=off
-clear-measurements
+tool-option wand-smoothing=5
 tool-option wand-tolerance=20
-click slice.xy:0.30,0.40
+click slice.xy:0.32,0.36
 wait settled
 shot t2s-tol20 crop=region.slice.xy,region.side pad=0 caption=off cursor=off
+clear-measurements
+tool-option wand-tolerance=7
+click slice.xy:0.32,0.36
+wait settled
+shot t2s-tol7 crop=region.slice.xy,region.side pad=0 caption=off cursor=off

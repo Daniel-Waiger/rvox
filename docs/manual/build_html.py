@@ -131,7 +131,14 @@ JS = r"""
     var sorted = ws.slice().sort(function (a, b) { return b.length - a.length; });
     return new RegExp('(' + sorted.map(function (w) { return w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|') + ')', 'gi');
   }
-  function marked(text, ws) { return esc(text).replace(rx(ws.map(esc)), '<mark>$1</mark>'); }
+  function marked(text, ws) {
+    var re = rx(ws), out = '', last = 0, m;
+    while ((m = re.exec(text))) {
+      out += esc(text.slice(last, m.index)) + '<mark>' + esc(m[0]) + '</mark>';
+      last = m.index + m[0].length;
+    }
+    return out + esc(text.slice(last));
+  }
 
   // Every word of the question must be in the unit. Words in the heading count most.
   function find(ws) {

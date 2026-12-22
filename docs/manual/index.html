@@ -11,10 +11,34 @@
 html { scroll-behavior: smooth; scroll-padding-top: 16px; }
 body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.6 "Segoe UI", system-ui, sans-serif; }
 .layout { display:grid; grid-template-columns: 290px minmax(0, 1fr); min-height:100vh; }
-nav { position:sticky; top:0; align-self:start; height:100vh; overflow-y:auto; padding:22px 16px 40px;
+nav { position:sticky; top:0; align-self:start; height:100vh; display:flex; flex-direction:column;
       border-right:1px solid var(--line); background:var(--card); font-size:14px; }
+nav .navhead { padding:22px 16px 10px; border-bottom:1px solid var(--line); }
+nav .navbody { flex:1; overflow-y:auto; padding:6px 16px 40px; }
 nav .brand { font-size:19px; font-weight:650; margin:0 0 2px; }
-nav .sub { color:var(--muted); margin:0 0 16px; }
+nav .sub { color:var(--muted); margin:0 0 12px; }
+.search { position:relative; }
+.search input { width:100%; font:inherit; color:var(--fg); background:var(--bg); border:1px solid var(--line);
+      border-radius:6px; padding:7px 30px 7px 10px; outline:none; }
+.search input:focus { border-color:var(--accent); box-shadow:0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
+.search input::-webkit-search-cancel-button { display:none; }
+.search button { position:absolute; right:4px; top:4px; width:24px; height:24px; border:0; border-radius:4px; background:none;
+      color:var(--muted); font-size:16px; line-height:1; cursor:pointer; display:none; }
+.search button:hover { background:var(--line); color:var(--fg); }
+.search.has-text button { display:block; }
+.searchinfo { color:var(--muted); font-size:12.5px; margin:7px 2px 0; min-height:17px; }
+kbd { font:12px Consolas, "Cascadia Mono", monospace; background:var(--bg); border:1px solid var(--line); border-bottom-width:2px;
+      border-radius:4px; padding:0 4px; }
+#hits { display:none; }
+nav.searching #toc { display:none; }
+nav.searching #hits { display:block; }
+nav a.hit { padding:7px 8px; margin:2px 0; border:1px solid transparent; }
+nav a.hit.sel { background:var(--bg); border-color:var(--line); }
+.hit .t { display:block; font-weight:600; }
+.hit .c { display:block; color:var(--muted); font-size:12px; }
+.hit .s { display:block; color:var(--muted); font-size:12.5px; line-height:1.4; margin-top:2px; }
+mark { background:rgba(255, 196, 0, .45); color:inherit; border-radius:2px; padding:0 1px; }
+.found { animation: flash 2.2s ease-out; }
 nav a { display:block; color:var(--fg); text-decoration:none; padding:3px 8px; border-radius:5px; }
 nav a:hover { background:var(--line); }
 nav a.ch { font-weight:600; margin-top:10px; }
@@ -44,11 +68,15 @@ a[id] { scroll-margin-top:16px; }
 @keyframes flash { from { background: rgba(255, 196, 0, .38); } to { background: transparent; } }
 footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px solid var(--line); padding-top:14px; }
 @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } nav { position:static; height:auto; border-right:0;
-  border-bottom:1px solid var(--line); } main { padding:24px 18px 80px; } }
+  border-bottom:1px solid var(--line); } nav .navbody { max-height:42vh; } main { padding:24px 18px 80px; } }
 @media print { nav { display:none; } .layout { display:block; } main { max-width:none; padding:0; } }
 </style></head>
 <body><div class="layout">
-<nav><p class="brand">RVox</p><p class="sub">User manual</p>
+<nav><div class="navhead"><p class="brand">RVox</p><p class="sub">User manual</p>
+<div class="search" role="search"><input id="q" type="search" placeholder="Search the manual" aria-label="Search the manual" autocomplete="off" spellcheck="false">
+<button type="button" title="Clear the search" aria-label="Clear the search">&times;</button></div>
+<p class="searchinfo" id="searchinfo" aria-live="polite">Press <kbd>/</kbd> to search.</p></div>
+<div class="navbody"><div id="toc">
 <a class="ch" href="#start">RVox user manual</a>
 <a class="ch" href="#chapter-01">Get started</a>
 <a class="sec" href="#in-this-chapter">In this chapter</a>
@@ -70,7 +98,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <a class="sec" href="#clipping-section">Clipping section</a>
 <a class="sec" href="#camera-section">Camera section</a>
 <a class="sec" href="#see-also-3">See also</a>
-<a class="ch" href="#chapter-03">3. Transfer function</a>
+<a class="ch" href="#chapter-03">Transfer function</a>
 <a class="sec" href="#what-a-transfer-function-is">What a transfer function is</a>
 <a class="sec" href="#window-histogram-and-intensity-window">Window histogram and intensity window</a>
 <a class="sec" href="#curve-editor">Curve editor</a>
@@ -80,7 +108,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <a class="sec" href="#load-save-import-ctvox-tf-and-reset">Load, Save, Import CTvox .tf and Reset</a>
 <a class="sec" href="#how-the-transfer-function-works-in-each-render-mode">How the transfer function works in each render mode</a>
 <a class="sec" href="#facts-and-limits">Facts and limits</a>
-<a class="ch" href="#chapter-04">4. Flight recorder and export</a>
+<a class="ch" href="#chapter-04">Flight recorder and export</a>
 <a class="sec" href="#flight-recorder">Flight recorder</a>
 <a class="sec" href="#keyframes">Keyframes</a>
 <a class="sec" href="#scrub-bar-and-playback">Scrub bar and playback</a>
@@ -113,7 +141,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <a class="sec" href="#when-the-list-clears">When the list clears</a>
 <a class="sec" href="#limits">Limits</a>
 <a class="sec" href="#see-also-5">See also</a>
-<a class="ch" href="#chapter-07">7. Menus and tools</a>
+<a class="ch" href="#chapter-07">Menus and tools</a>
 <a class="sec" href="#menu-bar">Menu bar</a>
 <a class="sec" href="#file-menu">File menu</a>
 <a class="sec" href="#view-menu">View menu</a>
@@ -129,6 +157,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <a class="sec" href="#tutorial-2-measure-a-structure">Tutorial 2: Measure a structure</a>
 <a class="sec" href="#tutorial-3-make-a-movie">Tutorial 3: Make a movie</a>
 <a class="sec" href="#see-also-6">See also</a>
+</div><div id="hits"></div></div>
 </nav>
 <main>
 <section id="start"><h1 id="rvox-user-manual">RVox user manual</h1>
@@ -139,6 +168,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <li>A small picture shows the controls. Numbers on the picture point to the controls. A table below the picture gives the name and the function of each number.</li>
 <li>When a control changes the picture of your data, two pictures show the result: <strong>Before</strong> and <strong>After</strong>.</li>
 <li>In the program, hold the pointer on a control to read its tooltip. Click an <strong>i</strong> button to open this manual at that topic.</li>
+<li>To find a topic, type one or more words in the <strong>Search the manual</strong> field. The field is at the top left of the manual page (<code>index.html</code>). See <a href="#manual-search">Search the manual</a>.</li>
 </ul>
 <h2 id="chapters">Chapters</h2>
 <table>
@@ -216,6 +246,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <li><a href="#status">Status bar</a></li>
 <li><a href="#dialog">Error messages</a></li>
 <li><a href="#tooltips-and-the-i-button">Tooltips and the "i" button</a></li>
+<li><a href="#manual-search">Search the manual</a></li>
 </ul>
 <h2 id="what-rvox-is">What RVox is</h2>
 <p>RVox is a viewer for micro-CT data on Windows. It shows a dataset as a 3D volume and as flat slices, and it lets you measure on the slices. It uses the graphics card to draw the volume, so that a large dataset opens in a short time.</p>
@@ -1015,6 +1046,18 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <p><img alt="A tooltip for the Mode control, shown next to the side panel" src="img/01/tooltip.png"></p>
 <p><em>The tooltip of </em><em>Mode</em><em>. The text is: "Composite shows opacity and colour. MIP shows the brightest voxel on each ray."</em></p>
 <p>The round "i" button is at the right end of each section header, of the tab strip and of some windows. Click it. The program opens the manual in your web browser at the topic of that section or tab. <strong>Help</strong> &gt; <strong>User manual</strong> opens the first page of the manual.</p>
+<p><a id="manual-search"></a></p>
+<h3 id="search-the-manual">Search the manual</h3>
+<p class="short"><strong>In short:</strong> The manual page has a search field at the top left. Type one or more words. The page shows the sections that have all the words.</p>
+<p><strong>Details</strong></p>
+<ol>
+<li>Click the <strong>Search the manual</strong> field, or press <code>/</code>. <code>Ctrl</code> + <code>K</code> does the same.</li>
+<li>Type one or more words, for example <code>tolerance</code> or <code>movie quality</code>. Capital letters make no difference. A part of a word is sufficient: <code>smooth</code> also finds "smoothing".</li>
+<li>The list of chapters changes into a list of results. Each result is one section: its title, its chapter and a line of its text. Sections with the words in the title come first. A maximum of 40 results show.</li>
+<li>Click a result, or select it with the arrow keys and press <code>Enter</code>. The page goes to the section and marks the words in yellow.</li>
+<li>To see the list of chapters again, click <strong>x</strong> in the field or press <code>Esc</code>.</li>
+</ol>
+<p class="note"><strong>NOTE:</strong> The search is in the manual page <code>index.html</code> only. That is the page that the "i" buttons open. It does not use the internet. If you read the chapters as separate files, for example on the website of the project, use the search of your web browser (<code>Ctrl</code> + <code>F</code>).</p>
 <h2 id="see-also-2">See also</h2>
 <ul>
 <li><a href="#chapter-02">The 3D view</a> for the mouse, <strong>Render</strong>, <strong>Clipping</strong> and <strong>Camera</strong>.</li>
@@ -1761,7 +1804,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <li><a href="#chapter-07">Menus and tools</a> for the <strong>View</strong> menu.</li>
 <li><a href="#chapter-08">Tutorials</a> for complete examples.</li>
 </ul></section>
-<section id="chapter-03"><h1>3. Transfer function</h1>
+<section id="chapter-03"><h1>Transfer function</h1>
 <p>This chapter explains the <strong>Transfer function</strong> section of the side panel. The transfer function decides which structures you see in the 3D view and what colour they have. You edit it with a histogram, five curves and a set of presets.</p>
 <p><strong>In this chapter</strong></p>
 <ul>
@@ -2231,7 +2274,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <li><a href="#slice.colours">Slice view: the window and the transfer-function colours</a></li>
 <li><a href="#chapter-08">Tutorials</a></li>
 </ul></section>
-<section id="chapter-04"><h1>4. Flight recorder and export</h1>
+<section id="chapter-04"><h1>Flight recorder and export</h1>
 <p>This chapter explains how to record a camera path with the flight recorder and how to save pictures, movies and image sequences. The flight recorder is the panel at the bottom of the 3D view. The <strong>Export</strong> window saves the result.</p>
 <p><strong>In this chapter</strong></p>
 <ul>
@@ -3022,7 +3065,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <p>This chapter describes the <strong>Measure</strong> section of the <strong>Slice view</strong> tab. You measure lengths, areas and volumes on the slice images, name the structures with labels, and save the numbers as a table. All pictures use the example dataset (voxel size 7.08 µm).</p>
 <p>In this chapter:</p>
 <ul>
-<li><a href="#measure">What a measurement is</a> - <a href="#tools">The tools</a> - <a href="#measure.tool.pointer">Pointer</a> - <a href="#measure.tool.line">Line</a> - <a href="#measure.tool.freehand">Freehand</a> - <a href="#measure.tool.polygon">Polygon</a> - <a href="#measure.tool.wand">Magic wand</a> - <a href="#labels">Labels</a> - <a href="#list">The list</a> - <a href="#coordinates">Coordinates</a> - <a href="#by-label">By label</a> - <a href="#merge">Merge and rename</a> - <a href="#measure.ortho">Measuring in Ortho</a> - <a href="#measure-export">Copy and export</a> - <a href="#clears">When the list clears</a> - <a href="#limits-06">Limits</a> - <a href="#see-also">See also</a></li>
+<li><a href="#measure">What a measurement is</a> - <a href="#tools">The tools</a> - <a href="#measure.tool.pointer">Pointer</a> - <a href="#measure.tool.line">Line</a> - <a href="#measure.tool.freehand">Freehand</a> - <a href="#measure.tool.polygon">Polygon</a> - <a href="#measure.tool.wand">Magic wand</a> - <a href="#measure.smoothing">Smoothing</a> - <a href="#labels">Labels</a> - <a href="#list">The list</a> - <a href="#coordinates">Coordinates</a> - <a href="#by-label">By label</a> - <a href="#merge">Merge and rename</a> - <a href="#measure.ortho">Measuring in Ortho</a> - <a href="#measure-export">Copy and export</a> - <a href="#clears">When the list clears</a> - <a href="#limits-06">Limits</a> - <a href="#see-also">See also</a></li>
 </ul>
 <p><a id="measure"></a></p>
 <h2 id="what-a-measurement-is">What a measurement is</h2>
@@ -3039,7 +3082,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 </ul>
 <p>The program measures the raw voxel values of the loaded volume. It uses the true voxel size, also if the voxels are not cubic.</p>
 <p>The side panel shows the <strong>Measure</strong> section below the <strong>Slice view</strong> section. This picture shows the label row, the tool row and the options of the magic wand:</p>
-<p><img alt="The top of the Measure section with seven numbered pointers" src="img/06/wand-options.png"></p>
+<p><img alt="The top of the Measure section with eight numbered pointers" src="img/06/wand-options.png"></p>
 <p><em>The top of the </em><em>Measure</em><em> section, with the </em><em>Magic wand</em><em> tool selected.</em></p>
 <table>
 <thead>
@@ -3077,11 +3120,16 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 </tr>
 <tr>
 <td>6</td>
+<td><strong>Smoothing</strong></td>
+<td>Magic wand only. Averages the noise before the wand compares pixels.</td>
+</tr>
+<tr>
+<td>7</td>
 <td><strong>Diagonal neighbours</strong></td>
 <td>Magic wand only. Lets the region grow across corners.</td>
 </tr>
 <tr>
-<td>7</td>
+<td>8</td>
 <td>(i) button</td>
 <td>Opens this chapter.</td>
 </tr>
@@ -3296,7 +3344,7 @@ The controls of the label row are described in <a href="#labels">Labels</a>.</p>
 <p><em>One click in a small structure, with </em><em>Tolerance</em><em> 20. The pink lines are the edges of the region.</em></p>
 <p>How the region grows:</p>
 <ol>
-<li>The seed is the pixel under the pointer. Its raw value is V.</li>
+<li>The seed is the pixel under the pointer. Its value is V. With <strong>Smoothing</strong> 0, V is the raw value. See <a href="#measure.smoothing">Smoothing</a>.</li>
 <li>A pixel joins the region when its value is from V minus the tolerance to V plus the tolerance.</li>
 <li>The pixel must touch the region at one of its four sides. With <strong>Diagonal neighbours</strong> on, a touch at a corner is enough.</li>
 </ol>
@@ -3318,7 +3366,7 @@ The controls of the label row are described in <a href="#labels">Labels</a>.</p>
 </tr>
 <tr>
 <td>Mean ± sd</td>
-<td>The values of all voxels in the region.</td>
+<td>The raw values of all voxels in the region.</td>
 </tr>
 <tr>
 <td>Anchor</td>
@@ -3326,9 +3374,9 @@ The controls of the label row are described in <a href="#labels">Labels</a>.</p>
 </tr>
 </tbody>
 </table>
-<p>Example: the region in the picture has 11451 voxels. 11451 x (7.083 µm)² = 574 490 µm², which is the area in the list. Its perimeter is 33.11 mm. That is much more than the perimeter of a smooth shape of this area, because the region has many small holes.</p>
+<p>Example: the region in the picture has 11451 voxels. 11451 x (7.083 µm)² = 574 490 µm², which is the area in the list. Its perimeter is 33.11 mm. That is much more than the perimeter of a smooth shape of this area, because the region has many small holes. <strong>Smoothing</strong> removes such holes. The status bar ends with the hint "The outline is ragged: increase Smoothing".</p>
 <p><img alt="The status bar text of the magic wand measurement" src="img/06/wand-status.png"></p>
-<p><em>The result of the wand measurement.</em></p>
+<p><em>The result of the wand measurement, with </em><em>Smoothing</em><em> 0.</em></p>
 <h4 id="tolerance">Tolerance</h4>
 <p><a id="measure.tolerance"></a>
 <strong>Tolerance</strong> is a raw voxel value. The start value is 16. The range is 0 to 65535. A bigger value gives a bigger region. To change it, drag the number, or click it, type a number and press <code>Enter</code>. The change applies to the next click. It does not change measurements that exist.</p>
@@ -3336,17 +3384,86 @@ The controls of the label row are described in <a href="#labels">Labels</a>.</p>
 <p><em>Same seed, same slice. Tolerance 10 (left) selects 3282 voxels. Tolerance 20 (right) selects 11451 voxels and the whole structure.</em></p>
 <p><img alt="The tolerance field while a number is typed" src="img/06/tolerance-typed.png"></p>
 <p><em>The </em><em>Tolerance</em><em> field in edit mode.</em></p>
+<p><a id="measure.smoothing"></a></p>
+<h4 id="smoothing">Smoothing</h4>
+<p class="short"><strong>In short:</strong> <strong>Smoothing</strong> averages the noise before the wand compares pixels. Use 1 to 3 px on noisy data. The start value is 0 (off).</p>
+<p><strong>Details</strong></p>
+<p><strong>Smoothing</strong> is a number of pixels. The range is 0 to 10 px. The start value is 0, which means off. To change it, drag the number, or click it, type a number and press <code>Enter</code>. The change applies to the next click. It does not change measurements that exist.</p>
+<p><img alt="The Smoothing field in edit mode" src="img/06/smoothing-typed.png"></p>
+<p><em>The </em><em>Smoothing</em><em> field in edit mode. The number is 3 px.</em></p>
+<p>With <strong>Smoothing</strong> N bigger than 0, the program makes a smoothed copy of the slice:</p>
+<ol>
+<li>Each pixel becomes the mean of the square of (2N + 1) x (2N + 1) pixels around it.</li>
+<li>The program does this two times.</li>
+<li>A pixel past the border of the slice has the value of the nearest border pixel.</li>
+</ol>
+<p>The wand then compares the smoothed value of each pixel with the smoothed value at the seed. The rule is the same as before: a pixel joins the region when its value is from V minus the tolerance to V plus the tolerance. One noisy pixel under the pointer does not decide the result. Single noisy pixels do not make holes.</p>
+<p>Only the comparison uses the smoothed copy. The slice image does not change. The numbers of the measurement come from the raw pixels:</p>
+<table>
+<thead>
+<tr>
+<th>Number</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Area</td>
+<td>The number of pixels in the region, times the voxel area.</td>
+</tr>
+<tr>
+<td>Length</td>
+<td>The perimeter of the region, as without smoothing.</td>
+</tr>
+<tr>
+<td>Mean ± sd, min, max</td>
+<td>The raw voxel values.</td>
+</tr>
+</tbody>
+</table>
+<p><img alt="The same click with Smoothing 0 and Smoothing 3" src="img/06/smoothing.png"></p>
+<p><em>Slice 300, same seed, </em><em>Tolerance</em><em> 14. </em><em>Smoothing</em><em> 0 (left): 63 015 voxels, area 3.161 mm², perimeter 354.3 mm. </em><em>Smoothing</em><em> 3 (right): 87 236 voxels, area 4.377 mm², perimeter 15.54 mm. The region is one shape with a few small holes.</em></p>
+<p>Which value to use:</p>
+<table>
+<thead>
+<tr>
+<th>Smoothing</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>Clean data with a high contrast, and structures of a few pixels.</td>
+</tr>
+<tr>
+<td>1 to 3 px</td>
+<td>Noisy data. Start with 2.</td>
+</tr>
+<tr>
+<td>4 px or more</td>
+<td>Only a large structure with a wide, clear edge.</td>
+</tr>
+</tbody>
+</table>
+<p>Smoothing has side effects. It rounds sharp corners. It removes details that are smaller than about N pixels. In the tests of the program, a clean square of 20 x 20 pixels loses at most 1 % of its pixels with <strong>Smoothing</strong> 1, and about 14 % with <strong>Smoothing</strong> 4. The pixels are lost at the corners. The straight sides do not move.</p>
+<p>Use a radius that is much smaller than the structure. If the radius is near the size of the structure, the smoothed value at the seed moves towards the value of the surroundings. The region can then flow out. The outline stays on the true edge when <strong>Tolerance</strong> is about half of the difference in intensity between the structure and its surroundings. A smaller <strong>Tolerance</strong> moves the outline inwards a little.</p>
+<p><img alt="The same click with Smoothing 1 and Smoothing 4" src="img/06/smoothing-radius.png"></p>
+<p><em>Same seed, </em><em>Tolerance</em><em> 14. </em><em>Smoothing</em><em> 1 (left): 85 424 voxels, perimeter 55.81 mm. The region still has many small holes. </em><em>Smoothing</em><em> 4 (right): 98 622 voxels, perimeter 23.52 mm. The region flows out through a narrow neck at the left.</em></p>
+<p class="note"><strong>NOTE:</strong> Smoothing takes about 0.3 seconds more on a slice of 4000 x 4000 pixels. On the example dataset you do not see the delay.</p>
 <h4 id="diagonal-neighbours">Diagonal neighbours</h4>
 <p><a id="measure.diagonal"></a>
 Without the check box, the region grows over the four sides of each pixel. On noisy data the region then often stops at pixels that touch only at a corner. With the check box on, the region also grows across corners.</p>
 <p><img alt="The same click with Diagonal neighbours off and on" src="img/06/diagonal.png"></p>
 <p><em>Tolerance 12 in both pictures. Off: 4698 voxels, perimeter 30.58 mm. On: 7204 voxels, perimeter 53.94 mm. The region reaches the second lobe.</em></p>
 <h4 id="the-wand-on-noisy-data">The wand on noisy data</h4>
-<p>The wand compares each pixel with the value of the seed pixel only. It does not smooth the image. If the noise is as big as the difference between the structure and its surroundings, the result is not good. The region has holes (pixels that are outside the range) or it leaks out into a neighbour structure. The result also depends on the noise in the seed pixel.</p>
-<p>In the example data, the noise (standard deviation) of a dense structure is about 6.6 grey values. The difference to the tissue around it is about 12 grey values. Tolerance 14 gives a ragged region with a perimeter of 354 mm. A polygon around the same structure gives a perimeter of 4.8 mm.</p>
-<p><img alt="Magic wand and polygon on the same dense structure" src="img/06/noise.png"></p>
-<p><em>Left: wand, tolerance 14. The region has 63 015 voxels, an area of 3.161 mm² and a perimeter of 354.3 mm. Right: polygon, area 1.749 mm², perimeter 4.816 mm.</em></p>
-<p>Use the wand where a structure has a high contrast to its surroundings, for example a structure in a cavity. Use a polygon on noisy tissue. Click a seed in a uniform area of the structure. Try a few tolerances and look at the outline.</p>
+<p>Noise is a problem for the wand. Without <strong>Smoothing</strong>, the wand compares each pixel with the value of the seed pixel. If the noise is as big as the difference between the structure and its surroundings, the region has holes (pixels that are outside the range). The result also depends on the noise in the one seed pixel.</p>
+<p>In the example data, the noise (standard deviation) of a dense structure is about 6.6 grey values. The difference to the tissue around it is about 12 grey values. <strong>Tolerance</strong> 14 without <strong>Smoothing</strong> gives a ragged region with a perimeter of 354.3 mm. The status bar then shows the hint "The outline is ragged: increase Smoothing". The hint shows when <strong>Smoothing</strong> is 0 and the region has many holes or a very long outline.</p>
+<p>The solution is <strong>Smoothing</strong>. Set it to 3 px, and click the same seed again (see the first picture of <a href="#measure.smoothing">Smoothing</a>). The region is one shape, and its perimeter is 15.54 mm.</p>
+<p><img alt="Magic wand with Smoothing 3 and polygon on the same dense structure" src="img/06/noise.png"></p>
+<p><em>Left: wand, </em><em>Tolerance</em><em> 14, </em><em>Smoothing</em><em> 3. The region has 87 236 voxels, an area of 4.377 mm² and a perimeter of 15.54 mm. Right: a polygon with 14 corners around the same structure. The area is 5.129 mm² and the perimeter is 8.388 mm.</em></p>
+<p>The two results are different. The polygon follows your clicks. It includes some material outside the dense structure, and its area is bigger. The wand follows the edge of the structure. The wand perimeter is longer, because the edge is not straight.</p>
+<p>Use the wand where a structure has a clear intensity difference to its neighbours. Increase <strong>Smoothing</strong> when the region is ragged, and look at the outline. Use a polygon where a structure has no clear intensity difference to its neighbours. The wand cannot find an edge that is not in the data.</p>
 <p><a id="labels"></a></p>
 <h2 id="labels-2">Labels</h2>
 <p class="short"><strong>In short:</strong> A label is the name of a structure. Many measurements can have the same label, for example one outline on each slice of one structure. Measurements with the same label share one colour and one set of totals.</p>
@@ -3682,7 +3799,7 @@ Click <strong>All</strong> for one table with all measurements. Click <strong>By
 <p>When you measure every slice, the result is the sum of all areas times t. If a label has areas in more than one plane, the program uses the plane with the most slices. When planes have the same number, it takes XY, then XZ, then YZ. A hover on the volume shows the tooltip "Estimated from 6 slices in the XY plane".</p>
 <p><img alt="The tooltip of the volume" src="img/06/volume-tip2.png"></p>
 <p><em>The tooltip of the volume estimate.</em></p>
-<p>The accuracy depends on the number of slices. In the tests of the program, a ball outlined on every slice gives a volume about 0.2 % too small. A ball outlined on every fourth slice gives a volume about 6 % too small. The areas of a wand region can be too small when the region has holes. See <a href="#measure.tool.wand">The wand on noisy data</a>.</p>
+<p>The accuracy depends on the number of slices. In the tests of the program, a ball outlined on every slice gives a volume about 0.2 % too small. A ball outlined on every fourth slice gives a volume about 6 % too small. The areas of a wand region can be too small when the region has holes. Use <strong>Smoothing</strong> to remove the holes. See <a href="#measure.tool.wand">The wand on noisy data</a>.</p>
 <p>Example: the label "oval A" has six wand regions on the slices 270, 276, 282, 288, 294 and 300. The areas are 790 570, 625 613, 723 694, 667 605, 637 905 and 574 490 µm². The step between slices is 6. The sum of the areas is 4.020 mm², the number that the group shows. By the rule, the volume is (20.025 + 0.683) mm² x 7.083 µm = 0.1467 mm³. The group shows 0.1467 mm³.</p>
 <p><a id="merge"></a></p>
 <h2 id="merge-and-rename">Merge and rename</h2>
@@ -3874,7 +3991,9 @@ Click <strong>All</strong> for one table with all measurements. Click <strong>By
 <p><a id="limits-06"></a></p>
 <h2 id="limits">Limits</h2>
 <ul>
-<li>The magic wand compares each pixel with the one pixel that you click. On noisy data the region can be ragged, or it can flow out into the material around. Use a polygon, click a seed in a uniform area, or change the tolerance.</li>
+<li>The magic wand compares each pixel with the pixel that you click. On noisy data the region can be ragged. Increase <strong>Smoothing</strong> to 1 to 3 px.</li>
+<li><strong>Smoothing</strong> rounds sharp corners and removes details smaller than about N pixels. If the radius is near the size of the structure, the region can flow out into the material around. Use a small radius, or use a polygon.</li>
+<li><strong>Smoothing</strong> changes only the next click. It does not change measurements that exist.</li>
 <li>The program does not use an id again, also after <strong>Clear</strong>. The first measurement after <strong>Clear</strong> does not start at id 1 again.</li>
 <li>The <strong>Clear</strong> button cannot be undone. Export the table first.</li>
 </ul>
@@ -3884,7 +4003,7 @@ Click <strong>All</strong> for one table with all measurements. Click <strong>By
 <li><a href="#chapter-07">Menus and tools</a> - the menu entries.</li>
 <li><a href="#chapter-08">Tutorials</a> - the measurement tutorial.</li>
 </ul></section>
-<section id="chapter-07"><h1>7. Menus and tools</h1>
+<section id="chapter-07"><h1>Menus and tools</h1>
 <p>This chapter is a reference of every item in the <strong>File</strong>, <strong>View</strong>, <strong>Tools</strong> and <strong>Help</strong> menus. It also lists the keyboard shortcuts and the command line. At the end it helps you when something goes wrong.</p>
 <p><strong>In this chapter</strong></p>
 <ul>
@@ -4228,7 +4347,7 @@ Notes:
 <tbody>
 <tr>
 <td><a id="menu.help.manual"></a><strong>User manual</strong></td>
-<td>Opens this manual in your web browser.</td>
+<td>Opens this manual in your web browser. The manual page has a search field. See <a href="#manual-search">Search the manual</a>.</td>
 </tr>
 <tr>
 <td><a id="menu.help.mouse-controls"></a><strong>Mouse controls</strong></td>
@@ -4240,7 +4359,7 @@ Notes:
 </tr>
 </tbody>
 </table>
-<p><strong>User manual.</strong> The program looks for the manual in this order: the folder in the variable <code>RVOX_MANUAL_DIR</code>; the folder <code>manual</code> next to the program; the folder <code>docs/manual/html</code> two folders above the program. If it finds none, the status bar shows a warning, "The user manual is not installed", and the program opens the online copy.</p>
+<p><strong>User manual.</strong> The program looks for the manual in this order: the folder in the variable <code>RVOX_MANUAL_DIR</code>; the folder <code>manual</code> next to the program; the folder <code>docs/manual</code> two folders above the program. If it finds none, the status bar shows a warning, "The user manual is not installed", and the program opens the online copy.</p>
 <p>Each <strong>i</strong> button in the program opens the manual at the page of its control.</p>
 <p><a id="help"></a></p>
 <h3 id="mouse-controls-window">Mouse controls window</h3>
@@ -4910,7 +5029,7 @@ From cache:   yes
 <p><strong>What you learn</strong></p>
 <ul>
 <li>How to measure a distance with <strong>Line</strong>.</li>
-<li>How to outline a structure with <strong>Polygon</strong> and with <strong>Magic wand</strong>.</li>
+<li>How to outline a structure with <strong>Polygon</strong> and with <strong>Magic wand</strong>, and how <strong>Smoothing</strong> helps on noisy data.</li>
 <li>How to give measurements a label and how to use one label on many slices.</li>
 <li>How to read the totals and the volume in the <strong>By label</strong> list.</li>
 <li>How to rename and merge labels, and how to export the tables.</li>
@@ -5054,15 +5173,22 @@ From cache:   yes
 <p>The section shows the <strong>Tolerance</strong> value.</p>
 </li>
 <li>
-<p>Click the <strong>Tolerance</strong> value. Type 20. Press <code>Enter</code>.</p>
-<p>The tolerance is 20 intensity units.</p>
+<p>Click the <strong>Tolerance</strong> value. Type 7. Press <code>Enter</code>.</p>
+<p>The tolerance is 7 intensity units.</p>
 </li>
 <li>
-<p>Click inside the dense structure.</p>
+<p>Click the <strong>Smoothing</strong> value. Type 5. Press <code>Enter</code>.</p>
+<p>The field shows 5 px. Smoothing averages the noise before the wand compares pixels.</p>
+</li>
+</ol>
+<p class="note"><strong>NOTE:</strong> 5 px is right here because the structure is large (more than 2 mm across, some hundred pixels wide). A radius of 5 px is small against it. See the table in <a href="#measure.smoothing">Smoothing</a>.</p>
+<ol start="14">
+<li>
+<p>Click inside the dense structure, away from its edge.</p>
 <p>The program marks the connected voxels of similar intensity. It adds a row with id 3.</p>
 </li>
 </ol>
-<p><img alt="The Measure section after the Magic wand. Four pointers show the Magic wand tool, Tolerance, the marked region and the area column." src="img/08/t2-wand-annot.png"></p>
+<p><img alt="The Measure section after the Magic wand. Five pointers show the Magic wand tool, Tolerance, Smoothing, the marked region and the area column." src="img/08/t2-wand-annot.png"></p>
 <p><em>The Magic wand region.</em></p>
 <table>
 <thead>
@@ -5085,21 +5211,27 @@ From cache:   yes
 </tr>
 <tr>
 <td>3</td>
+<td><strong>Smoothing</strong></td>
+<td>The number of pixels that the program averages before it compares. 0 = off.</td>
+</tr>
+<tr>
+<td>4</td>
 <td>Region</td>
 <td>The pixels that the program selected.</td>
 </tr>
 <tr>
-<td>4</td>
+<td>5</td>
 <td><strong>area</strong></td>
 <td>The area of the region.</td>
 </tr>
 </tbody>
 </table>
-<p class="caution"><strong>CAUTION:</strong> The Magic wand uses the one pixel that you click. This pixel has noise. A pixel with a low value gives a region that is too large. The region then covers the whole specimen. Move the pointer in the structure and read <strong>val</strong> in the read-out. Click where <strong>val</strong> is 55 or more. If the region is too large, click <strong>x</strong> in its row and try again.</p>
-<p><img alt="Two pictures of the Magic wand with the same click. Left: Tolerance 45, the region covers the whole specimen. Right: Tolerance 20, the region covers the structure." src="img/08/t2-tolerance-ba.png"></p>
-<p><em>Before and after: Tolerance 45 and Tolerance 20.</em></p>
+<p class="note"><strong>NOTE:</strong> The structure is only a little brighter than its surroundings. The wand region is one outline around the structure. It has a few small holes. The holes are pixels that are outside the tolerance.</p>
+<p class="caution"><strong>CAUTION:</strong> Smoothing makes the wand less sensitive to the noise in the pixel that you click. A big <strong>Tolerance</strong> can still make the region too large. The region then covers the whole specimen. Click in the middle of the structure, and use a small <strong>Tolerance</strong>. If the region is too large, click <strong>x</strong> in its row, reduce <strong>Tolerance</strong> and try again.</p>
+<p><img alt="Two pictures of the Magic wand with the same click and Smoothing 5. Left: Tolerance 20, the region covers the whole specimen. Right: Tolerance 7, the region covers the structure." src="img/08/t2-tolerance-ba.png"></p>
+<p><em>Before and after: Tolerance 20 and Tolerance 7.</em></p>
 <h3 id="part-e-give-the-structure-a-label">Part E: Give the structure a label</h3>
-<ol start="14">
+<ol start="15">
 <li>
 <p>Click the <strong>label</strong> field in the row of id 3. Type Oval. Press <code>Enter</code>.</p>
 <p>The program shows the label in the row. The row gets a colour. The structure on the slice image gets the same colour.</p>
@@ -5134,18 +5266,18 @@ From cache:   yes
 </table>
 <p class="note"><strong>NOTE:</strong> Measurements with the same label are one structure. The id of each measurement stays different.</p>
 <h3 id="part-f-the-same-structure-on-more-slices">Part F: The same structure on more slices</h3>
-<ol start="16">
+<ol start="17">
 <li>
-<p>Turn the wheel away from you 10 steps on the slice image.</p>
-<p>The slice image shows slice 470.</p>
+<p>Turn the wheel towards you 5 steps on the slice image.</p>
+<p>The slice image shows slice 485.</p>
 </li>
 <li>
 <p>With <strong>Magic wand</strong>, click inside the structure.</p>
 <p>The program adds a measurement with id 4 and the label Oval.</p>
 </li>
 <li>
-<p>Turn the wheel away from you 10 steps. Click inside the structure.</p>
-<p>The program adds id 5 on slice 460.</p>
+<p>Turn the wheel towards you 5 steps. Click inside the structure.</p>
+<p>The program adds id 5 on slice 490.</p>
 </li>
 <li>
 <p>Click the <strong>Label new measurements as</strong> field. Type Oval B. Press <code>Enter</code>.</p>
@@ -5153,13 +5285,13 @@ From cache:   yes
 </li>
 </ol>
 <p class="note"><strong>NOTE:</strong> When you click the <strong>Label new measurements as</strong> field or the <strong>label</strong> field of a row, the program selects the old name. Your text replaces it.</p>
-<ol start="20">
+<ol start="21">
 <li>
-<p>Turn the wheel towards you 30 steps. Click inside the structure.</p>
-<p>The program adds id 6 on slice 490.</p>
+<p>Turn the wheel towards you 5 steps. Click inside the structure.</p>
+<p>The program adds id 6 on slice 495.</p>
 </li>
 <li>
-<p>Turn the wheel towards you 10 steps. Click inside the structure.</p>
+<p>Turn the wheel towards you 5 steps. Click inside the structure.</p>
 <p>The program adds id 7 on slice 500.</p>
 </li>
 </ol>
@@ -5193,7 +5325,7 @@ From cache:   yes
 </tbody>
 </table>
 <h3 id="part-g-read-the-totals">Part G: Read the totals</h3>
-<ol start="22">
+<ol start="23">
 <li>
 <p>Click <strong>By label</strong>.</p>
 <p>The list shows one block for each label. The block shows the count, the area and the volume.</p>
@@ -5236,9 +5368,10 @@ From cache:   yes
 </tr>
 </tbody>
 </table>
+<p class="note"><strong>NOTE:</strong> The volume is the volume of the part between the first and the last outlined slice, with half a slice at each end. Here it is slice 480 to slice 500. It is not the volume of the whole structure. See <a href="#measure.group.volume">The volume estimate</a>.</p>
 <p class="note"><strong>NOTE:</strong> The program needs areas on two slices or more for a volume. A line has a length but no area. The line and the polygon in this tutorial have no label. They are in the block <strong>(no label)</strong>.</p>
 <h3 id="part-h-merge-and-rename">Part H: Merge and rename</h3>
-<ol start="24">
+<ol start="25">
 <li>
 <p>In the block of Oval B, click <strong>Merge into</strong>.</p>
 <p>A menu shows the other labels.</p>
@@ -5250,7 +5383,7 @@ From cache:   yes
 </ol>
 <p><img alt="Two By label lists. Before: Oval and Oval B. After: only Oval with five measurements." src="img/08/t2-merge-ba.png"></p>
 <p><em>Before and after: the merge.</em></p>
-<ol start="26">
+<ol start="27">
 <li>
 <p>Click <strong>Rename</strong> in the block of Oval.</p>
 <p>A field opens. It shows the old name, and the old name is selected.</p>
@@ -5262,7 +5395,7 @@ From cache:   yes
 </ol>
 <p class="note"><strong>NOTE:</strong> You can also tick two or more labels and click <strong>Merge</strong> in the bar that appears. Then you choose the label that stays.</p>
 <h3 id="part-i-export-the-tables">Part I: Export the tables</h3>
-<ol start="28">
+<ol start="29">
 <li>
 <p>Turn the wheel on the side panel to scroll down.</p>
 <p>The buttons <strong>Export CSV...</strong> and <strong>Export summary CSV...</strong> are visible.</p>
@@ -5296,7 +5429,7 @@ From cache:   yes
 </tr>
 </tbody>
 </table>
-<ol start="29">
+<ol start="30">
 <li>
 <p>Click <strong>Export summary CSV...</strong>.</p>
 <p>Windows shows a window with the title <strong>Export per-label summary</strong>. The file name is the dataset name and <code>_measurement_summary.csv</code>.</p>
@@ -5313,7 +5446,7 @@ From cache:   yes
 <p><strong>Check your result</strong></p>
 <ul>
 <li>The list has seven measurements. Five have the label Dense structure.</li>
-<li>The block Dense structure shows five measurements, an area and a volume (about 1.5 mm³ in the example dataset).</li>
+<li>The block Dense structure shows five measurements, an area (29.5 mm²) and a volume (0.8782 mm³ in the example dataset). The volume is for slices 480 to 500 only.</li>
 <li>The CSV files are in your folder.</li>
 </ul>
 <p><strong>Where to read more</strong></p>
@@ -5322,6 +5455,7 @@ From cache:   yes
 <a href="#measure.tool.polygon">Polygon</a> -
 <a href="#measure.tool.wand">Magic wand</a> -
 <a href="#measure.tolerance">Tolerance</a> -
+<a href="#measure.smoothing">Smoothing</a> -
 <a href="#measure.new-label">Label new measurements as</a> -
 <a href="#measure.view.by-label">By label</a> -
 <a href="#measure.group.volume">Volume</a> -
@@ -5625,4 +5759,183 @@ From cache:   yes
 <li><a href="#menu">Menus and tools</a></li>
 </ul></section>
 <footer>RVox user manual. Made from the Markdown chapters in <code>docs/manual</code> by <code>build_html.py</code>.</footer>
-</main></div></body></html>
+</main></div>
+<script>
+(function () {
+  var nav = document.querySelector('nav'), box = document.getElementById('q'), wrap = box.parentNode;
+  var hits = document.getElementById('hits'), info = document.getElementById('searchinfo');
+  var IDLE = info.innerHTML, MAX = 40, units = [], shown = [], sel = -1;
+
+  // One unit = one heading and the text below it, up to the next heading.
+  var chapter = '', cur = null;
+  document.querySelectorAll('main h1, main h2, main h3, main h4, main p, main li, main tr, main pre').forEach(function (el) {
+    if (el.closest('footer')) return;
+    if (/^H[1-4]$/.test(el.tagName)) {
+      var title = el.textContent.trim();
+      if (el.tagName === 'H1') chapter = title;
+      cur = { el: el, title: title, chapter: chapter === title ? '' : chapter, low: title.toLowerCase(), blocks: [], all: '' };
+      units.push(cur);
+    } else if (cur && !el.parentElement.closest('li, tr')) {
+      var text = el.textContent.replace(/\s+/g, ' ').trim();
+      if (text) cur.blocks.push({ el: el, text: text, low: text.toLowerCase() });
+    }
+  });
+  units.forEach(function (u) { u.all = u.low + ' ' + u.blocks.map(function (b) { return b.low; }).join(' '); });
+
+  function words(text) { return text.toLowerCase().split(/\s+/).filter(Boolean); }
+  function count(hay, w) { var n = 0, i = -1; while ((i = hay.indexOf(w, i + 1)) >= 0 && n < 6) n++; return n; }
+  function esc(t) { return t.replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function rx(ws) {
+    var sorted = ws.slice().sort(function (a, b) { return b.length - a.length; });
+    return new RegExp('(' + sorted.map(function (w) { return w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|') + ')', 'gi');
+  }
+  function marked(text, ws) {
+    var re = rx(ws), out = '', last = 0, m;
+    while ((m = re.exec(text))) {
+      out += esc(text.slice(last, m.index)) + '<mark>' + esc(m[0]) + '</mark>';
+      last = m.index + m[0].length;
+    }
+    return out + esc(text.slice(last));
+  }
+
+  // Every word of the question must be in the unit. Words in the heading count most.
+  function find(ws) {
+    var out = [];
+    units.forEach(function (u, order) {
+      for (var i = 0; i < ws.length; i++) if (u.all.indexOf(ws[i]) < 0) return;
+      var score = 0, best = null, bestN = 0;
+      ws.forEach(function (w) { if (u.low.indexOf(w) >= 0) score += 20; score += count(u.all, w); });
+      if (u.low === ws.join(' ')) score += 30;
+      u.blocks.forEach(function (b) {
+        var n = ws.filter(function (w) { return b.low.indexOf(w) >= 0; }).length;
+        if (n > bestN) { best = b; bestN = n; }
+      });
+      out.push({ u: u, best: best, score: score, order: order });
+    });
+    out.sort(function (a, b) { return b.score - a.score || a.order - b.order; });
+    return out;
+  }
+
+  function snippet(b, ws) {
+    var at = -1;
+    ws.forEach(function (w) { var i = b.low.indexOf(w); if (i >= 0 && (at < 0 || i < at)) at = i; });
+    var from = Math.max(0, at - 50), to = Math.min(b.text.length, from + 150);
+    if (from > 0) from = b.text.indexOf(' ', from) + 1 || from;
+    return (from > 0 ? '… ' : '') + marked(b.text.slice(from, to), ws) + (to < b.text.length ? ' …' : '');
+  }
+
+  function clearMarks() {
+    document.querySelectorAll('main mark.sr').forEach(function (m) {
+      var parent = m.parentNode;
+      parent.replaceChild(document.createTextNode(m.textContent), m);
+      parent.normalize();
+    });
+  }
+  function markIn(el, ws) {
+    var re = rx(ws), nodes = [], walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), n;
+    while ((n = walker.nextNode())) nodes.push(n);
+    nodes.forEach(function (node) {
+      var text = node.nodeValue, last = 0, m, frag = null;
+      re.lastIndex = 0;
+      while ((m = re.exec(text))) {
+        frag = frag || document.createDocumentFragment();
+        frag.appendChild(document.createTextNode(text.slice(last, m.index)));
+        var mark = document.createElement('mark');
+        mark.className = 'sr';
+        mark.textContent = m[0];
+        frag.appendChild(mark);
+        last = m.index + m[0].length;
+      }
+      if (frag) { frag.appendChild(document.createTextNode(text.slice(last))); node.parentNode.replaceChild(frag, node); }
+    });
+  }
+
+  function select(i, scroll) {
+    sel = i;
+    hits.querySelectorAll('a.hit').forEach(function (a, k) {
+      a.classList.toggle('sel', k === i);
+      if (k === i && scroll) a.scrollIntoView({ block: 'nearest' });
+    });
+  }
+
+  // Go to a result: show the place in the text and mark the words there.
+  function open(i) {
+    var h = shown[i];
+    if (!h) return;
+    select(i, true);
+    var ws = words(box.value);
+    clearMarks();
+    markIn(h.u.el, ws);
+    h.u.blocks.forEach(function (b) { markIn(b.el, ws); });
+    var target = h.best && h.u.low.indexOf(ws[0]) < 0 ? h.best.el : h.u.el;
+    var id = h.u.el.id || (h.u.el.closest('section') || {}).id;
+    if (id) history.replaceState(null, '', '#' + id);
+    target.scrollIntoView({ block: target === h.u.el ? 'start' : 'center' });
+    target.classList.remove('found');
+    void target.offsetWidth;
+    target.classList.add('found');
+  }
+
+  function run() {
+    var ws = words(box.value);
+    wrap.classList.toggle('has-text', box.value.length > 0);
+    if (!ws.length) {
+      nav.classList.remove('searching');
+      hits.innerHTML = '';
+      info.innerHTML = IDLE;
+      shown = [];
+      sel = -1;
+      clearMarks();
+      return;
+    }
+    var all = find(ws);
+    shown = all.slice(0, MAX);
+    nav.classList.add('searching');
+    info.textContent = all.length === 0 ? 'No section has all these words.'
+      : all.length === 1 ? '1 section.'
+      : all.length > MAX ? all.length + ' sections. The first ' + MAX + ' are shown.'
+      : all.length + ' sections.';
+    hits.innerHTML = shown.map(function (h, i) {
+      var id = h.u.el.id || (h.u.el.closest('section') || {}).id || '';
+      return '<a class="hit" data-i="' + i + '" href="' + '#' + esc(id) + '"><span class="t">' + marked(h.u.title, ws) + '</span>'
+        + (h.u.chapter ? '<span class="c">' + esc(h.u.chapter) + '</span>' : '')
+        + (h.best ? '<span class="s">' + snippet(h.best, ws) + '</span>'
+          : h.u.blocks.length ? '<span class="s">' + esc(h.u.blocks[0].text.slice(0, 120)) + (h.u.blocks[0].text.length > 120 ? ' …' : '') + '</span>' : '')
+        + '</a>';
+    }).join('');
+    hits.parentNode.scrollTop = 0;
+    select(shown.length ? 0 : -1, false);
+  }
+
+  box.addEventListener('input', run);
+  hits.addEventListener('click', function (e) {
+    var a = e.target.closest('a.hit');
+    if (a) { e.preventDefault(); open(+a.getAttribute('data-i')); }
+  });
+  wrap.querySelector('button').addEventListener('click', function () { box.value = ''; run(); box.focus(); });
+  box.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (shown.length) select((sel + (e.key === 'ArrowDown' ? 1 : shown.length - 1)) % shown.length, true);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      open(Math.max(sel, 0));
+    } else if (e.key === 'Escape') {
+      if (box.value) { box.value = ''; run(); } else box.blur();
+    }
+  });
+  document.addEventListener('keydown', function (e) {
+    var typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target.tagName || ''));
+    if ((e.key === '/' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) {
+      e.preventDefault();
+      box.focus();
+      box.select();
+    }
+  });
+
+  // index.html?q=words starts with a search (the fragment still selects the place).
+  var q = new URLSearchParams(location.search).get('q');
+  if (q) { box.value = q; run(); if (!location.hash) open(0); }
+})();
+</script>
+</body></html>

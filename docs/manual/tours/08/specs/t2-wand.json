@@ -15,6 +15,10 @@
   },
   {
    "type": "callout",
+   "target": "measure.smoothing"
+  },
+  {
+   "type": "callout",
    "target": "region.slice.xy"
   },
   {

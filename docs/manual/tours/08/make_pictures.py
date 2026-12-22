@@ -34,7 +34,7 @@ PAIRS = [
     ("t1-plane-ba", "t1-slice-after", "t1-plane-xz", ("XY", "XZ")),
     ("t1-ortho-ba", "t1-ortho-a", "t1-ortho-b", ("Before", "After")),
     ("t2-zoom-ba", "t2-zoom-before", "t2-zoom-after", ("Before", "After")),
-    ("t2-tolerance-ba", "t2s-tol45", "t2s-tol20", ("Tolerance 45", "Tolerance 20")),
+    ("t2-tolerance-ba", "t2s-tol20", "t2s-tol7", ("Tolerance 20", "Tolerance 7")),
     ("t2-merge-ba", "t2-bylabel", "t2-merged", ("Before", "After")),
     ("t3-preset-ba", "t3-start", "t3-preset", ("Before", "After")),
     ("t3-cut-ba", "t3-before-cut", "t3-after-cut", ("Before", "After")),
