@@ -7,6 +7,42 @@ use rvox_core::Histogram;
 /// Horizontal padding (px) inside canvases so end handles are not clipped.
 pub(crate) const PAD: f32 = 10.0;
 
+/// Sum `bins` into `cols` columns (each bin goes to the column of its position).
+pub(crate) fn rebin_range(bins: &[u64], cols: usize) -> Vec<u64> {
+    let n = bins.len();
+    let cols = cols.clamp(1, n.max(1));
+    let mut out = vec![0u64; cols];
+    for (i, &v) in bins.iter().enumerate() {
+        out[(i * cols / n.max(1)).min(cols - 1)] += v;
+    }
+    out
+}
+
+/// Draw the part of the histogram inside the normalised intensity window
+/// `[lo, hi]`, stretched over `plot`. The curve editor's x axis is the
+/// windowed intensity, so its backdrop must use the same range.
+pub(crate) fn draw_histogram_in(painter: &Painter, plot: Rect, hist: &Histogram, log: bool, color: Color32, window: [f32; 2]) {
+    let n = hist.bins.len();
+    let (lo, hi) = (window[0], window[1]);
+    if n < 2 || !(lo.is_finite() && hi.is_finite()) || hi <= lo || (lo <= 0.0 && hi >= 1.0) {
+        return draw_histogram(painter, plot, hist, log, color);
+    }
+    if plot.width() < 1.0 || plot.height() < 1.0 {
+        return;
+    }
+    let a = ((lo.clamp(0.0, 1.0) * (n - 1) as f32).floor() as usize).min(n - 2);
+    let b = ((hi.clamp(0.0, 1.0) * (n - 1) as f32).ceil() as usize).clamp(a + 1, n - 1);
+    let sub = rebin_range(&hist.bins[a..=b], (plot.width().floor() as usize).clamp(1, 2048));
+    let cols = histogram_columns(&sub, log);
+    let w = plot.width() / cols.len().max(1) as f32;
+    for (i, &h) in cols.iter().enumerate() {
+        if h > 0.0 {
+            let x0 = plot.left() + i as f32 * w;
+            painter.rect_filled(Rect::from_min_max(pos2(x0, plot.bottom() - h * plot.height()), pos2(x0 + w.max(1.0), plot.bottom())), 0.0, color);
+        }
+    }
+}
+
 /// Draw the histogram as bars filling `plot`.
 pub(crate) fn draw_histogram(painter: &Painter, plot: Rect, hist: &Histogram, log: bool, color: Color32) {
     if hist.bins.is_empty() || plot.width() < 1.0 || plot.height() < 1.0 {

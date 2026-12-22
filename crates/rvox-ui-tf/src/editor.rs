@@ -1,6 +1,6 @@
 //! The transfer-function editor widget.
 
-use crate::draw::{PAD, draw_checker, draw_grid, draw_histogram, polyline, to_srgb_u8};
+use crate::draw::{PAD, draw_checker, draw_grid, draw_histogram_in, polyline, to_srgb_u8};
 use crate::logic::{PlotMap, delete_point, eval_curve, hit_test, insert_point, is_endpoint, move_point, nudge_point};
 use rvox_ui_help::tip;
 use egui::{Color32, Key, Modifiers, Pos2, Rect, Sense, Stroke, Ui, pos2, vec2};
@@ -95,6 +95,9 @@ pub struct TfEditor {
     pub selected: Option<usize>,
     /// Logarithmic histogram backdrop.
     pub log_scale: bool,
+    /// Normalised intensity window `[lo, hi]` the curves act on; the histogram backdrop shows
+    /// this range. Set it before `show` (an invalid window shows the full range).
+    pub window: [f32; 2],
     dragging: Option<usize>,
     hovered: Option<usize>,
     /// Canvas rectangle (including padding) of the last frame; `None` if too narrow.
@@ -103,7 +106,7 @@ pub struct TfEditor {
 
 impl Default for TfEditor {
     fn default() -> Self {
-        Self { active: Channel::Opacity, selected: None, log_scale: true, dragging: None, hovered: None, last_canvas: None }
+        Self { active: Channel::Opacity, selected: None, log_scale: true, window: [0.0, 1.0], dragging: None, hovered: None, last_canvas: None }
     }
 }
 
@@ -241,7 +244,7 @@ impl TfEditor {
         let painter = ui.painter_at(rect);
         painter.rect_filled(rect, 3.0, Color32::from_gray(24));
         if let Some(h) = histogram {
-            draw_histogram(&painter, plot, h, self.log_scale, Color32::from_rgb(70, 95, 125));
+            draw_histogram_in(&painter, plot, h, self.log_scale, Color32::from_rgb(70, 95, 125), self.window);
         }
         draw_grid(&painter, plot, Color32::from_white_alpha(14));
         let steps = (plot.width() / 2.0).clamp(8.0, 512.0) as usize;

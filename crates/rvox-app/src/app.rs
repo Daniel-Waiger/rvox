@@ -194,6 +194,8 @@ pub struct RvoxApp {
     show_side: bool,
     show_timeline: bool,
     show_about: bool,
+    /// The user chose Tools > Clear volume cache and must confirm.
+    confirm_clear_cache: bool,
     show_help: bool,
     show_log: bool,
     settings_dirty_since: Option<Instant>,
@@ -329,6 +331,7 @@ impl RvoxApp {
             show_side: true,
             show_timeline: true,
             show_about: false,
+            confirm_clear_cache: false,
             show_help: false,
             show_log: false,
             settings_dirty_since: None,
@@ -940,7 +943,7 @@ impl RvoxApp {
                 }
                 ui.separator();
                 if tip(ui.button("Clear volume cache"), "menu.tools.clear-cache").clicked() {
-                    self.state.clear_cache();
+                    self.confirm_clear_cache = true;
                     ui.close();
                 }
             });
@@ -1152,6 +1155,7 @@ impl RvoxApp {
                         self.state.window_touched = true;
                     }
                     let names: Vec<&str> = self.preset_names.iter().map(String::as_str).collect();
+                    self.tf_editor.window = self.state.render.window;
                     let out = self.tf_editor.show(ui, &mut self.state.tf, self.state.histogram.as_ref(), Some(&self.state.lut), &names);
                     if out.changed {
                         self.state.rebake();
@@ -1811,6 +1815,31 @@ impl RvoxApp {
         }
     }
 
+    /// Confirmation before the whole volume cache is deleted.
+    fn clear_cache_window(&mut self, ctx: &egui::Context) {
+        if !self.confirm_clear_cache {
+            return;
+        }
+        let size = self.state.cache_size_text();
+        let (mut yes, mut no) = (false, false);
+        egui::Window::new("Clear volume cache?").collapsible(false).resizable(false).anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0]).show(ctx, |ui| {
+            ui.set_max_width(460.0);
+            ui.label(format!("This deletes all cached volumes ({size})."));
+            ui.label("Your datasets are not changed. Each dataset loads from its slice files the next time, which takes longer.");
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                yes = ui.button("Clear cache").clicked();
+                no = ui.button("Cancel").clicked();
+            });
+        });
+        if yes {
+            self.state.clear_cache();
+        }
+        if yes || no {
+            self.confirm_clear_cache = false;
+        }
+    }
+
     fn export_done_window(&mut self, ctx: &egui::Context) {
         let Some(summary) = self.export_done.clone() else { return };
         let Some(path) = self.last_export.clone() else {
@@ -1853,6 +1882,7 @@ impl RvoxApp {
 
     fn windows(&mut self, ctx: &egui::Context) {
         self.export_done_window(ctx);
+        self.clear_cache_window(ctx);
         // Error dialog.
         if let Some(msg) = self.state.error_dialog.clone() {
             let mut close = false;
@@ -2004,7 +2034,7 @@ impl RvoxApp {
         egui::Window::new("Export").open(&mut open).collapsible(false).show(ctx, |ui| {
             ui.horizontal(|ui| {
                 tip(ui.selectable_value(&mut self.export.kind, ExportKind::Image, "Image"), "export.kind.image");
-                tip(ui.selectable_value(&mut self.export.kind, ExportKind::Movie, "Movie (AVI)"), "export.kind.movie");
+                tip(ui.selectable_value(&mut self.export.kind, ExportKind::Movie, "Movie"), "export.kind.movie");
                 tip(ui.selectable_value(&mut self.export.kind, ExportKind::Frames, "Image sequence"), "export.kind.frames");
                 info_button(ui, "export");
             });
@@ -2040,9 +2070,10 @@ impl RvoxApp {
                 });
                 tip(fmt.response, "export.format");
             }
-            if self.export.kind != ExportKind::Image {
+            let jpeg_frames = self.export.kind == ExportKind::Frames && self.export.seq_format == 2;
+            if self.export.kind == ExportKind::Movie || jpeg_frames {
                 ui.horizontal(|ui| {
-                    tip(ui.label("Movie quality"), "export.quality");
+                    tip(ui.label(if jpeg_frames { "JPEG quality" } else { "Movie quality" }), "export.quality");
                     tip(ui.add(egui::Slider::new(&mut self.export.jpeg_quality, 40..=100)), "export.quality");
                 });
             }

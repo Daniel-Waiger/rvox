@@ -225,6 +225,17 @@ impl AppState {
         self.cache.clone()
     }
 
+    /// Size of the volume cache as text, for the confirmation ("31.2 GB in 14 entries").
+    pub fn cache_size_text(&mut self) -> String {
+        match self.ensure_cache() {
+            Some(c) => {
+                let n = c.entries().map(|e| e.len()).unwrap_or(0);
+                format!("{:.1} GB in {n} entries", c.size_bytes() as f64 / (1u64 << 30) as f64)
+            }
+            None => "no cache folder".into(),
+        }
+    }
+
     pub fn clear_cache(&mut self) {
         match self.ensure_cache() {
             Some(c) => match c.clear() {

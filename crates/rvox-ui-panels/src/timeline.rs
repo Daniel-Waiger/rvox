@@ -123,7 +123,7 @@ pub fn timeline_panel(ui: &mut Ui, anim: &mut Animation, state: &mut TimelineSta
             state.time = 0.0;
         }
         tip(ui.label("fps"), "flight.fps");
-        tip(ui.add(egui::DragValue::new(&mut anim.fps).range(1.0..=240.0).speed(0.5).max_decimals(1)), "flight.fps");
+        tip(ui.add(egui::DragValue::new(&mut anim.fps).range(1.0..=120.0).speed(0.5).max_decimals(1)), "flight.fps");
         tip(ui.checkbox(&mut anim.looped, "Loop"), "flight.loop");
     });
 
@@ -201,7 +201,9 @@ pub fn timeline_panel(ui: &mut Ui, anim: &mut Animation, state: &mut TimelineSta
     let px = time_to_x(state.time, vend, left, w);
     painter.line_segment([Pos2::new(px, rect.top() + 2.0), Pos2::new(px, rect.bottom() - 2.0)], Stroke::new(2.0, Color32::from_rgb(230, 60, 60)));
 
-    let frames = (duration * anim.fps).round().max(0.0) as u64;
+    // Same rule as the exporter: a frame at each end, and a looped path leaves out the repeated last frame.
+    let steps = (duration * anim.fps + 1e-3).floor().max(0.0) as u64;
+    let frames = if anim.keyframes.is_empty() { 0 } else if anim.looped { steps.max(1) } else { steps + 1 };
     ui.label(format!("{:.2} s / {:.2} s  ({} keyframes, {} frames)", state.time, duration, anim.keyframes.len(), frames));
 
     // Actions.

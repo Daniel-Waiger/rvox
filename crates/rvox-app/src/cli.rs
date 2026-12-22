@@ -99,7 +99,9 @@ pub struct LoadArgs {
 pub enum Command {
     /// Load a dataset, render one image and save it (no window).
     Render {
+        /// Dataset folder, a slice file in it, or a volume file.
         path: PathBuf,
+        /// Picture to write (.png, .tif, .jpg or .bmp).
         #[arg(long, short = 'o')]
         out: PathBuf,
         #[command(flatten)]
@@ -109,12 +111,15 @@ pub enum Command {
     },
     /// Render a turntable movie (.mp4 = H.264, .avi = Motion JPEG; no window).
     Turntable {
+        /// Dataset folder, a slice file in it, or a volume file.
         path: PathBuf,
+        /// Movie to write (.mp4 or .avi).
         #[arg(long, short = 'o')]
         out: PathBuf,
         /// Duration of one full turn in seconds.
         #[arg(long, default_value_t = 6.0)]
         seconds: f32,
+        /// Frames per second of the movie.
         #[arg(long, default_value_t = 30.0)]
         fps: f32,
         #[command(flatten)]
@@ -124,6 +129,7 @@ pub enum Command {
     },
     /// Print dataset information and load statistics.
     Info {
+        /// Dataset folder, a slice file in it, or a volume file.
         path: PathBuf,
         #[command(flatten)]
         load: LoadArgs,
@@ -132,6 +138,7 @@ pub enum Command {
     Diagnostics,
     /// Play an exported MP4 movie in the default web browser.
     Play {
+        /// The MP4 movie to play.
         movie: PathBuf,
         /// Only write the player page and print its path.
         #[arg(long)]
