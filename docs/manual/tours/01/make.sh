@@ -21,7 +21,7 @@ ann $OUT/window-slice.jpg 01a window-slice -- \
   "rect:8/2/146/20;side=bottom" "rect:6/27/176/24;side=bottom" "rect:300/200/200/200;side=top;box=0" \
   "region.section.dataset;side=left" "status.message;dx=-2;dy=-2;dw=4;dh=4;side=top"
 ann $OUT/welcome.png 01a welcome crop 0.25 0.1 0.75 0.45 -- "text:Open folder...;side=left"
-ann $OUT/tabs.png 01a tabs -- "region.tab.3d;side=bottom" "region.tab.slice;side=bottom" "tabs.3d.info;side=left"
+ann $OUT/tabs.png 01a tabs crop 0 0.3 1 1 -- "region.tab.3d;side=bottom" "region.tab.slice;side=bottom" "tabs.3d.info;side=bottom"
 ann $OUT/status.png 01a status -- "status.message;side=top" "status.stats;side=top" "status.gpu;side=top"
 ann $OUT/dataset.png 01a dataset-side crop 0 0.022 1 0.66 -- \
   "text:Name;side=left" "dataset.dimensions;side=left" "dataset.voxel-size;side=left" "text:Physical size;side=left" \

@@ -20,8 +20,8 @@ preset "Bone"
 camera iso
 wait settled
 shot window-3d caption=off cursor=off
-shot tabs crop=region.tabs pad=0 caption=off cursor=off
-shot status crop=region.status pad=0 caption=off cursor=off
+shot tabs crop=region.tabs pad=40 caption=off cursor=off
+shot status crop=region.status pad=40 caption=off cursor=off
 
 # a tooltip: rest the pointer on the Mode control
 section "Flight recorder" close
