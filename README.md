@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/img/hero.png" alt="Volume rendering of an embryo micro-CT scan in the Hot metal preset, inside its bounding box" width="900">
+  <img src="docs/img/hero.png" alt="Volume rendering of a micro-CT scan in the Hot metal preset, showing the front of the specimen" width="900">
 </p>
 
 <h1 align="center">RVox</h1>

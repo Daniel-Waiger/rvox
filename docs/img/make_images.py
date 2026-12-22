@@ -57,8 +57,39 @@ def save(im, name, width):
     print(name, im.size, (HERE / name).stat().st_size // 1024, "KB")
 
 
-# 1. Hero: "Hot metal" preset, isometric view.
-save(centre(render("hero", size="2000x1100", preset="Hot metal", view="iso")), "hero.png", 1600)
+# NOTE: this regenerates every picture below; to redo only the hero and card, run it and restore
+# the others with git checkout. 1. Hero: "Hot metal" preset, the front of the specimen (bottom view orbited 30 deg right and 30 deg
+#    up, zoomed in). A tour script drives the real program for the camera; overlays are off.
+def front_shot():
+    tour = TMP / "front.tour"
+    tour.write_text("\n".join([
+        f"open {Path(DATA).as_posix()}", "wait loaded", "tab 3d", "window 2300 1250",
+        'preset "Hot metal"', "overlays bbox=off axes=off scale-bar=off",
+        "camera bottom", "orbit 30 -30", "zoom 1.9", "wait settled",
+        "shot front crop=region.viewport pad=0 cursor=off caption=off",
+    ]) + "\n")
+    run("--tour", tour, "--tour-out", TMP)
+    return Image.open(TMP / "front.png").convert("RGB")
+
+
+front = front_shot()
+# 256-colour palette keeps the noisy render well under 1 MB (smooth gradients, no visible banding).
+hero = front.resize((1600, round(front.height * 1600 / front.width)), Image.LANCZOS)
+hero.quantize(256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).save(HERE / "hero.png", optimize=True)
+print("hero.png", hero.size, (HERE / "hero.png").stat().st_size // 1024, "KB")
+
+# 1b. Link-preview card, 1280 x 640 (GitHub crops it: keep everything 80 px from the edges).
+from PIL import ImageDraw, ImageFont
+card = Image.new("RGB", (1280, 640), (0, 0, 0))
+fw, fh = front.size
+sp = front.crop((int(fw * 0.22), 0, int(fw * 0.80), fh))     # the specimen and its haze
+sp = sp.resize((round(sp.width * 480 / sp.height), 480), Image.LANCZOS)
+card.paste(sp, (1200 - sp.width, 80))
+d = ImageDraw.Draw(card)
+d.text((80, 215), "RVox", font=ImageFont.truetype("C:/Windows/Fonts/segoeuib.ttf", 120), fill=(255, 200, 90))
+d.text((84, 365), "Fast GPU viewer for micro-CT data", font=ImageFont.truetype("C:/Windows/Fonts/segoeui.ttf", 38), fill=(235, 235, 235))
+card.save(HERE / "social-preview.png", optimize=True)
+print("social-preview.png", card.size, (HERE / "social-preview.png").stat().st_size // 1024, "KB")
 
 # 2. Presets montage (four renders, same view).
 names = ["Bone", "Soft tissue", "Hot metal", "Translucent shell"]
