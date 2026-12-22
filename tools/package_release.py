@@ -37,6 +37,8 @@ Manual:     manual\\index.html (the "i" buttons in the program open it at the ri
             Tutorials with videos are in chapter 8.
 
 You need Windows 10 or later (64-bit) and a graphics card with a Vulkan or DirectX 12 driver.
+Integrated graphics (for example Intel) is sufficient; a discrete graphics card is
+recommended for large scans.
 There is nothing to install. Keep rvox.exe and the folder "manual" together.
 
 The program is not signed. Windows can show "Windows protected your PC" at the first

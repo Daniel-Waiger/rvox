@@ -75,7 +75,7 @@ These times were measured with the files already in the operating system file ca
 
 **Download:** get the zip file from the [Releases page](https://github.com/Daniel-Waiger/rvox/releases/latest), unpack it and start `rvox.exe`. Nothing is installed. The zip holds the program, the user manual and the licences.
 
-**You need:** Windows 10 or later (64-bit) and a GPU with a Vulkan or DirectX 12 driver. The program is not code-signed: at the first start Windows can show "Windows protected your PC"; click **More info**, then **Run anyway**.
+**You need:** Windows 10 or later (64-bit) and a GPU with a Vulkan or DirectX 12 driver. Integrated graphics (for example Intel) is sufficient to run the program; a discrete GPU is recommended for large scans. The program is not code-signed: at the first start Windows can show "Windows protected your PC"; click **More info**, then **Run anyway**.
 
 **Or build from source** with the [Rust toolchain](https://rustup.rs) (Rust 1.100 or newer, edition 2024):
 
@@ -183,6 +183,7 @@ In the diagram, "UI crates" are `rvox-ui-tf`, `rvox-ui-panels`, `rvox-ui-slice` 
 - The user manual, the tooltips and the three video tutorials were made with one example scan. Windows file dialogs are described in words; a script cannot show them.
 - There is no installer. Download the zip from the Releases page, or build from source. The program is not code-signed.
 - The download was tested on Windows Server 2019 only. Windows 10 and 11 are expected to work, but are not tested.
+- The program was tested with a discrete NVIDIA GPU only. Integrated graphics is expected to work, but is not tested: 3-D rotation is slower, and the volume uses the main memory of the computer. If the computer has 8 GB of memory or less, set a lower **Memory budget** in the load options.
 - Load times on cold disks and network shares are not measured.
 
 ## License
