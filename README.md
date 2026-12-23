@@ -2,7 +2,7 @@
   <img src="docs/img/hero.png" alt="Volume rendering of a micro-CT scan in the Hot metal preset, showing the front of the specimen" width="900">
 </p>
 
-<h1 align="center">RVox</h1>
+<h1 align="center"><img src="docs/img/icon.png" alt="" width="52" align="absmiddle"> RVox</h1>
 
 <p align="center"><b>A fast GPU volume viewer for CT reconstructions, for people who work with Bruker SkyScan data.</b></p>
 
