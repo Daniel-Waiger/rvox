@@ -32,7 +32,7 @@ The priorities, in this order:
 
 ## What it does
 
-**3-D rendering.** A GPU ray marcher (Vulkan or DirectX 12, no OpenGL) with five modes: composite, MIP, MinIP, average and isosurface. It adds lighting, a clipping box and a cutting plane. A transfer-function editor has presets and imports CTvox `.tf` files.
+**3-D rendering.** A GPU ray marcher (Vulkan or DirectX 12, no OpenGL) with five modes: composite, MIP, MinIP, average and isosurface. It adds lighting, a clipping box and a cutting plane.
 
 ![Four transfer-function presets applied to the same scan: Bone, Soft tissue, Hot metal and Translucent shell](docs/img/presets.png)
 
