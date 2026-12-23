@@ -2176,7 +2176,7 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
 name = "rvox-anim"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "glam",
  "rvox-core",
@@ -2186,7 +2186,7 @@ dependencies = [
 
 [[package]]
 name = "rvox-app"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "bytemuck",
@@ -2226,7 +2226,7 @@ dependencies = [
 
 [[package]]
 name = "rvox-cache"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "blake3",
  "bytemuck",
@@ -2241,7 +2241,7 @@ dependencies = [
 
 [[package]]
 name = "rvox-camera"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "glam",
  "rvox-core",
@@ -2249,7 +2249,7 @@ dependencies = [
 
 [[package]]
 name = "rvox-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "bytemuck",
  "glam",
@@ -2260,7 +2260,7 @@ dependencies = [
 
 [[package]]
 name = "rvox-dataset"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "image",
  "log",
@@ -2270,7 +2270,7 @@ dependencies = [
 
 [[package]]
 name = "rvox-decode"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "bytemuck",
  "image",
@@ -2282,7 +2282,7 @@ dependencies = [
 
 [[package]]
 name = "rvox-export"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "image",
  "log",
@@ -2293,7 +2293,7 @@ dependencies = [
 
 [[package]]
 name = "rvox-formats"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "bytemuck",
  "image",
@@ -2306,7 +2306,7 @@ dependencies = [
 
 [[package]]
 name = "rvox-loader"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "crossbeam-channel",
  "image",
@@ -2323,7 +2323,7 @@ dependencies = [
 
 [[package]]
 name = "rvox-measure"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rvox-core",
  "rvox-proc",
@@ -2332,7 +2332,7 @@ dependencies = [
 
 [[package]]
 name = "rvox-proc"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "bytemuck",
  "log",
@@ -2342,7 +2342,7 @@ dependencies = [
 
 [[package]]
 name = "rvox-render"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "bytemuck",
  "glam",
@@ -2357,7 +2357,7 @@ dependencies = [
 
 [[package]]
 name = "rvox-session"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "directories",
  "log",
@@ -2369,7 +2369,7 @@ dependencies = [
 
 [[package]]
 name = "rvox-tf"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rvox-core",
  "serde",
@@ -2379,14 +2379,14 @@ dependencies = [
 
 [[package]]
 name = "rvox-ui-help"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "egui",
 ]
 
 [[package]]
 name = "rvox-ui-panels"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "egui",
  "rvox-core",
@@ -2395,7 +2395,7 @@ dependencies = [
 
 [[package]]
 name = "rvox-ui-slice"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "egui",
  "rvox-core",
@@ -2406,7 +2406,7 @@ dependencies = [
 
 [[package]]
 name = "rvox-ui-tf"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "egui",
  "rvox-core",

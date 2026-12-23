@@ -288,7 +288,7 @@ Each **i** button in the program opens the manual at the page of its control.
 
 **Details**
 
-It shows "RVox 0.1.0", the short description, the priorities (load speed, clear errors, features) and the line "GPU: name (graphics API)".
+It shows "RVox" with the version number, the short description, the priorities (load speed, clear errors, features) and the line "GPU: name (graphics API)".
 
 ![The About RVox window](img/07/about.png)
 

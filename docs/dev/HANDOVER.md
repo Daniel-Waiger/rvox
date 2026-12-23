@@ -167,6 +167,6 @@ python docs/manual/tours/check_tutorials.py
     the version information into `rvox.exe` (crate `winresource`, needs `rc.exe` from the
     Windows SDK; without it the build continues with a warning). `app::window_icon()` sets
     the title-bar and taskbar picture. The download of release v0.1.0 was made before the
-    icon and does not have it.
+    icon and does not have it; release v0.1.1 has the icon.
 
 No work is in progress. Update this section when you start or complete work.
