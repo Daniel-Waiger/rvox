@@ -161,4 +161,12 @@ python docs/manual/tours/check_tutorials.py
    change `version` in `Cargo.toml`, run the script, then `gh release create v<version>`
    with the zip.
 
+10. Program icon: a cylindrical sample with a carved wedge (the owner chose it from seven
+    CT concepts). `tools/make_icon.py` draws `crates/rvox-app/assets/rvox.ico`,
+    `icon-256.png` and `docs/img/icon.png`. `crates/rvox-app/build.rs` puts the `.ico` and
+    the version information into `rvox.exe` (crate `winresource`, needs `rc.exe` from the
+    Windows SDK; without it the build continues with a warning). `app::window_icon()` sets
+    the title-bar and taskbar picture. The download of release v0.1.0 was made before the
+    icon and does not have it.
+
 No work is in progress. Update this section when you start or complete work.

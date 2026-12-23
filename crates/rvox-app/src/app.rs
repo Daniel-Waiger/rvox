@@ -2174,6 +2174,23 @@ impl eframe::App for RvoxApp {
 }
 
 /// Start the GUI.
+/// The picture for the title bar and the taskbar (`tools/make_icon.py` draws it).
+/// The program file gets its icon from `build.rs`.
+pub fn window_icon() -> egui::IconData {
+    const PNG: &[u8] = include_bytes!("../assets/icon-256.png");
+    match image::load_from_memory_with_format(PNG, image::ImageFormat::Png) {
+        Ok(img) => {
+            let img = img.into_rgba8();
+            let (width, height) = img.dimensions();
+            egui::IconData { rgba: img.into_raw(), width, height }
+        }
+        Err(e) => {
+            log::warn!("the window icon could not be read: {e}");
+            egui::IconData::default()
+        }
+    }
+}
+
 pub fn run(cli: Cli) -> anyhow::Result<()> {
     if let Some(script) = &cli.tour {
         let n = tour::check_file(script).map_err(|e| anyhow!("{e}"))?;
@@ -2191,6 +2208,7 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
         .with_inner_size([w.width.clamp(640.0, 8000.0), w.height.clamp(480.0, 6000.0)])
         .with_min_inner_size([640.0, 420.0])
         .with_title("RVox")
+        .with_icon(window_icon())
         .with_drag_and_drop(true);
     if tour_run {
         // Fixed size and place, and no focus stolen from the person at the desk.
@@ -2252,4 +2270,18 @@ fn new_label_row(ui: &mut egui::Ui, text: &mut String, list: &rvox_measure::Meas
             text.clear();
         }
     });
+}
+
+#[cfg(test)]
+mod icon_tests {
+    #[test]
+    fn window_icon_is_a_square_picture_with_clear_corners() {
+        let icon = super::window_icon();
+        assert_eq!((icon.width, icon.height), (256, 256));
+        assert_eq!(icon.rgba.len(), 256 * 256 * 4);
+        // The corner is outside the rounded tile; the centre is inside the cube.
+        assert_eq!(icon.rgba[3], 0);
+        let centre = (128 * 256 + 128) * 4;
+        assert_eq!(icon.rgba[centre + 3], 255);
+    }
 }
