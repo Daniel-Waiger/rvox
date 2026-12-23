@@ -141,7 +141,8 @@ python docs/manual/tours/check_tutorials.py
 3. Search bar in the single-page manual, described in chapter 1 "Search the manual".
 
 4. The README hero shows the front of the specimen (`docs/img/make_images.py --hero-only`
-   makes it and the link-preview card `docs/img/social-preview.png`). The card must be
+   makes it and the link-preview card `docs/img/social-preview.png`; `--card-only` makes
+   only the card, from `hero.png` and `icon.png`, without the dataset). The card must be
    uploaded by hand: GitHub, Settings, General, Social preview. A link shows it to other
    people only when the repository is public.
 5. A 30-second intro video for social media: `docs/video/rvox-intro.mp4`, made by

@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Regenerate the README pictures from the embryo scan (needs Pillow and a built rvox.exe).
 
-Usage:  python docs/img/make_images.py [--hero-only] [path\\to\\rvox.exe] [path\\to\\REC folder]
+Usage:  python docs/img/make_images.py [--hero-only | --card-only] [path\\to\\rvox.exe] [path\\to\\REC folder]
 
 --hero-only makes only hero.png and social-preview.png (the link-preview card).
+--card-only makes only social-preview.png, from hero.png and icon.png. It needs no
+program and no dataset.
 
 The window shots open a real RVox window for a few seconds each; do not use the
 mouse while the script runs. The measurement picture uses the built-in synthetic
@@ -16,11 +18,13 @@ from PIL import Image, ImageChops
 HERE = Path(__file__).resolve().parent
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 HERO_ONLY = "--hero-only" in sys.argv
+CARD_ONLY = "--card-only" in sys.argv
 EXE = ARGS[0] if len(ARGS) > 0 else r"target\release\rvox.exe"
 DATA = ARGS[1] if len(ARGS) > 1 else os.environ.get("RVOX_EXAMPLE_DATA")
-if not DATA:
+if not DATA and not CARD_ONLY:
     sys.exit("Give the folder of the example dataset as the second argument, or set RVOX_EXAMPLE_DATA.")
-os.environ["RVOX_EXAMPLE_DATA"] = DATA
+if DATA:
+    os.environ["RVOX_EXAMPLE_DATA"] = DATA
 TMP = Path(tempfile.mkdtemp(prefix="rvox_img_"))
 
 
@@ -78,24 +82,38 @@ def front_shot():
     return Image.open(TMP / "front.png").convert("RGB")
 
 
+def make_card():
+    """Link-preview card, 1280 x 640, from hero.png and the program icon (no dataset needed).
+
+    GitHub crops the card: keep everything 80 px from the edges."""
+    from PIL import ImageDraw, ImageFont
+    front = Image.open(HERE / "hero.png").convert("RGB")
+    card = Image.new("RGB", (1280, 640), (0, 0, 0))
+    fw, fh = front.size
+    sp = front.crop((int(fw * 0.22), 0, int(fw * 0.80), fh))     # the specimen and its haze
+    sp = sp.resize((round(sp.width * 480 / sp.height), 480), Image.LANCZOS)
+    card.paste(sp, (1200 - sp.width, 80))
+    icon = Image.open(HERE / "icon.png").convert("RGBA").resize((136, 136), Image.LANCZOS)   # tools/make_icon.py
+    card.paste(icon, (80, 222), icon)
+    d = ImageDraw.Draw(card)
+    d.text((238, 215), "RVox", font=ImageFont.truetype("C:/Windows/Fonts/segoeuib.ttf", 120), fill=(255, 200, 90))
+    d.text((84, 378), "Fast GPU viewer for CT data", font=ImageFont.truetype("C:/Windows/Fonts/segoeui.ttf", 38), fill=(235, 235, 235))
+    card.save(HERE / "social-preview.png", optimize=True)
+    print("social-preview.png", card.size, (HERE / "social-preview.png").stat().st_size // 1024, "KB")
+
+
+if CARD_ONLY:
+    make_card()
+    sys.exit(0)
+
 front = front_shot()
 # 256-colour palette keeps the noisy render well under 1 MB (smooth gradients, no visible banding).
 hero = front.resize((1600, round(front.height * 1600 / front.width)), Image.LANCZOS)
 hero.quantize(256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).save(HERE / "hero.png", optimize=True)
 print("hero.png", hero.size, (HERE / "hero.png").stat().st_size // 1024, "KB")
 
-# 1b. Link-preview card, 1280 x 640 (GitHub crops it: keep everything 80 px from the edges).
-from PIL import ImageDraw, ImageFont
-card = Image.new("RGB", (1280, 640), (0, 0, 0))
-fw, fh = front.size
-sp = front.crop((int(fw * 0.22), 0, int(fw * 0.80), fh))     # the specimen and its haze
-sp = sp.resize((round(sp.width * 480 / sp.height), 480), Image.LANCZOS)
-card.paste(sp, (1200 - sp.width, 80))
-d = ImageDraw.Draw(card)
-d.text((80, 215), "RVox", font=ImageFont.truetype("C:/Windows/Fonts/segoeuib.ttf", 120), fill=(255, 200, 90))
-d.text((84, 365), "Fast GPU viewer for CT data", font=ImageFont.truetype("C:/Windows/Fonts/segoeui.ttf", 38), fill=(235, 235, 235))
-card.save(HERE / "social-preview.png", optimize=True)
-print("social-preview.png", card.size, (HERE / "social-preview.png").stat().st_size // 1024, "KB")
+# 1b. Link-preview card.
+make_card()
 if HERO_ONLY:
     sys.exit(0)
 
