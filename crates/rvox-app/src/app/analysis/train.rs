@@ -1,40 +1,974 @@
 //! Train a classifier: classes, the brush on the slice, features, training, the prediction overlay.
+//!
+//! One [`Session`] of `rvox-train` belongs to the loaded volume. The brush paints into its
+//! labels; after a stroke it trains in the background and then predicts the slices that are
+//! on screen. With a project scan loaded, the labels and their feature rows are kept in the
+//! project (`labels/<scan>.rvlbl` and `labels/<scan>.samples.json`).
 
-use super::super::RvoxApp;
-use rvox_core::Volume;
+mod brush;
+mod files;
+mod overlay;
+pub(super) mod setup;
+
+use super::super::{RvoxApp, Tab};
+use crate::slicetab::{ORTHO_PANES, axis_slot};
+use files::{Done, SampleJob, Worker};
+use overlay::{Pane, Stored};
+use rvox_core::{ClassDef, FeatureSet, IntensityWindow, PixelClassifier, Volume, VoxelBox};
 use rvox_measure::SliceRef;
-use rvox_ui_slice::{SlicePaint, SliceViewOutput};
+use rvox_train::{Compute, ScanSamples, Session, SessionEvent, TrainReport};
+use rvox_ui_analysis::{
+    BrushTool, ClassView, ClassifierAction, ClassifierState, ClassifierView, FeaturesState, GroupCoverView, PaintIn, RunView, TrainingAction, TrainingState, TrainingView,
+    classifier_panel, features_panel, training_panel,
+};
+use rvox_ui_help::tip;
+use rvox_ui_slice::{Brush, BrushEvent, OverlayLayer, SlicePaint, SliceViewOutput};
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+/// A slice must stay this long before a running prediction of another slice is replaced.
+const SETTLE: Duration = Duration::from_millis(150);
+/// Unsaved strokes are written at the latest after this time.
+const AUTOSAVE: Duration = Duration::from_secs(60);
+/// A training shorter than this shows no progress row (it would only flicker).
+const SHOW_RUN_AFTER: Duration = Duration::from_millis(500);
+/// Range of the brush radius in voxels (the range of the panel).
+const BRUSH_RANGE: (f32, f32) = rvox_ui_analysis::classifier::BRUSH_RANGE;
+
+/// Where the labels and samples of the open scan belong in the project.
+#[derive(Clone, Debug, PartialEq)]
+struct Target {
+    scan: String,
+    labels: PathBuf,
+    samples: PathBuf,
+}
+
+/// A prediction that was asked for.
+struct Pending {
+    slice: SliceRef,
+    region: VoxelBox,
+    model_rev: u64,
+    started: Instant,
+}
 
 /// State of the training screen.
-#[derive(Default)]
-pub(in crate::app) struct Screen {}
+pub(in crate::app) struct Screen {
+    session: Option<Session>,
+    /// Where the work of the session is saved (None: not a scan of a project, nothing is saved).
+    target: Option<Target>,
+    /// The labels file of the scan could not be used: it is never written over.
+    read_only: bool,
+    classifier_ui: ClassifierState,
+    features_ui: FeaturesState,
+    training_ui: TrainingState,
+    paint_on: bool,
+    /// Classes and features of the last session, the start of the next one.
+    carried: Option<(Vec<ClassDef>, FeatureSet)>,
+    /// The classifier of the project that the session has taken: name, version, hash.
+    in_use: Option<(String, u32, String)>,
+    /// Counters that change when the labels, the colours, the classifier or anything that
+    /// goes into a training changes.
+    labels_rev: u64,
+    colour_rev: u64,
+    model_rev: u64,
+    input_rev: u64,
+    /// `input_rev` of the last training that was started.
+    trained_input: u64,
+    labels_dirty: bool,
+    samples_dirty: bool,
+    unsaved_since: Instant,
+    /// The brush stroke in progress: its slice and its last point.
+    stroke: Option<(SliceRef, [f32; 2])>,
+    panes: [Pane; 3],
+    serial: u64,
+    /// Start of the training that runs.
+    training: Option<Instant>,
+    report: Option<TrainReport>,
+    predicting: Option<Pending>,
+    /// Slices whose prediction failed with the classifier of that number.
+    failed: Vec<(SliceRef, u64)>,
+    /// The slices on screen and since when.
+    on_screen: (Vec<SliceRef>, Instant),
+    slice_ms: Option<f32>,
+    used_gpu: Option<bool>,
+    /// Feature rows of the other scans of the project.
+    others: Vec<ScanSamples>,
+    /// What `others` was read for: project scan and change counter.
+    others_for: Option<(Option<Target>, u64)>,
+    others_generation: u64,
+    worker: Worker,
+    /// Why the last training or prediction failed, or what was left out.
+    message: Option<String>,
+    ctx: Option<egui::Context>,
+}
+
+impl Default for Screen {
+    fn default() -> Self {
+        Self {
+            session: None,
+            target: None,
+            read_only: false,
+            classifier_ui: ClassifierState { name: setup::DEFAULT_NAME.into(), ..Default::default() },
+            features_ui: setup::default_features_state(1.0),
+            training_ui: TrainingState::default(),
+            paint_on: false,
+            carried: None,
+            in_use: None,
+            labels_rev: 0,
+            colour_rev: 0,
+            model_rev: 0,
+            input_rev: 0,
+            trained_input: 0,
+            labels_dirty: false,
+            samples_dirty: false,
+            unsaved_since: Instant::now(),
+            stroke: None,
+            panes: Default::default(),
+            serial: 0,
+            training: None,
+            report: None,
+            predicting: None,
+            failed: Vec::new(),
+            on_screen: (Vec::new(), Instant::now()),
+            slice_ms: None,
+            used_gpu: None,
+            others: Vec::new(),
+            others_for: None,
+            others_generation: 0,
+            worker: Worker::default(),
+            message: None,
+            ctx: None,
+        }
+    }
+}
 
 impl Screen {
     /// What the slice viewer draws over `slice`: label and prediction overlays, and the brush
     /// when painting is on. Empty when there is nothing to draw.
-    pub(in crate::app) fn paint(&self, _slice: SliceRef) -> SlicePaint<'_> {
-        SlicePaint::default()
+    pub(in crate::app) fn paint(&self, slice: SliceRef) -> SlicePaint<'_> {
+        if self.session.is_none() {
+            return SlicePaint::default();
+        }
+        let ui = &self.classifier_ui;
+        let pane = &self.panes[axis_slot(slice.axis)];
+        // Opacity of the two layers from the one slider `o`: the strokes of the user must
+        // stay clearly visible (2 o, at most 1), the prediction lets the data through
+        // (0.8 o; uncertainty 1.6 o). Example: o = 0.5 gives labels 1.0, prediction 0.4.
+        let o = ui.opacity;
+        let above = pane.labels_texture(slice).filter(|_| ui.show_labels).map(|texture| OverlayLayer { texture, opacity: (2.0 * o).min(1.0) });
+        let prediction = if ui.show_uncertainty { (1.6 * o).min(1.0) } else { 0.8 * o };
+        let below = pane
+            .prediction_texture(slice)
+            .filter(|_| ui.show_prediction || ui.show_uncertainty)
+            .map(|texture| OverlayLayer { texture, opacity: prediction });
+        let brush = self.paint_on.then(|| Brush { radius: ui.brush_radius, erase: ui.tool == BrushTool::Eraser });
+        SlicePaint { below, above, brush }
+    }
+
+    fn repaint(&self) {
+        if let Some(ctx) = &self.ctx {
+            ctx.request_repaint();
+        }
+    }
+
+    /// Forget the session and everything that belongs to it.
+    fn close(&mut self) {
+        self.session = None;
+        self.target = None;
+        self.read_only = false;
+        self.labels_dirty = false;
+        self.samples_dirty = false;
+        self.stroke = None;
+        self.panes = Default::default();
+        self.training = None;
+        self.report = None;
+        self.predicting = None;
+        self.failed.clear();
+        self.message = None;
+        self.in_use = None;
+        self.slice_ms = None;
+        self.used_gpu = None;
+        self.classifier_ui.rename = None;
+        self.classifier_ui.confirm_remove = None;
+    }
+
+    /// Make the session of a volume. `classifier`: the classifier of the project that is in
+    /// use. `target`: where the work of this scan is kept.
+    fn open(&mut self, volume: Volume, window: IntensityWindow, classifier: Option<&PixelClassifier>, target: Option<Target>) {
+        self.close();
+        let voxel = setup::voxel_um(&volume);
+        let (classes, features) =
+            self.carried.clone().unwrap_or_else(|| (setup::default_classes(), setup::feature_set(&setup::default_features_state(voxel))));
+        let name = target.as_ref().map_or_else(|| volume.meta.name.clone(), |t| t.scan.clone());
+        self.features_ui = setup::features_state_of(&features, voxel);
+        self.session = Some(Session::new(&name, volume, classes, features, window));
+        self.input_rev += 1;
+        if let Some(c) = classifier {
+            self.apply_classifier(c);
+        }
+        self.retarget(target);
+        self.remember();
+        self.labels_rev += 1;
+        self.colour_rev += 1;
+    }
+
+    /// Put back labels that were painted on this same data.
+    fn restore_labels(&mut self, labels: rvox_labels::LabelVolume) {
+        let Some(session) = &mut self.session else { return };
+        if session.labels().dims() != labels.dims() || labels.is_empty() {
+            return;
+        }
+        *session.labels_mut() = labels;
+        self.labels_changed();
+    }
+
+    /// Save into `target` from now on; take the labels that are already there.
+    fn retarget(&mut self, target: Option<Target>) {
+        let had = self.target.is_some();
+        self.target = target;
+        self.read_only = false;
+        let Some(session) = &mut self.session else { return };
+        match &self.target {
+            Some(t) if t.labels.is_file() => {
+                if let Err(e) = session.load_labels(&t.labels) {
+                    self.read_only = true;
+                    self.message = Some(format!("The stored labels of this scan are not used and not changed, and new strokes are not saved: {e}"));
+                }
+                self.labels_dirty = false;
+                self.samples_dirty = false;
+            }
+            // Another scan of the project without labels: strokes of the scan before do not belong to it.
+            Some(_) if had => {
+                *session.labels_mut() = rvox_labels::LabelVolume::new(session.volume().dims());
+                self.labels_dirty = false;
+                self.samples_dirty = false;
+            }
+            _ => {}
+        }
+        // Stored labels can have more classes than the list: give each a class.
+        let highest = session.labels().counts().iter().rposition(|&n| n > 0).map_or(0, |i| i + 1);
+        if highest > session.classes().len() {
+            let mut classes = session.classes().to_vec();
+            while classes.len() < highest {
+                classes.push(setup::new_class(&classes));
+            }
+            session.set_classes(classes);
+        }
+        self.labels_rev += 1;
+        self.input_rev += 1;
+        if session.classifier().is_some() {
+            // The classifier in use stays; training starts with the next stroke.
+            self.trained_input = self.input_rev;
+        }
+    }
+
+    /// Let the session use a classifier of the project: its classes, features and forest.
+    fn apply_classifier(&mut self, classifier: &PixelClassifier) {
+        let Some(session) = &mut self.session else { return };
+        let voxel = setup::voxel_um(session.volume());
+        let model = setup::at_voxel_size(classifier, voxel);
+        // Labels are class NUMBERS. They are kept as they are: number k means class k of
+        // this list. (`set_classes` alone would erase those of a name that is not there.)
+        let labels = session.labels().clone();
+        session.set_classes(model.classes.clone());
+        session.set_features(model.features.clone());
+        *session.labels_mut() = labels;
+        session.set_classifier(model);
+        self.features_ui = setup::features_state_of(session.features(), voxel);
+        self.classifier_ui.name = classifier.name.clone();
+        self.forget_predictions();
+        self.training = None;
+        self.report = None;
+        self.message = ((classifier.trained_voxel_um / voxel - 1.0).abs() >= 0.01)
+            .then(|| format!("The classifier was trained on voxels of {:.3} um; its scales are turned into voxels of {voxel:.3} um.", classifier.trained_voxel_um));
+        self.colour_rev += 1;
+        self.labels_rev += 1;
+        self.trained_input = self.input_rev;
+    }
+
+    fn forget_predictions(&mut self) {
+        self.model_rev += 1;
+        self.predicting = None;
+        self.failed.clear();
+        for pane in &mut self.panes {
+            pane.stored = None;
+        }
+    }
+
+    /// Keep the classes and features for the next session.
+    fn remember(&mut self) {
+        if let Some(s) = &self.session {
+            self.carried = Some((s.classes().to_vec(), s.features().clone()));
+        }
+    }
+
+    fn mark_unsaved(&mut self) {
+        if !self.labels_dirty && !self.samples_dirty {
+            self.unsaved_since = Instant::now();
+        }
+        self.samples_dirty = true;
+    }
+
+    fn labels_changed(&mut self) {
+        self.mark_unsaved();
+        self.labels_dirty = true;
+        self.labels_rev += 1;
+        self.input_rev += 1;
+    }
+
+    /// Classes or features changed by the user.
+    fn setup_changed(&mut self) {
+        self.remember();
+        if self.session.as_ref().is_some_and(|s| !s.labels().is_empty()) {
+            self.mark_unsaved();
+        }
+        self.colour_rev += 1;
+    }
+
+    /// Write what is not saved. True when a labels file was written.
+    fn save(&mut self) -> Result<bool, String> {
+        let (Some(session), Some(target), false) = (&self.session, &self.target, self.read_only) else { return Ok(false) };
+        let mut wrote = false;
+        if self.labels_dirty {
+            if let Some(folder) = target.labels.parent() {
+                std::fs::create_dir_all(folder).map_err(|e| format!("The labels could not be saved: {e}"))?;
+            }
+            // Try again after the next interval, not at every frame, when this fails.
+            self.unsaved_since = Instant::now();
+            session.save_labels(&target.labels).map_err(|e| format!("The labels could not be saved: {e}"))?;
+            self.labels_dirty = false;
+            wrote = true;
+        }
+        if self.samples_dirty {
+            self.samples_dirty = false;
+            // Without a feature there are no rows to make.
+            if session.features().channels() > 0 {
+                self.worker.save_samples(SampleJob {
+                    scan: target.scan.clone(),
+                    volume: session.volume().clone(),
+                    classes: session.classes().to_vec(),
+                    features: session.features().clone(),
+                    window: session.window(),
+                    labels: session.labels().clone(),
+                    path: target.samples.clone(),
+                });
+            }
+        }
+        Ok(wrote)
+    }
+
+    /// Start a training on the labels of this scan and the rows of the others.
+    fn train(&mut self) {
+        let Some(session) = &mut self.session else { return };
+        session.train(self.others.clone(), Default::default());
+        self.training = Some(Instant::now());
+        // The session drops a running prediction of the old classifier.
+        self.predicting = None;
+        self.trained_input = self.input_rev;
+        self.repaint();
+    }
+
+    fn cancel_training(&mut self) {
+        let Some(session) = &mut self.session else { return };
+        // The session has no cancel call; both of these stop its running work.
+        match session.classifier().cloned() {
+            Some(c) => session.set_classifier(c),
+            None => {
+                let features = session.features().clone();
+                session.set_features(FeatureSet { neighbourhood: features.neighbourhood, features: Vec::new() });
+                session.set_features(features);
+            }
+        }
+        self.training = None;
+        self.predicting = None;
+        self.message = Some("Training cancelled.".into());
+    }
+
+    /// Train when live update is on and something that goes into a training changed.
+    fn train_if_due(&mut self) {
+        if !self.training_ui.live_update || self.input_rev == self.trained_input || self.stroke.is_some() || self.worker.is_reading() {
+            return;
+        }
+        if self.session.as_ref().is_some_and(|s| !s.labels().is_empty()) {
+            self.train();
+        }
+    }
+
+    /// Take what the session finished.
+    fn receive(&mut self) {
+        let Some(session) = &mut self.session else { return };
+        for event in session.poll() {
+            match event {
+                SessionEvent::Trained(report) => {
+                    self.training = None;
+                    self.model_rev += 1;
+                    self.failed.clear();
+                    self.message = None;
+                    self.report = Some(report);
+                }
+                SessionEvent::TrainFailed(text) => {
+                    self.training = None;
+                    self.message = Some(text);
+                }
+                SessionEvent::Predicted { region, prediction } => {
+                    let Some(p) = self.predicting.take_if(|p| p.region == region) else { continue };
+                    // Formula: time = now - time of the request, in milliseconds.
+                    self.slice_ms = Some(p.started.elapsed().as_secs_f32() * 1000.0);
+                    self.used_gpu = Some(prediction.used_gpu);
+                    self.serial += 1;
+                    self.panes[axis_slot(p.slice.axis)].stored = Some(Stored { slice: p.slice, model_rev: p.model_rev, serial: self.serial, prediction });
+                }
+                SessionEvent::PredictFailed(text) => {
+                    if let Some(p) = self.predicting.take() {
+                        self.failed.push((p.slice, p.model_rev));
+                    }
+                    self.message = Some(text);
+                }
+            }
+        }
+    }
+
+    /// Ask for the prediction of the next slice on screen that has none of this classifier.
+    fn predict_next(&mut self, slices: Vec<SliceRef>, compute: impl FnOnce() -> Compute) {
+        if self.on_screen.0 != slices {
+            self.on_screen = (slices, Instant::now());
+        }
+        let wanted = self.classifier_ui.show_prediction || self.classifier_ui.show_uncertainty;
+        let Some(session) = &mut self.session else { return };
+        if !wanted || self.training.is_some() || session.classifier().is_none() {
+            return;
+        }
+        let model_rev = self.model_rev;
+        let need = self.on_screen.0.iter().copied().find(|&s| {
+            let have = self.panes[axis_slot(s.axis)].stored.as_ref().is_some_and(|p| p.slice == s && p.model_rev == model_rev);
+            !have && !self.failed.contains(&(s, model_rev))
+        });
+        let Some(slice) = need else { return };
+        if let Some(p) = &self.predicting {
+            // One at a time. A slice that was left is replaced once the new one has stayed.
+            let still_wanted = p.model_rev == model_rev && self.on_screen.0.contains(&p.slice);
+            if still_wanted || self.on_screen.1.elapsed() < SETTLE {
+                return;
+            }
+        }
+        let region = brush::slice_region(slice, session.volume().dims());
+        session.predict(region, &compute());
+        self.predicting = Some(Pending { slice, region, model_rev, started: Instant::now() });
+    }
+
+    /// Apply the brush strokes of the viewer to the slice that it showed.
+    fn brush_events(&mut self, events: &[BrushEvent], slice: SliceRef) {
+        let radius = self.classifier_ui.brush_radius;
+        let ball = self.classifier_ui.paint_in == PaintIn::Ball;
+        let erase = self.classifier_ui.tool == BrushTool::Eraser;
+        let active = self.classifier_ui.active;
+        for event in events {
+            let Some(session) = &mut self.session else { return };
+            // Label k is class index k - 1; 0 erases.
+            let label = if erase { 0 } else { u8::try_from(active + 1).unwrap_or(0) };
+            if !erase && active >= session.classes().len() {
+                return;
+            }
+            match event {
+                BrushEvent::Begin(p) => {
+                    let at = [p.u, p.v];
+                    session.labels_mut().begin_stroke();
+                    let changed = brush::paint(session.labels_mut(), slice, &[at], radius, label, ball);
+                    self.stroke = Some((slice, at));
+                    if changed > 0 {
+                        self.labels_rev += 1;
+                    }
+                }
+                BrushEvent::Move(points) => {
+                    let Some((on, last)) = self.stroke else { continue };
+                    let path: Vec<[f32; 2]> = std::iter::once(last).chain(points.iter().map(|p| [p.u, p.v])).collect();
+                    let changed = brush::paint(session.labels_mut(), on, &path, radius, label, ball);
+                    self.stroke = Some((on, *path.last().unwrap_or(&last)));
+                    if changed > 0 {
+                        self.labels_rev += 1;
+                    }
+                }
+                BrushEvent::End => {
+                    if self.stroke.take().is_some() && session.labels_mut().end_stroke() {
+                        self.labels_changed();
+                    }
+                }
+            }
+            self.repaint();
+        }
+    }
+
+    /// What a button of the classifier panel asked for.
+    fn classifier_action(&mut self, action: ClassifierAction) {
+        let Some(session) = &mut self.session else { return };
+        let mut classes = session.classes().to_vec();
+        match action {
+            ClassifierAction::AddClass => {
+                if classes.len() >= 255 {
+                    return;
+                }
+                classes.push(setup::new_class(&classes));
+                self.classifier_ui.active = classes.len() - 1;
+                session.set_classes(classes);
+                self.training = None;
+                self.setup_changed();
+            }
+            ClassifierAction::RenameClass(i, name) => {
+                // Two classes of one name would swap their voxels.
+                if classes.iter().enumerate().any(|(k, c)| k != i && c.name == name) {
+                    self.message = Some(format!("There is a class \"{name}\" already."));
+                    return;
+                }
+                let Some(class) = classes.get_mut(i) else { return };
+                class.name = name;
+                session.set_classes(classes);
+                self.setup_changed();
+            }
+            ClassifierAction::RecolorClass(i, color) => {
+                let Some(class) = classes.get_mut(i) else { return };
+                class.color = color;
+                session.set_classes(classes);
+                self.setup_changed();
+            }
+            ClassifierAction::RemoveClass(i) => {
+                if i >= classes.len() {
+                    return;
+                }
+                classes.remove(i);
+                session.set_classes(classes);
+                self.classifier_ui.active = self.classifier_ui.active.min(session.classes().len().saturating_sub(1));
+                self.forget_predictions();
+                self.training = None;
+                self.report = None;
+                self.setup_changed();
+                self.labels_changed();
+            }
+            ClassifierAction::Undo => {
+                if session.labels_mut().undo() {
+                    self.labels_changed();
+                }
+            }
+            ClassifierAction::Redo => {
+                if session.labels_mut().redo() {
+                    self.labels_changed();
+                }
+            }
+        }
+        self.repaint();
+    }
+
+    /// The user ticked other features.
+    fn set_features(&mut self) {
+        let Some(session) = &mut self.session else { return };
+        let set = setup::feature_set(&self.features_ui);
+        if set == *session.features() {
+            return;
+        }
+        session.set_features(set);
+        self.forget_predictions();
+        self.training = None;
+        self.report = None;
+        self.message = None;
+        self.input_rev += 1;
+        self.setup_changed();
+        self.repaint();
+    }
+
+    fn classifier_view(&self) -> ClassifierView {
+        let Some(session) = &self.session else { return ClassifierView::default() };
+        let counts = session.labels().counts();
+        ClassifierView {
+            classes: session
+                .classes()
+                .iter()
+                .enumerate()
+                .map(|(i, c)| ClassView { name: c.name.clone(), color: c.color, voxels: counts.get(i).copied().unwrap_or(0) })
+                .collect(),
+            can_undo: session.labels().can_undo(),
+            can_redo: session.labels().can_redo(),
+        }
+    }
+
+    /// The scans whose rows the last training could not use. `name_of`: the name to show for a
+    /// scan id (the blind name in a blind project).
+    fn skipped_line(&self, name_of: impl Fn(&str) -> String) -> Option<String> {
+        let skipped = &self.report.as_ref()?.skipped_scans;
+        if skipped.is_empty() {
+            return None;
+        }
+        let names: Vec<String> = skipped.iter().map(|s| name_of(s)).collect();
+        Some(format!("Not used: the stored samples of {} (other features or classes). Open and save those scans to use them.", names.join(", ")))
+    }
+
+    /// What the Training section shows. `device`: where prediction runs; `next_version`: of
+    /// the classifier name in the project (0 without a project).
+    fn training_view(&self, device: String, gpu: bool, next_version: u32, groups: Vec<GroupCoverView>) -> TrainingView {
+        let Some(session) = &self.session else { return TrainingView::default() };
+        let mut view = TrainingView {
+            device: if gpu && self.used_gpu == Some(false) { "CPU (the graphics card could not do it)".into() } else { device },
+            slice_ms: self.slice_ms,
+            next_version,
+            groups,
+            message: self.message.clone(),
+            run: self.training.filter(|t| t.elapsed() >= SHOW_RUN_AFTER).map(|_| RunView { label: "Training...".into(), fraction: None }),
+            ..Default::default()
+        };
+        if let Some(c) = session.classifier() {
+            view.trained = true;
+            view.voxels = c.training.samples_per_class.iter().sum();
+            view.scans = c.training.datasets.len() as u32;
+            view.seconds = c.training.seconds;
+            view.oob_accuracy = c.training.oob_accuracy;
+            view.weakest_class = self.report.as_ref().and_then(|r| r.weakest_class).and_then(|k| c.classes.get(k)).map(|k| k.name.clone());
+        }
+        view
+    }
+}
+
+/// The project scan that is loaded, as a place to save to.
+fn target_of(app: &RvoxApp) -> Option<Target> {
+    let workspace = app.analysis.workspace.as_ref()?;
+    let scan = app.analysis.scan.clone()?;
+    let store = workspace.store();
+    store.dataset(&scan)?;
+    let labels = store.labels_path(&scan);
+    let samples = labels.with_extension("samples.json");
+    Some(Target { scan, labels, samples })
+}
+
+/// The name to show for a scan: its blind name in a blind project.
+fn display_name(app: &RvoxApp, scan: &str) -> String {
+    app.analysis.workspace.as_ref().map_or_else(|| scan.to_string(), |w| w.display_name(scan))
+}
+
+/// The classifier in use, as a value to compare.
+fn classifier_key(app: &RvoxApp) -> Option<(String, u32, String)> {
+    app.analysis.classifier.as_ref().map(|(r, _)| (r.name.clone(), r.version, r.hash.clone()))
+}
+
+/// Save the work of the open scan; report a failure in the status bar.
+fn save_now(app: &mut RvoxApp) {
+    match app.analysis.train.save() {
+        Ok(true) => app.analysis.touch(),
+        Ok(false) => {}
+        Err(e) => app.state.error(e),
     }
 }
 
 /// The loaded volume changed.
-pub(in crate::app) fn on_volume(_app: &mut RvoxApp) {}
+pub(in crate::app) fn on_volume(app: &mut RvoxApp) {
+    save_now(app);
+    start_session(app);
+}
+
+/// Make the session of the loaded volume (none while there is only the preview).
+fn start_session(app: &mut RvoxApp) {
+    app.analysis.train.close();
+    if app.state.preview_only {
+        return;
+    }
+    let Some(volume) = app.state.volume.clone() else { return };
+    let window = setup::feature_window(&volume, app.state.histogram.as_ref());
+    let target = target_of(app);
+    let in_use = classifier_key(app);
+    let classifier = app.analysis.classifier.as_ref().map(|(_, c)| c);
+    app.analysis.train.open(volume, window, classifier, target);
+    app.analysis.train.in_use = in_use;
+}
+
+/// The project, its loaded scan or the classifier in use changed while the volume stayed.
+fn follow_project(app: &mut RvoxApp) {
+    // While a scan is loading, the volume on screen is not yet the one of the project scan.
+    if app.state.is_loading() {
+        return;
+    }
+    let (Some(session), Some(volume)) = (&app.analysis.train.session, &app.state.volume) else { return };
+    // The project screen can set another voxel size on the volume that is loaded. The features
+    // count in voxels of that size, so the session is made again; the painted labels stay.
+    if session.volume().dims() == volume.dims() && session.volume().spacing_um() != volume.spacing_um() {
+        let labels = session.labels().clone();
+        let before = app.analysis.train.target.clone();
+        save_now(app);
+        start_session(app);
+        if before.is_none() || before == app.analysis.train.target {
+            app.analysis.train.restore_labels(labels);
+        }
+        return;
+    }
+    let target = target_of(app);
+    if target != app.analysis.train.target {
+        save_now(app);
+        app.analysis.train.retarget(target);
+    }
+    let key = classifier_key(app);
+    if key != app.analysis.train.in_use {
+        if let Some((_, c)) = &app.analysis.classifier {
+            app.analysis.train.apply_classifier(c);
+            app.analysis.train.remember();
+        }
+        app.analysis.train.in_use = key;
+    }
+}
+
+/// Read the rows of the other scans when the project or the scan changed, and take the answers.
+fn other_scans(app: &mut RvoxApp) {
+    let train = &mut app.analysis.train;
+    for done in train.worker.poll() {
+        match done {
+            Done::Loaded { generation, samples, problems } => {
+                if generation != train.others_generation {
+                    continue;
+                }
+                for (scan, error) in problems {
+                    let name = app.analysis.workspace.as_ref().map_or_else(|| scan.clone(), |w| w.display_name(&scan));
+                    app.state.warn(format!("The stored samples of scan {name} are not used: {error}"));
+                }
+                if samples != train.others {
+                    train.others = samples;
+                    // A classifier that was trained here does not know these rows yet.
+                    if train.report.is_some() || train.training.is_some() {
+                        train.input_rev += 1;
+                    }
+                }
+            }
+            Done::SaveFailed { scan, error } => {
+                let name = app.analysis.workspace.as_ref().map_or_else(|| scan.clone(), |w| w.display_name(&scan));
+                app.state.error(format!("The samples of scan {name} could not be saved: {error}"));
+            }
+        }
+    }
+    let wanted = Some((train.target.clone(), app.analysis.changes));
+    if wanted == train.others_for || train.session.is_none() {
+        return;
+    }
+    train.others_for = wanted;
+    train.others_generation += 1;
+    let current = train.target.as_ref().map(|t| t.scan.clone());
+    let files: Vec<(String, PathBuf)> = app
+        .analysis
+        .workspace
+        .as_ref()
+        .map(|w| {
+            let store = w.store();
+            store
+                .project()
+                .datasets
+                .iter()
+                .filter(|d| Some(&d.id) != current.as_ref())
+                .map(|d| (d.id.clone(), store.labels_path(&d.id).with_extension("samples.json")))
+                .collect()
+        })
+        .unwrap_or_default();
+    train.worker.load_samples(train.others_generation, files);
+}
 
 /// Once per frame.
-pub(in crate::app) fn poll(_app: &mut RvoxApp, _ctx: &egui::Context) {}
+pub(in crate::app) fn poll(app: &mut RvoxApp, ctx: &egui::Context) {
+    app.analysis.train.ctx = Some(ctx.clone());
+    follow_project(app);
+    other_scans(app);
+    app.analysis.train.receive();
+    app.analysis.train.train_if_due();
+    if app.tab == Tab::Slice {
+        let slices = if app.slice.is_ortho() { ORTHO_PANES.map(|a| app.slice.slice_of(a)).to_vec() } else { vec![app.slice.slice_ref()] };
+        let gpu = super::compute(app);
+        app.analysis.train.predict_next(slices, || gpu);
+    }
+    let train = &app.analysis.train;
+    if train.target.is_some() && !train.read_only && (train.labels_dirty || train.samples_dirty) && train.stroke.is_none() {
+        match AUTOSAVE.checked_sub(train.unsaved_since.elapsed()) {
+            Some(left) if !left.is_zero() => ctx.request_repaint_after(left),
+            _ => save_now(app),
+        }
+    }
+    let train = &app.analysis.train;
+    if train.session.as_ref().is_some_and(Session::is_busy) {
+        ctx.request_repaint_after(Duration::from_millis(30));
+    } else if train.worker.is_reading() {
+        ctx.request_repaint_after(Duration::from_millis(100));
+    }
+}
+
+/// Why there is nothing to work on, when there is not.
+fn missing(app: &RvoxApp) -> Option<&'static str> {
+    if app.analysis.train.session.is_some() {
+        None
+    } else if app.state.volume.is_some() {
+        Some("Wait until the full scan is loaded: the low-resolution preview cannot be painted.")
+    } else {
+        Some("Open a scan first.")
+    }
+}
 
 /// The sections of the side panel on the Slice tab, after Slice view and Measure.
-pub(in crate::app) fn sections(_app: &mut RvoxApp, _ui: &mut egui::Ui, _force: Option<bool>) {}
+pub(in crate::app) fn sections(app: &mut RvoxApp, ui: &mut egui::Ui, force: Option<bool>) {
+    crate::sections::section(ui, "Classifier", true, force, |ui| classifier_section(app, ui));
+    crate::sections::section(ui, "Features", false, force, |ui| features_section(app, ui));
+    crate::sections::section(ui, "Training", true, force, |ui| training_section(app, ui));
+}
+
+fn classifier_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
+    if let Some(text) = missing(app) {
+        ui.weak(text);
+        return;
+    }
+    let saved = if app.analysis.workspace.is_none() {
+        Some("No project is open: labels and classifier are not saved.")
+    } else if app.analysis.train.target.is_none() {
+        Some("This data is not a scan of the project: its labels are not saved.")
+    } else {
+        None
+    };
+    let train = &mut app.analysis.train;
+    ui.horizontal_wrapped(|ui| {
+        tip(ui.checkbox(&mut train.paint_on, "Paint"), "train.paint");
+        ui.label(egui::RichText::new(if train.paint_on { "drag on the slice with the left button" } else { "off: the measuring tools work" }).small());
+    });
+    if let Some(text) = saved {
+        ui.add(egui::Label::new(egui::RichText::new(text).weak().small()).wrap());
+    }
+    let view = train.classifier_view();
+    if let Some(action) = classifier_panel(ui, &view, &mut train.classifier_ui) {
+        train.classifier_action(action);
+    }
+}
+
+fn features_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
+    if let Some(text) = missing(app) {
+        ui.weak(text);
+        return;
+    }
+    let train = &mut app.analysis.train;
+    if let Some(session) = &train.session {
+        train.features_ui.voxel_um = setup::voxel_um(session.volume());
+    }
+    if features_panel(ui, &mut train.features_ui) {
+        train.set_features();
+    }
+}
+
+/// Which levels of the factor in use gave labels. Hidden in a blind project.
+fn group_cover(app: &RvoxApp) -> Vec<GroupCoverView> {
+    let Some(workspace) = &app.analysis.workspace else { return Vec::new() };
+    let Some(classifier) = app.analysis.train.session.as_ref().and_then(Session::classifier) else { return Vec::new() };
+    let store = workspace.store();
+    if store.project().blind {
+        return Vec::new();
+    }
+    store
+        .groups(&app.analysis.factor)
+        .into_iter()
+        .filter(|(level, _)| !level.is_empty())
+        .map(|(name, scans)| GroupCoverView { covered: scans.iter().any(|s| classifier.training.datasets.contains(s)), name })
+        .collect()
+}
+
+/// The name under which "Save as new version" stores.
+fn save_name(app: &RvoxApp) -> String {
+    let typed = app.analysis.train.classifier_ui.name.trim();
+    if !typed.is_empty() {
+        typed.to_string()
+    } else {
+        app.analysis.classifier_name().unwrap_or(setup::DEFAULT_NAME).to_string()
+    }
+}
+
+fn training_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
+    if let Some(text) = missing(app) {
+        ui.weak(text);
+        return;
+    }
+    let compute = super::compute(app);
+    let next_version =
+        app.analysis.workspace.as_ref().map_or(0, |w| w.store().latest_classifier(&save_name(app)).map_or(1, |c| c.version.saturating_add(1)));
+    let mut view = app.analysis.train.training_view(compute.describe(), compute.is_gpu(), next_version, group_cover(app));
+    if view.message.is_none() {
+        view.message = app.analysis.train.skipped_line(|id| display_name(app, id));
+    }
+    match training_panel(ui, &view, &mut app.analysis.train.training_ui) {
+        Some(TrainingAction::TrainNow) => app.analysis.train.train(),
+        Some(TrainingAction::Cancel) => app.analysis.train.cancel_training(),
+        // The whole scan is run by the Count section of the 3D tab.
+        Some(TrainingAction::Predict) => {
+            app.set_tab(Tab::View3d);
+            app.state.info("To run the whole scan, use \"Count from the classifier result\" in the Count section.");
+        }
+        Some(TrainingAction::SaveVersion) => save_version(app),
+        None => {}
+    }
+}
+
+/// Store the classifier of the session in the project as the next version of its name.
+fn save_version(app: &mut RvoxApp) {
+    let Some(mut model) = app.analysis.train.session.as_ref().and_then(Session::classifier).cloned() else { return };
+    let name = save_name(app);
+    let Some(workspace) = app.analysis.workspace.as_mut() else {
+        app.state.info("Open a project to save the classifier.");
+        return;
+    };
+    model.name = name;
+    let stored = workspace.store_mut().add_classifier(&model).and_then(|r| workspace.save().map(|()| r));
+    let reference = match stored {
+        Ok(r) => r,
+        Err(e) => {
+            app.state.error(format!("The classifier could not be saved: {e}"));
+            return;
+        }
+    };
+    model.version = reference.version;
+    app.state.info(format!("Classifier \"{}\" saved as version {}.", reference.name, reference.version));
+    app.analysis.train.classifier_ui.name = reference.name.clone();
+    app.analysis.classifier = Some((reference, model));
+    // The session has this forest already.
+    app.analysis.train.in_use = classifier_key(app);
+    app.analysis.touch();
+    let train = &mut app.analysis.train;
+    if train.session.as_ref().is_some_and(|s| !s.labels().is_empty()) {
+        train.labels_dirty = true;
+        train.samples_dirty = true;
+    }
+    save_now(app);
+}
 
 /// Before a slice is shown: make or refresh the overlay textures of this slice.
-pub(in crate::app) fn prepare_slice(_app: &mut RvoxApp, _ctx: &egui::Context, _volume: &Volume, _slice: SliceRef) {}
+pub(in crate::app) fn prepare_slice(app: &mut RvoxApp, ctx: &egui::Context, volume: &Volume, slice: SliceRef) {
+    let train = &mut app.analysis.train;
+    let Some(session) = train.session.as_ref().filter(|s| s.volume().dims() == volume.dims()) else { return };
+    let plane = axis_slot(slice.axis);
+    let pane = &mut train.panes[plane];
+    pane.refresh_labels(ctx, plane, slice, session.labels(), session.classes(), (train.labels_rev, train.colour_rev));
+    pane.refresh_prediction(ctx, plane, slice, session.classes(), train.classifier_ui.show_uncertainty, train.colour_rev);
+}
 
 /// After a slice was shown: apply brush strokes, the class keys and the brush size change.
 /// `out` is what the viewer reported for `slice` (the slice BEFORE `out.slice_delta` is applied).
-pub(in crate::app) fn after_slice(_app: &mut RvoxApp, _out: &SliceViewOutput, _volume: &Volume, _slice: SliceRef) {}
+pub(in crate::app) fn after_slice(app: &mut RvoxApp, out: &SliceViewOutput, _volume: &Volume, slice: SliceRef) {
+    let train = &mut app.analysis.train;
+    let Some(session) = &train.session else { return };
+    if let Some(key) = out.class_key
+        && (1..=session.classes().len()).contains(&usize::from(key))
+    {
+        train.classifier_ui.active = usize::from(key) - 1;
+        train.repaint();
+    }
+    if out.brush_radius_delta != 0 {
+        let radius = train.classifier_ui.brush_radius + out.brush_radius_delta as f32;
+        train.classifier_ui.brush_radius = radius.clamp(BRUSH_RANGE.0, BRUSH_RANGE.1);
+        train.repaint();
+    }
+    train.brush_events(&out.brush_events, slice);
+}
 
 /// Dialogs.
 pub(in crate::app) fn windows(_app: &mut RvoxApp, _ctx: &egui::Context) {}
 
 /// The program closes.
-pub(in crate::app) fn on_exit(_app: &mut RvoxApp) {}
+pub(in crate::app) fn on_exit(app: &mut RvoxApp) {
+    save_now(app);
+    for problem in app.analysis.train.worker.finish() {
+        log::error!("{problem}");
+    }
+}
+
+#[cfg(test)]
+mod tests;

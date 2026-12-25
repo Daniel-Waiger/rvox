@@ -1,0 +1,201 @@
+//! The training screen without a window: brush to labels, labels to training and prediction,
+//! and what is written to the project.
+
+use super::*;
+use rvox_core::phantom;
+use rvox_measure::SlicePoint;
+use rvox_proc::Axis;
+use std::path::Path;
+
+/// The XY slice through the middle of the 32-voxel phantom.
+const MIDDLE: SliceRef = SliceRef { axis: Axis::Z, index: 16 };
+
+fn screen(target: Option<Target>) -> Screen {
+    let mut s = Screen::default();
+    s.open(phantom::cube(32), IntensityWindow { lo: 0.0, hi: 1.0 }, None, target);
+    s.classifier_ui.brush_radius = 1.5;
+    s
+}
+
+fn target(folder: &Path, scan: &str) -> Target {
+    let labels = folder.join("labels").join(format!("{scan}.rvlbl"));
+    Target { scan: scan.into(), samples: labels.with_extension("samples.json"), labels }
+}
+
+fn stroke(s: &mut Screen, class: usize, slice: SliceRef, from: [f32; 2], to: [f32; 2]) {
+    s.classifier_ui.active = class;
+    let p = |[u, v]: [f32; 2]| SlicePoint::new(u, v);
+    // As the viewer reports it: points in small steps.
+    let steps: Vec<SlicePoint> = (1..=8).map(|k| p([0, 1].map(|a| from[a] + (to[a] - from[a]) * k as f32 / 8.0))).collect();
+    s.brush_events(&[BrushEvent::Begin(p(from)), BrushEvent::Move(steps), BrushEvent::End], slice);
+}
+
+/// One stroke in the dense ball, one on the body, one in the air.
+fn three_strokes(s: &mut Screen) {
+    stroke(s, 0, MIDDLE, [22.0, 16.0], [25.0, 16.0]);
+    stroke(s, 1, MIDDLE, [12.0, 9.0], [19.0, 9.0]);
+    stroke(s, 2, MIDDLE, [1.5, 2.0], [8.0, 2.0]);
+}
+
+fn wait(s: &mut Screen, done: impl Fn(&Screen) -> bool) {
+    let start = Instant::now();
+    while !done(s) {
+        s.receive();
+        assert!(start.elapsed() < Duration::from_secs(120), "timed out: {:?}", s.message);
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+#[test]
+fn strokes_on_an_xz_slice_reach_the_right_voxels() {
+    let mut s = screen(None);
+    let slice = SliceRef { axis: Axis::Y, index: 5 };
+    stroke(&mut s, 1, slice, [10.0, 20.0], [14.0, 20.0]);
+    let labels = s.session.as_ref().unwrap().labels();
+    // u is x, v is z, the slice is y.
+    assert_eq!(labels.get(12, 5, 20), 2);
+    assert_eq!(labels.get(12, 20, 5), 0);
+    assert!(labels.labelled().iter().all(|(p, _)| p[1] == 5));
+    assert!(s.labels_dirty && s.stroke.is_none());
+    // One stroke is one undo step.
+    s.classifier_action(ClassifierAction::Undo);
+    assert!(s.session.as_ref().unwrap().labels().is_empty());
+    s.classifier_action(ClassifierAction::Redo);
+    assert_eq!(s.session.as_ref().unwrap().labels().get(12, 5, 20), 2);
+    // The eraser takes it away again.
+    s.classifier_ui.tool = BrushTool::Eraser;
+    stroke(&mut s, 1, slice, [10.0, 20.0], [14.0, 20.0]);
+    assert!(s.session.as_ref().unwrap().labels().is_empty());
+}
+
+#[test]
+fn three_strokes_train_and_the_slice_is_predicted() {
+    let mut s = screen(None);
+    stroke(&mut s, 0, MIDDLE, [22.0, 16.0], [25.0, 16.0]);
+    s.train_if_due();
+    wait(&mut s, |s| s.training.is_none());
+    assert_eq!(s.message.as_deref(), Some("Paint at least two classes."));
+    stroke(&mut s, 1, MIDDLE, [12.0, 9.0], [19.0, 9.0]);
+    stroke(&mut s, 2, MIDDLE, [1.5, 2.0], [8.0, 2.0]);
+    s.train_if_due();
+    wait(&mut s, |s| s.training.is_none());
+    assert_eq!(s.message, None);
+    s.predict_next(vec![MIDDLE], Compute::cpu);
+    wait(&mut s, |s| s.predicting.is_none());
+    let stored = s.panes[2].stored.as_ref().expect("a prediction of the XY plane");
+    let at = |x: usize, y: usize| stored.prediction.labels.data[y * 32 + x];
+    assert_eq!((at(23, 16), at(12, 20), at(30, 30)), (1, 2, 3), "ball, body, air");
+    let view = s.training_view("CPU".into(), false, 0, Vec::new());
+    assert!(view.trained && view.voxels > 30 && view.scans == 1 && view.oob_accuracy.is_some());
+    assert!(view.slice_ms.is_some());
+    // Nothing is asked for twice.
+    s.predict_next(vec![MIDDLE], Compute::cpu);
+    assert!(s.predicting.is_none());
+    // Other features: the classifier and its pictures are gone, live update trains again.
+    s.features_ui.on[0][2] = true;
+    s.set_features();
+    assert!(s.panes[2].stored.is_none() && s.session.as_ref().unwrap().classifier().is_none());
+    s.train_if_due();
+    assert!(s.training.is_some());
+    s.cancel_training();
+    assert!(!s.session.as_ref().unwrap().is_busy());
+}
+
+#[test]
+fn work_is_saved_to_the_project_and_read_back() {
+    let folder = tempfile::tempdir().unwrap();
+    let a = target(folder.path(), "scan_a");
+    let mut s = screen(Some(a.clone()));
+    three_strokes(&mut s);
+    let painted = s.session.as_ref().unwrap().labels().labelled();
+    assert_eq!(s.save(), Ok(true));
+    assert!(s.worker.finish().is_empty());
+    let rows = ScanSamples::load(&a.samples).unwrap();
+    assert_eq!((rows.scan.as_str(), rows.classes, rows.len()), ("scan_a", 3, painted.len()));
+    assert_eq!(s.save(), Ok(false), "nothing new");
+
+    // Another scan of the project without labels starts empty, and the first one comes back.
+    s.retarget(Some(target(folder.path(), "scan_b")));
+    assert!(s.session.as_ref().unwrap().labels().is_empty());
+    let again = screen(Some(a));
+    assert_eq!(again.session.as_ref().unwrap().labels().labelled(), painted);
+    assert!(!again.labels_dirty && !again.read_only);
+}
+
+#[test]
+fn labels_of_another_size_are_never_written_over() {
+    let folder = tempfile::tempdir().unwrap();
+    let t = target(folder.path(), "scan_a");
+    std::fs::create_dir_all(t.labels.parent().unwrap()).unwrap();
+    let mut other = rvox_labels::LabelVolume::new(rvox_core::Dims::new(8, 8, 8));
+    other.paint_voxels(&[[1, 2, 3]], 1);
+    other.save(&t.labels).unwrap();
+    let before = std::fs::read(&t.labels).unwrap();
+    let mut s = screen(Some(t.clone()));
+    assert!(s.read_only && s.message.is_some());
+    three_strokes(&mut s);
+    assert_eq!(s.save(), Ok(false));
+    assert_eq!(std::fs::read(&t.labels).unwrap(), before);
+}
+
+#[test]
+fn a_classifier_of_the_project_keeps_the_painted_labels() {
+    let mut s = screen(None);
+    three_strokes(&mut s);
+    let painted = s.session.as_ref().unwrap().labels().labelled();
+    s.train_if_due();
+    wait(&mut s, |s| s.training.is_none());
+    let mut model = s.session.as_ref().unwrap().classifier().unwrap().clone();
+    model.name = "grains".into();
+    for (class, name) in model.classes.iter_mut().zip(["one", "two", "three"]) {
+        class.name = name.into();
+    }
+    let mut fresh = screen(None);
+    stroke(&mut fresh, 0, MIDDLE, [22.0, 16.0], [25.0, 16.0]);
+    stroke(&mut fresh, 1, MIDDLE, [12.0, 9.0], [19.0, 9.0]);
+    stroke(&mut fresh, 2, MIDDLE, [1.5, 2.0], [8.0, 2.0]);
+    fresh.apply_classifier(&model);
+    let session = fresh.session.as_ref().unwrap();
+    assert_eq!(session.labels().labelled(), painted);
+    assert_eq!(session.classes()[0].name, "one");
+    assert!(session.classifier().is_some());
+    assert_eq!(fresh.classifier_ui.name, "grains");
+    // It is not trained over until something changes.
+    fresh.train_if_due();
+    assert!(fresh.training.is_none());
+}
+
+#[test]
+fn class_buttons() {
+    let mut s = screen(None);
+    three_strokes(&mut s);
+    s.classifier_action(ClassifierAction::AddClass);
+    assert_eq!((s.classifier_view().classes.len(), s.classifier_ui.active), (4, 3));
+    // A name that is in use would swap the voxels of two classes.
+    s.classifier_action(ClassifierAction::RenameClass(0, "Specimen".into()));
+    assert_eq!(s.classifier_view().classes[0].name, "Particle");
+    let second = s.classifier_view().classes[1].voxels;
+    s.classifier_action(ClassifierAction::RemoveClass(0));
+    let view = s.classifier_view();
+    assert_eq!(view.classes.len(), 3);
+    assert_eq!((view.classes[0].name.as_str(), view.classes[0].voxels), ("Specimen", second));
+    // A new session starts with the list of the last one.
+    s.open(phantom::cube(32), IntensityWindow::default(), None, None);
+    assert_eq!(s.classifier_view().classes[2].name, "Class 4");
+}
+
+#[test]
+fn another_voxel_size_keeps_the_labels_and_left_out_scans_are_named() {
+    let mut s = screen(None);
+    three_strokes(&mut s);
+    let labels = s.session.as_ref().unwrap().labels().clone();
+    s.open(phantom::generate(rvox_core::Dims::new(32, 32, 32), [5.0; 3]), IntensityWindow::default(), None, None);
+    s.restore_labels(labels.clone());
+    assert_eq!(s.session.as_ref().unwrap().labels().labelled(), labels.labelled());
+    // Rows of a scan that do not fit are named with the name that may be shown.
+    s.others = vec![ScanSamples { scan: "scan_x".into(), features_key: "other".into(), classes: 3, x: Vec::new(), y: Vec::new() }];
+    s.train_if_due();
+    wait(&mut s, |s| s.training.is_none());
+    let line = s.skipped_line(|_| "Scan 07".into()).unwrap();
+    assert!(line.contains("Scan 07") && !line.contains("scan_x"), "{line}");
+}

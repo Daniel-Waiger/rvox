@@ -1,0 +1,53 @@
+# The Compare tab on the demo project: dot plot, test, pairs, table and side sections.
+#
+# 1. Make the demo project (one result of it is "not current"):
+#      cargo run -p rvox-app --example make_analysis_demo -- <scratch>/demo --older
+# 2. Run this tour with the project opened at start:
+#      RVOX_ANALYSIS_PROJECT=<scratch>/demo/demo.rvoxproj \
+#        rvox --tour docs/dev/tours/analysis-compare.tour --tour-out <scratch>/out
+#    (RVOX_COMPARE_DEMO=<scratch>/demo does the same from the Compare screen alone.)
+#
+# Expected: groups A, B, C with 4, 4 and 2 dots, medians near 12, 6 and 2, one hollow dot in
+# group B, and the two scans of group C without a result named as missing.
+
+# No phantom is loaded: the Compare tab needs no volume. (A loaded volume that is not a scan of
+# the project changes the counting settings, and every result would then show as older.) Without
+# a volume "wait settled" never ends, so the tour waits for a short time instead.
+
+window 1600 900
+
+tab compare
+wait target text:"Test across groups" timeout=120
+wait 1
+shot compare-top caption=off cursor=off
+
+# The pair table and the scan table.
+wheel region.compare -30 dur=0.8
+wait 1
+shot compare-table caption=off cursor=off
+
+wheel region.compare 30 dur=0.8
+section "Dataset" close
+wait 1
+shot compare-side caption=off cursor=off
+
+# Another measure, chosen in the side panel.
+click text[1]:"Particles per mm² of surface"
+wait 2
+wait 1
+shot compare-per-area caption=off cursor=off
+
+# Only current results: the hollow dot leaves and is named with its reason.
+click text[1]:"Only current results"
+wait 2
+wait 1
+shot compare-current-only caption=off cursor=off
+
+# A click on a scan of the table opens it.
+wheel region.compare -30 dur=0.8
+wait 1
+click compare.scan
+wait 3
+wait loaded
+wait 1
+shot compare-opened caption=off cursor=off

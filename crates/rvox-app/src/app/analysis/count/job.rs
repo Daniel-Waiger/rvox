@@ -1,0 +1,474 @@
+//! The work of the counting screen that runs away from the window: one picking step, and the
+//! count from a classifier. No egui and no GPU handles of the window here, so it can be tested.
+
+use rvox_core::{
+    CancelToken, ClassDef, ClipBox, ClipPlane, Histogram, ObjectRecord, PixelClassifier, Progress, RenderMode,
+    RenderSettings, Result, TfLut, Volume, VoxelBox,
+};
+use crate::app::analysis::train::setup::{at_voxel_size, feature_window};
+use rvox_count::{CountResult, CountSettings, Picker, count_from_labels};
+use rvox_pick::{Ray, Visibility, WandOptions};
+use rvox_train::{Compute, Predictor, classify_volume};
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+/// Largest number of rays of the spray brush in one step; more wait for the next one.
+pub const MAX_RAYS: usize = 3000;
+/// "Find all like these": a candidate must be at least this strong compared with the weakest
+/// pick (0..1).
+const MIN_SCORE: f32 = 0.5;
+/// Largest distance of the wand from the clicked voxel when no particle size is known yet.
+const FREE_RADIUS_VOX: f32 = 40.0;
+/// Largest size of one picked region when no particle size is known yet.
+const FREE_MAX_VOXELS: u64 = 200_000;
+
+/// What the user can see, owned, so that a thread can hold it.
+#[derive(Clone, Debug)]
+pub struct Sight {
+    window: [f32; 2],
+    lut: Option<Arc<TfLut>>,
+    clip_box: ClipBox,
+    clip_plane: Option<ClipPlane>,
+}
+
+impl Sight {
+    /// The visibility that matches the picture of the render settings. With `visible_only` off
+    /// only the intensity window counts (no table, no clipping).
+    pub fn new(render: &RenderSettings, lut: &Arc<TfLut>, visible_only: bool) -> Self {
+        let [lo, hi] = render.window;
+        if !visible_only {
+            return Self { window: [lo, hi], lut: None, clip_box: ClipBox::default(), clip_plane: None };
+        }
+        let (window, lut) = match render.mode {
+            RenderMode::Composite => ([lo, hi], Some(lut.clone())),
+            // The surface view shows the first place where the windowed value reaches the
+            // iso level. In raw terms that is value = lo + iso * (hi - lo): everything above it
+            // counts as visible. Example: window 0.3..1.0 and level 0.5 give 0.65.
+            RenderMode::Isosurface => ([lo + render.iso_level * (hi - lo), hi], None),
+            RenderMode::Mip | RenderMode::MinIp | RenderMode::Average => ([lo, hi], None),
+        };
+        Self {
+            window,
+            lut,
+            clip_box: render.clip_box,
+            clip_plane: render.clip_plane.enabled.then_some(render.clip_plane),
+        }
+    }
+
+    pub fn visibility(&self) -> Visibility<'_> {
+        Visibility {
+            window: self.window,
+            lut: self.lut.as_deref(),
+            clip_box: self.clip_box,
+            clip_plane: self.clip_plane,
+            ..Visibility::default()
+        }
+    }
+}
+
+/// The diameter of one particle that the settings stand for, micrometres. The size limits of
+/// `CountSettings::for_object` are 0.7 d and 1.25 d, so d = upper limit / 1.25.
+pub fn target_um(s: &CountSettings) -> Option<f64> {
+    let (min, max) = (s.rules.min_diameter_um, s.rules.max_diameter_um);
+    let d = if max.is_finite() { max / 1.25 } else { min / 0.7 };
+    (d.is_finite() && d > 0.0).then_some(d)
+}
+
+/// The wand for one scan: tolerance in raw values, size limits from the particle size.
+pub fn wand_options(volume: &Volume, tolerance: u32, brighter_too: bool, diameter_um: Option<f64>) -> WandOptions {
+    let voxel = volume.spacing_um().into_iter().fold(f64::INFINITY, f64::min);
+    let max_value = volume.voxel_type().max_value();
+    let (max_radius_vox, max_voxels) = match diameter_um.map(|d| d / voxel).filter(|d| d.is_finite() && *d > 0.0) {
+        // d = particle diameter in voxels. The wand may reach 1.5 d from the clicked voxel
+        // (enough for a particle clicked at its edge, and for a small clump).
+        // It may take at most 8 times the volume of a ball of that diameter:
+        // 8 * pi / 6 * d^3 voxels. Example: d = 10 gives a radius of 15 and 4 188 voxels.
+        Some(d) => ((1.5 * d) as f32, (8.0 * std::f64::consts::PI / 6.0 * d.powi(3)).ceil().max(64.0) as u64),
+        None => (FREE_RADIUS_VOX, FREE_MAX_VOXELS),
+    };
+    WandOptions {
+        tolerance,
+        brighter_too,
+        max_radius_vox,
+        max_voxels,
+        // The drop that ends the walk behind the surface is 8 grey steps of 8-bit data.
+        seed_drop: 8 * max_value / 255,
+        ..WandOptions::default()
+    }
+}
+
+/// Middle value of the positive diameters.
+pub fn median_diameter(objects: &[ObjectRecord], least_um: f64) -> Option<f64> {
+    let mut d: Vec<f64> =
+        objects.iter().map(|o| o.equiv_diameter_um).filter(|d| d.is_finite() && *d > least_um.max(0.0)).collect();
+    d.sort_by(f64::total_cmp);
+    let m = d.len() / 2;
+    match d.len() {
+        0 => None,
+        n if n % 2 == 1 => Some(d[m]),
+        _ => Some(0.5 * (d[m - 1] + d[m])),
+    }
+}
+
+pub(in crate::app) use crate::app::analysis::class_indices;
+
+/// New settings for particles of about `diameter_um`.
+pub fn settings_for(volume: &Volume, diameter_um: f64, classes: Option<&[ClassDef]>, split: bool) -> CountSettings {
+    let voxel = volume.spacing_um().into_iter().fold(f64::INFINITY, f64::min);
+    let (particle, specimen) = classes.map_or((1, None), class_indices);
+    let mut s = CountSettings { specimen_class: specimen, ..CountSettings::for_object(diameter_um, voxel, particle) };
+    if !split {
+        s.split = None;
+    }
+    s
+}
+
+// ------------------------------------------------------------- picking
+
+/// One picking step.
+#[derive(Clone, Debug)]
+pub enum PickOp {
+    Click(Ray),
+    /// Rays of the brush; `stroke` numbers the drag, so that one drag is one undo step.
+    Spray { rays: Vec<Ray>, stroke: u64 },
+    Erase(Ray),
+    /// Take back the last operation of the user.
+    Undo,
+    Clear,
+    FindSimilar,
+}
+
+/// What a step did.
+#[derive(Debug)]
+pub enum Outcome {
+    /// The number of new objects, and whether the wand stopped at its size limit on one of
+    /// them.
+    Added { new: usize, hit_limit: bool },
+    Removed,
+    /// A click that gave nothing new.
+    Nothing,
+    Undone,
+    Cleared,
+    Found(usize),
+    Cancelled,
+    Failed(String),
+}
+
+/// What a step gives back: the picker, what happened and the objects measured again.
+pub struct PickDone {
+    pub picker: Picker,
+    pub op: PickOp,
+    pub outcome: Outcome,
+    /// `None` when nothing changed.
+    pub records: Option<Vec<ObjectRecord>>,
+    /// The seed voxel of every region, picked then found: the identity of an object.
+    pub keys: Vec<[u32; 3]>,
+}
+
+/// Everything a step needs. `undo_steps` is the number of picker steps of the operation that
+/// "Undo" takes back.
+pub struct PickInput {
+    pub picker: Picker,
+    pub volume: Volume,
+    pub op: PickOp,
+    pub sight: Sight,
+    pub wand: WandOptions,
+    pub undo_steps: u32,
+}
+
+fn sizes(p: &Picker) -> (usize, usize) {
+    (p.picked().len(), p.found().len())
+}
+
+/// Rays of the brush that do not already point at a selected object. (The wand would grow
+/// that object again only to find that it is there.)
+fn new_rays(picker: &Picker, volume: &Volume, rays: &[Ray], sight: &Sight, wand: &WandOptions) -> Vec<Ray> {
+    let vis = sight.visibility();
+    rays.iter()
+        .filter(|ray| {
+            rvox_pick::pick_peak(volume, ray, &vis, wand.seed_depth_vox, wand.seed_drop).is_some_and(|hit| {
+                !picker.picked().iter().chain(picker.found()).any(|r| r.contains(hit.voxel))
+            })
+        })
+        .copied()
+        .collect()
+}
+
+pub fn run_pick(input: PickInput, cancel: &CancelToken, progress: &Progress) -> PickDone {
+    let PickInput { mut picker, volume, op, sight, wand, undo_steps } = input;
+    let vis = sight.visibility();
+    let before = sizes(&picker);
+    let result: Result<Outcome> = (|| {
+        Ok(match &op {
+            PickOp::Click(ray) => match picker.click(&volume, ray, &vis, &wand, cancel)? {
+                Some(i) => Outcome::Added { new: 1, hit_limit: picker.picked()[i].hit_limit },
+                None => Outcome::Nothing,
+            },
+            PickOp::Spray { rays, .. } => {
+                let rays = new_rays(&picker, &volume, rays, &sight, &wand);
+                let new = if rays.is_empty() { 0 } else { picker.spray(&volume, &rays, &vis, &wand, cancel)? };
+                // The new regions are the last ones picked.
+                let hit_limit = picker.picked().iter().rev().take(new).any(|r| r.hit_limit);
+                if new > 0 { Outcome::Added { new, hit_limit } } else { Outcome::Nothing }
+            }
+            PickOp::Erase(ray) => {
+                if picker.erase(&volume, ray, &vis) {
+                    Outcome::Removed
+                } else {
+                    Outcome::Nothing
+                }
+            }
+            PickOp::Undo => {
+                for _ in 0..undo_steps {
+                    picker.undo();
+                }
+                Outcome::Undone
+            }
+            PickOp::Clear => {
+                picker.clear();
+                Outcome::Cleared
+            }
+            PickOp::FindSimilar => {
+                let search = VoxelBox::of_dims(volume.dims());
+                Outcome::Found(picker.find_similar(&volume, search, &wand, MIN_SCORE, cancel, Some(progress))?)
+            }
+        })
+    })();
+    let outcome = match result {
+        Ok(o) => o,
+        Err(rvox_core::Error::Cancelled) => Outcome::Cancelled,
+        Err(e) => Outcome::Failed(e.to_string()),
+    };
+    // Measure again only when the objects changed.
+    let changed = sizes(&picker) != before || matches!(outcome, Outcome::Removed | Outcome::Undone | Outcome::Cleared);
+    let mut outcome = outcome;
+    let records = match changed.then(|| picker.to_objects(&volume, &CancelToken::new())) {
+        Some(Ok(r)) => Some(r),
+        Some(Err(e)) => {
+            outcome = Outcome::Failed(e.to_string());
+            None
+        }
+        None => None,
+    };
+    let keys = picker.picked().iter().chain(picker.found()).map(|r| r.seed).collect();
+    PickDone { picker, op, outcome, records, keys }
+}
+
+// ------------------------------------------------------------- count from a classifier
+
+/// Everything the count from a classifier needs.
+pub struct CountInput {
+    pub volume: Volume,
+    pub classifier: PixelClassifier,
+    pub compute: Compute,
+    /// Histogram of the volume, when there is one (else it is computed).
+    pub histogram: Option<Histogram>,
+    /// Where the label file goes (its folder is made when missing).
+    pub labels: PathBuf,
+    /// The settings in force, when there are any.
+    pub settings: Option<CountSettings>,
+    /// Particle size to use when there are no settings, when one is known.
+    pub diameter_um: Option<f64>,
+    pub split: bool,
+}
+
+/// The progress of the two steps.
+#[derive(Clone, Default)]
+pub struct CountProgress {
+    pub classify: Progress,
+    pub objects: Progress,
+    /// True once the second step has started.
+    pub second: Arc<AtomicBool>,
+}
+
+pub struct CountOutput {
+    pub result: CountResult,
+    pub settings: CountSettings,
+    /// The settings were made here from the objects.
+    pub settings_made: bool,
+    pub used_gpu: bool,
+}
+
+pub fn run_count(input: CountInput, cancel: &CancelToken, progress: &CountProgress) -> Result<CountOutput> {
+    let CountInput { volume, classifier, compute, histogram, labels, settings, diameter_um, split } = input;
+    let voxel = volume.spacing_um().into_iter().fold(f64::INFINITY, f64::min);
+    let classifier = at_voxel_size(&classifier, voxel);
+    let window = feature_window(&volume, histogram.as_ref());
+    let predictor = Predictor::new(&classifier, &compute, window)?;
+    if let Some(folder) = labels.parent() {
+        std::fs::create_dir_all(folder).map_err(|e| rvox_core::Error::io(folder, e))?;
+    }
+    let run = classify_volume(&predictor, &volume, &labels, cancel, Some(&progress.classify))?;
+    progress.second.store(true, Ordering::Relaxed);
+
+    let classes = Some(classifier.classes.as_slice());
+    let (settings, result, settings_made) = match (settings, diameter_um) {
+        (Some(s), _) => {
+            let r = count_from_labels(&labels, &volume, &s, cancel, Some(&progress.objects))?;
+            (s, r, false)
+        }
+        (None, Some(d)) => {
+            let s = settings_for(&volume, d, classes, split);
+            let r = count_from_labels(&labels, &volume, &s, cancel, Some(&progress.objects))?;
+            (s, r, true)
+        }
+        (None, None) => {
+            // No size is known. A first pass with particles of 16 voxels finds objects; their
+            // middle diameter (specks under 3 voxels left out) then gives the real settings.
+            let first = settings_for(&volume, 16.0 * voxel, classes, split);
+            let r = count_from_labels(&labels, &volume, &first, cancel, Some(&progress.objects))?;
+            match median_diameter(r.table.objects(), 3.0 * voxel) {
+                Some(d) => {
+                    let s = settings_for(&volume, d, classes, split);
+                    progress.objects.set_done(0);
+                    let r = count_from_labels(&labels, &volume, &s, cancel, Some(&progress.objects))?;
+                    (s, r, true)
+                }
+                // Nothing to measure: keep the first pass and set no settings.
+                None => (first, r, false),
+            }
+        }
+    };
+    Ok(CountOutput { result, settings, settings_made, used_gpu: run.used_gpu })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rvox_core::glam::Vec3;
+    use rvox_core::{FeatureKind, Neighbourhood, phantom};
+
+    fn lut() -> Arc<TfLut> {
+        Arc::new(TfLut::grey_ramp(256))
+    }
+
+    /// World coordinate of the voxel centre `i` of `n` on an edge of length 1.
+    fn centre(i: u32, n: u32) -> f32 {
+        (i as f32 + 0.5) / n as f32 - 0.5
+    }
+
+    #[test]
+    fn surface_view_picks_above_the_iso_level() {
+        let render = RenderSettings {
+            mode: RenderMode::Isosurface,
+            window: [0.3, 1.0],
+            iso_level: 0.5,
+            ..RenderSettings::default()
+        };
+        let sight = Sight::new(&render, &lut(), true);
+        assert!(sight.lut.is_none());
+        assert!((sight.window[0] - 0.65).abs() < 1e-6);
+        // Without "only what I see" the iso level does not count.
+        assert_eq!(Sight::new(&render, &lut(), false).window, [0.3, 1.0]);
+    }
+
+    #[test]
+    fn wand_size_follows_the_particle_size() {
+        let v = phantom::cube(32);
+        let w = wand_options(&v, 40, false, Some(100.0));
+        // 100 um on 10 um voxels: d = 10 voxels.
+        assert_eq!((w.max_radius_vox, w.max_voxels), (15.0, 4189));
+        let free = wand_options(&v, 40, false, None);
+        assert_eq!((free.max_radius_vox, free.max_voxels), (FREE_RADIUS_VOX, FREE_MAX_VOXELS));
+        assert_eq!(free.seed_drop, 8);
+    }
+
+    #[test]
+    fn classes_by_name_or_position() {
+        let c = |n: &str| ClassDef { name: n.into(), color: [0; 3] };
+        assert_eq!(class_indices(&[c("Specimen"), c("Background"), c("Particle")]), (2, Some(0)));
+        assert_eq!(class_indices(&[c("a"), c("b")]), (1, None));
+        assert_eq!(class_indices(&[c("a")]), (0, None));
+    }
+
+    #[test]
+    fn one_click_on_the_ball_and_undo() {
+        let volume = phantom::cube(48);
+        let render = RenderSettings {
+            mode: RenderMode::Isosurface,
+            window: [0.3, 1.0],
+            ..RenderSettings::default()
+        };
+        let sight = Sight::new(&render, &lut(), true);
+        // A ray along -x into the dense ball (centre u = 0.74, v = w = 0.5).
+        let ray = Ray { origin: Vec3::new(2.0, centre(24, 48), centre(24, 48)), dir: -Vec3::X };
+        let wand = wand_options(&volume, 40, false, None);
+        let input = |picker, op, undo_steps| PickInput {
+            picker,
+            volume: volume.clone(),
+            op,
+            sight: sight.clone(),
+            wand,
+            undo_steps,
+        };
+        let cancel = CancelToken::new();
+        let done = run_pick(input(Picker::new(), PickOp::Click(ray), 0), &cancel, &Progress::default());
+        assert!(matches!(done.outcome, Outcome::Added { new: 1, hit_limit: false }), "{:?}", done.outcome);
+        let records = done.records.unwrap();
+        assert_eq!((records.len(), done.keys.len()), (1, 1));
+        // The ball has a radius of 0.09 * 48 = 4.3 voxels of 10 um.
+        assert!((records[0].equiv_diameter_um - 86.4).abs() < 8.0, "{}", records[0].equiv_diameter_um);
+        // The same ray again: nothing new, nothing measured.
+        let again = run_pick(input(done.picker, PickOp::Spray { rays: vec![ray; 3], stroke: 1 }, 0), &cancel, &Progress::default());
+        assert!(matches!(again.outcome, Outcome::Nothing) && again.records.is_none());
+        let undone = run_pick(input(again.picker, PickOp::Undo, 1), &cancel, &Progress::default());
+        assert_eq!(undone.records.map(|r| r.len()), Some(0));
+    }
+
+    /// A classifier trained on grey values of the phantom: everything bright is a particle.
+    fn bright_classifier(volume: &Volume) -> PixelClassifier {
+        let classes = vec![
+            ClassDef { name: "other".into(), color: [0, 0, 0] },
+            ClassDef { name: "particle".into(), color: [255, 0, 0] },
+        ];
+        let set = rvox_train::feature_set_um(&[(FeatureKind::Smoothed, 5.0)], 10.0, Neighbourhood::Volume3D);
+        let window = feature_window(volume, None);
+        let mut session = rvox_train::Session::new("s", volume.clone(), classes, set, window);
+        let d = volume.dims();
+        for z in (0..d.z).step_by(2) {
+            for y in (0..d.y).step_by(2) {
+                for x in (0..d.x).step_by(2) {
+                    let v = volume.get(x, y, z);
+                    let class = if v >= 170 { 1 } else if v <= 145 { 0 } else { continue };
+                    session.labels_mut().set(x, y, z, class + 1);
+                }
+            }
+        }
+        session.train(Vec::new(), rvox_forest::TrainOptions { trees: 10, ..Default::default() });
+        for _ in 0..6000 {
+            for event in session.poll() {
+                match event {
+                    rvox_train::SessionEvent::Trained(_) => return session.classifier().unwrap().clone(),
+                    rvox_train::SessionEvent::TrainFailed(e) => panic!("{e}"),
+                    _ => {}
+                }
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        panic!("training did not finish");
+    }
+
+    #[test]
+    fn count_from_a_classifier_end_to_end() {
+        let volume = phantom::cube(48);
+        let dir = tempfile::tempdir().unwrap();
+        let input = CountInput {
+            volume: volume.clone(),
+            classifier: bright_classifier(&volume),
+            compute: Compute::cpu(),
+            histogram: None,
+            labels: dir.path().join("sub").join("labels.rvseg"),
+            settings: None,
+            diameter_um: None,
+            split: true,
+        };
+        let labels = input.labels.clone();
+        let out = run_count(input, &CancelToken::new(), &CountProgress::default()).unwrap();
+        assert!(out.settings_made && !out.used_gpu);
+        assert!(labels.is_file());
+        // The ball, the rod and the cube.
+        assert_eq!(out.result.table.objects().len(), 3, "{:?}", out.result.table.objects());
+        assert_eq!(out.settings.particle_class, 1);
+    }
+}

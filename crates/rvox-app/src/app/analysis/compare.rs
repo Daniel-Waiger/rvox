@@ -1,21 +1,646 @@
 //! Compare groups: the Compare tab with the dot plot, the test and the table.
+//!
+//! The numbers come from [`rvox_workspace::Workspace::compare`] and the drawing is
+//! [`rvox_ui_analysis::compare_view`]. The comparison reads the result files of every scan, so
+//! it runs in a thread: it starts when the tab is shown and again when the project, the
+//! measure, the factor or a filter changed. The old numbers stay on screen until then.
+//!
+//! For tours: `RVOX_COMPARE_DEMO=<folder>` opens that project when none is open
+//! (`<folder>` can be the output folder of the example `make_analysis_demo`).
 
 use super::super::RvoxApp;
+use crate::sections;
+use rvox_ui_analysis::{CompareAction, CompareGroupView, ComparePointView, CompareState, CompareView, compare_view};
+use rvox_ui_help::tip;
+use rvox_workspace::{CompareOptions, Comparison, Metric, ScanRow, Workspace, comparison_csv};
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
+use std::time::Duration;
+
+/// The colours of the groups, in the level order of the factor. Neighbours differ in lightness
+/// (middle, light, darker), so that they can be told apart without seeing colour. All are
+/// light enough for the dark background of the plot. The hues are in the order of the group
+/// marks of the project tree.
+pub(in crate::app) const GROUP_COLORS: [[u8; 3]; 8] = [
+    [230, 159, 0],   // orange
+    [165, 220, 255], // light blue
+    [0, 140, 100],   // dark green
+    [245, 235, 90],  // light yellow
+    [60, 130, 220],  // blue
+    [213, 94, 0],    // vermilion
+    [240, 175, 215], // light pink
+    [150, 150, 150], // grey
+];
+
+const NO_PROJECT: &str = "Open or create a project to compare groups.";
 
 /// State of the comparison screen.
 #[derive(Default)]
-pub(in crate::app) struct Screen {}
+pub(in crate::app) struct Screen {
+    /// The measure and the filters that the user chose. The factor follows `Analysis::factor`.
+    state: CompareState,
+    /// What the running or finished computation was asked for.
+    asked: Option<Request>,
+    running: Option<Receiver<Result<Computed, String>>>,
+    /// The newest finished computation; it stays on screen while the next one runs.
+    shown: Option<Result<Computed, String>>,
+    /// The save dialog of "Export table...". It gives the file written, or None when closed.
+    export: Option<Receiver<Result<Option<PathBuf>, String>>>,
+    demo_tried: bool,
+}
+
+/// Everything that decides the numbers. A new computation starts when it changes.
+#[derive(Clone, Debug, PartialEq)]
+struct Request {
+    folder: PathBuf,
+    changes: u64,
+    metric: Metric,
+    factor: String,
+    reviewed_only: bool,
+    current_only: bool,
+    /// Name and version of the classifier in use.
+    classifier: Option<(String, u32)>,
+    /// The text of the counting settings in force; None when there are none.
+    rules: Option<String>,
+}
+
+/// One finished comparison.
+struct Computed {
+    view: CompareView,
+    comparison: Comparison,
+    /// "Where the numbers come from", one plain line each. Also written into exported tables.
+    provenance: Vec<String>,
+}
 
 /// Once per frame.
-pub(in crate::app) fn poll(_app: &mut RvoxApp, _ctx: &egui::Context) {}
+pub(in crate::app) fn poll(app: &mut RvoxApp, ctx: &egui::Context) {
+    open_demo(app);
+    let screen = &mut app.analysis.compare;
+    if let Some(rx) = &screen.running {
+        match rx.try_recv() {
+            Ok(done) => {
+                screen.shown = Some(done);
+                screen.running = None;
+            }
+            Err(TryRecvError::Empty) => ctx.request_repaint_after(Duration::from_millis(100)),
+            Err(TryRecvError::Disconnected) => {
+                screen.shown = Some(Err("the work stopped early".to_string()));
+                screen.running = None;
+            }
+        }
+    }
+    if let Some(rx) = &screen.export {
+        match rx.try_recv() {
+            Ok(done) => {
+                screen.export = None;
+                match done {
+                    Ok(Some(file)) => app.state.info(format!("Saved the comparison to {}", file.display())),
+                    Ok(None) => {}
+                    Err(e) => app.state.error(format!("The table was not saved: {e}")),
+                }
+            }
+            Err(TryRecvError::Empty) => ctx.request_repaint_after(Duration::from_millis(100)),
+            Err(TryRecvError::Disconnected) => screen.export = None,
+        }
+    }
+}
+
+/// Debug for tours: open the project of `RVOX_COMPARE_DEMO`, once, when none is open.
+fn open_demo(app: &mut RvoxApp) {
+    if std::mem::replace(&mut app.analysis.compare.demo_tried, true) || app.analysis.workspace.is_some() {
+        return;
+    }
+    let Some(mut folder) = std::env::var_os("RVOX_COMPARE_DEMO").map(PathBuf::from) else { return };
+    if !folder.join("project.json").is_file() {
+        folder.push("demo.rvoxproj");
+    }
+    match Workspace::open(&folder) {
+        Ok(w) => {
+            app.analysis.workspace = Some(w);
+            app.analysis.touch();
+        }
+        Err(e) => app.state.error(format!("RVOX_COMPARE_DEMO: {e}")),
+    }
+}
+
+/// The factor that groups the scans: the shared one, or the first of the project when the
+/// project has no factor of that name.
+fn effective_factor(shared: &str, factors: &[String]) -> String {
+    match factors.iter().any(|f| f == shared) {
+        true => shared.to_string(),
+        false => factors.first().cloned().unwrap_or_else(|| shared.to_string()),
+    }
+}
+
+fn factor_names(w: &Workspace) -> Vec<String> {
+    w.store().project().factors.iter().map(|f| f.name.clone()).collect()
+}
+
+/// Start a computation when what the screen shows is out of date. Called where the Compare tab
+/// is drawn, so nothing is computed while another tab is shown.
+fn refresh(app: &mut RvoxApp, ctx: &egui::Context) {
+    let analysis = &mut app.analysis;
+    let Some(w) = &analysis.workspace else {
+        analysis.compare.asked = None;
+        analysis.compare.running = None;
+        analysis.compare.shown = None;
+        return;
+    };
+    let request = Request {
+        folder: w.store().folder().to_path_buf(),
+        changes: analysis.changes,
+        metric: Metric::ALL[analysis.compare.state.measure.min(Metric::ALL.len() - 1)],
+        factor: effective_factor(&analysis.factor, &factor_names(w)),
+        reviewed_only: analysis.compare.state.reviewed_only,
+        current_only: analysis.compare.state.current_only,
+        classifier: analysis.classifier.as_ref().map(|(r, _)| (r.name.clone(), r.version)),
+        rules: analysis.settings.as_ref().map(|s| s.text()),
+    };
+    let screen = &mut analysis.compare;
+    if screen.asked.as_ref() == Some(&request) {
+        return;
+    }
+    // The numbers of another project must not stay on screen.
+    if screen.asked.as_ref().is_some_and(|a| a.folder != request.folder) {
+        screen.shown = None;
+    }
+    screen.asked = Some(request.clone());
+    let (tx, rx) = channel();
+    screen.running = Some(rx);
+    let ctx = ctx.clone();
+    // The thread reads the project from disk: every screen saves it right after a change.
+    std::thread::spawn(move || {
+        let done = Workspace::open(&request.folder).map(|w| compute(&w, &request)).map_err(|e| e.to_string());
+        let _ = tx.send(done);
+        ctx.request_repaint();
+    });
+}
+
+/// The rules text of the newest result (of `classifier`, when given), from its
+/// `provenance.json`. Used when no counting settings are open.
+fn newest_rules(w: &Workspace, classifier: Option<&str>) -> Option<String> {
+    let results = &w.store().project().results;
+    let newest = results.iter().rev().find(|r| classifier.is_none_or(|c| r.classifier_name == c))?;
+    let objects = w.store().resolve_file(&newest.objects_file).ok()?;
+    let text = std::fs::read_to_string(objects.with_file_name("provenance.json")).ok()?;
+    let json: serde_json::Value = serde_json::from_str(&text).ok()?;
+    json.get("rules")?.as_str().map(str::to_string)
+}
+
+/// The comparison and everything that is shown with it.
+fn compute(w: &Workspace, request: &Request) -> Computed {
+    let classifier = request.classifier.as_ref().map(|(name, _)| name.as_str());
+    let rules = request.rules.clone().or_else(|| newest_rules(w, classifier)).unwrap_or_default();
+    let options = CompareOptions {
+        reviewed_only: request.reviewed_only,
+        current_only: request.current_only,
+        classifier: classifier.map(str::to_string),
+        rules_text: rules.clone(),
+    };
+    let comparison = w.compare(request.metric, &request.factor, &options);
+    let rows = w.rows(classifier, &rules);
+    let provenance = provenance(w, request, &rules, &comparison, &rows);
+    let view = view_of(w, &comparison, &rows);
+    Computed { view, comparison, provenance }
+}
+
+/// "demo v1", or "picks" for objects that the user picked.
+fn classifier_label(name: &str, version: u32) -> String {
+    if version == 0 { name.to_string() } else { format!("{name} v{version}") }
+}
+
+/// The comparison as the plain view struct of the UI piece.
+fn view_of(w: &Workspace, c: &Comparison, rows: &[ScanRow]) -> CompareView {
+    let made_by: BTreeMap<&str, String> = rows
+        .iter()
+        .filter_map(|r| r.classifier.as_ref().map(|(n, v)| (r.id.as_str(), classifier_label(n, *v))))
+        .collect();
+    CompareView {
+        measures: Metric::ALL.iter().map(|m| m.label().to_string()).collect(),
+        factors: factor_names(w),
+        value_label: c.value_label.clone(),
+        groups: c
+            .groups
+            .iter()
+            .enumerate()
+            .map(|(i, g)| CompareGroupView { name: g.name.clone(), color: GROUP_COLORS[i % GROUP_COLORS.len()] })
+            .collect(),
+        // The points of the comparison are group by group, in the order of the values of the
+        // group. The dots count inside a group in that order, so it must not change.
+        points: c
+            .points
+            .iter()
+            .map(|p| ComparePointView {
+                scan: p.scan.clone(),
+                name: p.display.clone(),
+                group: p.group,
+                value: p.value,
+                stale: p.stale,
+                reviewed: p.reviewed,
+                note: made_by.get(p.scan.as_str()).cloned().unwrap_or_default(),
+            })
+            .collect(),
+        summaries: c.summaries.clone(),
+        test: c.test.clone(),
+        pairs: c.pairs.clone(),
+        pair_notes: c.pair_notes.clone(),
+        axis: c.axis.clone(),
+        dots: c.dots.clone(),
+        missing: c.missing.iter().map(|(id, why)| (w.display_name(id), why.clone())).collect(),
+        stale: c.stale,
+    }
+}
+
+/// The settings that decide a count, in plain words, from the text of the counting settings
+/// (lines of the form `key=value`).
+fn rule_lines(text: &str) -> Vec<String> {
+    let get = |key: &str| text.lines().find_map(|l| l.strip_prefix(key)?.strip_prefix('='));
+    // Two places are enough: 43.75000000000001 is written 43.75.
+    let number = |key: &str| {
+        let value: f64 = get(key)?.parse().ok()?;
+        value.is_finite().then(|| format!("{}", (value * 100.0).round() / 100.0))
+    };
+    let um = "\u{b5}m";
+    let mut lines = Vec::new();
+    match (number("min_diameter_um"), number("max_diameter_um")) {
+        (Some(min), Some(max)) => lines.push(format!("Size rule: one particle is {min} to {max} {um} across")),
+        (Some(min), None) => lines.push(format!("Size rule: particles are {min} {um} across or more")),
+        _ => {}
+    }
+    if let (Some(sphericity), Some(elongation)) = (number("min_sphericity"), number("max_elongation")) {
+        lines.push(format!("Shape rule: sphericity {sphericity} or more, elongation {elongation} or less"));
+    }
+    match (get("split"), number("min_depth_um")) {
+        (Some("none"), _) => lines.push("Touching particles: not split".to_string()),
+        (Some(_), Some(depth)) => lines.push(format!("Touching particles: split, depth {depth} {um}")),
+        _ => {}
+    }
+    match (get("shell_um"), number("shell_um")) {
+        (_, Some(shell)) => lines.push(format!("Shell: only objects within {shell} {um} of the specimen")),
+        (Some(_), None) => lines.push("Shell: none, objects at any distance count".to_string()),
+        _ => {}
+    }
+    lines
+}
+
+/// "Where the numbers come from": classifier, rules, filters, scans and program.
+fn provenance(w: &Workspace, request: &Request, rules: &str, c: &Comparison, rows: &[ScanRow]) -> Vec<String> {
+    let mut lines = vec![match &request.classifier {
+        Some((name, version)) => format!("Classifier in use: {}", classifier_label(name, *version)),
+        None => "Classifier in use: none loaded, the newest result of each scan counts".to_string(),
+    }];
+    let mut used: BTreeMap<String, usize> = BTreeMap::new();
+    for p in &c.points {
+        if let Some((name, version)) = rows.iter().find(|r| r.id == p.scan).and_then(|r| r.classifier.as_ref()) {
+            *used.entry(classifier_label(name, *version)).or_default() += 1;
+        }
+    }
+    for (label, n) in used {
+        lines.push(format!("Values made by: {label} ({n} {})", if n == 1 { "scan" } else { "scans" }));
+    }
+    if request.rules.is_none() && !rules.is_empty() {
+        lines.push("No counting settings are open: the rules of the newest result are used".to_string());
+    }
+    lines.extend(rule_lines(rules));
+    let yes = |b: bool| if b { "yes" } else { "no" };
+    lines.push(format!("Grouped by: {}", request.factor));
+    lines.push(format!("Only reviewed counts: {}", yes(request.reviewed_only)));
+    lines.push(format!("Only current results: {}", yes(request.current_only)));
+    lines.push(format!("Scans with a value: {}, without: {}", c.points.len(), c.missing.len()));
+    lines.extend(c.missing.iter().map(|(id, why)| format!("No value for {}: {why}", w.display_name(id))));
+    lines.push(format!("Program: RVox {}", env!("CARGO_PKG_VERSION")));
+    lines
+}
+
+/// The text of the exported table: the CSV of the comparison and, as `#` lines at its end,
+/// where the numbers come from.
+fn export_text(computed: &Computed) -> String {
+    let mut out = comparison_csv(&computed.comparison);
+    out.push_str("# Where the numbers come from:\n");
+    for line in &computed.provenance {
+        // A line break in a name must not start a line without "#".
+        let line: String = line.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
+        out.push_str("# ");
+        out.push_str(&line);
+        out.push('\n');
+    }
+    out
+}
+
+/// Ask for a file in a thread and write the table that is on screen into it.
+fn start_export(app: &mut RvoxApp, ctx: &egui::Context) {
+    let screen = &mut app.analysis.compare;
+    if screen.export.is_some() {
+        app.state.warn("A file dialog is already open.");
+        return;
+    }
+    let Some(Ok(computed)) = &screen.shown else { return };
+    let text = export_text(computed);
+    let start = app.state.settings.last_open_folder.clone();
+    let (tx, rx) = channel();
+    screen.export = Some(rx);
+    let ctx = ctx.clone();
+    std::thread::spawn(move || {
+        let mut dialog = rfd::FileDialog::new()
+            .set_title("Export comparison")
+            .set_file_name("comparison.csv")
+            .add_filter("CSV table", &["csv"]);
+        if let Some(folder) = start.filter(|f| f.exists()) {
+            dialog = dialog.set_directory(folder);
+        }
+        let done = match dialog.save_file() {
+            Some(mut file) => {
+                if file.extension().is_none() {
+                    file.set_extension("csv");
+                }
+                std::fs::write(&file, text).map(|()| Some(file)).map_err(|e| e.to_string())
+            }
+            None => Ok(None),
+        };
+        let _ = tx.send(done);
+        ctx.request_repaint();
+    });
+}
+
+/// Load a scan of the project in the viewer. The project screen sees the loaded path and marks
+/// the scan as the open one.
+fn open_scan(app: &mut RvoxApp, id: &str) {
+    let Some(w) = &app.analysis.workspace else { return };
+    let name = w.display_name(id);
+    match w.store().dataset_path(id).filter(|p| p.exists()) {
+        Some(path) => {
+            app.state.open_path(&path);
+            app.state.info(format!("Opening {name}. The 3D view and the Slice view show it."));
+        }
+        None => app.state.error(format!("The files of {name} are not there.")),
+    }
+}
+
+fn apply(app: &mut RvoxApp, ctx: &egui::Context, action: Option<CompareAction>) {
+    match action {
+        None => return,
+        Some(CompareAction::Changed) => {
+            // The factor is shared with the project tree.
+            let screen = &app.analysis.compare;
+            let chosen = app.analysis.workspace.as_ref().and_then(|w| factor_names(w).get(screen.state.factor).cloned());
+            if let Some(name) = chosen
+                && name != app.analysis.factor
+            {
+                app.analysis.factor = name;
+                app.analysis.touch();
+            }
+        }
+        Some(CompareAction::ExportTable) => start_export(app, ctx),
+        Some(CompareAction::OpenScan(id)) => open_scan(app, &id),
+    }
+    ctx.request_repaint();
+}
+
+/// Point `state.factor` at the factor in force (the pickers count in the list of the project).
+fn follow_factor(app: &mut RvoxApp) {
+    let Some(w) = &app.analysis.workspace else { return };
+    let factors = factor_names(w);
+    let now = effective_factor(&app.analysis.factor, &factors);
+    app.analysis.compare.state.factor = factors.iter().position(|f| *f == now).unwrap_or(0);
+}
 
 /// The central area of the Compare tab.
-pub(in crate::app) fn central(_app: &mut RvoxApp, ui: &mut egui::Ui) {
-    egui::CentralPanel::default().show(ui, |_ui| {});
+pub(in crate::app) fn central(app: &mut RvoxApp, ui: &mut egui::Ui) {
+    let ctx = ui.ctx().clone();
+    refresh(app, &ctx);
+    follow_factor(app);
+    let has_project = app.analysis.has_project();
+    let screen = &mut app.analysis.compare;
+    let mut action = None;
+    egui::CentralPanel::default().show(ui, |ui| {
+        if !has_project {
+            ui.label(NO_PROJECT);
+            return;
+        }
+        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+            // The line has its height also without the note, so that nothing jumps.
+            ui.horizontal(|ui| {
+                ui.set_min_height(18.0);
+                if screen.running.is_some() && screen.shown.is_some() {
+                    ui.spinner();
+                    ui.weak("updating");
+                }
+            });
+            match &screen.shown {
+                None => {
+                    ui.horizontal(|ui| {
+                        ui.spinner();
+                        ui.label("Reading the results...");
+                    });
+                }
+                Some(Err(e)) => {
+                    ui.label(format!("The comparison could not be made: {e}"));
+                }
+                Some(Ok(computed)) => action = compare_view(ui, &computed.view, &mut screen.state),
+            }
+        });
+    });
+    apply(app, &ctx, action);
+}
+
+/// The section "Compare" of the side panel: measure, factor and filters.
+fn choices(ui: &mut egui::Ui, factors: &[String], blind: bool, state: &mut CompareState) -> bool {
+    let mut changed = false;
+    ui.label("Measure");
+    let measures = ui.vertical(|ui| {
+        for (i, metric) in Metric::ALL.iter().enumerate() {
+            changed |= ui.selectable_value(&mut state.measure, i, metric.label()).changed();
+        }
+    });
+    tip(measures.response, "compare.measure");
+    ui.add_space(4.0);
+    ui.horizontal(|ui| {
+        ui.label("Group by");
+        let now = factors.get(state.factor).map_or("-", String::as_str);
+        let combo = egui::ComboBox::from_id_salt("rvox_compare_side_factor").selected_text(now).show_ui(ui, |ui| {
+            for (i, name) in factors.iter().enumerate() {
+                changed |= ui.selectable_value(&mut state.factor, i, name).changed();
+            }
+        });
+        tip(combo.response, "compare.group-by");
+    });
+    ui.add_space(4.0);
+    changed |= tip(ui.checkbox(&mut state.reviewed_only, "Only reviewed counts"), "compare.reviewed").changed();
+    changed |= tip(ui.checkbox(&mut state.current_only, "Only current results"), "compare.current").changed();
+    if blind {
+        ui.add_space(4.0);
+        ui.add(egui::Label::new("Group names are hidden in this project, but this screen shows the groups.").wrap());
+    }
+    changed
 }
 
 /// The sections of the side panel on the Compare tab (inside the scroll area).
-pub(in crate::app) fn side(_app: &mut RvoxApp, _ui: &mut egui::Ui, _force: Option<bool>) {}
+pub(in crate::app) fn side(app: &mut RvoxApp, ui: &mut egui::Ui, force: Option<bool>) {
+    let ctx = ui.ctx().clone();
+    refresh(app, &ctx);
+    follow_factor(app);
+    let project = app.analysis.workspace.as_ref().map(|w| (factor_names(w), w.store().project().blind));
+    let screen = &mut app.analysis.compare;
+    let mut action = None;
+    sections::section(ui, "Compare", true, force, |ui| match &project {
+        None => {
+            ui.add(egui::Label::new(NO_PROJECT).wrap());
+        }
+        Some((factors, blind)) => {
+            if choices(ui, factors, *blind, &mut screen.state) {
+                action = Some(CompareAction::Changed);
+            }
+        }
+    });
+    if project.is_some() {
+        sections::section(ui, "Where the numbers come from", true, force, |ui| {
+            let Some(Ok(computed)) = &screen.shown else {
+                ui.weak("No numbers yet.");
+                return;
+            };
+            let lines = ui.vertical(|ui| {
+                for line in &computed.provenance {
+                    ui.add(egui::Label::new(line).wrap());
+                }
+            });
+            tip(lines.response, "compare.sources");
+            ui.add_space(4.0);
+            ui.add(egui::Label::new(egui::RichText::new("Every exported table carries these lines.").weak()).wrap());
+        });
+    }
+    apply(app, &ctx, action);
+}
 
 /// Dialogs.
 pub(in crate::app) fn windows(_app: &mut RvoxApp, _ctx: &egui::Context) {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rvox_core::{ObjectRecord, VoxelBox};
+    use rvox_count::{CountSettings, Method, ObjectTable, save_result};
+
+    const DIAMETER_UM: f64 = 20.0;
+
+    fn settings() -> CountSettings {
+        CountSettings::for_object(DIAMETER_UM, 2.5, 1)
+    }
+
+    /// `n` objects of one particle each.
+    fn objects(n: u32) -> Vec<ObjectRecord> {
+        (1..=n)
+            .map(|id| ObjectRecord {
+                id,
+                class: String::new(),
+                state: Default::default(),
+                voxels: 268,
+                volume_um3: 4189.0,
+                bbox: VoxelBox::default(),
+                centroid_vox: [0.0; 3],
+                centroid_um: [0.0; 3],
+                equiv_diameter_um: DIAMETER_UM,
+                sphericity: 1.0,
+                elongation: 1.0,
+                mean: 200.0,
+                min: 200,
+                max: 200,
+                confidence: 1.0,
+                count: 1,
+                region: String::new(),
+                border: Default::default(),
+            })
+            .collect()
+    }
+
+    /// Scans a, b (group A) and c, d (group B) with 5, 7, 2 and no picked particles.
+    fn study() -> (tempfile::TempDir, Workspace) {
+        let dir = tempfile::tempdir().unwrap();
+        let mut w = Workspace::create(&dir.path().join("p"), "p", Some(DIAMETER_UM)).unwrap();
+        for (name, group, count) in [("a", "A", 5), ("b", "A", 7), ("c", "B", 2), ("d", "B", 0)] {
+            let scan = dir.path().join(name);
+            std::fs::create_dir(&scan).unwrap();
+            for z in 0..2 {
+                image::GrayImage::new(4, 4).save(scan.join(format!("s_{z:04}.png"))).unwrap();
+            }
+            let id = w.add_scan(&scan).unwrap();
+            w.set_level(&id, "Group", group).unwrap();
+            if count > 0 {
+                let table = ObjectTable::new(objects(count), &settings().rules, "picks");
+                save_result(w.store_mut(), &id, &Method::Picks, &settings(), &table).unwrap();
+            }
+        }
+        w.save().unwrap();
+        (dir, w)
+    }
+
+    fn request(w: &Workspace, rules: Option<String>) -> Request {
+        Request {
+            folder: w.store().folder().to_path_buf(),
+            changes: 0,
+            metric: Metric::Count,
+            factor: "Group".to_string(),
+            reviewed_only: false,
+            current_only: false,
+            classifier: None,
+            rules,
+        }
+    }
+
+    #[test]
+    fn the_view_keeps_the_order_of_the_comparison() {
+        let (_d, w) = study();
+        let c = compute(&w, &request(&w, Some(settings().text())));
+        let v = &c.view;
+        assert_eq!(v.measures.len(), 5);
+        assert_eq!(v.factors, ["Group"]);
+        assert_eq!(v.groups.iter().map(|g| (g.name.as_str(), g.color)).collect::<Vec<_>>(), [("A", GROUP_COLORS[0]), ("B", GROUP_COLORS[1])]);
+        let points: Vec<_> = v.points.iter().map(|p| (p.name.as_str(), p.group, p.value, p.stale, p.note.as_str())).collect();
+        assert_eq!(points, [("a", 0, 5.0, false, "picks"), ("b", 0, 7.0, false, "picks"), ("c", 1, 2.0, false, "picks")]);
+        assert_eq!(v.missing, [("d".to_string(), "no result".to_string())]);
+        assert!(c.provenance.iter().any(|l| l == "Values made by: picks (3 scans)"), "{:?}", c.provenance);
+        assert!(c.provenance.iter().any(|l| l.starts_with("Size rule: one particle is 14 to 25 ")), "{:?}", c.provenance);
+        assert!(c.provenance.iter().any(|l| l == "Scans with a value: 3, without: 1"));
+    }
+
+    #[test]
+    fn other_rules_make_values_old_and_without_settings_the_newest_rules_count() {
+        let (_d, w) = study();
+        let other = CountSettings::for_object(30.0, 2.5, 1).text();
+        assert_eq!(compute(&w, &request(&w, Some(other))).view.stale, 3);
+        let none = compute(&w, &request(&w, None));
+        assert_eq!(none.view.stale, 0);
+        assert!(none.provenance.iter().any(|l| l.starts_with("No counting settings are open")));
+    }
+
+    #[test]
+    fn exported_text_carries_where_the_numbers_come_from() {
+        let (_d, w) = study();
+        let c = compute(&w, &request(&w, Some(settings().text())));
+        let text = export_text(&c);
+        assert!(text.starts_with("scan,group,value,reviewed,current\na,A,5,"), "{text}");
+        let end = text.split_once("# Where the numbers come from:\n").unwrap().1;
+        assert_eq!(end.lines().count(), c.provenance.len());
+        assert!(end.lines().all(|l| l.starts_with("# ")));
+        assert!(end.contains(concat!("# Program: RVox ", env!("CARGO_PKG_VERSION"))));
+        assert!(end.contains("# No value for d: no result"));
+    }
+
+    #[test]
+    fn rules_in_plain_words() {
+        let lines = rule_lines(&CountSettings { shell_um: Some(30.0), ..settings() }.text());
+        assert_eq!(lines.len(), 4, "{lines:?}");
+        assert_eq!(lines[2], "Touching particles: split, depth 2 \u{b5}m");
+        assert_eq!(lines[3], "Shell: only objects within 30 \u{b5}m of the specimen");
+        assert_eq!(rule_lines(&settings().text())[3], "Shell: none, objects at any distance count");
+        assert!(rule_lines("").is_empty());
+    }
+
+    #[test]
+    fn a_factor_that_is_not_there_gives_the_first_one() {
+        let factors = ["Side".to_string(), "Group".to_string()];
+        assert_eq!(effective_factor("Group", &factors), "Group");
+        assert_eq!(effective_factor("Gone", &factors), "Side");
+        assert_eq!(effective_factor("Gone", &[]), "Gone");
+    }
+}

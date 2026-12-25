@@ -1479,7 +1479,7 @@ impl RvoxApp {
                     self.state.zoom_at(factor, v2(p - rect.min), vp, now);
                 }
             }
-            if resp.double_clicked() && !l_down {
+            if resp.double_clicked() && !l_down && !picking {
                 if shift {
                     self.state.reset_clip_box();
                 } else {
@@ -1513,11 +1513,11 @@ impl RvoxApp {
 
     /// Compact tab strip over the central area.
     fn tab_strip(&mut self, ui: &mut egui::Ui) {
-        let mut want = self.tab;
         // The analysis tabs exist only with an open project.
         if !self.analysis.has_project() && matches!(self.tab, Tab::Datasets | Tab::Compare) {
             self.tab = Tab::View3d;
         }
+        let mut want = self.tab;
         let tabs: &[Tab] = if self.analysis.has_project() { &[Tab::View3d, Tab::Slice, Tab::Datasets, Tab::Compare] } else { &[Tab::View3d, Tab::Slice] };
         let active_topic = self.tab.info().1;
         egui::Panel::top("tabs").resizable(false).exact_size(30.0).frame(egui::Frame::new().fill(Color32::from_gray(20))).show(ui, |ui| {

@@ -18,7 +18,7 @@
 //! | [`on_exit`] | `on_exit` | save what is open |
 
 use super::RvoxApp;
-use rvox_core::{ClassifierRef, PixelClassifier};
+use rvox_core::{ClassDef, ClassifierRef, PixelClassifier};
 use rvox_measure::SliceRef;
 use rvox_ui_slice::SlicePaint;
 
@@ -89,6 +89,35 @@ impl Analysis {
     }
 }
 
+/// Which class holds the objects to count, and which is the specimen, from the class names.
+/// Every screen uses this one rule, so that the counting settings of the screens agree.
+///
+/// Particle class: the class named "Particle" (upper and lower case do not matter); else the
+/// first class with "particle", "grain" or "object" in its name; else the SECOND class (the
+/// first one is usually the background), or the only class. Specimen class: the first class
+/// with "specimen" in its name that is not the particle class.
+pub(super) fn class_indices(classes: &[ClassDef]) -> (u8, Option<u8>) {
+    let find = |words: &[&str]| {
+        classes
+            .iter()
+            .position(|c| words.iter().any(|w| c.name.to_lowercase().contains(w)))
+            .and_then(|i| u8::try_from(i).ok())
+    };
+    let exact = classes.iter().position(|c| c.name.trim().eq_ignore_ascii_case("particle"));
+    let particle = exact
+        .and_then(|i| u8::try_from(i).ok())
+        .or_else(|| find(&["particle", "grain", "object"]))
+        .unwrap_or(u8::from(classes.len() != 1));
+    let specimen = find(&["specimen"]).filter(|&s| s != particle);
+    (particle, specimen)
+}
+
+/// [`class_indices`] of the classifier in use; without a classifier the second class and no
+/// specimen (picks do not use the classes).
+pub(super) fn classes_in_use(classifier: Option<&PixelClassifier>) -> (u8, Option<u8>) {
+    classifier.map_or((1, None), |c| class_indices(&c.classes))
+}
+
 /// Where heavy analysis work runs: the graphics card of the window, or the CPU without one.
 pub(super) fn compute(app: &RvoxApp) -> rvox_train::Compute {
     match &app.gpu {
@@ -115,8 +144,12 @@ pub(super) fn poll(app: &mut RvoxApp, ctx: &egui::Context) {
 /// What the slice viewer draws over a slice: the overlays of the screens and the brush.
 pub(super) fn slice_paint(analysis: &Analysis, slice: SliceRef) -> SlicePaint<'_> {
     let mut paint = analysis.train.paint(slice);
+    // The objects of the Count screen take a layer that the Train screen leaves free.
+    let objects = analysis.count.layer(slice);
     if paint.below.is_none() {
-        paint.below = analysis.count.layer(slice);
+        paint.below = objects;
+    } else if paint.above.is_none() {
+        paint.above = objects;
     }
     paint
 }

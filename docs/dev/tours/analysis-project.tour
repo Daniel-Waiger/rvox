@@ -1,0 +1,125 @@
+# The project screens: Project menu, project tree, Datasets tab, side panel, new-project dialog,
+# groups, hidden group names.
+#
+# The tour needs a demo project (12 scans in 3 groups with stored results) and two environment
+# variables. Make them first, from the folder of the repository (Linux shell):
+#
+#   export RVOX_TOUR_WORK=$(mktemp -d)        # an empty folder
+#   cargo run -p rvox-app --example make_analysis_demo -- "$RVOX_TOUR_WORK" --older
+#   export RVOX_ANALYSIS_PROJECT=$RVOX_TOUR_WORK/demo.rvoxproj
+#   S=$RVOX_TOUR_WORK/scans
+#   export RVOX_ANALYSIS_ADD_SCAN=$S/specimen_01:$S/specimen_05:$S/specimen_09   # Windows: ";"
+#   rvox --tour docs/dev/tours/analysis-project.tour --tour-out out/project
+#
+# RVOX_ANALYSIS_ADD_SCAN also fills the list of the new-project dialog, because a tour cannot use
+# the file dialog of the system. The tour makes a second project,
+# $RVOX_TOUR_WORK/study_02.rvoxproj: use a new work folder (or delete that project) before a
+# second run.
+
+window 1600 900
+wait 2
+
+# The Project menu.
+click menu.project
+wait 0.6
+shot menu
+key Esc
+
+# The project that is open: tree, table with its results, side panel with the classifiers.
+click region.tab.datasets
+section "Dataset" close
+wait 1
+shot demo-datasets
+click text[1]:"specimen_07"
+wait loaded
+wait settled
+wait 1
+shot demo-open
+
+# Other data in the viewer is not a scan of the project: the result marks stay as they are.
+phantom 64
+wait loaded
+wait 1
+shot other-data
+
+# Hide group names: neutral names in the tree and the table.
+click scans.blind
+wait 1
+shot blind
+click scans.blind
+wait 0.8
+
+# The dialog with the resolution calculator.
+click menu.project
+click menu.project.new
+wait target project.new.create
+wait 3
+click project.new.name
+type "study_02" rate=30
+click project.new.folder
+type "${RVOX_TOUR_WORK}/study_02" rate=60
+click project.new.diameter
+key Ctrl+A
+type "40"
+key Enter
+wait 0.5
+shot new-project
+click project.new.create
+wait 1
+
+# Two groups, then one group for each scan.
+click scans.add-factor
+wait 0.5
+click project.groups.level-name
+type "A"
+key Enter
+wait 0.3
+click project.groups.level-name
+type "B"
+key Enter
+wait 0.5
+shot groups-window
+click project.groups.close
+wait 0.5
+# Row 1: the first "-" on the screen. The second "A" is the entry of the open list (the first
+# one is the group in the tree).
+click text[1]:"-"
+wait 0.5
+click text[2]:"A"
+wait 0.5
+click text[2]:"-"
+wait 0.3
+click text[3]:"A"
+wait 0.5
+click text[3]:"-"
+wait 0.3
+click text[2]:"B"
+wait 0.8
+shot datasets
+
+# A click on a scan in the tree opens it.
+click text[1]:"specimen_05"
+wait loaded
+wait settled
+wait 1
+shot side-panel
+click region.tab.3d
+camera iso
+wait settled
+wait 1
+shot scan-3d
+
+# Remove a scan (the table asks twice).
+click region.tab.datasets
+wait 0.5
+click text[3]:"Remove"
+wait 0.5
+shot remove-asks
+click text:"Yes"
+wait 0.8
+shot removed
+
+click menu.project
+click menu.project.close
+wait 0.8
+shot closed
