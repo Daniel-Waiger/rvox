@@ -282,12 +282,18 @@ impl FeatureSpec {
         (self.sigma_vox * 0.5).max(0.5)
     }
     /// Extra voxels needed on each side of a tile so that the result in the core is exact.
+    /// A sigma that is huge or not finite gives a huge halo, never a panic; the feature
+    /// crates refuse such a sigma.
     pub fn halo(&self) -> u32 {
         let r = gaussian_radius(self.sigma_vox);
         match self.kind {
             FeatureKind::Smoothed => r,
-            FeatureKind::GradientMagnitude | FeatureKind::LaplacianOfGaussian | FeatureKind::HessianEigenvalues => r + 1,
-            FeatureKind::StructureTensorEigenvalues => gaussian_radius(self.inner_sigma()) + 1 + r,
+            FeatureKind::GradientMagnitude | FeatureKind::LaplacianOfGaussian | FeatureKind::HessianEigenvalues => {
+                r.saturating_add(1)
+            }
+            FeatureKind::StructureTensorEigenvalues => {
+                gaussian_radius(self.inner_sigma()).saturating_add(1).saturating_add(r)
+            }
         }
     }
 }
@@ -376,6 +382,12 @@ pub struct PixelClassifier {
     pub trained_voxel_um: f64,
     pub training: TrainingInfo,
 }
+
+/// Class names that the object rules give (`ObjectRecord::class`).
+pub const CLASS_PARTICLE: &str = "particle";
+pub const CLASS_CLUMP: &str = "clump";
+pub const CLASS_ELONGATED: &str = "elongated";
+pub const CLASS_DEBRIS: &str = "debris";
 
 /// Where an object came from and what the reviewer decided.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
@@ -556,16 +568,26 @@ pub struct TargetObject {
 }
 
 /// The content of `project.json` in an analysis project folder.
+///
+/// `version` and `name` must be in the file. Every other field takes its default value
+/// when it is missing, so a later version of the program can add fields (with a default)
+/// and still read older project files.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct AnalysisProject {
     pub version: u32,
     pub name: String,
+    #[serde(default)]
     pub factors: Vec<Factor>,
+    #[serde(default)]
     pub datasets: Vec<DatasetEntry>,
+    #[serde(default)]
     pub classifiers: Vec<ClassifierRef>,
+    #[serde(default)]
     pub results: Vec<ResultRef>,
+    #[serde(default)]
     pub target: Option<TargetObject>,
     /// Hide the factor levels while the user labels and reviews.
+    #[serde(default)]
     pub blind: bool,
 }
 
@@ -635,6 +657,20 @@ mod tests {
         let flat = FeatureSet { neighbourhood: Neighbourhood::Slice2D, ..set };
         assert_eq!(flat.channels(), 1 + 2 + 2);
         assert_eq!(flat.halo(), [10, 10, 0]);
+        // A sigma that is not usable must not overflow.
+        for kind in FeatureKind::ALL {
+            let _ = FeatureSpec { kind, sigma_vox: f32::INFINITY }.halo();
+            let _ = FeatureSpec { kind, sigma_vox: 1e30 }.halo();
+        }
+    }
+
+    #[test]
+    fn project_file_without_newer_fields_still_reads() {
+        let p: AnalysisProject = serde_json::from_str(r#"{"version":1,"name":"old"}"#).unwrap();
+        assert_eq!(p, AnalysisProject { name: "old".into(), ..Default::default() });
+        // But a file without the two fixed fields is not a project.
+        assert!(serde_json::from_str::<AnalysisProject>("{}").is_err());
+        assert!(serde_json::from_str::<AnalysisProject>(r#"{"name":"x"}"#).is_err());
     }
 
     #[test]
