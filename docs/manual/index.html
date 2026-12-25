@@ -144,9 +144,11 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <a class="ch" href="#chapter-07">Menus and tools</a>
 <a class="sec" href="#menu-bar">Menu bar</a>
 <a class="sec" href="#file-menu">File menu</a>
+<a class="sec" href="#project-menu-and-analysis-tabs">Project menu and analysis tabs</a>
 <a class="sec" href="#view-menu">View menu</a>
 <a class="sec" href="#tools-menu">Tools menu</a>
 <a class="sec" href="#help-menu">Help menu</a>
+<a class="sec" href="#updates">Updates</a>
 <a class="sec" href="#keyboard-shortcuts">Keyboard shortcuts</a>
 <a class="sec" href="#command-line">Command line</a>
 <a class="sec" href="#if-something-goes-wrong">If something goes wrong</a>
@@ -157,6 +159,17 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <a class="sec" href="#tutorial-2-measure-a-structure">Tutorial 2: Measure a structure</a>
 <a class="sec" href="#tutorial-3-make-a-movie">Tutorial 3: Make a movie</a>
 <a class="sec" href="#see-also-6">See also</a>
+<a class="ch" href="#chapter-09">Analysis: count objects and compare groups</a>
+<a class="sec" href="#what-an-analysis-project-is">What an analysis project is</a>
+<a class="sec" href="#the-project-menu">The Project menu</a>
+<a class="sec" href="#make-a-project">Make a project</a>
+<a class="sec" href="#the-project-tree-and-the-groups">The project tree and the groups</a>
+<a class="sec" href="#the-datasets-tab">The Datasets tab</a>
+<a class="sec" href="#hide-the-group-names">Hide the group names</a>
+<a class="sec" href="#train-a-classifier">Train a classifier</a>
+<a class="sec" href="#count-objects">Count objects</a>
+<a class="sec" href="#compare-groups">Compare groups</a>
+<a class="sec" href="#limits-3">Limits</a>
 </div><div id="hits"></div></div>
 </nav>
 <main>
@@ -213,19 +226,24 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <tr>
 <td>7</td>
 <td><a href="#chapter-07">Menus and tools</a></td>
-<td>Each menu item, diagnostics, the command line, problems</td>
+<td>Each menu item, updates, diagnostics, the command line, problems</td>
 </tr>
 <tr>
 <td>8</td>
 <td><a href="#chapter-08">Tutorials</a></td>
 <td>Three tutorials with videos: look at a dataset, measure a structure, make a movie</td>
 </tr>
+<tr>
+<td>9</td>
+<td><a href="#chapter-09">Analysis: count objects and compare groups</a></td>
+<td>Projects, train a classifier, count particles, review, compare groups</td>
+</tr>
 </tbody>
 </table>
 <h2 id="words-in-this-manual">Words in this manual</h2>
 <p>The manual uses one word for one thing. For example, a <strong>slice</strong> is one 2D picture of the volume, and a <strong>pane</strong> is one of the three pictures in the orthogonal views. The full list is in <a href="STYLE.md#2-glossary-use-these-words-only">the writing rules</a>.</p>
 <h2 id="the-example-data">The example data</h2>
-<p>The pictures in this manual show a micro-CT scan of a specimen. The loaded volume has 2016 x 2016 x 878 voxels. One voxel is 7.08 µm.</p>
+<p>The pictures in this manual show a micro-CT scan of a specimen. The loaded volume has 2016 x 2016 x 878 voxels. One voxel is 7.08 µm. Chapter 9 uses synthetic data.</p>
 <h2 id="for-maintainers">For maintainers</h2>
 <ul>
 <li>The rules for the text and the pictures are in <a href="STYLE.md">STYLE.md</a>.</li>
@@ -251,7 +269,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <h2 id="what-rvox-is">What RVox is</h2>
 <p>RVox is a viewer for CT data on Windows. It shows a dataset as a 3D volume and as flat slices, and it lets you measure on the slices. It uses the graphics card to draw the volume, so that a large dataset opens in a short time.</p>
 <h2 id="the-window-at-a-glance">The window at a glance</h2>
-<p class="short"><strong>In short:</strong> The window has a menu bar at the top and two tabs below it. A large picture is on the left and a side panel is on the right. A status bar is at the bottom.</p>
+<p class="short"><strong>In short:</strong> The window has a menu bar at the top and two tabs below it. A large picture is on the left and a side panel is on the right. A status bar is at the bottom. With an analysis project open, there are two more tabs and a project tree at the left. See <a href="#chapter-09">Analysis</a>.</p>
 <p><strong>Details</strong></p>
 <p>The window has the same parts on both tabs. The side panel shows other sections on each tab. The pictures in this manual show the example dataset: a 2016 x 2016 x 878 voxel volume with a voxel size of 7.08 µm. A specimen in a container is in the volume.</p>
 <p><img alt="The 3D view tab: the menu bar, the tab strip, the 3D view, the side panel, the flight recorder and the status bar, each with a number" src="img/01/window-3d.jpg"></p>
@@ -896,14 +914,15 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <tbody>
 <tr>
 <td><strong>3D view</strong></td>
-<td><strong>Dataset</strong>, <strong>Load options</strong>, <strong>Render</strong>, <strong>Transfer function</strong>, <strong>Clipping</strong>, <strong>Camera</strong>, and the <strong>Flight recorder</strong> at the bottom</td>
+<td><strong>Dataset</strong>, <strong>Load options</strong>, <strong>Render</strong>, <strong>Transfer function</strong>, <strong>Clipping</strong>, <strong>Camera</strong>, <strong>Pick</strong>, <strong>Count</strong>, <strong>Review</strong>, and the <strong>Flight recorder</strong> at the bottom</td>
 </tr>
 <tr>
 <td><strong>Slice view</strong></td>
-<td><strong>Dataset</strong>, <strong>Slice view</strong>, <strong>Measure</strong></td>
+<td><strong>Dataset</strong>, <strong>Slice view</strong>, <strong>Measure</strong>, <strong>Classifier</strong>, <strong>Features</strong>, <strong>Training</strong></td>
 </tr>
 </tbody>
 </table>
+<p>With an analysis project open, the tab strip also has <strong>Datasets</strong> and <strong>Compare</strong>. The sections <strong>Pick</strong>, <strong>Count</strong>, <strong>Review</strong>, <strong>Classifier</strong>, <strong>Features</strong> and <strong>Training</strong> are for counting objects. See <a href="#chapter-09">Analysis</a>.</p>
 <p class="note"><strong>NOTE:</strong> You can also switch the tab with <strong>View</strong> &gt; <strong>3D view</strong> and <strong>View</strong> &gt; <strong>Slice view</strong>. The key <code>F</code> fits the volume on the <strong>3D view</strong> tab only.</p>
 <p><a id="status"></a></p>
 <h2 id="status-bar">Status bar</h2>
@@ -1110,6 +1129,10 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <td>Pushes the face in and cuts into the volume. <code>Shift</code> + double-click undoes the cuts. See <a href="#carving">Carving</a>.</td>
 </tr>
 <tr>
+<td><a id="viewport.light"></a><code>L</code> + left drag</td>
+<td>Moves the light. The volume does not turn. See <a href="#move-the-light">Move the light</a>.</td>
+</tr>
+<tr>
 <td><a id="viewport.drop"></a>Drop a folder or a file on the window</td>
 <td>Opens it as a dataset. A dark layer with <strong>Drop to open</strong> appears while the files are over the window.</td>
 </tr>
@@ -1174,6 +1197,19 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <p>Fit puts the centre of the volume in the middle of the picture. It sets the distance so that the volume fits in any turn, with a margin of 10 %. <strong>Fit</strong> in the <strong>Camera</strong> section does the same.</p>
 <p><img alt="Two 3D views: a zoomed view and the view after a double-click" src="img/02/mouse-fit.jpg"></p>
 <p><em>Before: the volume is zoomed in. After: a double-click.</em></p>
+<h3 id="move-the-light">Move the light</h3>
+<p class="short"><strong>In short:</strong> Hold <code>L</code> and drag with the left button to move the light. The volume does not turn. Use it to show a shape with its shading.</p>
+<p><strong>Details</strong></p>
+<p>The place of the pointer gives the direction of the light, as on the <a href="#render.light.ball">light ball</a>. The middle of the 3D picture is a light from your side. The large circle and the area outside it give a light from the side.</p>
+<p>While you hold <code>L</code>, a marker shows the light. It is a small sun on a line from the middle of the picture. An empty sun is a light behind the specimen. The text at the top says when the light has no effect.</p>
+<p>To move the light:</p>
+<ol>
+<li>Hold <code>L</code>. The marker appears.</li>
+<li>Press the left button on the 3D picture and keep it down.</li>
+<li>Move the pointer. The shading follows.</li>
+<li>Release the button and then <code>L</code>.</li>
+</ol>
+<p class="note"><strong>NOTE:</strong> <code>L</code> does not work while you type in a field, and not together with <code>Shift</code> or <code>Ctrl</code>. A dataset must be open.</p>
 <p><a id="render"></a></p>
 <h2 id="render-section">Render section</h2>
 <p class="short"><strong>In short:</strong> The <strong>Render</strong> section sets how the program draws the volume: the mode, the quality, the opacity, the light, the background and the overlays.</p>
@@ -1257,6 +1293,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 </tr>
 </tbody>
 </table>
+<p class="note"><strong>NOTE:</strong> The <strong>Lighting</strong> group has more controls than this picture shows. See <a href="#render.lighting">Lighting</a>.</p>
 <h3 id="mode">Mode</h3>
 <p><a id="render.mode"></a>
 <strong>In short:</strong> The mode sets what the picture shows. <strong>Composite</strong> shows colour and opacity. <strong>Max intensity (MIP)</strong> shows the brightest voxel on each ray. Use <strong>Composite</strong> for most work.</p>
@@ -1370,9 +1407,16 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <p><em>From left to right: </em><em>min</em><em> 0.004 and </em><em>max</em><em> 0.271 (automatic), </em><em>min</em><em> 0.08, and </em><em>max</em><em> 0.12.</em></p>
 <h3 id="lighting">Lighting</h3>
 <p><a id="render.lighting"></a>
-<strong>In short:</strong> <strong>Lighting</strong> adds shading. It makes surfaces look solid. The light works in <strong>Composite</strong> and <strong>Isosurface</strong> mode. It is on at first.</p>
+<strong>In short:</strong> <strong>Lighting</strong> adds shading. It makes surfaces look solid. You set the brightness and the place of the light. The light works in <strong>Composite</strong> and <strong>Isosurface</strong> mode. It is on at first.</p>
 <p><strong>Details</strong></p>
-<p>The program takes the direction of a surface from the change of the values around a point. Light shades the surface with that direction. The light is fixed to the camera. It does not turn with the volume. Click the group name to open or close the group.</p>
+<p>The program takes the direction of a surface from the change of the values around a point. Light shades the surface with that direction. Click the group name to open or close the group.</p>
+<p>The colour of a point is the sum of three parts:</p>
+<ul>
+<li><strong>ambient</strong> is the same on all surfaces.</li>
+<li><strong>diffuse</strong> is strongest where a surface faces the light.</li>
+<li><strong>specular</strong> is the small bright reflection.</li>
+</ul>
+<p><strong>intensity</strong> is the brightness of the light source. It multiplies the <strong>diffuse</strong> and <strong>specular</strong> parts. It does not change the <strong>ambient</strong> part.</p>
 <p><img alt="Two 3D views: lighting off on the left and lighting on on the right" src="img/02/render-lighting.jpg"></p>
 <p><em>Before: </em><em>Enabled</em><em> off. After: </em><em>Enabled</em><em> on.</em></p>
 <table>
@@ -1419,9 +1463,69 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <td>-90° to 90°, 21°</td>
 <td>The direction of the light up or down. A positive value lights from above.</td>
 </tr>
+<tr>
+<td><a id="render.light.intensity"></a><strong>intensity</strong></td>
+<td>0 to 3, 1</td>
+<td>The brightness of the light source. 0 leaves only the <strong>ambient</strong> light.</td>
+</tr>
+<tr>
+<td><a id="render.light.ball"></a>Light ball</td>
+<td></td>
+<td>A round picture of a ball. The bright spot shows where the light comes from. Drag on the ball to move the light.</td>
+</tr>
+<tr>
+<td><a id="render.light.presets"></a><strong>Headlight</strong>, <strong>Top left</strong>, <strong>Side</strong></td>
+<td></td>
+<td>Ready-made directions. <strong>Headlight</strong> is from your side. <strong>Side</strong> is from the right, almost along the surface.</td>
+</tr>
+<tr>
+<td><a id="render.light.reset"></a><strong>Reset</strong></td>
+<td></td>
+<td>Sets all light values back to the start values. <strong>Enabled</strong> does not change.</td>
+</tr>
+<tr>
+<td><a id="render.light.space"></a><strong>Light moves with</strong></td>
+<td><strong>Camera</strong>, <strong>Specimen</strong>; <strong>Camera</strong></td>
+<td>What the light is fixed to.</td>
+</tr>
+<tr>
+<td><a id="render.light.point"></a><strong>Point light</strong></td>
+<td>off</td>
+<td>Puts the light at a point near the volume.</td>
+</tr>
+<tr>
+<td><a id="render.light.distance"></a><strong>distance</strong></td>
+<td>0.6 to 10, 2</td>
+<td>The distance of the point light from the centre of the volume. It is grey when <strong>Point light</strong> is off.</td>
+</tr>
 </tbody>
 </table>
 <p>To type a value, click the number in the slider box, type the value and press <code>Enter</code>.</p>
+<p><strong>The direction of the light</strong></p>
+<p>The sliders <strong>azimuth</strong> and <strong>elevation</strong>, the light ball and the three presets set the same direction. They show the light as you see it now. You can also <a href="#move-the-light">move the light</a> in the 3D picture.</p>
+<p>The light ball shows the side of a ball that faces you. A drag outside the ball gives a light from the side. For a light behind the specimen, set <strong>azimuth</strong> above 90° or below -90°. The ball then shows a ring in place of the spot.</p>
+<p>To set the light with the ball:</p>
+<ol>
+<li>Open the <strong>Lighting</strong> group.</li>
+<li>Press the left button on the light ball.</li>
+<li>Drag until the bright spot is where you want the light.</li>
+<li>Release the button.</li>
+</ol>
+<p><strong>Light moves with</strong></p>
+<ul>
+<li><strong>Camera</strong>: the light turns with your view. A shape keeps the same lighting from all sides.</li>
+<li><strong>Specimen</strong>: the light stays fixed on the specimen. When you turn the view, you see the lit side and the dark side.</li>
+</ul>
+<p>The picture does not change at the moment you select one of the two. With <strong>Specimen</strong>, the sliders and the ball change while you turn the view.</p>
+<p><strong>Point light</strong></p>
+<p>A far light has parallel rays: all parts get light from the same direction. A point light is near the volume, so each part gets light from a different direction. <strong>azimuth</strong> and <strong>elevation</strong> give the direction from the centre of the volume to the point. The distance 1 is the longest edge of the volume. The brightness does not decrease with the distance. At a distance below 0.9 the light can be inside the box of the volume.</p>
+<p><strong>Limits</strong></p>
+<ul>
+<li>The light has no effect in <strong>Max intensity (MIP)</strong>, <strong>Min intensity</strong> and <strong>Average (X-ray)</strong> mode.</li>
+<li>The light makes no cast shadows.</li>
+<li>A project file stores the light. A keyframe of the flight recorder stores it too: during playback and in a movie the light moves smoothly from one keyframe to the next. A keyframe from an older project file, and a turntable, do not set the light: the light stays as it is.</li>
+</ul>
+<p>The command line can set the direction and the intensity. See <a href="#cli">Command line</a>.</p>
 <p>The pictures show the <strong>Isosurface</strong> mode, because shading is easy to see on a surface. Each row changes one slider.</p>
 <p><img alt="Nine pictures of the specimen with different ambient, diffuse and specular values" src="img/02/render-light-a.jpg"></p>
 <p><em>Rows: </em><em>ambient</em><em> 0, 0.35 and 1. </em><em>diffuse</em><em> 0, 0.70 and 1. </em><em>specular</em><em> 0, 0.25 and 1.</em></p>
@@ -2340,14 +2444,17 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <p>The <strong>Play</strong> button is grey when the path has no length. <strong>Update</strong>, <strong>Go</strong> and <strong>Remove</strong> are grey when no keyframe is selected. <strong>Export movie</strong>, <strong>Export frames</strong> and <strong>Clear</strong> are grey when the path has no keyframe.</p>
 <p><a id="flight-keyframes"></a></p>
 <h2 id="keyframes">Keyframes</h2>
-<p class="short"><strong>In short:</strong> Move the camera, then click <strong>Add key</strong>. The program stores the camera and the clipping. Add more keyframes to make a path.</p>
+<p class="short"><strong>In short:</strong> Move the camera, then click <strong>Add key</strong>. The program stores the camera, the clipping and the light. Add more keyframes to make a path.</p>
 <p><strong>Details</strong></p>
 <p>A keyframe stores:</p>
 <ul>
 <li>the camera: target point, rotation, distance, field of view and projection;</li>
-<li>the clipping: the clipping box and the cutting plane.</li>
+<li>the clipping: the clipping box and the cutting plane;</li>
+<li>the light: all values of the Lighting group of the Render section.</li>
 </ul>
-<p>A keyframe does <strong>not</strong> store the render mode, the transfer function, the intensity window, the lighting or the background. These stay as they are in the Render section for the whole movie.</p>
+<p>Between two keyframes the light moves smoothly: the direction turns and the intensity and the other values change in a straight line. On or off, <strong>Light moves with</strong> and <strong>Point light</strong> change at the next keyframe.</p>
+<p>A keyframe does <strong>not</strong> store the render mode, the transfer function, the intensity window or the background. These stay as they are in the Render section for the whole movie.</p>
+<p>A keyframe from an older project file, and the keyframes of a turntable, have no light. They leave the light as it is.</p>
 <table>
 <thead>
 <tr>
@@ -2358,15 +2465,15 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <tbody>
 <tr>
 <td><a id="flight.add-key"></a><strong>Add key</strong></td>
-<td>Adds a keyframe with the current camera and clipping. The first keyframe is at 0 s. A later keyframe is at the playhead. If a keyframe is within 0.05 s of the playhead, the new keyframe goes 1 s after the last keyframe.</td>
+<td>Adds a keyframe with the current camera, clipping and light. The first keyframe is at 0 s. A later keyframe is at the playhead. If a keyframe is within 0.05 s of the playhead, the new keyframe goes 1 s after the last keyframe.</td>
 </tr>
 <tr>
 <td><a id="flight.update"></a><strong>Update</strong></td>
-<td>Replaces the selected keyframe with the current camera and clipping. The time stays.</td>
+<td>Replaces the selected keyframe with the current camera, clipping and light. The time stays.</td>
 </tr>
 <tr>
 <td><a id="flight.go"></a><strong>Go</strong></td>
-<td>Moves the camera to the selected keyframe.</td>
+<td>Moves the camera to the selected keyframe and sets its clipping and light.</td>
 </tr>
 <tr>
 <td><a id="flight.remove"></a><strong>Remove</strong></td>
@@ -4004,14 +4111,16 @@ Click <strong>All</strong> for one table with all measurements. Click <strong>By
 <li><a href="#chapter-08">Tutorials</a> - the measurement tutorial.</li>
 </ul></section>
 <section id="chapter-07"><h1>Menus and tools</h1>
-<p>This chapter is a reference of every item in the <strong>File</strong>, <strong>View</strong>, <strong>Tools</strong> and <strong>Help</strong> menus. It also lists the keyboard shortcuts and the command line. At the end it helps you when something goes wrong.</p>
+<p>This chapter is a reference of every item in the <strong>File</strong>, <strong>View</strong>, <strong>Tools</strong> and <strong>Help</strong> menus. The <strong>Project</strong> menu and the <strong>Datasets</strong> and <strong>Compare</strong> tabs are in <a href="#chapter-09">Analysis</a>. This chapter also lists the keyboard shortcuts and the command line. At the end it helps you when something goes wrong.</p>
 <p><strong>In this chapter</strong></p>
 <ul>
 <li><a href="#menu">Menu bar</a></li>
 <li><a href="#menu.file">File menu</a></li>
 <li><a href="#menu.view">View menu</a></li>
+<li><a href="#project-menu-07">Project menu and analysis tabs</a></li>
 <li><a href="#menu.tools">Tools menu</a></li>
 <li><a href="#menu.help">Help menu</a></li>
+<li><a href="#update">Updates</a></li>
 <li><a href="#shortcuts">Keyboard shortcuts</a></li>
 <li><a href="#cli">Command line</a></li>
 <li><a href="#trouble">If something goes wrong</a></li>
@@ -4019,11 +4128,11 @@ Click <strong>All</strong> for one table with all measurements. Click <strong>By
 </ul>
 <p><a id="menu"></a></p>
 <h2 id="menu-bar">Menu bar</h2>
-<p class="short"><strong>In short:</strong> The menu bar is at the top left of the window. It has four menus: <strong>File</strong>, <strong>View</strong>, <strong>Tools</strong> and <strong>Help</strong>. Rest the pointer on an item to read a tooltip.</p>
+<p class="short"><strong>In short:</strong> The menu bar is at the top left of the window. It has five menus: <strong>File</strong>, <strong>Project</strong>, <strong>View</strong>, <strong>Tools</strong> and <strong>Help</strong>. Rest the pointer on an item to read a tooltip.</p>
 <p><strong>Details</strong></p>
 <p>Click a menu name to open the menu. Click an item to run it. Click outside the menu, or press <code>Esc</code>, to close it. A grey item cannot be used now.</p>
 <p><img alt="The menu bar with the four menus" src="img/07/menu-bar.png"></p>
-<p><em>The menu bar. The pointers show File (1), View (2), Tools (3) and Help (4).</em></p>
+<p><em>The menu bar. The pointers show File (1), View (2), Tools (3) and Help (4). The picture is from a version without the </em><em>Project</em><em> menu, which is between </em><em>File</em><em> and </em><em>View</em><em>.</em></p>
 <p><a id="menu.file"></a></p>
 <h2 id="file-menu">File menu</h2>
 <p class="short"><strong>In short:</strong> <strong>File</strong> opens data, saves projects, exports pictures, movies and volumes, and closes the program.</p>
@@ -4136,6 +4245,13 @@ Click <strong>All</strong> for one table with all measurements. Click <strong>By
 <p><img alt="The Export volume submenu" src="img/07/menu-export-volume.png"></p>
 <p><em>The four volume formats.</em></p>
 <p>If the full-resolution data is not loaded yet, the program shows "Wait until the full-resolution data has loaded before exporting." If no data is open it shows "Open a dataset first."</p>
+<p><a id="project-menu-07"></a></p>
+<h2 id="project-menu-and-analysis-tabs">Project menu and analysis tabs</h2>
+<ul>
+<li><strong>Project</strong> makes, opens and closes an analysis project and adds scans to it. See <a href="#menu.project">The Project menu</a>.</li>
+<li>With a project open, the <strong>Datasets</strong> tab lists the scans. See <a href="#scans">The Datasets tab</a>.</li>
+<li>With a project open, the <strong>Compare</strong> tab compares the groups. See <a href="#compare">Compare groups</a>.</li>
+</ul>
 <p><a id="menu.view"></a></p>
 <h2 id="view-menu">View menu</h2>
 <p class="short"><strong>In short:</strong> <strong>View</strong> changes the camera, the overlays, the tab and the panels.</p>
@@ -4333,7 +4449,7 @@ Notes:
 <p>The paths in the log lines hold your Windows user name. Remove it before you send the text to other people. The log file is <code>rvox.log</code> in <code>%LOCALAPPDATA%\rvox\logs</code>. At 5 MB the program starts a new file and keeps 3 old ones (<code>rvox.log.1</code> to <code>rvox.log.3</code>). Warnings and errors are written at once. A crash is also written to the log.</p>
 <p><a id="menu.help"></a></p>
 <h2 id="help-menu">Help menu</h2>
-<p class="short"><strong>In short:</strong> <strong>Help</strong> opens the manual, the list of mouse controls and the About window.</p>
+<p class="short"><strong>In short:</strong> <strong>Help</strong> opens the manual, the list of mouse controls, the updates and the About window.</p>
 <p><strong>Details</strong></p>
 <p><img alt="The Help menu" src="img/07/menu-help.png"></p>
 <p><em>The Help menu.</em></p>
@@ -4352,6 +4468,18 @@ Notes:
 <tr>
 <td><a id="menu.help.mouse-controls"></a><strong>Mouse controls</strong></td>
 <td>Opens the <strong>Mouse controls</strong> window.</td>
+</tr>
+<tr>
+<td><a id="menu.help.check-updates"></a><strong>Check for updates...</strong></td>
+<td>Asks for a newer version and shows the result. See <a href="#update">Updates</a>.</td>
+</tr>
+<tr>
+<td><a id="menu.help.whats-new"></a><strong>What's new...</strong></td>
+<td>Lists what changed in this version and in the older ones. It does not use the network.</td>
+</tr>
+<tr>
+<td><a id="menu.help.go-back"></a><strong>Go back to the previous version...</strong></td>
+<td>Brings back the version from before the last update. It is grey when there is none. See <a href="#update-go-back">Go back</a>.</td>
 </tr>
 <tr>
 <td><a id="menu.help.about"></a><strong>About RVox</strong></td>
@@ -4375,6 +4503,138 @@ Notes:
 <p>It shows "RVox" with the version number, the short description, the priorities (load speed, clear errors, features) and the line "GPU: name (graphics API)".</p>
 <p><img alt="The About RVox window" src="img/07/about.png"></p>
 <p><em>The About RVox window.</em></p>
+<p><a id="update"></a></p>
+<h2 id="updates">Updates</h2>
+<p class="short"><strong>In short:</strong> RVox looks for a new version once a day. You see what changed, and you decide. The version that you had is kept, so you can go back.</p>
+<p><strong>Details</strong></p>
+<p>RVox is a folder, not an installed program. An update changes the files in that folder. It works in the Windows download when you can write in the folder.</p>
+<p><strong>What RVox asks, and when</strong></p>
+<p>When RVox starts, it checks the time of the last check. After one day or more, it asks again. The window appears first; the check runs in the background.</p>
+<ul>
+<li>The list of versions comes from <code>api.github.com</code>. The download comes from <code>github.com</code> and its file servers. RVox contacts no other host for updates.</li>
+<li>The request holds the name and the version of the program. It holds nothing about you, your computer or your data. As with each web page, the server sees your network address.</li>
+<li>RVox uses the proxy of the Windows internet settings, or the variable <code>HTTPS_PROXY</code>. It does not read a proxy script.</li>
+<li>RVox uses the certificates of Windows. A certificate that your administrator added there is accepted.</li>
+<li>A check that fails at start is only written to the log. No window appears.</li>
+</ul>
+<p><strong>The window Update RVox</strong></p>
+<p>The window opens when a newer version exists. It shows your version, the new version, the size of the download and the changes. The changes are grouped by version, the newest first.</p>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a id="update.now"></a><strong>Update now</strong></td>
+<td>Downloads the new version and installs it. A bar shows the progress.</td>
+</tr>
+<tr>
+<td><a id="update.skip"></a><strong>Skip this version</strong></td>
+<td>RVox does not offer this version by itself again. A newer version is offered. <strong>Check for updates...</strong> still offers it.</td>
+</tr>
+<tr>
+<td><a id="update.later"></a><strong>Later</strong>, <strong>Not now</strong></td>
+<td>Closes the window. Nothing changes.</td>
+</tr>
+<tr>
+<td><a id="update.check-at-start"></a><strong>Check for updates at start</strong></td>
+<td>On at first. Turn it off to stop the daily check.</td>
+</tr>
+<tr>
+<td><a id="update.cancel"></a><strong>Cancel</strong></td>
+<td>Stops the download. Nothing changes. It is grey during the last short step, when the files are exchanged.</td>
+</tr>
+<tr>
+<td><a id="update.restart"></a><strong>Restart now</strong></td>
+<td>Closes RVox and starts the current version. The open dataset opens again.</td>
+</tr>
+<tr>
+<td><a id="update.restart-later"></a><strong>Later</strong> (after an update)</td>
+<td>You go on with your work. The new version starts the next time.</td>
+</tr>
+<tr>
+<td><a id="update.download-page"></a><strong>Open the download page</strong></td>
+<td>Opens the page with all versions in your web browser. It appears when RVox cannot do the work.</td>
+</tr>
+<tr>
+<td><a id="update.close"></a><strong>Close</strong></td>
+<td>Closes the window.</td>
+</tr>
+</tbody>
+</table>
+<p>To update:</p>
+<ol>
+<li>Click <strong>Update now</strong>. The bar shows the download.</li>
+<li>Wait for the text "Version ... is installed".</li>
+<li>Save your project and export your measurements.</li>
+<li>Click <strong>Restart now</strong>.</li>
+</ol>
+<p class="caution"><strong>CAUTION:</strong> <strong>Restart now</strong> closes RVox. Work that you did not save or export is lost.</p>
+<p>RVox accepts a download only when its size and its SHA-256 checksum are the ones in the list of versions. The program is not code-signed, so RVox cannot check a signature.</p>
+<p class="note"><strong>NOTE:</strong> When an update cannot finish, RVox puts the old files back and tells you the reason. Close other windows that show files of the program folder, then try again.</p>
+<p><a id="update-go-back"></a></p>
+<h3 id="go-back-to-the-previous-version">Go back to the previous version</h3>
+<p class="short"><strong>In short:</strong> If something does not work in a new version, go back to the version that you had.</p>
+<p><strong>Details</strong></p>
+<ol>
+<li>Click <strong>Help</strong> &gt; <strong>Go back to the previous version...</strong>. The window names both versions.</li>
+<li>Click <a id="update.go-back"></a><strong>Go back</strong>, or <a id="update.go-back.cancel"></a><strong>Cancel</strong> to keep the present version.</li>
+<li>Click <strong>Restart now</strong>.</li>
+</ol>
+<p>RVox keeps one earlier version, in the folder <code>versions\previous</code>. When you go back, the newer version is kept there. So you can change again in the same way. After you go back, the daily check does not offer the newer version again. <strong>Check for updates...</strong> offers it.</p>
+<p><a id="update-not-starting"></a></p>
+<h3 id="if-the-new-version-does-not-start">If the new version does not start</h3>
+<p class="short"><strong>In short:</strong> Start the earlier version from the folder <code>versions\previous</code>. It puts itself back.</p>
+<p><strong>Details</strong></p>
+<ol>
+<li>Open the folder that holds <code>rvox.exe</code>.</li>
+<li>Open the folder <code>versions</code>, then the folder <code>previous</code>.</li>
+<li>Double-click <code>rvox.exe</code> there. A window asks if this version must be the current one again.</li>
+<li>Click <a id="update.make-current"></a><strong>Make it current</strong>.</li>
+<li>Click <strong>Restart now</strong>.</li>
+</ol>
+<p>The command <code>versions\previous\rvox.exe update revert</code> does the same without a window. Use it when no window appears.</p>
+<p><a id="update-off"></a></p>
+<h3 id="for-administrators">For administrators</h3>
+<p class="short"><strong>In short:</strong> You can turn updates off, and you can do all update steps on the command line.</p>
+<p><strong>Details</strong></p>
+<p>RVox does not check by itself, and does not change its folder, in these cases:</p>
+<ul>
+<li>The file <code>no-updates.txt</code> is next to <code>rvox.exe</code>. An empty file is sufficient.</li>
+<li>The environment variable <code>RVOX_NO_UPDATE</code> is set.</li>
+<li>The user cannot write in the program folder.</li>
+<li>The program file does not have the name <code>rvox.exe</code>.</li>
+</ul>
+<p><strong>Check for updates...</strong> then gives the reason and the button <strong>Open the download page</strong>.</p>
+<p>The commands <code>rvox update check</code>, <code>rvox update install</code>, <code>rvox update revert</code> and <code>rvox update status</code> work without a window. See <a href="#cli">Command line</a>.</p>
+<p>Several users can share one program folder. Only one RVox can change the folder at a time. A running RVox goes on working after an update; the new version starts the next time.</p>
+<p>The program folder holds these folders after an update:</p>
+<table>
+<thead>
+<tr>
+<th>Folder or file</th>
+<th>Contents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>versions\previous</code></td>
+<td>The complete earlier version.</td>
+</tr>
+<tr>
+<td><code>versions\state.json</code></td>
+<td>Which version is where.</td>
+</tr>
+<tr>
+<td><code>versions\staging</code></td>
+<td>The download while it is checked. It is emptied after use.</td>
+</tr>
+</tbody>
+</table>
+<p class="note"><strong>NOTE:</strong> Files of your own in the program folder stay where they are. Do not keep files of your own in the folders <code>manual</code> and <code>versions</code>: an update replaces them.</p>
 <p><a id="shortcuts"></a></p>
 <h2 id="keyboard-shortcuts">Keyboard shortcuts</h2>
 <p class="short"><strong>In short:</strong> One table lists all keys.</p>
@@ -4500,9 +4760,29 @@ Notes:
 <td>Plays the MP4 movie in the web browser. <code>--no-open</code> only writes the player page and prints its path.</td>
 <td><code>rvox play spin.mp4</code></td>
 </tr>
+<tr>
+<td><code>update check</code></td>
+<td>Says if a newer version exists, and what it brings. It installs nothing.</td>
+<td><code>rvox update check</code></td>
+</tr>
+<tr>
+<td><code>update install</code></td>
+<td>Downloads and installs the newest version. It keeps the present one.</td>
+<td><code>rvox update install</code></td>
+</tr>
+<tr>
+<td><code>update revert</code></td>
+<td>Goes back to the earlier version.</td>
+<td><code>rvox update revert</code></td>
+</tr>
+<tr>
+<td><code>update status</code></td>
+<td>Prints the program folder, the versions in it and whether updates are possible.</td>
+<td><code>rvox update status</code></td>
+</tr>
 </tbody>
 </table>
-<p><code>PATH</code> is a dataset folder, a slice file in it, or a volume file. Options of <code>render</code> and <code>turntable</code>: <code>--out FILE</code> (required), <code>--size WIDTHxHEIGHT</code>, <code>--mode composite|mip|minip|average|iso</code>, <code>--preset NAME</code>, <code>--view front|back|left|right|top|bottom|iso|slice</code>, <code>--step N</code> (fixed decimation step, 1 is full resolution; the default is automatic) and <code>--no-cache</code>. <code>info</code> takes <code>--step</code> and <code>--no-cache</code>. A picture from the command line uses the preset <strong>Greyscale</strong> if you give no preset, the automatic window and all three overlays. The <code>render</code> command always draws the overlays and has no option to switch them off. The movie format comes from the extension: <code>.mp4</code> or <code>.avi</code>, quality 90.</p>
+<p><code>PATH</code> is a dataset folder, a slice file in it, or a volume file. Options of <code>render</code> and <code>turntable</code>: <code>--out FILE</code> (required), <code>--size WIDTHxHEIGHT</code>, <code>--mode composite|mip|minip|average|iso</code>, <code>--preset NAME</code>, <code>--view front|back|left|right|top|bottom|iso|slice</code>, <code>--light AZIMUTH,ELEVATION</code> (direction of the light in degrees, for example <code>-45,45</code>), <code>--light-intensity X</code> (0 to 3, default 1), <code>--step N</code> (fixed decimation step, 1 is full resolution; the default is automatic) and <code>--no-cache</code>. <code>info</code> takes <code>--step</code> and <code>--no-cache</code>. A picture from the command line uses the preset <strong>Greyscale</strong> if you give no preset, the automatic window and all three overlays. The <code>render</code> command always draws the overlays and has no option to switch them off. The movie format comes from the extension: <code>.mp4</code> or <code>.avi</code>, quality 90.</p>
 <p>Example of <code>rvox info</code> on the example data:</p>
 <pre><code class="language-text">Dataset:      110.26_5_0.25AI_4K_3.5um__rec
 Folder:       D:/scans/example/REC
@@ -4563,6 +4843,9 @@ From cache:   yes
 <li>The <strong>Diagnostics</strong> and <strong>Log</strong> windows show your Windows user name in paths.</li>
 <li>A fixed decimation step can give a volume that is too large for the graphics card. The program only shows a warning.</li>
 <li>The <code>render</code> command always draws the overlays.</li>
+<li>Versions before 0.2.0 cannot update themselves. Download the new version by hand one time.</li>
+<li>RVox keeps only one earlier version.</li>
+<li>Updates from inside the program are for the Windows download only.</li>
 </ul>
 <p><strong>See also</strong></p>
 <ul>
@@ -5757,6 +6040,1144 @@ From cache:   yes
 <li><a href="#slice">Slice view</a></li>
 <li><a href="#measure">Measure</a></li>
 <li><a href="#menu">Menus and tools</a></li>
+</ul></section>
+<section id="chapter-09"><h1>Analysis: count objects and compare groups</h1>
+<p>This chapter shows how to count particles in many scans and how to compare groups of specimens. You make a project, train a classifier, count the objects of each scan and compare the groups. You can also pick and count objects in one open dataset without a project.</p>
+<p>The pictures in this chapter do not show the example dataset. They show a synthetic demo project (12 small scans in the groups A, B and C) and the built-in phantom. The numbers in the pictures are examples only.</p>
+<p><strong>In this chapter</strong></p>
+<ul>
+<li><a href="#project">What an analysis project is</a></li>
+<li><a href="#menu.project">The Project menu</a></li>
+<li><a href="#project.new.create">Make a project</a></li>
+<li><a href="#project.legend">The project tree and the groups</a></li>
+<li><a href="#scans">The Datasets tab</a></li>
+<li><a href="#scans.blind">Hide the group names</a></li>
+<li><a href="#train">Train a classifier</a></li>
+<li><a href="#count">Count objects</a></li>
+<li><a href="#count.review">Review a count</a></li>
+<li><a href="#compare">Compare groups</a></li>
+<li><a href="#limits-09">Limits</a></li>
+</ul>
+<p><a id="project"></a></p>
+<h2 id="what-an-analysis-project-is">What an analysis project is</h2>
+<p class="short"><strong>In short:</strong> An analysis project is a folder that holds a list of scans, their groups, the classifiers and the results. The scans stay where they are. RVox does not copy and does not change them.</p>
+<p><strong>Details</strong></p>
+<p>The work goes in this order:</p>
+<ol>
+<li><a href="#project.new.create">Make a project</a> and add the scans. Give each scan a group.</li>
+<li><a href="#train">Train a classifier</a>: paint some voxels of each class on a few scans.</li>
+<li><a href="#count">Count</a> the objects of each scan, and <a href="#count.review">review</a> the doubtful ones.</li>
+<li><a href="#compare">Compare</a> the groups.</li>
+</ol>
+<p>The project folder holds these files. Do not change them by hand.</p>
+<table>
+<thead>
+<tr>
+<th>File or folder</th>
+<th>Contents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>project.json</code></td>
+<td>The name, the scans, the groups and the list of classifiers and results.</td>
+</tr>
+<tr>
+<td><code>project.json.bak</code></td>
+<td>The project file from before the last save.</td>
+</tr>
+<tr>
+<td><code>labels/</code></td>
+<td>The voxels that you painted, for each scan.</td>
+</tr>
+<tr>
+<td><code>classifiers/</code></td>
+<td>One file for each saved version of a classifier.</td>
+</tr>
+<tr>
+<td><code>results/</code></td>
+<td>For each scan: the class of each voxel, the object table and a record of how they were made.</td>
+</tr>
+</tbody>
+</table>
+<p>The project knows each scan by the place of its files. When you move the files of a scan, use <a href="#scans.relink">Relink</a>.</p>
+<p class="note"><strong>NOTE:</strong> <strong>File</strong> &gt; <strong>Save project...</strong> is a different thing. It stores one view of one dataset (see <a href="#menu.file">File menu</a>). Use the <strong>Project</strong> menu for an analysis project.</p>
+<p><a id="menu.project"></a></p>
+<h2 id="the-project-menu">The Project menu</h2>
+<p class="short"><strong>In short:</strong> <strong>Project</strong> makes, opens and closes an analysis project, and adds scans to it.</p>
+<p><strong>Details</strong></p>
+<p><img alt="The Project menu" src="img/09/project-menu.png"></p>
+<p><em>The </em><em>Project</em><em> menu while a project is open. Without a project, the last four items are grey.</em></p>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a id="menu.project.new"></a><strong>New project...</strong></td>
+<td>Opens the dialog <a href="#project.new.create">New analysis project</a>.</td>
+</tr>
+<tr>
+<td><a id="menu.project.open"></a><strong>Open project...</strong></td>
+<td>Asks for the folder of a project and opens it. The program loads the newest stored classifier.</td>
+</tr>
+<tr>
+<td><a id="menu.project.close"></a><strong>Close project</strong></td>
+<td>Saves and closes the project. The loaded scan stays on the screen. The <strong>Datasets</strong> and <strong>Compare</strong> tabs go away.</td>
+</tr>
+<tr>
+<td><a id="menu.project.add-scans"></a><strong>Add scans...</strong></td>
+<td>Asks for one or more scan folders and adds them.</td>
+</tr>
+<tr>
+<td><a id="menu.project.add-volumes"></a><strong>Add volume files...</strong></td>
+<td>Asks for scans that are one file each (NRRD, MHD, TIFF, RAW) and adds them.</td>
+</tr>
+<tr>
+<td><a id="menu.project.blind"></a><strong>Hide group names</strong></td>
+<td>See <a href="#scans.blind">Hide the group names</a>.</td>
+</tr>
+</tbody>
+</table>
+<p>A scan gets the name of its folder or file. A scan that is in the project already is not added again.</p>
+<p><a id="project.new.create"></a></p>
+<h2 id="make-a-project">Make a project</h2>
+<p class="short"><strong>In short:</strong> Give a name, a folder, the scans and the diameter of the smallest object that you want to find. The dialog says if the scans can show such an object.</p>
+<p><strong>Details</strong></p>
+<p><img alt="The dialog New analysis project with the resolution table and three pictures of a sampled object" src="img/09/new-project.png"></p>
+<p><em>The dialog </em><em>New analysis project</em><em>, with three scans and a smallest object of 40 µm.</em></p>
+<ol>
+<li>Click <strong>Project</strong> &gt; <strong>New project...</strong>.</li>
+<li>Type a name in <strong>Name</strong>.</li>
+<li>Type a folder in <strong>Folder</strong>, or click <strong>Browse...</strong>. When the folder that you choose is not empty, RVox makes a new folder in it.</li>
+<li>Click <strong>Add scans...</strong> and select the scan folders. You can also add scans later.</li>
+<li>Type the diameter of the smallest object in <strong>Smallest object to find, diameter</strong>.</li>
+<li>Read the resolution table.</li>
+<li>Click <strong>Create project</strong>. The program opens the <strong>Datasets</strong> tab.</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a id="project.new.name"></a><strong>Name</strong></td>
+<td>The name of the project.</td>
+</tr>
+<tr>
+<td><a id="project.new.folder"></a><strong>Folder</strong></td>
+<td>The folder for the project files. No scan is copied into it.</td>
+</tr>
+<tr>
+<td><a id="project.new.browse"></a><strong>Browse...</strong></td>
+<td>Asks for the folder.</td>
+</tr>
+<tr>
+<td><a id="project.new.add-scans"></a><strong>Add scans...</strong></td>
+<td>Adds scan folders. The list shows the voxel size and the size of each scan.</td>
+</tr>
+<tr>
+<td><a id="project.new.diameter"></a><strong>Smallest object to find, diameter</strong></td>
+<td>The diameter in micrometres. The size limits of the count come from it. The start value is 25 µm.</td>
+</tr>
+<tr>
+<td><a id="project.new.resolution"></a>Resolution table</td>
+<td>For each load step: the voxel size, the voxels across the object and what works.</td>
+</tr>
+<tr>
+<td><a id="project.new.picture"></a>Three pictures</td>
+<td>One round object as the scan sees it at the load steps 1, 2 and 4.</td>
+</tr>
+<tr>
+<td><a id="project.new.formula"></a>Formula</td>
+<td>The calculation for load step 1, with your numbers.</td>
+</tr>
+<tr>
+<td><a id="project.new.cancel"></a><strong>Cancel</strong></td>
+<td>Closes the dialog. No project is made. <code>Esc</code> does the same.</td>
+</tr>
+</tbody>
+</table>
+<p>The <strong>Create project</strong> button is grey until there is a name and a folder.</p>
+<p><a id="resolution-check"></a></p>
+<h3 id="the-resolution-check">The resolution check</h3>
+<p><strong>Voxels across</strong> is the number of voxels that lie side by side across the smallest object:</p>
+<p><code>voxels across = diameter / (voxel size x load step)</code></p>
+<p>The load step is the decimation of the load: 1 keeps each voxel, 2 keeps each second voxel on each axis. See <a href="#load.decimation">Decimation</a>.</p>
+<table>
+<thead>
+<tr>
+<th>Voxels across</th>
+<th>Verdict</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>8 or more</td>
+<td><strong>Good</strong></td>
+<td>You can count, split touching objects and measure sizes.</td>
+</tr>
+<tr>
+<td>4 to less than 8</td>
+<td><strong>Count only</strong></td>
+<td>Touching objects and sizes are not reliable.</td>
+</tr>
+<tr>
+<td>Less than 4</td>
+<td><strong>Too coarse</strong></td>
+<td>Objects cannot be told from noise.</td>
+</tr>
+</tbody>
+</table>
+<p>Example: the smallest object is 40 µm and the voxel size is 5 µm.</p>
+<table>
+<thead>
+<tr>
+<th>Load step</th>
+<th>Calculation</th>
+<th>Verdict</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>40 / (5 x 1) = 8 voxels</td>
+<td>Good</td>
+</tr>
+<tr>
+<td>2</td>
+<td>40 / (5 x 2) = 4 voxels</td>
+<td>Count only</td>
+</tr>
+<tr>
+<td>4</td>
+<td>40 / (5 x 4) = 2 voxels</td>
+<td>Too coarse</td>
+</tr>
+</tbody>
+</table>
+<p>When the voxel sizes of the scans differ, the table uses the largest one. The limits of 4 and 8 voxels are a rule of thumb.</p>
+<p class="caution"><strong>CAUTION:</strong> Training and counting use the volume that is loaded. <strong>Auto</strong> decimation can load a large scan at a reduced size. Before you paint or count, open <strong>Load options</strong> and set <strong>Decimation</strong> to <strong>1</strong>. Click <strong>Reload with these options</strong>.</p>
+<p><a id="project.legend"></a></p>
+<h2 id="the-project-tree-and-the-groups">The project tree and the groups</h2>
+<p class="short"><strong>In short:</strong> With a project open, a panel at the left lists the scans by group. Three marks show the state of each scan. A click on a scan opens it.</p>
+<p><strong>Details</strong></p>
+<p><img alt="The project tree at the left and the table of the Datasets tab" src="img/09/datasets.png"></p>
+<p><em>The project tree (left) and the table of the </em><em>Datasets</em><em> tab (right).</em></p>
+<table>
+<thead>
+<tr>
+<th>Mark</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>L</strong> filled</td>
+<td>The scan has voxels that you painted.</td>
+</tr>
+<tr>
+<td><strong>S</strong> filled</td>
+<td>The scan has a current result.</td>
+</tr>
+<tr>
+<td><strong>S!</strong> amber</td>
+<td>The result is older: another classifier version or other rules made it.</td>
+</tr>
+<tr>
+<td><strong>R</strong> filled</td>
+<td>You reviewed the count.</td>
+</tr>
+<tr>
+<td><strong>R…</strong> amber</td>
+<td>A review is in progress.</td>
+</tr>
+<tr>
+<td>A mark that is not filled</td>
+<td>Not done.</td>
+</tr>
+</tbody>
+</table>
+<p>The legend also lists <strong>S…</strong> (running). This version does not show it on a scan.</p>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a id="project.scan"></a>Row of a scan</td>
+<td>Opens the scan. Its tooltip gives the state in words.</td>
+</tr>
+<tr>
+<td><a id="project.group"></a>Row of a group</td>
+<td>Folds or unfolds the scans of the group.</td>
+</tr>
+<tr>
+<td><a id="project.add-scans"></a><strong>Add scans...</strong></td>
+<td>Adds scans to the project.</td>
+</tr>
+<tr>
+<td><a id="project.groups"></a><strong>Groups...</strong></td>
+<td>Opens the window <strong>Groups and factors</strong>.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="groups-and-factors">Groups and factors</h3>
+<p>A <strong>factor</strong> is one way to group the scans, for example "Treatment". Its levels are the groups. A new project has the factor <strong>Group</strong> without groups.</p>
+<p><img alt="The window Groups and factors" src="img/09/groups-window.png"></p>
+<p><em>The window </em><em>Groups and factors</em><em>.</em></p>
+<ol>
+<li>Click <strong>Groups...</strong>.</li>
+<li>Type the name of a group in the field below the factor. Press <code>Enter</code>.</li>
+<li>Do this for each group, then click <strong>Close</strong>.</li>
+<li>In the <strong>Datasets</strong> tab, choose the group of each scan.</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a id="project.groups.level-name"></a>Field below a factor</td>
+<td>The name of a new group.</td>
+</tr>
+<tr>
+<td><a id="project.groups.add-level"></a><strong>Add group</strong></td>
+<td>Adds the group.</td>
+</tr>
+<tr>
+<td><a id="project.groups.factor-name"></a><strong>Name</strong> (New factor)</td>
+<td>The name of a new factor.</td>
+</tr>
+<tr>
+<td><a id="project.groups.factor-levels"></a><strong>Groups</strong> (New factor)</td>
+<td>The names of its groups, with commas between them.</td>
+</tr>
+<tr>
+<td><a id="project.groups.add-factor"></a><strong>Add factor</strong></td>
+<td>Adds the factor.</td>
+</tr>
+<tr>
+<td><a id="project.groups.group-by"></a><strong>Group the scans by</strong></td>
+<td>Shows only with two factors or more. It selects the factor of the project tree and of <strong>Compare</strong>.</td>
+</tr>
+<tr>
+<td><a id="project.groups.close"></a><strong>Close</strong></td>
+<td>Closes the window.</td>
+</tr>
+</tbody>
+</table>
+<p class="note"><strong>NOTE:</strong> You cannot rename or remove a group or a factor in this version.</p>
+<p><a id="tabs.datasets"></a>
+<a id="scans"></a></p>
+<h2 id="the-datasets-tab">The Datasets tab</h2>
+<p class="short"><strong>In short:</strong> The <strong>Datasets</strong> tab shows one row for each scan: its group, its voxel size, its state and its count.</p>
+<p><strong>Details</strong></p>
+<p>The tab shows when a project is open. Click a scan name to open the scan. Then use the <strong>3D view</strong> and <strong>Slice view</strong> tabs.</p>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a id="scans.add"></a><strong>Add scans...</strong></td>
+<td>Adds scan folders.</td>
+</tr>
+<tr>
+<td><a id="scans.add-factor"></a><strong>Add factor...</strong></td>
+<td>Opens the window <strong>Groups and factors</strong>.</td>
+</tr>
+<tr>
+<td><a id="scans.run-all"></a><strong>Run on all...</strong></td>
+<td>Counts the scans of the project with the classifier in use. See <a href="#run-on-all">Run on all</a>.</td>
+</tr>
+<tr>
+<td><a id="scans.search"></a><strong>Search scans</strong></td>
+<td>Shows only the scans whose name or group has the words that you type.</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a id="scans.open"></a><strong>Scan</strong></td>
+<td>The name. A click opens the scan.</td>
+</tr>
+<tr>
+<td><a id="scans.level"></a><strong>Group</strong></td>
+<td>A list. Choose the group of the scan. There is one column for each factor.</td>
+</tr>
+<tr>
+<td><a id="scans.voxel"></a><strong>Voxel µm</strong></td>
+<td>The edge of one voxel. "-" means that the files do not give it. Set it in the <a href="#project.info.voxel">Project section</a>.</td>
+</tr>
+<tr>
+<td><a id="scans.resolution"></a><strong>Resolution</strong></td>
+<td>The voxels across the smallest object at load step 1. See <a href="#resolution-check">The resolution check</a>.</td>
+</tr>
+<tr>
+<td><a id="scans.labels"></a><strong>Labels</strong></td>
+<td>"yes" when you painted voxels on this scan.</td>
+</tr>
+<tr>
+<td><a id="scans.result"></a><strong>Segmentation</strong></td>
+<td>The classifier version of the stored result, and "current" or "older".</td>
+</tr>
+<tr>
+<td><a id="scans.count"></a><strong>Count</strong></td>
+<td>The number of particles. A clump counts as its estimated number.</td>
+</tr>
+<tr>
+<td><a id="scans.review"></a><strong>Review</strong></td>
+<td>"not yet", the number of objects that wait, or "reviewed".</td>
+</tr>
+<tr>
+<td><a id="scans.source"></a><strong>Source</strong></td>
+<td>"found", "moved" or "changed".</td>
+</tr>
+<tr>
+<td><a id="scans.relink"></a><strong>Relink...</strong></td>
+<td>Shows when the files are moved or changed. Point the project at the files again.</td>
+</tr>
+<tr>
+<td><a id="scans.remove"></a><strong>Remove</strong></td>
+<td>Takes the scan out of the project. The program asks first.</td>
+</tr>
+<tr>
+<td><a id="scans.remove.yes"></a><strong>Yes</strong></td>
+<td>Removes the scan. The scan files, the labels and the result files stay on the disk.</td>
+</tr>
+<tr>
+<td><a id="scans.remove.no"></a><strong>No</strong></td>
+<td>Keeps the scan.</td>
+</tr>
+</tbody>
+</table>
+<p><a id="run-on-all"></a></p>
+<h3 id="run-on-all-2">Run on all</h3>
+<p class="short"><strong>In short:</strong> <strong>Run on all...</strong> counts one scan after the other, so that you do not open each scan yourself.</p>
+<p><img alt="The window Run on all scans over the table of the Datasets tab" src="img/09/run-all.png"></p>
+<p><em>The window </em><em>Run on all scans</em><em>. Two scans of the demo project have no result.</em></p>
+<p>It needs a saved classifier in use and the smallest object of the project. A small window asks which scans to count. Each scan is counted with the same size limits, and each result is saved as with <strong>Save result</strong>. While the run goes, the progress shows above the table and the <strong>Count</strong> section is off. A scan that fails does not stop the run. The reason shows at the end.</p>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a id="scans.run-all.all"></a><strong>All scans</strong></td>
+<td>Counts each scan again.</td>
+</tr>
+<tr>
+<td><a id="scans.run-all.missing"></a><strong>Only scans without a current result</strong></td>
+<td>Counts the scans with no result or with an older one. This is the start choice.</td>
+</tr>
+<tr>
+<td><a id="scans.run-all.run"></a><strong>Run</strong></td>
+<td>Starts the run. The open scan stays open.</td>
+</tr>
+<tr>
+<td><a id="scans.run-all.cancel"></a><strong>Cancel</strong> (window)</td>
+<td>Closes the window. Nothing is counted.</td>
+</tr>
+<tr>
+<td><a id="scans.run-all.stop"></a><strong>Cancel</strong> (progress)</td>
+<td>Stops the run. The scans that are finished stay saved.</td>
+</tr>
+<tr>
+<td><a id="scans.run-all.close"></a><strong>Close</strong></td>
+<td>Takes away the lines about the last run.</td>
+</tr>
+</tbody>
+</table>
+<p><img alt="The Datasets tab after a run: a line with the number of counted scans above the table" src="img/09/run-all-done.png"></p>
+<p><em>After a run of all scans. Each scan has a current result, and no count is reviewed.</em></p>
+<p class="caution"><strong>CAUTION:</strong> A new count replaces the stored result of the scan. The review decisions of the replaced result are lost, and the new count is not reviewed. Picks that are not saved on a scan of the run are lost too.</p>
+<p class="note"><strong>NOTE:</strong> The scans are loaded with your <strong>Load options</strong>. Set <strong>Decimation</strong> to <strong>1</strong> before the run, as for a single count.</p>
+<p><a id="project.info"></a></p>
+<h3 id="project-section">Project section</h3>
+<p class="short"><strong>In short:</strong> The <strong>Project</strong> section of the side panel shows the facts of the project.</p>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a id="project.info.folder"></a><strong>Folder</strong></td>
+<td>The project folder.</td>
+</tr>
+<tr>
+<td><a id="project.info.diameter"></a><strong>Smallest object</strong></td>
+<td>Its diameter. When you change it, the size limits change, and stored results show as "older".</td>
+</tr>
+<tr>
+<td><a id="project.info.voxel"></a><strong>Its voxel size</strong></td>
+<td>The voxel size of the open scan at full resolution. Set it when the files do not give it.</td>
+</tr>
+<tr>
+<td><a id="project.info.open"></a><strong>Open...</strong></td>
+<td>Opens another project.</td>
+</tr>
+<tr>
+<td><a id="project.info.save"></a><strong>Save</strong></td>
+<td>Writes the project file. The program also saves each change of the project at once.</td>
+</tr>
+</tbody>
+</table>
+<p><a id="project.classifier"></a></p>
+<h3 id="classifiers-section">Classifiers section</h3>
+<p class="short"><strong>In short:</strong> The <strong>Classifiers</strong> section lists the saved classifiers, the newest first.</p>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a id="project.classifier.row"></a>Name and version</td>
+<td>A click makes this version the classifier in use.</td>
+</tr>
+</tbody>
+</table>
+<p>The word "in use" marks the classifier that the <strong>Slice view</strong> tab and the count use.</p>
+<p><a id="scans.blind"></a></p>
+<h2 id="hide-the-group-names">Hide the group names</h2>
+<p class="short"><strong>In short:</strong> <strong>Hide group names while I label and review</strong> shows neutral scan names and no groups. Then you do not know the group of a scan while you paint and review.</p>
+<p><strong>Details</strong></p>
+<p>When you know the group, you can paint or decide in favour of the result that you expect. With hidden names, you cannot.</p>
+<p><img alt="The project tree and the table with hidden group names" src="img/09/datasets-hidden.png"></p>
+<p><em>Hidden group names. The scans have the names </em><em>Scan 01</em><em> to </em><em>Scan 12</em><em>, and the group column is gone.</em></p>
+<ul>
+<li>Turn it on or off with the check box in the <strong>Datasets</strong> tab, or with <strong>Project</strong> &gt; <strong>Hide group names</strong>.</li>
+<li>The neutral names are the same each time. Their order does not follow the groups.</li>
+<li>The <strong>Dataset</strong> section and the status bar use the neutral name too.</li>
+</ul>
+<p class="caution"><strong>CAUTION:</strong> The <strong>Compare</strong> tab still shows the groups. An exported comparison table, the project folder and the log file hold the real names.</p>
+<p><a id="train"></a></p>
+<h2 id="train-a-classifier">Train a classifier</h2>
+<p class="short"><strong>In short:</strong> A classifier gives a class to each voxel. You paint some voxels of each class on slice images, and the program learns from them. The controls are on the <strong>Slice view</strong> tab.</p>
+<p><strong>Details</strong></p>
+<p><img alt="The Slice view tab after training: painted strokes and the prediction on a slice, with the sections Classifier and Training" src="img/09/train.png"></p>
+<p><em>Three classes after some strokes. The strong colours are painted voxels. The light colours are the prediction.</em></p>
+<p class="note"><strong>NOTE:</strong> The classifier uses the grey values as they are stored. Reconstruct all scans of a project with the same settings, so that one material has the same grey value in each scan.</p>
+<ol>
+<li>Open a scan of the project.</li>
+<li>In the <strong>Classifier</strong> section, turn on <strong>Paint</strong>.</li>
+<li>Click the class <strong>Particle</strong> and drag on some particles.</li>
+<li>Press <code>2</code> with the pointer on the slice image. Paint some voxels of the specimen.</li>
+<li>Press <code>3</code>. Paint some background. Include places near the particles and near the specimen.</li>
+<li>Look at the prediction. Paint more where it is wrong.</li>
+<li>Move to other slices and to other scans, and paint there too.</li>
+<li>Click <strong>Save as new version</strong>, or <strong>Save as v2</strong> and so on.</li>
+</ol>
+<p>The program saves the painted voxels in the project by itself. It does not save the classifier by itself.</p>
+<p class="caution"><strong>CAUTION:</strong> Only a saved classifier can count. Save it before you count. Without a project, you cannot save it.</p>
+<p><a id="train.classifier"></a></p>
+<h3 id="classifier-section">Classifier section</h3>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a id="train.paint"></a><strong>Paint</strong></td>
+<td>On: the left button paints on the slice. Off: the measuring tools work.</td>
+</tr>
+<tr>
+<td><a id="train.name"></a><strong>Name</strong></td>
+<td>The name under which the classifier is saved.</td>
+</tr>
+<tr>
+<td><a id="train.class"></a>Class row</td>
+<td>A click makes the class active. The number keys <code>1</code> to <code>9</code> do the same while the pointer is on the slice image.</td>
+</tr>
+<tr>
+<td><a id="train.class.color"></a>Colour square</td>
+<td>The colour of the class.</td>
+</tr>
+<tr>
+<td><a id="train.class.voxels"></a>Voxel number</td>
+<td>The painted voxels of this scan in the class.</td>
+</tr>
+<tr>
+<td><a id="train.class.add"></a><strong>Add class...</strong></td>
+<td>Adds a class.</td>
+</tr>
+<tr>
+<td><a id="train.class.rename"></a><strong>Rename</strong></td>
+<td>Gives the active class a new name.</td>
+</tr>
+<tr>
+<td><a id="train.class.remove"></a><strong>Remove</strong></td>
+<td>Removes the active class and its painted voxels. The program asks first.</td>
+</tr>
+<tr>
+<td><a id="train.tool"></a><strong>Brush</strong> / <strong>Eraser</strong></td>
+<td>The brush paints the active class. The eraser removes labels.</td>
+</tr>
+<tr>
+<td><a id="train.brush"></a><strong>brush radius, voxels</strong></td>
+<td>0.5 to 60. <code>Shift</code> + wheel on the slice image changes it too.</td>
+</tr>
+<tr>
+<td><a id="train.paint-in"></a><strong>This slice</strong> / <strong>3-D ball</strong></td>
+<td>A flat disc on one slice, or a ball through several slices.</td>
+</tr>
+<tr>
+<td><a id="train.overlay.labels"></a><strong>Labels</strong></td>
+<td>Shows the painted voxels.</td>
+</tr>
+<tr>
+<td><a id="train.overlay.prediction"></a><strong>Prediction</strong></td>
+<td>Shows the class that the classifier gives to each voxel of the slice.</td>
+</tr>
+<tr>
+<td><a id="train.overlay.uncertainty"></a><strong>Uncertainty</strong></td>
+<td>Shows where the classifier is not sure. Paint there next.</td>
+</tr>
+<tr>
+<td><a id="train.overlay.opacity"></a><strong>overlay opacity</strong></td>
+<td>How strongly the colours cover the slice image.</td>
+</tr>
+<tr>
+<td><a id="train.undo"></a><strong>Undo</strong></td>
+<td>Takes back the last stroke.</td>
+</tr>
+<tr>
+<td><a id="train.redo"></a><strong>Redo</strong></td>
+<td>Paints the stroke again.</td>
+</tr>
+</tbody>
+</table>
+<p><img alt="The uncertainty overlay on a slice image" src="img/09/train-uncertainty.png"></p>
+<p><em>The </em><em>Uncertainty</em><em> overlay. It is strong at the borders between the classes.</em></p>
+<p>The class names have a function in the count:</p>
+<ul>
+<li>The objects to count are the voxels of the class <strong>Particle</strong>. Without a class of that name, the program uses a class with "particle", "grain" or "object" in its name. Else it uses the second class.</li>
+<li>A class with "specimen" in its name gives the surface area of the specimen.</li>
+</ul>
+<p><a id="train.features"></a></p>
+<h3 id="features-section">Features section</h3>
+<p class="short"><strong>In short:</strong> A feature is one measurement around each voxel, for example the grey value after smoothing. The classifier uses the features to tell the classes apart. The start selection is a good first choice.</p>
+<p><img alt="The Features section with its grid of kinds and sizes" src="img/09/train-features.png"></p>
+<p><em>The </em><em>Features</em><em> section: kinds in the rows, sizes in micrometres in the columns.</em></p>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a id="train.neighbourhood"></a><strong>Neighbourhood</strong></td>
+<td><strong>2-D</strong> looks at one slice. <strong>3-D</strong> looks at the slices above and below too.</td>
+</tr>
+<tr>
+<td><a id="train.scale"></a><strong>Scale in µm</strong></td>
+<td>The size of the area that a feature looks at. The columns follow the voxel size.</td>
+</tr>
+<tr>
+<td><a id="train.feature.smoothed"></a><strong>Smoothed</strong></td>
+<td>The grey value after smoothing.</td>
+</tr>
+<tr>
+<td><a id="train.feature.edge"></a><strong>Edge strength</strong></td>
+<td>How fast the grey value changes.</td>
+</tr>
+<tr>
+<td><a id="train.feature.blob"></a><strong>Blob</strong></td>
+<td>Responds to round bright or dark spots of about this size.</td>
+</tr>
+<tr>
+<td><a id="train.feature.ridge"></a><strong>Ridge and plate</strong></td>
+<td>Tells lines and sheets from round shapes.</td>
+</tr>
+<tr>
+<td><a id="train.feature.texture"></a><strong>Texture</strong></td>
+<td>How strong and how aligned the changes are.</td>
+</tr>
+<tr>
+<td><a id="train.features-on"></a>Number on</td>
+<td>The number of features in use. More features take longer.</td>
+</tr>
+</tbody>
+</table>
+<p class="note"><strong>NOTE:</strong> Large sizes make the work much slower.</p>
+<p><a id="train.training"></a></p>
+<h3 id="training-section">Training section</h3>
+<table>
+<thead>
+<tr>
+<th>Control or line</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a id="train.live"></a><strong>Live update</strong></td>
+<td>Trains again after each stroke. It is on at the start.</td>
+</tr>
+<tr>
+<td><a id="train.now"></a><strong>Train now</strong></td>
+<td>Shows when <strong>Live update</strong> is off. Trains once.</td>
+</tr>
+<tr>
+<td><a id="train.trained"></a><strong>Trained on</strong></td>
+<td>The painted voxels, the number of scans and the time.</td>
+</tr>
+<tr>
+<td><a id="train.groups"></a><strong>Groups covered</strong></td>
+<td>A check mark for each group that has a scan with labels in the classifier. It does not show with hidden group names.</td>
+</tr>
+<tr>
+<td><a id="train.oob"></a><strong>Held-out check</strong></td>
+<td>See below.</td>
+</tr>
+<tr>
+<td><a id="train.weakest"></a><strong>Weakest class</strong></td>
+<td>The class that is wrong most often. Paint more of it.</td>
+</tr>
+<tr>
+<td><a id="train.device"></a><strong>Runs on</strong></td>
+<td>The graphics card or the processor, and the time for one slice.</td>
+</tr>
+<tr>
+<td><a id="train.cancel"></a><strong>Cancel</strong></td>
+<td>Stops a long training.</td>
+</tr>
+<tr>
+<td><a id="train.predict"></a><strong>Count this scan (3D tab)</strong></td>
+<td>Goes to the <strong>3D view</strong> tab. There, use <a href="#count.from-classifier">Count from the classifier result</a>.</td>
+</tr>
+<tr>
+<td><a id="train.save"></a><strong>Save as new version</strong></td>
+<td>Stores the classifier as the next version. The button shows the number, for example <strong>Save as v2</strong>. Older versions stay.</td>
+</tr>
+</tbody>
+</table>
+<p>Training needs painted voxels of two classes or more. The classifier also learns from the labelled scans of the project that are not open. When their features or classes differ, a line names them.</p>
+<p><strong>Read the held-out check with care.</strong> The classifier is a set of decision trees. Each tree learns from a part of the painted voxels and is tested on the rest. The line gives the share of right answers in these tests. It is optimistic: painted voxels next to each other are very similar, so the test voxels are almost like the training voxels. An honest test is a scan on which you painted nothing. Count it and check the result by eye.</p>
+<p><a id="count"></a></p>
+<h2 id="count-objects">Count objects</h2>
+<p class="short"><strong>In short:</strong> Count the particles of the open scan on the <strong>3D view</strong> tab. Pick them with the mouse, or count them from the classifier result. The sections <strong>Pick</strong>, <strong>Count</strong> and <strong>Review</strong> are below the <strong>Camera</strong> section.</p>
+<p><strong>Details</strong></p>
+<p><img alt="The 3D view with three picked objects and the sections Pick and Count" src="img/09/count.png"></p>
+<p><em>The built-in phantom in </em><em>Isosurface</em><em> mode: three objects are picked (amber).</em></p>
+<p>There are two ways to count:</p>
+<ul>
+<li><strong>Pick</strong>: click some particles, then let the program find the others. This needs no classifier and no project.</li>
+<li><strong>Classifier</strong>: the program gives a class to each voxel of the scan and makes objects from the particle class. This needs a saved classifier.</li>
+</ul>
+<p><a id="count.pick"></a></p>
+<h3 id="pick-section">Pick section</h3>
+<p class="short"><strong>In short:</strong> Pick particles in the 3D view with the wand or the spray. Then <strong>Find all like these</strong> finds more.</p>
+<ol>
+<li>Set <strong>Render</strong> &gt; <strong>Mode</strong> so that you see the particles. <strong>Isosurface</strong> works well. See <a href="#render.mode">Mode</a>.</li>
+<li>Click <strong>Wand</strong> and click a few particles. Or click <strong>Spray</strong> and drag over many particles.</li>
+<li>Click <strong>Find all like these</strong>.</li>
+<li>Click <strong>Erase</strong> and click the objects that are wrong.</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a id="count.pick.orbit"></a><strong>Orbit</strong></td>
+<td>The left button turns the view.</td>
+</tr>
+<tr>
+<td><a id="count.pick.wand"></a><strong>Wand</strong></td>
+<td>A click picks one particle. It starts at the brightest voxel behind the surface that you click.</td>
+</tr>
+<tr>
+<td><a id="count.pick.spray"></a><strong>Spray</strong></td>
+<td>A drag picks all particles under the brush.</td>
+</tr>
+<tr>
+<td><a id="count.pick.erase"></a><strong>Erase</strong></td>
+<td>A click takes a picked or found object away.</td>
+</tr>
+<tr>
+<td><a id="count.pick.brush"></a><strong>brush width</strong></td>
+<td>The width of the spray brush in micrometres.</td>
+</tr>
+<tr>
+<td><a id="count.pick.tolerance"></a><strong>tolerance</strong></td>
+<td>How far a grey value can be from the clicked one and still join.</td>
+</tr>
+<tr>
+<td><a id="count.pick.visible"></a><strong>Pick only what I can see</strong></td>
+<td>A pick uses only what the clipping and the opacity show.</td>
+</tr>
+<tr>
+<td><a id="count.pick.split"></a><strong>Split touching particles</strong></td>
+<td>Cuts objects apart where they touch.</td>
+</tr>
+<tr>
+<td><a id="count.pick.brighter"></a><strong>Brighter voxels join</strong></td>
+<td>Voxels brighter than the clicked one join, however bright they are.</td>
+</tr>
+<tr>
+<td><a id="count.pick.find"></a><strong>Find all like these</strong></td>
+<td>Searches the whole scan for objects like the picked ones. It also looks in parts that you clipped away.</td>
+</tr>
+<tr>
+<td><a id="count.pick.undo"></a><strong>Undo</strong></td>
+<td>Takes back the last click, stroke, search or erase.</td>
+</tr>
+<tr>
+<td><a id="count.pick.clear"></a><strong>Clear</strong></td>
+<td>Removes all picked and found objects. The program asks first.</td>
+</tr>
+<tr>
+<td><a id="count.pick.cancel"></a><strong>Cancel</strong></td>
+<td>Stops a search.</td>
+</tr>
+</tbody>
+</table>
+<p>While a pick tool is on, <code>Alt</code> + left drag turns the view. The right and middle buttons move it. <code>Shift</code> still carves and <code>L</code> still moves the light.</p>
+<p><a id="count.result"></a></p>
+<h3 id="count-section">Count section</h3>
+<p class="short"><strong>In short:</strong> The large number is the number of particles. The lines below it say where the number comes from.</p>
+<p><img alt="The Count section with the size histogram, and the Review section with the object table" src="img/09/count-panel.png"></p>
+<p><em>The </em><em>Count</em><em> and </em><em>Review</em><em> sections. The program found 4 more objects. The shape rules reject them, so the count stays 3.</em></p>
+<table>
+<thead>
+<tr>
+<th>Control or line</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a id="count.total"></a>Large number</td>
+<td>The particles. A clump counts as its estimated number.</td>
+</tr>
+<tr>
+<td><a id="count.lines"></a><strong>Picked by you</strong>, <strong>Found by the program</strong>, <strong>In n clumps</strong>, <strong>Rejected</strong>, <strong>To review</strong></td>
+<td>Where the number comes from.</td>
+</tr>
+<tr>
+<td><a id="count.histogram"></a>Histogram</td>
+<td>The diameter of each object. Amber bars are in the limits for one particle. Drag the two white lines to set the limits.</td>
+</tr>
+<tr>
+<td><a id="count.limit.min"></a><strong>One particle:</strong> first field</td>
+<td>The smallest diameter of one particle. Smaller objects are debris and do not count.</td>
+</tr>
+<tr>
+<td><a id="count.limit.max"></a><strong>One particle:</strong> second field</td>
+<td>The largest diameter of one particle. Larger objects are clumps.</td>
+</tr>
+<tr>
+<td><a id="count.tiling"></a>Block line</td>
+<td>The classifier count works in blocks. The line says how many objects are near block borders or are very large. Nothing is counted twice.</td>
+</tr>
+<tr>
+<td><a id="count.from-classifier"></a><strong>Count from the classifier result</strong></td>
+<td>Counts the whole scan with the classifier in use. There are two steps: a class for each voxel, then the objects.</td>
+</tr>
+<tr>
+<td><a id="count.cancel"></a><strong>Cancel</strong></td>
+<td>Stops the count.</td>
+</tr>
+<tr>
+<td><a id="count.save"></a><strong>Save result</strong></td>
+<td>Stores the objects and the count in the project. It needs a project scan.</td>
+</tr>
+<tr>
+<td><a id="count.export"></a><strong>Export table...</strong></td>
+<td>Writes the object table as a CSV file.</td>
+</tr>
+<tr>
+<td><a id="count.method"></a>Method line</td>
+<td>Says if the table comes from picks or from a classifier version.</td>
+</tr>
+<tr>
+<td><a id="count.legend"></a>Colours</td>
+<td>Amber: picked. Pale blue: found. Violet: clump. Grey: rejected. White: selected.</td>
+</tr>
+</tbody>
+</table>
+<p class="caution"><strong>CAUTION:</strong> RVox does not save a count by itself. Click <strong>Save result</strong> before you open another scan or close the program. After a decision in the review, click <strong>Save result</strong> again.</p>
+<p><strong>How the program classes an object.</strong> The size limits come from the smallest object of the project: 0.7 to 1.25 times its diameter. Without a project, they come from the middle size of the picked objects. You can change them.</p>
+<table>
+<thead>
+<tr>
+<th>Class</th>
+<th>The object</th>
+<th>Counts as</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>particle</td>
+<td>is in the size limits and round enough</td>
+<td>1</td>
+</tr>
+<tr>
+<td>clump</td>
+<td>is too large for one particle</td>
+<td>its volume divided by the volume of one particle, rounded, at least 2</td>
+</tr>
+<tr>
+<td>elongated</td>
+<td>is long and thin</td>
+<td>0</td>
+</tr>
+<tr>
+<td>debris</td>
+<td>is too small, or not round enough</td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
+<p>The volume of one particle is the middle value of the volumes of the single particles. Example: one particle has 2500 µm³. A clump of 6900 µm³ counts as 3.</p>
+<p>An object that you pick counts as a particle, or as a clump when it is one.</p>
+<p><a id="count.review"></a></p>
+<h3 id="review-section">Review section</h3>
+<p class="short"><strong>In short:</strong> The review queue holds the objects that the program is not sure about: clumps and objects near a limit. Decide about each one.</p>
+<ol>
+<li>Click an object in the queue. The views move to it.</li>
+<li>Press <code>A</code> to accept it, or <code>R</code> to reject it.</li>
+<li>For a wrong number, click <strong>It is one</strong> or <strong>It is N</strong>.</li>
+<li>Click <strong>Save result</strong>.</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a id="count.review.row"></a>Row of the queue</td>
+<td>Number, class, diameter and confidence (0 to 1). The least certain object is first.</td>
+</tr>
+<tr>
+<td><a id="count.review.accept"></a><strong>Accept (A)</strong></td>
+<td>The class and the count are right.</td>
+</tr>
+<tr>
+<td><a id="count.review.reject"></a><strong>Reject (R)</strong></td>
+<td>The object does not count.</td>
+</tr>
+<tr>
+<td><a id="count.review.one"></a><strong>It is one</strong></td>
+<td>The object is one particle.</td>
+</tr>
+<tr>
+<td><a id="count.review.n"></a><strong>It is N</strong></td>
+<td>The object is a clump of N particles. Set N in the field.</td>
+</tr>
+<tr>
+<td><a id="count.review.checked"></a><strong>I checked this count</strong></td>
+<td>Shows when no object waits and you decided about no object. Select it when you looked at the count and it is right.</td>
+</tr>
+<tr>
+<td><a id="count.table.row"></a><strong>id</strong> (table <strong>All objects</strong>)</td>
+<td>Shows the object in the 3D view and on the slice images.</td>
+</tr>
+<tr>
+<td><a id="count.table.sort"></a>Column header</td>
+<td>Sorts the table. A second click turns the order.</td>
+</tr>
+</tbody>
+</table>
+<p>A count is <strong>reviewed</strong> when no object waits and you decided about at least one object, or you selected <strong>I checked this count</strong>. A picked object counts as decided.</p>
+<p class="note"><strong>NOTE:</strong> The mark <strong>I checked this count</strong> goes away when you change the size limits or add or remove objects, because the count is then another one. Click <strong>Save result</strong> to keep the mark.</p>
+<p><a id="tabs.compare"></a>
+<a id="compare"></a></p>
+<h2 id="compare-groups">Compare groups</h2>
+<p class="short"><strong>In short:</strong> The <strong>Compare</strong> tab shows one dot for each specimen, the middle value of each group, and a test.</p>
+<p><strong>Details</strong></p>
+<p><img alt="The Compare tab: dot plot, test, pair table and the side panel" src="img/09/compare.png"></p>
+<p><em>Particles per specimen in three groups. The hollow dot comes from an older result. Two scans of group C have no result.</em></p>
+<p>Each scan is one specimen and gives one value. Two scans of the same specimen are not two specimens.</p>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a id="compare.measure"></a><strong>Measure</strong></td>
+<td>The number that is compared. See the table below.</td>
+</tr>
+<tr>
+<td><a id="compare.group-by"></a><strong>Group by</strong></td>
+<td>The factor whose groups the plot and the test use.</td>
+</tr>
+<tr>
+<td><a id="compare.reviewed"></a><strong>Only reviewed counts</strong></td>
+<td>Leaves out the scans whose count you did not review.</td>
+</tr>
+<tr>
+<td><a id="compare.current"></a><strong>Only current results</strong></td>
+<td>Leaves out the results of an older classifier or other rules.</td>
+</tr>
+<tr>
+<td><a id="compare.export"></a><strong>Export table...</strong></td>
+<td>Writes the values, the group numbers, the test and the origin of the numbers as a CSV file.</td>
+</tr>
+<tr>
+<td><a id="compare.stale"></a>Amber warning</td>
+<td>Some values are older. Count those scans again before you compare.</td>
+</tr>
+<tr>
+<td><a id="compare.plot"></a>Dot plot</td>
+<td>One dot for each specimen. The line is the middle value (median) of the group. A click on a dot opens the scan.</td>
+</tr>
+<tr>
+<td><a id="compare.legend"></a>Legend</td>
+<td>Filled dot: current result. Hollow dot: older result.</td>
+</tr>
+<tr>
+<td><a id="compare.sources"></a><strong>Where the numbers come from</strong></td>
+<td>The classifier, the rules, the filters and the scans. Each exported table holds these lines.</td>
+</tr>
+</tbody>
+</table>
+<p>The same controls are also in the <strong>Compare</strong> section of the side panel.</p>
+<table>
+<thead>
+<tr>
+<th>Measure</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Particles per specimen</td>
+<td>The count of each scan.</td>
+</tr>
+<tr>
+<td>Particles per mm² of surface</td>
+<td>The count divided by the surface area of the specimen. It needs a classifier with a specimen class.</td>
+</tr>
+<tr>
+<td>Mean particle diameter (µm)</td>
+<td>The mean diameter of the single particles.</td>
+</tr>
+<tr>
+<td>Share of particles in clumps</td>
+<td>0 to 1.</td>
+</tr>
+<tr>
+<td>Surface area (mm²)</td>
+<td>The surface of the specimen. It needs a classifier with a specimen class.</td>
+</tr>
+</tbody>
+</table>
+<p>When a classifier is in use, only its results take part. A scan that has only a picked result then shows as "no result of classifier". The list <strong>Scans without a value</strong> names each scan that is left out, and why.</p>
+<p><a id="compare.test"></a></p>
+<h3 id="the-test">The test</h3>
+<p class="short"><strong>In short:</strong> The test asks how often groups that do not differ would give a difference as large as yours. The answer is the p-value.</p>
+<p>The program uses a rank test. It looks at the order of the values, not at their size.</p>
+<table>
+<thead>
+<tr>
+<th>Groups with values</th>
+<th>Test</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2</td>
+<td>Mann-Whitney U</td>
+</tr>
+<tr>
+<td>3 or more</td>
+<td>Kruskal-Wallis</td>
+</tr>
+</tbody>
+</table>
+<p>The lines show the test, its statistic (U or H), the p-value, an effect size and notes. Read the notes. They say what the result can and cannot show.</p>
+<p><strong>Exact and approximate p-values.</strong> For small groups the program counts each way of dealing the specimens into the groups. Then the p-value is <strong>exact</strong>. For more than 2 million ways, it uses a formula that is close. Then the p-value is <strong>approximate</strong>, and the notes say so. With two groups and no equal values, the value is exact also above that limit, when the product of the two group sizes is 400 or less (for example 20 and 20).</p>
+<p><strong>Small groups limit the p-value.</strong> Six specimens go into two groups of 3 in 20 ways. The most extreme result and its mirror are 2 of the 20. So the smallest possible p-value is 2 / 20 = 0.1. Two groups of 3 can never give p below 0.05, however large the difference is. Two groups of 4 can give 2 / 70 = 0.029.</p>
+<p>A large p-value does not show that the groups are the same. A p-value does not say how large a difference is. Look at the dots.</p>
+<p><a id="compare.pairs"></a></p>
+<h3 id="pairs-of-groups">Pairs of groups</h3>
+<p class="short"><strong>In short:</strong> With three groups or more, the table compares each pair of groups.</p>
+<p><img alt="The pair table and the list of the scans with their values" src="img/09/compare-table.png"></p>
+<p><em>The pair table and the scan table. The column </em><em>p (Holm)</em><em> is the p-value after the correction.</em></p>
+<p>The column <strong>p (Holm)</strong> corrects each p-value for the number of pairs. Use that column when you look at more than one pair. The column <strong>kind</strong> says if the p-value of the pair is exact or approximate.</p>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a id="compare.scan"></a>Scan name (table <strong>Scans</strong>)</td>
+<td>Opens the scan.</td>
+</tr>
+</tbody>
+</table>
+<p><a id="limits-09"></a></p>
+<h2 id="limits-3">Limits</h2>
+<ul>
+<li>The scans of one project must have the same grey scale. The classifier uses the stored grey values. Reconstruct all scans of a project with the same settings.</li>
+<li>There are no regions of a specimen. The column <strong>Region</strong> of the object table is empty.</li>
+<li>You cannot rename or remove a group or a factor.</li>
+<li>There is no control for the shape rules. You can set only the size limits and the split.</li>
+<li>Touching particles are split only when they have enough voxels. At 7 voxels across, the split is not reliable.</li>
+<li>The sphericity of box shapes is too high. The elongation rule finds long, thin objects.</li>
+<li>A whole scan on the processor is very slow. Use a computer with a graphics card.</li>
+<li>The object table is saved as numbers. RVox does not export a volume that gives each object its own number.</li>
+<li>A count of a scan loaded with a decimation above 1 is not reliable.</li>
+<li>The analysis tools were tested only with synthetic scans and a software graphics driver. They were not tested on real scans, on a real graphics card or on Windows. Speed and memory use are not measured. Check some counts by hand before you use the numbers.</li>
+<li>The file dialogs of the system were not tested for the analysis tools.</li>
+</ul>
+<p><strong>See also</strong></p>
+<ul>
+<li><a href="#chapter-01">Get started</a></li>
+<li><a href="#chapter-02">3D view</a></li>
+<li><a href="#chapter-05">Slice view</a></li>
+<li><a href="#chapter-07">Menus and tools</a></li>
 </ul></section>
 <footer>RVox user manual. Made from the Markdown chapters in <code>docs/manual</code> by <code>build_html.py</code>.</footer>
 </main></div>

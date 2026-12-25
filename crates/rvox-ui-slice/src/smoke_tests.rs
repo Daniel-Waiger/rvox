@@ -816,7 +816,7 @@ fn by_label_view_renders_everywhere_without_panicking() {
                 let mut p = PanelFx::new(width, n);
                 for id in 1..=n as u32 {
                     if id % 3 != 0 {
-                        p.label(id, &format!("organ {}", id % 3));
+                        p.label(id, &format!("part {}", id % 3));
                     }
                 }
                 if n == 6 {
@@ -958,4 +958,376 @@ fn viewer_draws_labelled_and_unlabelled_measurements_in_label_colours() {
     assert_eq!(measurement_color(&f.list, f.list.get(a).unwrap(), fallback), fallback);
     assert_eq!(measurement_color(&f.list, f.list.get(b).unwrap(), fallback), label_color32(0));
     assert_eq!(measurement_color(&f.list, f.list.get(c).unwrap(), fallback), label_color32(0));
+}
+
+// ---- overlay and brush ----------------------------------------------------------
+
+/// What one frame of a brush test gives the viewer besides the fixture.
+struct Painting {
+    brush: Option<Brush>,
+    below: Option<(egui::TextureHandle, f32)>,
+    above: Option<(egui::TextureHandle, f32)>,
+    events: Vec<BrushEvent>,
+    radius_delta: i32,
+}
+
+impl Painting {
+    fn with_brush(radius: f32) -> Self {
+        Self { brush: Some(Brush { radius, erase: false }), below: None, above: None, events: vec![], radius_delta: 0 }
+    }
+
+    fn run(&mut self, f: &mut Fixture, events: Vec<Event>) -> SliceViewOutput {
+        let Fixture { h, viewer, tex, list, tool, slice, count, selected, px, extras, finished, picks, .. } = f;
+        let layer = |l: &Option<(egui::TextureHandle, f32)>| l.clone();
+        let (below, above) = (layer(&self.below), layer(&self.above));
+        let brush = self.brush;
+        let mut out = SliceViewOutput::default();
+        h.frame(events, |ui| {
+            let input = SliceViewInput {
+                texture: tex.as_ref(),
+                slice: *slice,
+                image_size: IMG,
+                pixel_size_um: *px,
+                slice_count: *count,
+                tool: *tool,
+                measurements: list,
+                selected: *selected,
+                wand_preview: None,
+            };
+            let paint = SlicePaint {
+                below: below.as_ref().map(|(t, o)| OverlayLayer { texture: t, opacity: *o }),
+                above: above.as_ref().map(|(t, o)| OverlayLayer { texture: t, opacity: *o }),
+                brush,
+            };
+            out = viewer.show_painted(ui, input, extras.clone(), paint);
+        });
+        self.events.extend(out.brush_events.clone());
+        self.radius_delta += out.brush_radius_delta;
+        finished.extend(out.finished.clone());
+        picks.extend(out.picked);
+        assert!(out.clicked_measurement.is_none() || brush.is_none());
+        assert!(!out.clicked_blank || brush.is_none());
+        out
+    }
+
+    /// Press at the first point, move through the others, release at the last one.
+    fn drag(&mut self, f: &mut Fixture, pts: &[Pos2]) {
+        self.run(f, vec![Event::PointerMoved(pts[0])]);
+        self.run(f, vec![press(pts[0], true)]);
+        for p in &pts[1..] {
+            self.run(f, vec![Event::PointerMoved(*p)]);
+        }
+        self.run(f, vec![press(*pts.last().unwrap(), false)]);
+        self.run(f, vec![]);
+    }
+}
+
+fn brush_fixture(radius: f32) -> (Fixture, Painting) {
+    let mut f = Fixture::new(500.0, 400.0, true);
+    let mut p = Painting::with_brush(radius);
+    p.run(&mut f, vec![]);
+    (f, p)
+}
+
+fn near(a: SlicePoint, u: f32, v: f32) -> bool {
+    (a.u - u).abs() < 0.01 && (a.v - v).abs() < 0.01
+}
+
+#[test]
+fn a_stroke_gives_begin_moves_and_end() {
+    let (mut f, mut p) = brush_fixture(20.0);
+    let pts = [f.at(20.0, 20.0), f.at(25.0, 20.0), f.at(30.0, 24.0), f.at(30.0, 30.0)];
+    p.run(&mut f, vec![Event::PointerMoved(pts[0])]);
+    assert!(p.events.is_empty(), "moving without the button paints nothing");
+    assert_eq!(p.run(&mut f, vec![press(pts[0], true)]).brush_events.len(), 1);
+    assert!(f.viewer.is_painting());
+    let targets = [(25.0, 20.0), (30.0, 24.0), (30.0, 30.0)];
+    for (q, (u, v)) in pts[1..].iter().zip(targets) {
+        let o = p.run(&mut f, vec![Event::PointerMoved(*q)]);
+        match o.brush_events.as_slice() {
+            // Radius 20: these short moves need no points in between.
+            [BrushEvent::Move(m)] => assert!(m.len() == 1 && near(m[0], u, v), "{m:?}"),
+            e => panic!("{e:?}"),
+        }
+    }
+    assert_eq!(p.run(&mut f, vec![press(pts[3], false)]).brush_events, [BrushEvent::End]);
+    assert!(!f.viewer.is_painting());
+    assert!(matches!(&p.events[0], BrushEvent::Begin(s) if near(*s, 20.0, 20.0)), "{:?}", p.events);
+    assert_eq!(p.events.len(), 5);
+    // Nothing after the release.
+    p.events.clear();
+    p.run(&mut f, vec![Event::PointerMoved(pts[0])]);
+    p.run(&mut f, vec![]);
+    assert!(p.events.is_empty(), "{:?}", p.events);
+}
+
+#[test]
+fn a_fast_move_is_split_and_a_whole_click_fits_in_one_frame() {
+    let (mut f, mut p) = brush_fixture(4.0);
+    let (a, b) = (f.at(10.0, 10.0), f.at(50.0, 40.0));
+    p.run(&mut f, vec![Event::PointerMoved(a)]);
+    let o = p.run(&mut f, vec![press(a, true), Event::PointerMoved(b), press(b, false)]);
+    let [BrushEvent::Begin(first), BrushEvent::Move(moves), BrushEvent::End] = o.brush_events.as_slice() else {
+        panic!("{:?}", o.brush_events)
+    };
+    let mut last = *first;
+    for q in moves {
+        let gap = (q.u - last.u).hypot(q.v - last.v);
+        assert!(gap <= 2.01, "{gap}");
+        last = *q;
+    }
+    assert!(near(last, 50.0, 40.0), "{last:?}");
+    // Several movements between two frames are all kept, in one Move.
+    p.events.clear();
+    p.run(&mut f, vec![press(a, true)]);
+    let (c, d) = (f.at(11.0, 10.0), f.at(11.0, 11.0));
+    let o = p.run(&mut f, vec![Event::PointerMoved(c), Event::PointerMoved(d)]);
+    let [BrushEvent::Move(m)] = o.brush_events.as_slice() else { panic!("{:?}", o.brush_events) };
+    assert!(m.len() == 2 && near(m[0], 11.0, 10.0) && near(m[1], 11.0, 11.0), "{m:?}");
+}
+
+#[test]
+fn a_stroke_leaving_the_image_is_clamped_and_ends_outside() {
+    let (mut f, mut p) = brush_fixture(6.0);
+    let a = f.at(90.0, 50.0);
+    p.drag(&mut f, &[a, pos2(5000.0, a.y), pos2(-300.0, -300.0), pos2(-300.0, 5000.0)]);
+    assert!(matches!(p.events.first(), Some(BrushEvent::Begin(_))));
+    assert_eq!(p.events.last(), Some(&BrushEvent::End));
+    let all: Vec<SlicePoint> = p.events.iter().flat_map(|e| if let BrushEvent::Move(m) = e { m.clone() } else { vec![] }).collect();
+    assert!(all.iter().all(|q| q.u >= 0.0 && q.v >= 0.0 && q.u < 100.0 && q.v < 100.0), "{all:?}");
+    assert!(all.iter().any(|q| q.u > 99.9), "right border");
+    let last = all.last().unwrap();
+    assert!(last.u == 0.0 && last.v > 99.9, "{last:?}");
+    assert_eq!(p.events.iter().filter(|e| **e == BrushEvent::End).count(), 1);
+    // A press beside the image starts nothing.
+    p.events.clear();
+    p.drag(&mut f, &[pos2(3.0, 200.0), a]);
+    assert!(p.events.is_empty(), "{:?}", p.events);
+}
+
+#[test]
+fn a_brush_rests_the_measuring_tools() {
+    for tool in Tool::ALL {
+        let (mut f, mut p) = brush_fixture(3.0);
+        let s = f.slice;
+        f.list.push(dummy(Kind::Line, false, s, vec![vec![SlicePoint::new(10.0, 20.0), SlicePoint::new(90.0, 20.0)]]));
+        f.tool = tool;
+        p.run(&mut f, vec![]);
+        let (a, b) = (f.at(20.0, 20.0), f.at(60.0, 50.0));
+        p.drag(&mut f, &[a, b]); // press on a measurement: still paints
+        for _ in 0..2 {
+            f.h.time += 1.0;
+            p.drag(&mut f, &[b]); // clicks, for the polygon and the wand
+        }
+        p.run(&mut f, vec![key(Key::Enter)]);
+        assert!(!f.viewer.has_draft() && f.finished.is_empty() && f.picks.is_empty(), "{tool:?}");
+        assert_eq!(p.events.iter().filter(|e| matches!(e, BrushEvent::Begin(_))).count(), 3, "{tool:?}");
+        assert_eq!(p.events.iter().filter(|e| **e == BrushEvent::End).count(), 3, "{tool:?}");
+    }
+    // A shape half drawn is dropped when the brush comes.
+    let mut f = Fixture::new(500.0, 400.0, true);
+    f.tool = Tool::Polygon;
+    f.run(vec![]);
+    f.click(f.at(20.0, 20.0));
+    assert!(f.viewer.has_draft());
+    let mut p = Painting::with_brush(3.0);
+    p.run(&mut f, vec![]);
+    assert!(!f.viewer.has_draft());
+}
+
+#[test]
+fn without_a_brush_there_are_no_events_and_a_line_can_be_drawn() {
+    let mut f = Fixture::new(500.0, 400.0, true);
+    let mut p = Painting::with_brush(3.0);
+    p.brush = None;
+    f.tool = Tool::Line;
+    p.run(&mut f, vec![]);
+    let (a, b) = (f.at(20.0, 20.0), f.at(60.0, 50.0));
+    p.drag(&mut f, &[a, b]);
+    let o = p.run(&mut f, vec![Event::PointerMoved(a), key(Key::Num3), wheel(-1.0, Modifiers::SHIFT)]);
+    assert!(p.events.is_empty() && p.radius_delta == 0 && o.class_key.is_none());
+    assert_eq!(o.slice_delta, 1, "Shift + wheel steps slices as before");
+    assert_eq!(f.finished.len(), 1);
+    assert!(matches!(f.finished[0], Draft::Line { .. }));
+}
+
+#[test]
+fn slice_change_or_taking_the_brush_away_ends_the_stroke() {
+    let (mut f, mut p) = brush_fixture(3.0);
+    let (a, b) = (f.at(20.0, 20.0), f.at(60.0, 50.0));
+    p.run(&mut f, vec![Event::PointerMoved(a)]);
+    p.run(&mut f, vec![press(a, true)]);
+    f.slice.index = 6;
+    let o = p.run(&mut f, vec![Event::PointerMoved(b)]);
+    assert_eq!(o.brush_events, [BrushEvent::End]);
+    assert!(p.run(&mut f, vec![Event::PointerMoved(a)]).brush_events.is_empty(), "the button is still down: no new stroke");
+    p.run(&mut f, vec![press(a, false)]);
+    p.run(&mut f, vec![press(a, true)]);
+    assert!(f.viewer.is_painting());
+    p.brush = None;
+    assert_eq!(p.run(&mut f, vec![]).brush_events, [BrushEvent::End]);
+    // No texture any more: the stroke ends too.
+    p.run(&mut f, vec![press(a, false)]);
+    p.brush = Some(Brush { radius: 3.0, erase: true });
+    p.run(&mut f, vec![press(a, true)]);
+    f.tex = None;
+    assert_eq!(p.run(&mut f, vec![]).brush_events, [BrushEvent::End]);
+    assert_eq!(p.events.iter().filter(|e| matches!(e, BrushEvent::Begin(_))).count(), p.events.iter().filter(|e| **e == BrushEvent::End).count());
+}
+
+#[test]
+fn navigation_works_with_a_brush_and_shift_wheel_asks_for_a_radius() {
+    let (mut f, mut p) = brush_fixture(5.0);
+    let c = f.at(50.0, 50.0);
+    p.run(&mut f, vec![Event::PointerMoved(c)]);
+    assert_eq!(p.run(&mut f, vec![wheel(-1.0, Modifiers::NONE)]).slice_delta, 1);
+    assert_eq!(p.run(&mut f, vec![key(Key::ArrowUp)]).slice_delta, -1);
+    let o = p.run(&mut f, vec![wheel(2.0, Modifiers::SHIFT)]);
+    assert_eq!((o.brush_radius_delta, o.slice_delta), (2, 0));
+    let sideways = Event::MouseWheel { unit: MouseWheelUnit::Line, delta: vec2(-1.0, 0.0), phase: TouchPhase::Move, source: MouseWheelSource::Wheel, modifiers: Modifiers::SHIFT };
+    assert_eq!(p.run(&mut f, vec![sideways]).brush_radius_delta, -1);
+    // Ctrl + wheel zooms; a double-click paints twice and does not fit the image again.
+    let z0 = f.viewer.zoom().unwrap();
+    p.run(&mut f, vec![Event::Zoom(2.0)]);
+    p.drag(&mut f, &[c]);
+    p.drag(&mut f, &[c]);
+    assert!((f.viewer.zoom().unwrap() / z0 - 2.0).abs() < 1e-3);
+    // Middle drag pans, also without painting.
+    p.events.clear();
+    let before = f.at(50.0, 50.0);
+    let middle = |pos, pressed| Event::PointerButton { pos, button: PointerButton::Middle, pressed, modifiers: Modifiers::NONE };
+    p.run(&mut f, vec![middle(c, true)]);
+    for k in 1..4 {
+        p.run(&mut f, vec![Event::PointerMoved(c + vec2(15.0 * k as f32, 0.0))]);
+    }
+    p.run(&mut f, vec![middle(c + vec2(45.0, 0.0), false)]);
+    assert!(f.at(50.0, 50.0).x > before.x + 20.0);
+    assert!(p.events.is_empty(), "{:?}", p.events);
+    // The zoomed and panned view still maps to the right slice pixels.
+    f.h.time += 1.0;
+    let q = f.at(48.0, 52.0);
+    p.drag(&mut f, &[q]);
+    assert!(matches!(&p.events[0], BrushEvent::Begin(s) if near(*s, 48.0, 52.0)), "{:?}", p.events);
+}
+
+#[test]
+fn number_keys_over_the_image_give_the_class() {
+    let (mut f, mut p) = brush_fixture(5.0);
+    let c = f.at(50.0, 50.0);
+    p.run(&mut f, vec![Event::PointerMoved(c)]);
+    assert_eq!(p.run(&mut f, vec![key(Key::Num1)]).class_key, Some(1));
+    assert_eq!(p.run(&mut f, vec![key(Key::Num9)]).class_key, Some(9));
+    assert_eq!(p.run(&mut f, vec![key(Key::Num0)]).class_key, None);
+    let ctrl = Event::Key { key: Key::Num2, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers { ctrl: true, command: true, ..Default::default() } };
+    assert_eq!(p.run(&mut f, vec![ctrl]).class_key, None);
+    p.run(&mut f, vec![Event::PointerMoved(pos2(2.0, 2.0))]);
+    assert_eq!(p.run(&mut f, vec![key(Key::Num4)]).class_key, None);
+}
+
+#[test]
+fn three_panes_report_only_their_own_strokes() {
+    let mut h = Harness::new(900.0, 300.0);
+    let tex = h.ctx.load_texture("t", egui::ColorImage::filled([100, 100], egui::Color32::GRAY), SLICE_TEXTURE_OPTIONS);
+    let top = h.ctx.load_texture("o", overlay_image(&[1; 10_000], [100, 100], &[[255, 0, 0, 255]]), SLICE_TEXTURE_OPTIONS);
+    let mut viewers: [SliceViewer; 3] = std::array::from_fn(|_| SliceViewer::new());
+    let list = MeasureList::new();
+    let run = |h: &mut Harness, viewers: &mut [SliceViewer; 3], events: Vec<Event>| {
+        let mut got: [Vec<BrushEvent>; 3] = Default::default();
+        h.frame(events, |ui| {
+            for (i, axis) in [Axis::Z, Axis::Y, Axis::X].into_iter().enumerate() {
+                let r = Rect::from_min_size(pos2(300.0 * i as f32, 0.0), vec2(300.0, 300.0));
+                let input = SliceViewInput {
+                    texture: Some(&tex),
+                    slice: SliceRef { axis, index: 1 },
+                    image_size: IMG,
+                    pixel_size_um: (1.0, 1.0),
+                    slice_count: 4,
+                    tool: Tool::Pointer,
+                    measurements: &list,
+                    selected: None,
+                    wand_preview: None,
+                };
+                let paint = SlicePaint { above: Some(OverlayLayer { texture: &top, opacity: 0.5 }), brush: Some(Brush { radius: 4.0, erase: false }), ..Default::default() };
+                got[i] = ui.scope_builder(egui::UiBuilder::new().id_salt(i).max_rect(r), |ui| viewers[i].show_painted(ui, input, SliceViewExtras::default(), paint).brush_events).inner;
+            }
+        });
+        got
+    };
+    run(&mut h, &mut viewers, vec![]);
+    let a = viewers[1].to_screen(SlicePoint::new(40.0, 40.0)).unwrap();
+    run(&mut h, &mut viewers, vec![Event::PointerMoved(a)]);
+    let got = run(&mut h, &mut viewers, vec![press(a, true)]);
+    assert!(got[0].is_empty() && got[2].is_empty() && matches!(got[1].as_slice(), [BrushEvent::Begin(_)]), "{got:?}");
+    // Dragged into the next pane: the stroke stays with its pane, clamped to its image.
+    let b = viewers[2].to_screen(SlicePoint::new(40.0, 40.0)).unwrap();
+    let got = run(&mut h, &mut viewers, vec![Event::PointerMoved(b)]);
+    assert!(got[0].is_empty() && got[2].is_empty(), "{got:?}");
+    let [BrushEvent::Move(m)] = got[1].as_slice() else { panic!("{got:?}") };
+    assert!(m.last().unwrap().u > 99.9);
+    let got = run(&mut h, &mut viewers, vec![press(b, false)]);
+    assert!(got[0].is_empty() && got[2].is_empty() && got[1] == [BrushEvent::End], "{got:?}");
+}
+
+#[test]
+fn overlays_are_drawn_in_fitted_and_zoomed_views() {
+    let mut f = Fixture::new(500.0, 400.0, true);
+    let load = |f: &Fixture, name: &str, w: usize, h: usize| {
+        let labels: Vec<u8> = (0..w * h).map(|i| (i % 3) as u8).collect();
+        f.h.ctx.load_texture(name, overlay_image(&labels, [w, h], &[[255, 0, 0, 255], [0, 0, 255, 90]]), SLICE_TEXTURE_OPTIONS)
+    };
+    let mut p = Painting::with_brush(2.0);
+    p.brush = None;
+    p.below = Some((load(&f, "below", 100, 100), 0.4));
+    p.above = Some((load(&f, "above", 100, 100), f32::NAN));
+    // The number of textured meshes of a frame: the slice plus the overlays that are drawn.
+    let drawn = |f: &mut Fixture, p: &mut Painting, id: egui::TextureId| {
+        f.h.time += 0.05;
+        let raw = RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, f.h.size)), time: Some(f.h.time), ..Default::default() };
+        let input = SliceViewInput {
+            texture: f.tex.as_ref(),
+            slice: f.slice,
+            image_size: IMG,
+            pixel_size_um: f.px,
+            slice_count: f.count,
+            tool: f.tool,
+            measurements: &f.list,
+            selected: None,
+            wand_preview: None,
+        };
+        let mut input = Some(input);
+        let viewer = &mut f.viewer;
+        let out = f.h.ctx.run_ui(raw, |ui| {
+            if let Some(input) = input.take() {
+                let paint = SlicePaint {
+                    below: p.below.as_ref().map(|(t, o)| OverlayLayer { texture: t, opacity: *o }),
+                    above: p.above.as_ref().map(|(t, o)| OverlayLayer { texture: t, opacity: *o }),
+                    brush: p.brush,
+                };
+                viewer.show_painted(ui, input, SliceViewExtras::default(), paint);
+            }
+        });
+        // Where the texture `id` is drawn: the bounds of each rectangle using it.
+        let found: Vec<Rect> = out
+            .shapes
+            .iter()
+            .filter(|s| s.shape.texture_id() == id)
+            .map(|s| s.shape.visual_bounding_rect())
+            .collect();
+        out.drop_without_applying_deltas();
+        found
+    };
+    let slice_id = f.tex.as_ref().unwrap().id();
+    let below_id = p.below.as_ref().unwrap().0.id();
+    let above_id = p.above.as_ref().unwrap().0.id();
+    for zoom in [1.0, 6.0] {
+        f.run(vec![Event::PointerMoved(pos2(250.0, 200.0)), Event::Zoom(zoom)]);
+        let slice = drawn(&mut f, &mut p, slice_id);
+        assert_eq!(slice.len(), 1);
+        assert_eq!(drawn(&mut f, &mut p, below_id), slice, "overlay exactly on the slice, zoom {zoom}");
+        assert!(drawn(&mut f, &mut p, above_id).is_empty(), "NaN opacity: not drawn");
+    }
+    // An overlay of another size belongs to another slice plane: not drawn.
+    p.below = Some((load(&f, "other", 100, 60), 1.0));
+    let other = p.below.as_ref().unwrap().0.id();
+    assert!(drawn(&mut f, &mut p, other).is_empty());
 }

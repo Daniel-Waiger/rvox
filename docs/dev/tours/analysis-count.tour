@@ -1,0 +1,99 @@
+# Count objects in the 3-D view, on the built-in phantom (a dense ball, a rod and a cube).
+#   rvox --tour docs/dev/tours/analysis-count.tour --tour-out out/count
+# No project is needed. The surface view shows only the three bright objects.
+window 1600 900
+phantom 96
+wait loaded
+tab 3d
+render-mode iso
+intensity-window 0.3 1.0
+camera iso
+panels timeline=off
+section "Dataset" close
+section "Load options" close
+section "Render" close
+section "Transfer function" close
+section "Camera" close
+wait settled
+shot count-start
+
+# Wand: one click on the ball picks it (amber), the count is 1.
+click count.pick.wand
+click region.viewport@0.566,0.551
+wait target count.total timeout=60
+wait settled timeout=60
+pause 1
+shot count-wand
+
+# Spray: one drag along the rod and up over the cube.
+click count.pick.spray
+move region.viewport@0.40,0.565
+drag region.viewport@0.40,0.565 region.viewport@0.50,0.387 via region.viewport@0.52,0.475 dur=2
+wait settled timeout=60
+pause 1
+shot count-spray
+
+click count.pick.find
+pause 3
+wait settled timeout=60
+shot count-find
+# Manual pictures (the "m09-" shots) go to docs/manual/img/09 without that prefix.
+move win:0.4,0.99
+wait 0.5
+shot m09-count cursor=off
+
+# The histogram limits and the legend; then the lower part of the panel.
+move count.histogram
+pause 1
+shot count-histogram
+wheel region.panel.side -12 dur=1
+pause 1
+shot count-review
+move win:0.4,0.99
+wait 0.5
+shot m09-count-panel crop=region.panel.side pad=0 cursor=off
+
+# Select an object in the table: it turns white, the camera looks at it.
+click text:"2" 
+pause 1
+wait settled timeout=60
+shot count-selected
+
+# The slice viewer shows the same colours at the crosshair.
+tab slice
+pause 2
+wait settled timeout=60
+shot count-slice
+# The slice through the centre of the ball: amber where the ball is.
+slice xy 47
+pause 1
+wait settled timeout=60
+shot count-slice-ball
+tab 3d
+wait settled timeout=60
+
+# Erase: a click takes the ball away again; Undo brings it back.
+wheel region.panel.side 14 dur=1
+click count.pick.erase
+click region.viewport@0.5,0.5
+pause 1
+shot count-erase
+click count.pick.undo
+pause 1
+wait settled timeout=60
+shot count-undo
+
+# Alt + drag turns the view also while a pick tool is on; nothing is erased by it.
+hold alt
+drag region.viewport@0.35,0.6 region.viewport@0.55,0.55 dur=1.2
+release alt
+wait settled timeout=60
+shot count-alt-orbit
+
+# Clear asks once more, then the count is gone.
+click count.pick.clear
+pause 0.5
+click text:"Yes"
+pause 1
+wait settled timeout=60
+shot count-cleared

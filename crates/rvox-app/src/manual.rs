@@ -91,7 +91,8 @@ pub fn open_manual(topic: &str) -> Result<Opened, String> {
     }
 }
 
-fn open_url(url: &str) -> std::io::Result<()> {
+/// Open an address in the default web browser.
+pub(crate) fn open_url(url: &str) -> std::io::Result<()> {
     let mut cmd = if cfg!(windows) {
         let mut c = std::process::Command::new("rundll32");
         c.arg("url.dll,FileProtocolHandler").arg(url);

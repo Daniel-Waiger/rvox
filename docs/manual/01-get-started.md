@@ -22,7 +22,7 @@ RVox is a viewer for CT data on Windows. It shows a dataset as a 3D volume and a
 
 ## The window at a glance
 
-**In short:** The window has a menu bar at the top and two tabs below it. A large picture is on the left and a side panel is on the right. A status bar is at the bottom.
+**In short:** The window has a menu bar at the top and two tabs below it. A large picture is on the left and a side panel is on the right. A status bar is at the bottom. With an analysis project open, there are two more tabs and a project tree at the left. See [Analysis](09-analysis.md).
 
 **Details**
 
@@ -410,8 +410,10 @@ Both tabs share the loaded volume, the intensity window and the transfer functio
 
 | Tab | Sections |
 |---|---|
-| **3D view** | **Dataset**, **Load options**, **Render**, **Transfer function**, **Clipping**, **Camera**, and the **Flight recorder** at the bottom |
-| **Slice view** | **Dataset**, **Slice view**, **Measure** |
+| **3D view** | **Dataset**, **Load options**, **Render**, **Transfer function**, **Clipping**, **Camera**, **Pick**, **Count**, **Review**, and the **Flight recorder** at the bottom |
+| **Slice view** | **Dataset**, **Slice view**, **Measure**, **Classifier**, **Features**, **Training** |
+
+With an analysis project open, the tab strip also has **Datasets** and **Compare**. The sections **Pick**, **Count**, **Review**, **Classifier**, **Features** and **Training** are for counting objects. See [Analysis](09-analysis.md).
 
 NOTE: You can also switch the tab with **View** > **3D view** and **View** > **Slice view**. The key `F` fits the volume on the **3D view** tab only.
 

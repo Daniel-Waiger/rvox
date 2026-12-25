@@ -103,6 +103,19 @@ pub struct MovieJob {
     pub started: Instant,
 }
 
+
+/// The render settings of one movie frame: the settings of the export with the clipping and
+/// the light of the animation at that time. A keyframe without a light (older project,
+/// turntable) leaves the light of the export settings.
+pub(crate) fn frame_settings(base: RenderSettings, state: &rvox_anim::AnimState) -> RenderSettings {
+    let mut settings = base;
+    settings.clip_box = state.clip_box;
+    settings.clip_plane = state.clip_plane;
+    if let Some(light) = state.lighting {
+        settings.lighting = light;
+    }
+    settings
+}
 impl MovieJob {
     /// `output` is the movie file (AVI) or the folder (image sequence).
     pub fn new(
@@ -158,9 +171,7 @@ impl MovieJob {
         }
         let t = rvox_anim::frame_time(&self.anim, self.next);
         let state = rvox_anim::sample(&self.anim, t).ok_or_else(|| Error::invalid("animation has no keyframes"))?;
-        let mut settings = self.base;
-        settings.clip_box = state.clip_box;
-        settings.clip_plane = state.clip_plane;
+        let settings = frame_settings(self.base, &state);
         let mut frame = r.render_to_frame(device, queue, self.size, &state.camera, &settings)?;
         burn_overlays(&mut frame, &state.camera, &settings, self.world_size, self.um_per_world_unit);
         match self.sink.as_mut() {
@@ -270,5 +281,17 @@ mod gpu_tests {
         while !job.step(&mut r, &gpu.device, &gpu.queue).unwrap() {}
         job.finish().unwrap();
         assert_eq!(std::fs::read_dir(&seq).unwrap().count(), 4);
+    }
+
+    #[test]
+    fn movie_frames_take_the_light_of_the_animation() {
+        let base = RenderSettings::default();
+        let mut state = rvox_anim::AnimState::default();
+        assert_eq!(frame_settings(base, &state).lighting, base.lighting);
+        let light = rvox_core::Lighting { intensity: 2.0, ..Default::default() };
+        state.lighting = Some(light);
+        state.clip_box.min.x = 0.25;
+        let s = frame_settings(base, &state);
+        assert_eq!((s.lighting, s.clip_box.min.x), (light, 0.25));
     }
 }

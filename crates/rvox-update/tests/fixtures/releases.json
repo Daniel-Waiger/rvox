@@ -1,0 +1,36 @@
+[
+ {
+  "tag_name": "v0.1.1",
+  "name": "RVox 0.1.1",
+  "draft": false,
+  "prerelease": false,
+  "published_at": "2026-12-23T13:23:35Z",
+  "body": "RVox is a fast GPU viewer for CT reconstructions.\n\n## New in 0.1.1\n\n- The program has an icon: a CT sample with a carved wedge. You see it on the program file, in the title bar and on the taskbar.\n- Task Manager and the file properties show the name \"RVox\" and the version.\n- The START HERE text says that integrated graphics is sufficient.\n\nThe functions of the program are the same as in 0.1.0.\n\n## Download\n\n**`rvox-0.1.1-windows-x64.zip`** (75 MB): the program, the user manual and the licences.\n\n1. Unpack the zip.\n2. Start `rvox.exe`. Nothing is installed.\n3. Open a dataset: **File > Open folder** (`Ctrl+O`), or drag a folder onto the window.\n\nThe program is not code-signed. At the first start Windows can show \"Windows protected your PC\": click **More info**, then **Run anyway**.\n\n## You need\n\n- Windows 10 or later, 64-bit\n- A graphics card with a Vulkan or DirectX 12 driver. Integrated graphics (for example Intel) is sufficient to run the program; a discrete graphics card is recommended for large scans.\n- No Visual C++ runtime and no other installation\n\n## What is in this version\n\n- Opens Bruker SkyScan reconstruction folders (8-bit BMP, 8/16-bit TIFF, PNG, JPEG slices), raw volumes, NRRD and multi-page TIFF\n- 3D rendering: composite, MIP, MinIP, average and isosurface; transfer-function editor with presets\n- Carving: Shift + drag a face of the clipping box\n- Slice view and orthogonal views with a linked crosshair\n- Measurements: line, freehand, polygon, magic wand (with smoothing for noisy data); labels, totals for each label, a volume estimate; CSV export\n- Flight recorder: MP4, AVI or picture sequence\n- Command line: `rvox render`, `rvox turntable`, `rvox info`\n- User manual with three tutorials and videos: open `manual\\index.html`, or click an **i** button in the program\n\n## Limits you should know\n\n- Early software. It was tested on one computer (Windows Server 2019, NVIDIA RTX A6000), one real scan and a synthetic phantom. Windows 10 and 11 are expected to work, but are not tested.\n- Integrated graphics is expected to work, but is not tested: 3D rotation is slower, and the volume uses the main memory of the computer. If the computer has 8 GB of memory or less, set a lower **Memory budget** in the load options.\n- The Windows file dialogs, copy to the clipboard, and the **i** buttons that open the manual in the web browser were not tested.\n- Load times were measured with the files in the file cache of Windows. Slow disks and network shares are not measured.\n- The magic wand uses one tolerance. A structure with a brighter part can need a polygon.\n- More limits are in the manual and in the README.\n\n## Tell us\n\nTry it on your data and open an [issue](https://github.com/Daniel-Waiger/rvox/issues) for each problem: what you opened, what you saw, and the text from **Help > Diagnostics**. Remove your user name from the paths in that text before you send it.\n\nSHA-256 of the zip: `769fd7e6e341d619cfbd72e4d520e0b50ff73d1548aac3a3e982e42ad01f77f8`\n",
+  "assets": [
+   {
+    "name": "rvox-0.1.1-windows-x64.zip",
+    "content_type": "application/zip",
+    "size": 75006638,
+    "digest": "sha256:769fd7e6e341d619cfbd72e4d520e0b50ff73d1548aac3a3e982e42ad01f77f8",
+    "browser_download_url": "https://github.com/Daniel-Waiger/rvox/releases/download/v0.1.1/rvox-0.1.1-windows-x64.zip"
+   }
+  ]
+ },
+ {
+  "tag_name": "v0.1.0",
+  "name": "RVox 0.1.0",
+  "draft": false,
+  "prerelease": false,
+  "published_at": "2026-12-22T16:06:26Z",
+  "body": "RVox is a fast GPU viewer for CT reconstructions. This is the first public version.\n\n## Download\n\n**`rvox-0.1.0-windows-x64.zip`** (75 MB): the program, the user manual and the licences.\n\n1. Unpack the zip.\n2. Start `rvox.exe`. Nothing is installed.\n3. Open a dataset: **File > Open folder** (`Ctrl+O`), or drag a folder onto the window.\n\nThe program is not code-signed. At the first start Windows can show \"Windows protected your PC\": click **More info**, then **Run anyway**.\n\n## You need\n\n- Windows 10 or later, 64-bit\n- A graphics card with a Vulkan or DirectX 12 driver. Integrated graphics (for example Intel) is sufficient to run the program; a discrete graphics card is recommended for large scans.\n- No Visual C++ runtime and no other installation\n\n## What is in this version\n\n- Opens Bruker SkyScan reconstruction folders (8-bit BMP, 8/16-bit TIFF, PNG, JPEG slices), raw volumes, NRRD and multi-page TIFF\n- 3D rendering: composite, MIP, MinIP, average and isosurface; transfer-function editor with presets\n- Carving: Shift + drag a face of the clipping box\n- Slice view and orthogonal views with a linked crosshair\n- Measurements: line, freehand, polygon, magic wand (with smoothing for noisy data); labels, totals for each label, a volume estimate; CSV export\n- Flight recorder: MP4, AVI or picture sequence\n- Command line: `rvox render`, `rvox turntable`, `rvox info`\n- User manual with three tutorials and videos: open `manual\\index.html`, or click an **i** button in the program\n\n## Limits you should know\n\n- Early software. It was tested on one computer (Windows Server 2019, NVIDIA RTX A6000), one real scan and a synthetic phantom. Windows 10 and 11 are expected to work, but are not tested.\n- Integrated graphics is expected to work, but is not tested: 3D rotation is slower, and the volume uses the main memory of the computer. If the computer has 8 GB of memory or less, set a lower **Memory budget** in the load options.\n- The Windows file dialogs, copy to the clipboard, and the **i** buttons that open the manual in the web browser were not tested.\n- Load times were measured with the files in the file cache of Windows. Slow disks and network shares are not measured.\n- The magic wand uses one tolerance. A structure with a brighter part can need a polygon.\n- More limits are in the manual and in the README.\n\n## Tell us\n\nTry it on your data and open an [issue](https://github.com/Daniel-Waiger/rvox/issues) for each problem: what you opened, what you saw, and the text from **Help > Diagnostics**. Remove your user name from the paths in that text before you send it.\n\nSHA-256 of the zip: `8039969efb22c7e95402978c29cf8eb45f7a890781bba4ecaad01c175e4fecd0`\n",
+  "assets": [
+   {
+    "name": "rvox-0.1.0-windows-x64.zip",
+    "content_type": "application/zip",
+    "size": 74906963,
+    "digest": "sha256:8039969efb22c7e95402978c29cf8eb45f7a890781bba4ecaad01c175e4fecd0",
+    "browser_download_url": "https://github.com/Daniel-Waiger/rvox/releases/download/v0.1.0/rvox-0.1.0-windows-x64.zip"
+   }
+  ]
+ }
+]

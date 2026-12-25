@@ -14,6 +14,9 @@ What it does:
 4. Copies the manual (`index.html`, pictures, videos) into `manual/` next to the program:
    that is where the "i" buttons of the program look for it.
 5. Writes the zip and prints its SHA-256 sum.
+6. Writes `changes.json` (a copy of `docs/changes.json`) and the text of the release next to
+   the zip. Attach `changes.json` to the release: the update window of older programs shows it.
+   The script stops at the start when `docs/changes.json` has no entry for the version.
 """
 import hashlib
 import json
@@ -26,6 +29,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "dist"
+CHANGES = ROOT / "docs" / "changes.json"
 TARGET = ROOT / "target" / "dist"
 START = """RVox {version} for Windows (64-bit)
 ===================================
@@ -40,6 +44,13 @@ You need Windows 10 or later (64-bit) and a graphics card with a Vulkan or Direc
 Integrated graphics (for example Intel) is sufficient; a discrete graphics card is
 recommended for large scans.
 There is nothing to install. Keep rvox.exe and the folder "manual" together.
+
+Updates:    RVox looks for a new version once a day and asks you before it changes anything.
+            Help > Check for updates... asks at once.
+Go back:    Help > Go back to the previous version... undoes the last update.
+            If a new version does not start: open the folder versions\\previous, start
+            rvox.exe there and click "Make it current".
+Turn off:   put an empty file no-updates.txt next to rvox.exe.
 
 The program is not signed. Windows can show "Windows protected your PC" at the first
 start: click "More info", then "Run anyway".
@@ -95,6 +106,32 @@ def check_no_local_paths(exe):
     if found:
         sys.exit("the program file holds names of this computer: " + ", ".join(found))
     print("program file: no folder or user name of this computer,", len(data) // 1024, "KB")
+
+
+def changes_entry(ver, path=CHANGES):
+    """The entry of `docs/changes.json` for this version; stops when there is none."""
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    for entry in data.get("versions", []):
+        if entry.get("version") == ver and entry.get("items"):
+            return entry
+    sys.exit(f"docs/changes.json has no entry for version {ver}. Write what is new in it, then run this script again.")
+
+
+def release_notes(ver, entry):
+    """The text of the release: the "New in" list, one line for each item."""
+    lines = [f"## New in {ver}", ""]
+    for item in entry["items"]:
+        lines.append(f"- {item['title']}. {' '.join(item.get('text', []))}".rstrip())
+    return "\n".join(lines) + "\n"
+
+
+def write_release_files(ver, entry, dist, path=CHANGES):
+    """`changes.json` and the release text, for the upload with the zip."""
+    dist.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(path, dist / "changes.json")
+    notes = dist / f"release-notes-{ver}.md"
+    notes.write_text(release_notes(ver, entry), encoding="utf-8")
+    return dist / "changes.json", notes
 
 
 def version():
@@ -157,6 +194,7 @@ def third_party(out):
 
 def main():
     ver = version()
+    entry = changes_entry(ver)  # before the long build
     exe = build()
     check_no_local_paths(exe)
     stage = DIST / f"rvox-{ver}-windows-x64"
@@ -182,6 +220,10 @@ def main():
     digest = hashlib.sha256(zip_path.read_bytes()).hexdigest()
     print(f"{zip_path.relative_to(ROOT)}  {zip_path.stat().st_size / 1e6:.1f} MB")
     print("SHA-256:", digest)
+    changes, notes = write_release_files(ver, entry, DIST)
+    print("To publish:")
+    print(f"  gh release create v{ver} {zip_path.relative_to(ROOT)} {changes.relative_to(ROOT)} --notes-file {notes.relative_to(ROOT)}")
+    print("Add the other parts of the release text (download, needs, limits) below the list.")
 
 
 if __name__ == "__main__":

@@ -12,14 +12,16 @@ struct U {
     clip_min: vec4<f32>,
     clip_max: vec4<f32>,
     plane: vec4<f32>,     // xyz normal, w offset
-    light: vec4<f32>,     // xyz dir to light (view space), w ambient
-    light2: vec4<f32>,    // diffuse, specular, shininess, _
+    light: vec4<f32>,     // xyz dir to a far light (view space), w ambient
+    light2: vec4<f32>,    // diffuse, specular, shininess, intensity
+    light_pos: vec4<f32>, // xyz point light position (world), w = 1 for a point light
     bg_top: vec4<f32>,    // sRGB
     bg_bot: vec4<f32>,
     p0: vec4<f32>,        // step_world, ref_step, opacity_scale, iso_level
     p1: vec4<f32>,        // win_lo, win_inv_range, lut_len, max_steps
     p2: vec4<u32>,        // mode, jitter, lighting, srgb_target
     p3: vec4<u32>,        // width, height, linear_sampling, flags (1 plane, 2 has volume)
+    ov: vec4<f32>,        // x = overlay opacity
 };
 
 @group(0) @binding(0) var<uniform> u: U;
@@ -27,6 +29,14 @@ struct U {
 @group(0) @binding(2) var lut: texture_2d<f32>;
 @group(0) @binding(3) var samp_lin: sampler;
 @group(0) @binding(4) var samp_nn: sampler;
+@group(0) @binding(5) var ovl: texture_3d<u32>;        // overlay: one label per voxel, 0 = none
+@group(0) @binding(6) var ovl_colors: texture_2d<f32>; // 256 x 1: texel k = colour of label k
+
+// True only in the pipeline that draws the label overlay. In the other pipeline it is false, so
+// that no overlay code is left in it and pictures without an overlay cost nothing extra.
+override OVERLAY: bool = false;
+// Composite mode: the smallest opacity (per voxel edge) of a labelled sample at full strength.
+const OVERLAY_MIN_ALPHA: f32 = 0.25;
 
 @vertex
 fn vs_main(@builtin(vertex_index) vi: u32) -> @builtin(position) vec4<f32> {
@@ -87,29 +97,114 @@ fn gradient(p: vec3<f32>) -> vec3<f32> {
     return vec3<f32>(gx, gy, gz) / vox;
 }
 
+// A world direction as the viewer sees it: x to the right, y up, z towards the viewer.
+fn to_view(w: vec3<f32>) -> vec3<f32> {
+    return vec3<f32>(dot(w, u.right.xyz), dot(w, u.up.xyz), -dot(w, u.fwd.xyz));
+}
+
+// Unit direction from the sample at p (volume coordinates 0..1) to the light, in view space.
+// A far light has parallel rays: the direction is the same for all samples.
+// A point light: the sample is at world = (p - 0.5) * world_size (volume centre = 0), and the
+// direction is normalize(light_position - world). So two samples on two sides of the light are
+// lit from two sides. The brightness does not fall with the distance.
+fn light_direction(p: vec3<f32>) -> vec3<f32> {
+    if u.light_pos.w < 0.5 {
+        return u.light.xyz;
+    }
+    let to_light = u.light_pos.xyz - (p - vec3<f32>(0.5)) * u.world_size.xyz;
+    let len = length(to_light);
+    if len < 1e-6 {
+        return vec3<f32>(0.0, 0.0, 1.0); // the sample is at the light: light it from the viewer
+    }
+    return to_view(to_light / len);
+}
+
+// Colour of a lit sample:
+//   base * (ambient + intensity * diffuse * n_dot_l) + intensity * specular * highlight
+// n_dot_l   = cosine of the angle between the surface normal n and the direction l to the light
+//             (1 when the surface faces the light, 0.5 at 60 degrees, 0 when it faces away).
+// highlight = n_dot_h ^ shininess, h = the direction half way between l and the viewer.
+// intensity = brightness of the light source; it does not change the ambient part.
 fn shade(base: vec3<f32>, p: vec3<f32>, dir: vec3<f32>) -> vec3<f32> {
     let ambient = u.light.w;
     let diffuse = u.light2.x;
     let spec_k = u.light2.y;
     let shin = u.light2.z;
+    let intensity = u.light2.w;
     let g = gradient(p);
     let gl = length(g);
     if gl < 1e-5 {
-        return base * (ambient + 0.5 * diffuse);
+        // A flat region has no surface normal: use half of the diffuse light.
+        return base * (ambient + intensity * 0.5 * diffuse);
     }
     // Normal points towards lower intensity (outwards of a dense object).
-    var n = -g / gl;
-    n = vec3<f32>(dot(n, u.right.xyz), dot(n, u.up.xyz), -dot(n, u.fwd.xyz)); // to view space
-    let dv = vec3<f32>(dot(dir, u.right.xyz), dot(dir, u.up.xyz), -dot(dir, u.fwd.xyz));
-    let v = -dv;
+    let n_view = to_view(-g / gl);
+    let v = -to_view(dir);
+    var n = n_view;
     if dot(n, v) < 0.0 {
         n = -n;
     }
-    let l = u.light.xyz;
+    let l = light_direction(p);
     let ndl = max(dot(n, l), 0.0);
     let h = normalize(l + v);
     let spec = select(0.0, pow(max(dot(n, h), 0.0), shin), ndl > 0.0);
-    return base * (ambient + diffuse * ndl) + vec3<f32>(spec_k * spec);
+    return base * (ambient + intensity * diffuse * ndl) + vec3<f32>(intensity * spec_k * spec);
+}
+
+// The colour (linear light, straight alpha) of the label of the voxel that holds p (volume
+// coordinates 0..1). The voxel is found as with nearest sampling: index = floor(p * dims), so
+// labels are never mixed. Example: 64 voxels, p.x = 0.74 gives floor(47.36) = voxel 47.
+// No label, or a label without a colour, gives alpha 0.
+fn label_color(p: vec3<f32>) -> vec4<f32> {
+    let n = vec3<i32>(textureDimensions(ovl));
+    let i = clamp(vec3<i32>(floor(p * vec3<f32>(n))), vec3<i32>(0), n - vec3<i32>(1));
+    let k = textureLoad(ovl, i, 0).r;
+    return textureLoad(ovl_colors, vec2<i32>(i32(k), 0), 0); // texel 0 is transparent
+}
+
+// True when the point p (volume coordinates) is not cut away by the clip box or the clip plane.
+fn kept(p: vec3<f32>) -> bool {
+    if any(p < u.clip_min.xyz) || any(p > u.clip_max.xyz) {
+        return false;
+    }
+    if (u.p3.w & 1u) == 0u {
+        return true;
+    }
+    return dot(u.plane.xyz, (p - vec3<f32>(0.5)) * u.world_size.xyz) <= u.plane.w;
+}
+
+// Label colour of an isosurface at the hit point p. The surface lies between voxel centres, so p
+// can be in the unlabelled voxel just outside a labelled object. Then look one voxel inwards:
+//   q = p + normalize(g) / dims
+// g = change of the intensity over one voxel along x, y and z (it points into a dense object),
+// dims = number of voxels, so q is one voxel from p, measured in voxels.
+// Example: a surface that faces +x has normalize(g) = (-1, 0, 0): q is one voxel towards -x.
+fn surface_label(p: vec3<f32>) -> vec4<f32> {
+    let here = label_color(p);
+    if here.a > 0.0 {
+        return here;
+    }
+    let g = gradient(p) * (u.world_size.xyz * u.inv_dims.xyz); // per voxel instead of per world unit
+    if length(g) < 1e-5 {
+        return here;
+    }
+    let q = p + normalize(g) * u.inv_dims.xyz;
+    if !kept(q) {
+        return here;
+    }
+    return label_color(q);
+}
+
+// MIP, minimum and average: tint the grey result c of a ray with the colour of the first
+// labelled voxel on that ray (mark; alpha 0 when there was none).
+//   result = c + s * (label - c),   s = overlay opacity * alpha of the label colour
+// s = 0 keeps the grey picture, s = 1 shows the plain label colour. Example: s = 0.5, grey 0.2,
+// label red (1, 0, 0) gives (0.6, 0.1, 0.1).
+fn tint(c: vec3<f32>, mark: vec4<f32>) -> vec3<f32> {
+    if OVERLAY {
+        return mix(c, mark.rgb, u.ov.x * mark.a);
+    }
+    return c;
 }
 
 @fragment
@@ -188,10 +283,24 @@ fn trace(o: vec3<f32>, d: vec3<f32>, bg: vec3<f32>, pix: vec2<u32>) -> vec3<f32>
             if t >= t1 { break; }
             let p = o_uvw + d_uvw * t;
             let l = lut_lookup(sample_win(p));
-            let a = clamp(l.a * opacity_scale, 0.0, 1.0);
+            var a = clamp(l.a * opacity_scale, 0.0, 1.0);
+            var rgb = l.rgb;
+            if OVERLAY {
+                // A labelled sample takes the label colour, and is at least faintly opaque:
+                //   s      = overlay opacity * alpha of the label colour   (the strength, 0..1)
+                //   colour = tf + s * (label - tf)
+                //   a      = a_tf + s * (max(a_tf, 0.25) - a_tf)
+                // tf and a_tf are the colour and opacity of the transfer function, so that a
+                // labelled object shows where the data is dim. Example: a_tf = 0.05 and s = 1
+                // give a = 0.25; after 4 such voxels 1 - 0.75^4 = 68 % of the light is label.
+                let label = label_color(p);
+                let s = u.ov.x * label.a;
+                rgb = mix(rgb, label.rgb, s);
+                a = mix(a, max(a, OVERLAY_MIN_ALPHA), s);
+            }
             if a > 0.002 {
                 let ac = 1.0 - pow(max(1.0 - a, 1e-6), ratio);
-                var c = l.rgb;
+                var c = rgb;
                 if lighting { c = shade(c, p, d); }
                 col += (1.0 - acc) * ac * c;
                 acc += (1.0 - acc) * ac;
@@ -202,29 +311,39 @@ fn trace(o: vec3<f32>, d: vec3<f32>, bg: vec3<f32>, pix: vec2<u32>) -> vec3<f32>
         return col + (1.0 - acc) * bg;
     } else if mode == 1u || mode == 2u {
         var best = select(2.0, -1.0, mode == 1u);
+        var mark = vec4<f32>(0.0);
         for (var i = 0; i < max_steps; i++) {
             if t >= t1 { break; }
-            let v = sample_raw(o_uvw + d_uvw * t);
+            let p = o_uvw + d_uvw * t;
+            let v = sample_raw(p);
+            if OVERLAY {
+                if mark.a == 0.0 { mark = label_color(p); }
+            }
             best = select(min(best, v), max(best, v), mode == 1u);
             t += dt;
         }
         if best < -0.5 || best > 1.5 { return bg; }
         let tw = win(best);
-        if mode == 2u { return lut_lookup(tw).rgb; }
+        if mode == 2u { return tint(lut_lookup(tw).rgb, mark); }
         // Air (below the window) shows the background instead of an opaque box.
-        return mix(bg, lut_lookup(tw).rgb, smoothstep(0.0, 0.03, tw));
+        return tint(mix(bg, lut_lookup(tw).rgb, smoothstep(0.0, 0.03, tw)), mark);
     } else if mode == 3u {
         var sum = 0.0;
         var cnt = 0.0;
+        var mark = vec4<f32>(0.0);
         for (var i = 0; i < max_steps; i++) {
             if t >= t1 { break; }
-            sum += sample_raw(o_uvw + d_uvw * t);
+            let p = o_uvw + d_uvw * t;
+            sum += sample_raw(p);
+            if OVERLAY {
+                if mark.a == 0.0 { mark = label_color(p); }
+            }
             cnt += 1.0;
             t += dt;
         }
         if cnt < 0.5 { return bg; }
         let ta = win(sum / cnt);
-        return mix(bg, lut_lookup(ta).rgb, smoothstep(0.0, 0.03, ta));
+        return tint(mix(bg, lut_lookup(ta).rgb, smoothstep(0.0, 0.03, ta)), mark);
     } else {
         for (var i = 0; i < max_steps; i++) {
             if t >= t1 { break; }
@@ -240,6 +359,10 @@ fn trace(o: vec3<f32>, d: vec3<f32>, bg: vec3<f32>, pix: vec2<u32>) -> vec3<f32>
                 }
                 let p = o_uvw + d_uvw * hi;
                 var c = lut_lookup(iso).rgb;
+                if OVERLAY {
+                    let label = surface_label(p);
+                    c = mix(c, label.rgb, u.ov.x * label.a);
+                }
                 if lighting { c = shade(c, p, d); }
                 return c;
             }

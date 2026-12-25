@@ -27,8 +27,9 @@ what is open.
 | Movies | Flight recorder with key frames, export to MP4 (H.264, Media Foundation), AVI, image sequence; "Play in web browser" |
 | Slice view | XY / XZ / YZ / Ortho (linked crosshair), intensity window |
 | Measure | Line, freehand, polygon, magic wand (with a Smoothing option for noisy data); shared labels with colours, rename, merge, per-label totals and a volume estimate; CSV / TSV |
-| Help | 239 help topics: tooltips (3 lines at most, placed outside the panel) and "i" buttons that open the manual at the topic |
-| Manual | `docs/manual`: 8 chapters in Simplified Technical English, about 170 pictures, 3 tutorials, 3 tutorial videos, single-page `index.html` with a search bar |
+| Analysis | Project with scans in groups, classifier trained with a brush (GPU, CPU fallback), particle count from the classifier or by picking in the 3D view, review, group comparison with rank tests. See section 13 |
+| Help | 417 help topics: tooltips (3 lines at most, placed outside the panel) and "i" buttons that open the manual at the topic |
+| Manual | `docs/manual`: 9 chapters in Simplified Technical English, about 170 pictures, 3 tutorials, 3 tutorial videos, single-page `index.html` with a search bar |
 
 ## 3. Where things are
 
@@ -92,7 +93,14 @@ python docs/manual/tours/check_tutorials.py
    section with the same anchor. `build_html.py --check` enforces this.
 8. **Drive new interface parts with a tour before you call them done.** The tours found
    about 20 defects that the unit tests did not find.
-9. Reports to the owner: one consolidated list of bullets for each milestone.
+9. Reports to the owner: one consolidated report for each milestone, in bullets and short
+   paragraphs, at the END of the run. No interim reports, status tables or partial results
+   during the run (the owner repeated this on 2026-12-25).
+
+10. **No words of one use case in the software** (the owner, 2026-12-25): interface text,
+    help, manual, code names, comments and tests say particle, grain, object, specimen,
+    region, fibre. Not the name of what one study counts or of what it scans. Names that a
+    user types (labels, classes, regions, project names) are the user's own.
 
 ## 6. Working pattern that held up
 
@@ -171,3 +179,178 @@ python docs/manual/tours/check_tutorials.py
     icon and does not have it; release v0.1.1 has the icon.
 
 No work is in progress. Update this section when you start or complete work.
+
+## 11. Analysis tools, first part (2026-12-25, branch `claude/magical-babbage-9g82xi`)
+
+Not merged into `main`. The owner asked for analysis tools: voxel classification like a
+pixel classifier with brush labels (GPU first, CPU fallback), an analysis project that holds
+many scans in groups, particle counting on a specimen with a wand in the 3-D view, group
+comparison, a resolution calculator, and control of the light in the 3-D view.
+
+What exists:
+
+| Part | Where | State |
+|---|---|---|
+| Shared types and exact definitions | `rvox-core/src/analysis.rs` | Done. The contract of all analysis crates |
+| Features, CPU and GPU | `rvox-features`, `rvox-features-gpu` | Library, tested. The GPU gives the CPU numbers to 1e-3 |
+| Random forest, CPU and GPU | `rvox-forest`, `rvox-forest-gpu` | Library, tested. Training is on the CPU only |
+| Labels, objects, picking, project, statistics | `rvox-labels`, `rvox-objects`, `rvox-pick`, `rvox-project`, `rvox-stats` | Libraries, tested |
+| Light: intensity, drag with `L`, light ball, specimen-fixed light, point light | `rvox-render`, `rvox-ui-panels/src/light.rs`, `rvox-app` | In the program. Help topics, manual text, tour command `light`, `--light`, `--light-intensity` |
+| Screens of the analysis tools | `rvox-app/src/app/analysis/` | In the program, see section 13 |
+
+Checks that were run, and their limits:
+
+- `cargo test --workspace --no-fail-fast`: 906 passed, 2 failed. The 2 failures are in
+  `rvox-app` and only on Linux (`player::tests::page_embeds_the_movie_and_escapes_names`,
+  `app::tour::capture::tests::recorder_reorders_frames`); they failed before this work too.
+- The work was done on Linux without a GPU and without a display. `rvox-app` compiles there
+  only with the `x11` feature of `eframe` added in the workspace `Cargo.toml`; this change
+  is NOT committed.
+- GPU tests ran on Mesa lavapipe (a software Vulkan driver; point `VK_DRIVER_FILES` at its
+  `.json` file). All GPU tests passed there, the new light test of `rvox-render` too.
+  NOTHING ran on a real GPU, on DirectX 12 or on Windows. Speed is not measured.
+- `rvox-forest-gpu/tests/pipeline.rs`: features and forest on the GPU give the same class
+  as the CPU for every voxel of the phantom tiles.
+- `rvox-objects/tests/count_particles.rs`: the CPU chain (labels, training, classification,
+  split, measurement, rules) counts 15 of 15 particles on a synthetic specimen.
+- The light was seen only in pictures made by `rvox demo --light ...` on lavapipe. The
+  panel, the light ball and the `L` drag were never seen on a screen. Rule 8 (drive new
+  interface parts with a tour) is NOT yet satisfied for them.
+- `python docs/manual/build_html.py --check`: 0 problems, 247 help topics. The pictures of
+  the new light controls are missing; `img/02/render-section.png` and
+  `img/07/mouse-controls.png` are out of date.
+
+Known limits and open decisions:
+
+- Tiles go to the GPU in the bit depth of the scan (`compute_raw`, 1 or 2 bytes per voxel).
+  The GPU turns them into floats with a table that the CPU fills, so its input is bit for
+  bit that of the CPU path.
+- The halo of a tile grows with the largest feature scale. Large scales should be computed
+  on a smaller copy of the volume. Not written.
+- The CPU forest classifies about 0.3 million voxels per second on 4 cores (measured once,
+  on random values). A whole scan needs the GPU.
+- Out-of-bag accuracy is optimistic for voxel labels. A held-out scan is the honest test.
+- The 3-D wand starts at the brightest voxel behind the surface hit (`pick_peak`). The first
+  version started at the hit and selected only the rim of an object.
+- The watershed split needs a depth limit below about a quarter of the particle radius.
+  Particles of 7 voxels across leave less than half a voxel of depth.
+- The sphericity estimate is too high for boxy shapes (a 3 x 3 x 30 rod gets 0.80). Elongation
+  catches rods.
+- Rank tests give an exact p-value (every arrangement counted) up to 2 million arrangements,
+  with equal values too. Larger cases use the normal or the chi-square approximation; the
+  result says which. Small groups limit the p-value itself: 3 against 3 cannot go below 0.1.
+- A key frame stores the light (`Keyframe::lighting`) and the light is interpolated in playback and in movie export. A key frame of an older project file, and a turntable, have no light and leave it as it is. Not seen on a screen.
+- The object step runs in blocks (`rvox_objects::objects_tiled`): blocks overlap, an object
+  belongs to the block of its first voxel, an object too large for the overlap is found whole
+  and processed alone, one too large for the memory limit is reported as pieces. The result
+  equals the untiled result (`tests/tiled.rs`, `tests/tiled_fuzz.rs`). Speed and memory on a
+  real scan are not measured. An id volume of the objects is not written.
+- `docs/dev/analysis-math.md` lists every formula with its place in the code.
+
+## 12. Software updates (2026-12-25, same branch)
+
+- `rvox-update` and `rvox-app/src/update.rs`: the program looks at the GitHub releases at
+  most once a day (not on a shared folder it cannot write to, not with `no-updates.txt` next
+  to the program, not with `RVOX_NO_UPDATE`), shows the changes of each version
+  (`docs/changes.json`, the single source of the bulletins), and can update, skip a version
+  and go back. Help menu: Check for updates, What's new, Go back to the previous version.
+  Command line: `rvox update check | install | revert | status`.
+- An update keeps the version before in `versions/previous`. Going back swaps the two. When
+  a new version does not start, the user starts `versions\previous\rvox.exe`.
+- A download is installed only when its size and SHA-256 are those of the release list, from
+  `https` on four GitHub hosts. There is NO code signature: trust rests on HTTPS to GitHub
+  and on the owner's GitHub account.
+- Checked: `cargo test -p rvox-update --test live -- --ignored` reads the real release list
+  and downloads, checks and unpacks the real 0.1.1 zip (run once on Linux, through a proxy).
+- NOT checked: the window (never seen; rule 8 is not satisfied), anything on Windows (the
+  swap of a running `rvox.exe`, the certificate store, a facility proxy, antivirus), and
+  `tools/package_release.py` (only compiled and dry-run).
+- To release: write the entry of the version in `docs/changes.json` (title of 60 characters,
+  1 to 3 lines of 100), set `version` in `Cargo.toml`, run the package script, upload the
+  zip AND `changes.json` as assets. Version 0.1.x has no updater: its users download 0.2.0
+  by hand once.
+- New crates: `ureq` (rustls, platform certificate store), `rustls` with `ring`, `sha2`, `zip`.
+
+## 13. Analysis screens (2026-12-25, same branch)
+
+What a user can do now (manual chapter 9, `docs/manual/09-analysis.md`):
+
+- **Project** menu: new project (with the resolution calculator), open, close, add scans.
+  A panel at the left lists the scans by group; the **Datasets** tab is the table.
+- **Slice view** tab: sections Classifier, Features, Training. Paint classes with a brush,
+  the classifier trains after each stroke and colours the slice; save as a new version.
+- **3D view** tab: sections Pick, Count, Review. Wand and spray in the 3-D view, "Find all
+  like these", count from the classifier result, size limits on a histogram, review queue,
+  "I checked this count", save and export.
+- **Compare** tab: dot plot by group, rank test, pair table, export with the origin of the
+  numbers.
+- **Run on all** on the Datasets tab: counts scan after scan in one background thread with
+  the classifier in use and the same size limits, stores each result, shows progress, can
+  be cancelled; a scan that fails does not stop the run (`batch.rs`).
+
+Where the code is:
+
+| Part | Where |
+|---|---|
+| State of the open project for the screens | `rvox-workspace` |
+| Training session and prediction (GPU or CPU) | `rvox-train` |
+| Count, picker, object table, result files | `rvox-count` |
+| Panels (no files, no GPU) | `rvox-ui-analysis` |
+| Join to the window | `rvox-app/src/app/analysis/`: `mod.rs` (shared state), `project.rs`, `train.rs`, `count.rs`, `compare.rs`, `batch.rs`; hooks in `app.rs` are marked `analysis::` |
+| Label overlay in the 3-D picture | `rvox-render` (`set_overlay`, `update_overlay`) |
+| Overlay pictures and brush on a slice | `rvox-ui-slice` (`show_painted`) |
+
+How to try it without data:
+
+```
+cargo run -p rvox-app --example make_analysis_demo -- <folder>   # 12 small scans, groups A B C
+RVOX_ANALYSIS_PROJECT=<folder>/demo.rvoxproj rvox                # opens the project at start
+rvox --tour docs/dev/tours/analysis-train.tour --tour-out <out>  # also -project, -count, -compare
+```
+
+On Linux without a monitor the window ran under `xvfb-run` with Mesa lavapipe
+(`VK_DRIVER_FILES`), the local `x11` feature of `eframe` (not committed), and the packages
+`libxkbcommon-x11-0` and `libxcb-xkb1`.
+
+Checks that were run:
+
+- `cargo test --workspace --no-fail-fast` with lavapipe: 1078 passed, 2 failed, 13 ignored.
+  The 2 failures are the Linux-only ones named in section 11.
+- `cargo clippy --workspace --all-targets`: only the old Linux-only warnings of `rvox-export`.
+- Tours `docs/dev/tours/analysis-{project,train,count,compare,runall}.tour` ran to the end
+  on the virtual display and their pictures were looked at. After "Run on all" the 12 demo
+  scans had the counts of the generator (11, 12, 14, 12, 7, 6, 7, 5, 3, 1, 1, 2).
+- An end-to-end tour by the lead (open a scan without result, add a class, paint three
+  classes, save version 2, count from the classifier, save, look at Compare and Datasets)
+  gave the 1 particle that the demo scan holds, after the specimen class was also painted
+  near its border. With labels in the middle of the specimen only, its border was classed
+  as particle and the count was 23. This is how such a classifier behaves, not a defect,
+  but a user must know it: paint the borders too.
+- `build_html.py --check`: 0 problems, 417 help topics, 9 chapters.
+
+NOT checked: a real GPU, DirectX 12, Windows, the native file dialogs, real scans (speed,
+memory, tiles larger than the test volumes), two programs on one project.
+
+Open, in the order of use:
+
+- The classifier sees the stored grey values (no window fitted to a scan, see
+  `feature_window`): the scans of a project must have the same grey scale. A window fitted
+  to each scan (0.1 to 99.9 percent) was tried first; it cut sparse bright particles down
+  to the specimen grey and they were lost. Nothing in the program checks that the grey
+  scales of the scans agree.
+- During "Run on all" the Slice tab can still train and predict on the GPU. Picks that are
+  not saved on a scan of the run are dropped when its turn comes.
+- A classifier must be SAVED before it can count; without a project a classifier count is
+  not possible (picking works without a project).
+- With a classifier in use, the Compare tab leaves out scans that have only a picked count.
+- "Find all like these" searches the whole scan, also parts that the clipping hides.
+- No rename or delete of groups and factors. No control for the shape rules.
+- The project lock of `rvox-project` is not taken by the program.
+- No regions of a specimen (the column Region is empty). No export of an object-id volume.
+- The label overlay of the 3-D view is uploaded on the window thread.
+- The pictures of chapter 9 come from the tours in `docs/dev/tours/analysis-*.tour`
+  (`shot m09-...`); they have no numbered pointers and there is no `docs/manual/tours/09/`.
+  `img/07/menu-bar.png` and the window pictures of chapter 1 are from before the Project menu.
+- Rule 10: older tests and tours still hold words of one use case (labels in
+  `rvox-measure` tests, the name of the example tour). Not changed.
+

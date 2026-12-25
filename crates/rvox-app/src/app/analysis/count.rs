@@ -1,0 +1,1566 @@
+//! Count objects: picking in the 3-D view, counting from a classifier result, review, the overlay.
+//!
+//! * `count/job.rs` - the work that runs in threads: one picking step, the classifier count.
+//! * `count/overlay.rs` - the bytes that light up the objects in the 3-D and slice views.
+//! * this file - the state of the screen, its three sections and the hooks of `app.rs`.
+
+pub(super) mod job;
+mod overlay;
+
+use super::super::{RvoxApp, Tab};
+use crate::sections;
+use egui::{Color32, Key, PointerButton};
+use glam::Vec2;
+use job::{CountInput, CountOutput, CountProgress, Outcome, PickDone, PickInput, PickOp, Sight};
+use overlay::{Item, Signature};
+use rvox_core::{
+    BlockU8, CLASS_CLUMP, CLASS_DEBRIS, CLASS_ELONGATED, CLASS_PARTICLE, CancelToken, ClassifierRef, ObjectRecord,
+    ObjectState, Progress, TfLut, VoxelBox,
+};
+use rvox_count::{
+    CountSettings, Method, OVERLAY_CLUMP, OVERLAY_FOUND, OVERLAY_PICKED, OVERLAY_REJECTED, OVERLAY_SELECTED,
+    ObjectTable, Picker,
+};
+use rvox_labels::DenseReader;
+use rvox_measure::{Axis, SliceRef};
+use rvox_pick::Ray;
+use rvox_ui_analysis::{
+    CountAction, CountState, CountView, ObjectRow, ObjectTableAction, ObjectTableState, PickAction, PickState, PickTool,
+    PickView, ReviewAction, ReviewItem, ReviewState, ReviewView, RunView, SizeBin, count_panel, object_table,
+    pick_panel, review_panel,
+};
+use rvox_ui_help::tip;
+use rvox_ui_slice::{OverlayLayer, SLICE_TEXTURE_OPTIONS};
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::Ordering;
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
+use std::time::Duration;
+
+/// Bars of the size histogram.
+const BINS: usize = 14;
+/// More changed boxes than this on a label-backed result: the overlay is made anew in a thread.
+const MAX_DIRTY_BOXES: usize = 200;
+/// Opacity of the overlay colours on a slice (of 255).
+const SLICE_ALPHA: u8 = 150;
+
+/// The table that the Count section shows: the one of the method used last.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Shown {
+    /// The objects of the picker.
+    #[default]
+    Picks,
+    /// A classifier count or a stored result ([`Screen::other`]).
+    Other,
+}
+
+/// A table that does not come from the live picker.
+struct Other {
+    table: ObjectTable,
+    /// The label file of a classifier result, when it exists and fits the loaded volume.
+    labels: Option<PathBuf>,
+    /// The label file is a temporary one of this program: delete it with the table.
+    temp: bool,
+    /// Label value of the particle class in that file.
+    particle: u8,
+    tiling_line: String,
+    method: Method,
+    /// Read back from the project.
+    stored: bool,
+}
+
+impl Drop for Other {
+    fn drop(&mut self) {
+        if self.temp
+            && let Some(path) = &self.labels
+        {
+            let _ = std::fs::remove_file(path);
+        }
+    }
+}
+
+struct PickJob {
+    rx: Receiver<PickDone>,
+    cancel: CancelToken,
+    progress: Progress,
+    /// "Find all like these": it has a progress row.
+    find: bool,
+}
+
+struct CountJob {
+    rx: Receiver<rvox_core::Result<CountOutput>>,
+    cancel: CancelToken,
+    progress: CountProgress,
+    labels: PathBuf,
+    temp: bool,
+    classifier: ClassifierRef,
+}
+
+struct LoadJob {
+    rx: Receiver<rvox_core::Result<ObjectTable>>,
+    method: Method,
+    labels: Option<PathBuf>,
+}
+
+/// The whole overlay being made in a thread.
+struct FullJob {
+    rx: Receiver<rvox_core::Result<Vec<u8>>>,
+    cancel: CancelToken,
+    rev: u64,
+    drawn: HashSet<Signature>,
+}
+
+/// One drag of the spray brush.
+struct Stroke {
+    id: u64,
+    last: egui::Pos2,
+    /// Cells of the screen that already sent a ray.
+    cells: HashSet<(i32, i32)>,
+    camera: rvox_core::CameraState,
+}
+
+/// What is on the graphics card and on the slice.
+#[derive(Default)]
+struct Draw {
+    /// Counts up whenever the objects or their colours change.
+    rev: u64,
+    drawn_rev: u64,
+    drawn: HashSet<Signature>,
+    on_gpu: bool,
+    /// The overlay must be made anew (another source).
+    remake: bool,
+    full: Option<FullJob>,
+    /// The graphics card refused the overlay: do not try again for this volume.
+    failed: bool,
+    slice: Option<(SliceRef, u64, egui::TextureHandle)>,
+}
+
+/// The lists of the panels, made when the table changes.
+#[derive(Default)]
+struct Lists {
+    rows: Vec<ObjectRow>,
+    bins: Vec<SizeBin>,
+    queue: Vec<ReviewItem>,
+}
+
+/// State of the counting screen.
+#[derive(Default)]
+pub(in crate::app) struct Screen {
+    pick: PickState,
+    limits: CountState,
+    review: ReviewState,
+    table_view: ObjectTableState,
+    /// Empty while a picking thread has it ([`Self::picking`]).
+    picker: Picker,
+    /// Picking steps that wait for the thread.
+    queue: VecDeque<PickOp>,
+    picking: Option<PickJob>,
+    /// One entry per operation of the user: the stroke (for the spray) and the picker steps.
+    history: Vec<(Option<u64>, u32)>,
+    stroke: Option<Stroke>,
+    strokes: u64,
+    /// Objects picked and found by the picker.
+    counts: (usize, usize),
+    /// Seed voxel of every picker object: object `id` has `keys[id - 1]`.
+    keys: Vec<[u32; 3]>,
+    picks: Option<ObjectTable>,
+    other: Option<Other>,
+    shown: Shown,
+    selected: Option<u32>,
+    counting: Option<CountJob>,
+    loading: Option<LoadJob>,
+    /// Scan and volume that the stored result was looked for.
+    seen_scan: Option<(Option<String>, u64)>,
+    exporting: Option<Receiver<Option<Result<PathBuf, String>>>>,
+    /// There are objects or decisions that are not saved in a project.
+    unsaved: bool,
+    /// The counting settings were made here from picked objects.
+    own_settings: bool,
+    /// The settings text that the tables were made with.
+    seen_rules: String,
+    /// Largest raw value of the loaded data.
+    value_max: u32,
+    draw: Draw,
+    lists: Lists,
+    lut: Option<(u64, Arc<TfLut>)>,
+    /// Number of temporary label files made.
+    temp_runs: u32,
+}
+
+impl Screen {
+    /// The overlay of the objects on `slice` for the slice viewer, when there is one.
+    pub(in crate::app) fn layer(&self, slice: SliceRef) -> Option<OverlayLayer<'_>> {
+        let (shown, _, texture) = self.draw.slice.as_ref()?;
+        (*shown == slice).then_some(OverlayLayer { texture, opacity: 1.0 })
+    }
+
+    fn table(&self) -> Option<&ObjectTable> {
+        match self.shown {
+            Shown::Picks => self.picks.as_ref(),
+            Shown::Other => self.other.as_ref().map(|o| &o.table),
+        }
+    }
+
+    fn table_mut(&mut self) -> Option<&mut ObjectTable> {
+        match self.shown {
+            Shown::Picks => self.picks.as_mut(),
+            Shown::Other => self.other.as_mut().map(|o| &mut o.table),
+        }
+    }
+
+    /// The colour value of one object in the views.
+    fn value_of(&self, o: &ObjectRecord) -> u8 {
+        if self.selected == Some(o.id) {
+            OVERLAY_SELECTED
+        } else if o.state == ObjectState::Rejected || o.class == CLASS_ELONGATED || o.class == CLASS_DEBRIS {
+            OVERLAY_REJECTED
+        } else if o.class == CLASS_CLUMP {
+            OVERLAY_CLUMP
+        } else if match self.shown {
+            // Object ids count the picked objects first, then the found ones.
+            Shown::Picks => (o.id as usize) <= self.counts.0,
+            Shown::Other => o.state == ObjectState::Picked,
+        } {
+            OVERLAY_PICKED
+        } else {
+            OVERLAY_FOUND
+        }
+    }
+
+    /// The objects to draw, in the order of the table.
+    fn items(&self, dims: rvox_core::Dims, spacing: [f64; 3]) -> Vec<Item> {
+        let inside = |o: &&ObjectRecord| (0..3).all(|a| o.bbox.end()[a] <= dims.as_array()[a]);
+        self.table().map_or_else(Vec::new, |t| {
+            t.objects().iter().filter(inside).map(|o| Item::new(o, self.value_of(o), spacing)).collect()
+        })
+    }
+
+    /// The label file that the objects shown are drawn from, when there is one.
+    fn label_source(&self) -> Option<(&Path, u8)> {
+        match self.shown {
+            Shown::Picks => None,
+            Shown::Other => self.other.as_ref().and_then(|o| o.labels.as_deref().map(|p| (p, o.particle))),
+        }
+    }
+
+    /// The overlay of one box.
+    fn compose(
+        &self,
+        region: VoxelBox,
+        items: &[Item],
+        reader: &mut Option<DenseReader<u8>>,
+    ) -> rvox_core::Result<BlockU8> {
+        if self.shown == Shown::Picks {
+            let table = self.picks.as_ref().map(ObjectTable::objects).unwrap_or_default();
+            let special: Vec<(usize, u8)> = table
+                .iter()
+                .map(|o| (o.id as usize - 1, self.value_of(o)))
+                .filter(|&(_, v)| v != OVERLAY_PICKED && v != OVERLAY_FOUND)
+                .collect();
+            return Ok(overlay::paint_picker(&self.picker, region, &special));
+        }
+        match self.label_source() {
+            Some((path, particle)) => {
+                if reader.is_none() {
+                    *reader = Some(DenseReader::<u8>::open(path)?);
+                }
+                let Some(r) = reader else { return Ok(overlay::paint_balls(region, items)) };
+                Ok(overlay::paint_labels(region, &r.read_box(region)?, particle, items))
+            }
+            None => Ok(overlay::paint_balls(region, items)),
+        }
+    }
+
+    /// Make the lists of the panels again after the table or the selection changed.
+    fn refresh(&mut self) {
+        let mut lists = Lists::default();
+        if let Some(t) = self.table() {
+            lists.rows = t.objects().iter().map(row).collect();
+            lists.bins = t
+                .size_histogram(BINS)
+                .into_iter()
+                .map(|(lo_um, hi_um, count)| SizeBin { lo_um, hi_um, count })
+                .collect();
+            lists.queue = t.review_queue().iter().filter_map(|&id| t.get(id)).map(review_item).collect();
+        }
+        if self.selected.is_some_and(|id| self.table().is_none_or(|t| t.get(id).is_none())) {
+            self.selected = None;
+        }
+        self.table_view.selected = self.selected;
+        self.lists = lists;
+        self.draw.rev += 1;
+    }
+
+    /// Show the other kind of table from now on; the overlay is then made anew.
+    fn show(&mut self, shown: Shown) {
+        if self.shown != shown {
+            self.shown = shown;
+            self.selected = None;
+            self.draw.remake = true;
+        }
+    }
+
+    /// A thread is working: the window must be drawn again to take its result.
+    fn busy(&self) -> bool {
+        self.picking.is_some()
+            || self.counting.is_some()
+            || self.loading.is_some()
+            || self.exporting.is_some()
+            || !self.queue.is_empty()
+    }
+
+    /// Stop the threads (their results are thrown away).
+    fn stop_work(&mut self) {
+        if let Some(j) = self.picking.take() {
+            j.cancel.cancel();
+            // The picker stayed with the thread.
+            self.picker = Picker::new();
+        }
+        if let Some(j) = self.counting.take() {
+            j.cancel.cancel();
+            if j.temp {
+                let _ = std::fs::remove_file(&j.labels);
+            }
+        }
+        if let Some(j) = self.draw.full.take() {
+            j.cancel.cancel();
+        }
+        self.loading = None;
+        self.queue.clear();
+        self.stroke = None;
+    }
+}
+
+fn row(o: &ObjectRecord) -> ObjectRow {
+    let color = match o.class.as_str() {
+        CLASS_PARTICLE => [255, 170, 20],
+        CLASS_CLUMP => [196, 110, 255],
+        _ => [130, 130, 140],
+    };
+    ObjectRow {
+        id: o.id,
+        class: o.class.clone(),
+        color,
+        diameter_um: o.equiv_diameter_um,
+        volume_um3: o.volume_um3,
+        sphericity: o.sphericity,
+        count: o.count,
+        region: o.region.clone(),
+        confidence: o.confidence,
+        state: o.state,
+    }
+}
+
+fn review_item(o: &ObjectRecord) -> ReviewItem {
+    ReviewItem {
+        id: o.id,
+        class: o.class.clone(),
+        diameter_um: o.equiv_diameter_um,
+        confidence: o.confidence,
+        count: o.count,
+        border: o.border,
+    }
+}
+
+/// A scan is loaded completely: objects can be picked and counted.
+fn ready(app: &RvoxApp) -> bool {
+    app.state.volume.is_some() && !app.state.preview_only
+}
+
+fn repaint_soon(ctx: &egui::Context) {
+    ctx.request_repaint_after(Duration::from_millis(30));
+}
+
+fn temp_folder() -> PathBuf {
+    std::env::temp_dir().join(format!("rvox-count-{}", std::process::id()))
+}
+
+fn plural(n: usize, one: &str, many: &str) -> String {
+    format!("{n} {}", if n == 1 { one } else { many })
+}
+
+/// Micrometres per screen point at the depth of the centre of the volume. (The camera may look
+/// at another point after a selection, so the scale of the scale bar is not used.)
+fn um_per_point(app: &RvoxApp, vp: Vec2) -> Option<f64> {
+    let volume = app.state.volume.as_ref()?;
+    let camera = &app.state.camera;
+    // Two points at the centre of the volume, 0.1 world units apart, side by side on screen.
+    // um per point = 0.1 * (um per world unit) / (their distance on screen in points).
+    // Example: 0.1 units = 96 um that show as 48 points apart give 2 um per point.
+    let a = rvox_camera::world_to_screen(camera, glam::Vec3::ZERO, vp);
+    let b = rvox_camera::world_to_screen(camera, camera.right() * 0.1, vp);
+    if let (Some(a), Some(b)) = (a, b) {
+        let apart = f64::from((b.truncate() - a.truncate()).length());
+        if apart > 1e-6 {
+            return Some(0.1 * volume.um_per_world_unit() / apart);
+        }
+    }
+    app.state.um_per_pixel(vp)
+}
+
+fn screen_ray(app: &RvoxApp, at: Vec2, vp: Vec2) -> Ray {
+    let r = rvox_camera::screen_ray(&app.state.camera, at, vp);
+    Ray { origin: r.origin, dir: r.dir }
+}
+
+// ------------------------------------------------------------- picking
+
+/// What the user sees now, for the picking thread.
+fn sight(app: &mut RvoxApp) -> Sight {
+    let generation = app.state.lut_gen();
+    let count = &mut app.analysis.count;
+    let lut = match &count.lut {
+        Some((g, lut)) if *g == generation => lut.clone(),
+        _ => {
+            let lut = Arc::new(app.state.lut.clone());
+            count.lut = Some((generation, lut.clone()));
+            lut
+        }
+    };
+    Sight::new(&app.state.render, &lut, count.pick.visible_only)
+}
+
+/// Start the next picking step, when the thread is free.
+fn start_pick(app: &mut RvoxApp, ctx: &egui::Context) {
+    let s = &app.analysis.count;
+    if s.picking.is_some() || s.queue.is_empty() || !ready(app) {
+        return;
+    }
+    let Some(volume) = app.state.volume.clone() else { return };
+    let sight = sight(app);
+    let diameter = app.analysis.settings.as_ref().and_then(job::target_um);
+    let s = &mut app.analysis.count;
+    let Some(mut op) = s.queue.pop_front() else { return };
+    // A long stroke goes in several steps, so that the picture follows the brush.
+    if let PickOp::Spray { rays, stroke } = &mut op
+        && rays.len() > job::MAX_RAYS
+    {
+        let rest = rays.split_off(job::MAX_RAYS);
+        s.queue.push_front(PickOp::Spray { rays: rest, stroke: *stroke });
+    }
+    let undo_steps = match op {
+        PickOp::Undo => match s.history.pop() {
+            Some((_, steps)) => steps,
+            None => return,
+        },
+        _ => 0,
+    };
+    let wand = job::wand_options(&volume, s.pick.tolerance, s.pick.brighter_join, diameter);
+    let find = matches!(op, PickOp::FindSimilar);
+    let input = PickInput { picker: std::mem::take(&mut s.picker), volume, op, sight, wand, undo_steps };
+    let (tx, rx) = channel();
+    let cancel = CancelToken::new();
+    let progress = Progress::default();
+    let (stop, report, ctx) = (cancel.clone(), progress.clone(), ctx.clone());
+    std::thread::spawn(move || {
+        let _ = tx.send(job::run_pick(input, &stop, &report));
+        ctx.request_repaint();
+    });
+    s.picking = Some(PickJob { rx, cancel, progress, find });
+}
+
+/// Take what a picking step did.
+fn finish_pick(app: &mut RvoxApp, done: PickDone) {
+    let s = &mut app.analysis.count;
+    let PickDone { picker, op, outcome, records, keys } = done;
+    s.picker = picker;
+    s.counts = (s.picker.picked().len(), s.picker.found().len());
+    match outcome {
+        Outcome::Added { new, hit_limit } => {
+            match (&op, s.history.last_mut()) {
+                (PickOp::Spray { stroke, .. }, Some((Some(last), steps))) if last == stroke => *steps += 1,
+                (PickOp::Spray { stroke, .. }, _) => s.history.push((Some(*stroke), 1)),
+                _ => s.history.push((None, 1)),
+            }
+            if hit_limit {
+                app.state.warn("An object is cut off at the largest size that the wand takes (set by the particle size).");
+            } else if new > 0 && matches!(op, PickOp::Click(_)) {
+                app.state.info("Object picked.");
+            }
+        }
+        Outcome::Found(n) => {
+            if n > 0 {
+                s.history.push((None, 1));
+                app.state.info(format!("Found {} like the picked ones.", plural(n, "more object", "more objects")));
+            } else {
+                app.state.info("No more objects like the picked ones were found.");
+            }
+        }
+        Outcome::Removed => s.history.push((None, 1)),
+        Outcome::Nothing => match op {
+            PickOp::Click(_) => app.state.info("Nothing new to pick there."),
+            PickOp::Erase(_) => app.state.info("No picked or found object there."),
+            _ => {}
+        },
+        Outcome::Undone => {}
+        Outcome::Cleared => app.analysis.count.history.clear(),
+        Outcome::Cancelled => app.state.info("Stopped."),
+        Outcome::Failed(e) => app.state.error(format!("Picking failed: {e}")),
+    }
+    if let Some(records) = records {
+        rebuild_picks(app, records, keys);
+    }
+}
+
+/// The settings in force, made from the objects when there are none yet.
+fn ensure_settings(app: &mut RvoxApp, objects: &[ObjectRecord]) {
+    if app.analysis.settings.is_some() {
+        return;
+    }
+    let Some(volume) = app.state.volume.as_ref() else { return };
+    let Some(d) = job::median_diameter(objects, 0.0) else { return };
+    let classes = app.analysis.classifier.as_ref().map(|(_, c)| c.classes.as_slice());
+    let settings = job::settings_for(volume, d, classes, app.analysis.count.pick.split);
+    set_settings(app, settings, true);
+}
+
+fn set_settings(app: &mut RvoxApp, settings: CountSettings, own: bool) {
+    app.analysis.settings = Some(settings);
+    app.analysis.count.own_settings = own;
+    app.analysis.count.seen_rules = app.analysis.rules_text();
+    app.analysis.touch();
+}
+
+/// The table of the picks again, after the picker changed. Decisions of the user stay with
+/// their objects.
+fn rebuild_picks(app: &mut RvoxApp, mut records: Vec<ObjectRecord>, keys: Vec<[u32; 3]>) {
+    let s = &app.analysis.count;
+    let key_of = |id: u32| s.keys.get((id as usize).wrapping_sub(1)).copied();
+    let mut decided = HashMap::new();
+    if let Some(t) = &s.picks {
+        for o in t.objects().iter().filter(|o| matches!(o.state, ObjectState::Accepted | ObjectState::Rejected)) {
+            if let Some(key) = key_of(o.id) {
+                decided.insert(key, (o.state, o.class.clone(), o.count, o.voxels));
+            }
+        }
+    }
+    let selected = (s.shown == Shown::Picks).then_some(s.selected).flatten().and_then(key_of);
+    for (o, key) in records.iter_mut().zip(&keys) {
+        if let Some((state, class, count, voxels)) = decided.get(key)
+            && *voxels == o.voxels
+        {
+            (o.state, o.class, o.count) = (*state, class.clone(), *count);
+        }
+    }
+    let table = if records.is_empty() {
+        None
+    } else {
+        ensure_settings(app, &records);
+        let rules = app.analysis.settings.as_ref().map(|s| s.rules).unwrap_or_default();
+        Some(ObjectTable::new(records, &rules, "picks"))
+    };
+    let s = &mut app.analysis.count;
+    s.picks = table;
+    s.keys = keys;
+    if s.picks.is_some() {
+        s.show(Shown::Picks);
+        s.unsaved = true;
+        s.selected = selected.and_then(|k| s.keys.iter().position(|&x| x == k)).map(|i| i as u32 + 1);
+    } else if s.other.is_some() {
+        s.show(Shown::Other);
+    } else {
+        s.show(Shown::Picks);
+        s.unsaved = false;
+        s.selected = None;
+    }
+    s.refresh();
+    app.state.invalidate_render();
+}
+
+// ------------------------------------------------------------- the classifier count
+
+fn start_count(app: &mut RvoxApp, ctx: &egui::Context) {
+    if app.analysis.count.counting.is_some() || !ready(app) {
+        return;
+    }
+    let Some(volume) = app.state.volume.clone() else { return };
+    let Some((classifier_ref, classifier)) = app.analysis.classifier.clone() else {
+        app.state.info("Train or load a classifier first.");
+        return;
+    };
+    // The settings follow the classes of this classifier: the particle class when the settings
+    // were made here (or point at no class), and always the specimen class, which gives the
+    // surface area.
+    if let Some(mut s) = app.analysis.settings {
+        let (particle, specimen) = job::class_indices(&classifier.classes);
+        let before = (s.particle_class, s.specimen_class);
+        if app.analysis.count.own_settings || usize::from(s.particle_class) >= classifier.classes.len() {
+            s.particle_class = particle;
+        }
+        s.specimen_class = specimen.filter(|&c| c != s.particle_class);
+        if before != (s.particle_class, s.specimen_class) {
+            let own = app.analysis.count.own_settings;
+            set_settings(app, s, own);
+        }
+    }
+    let settings = app.analysis.settings;
+    let diameter_um = app
+        .analysis
+        .workspace
+        .as_ref()
+        .and_then(|w| w.store().project().target)
+        .map(|t| t.diameter_um);
+
+    // Where the label file goes: into the result folder of the scan, else a temporary file.
+    let mut labels = None;
+    if let Some(scan) = app.analysis.scan.clone()
+        && let Some(w) = app.analysis.workspace.as_mut()
+    {
+        let text = settings.map(|s| s.text()).unwrap_or_default();
+        let store = w.store_mut();
+        match store.begin_result(&scan, &classifier_ref, &text).and_then(|r| store.resolve_file(&r.labels_file)) {
+            Ok(path) => labels = Some(path),
+            Err(e) => app.state.warn(format!("The classes are kept in a temporary file: {e}")),
+        }
+    }
+    let s = &mut app.analysis.count;
+    let temp = labels.is_none();
+    let labels = labels.unwrap_or_else(|| {
+        s.temp_runs += 1;
+        temp_folder().join(format!("labels-{}.rvseg", s.temp_runs))
+    });
+    let split = s.pick.split;
+    let input = CountInput {
+        volume,
+        classifier,
+        compute: super::compute(app),
+        labels: labels.clone(),
+        settings,
+        diameter_um,
+        split,
+    };
+    let (tx, rx) = channel();
+    let cancel = CancelToken::new();
+    let progress = CountProgress::default();
+    let (stop, report, ctx) = (cancel.clone(), progress.clone(), ctx.clone());
+    std::thread::spawn(move || {
+        let _ = tx.send(job::run_count(input, &stop, &report));
+        ctx.request_repaint();
+    });
+    app.analysis.count.counting = Some(CountJob { rx, cancel, progress, labels, temp, classifier: classifier_ref });
+}
+
+/// The label file when it can be read and has the size of the loaded volume.
+fn usable_labels(app: &RvoxApp, path: &Path) -> Option<PathBuf> {
+    let dims = app.state.volume.as_ref()?.dims();
+    let fits = DenseReader::<u8>::open(path).is_ok_and(|r| r.dims() == dims);
+    fits.then(|| path.to_path_buf())
+}
+
+fn finish_count(app: &mut RvoxApp, done: CountJob, result: rvox_core::Result<CountOutput>) {
+    let out = match result {
+        Ok(out) => out,
+        Err(e) => {
+            if done.temp {
+                let _ = std::fs::remove_file(&done.labels);
+            }
+            match e {
+                rvox_core::Error::Cancelled => app.state.info("Count stopped."),
+                e => app.state.error(format!("The count failed: {e}")),
+            }
+            return;
+        }
+    };
+    let CountOutput { result, settings, settings_made, used_gpu } = out;
+    if settings_made {
+        set_settings(app, settings, true);
+    }
+    let labels = usable_labels(app, &done.labels);
+    let total = result.table.summary().total;
+    let name = format!("{} v{}", done.classifier.name, done.classifier.version);
+    let s = &mut app.analysis.count;
+    s.other = Some(Other {
+        table: result.table,
+        labels,
+        temp: done.temp,
+        particle: settings.particle_class + 1,
+        tiling_line: result.tiling_line,
+        method: Method::Classifier(done.classifier),
+        stored: false,
+    });
+    s.show(Shown::Other);
+    s.draw.remake = true;
+    s.unsaved = true;
+    s.selected = None;
+    s.refresh();
+    let device = if used_gpu { "graphics card" } else { "processor" };
+    let sizes = if settings_made { " Size limits were set from the middle object size." } else { "" };
+    let noun = if total == 1 { "particle" } else { "particles" };
+    app.state.info(format!("Counted {total} {noun} with {name} on the {device}.{sizes}"));
+    app.state.invalidate_render();
+}
+
+// ------------------------------------------------------------- the stored result
+
+/// Read the newest result of the loaded project scan in a thread.
+fn start_load(app: &mut RvoxApp, ctx: &egui::Context) {
+    let scan = app.analysis.scan.clone();
+    let key = (scan.clone(), app.state.volume_gen());
+    if app.analysis.count.seen_scan.as_ref() == Some(&key) || !ready(app) {
+        return;
+    }
+    app.analysis.count.seen_scan = Some(key);
+    // A stored table of another scan goes away.
+    let s = &mut app.analysis.count;
+    s.loading = None;
+    if s.other.as_ref().is_some_and(|o| o.stored) {
+        s.other = None;
+        if s.shown == Shown::Other {
+            s.show(Shown::Picks);
+        }
+        s.refresh();
+    }
+    let (Some(scan), Some(w)) = (scan, app.analysis.workspace.as_ref()) else { return };
+    let store = w.store();
+    let Some(result) = store.newest_result(&scan) else { return };
+    let folder = match store.resolve_file(&result.objects_file) {
+        Ok(f) => f.parent().map(Path::to_path_buf),
+        Err(e) => {
+            app.state.error(format!("The stored result cannot be read: {e}"));
+            return;
+        }
+    };
+    let Some(folder) = folder else { return };
+    let (method, labels) = if result.classifier_name == "picks" {
+        (Method::Picks, None)
+    } else {
+        let known = store.project().classifiers.iter().find(|c| {
+            c.name == result.classifier_name && c.version == result.classifier_version
+        });
+        let classifier = known.cloned().unwrap_or_else(|| ClassifierRef {
+            name: result.classifier_name.clone(),
+            version: result.classifier_version,
+            file: PathBuf::new(),
+            hash: result.classifier_hash.clone(),
+            created: String::new(),
+        });
+        (Method::Classifier(classifier), store.resolve_file(&result.labels_file).ok())
+    };
+    let rules = app.analysis.settings.map(|s| s.rules).unwrap_or_default();
+    let (tx, rx) = channel();
+    let ctx = ctx.clone();
+    std::thread::spawn(move || {
+        let _ = tx.send(ObjectTable::load(&folder, &rules));
+        ctx.request_repaint();
+    });
+    app.analysis.count.loading = Some(LoadJob { rx, method, labels });
+}
+
+fn finish_load(app: &mut RvoxApp, done: LoadJob, result: rvox_core::Result<ObjectTable>) {
+    let table = match result {
+        Ok(t) => t,
+        Err(e) => {
+            app.state.error(format!("The stored result cannot be read: {e}"));
+            return;
+        }
+    };
+    // Objects made since the scan was opened are newer than the stored ones.
+    let s = &app.analysis.count;
+    if s.picks.is_some() || s.other.is_some() || s.picking.is_some() {
+        return;
+    }
+    if app.analysis.settings.is_none()
+        && let Some(volume) = app.state.volume.as_ref()
+    {
+        let target = app.analysis.workspace.as_ref().and_then(|w| w.store().project().target).map(|t| t.diameter_um);
+        if let Some(d) = target.or_else(|| job::median_diameter(table.objects(), 0.0)) {
+            let classes = app.analysis.classifier.as_ref().map(|(_, c)| c.classes.as_slice());
+            let settings = job::settings_for(volume, d, classes, app.analysis.count.pick.split);
+            set_settings(app, settings, true);
+        }
+    }
+    let labels = done.labels.and_then(|p| usable_labels(app, &p));
+    let particle = app.analysis.settings.map_or(1, |s| s.particle_class) + 1;
+    let s = &mut app.analysis.count;
+    s.other =
+        Some(Other { table, labels, temp: false, particle, tiling_line: String::new(), method: done.method, stored: true });
+    s.show(Shown::Other);
+    s.draw.remake = true;
+    s.unsaved = false;
+    s.refresh();
+    app.state.invalidate_render();
+}
+
+// ------------------------------------------------------------- save and export
+
+fn save(app: &mut RvoxApp) {
+    let settings = app.analysis.settings;
+    let s = &mut app.analysis.count;
+    let (Some(scan), Some(w)) = (app.analysis.scan.clone(), app.analysis.workspace.as_mut()) else {
+        app.state.info("Saving needs an open project and one of its scans. \"Export table...\" writes a file.");
+        return;
+    };
+    let method = match (s.shown, &s.other) {
+        (Shown::Other, Some(o)) => o.method.clone(),
+        _ => Method::Picks,
+    };
+    let (Some(table), Some(settings)) = (s.table(), settings) else { return };
+    let saved = rvox_count::save_result(w.store_mut(), &scan, &method, &settings, table).and_then(|result| {
+        // The classes of a count without a result folder of their own are copied into it.
+        if let Some((from, _)) = s.label_source() {
+            let to = w.store().resolve_file(&result.labels_file)?;
+            if from != to {
+                std::fs::copy(from, &to).map_err(|e| rvox_core::Error::io(&to, e))?;
+            }
+        }
+        w.save()?;
+        Ok(result)
+    });
+    match saved {
+        Ok(_) => {
+            let total = s.table().map_or(0, |t| t.summary().total);
+            s.unsaved = false;
+            let name = w.display_name(&scan);
+            app.analysis.touch();
+            let noun = if total == 1 { "particle" } else { "particles" };
+            app.state.info(format!("Saved the count of {name}: {total} {noun}."));
+        }
+        Err(e) => app.state.error(format!("The result could not be saved: {e}")),
+    }
+}
+
+/// The name of the scan for the user.
+fn scan_name(app: &RvoxApp) -> String {
+    if let (Some(w), Some(id)) = (&app.analysis.workspace, &app.analysis.scan) {
+        return w.display_name(id);
+    }
+    match &app.state.volume {
+        Some(v) if !v.meta.name.is_empty() => v.meta.name.clone(),
+        Some(_) => "this scan".to_string(),
+        None => String::new(),
+    }
+}
+
+fn export(app: &mut RvoxApp, ctx: &egui::Context) {
+    if app.analysis.count.exporting.is_some() {
+        app.state.warn("A file dialog is already open.");
+        return;
+    }
+    let name = format!("{}_objects.csv", scan_name(app));
+    let Some(table) = app.analysis.count.table() else { return };
+    let text = rvox_objects::objects_to_csv(table.objects());
+    let start = app.state.settings.last_open_folder.clone();
+    let (tx, rx) = channel();
+    let ctx = ctx.clone();
+    std::thread::spawn(move || {
+        let mut dialog = rfd::FileDialog::new().set_title("Export object table").set_file_name(name);
+        if let Some(s) = start.filter(|s| s.exists()) {
+            dialog = dialog.set_directory(s);
+        }
+        let out = dialog.add_filter("CSV table", &["csv"]).save_file().map(|path| {
+            std::fs::write(&path, text).map(|()| path.clone()).map_err(|e| format!("{}: {e}", path.display()))
+        });
+        let _ = tx.send(out);
+        ctx.request_repaint();
+    });
+    app.analysis.count.exporting = Some(rx);
+}
+
+// ------------------------------------------------------------- selection and review
+
+/// Show one object: in the middle of the 3-D view, at the crosshair of the slice viewer.
+fn select(app: &mut RvoxApp, id: u32) {
+    let s = &mut app.analysis.count;
+    let Some(centre) = s.table().and_then(|t| t.get(id)).map(|o| o.centroid_vox) else { return };
+    s.selected = Some(id);
+    s.table_view.selected = Some(id);
+    s.review.selected = s.lists.queue.iter().any(|i| i.id == id).then_some(id);
+    s.draw.rev += 1;
+    let Some(volume) = app.state.volume.clone() else { return };
+    let (dims, size) = (volume.dims().as_array(), volume.world_size());
+    // World position: the volume is centred on the origin, so
+    // world = (voxel position / number of voxels - 0.5) * edge length. Example: voxel
+    // position 72 of 96 on an edge of 1.0 is at 0.25.
+    app.state.camera.target =
+        glam::Vec3::from_array(std::array::from_fn(|a| (centre[a] as f32 / dims[a] as f32 - 0.5) * size[a]));
+    for (a, axis) in [Axis::X, Axis::Y, Axis::Z].into_iter().enumerate() {
+        app.slice.set_index_of(axis, centre[a].max(0.0) as u32, &volume);
+    }
+}
+
+/// The user decided about one object.
+fn decide(app: &mut RvoxApp, action: ReviewAction) {
+    let s = &mut app.analysis.count;
+    if let ReviewAction::Show(id) = action {
+        select(app, id);
+        return;
+    }
+    let Some(table) = s.table_mut() else { return };
+    if let ReviewAction::SetChecked(checked) = action {
+        table.set_checked(checked);
+        s.unsaved = true;
+        s.refresh();
+        app.analysis.touch();
+        app.state.info(if checked {
+            "Marked as checked. Save the result to keep the mark."
+        } else {
+            "The mark is taken back. Save the result to keep this."
+        });
+        return;
+    }
+    let done = match action {
+        ReviewAction::Accept(id) => table.set_state(id, ObjectState::Accepted),
+        ReviewAction::Reject(id) => table.set_state(id, ObjectState::Rejected),
+        ReviewAction::SetCount(id, n) => {
+            table.set_class(id, if n > 1 { CLASS_CLUMP } else { CLASS_PARTICLE }, n)
+        }
+        ReviewAction::Show(_) | ReviewAction::SetChecked(_) => false,
+    };
+    if done {
+        s.unsaved = true;
+        // The panel moves on to the next object of the queue by itself.
+        s.selected = None;
+        s.refresh();
+        app.state.invalidate_render();
+    }
+}
+
+// ------------------------------------------------------------- hooks
+
+/// The loaded volume changed.
+pub(in crate::app) fn on_volume(app: &mut RvoxApp) {
+    let s = &mut app.analysis.count;
+    let lost = if s.unsaved { s.table().map_or(0, |t| t.objects().len()) } else { 0 };
+    s.stop_work();
+    s.picker = Picker::new();
+    s.picks = None;
+    s.other = None;
+    s.keys.clear();
+    s.history.clear();
+    s.counts = (0, 0);
+    s.selected = None;
+    s.shown = Shown::Picks;
+    s.unsaved = false;
+    s.refresh();
+    s.draw = Draw { rev: s.draw.rev, drawn_rev: s.draw.rev, ..Draw::default() };
+    if let Some(g) = app.gpu.as_mut() {
+        g.renderer.clear_overlay();
+    }
+    // Sizes made from picks say nothing about another scan (a project keeps its own).
+    if s.own_settings && app.analysis.workspace.is_none() {
+        s.own_settings = false;
+        app.analysis.settings = None;
+        app.analysis.touch();
+    }
+    if let Some(v) = &app.state.volume {
+        let s = &mut app.analysis.count;
+        let max = v.voxel_type().max_value();
+        if s.value_max != max {
+            // The tolerance is in grey values: scaled to the range of the data, so that 40 of
+            // 255 becomes 40 * 257 = 10280 of 65535.
+            let old = if s.value_max == 0 { 255 } else { s.value_max };
+            s.pick.tolerance = (u64::from(s.pick.tolerance) * u64::from(max) / u64::from(old)) as u32;
+            s.value_max = max;
+        }
+        // A brush of one tenth of the longest edge of the scan.
+        let longest = v.physical_size_um().into_iter().fold(0.0, f64::max);
+        let range = rvox_ui_analysis::pick::BRUSH_UM_RANGE;
+        s.pick.brush_um = (longest / 10.0).clamp(range.0, range.1).round();
+    }
+    if lost > 0 {
+        app.state.warn(format!(
+            "{} dropped: the loaded data changed and the count was not saved.",
+            plural(lost, "counted object was", "counted objects were")
+        ));
+    }
+}
+
+/// Once per frame.
+pub(in crate::app) fn poll(app: &mut RvoxApp, ctx: &egui::Context) {
+    let s = &mut app.analysis.count;
+    if let Some(j) = &s.picking {
+        match j.rx.try_recv() {
+            Ok(done) => {
+                s.picking = None;
+                finish_pick(app, done);
+            }
+            Err(TryRecvError::Empty) => {}
+            Err(TryRecvError::Disconnected) => {
+                s.picking = None;
+                app.state.error("Picking stopped with an error; the picks are lost.");
+                rebuild_picks(app, Vec::new(), Vec::new());
+            }
+        }
+    }
+    let s = &mut app.analysis.count;
+    if let Some(j) = &s.counting {
+        match j.rx.try_recv() {
+            Ok(result) => {
+                if let Some(j) = s.counting.take() {
+                    finish_count(app, j, result);
+                }
+            }
+            Err(TryRecvError::Empty) => {}
+            Err(TryRecvError::Disconnected) => {
+                s.counting = None;
+                app.state.error("The count stopped with an error.");
+            }
+        }
+    }
+    let s = &mut app.analysis.count;
+    if let Some(j) = &s.loading {
+        match j.rx.try_recv() {
+            Ok(result) => {
+                if let Some(j) = s.loading.take() {
+                    finish_load(app, j, result);
+                }
+            }
+            Err(TryRecvError::Empty) => {}
+            Err(TryRecvError::Disconnected) => s.loading = None,
+        }
+    }
+    let s = &mut app.analysis.count;
+    if let Some(rx) = &s.exporting {
+        match rx.try_recv() {
+            Ok(result) => {
+                s.exporting = None;
+                match result {
+                    Some(Ok(path)) => app.state.info(format!("Object table written to {}.", path.display())),
+                    Some(Err(e)) => app.state.error(format!("The table could not be written: {e}")),
+                    None => {}
+                }
+            }
+            Err(TryRecvError::Empty) => {}
+            Err(TryRecvError::Disconnected) => s.exporting = None,
+        }
+    }
+    start_load(app, ctx);
+
+    // The settings changed elsewhere (project screen, training screen).
+    let rules = app.analysis.rules_text();
+    if rules != app.analysis.count.seen_rules {
+        app.analysis.count.seen_rules = rules;
+        app.analysis.count.own_settings = false;
+        if let Some(settings) = app.analysis.settings {
+            let s = &mut app.analysis.count;
+            s.pick.split = settings.split.is_some();
+            if let Some(t) = &mut s.picks {
+                t.apply_rules(&settings.rules);
+            }
+            if let Some(o) = &mut s.other {
+                o.table.apply_rules(&settings.rules);
+            }
+            s.refresh();
+        }
+    }
+    start_pick(app, ctx);
+    update_slice(app, ctx);
+    // The whole overlay is taken over when the 3-D view is drawn.
+    let count = &app.analysis.count;
+    if count.busy() || (count.draw.full.is_some() && app.tab == Tab::View3d) {
+        repaint_soon(ctx);
+    }
+}
+
+/// Make the picture of the overlay for the slice that the Slice tab shows.
+fn update_slice(app: &mut RvoxApp, ctx: &egui::Context) {
+    let s = &mut app.analysis.count;
+    let Some(volume) = app.state.volume.as_ref() else { return };
+    if app.tab != Tab::Slice || (s.shown == Shown::Picks && s.picking.is_some()) {
+        return;
+    }
+    let slice = app.slice.slice_ref();
+    if s.draw.slice.as_ref().is_some_and(|(shown, rev, _)| *shown == slice && *rev == s.draw.rev) {
+        return;
+    }
+    let items = s.items(volume.dims(), volume.spacing_um());
+    let d = volume.dims();
+    let (origin, size, image) = match slice.axis {
+        Axis::Z => ([0, 0, slice.index.min(d.z - 1)], [d.x, d.y, 1], [d.x, d.y]),
+        Axis::Y => ([0, slice.index.min(d.y - 1), 0], [d.x, 1, d.z], [d.x, d.z]),
+        Axis::X => ([slice.index.min(d.x - 1), 0, 0], [1, d.y, d.z], [d.y, d.z]),
+    };
+    let region = VoxelBox::new(origin, size);
+    let block = if items.is_empty() { None } else { s.compose(region, &items, &mut None).ok() };
+    let Some(block) = block else {
+        s.draw.slice = None;
+        return;
+    };
+    let colors = overlay::colors();
+    // A box one voxel thick has the voxels in the order of the pixels of its slice.
+    let pixels = block
+        .data
+        .iter()
+        .map(|&k| match usize::from(k).checked_sub(1).and_then(|i| colors.get(i)) {
+            Some(c) => Color32::from_rgba_unmultiplied(c[0], c[1], c[2], SLICE_ALPHA),
+            None => Color32::TRANSPARENT,
+        })
+        .collect();
+    let picture = egui::ColorImage::new([image[0] as usize, image[1] as usize], pixels);
+    let rev = s.draw.rev;
+    let texture = match s.draw.slice.take() {
+        Some((_, _, mut t)) => {
+            t.set(picture, SLICE_TEXTURE_OPTIONS);
+            t
+        }
+        None => ctx.load_texture("count_overlay", picture, SLICE_TEXTURE_OPTIONS),
+    };
+    s.draw.slice = Some((slice, rev, texture));
+}
+
+/// Before the 3-D picture is rendered: bring the overlay of the renderer up to date.
+pub(in crate::app) fn sync_overlay(app: &mut RvoxApp) {
+    let s = &mut app.analysis.count;
+    let Some(g) = app.gpu.as_mut() else { return };
+    let Some(volume) = app.state.volume.clone() else { return };
+    let style = rvox_render::OverlayStyle { colors: overlay::colors(), opacity: 1.0, enabled: true };
+    let dims = volume.dims();
+
+    // A whole overlay that was made in a thread is ready.
+    if let Some(full) = &s.draw.full {
+        let result = match full.rx.try_recv() {
+            Ok(r) => r,
+            Err(TryRecvError::Empty) => return,
+            Err(TryRecvError::Disconnected) => Err(rvox_core::Error::other("the overlay thread stopped")),
+        };
+        let Some(full) = s.draw.full.take() else { return };
+        match result.and_then(|labels| g.renderer.set_overlay(&g.rs.device, &g.rs.queue, dims, &labels)) {
+            Ok(()) => {
+                g.renderer.set_overlay_style(&g.rs.queue, &style);
+                (s.draw.on_gpu, s.draw.drawn_rev, s.draw.drawn) = (true, full.rev, full.drawn);
+                app.state.invalidate_render();
+            }
+            Err(e) => {
+                s.draw.failed = true;
+                app.state.error(format!("The objects cannot be shown in the 3-D view: {e}"));
+                return;
+            }
+        }
+    }
+    let nothing_new = s.draw.drawn_rev == s.draw.rev && !s.draw.remake;
+    let picker_away = s.shown == Shown::Picks && s.picking.is_some();
+    if s.draw.failed || nothing_new || picker_away || g.upload.is_some() || !g.renderer.has_volume() {
+        return;
+    }
+    let items = s.items(dims, volume.spacing_um());
+    let signatures: HashSet<Signature> = items.iter().map(Item::signature).collect();
+    if s.draw.remake {
+        s.draw.remake = false;
+        s.draw.on_gpu = false;
+        s.draw.drawn.clear();
+        g.renderer.clear_overlay();
+    }
+    if items.is_empty() {
+        g.renderer.clear_overlay();
+        (s.draw.on_gpu, s.draw.drawn_rev) = (false, s.draw.rev);
+        s.draw.drawn.clear();
+        app.state.invalidate_render();
+        return;
+    }
+    // The boxes where something appeared, went away or changed its colour.
+    let mut dirty: Vec<VoxelBox> = signatures
+        .symmetric_difference(&s.draw.drawn)
+        .map(|&(origin, size, _, _)| VoxelBox::new(origin, size))
+        .collect();
+    if let Some((path, particle)) = s.label_source()
+        && (!s.draw.on_gpu || dirty.len() > MAX_DIRTY_BOXES)
+    {
+        let (path, items) = (path.to_path_buf(), items.clone());
+        let (tx, rx) = channel();
+        let cancel = CancelToken::new();
+        let stop = cancel.clone();
+        std::thread::spawn(move || {
+            let _ = tx.send(overlay::compose_file(&path, dims, particle, &items, &stop));
+        });
+        s.draw.full = Some(FullJob { rx, cancel, rev: s.draw.rev, drawn: signatures });
+        return;
+    }
+    let result: rvox_core::Result<()> = (|| {
+        if !s.draw.on_gpu {
+            g.renderer.set_overlay(&g.rs.device, &g.rs.queue, dims, &vec![0; dims.voxels()])?;
+            g.renderer.set_overlay_style(&g.rs.queue, &style);
+            s.draw.on_gpu = true;
+            dirty = items.iter().map(|i| i.bbox).collect();
+        }
+        let mut reader = None;
+        for &region in &dirty {
+            let block = s.compose(region, &items, &mut reader)?;
+            g.renderer.update_overlay(&g.rs.queue, region, &block.data)?;
+        }
+        Ok(())
+    })();
+    if let Err(e) = result {
+        s.draw.failed = true;
+        app.state.error(format!("The objects cannot be shown in the 3-D view: {e}"));
+    }
+    (s.draw.drawn_rev, s.draw.drawn) = (s.draw.rev, signatures);
+    app.state.invalidate_render();
+}
+
+/// Add the rays of the brush at `pos` to the current stroke.
+fn spray_at(app: &mut RvoxApp, pos: egui::Pos2, rect: egui::Rect, vp: Vec2) {
+    let Some(um) = um_per_point(app, vp) else { return };
+    let Some(voxel_um) = app.state.volume.as_ref().map(|v| v.spacing_um().into_iter().fold(f64::INFINITY, f64::min))
+    else {
+        return;
+    };
+    let camera = app.state.camera;
+    // Brush radius on screen = half the brush width in um / um per screen point.
+    // Example: a brush of 200 um at 4 um per point has a radius of 25 points.
+    let radius = ((app.analysis.count.pick.brush_um / 2.0 / um) as f32).clamp(0.5, vp.max_element());
+    // One ray per voxel as seen on screen, but not denser than 12 rays along the radius or one
+    // every 1.5 points.
+    let spacing = ((voxel_um / um) as f32).max(radius / 12.0).max(1.5);
+    let s = &mut app.analysis.count;
+    let fresh = s.stroke.as_ref().is_none_or(|k| k.camera != camera);
+    if fresh {
+        s.strokes += 1;
+        s.stroke = Some(Stroke { id: s.strokes, last: pos, cells: HashSet::new(), camera });
+    }
+    let Some(stroke) = s.stroke.as_mut() else { return };
+    // Brush positions along the way since the last frame, half a radius apart, so that a fast
+    // drag leaves no gaps.
+    let way = pos - stroke.last;
+    let steps = (way.length() / (radius * 0.5).max(spacing)).ceil().clamp(1.0, 64.0) as u32;
+    let mut points = Vec::new();
+    for i in 0..=steps {
+        let at = stroke.last + way * (i as f32 / steps as f32);
+        for p in rvox_pick::brush_points([at.x, at.y], radius, spacing) {
+            let cell = ((p[0] / spacing).round() as i32, (p[1] / spacing).round() as i32);
+            if rect.contains(egui::pos2(p[0], p[1])) && stroke.cells.insert(cell) {
+                points.push(Vec2::new(p[0] - rect.min.x, p[1] - rect.min.y));
+            }
+        }
+    }
+    stroke.last = pos;
+    let id = stroke.id;
+    if points.is_empty() {
+        return;
+    }
+    let new: Vec<Ray> = points.into_iter().map(|p| screen_ray(app, p, vp)).collect();
+    match app.analysis.count.queue.back_mut() {
+        Some(PickOp::Spray { rays, stroke }) if *stroke == id => rays.extend(new),
+        _ => app.analysis.count.queue.push_back(PickOp::Spray { rays: new, stroke: id }),
+    }
+}
+
+/// Pointer input of the 3-D viewport. `rect` is the viewport on screen, `vp` its size.
+/// Returns true when a pick tool used the left button, so that the camera must not orbit.
+pub(in crate::app) fn viewport_input(app: &mut RvoxApp, resp: &egui::Response, rect: egui::Rect, vp: Vec2) -> bool {
+    let tool = app.analysis.count.pick.tool;
+    if tool == PickTool::Orbit || !ready(app) {
+        app.analysis.count.stroke = None;
+        return false;
+    }
+    let ctx = resp.ctx.clone();
+    let (modifiers, primary, others, l) = ctx.input(|i| {
+        let p = &i.pointer;
+        (i.modifiers, p.primary_down(), p.secondary_down() || p.middle_down(), i.key_down(Key::L))
+    });
+    // Alt + drag turns the view, Shift carves, L moves the light; the other buttons move the
+    // camera.
+    if modifiers.alt || modifiers.shift || others || (l && !ctx.egui_wants_keyboard_input()) {
+        app.analysis.count.stroke = None;
+        return false;
+    }
+    if resp.hovered() {
+        ctx.set_cursor_icon(egui::CursorIcon::Crosshair);
+    }
+    let pos = resp.interact_pointer_pos();
+    let pressed = resp.is_pointer_button_down_on() && primary;
+    match tool {
+        PickTool::Wand | PickTool::Erase => {
+            if resp.clicked_by(PointerButton::Primary)
+                && let Some(p) = pos
+            {
+                let ray = screen_ray(app, Vec2::new(p.x - rect.min.x, p.y - rect.min.y), vp);
+                let op = if tool == PickTool::Wand { PickOp::Click(ray) } else { PickOp::Erase(ray) };
+                app.analysis.count.queue.push_back(op);
+            }
+        }
+        PickTool::Spray => match pos {
+            Some(p) if pressed => spray_at(app, p, rect, vp),
+            _ => app.analysis.count.stroke = None,
+        },
+        PickTool::Orbit => {}
+    }
+    start_pick(app, &ctx);
+    if app.analysis.count.busy() {
+        repaint_soon(&ctx);
+    }
+    pressed || resp.dragged_by(PointerButton::Primary) || resp.clicked_by(PointerButton::Primary)
+}
+
+/// Drawn over the 3-D picture: the brush circle and notes of the pick tools.
+pub(in crate::app) fn paint_viewport(app: &RvoxApp, painter: &egui::Painter, rect: egui::Rect, vp: Vec2) {
+    let s = &app.analysis.count;
+    let help = match s.pick.tool {
+        PickTool::Orbit => return,
+        PickTool::Wand => "Click one object to pick it. Alt + drag turns the view.",
+        PickTool::Spray => "Drag over the objects to pick them. Alt + drag turns the view.",
+        PickTool::Erase => "Click a picked object to take it away. Alt + drag turns the view.",
+    };
+    if !ready(app) {
+        return;
+    }
+    let font = egui::FontId::proportional(14.0);
+    let galley = painter.layout(help.to_string(), font, Color32::WHITE, (rect.width() - 24.0).max(60.0));
+    let at = egui::pos2(rect.center().x - galley.size().x / 2.0, rect.top() + 10.0);
+    let back = egui::Rect::from_min_size(at, galley.size()).expand2(egui::vec2(8.0, 4.0));
+    painter.rect_filled(back, 4.0, Color32::from_black_alpha(170));
+    painter.galley(at, galley, Color32::WHITE);
+
+    let Some(p) = painter.ctx().input(|i| i.pointer.hover_pos()).filter(|p| rect.contains(*p)) else { return };
+    let dark = egui::Stroke::new(3.0, Color32::from_black_alpha(160));
+    let light = egui::Stroke::new(1.2, Color32::WHITE);
+    for stroke in [dark, light] {
+        match s.pick.tool {
+            PickTool::Spray => {
+                if let Some(um) = um_per_point(app, vp) {
+                    painter.circle_stroke(p, ((s.pick.brush_um / 2.0 / um) as f32).max(2.0), stroke);
+                }
+            }
+            PickTool::Wand => {
+                for d in [egui::vec2(9.0, 0.0), egui::vec2(0.0, 9.0)] {
+                    painter.line_segment([p - d, p + d], stroke);
+                }
+            }
+            PickTool::Erase => {
+                for d in [egui::vec2(6.0, 6.0), egui::vec2(6.0, -6.0)] {
+                    painter.line_segment([p - d, p + d], stroke);
+                }
+            }
+            PickTool::Orbit => {}
+        }
+    }
+}
+
+/// A line when the screen has nothing to work on. True when it can go on.
+fn check_ready(app: &RvoxApp, ui: &mut egui::Ui) -> bool {
+    if app.state.volume.is_none() {
+        ui.label("Open a scan first.");
+    } else if app.state.preview_only {
+        ui.label("Wait until the scan has loaded completely.");
+    }
+    ready(app)
+}
+
+fn pick_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
+    if !check_ready(app, ui) {
+        return;
+    }
+    let s = &mut app.analysis.count;
+    let run = s.picking.as_ref().filter(|j| j.find).map(|j| RunView {
+        label: "Looking for similar objects".to_string(),
+        fraction: (j.progress.total() > 0).then(|| j.progress.fraction()),
+    });
+    let view = PickView {
+        have_scan: true,
+        picks: s.counts.0 as u32,
+        found: s.counts.1 as u32,
+        can_undo: !s.history.is_empty(),
+        value_max: s.value_max,
+        run,
+    };
+    let split = s.pick.split;
+    let action = pick_panel(ui, &mut s.pick, &view);
+    let new_split = s.pick.split;
+    match action {
+        Some(PickAction::FindSimilar) => s.queue.push_back(PickOp::FindSimilar),
+        Some(PickAction::Undo) => s.queue.push_back(PickOp::Undo),
+        Some(PickAction::Clear) => {
+            if let Some(j) = &s.picking {
+                j.cancel.cancel();
+            }
+            s.queue.clear();
+            s.queue.push_back(PickOp::Clear);
+        }
+        Some(PickAction::Cancel) => {
+            s.queue.clear();
+            if let Some(j) = &s.picking {
+                j.cancel.cancel();
+            }
+        }
+        None => {}
+    }
+    if split != new_split
+        && let Some(mut settings) = app.analysis.settings
+        && let Some(volume) = app.state.volume.as_ref()
+    {
+        settings.split = new_split
+            .then(|| job::target_um(&settings).and_then(|d| job::settings_for(volume, d, None, true).split))
+            .flatten();
+        let own = app.analysis.count.own_settings;
+        set_settings(app, settings, own);
+    }
+    start_pick(app, ui.ctx());
+}
+
+/// The colours of the views, with their names.
+fn legend(ui: &mut egui::Ui) {
+    let names = [
+        (OVERLAY_PICKED, "picked"),
+        (OVERLAY_FOUND, "found"),
+        (OVERLAY_CLUMP, "clump"),
+        (OVERLAY_REJECTED, "rejected"),
+        (OVERLAY_SELECTED, "selected"),
+    ];
+    let colors = overlay::colors();
+    let row = ui.horizontal_wrapped(|ui| {
+        for (value, name) in names {
+            let c = colors[usize::from(value - 1)];
+            ui.spacing_mut().item_spacing.x = 4.0;
+            let (rect, _) = ui.allocate_exact_size(egui::vec2(10.0, 10.0), egui::Sense::hover());
+            ui.painter().rect_filled(rect, 2.0, Color32::from_rgb(c[0], c[1], c[2]));
+            ui.label(egui::RichText::new(name).small());
+            ui.add_space(6.0);
+        }
+    });
+    tip(row.response, "count.legend");
+}
+
+/// Where the objects of the table came from, in one line.
+fn method_line(s: &Screen) -> String {
+    match (s.shown, &s.other) {
+        (Shown::Other, Some(o)) => {
+            let made = match &o.method {
+                Method::Picks => "picks in the 3-D view".to_string(),
+                Method::Classifier(c) => format!("the classifier {} v{}", c.name, c.version),
+            };
+            let balls = if o.labels.is_none() { " Objects show as balls of their volume." } else { "" };
+            let stored = if o.stored { "Stored result, from " } else { "Counted from " };
+            format!("{stored}{made}.{balls}")
+        }
+        _ => "Counted from your picks in the 3-D view.".to_string(),
+    }
+}
+
+fn count_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
+    if !check_ready(app, ui) {
+        return;
+    }
+    if app.analysis.batch.is_running() { ui.label("\"Run on all\" is counting. This section is off until it has ended."); ui.disable(); }
+    let scan = scan_name(app);
+    let has_classifier = app.analysis.classifier.is_some()
+        && (app.analysis.workspace.is_none() || app.analysis.scan.is_some());
+    let s = &mut app.analysis.count;
+    let table = s.table();
+    let summary = table.map(|t| t.summary().clone()).unwrap_or_default();
+    let (picked, found) = match (s.shown, table) {
+        (Shown::Picks, _) => (s.counts.0 as u32, s.counts.1 as u32),
+        (Shown::Other, Some(t)) => {
+            let picked = t.objects().iter().filter(|o| o.state == ObjectState::Picked).count() as u32;
+            (picked, summary.objects.saturating_sub(picked))
+        }
+        (Shown::Other, None) => (0, 0),
+    };
+    let count = table.map(|_| summary.total);
+    let tiling_line = match (s.shown, &s.other) {
+        (Shown::Other, Some(o)) => o.tiling_line.clone(),
+        _ => String::new(),
+    };
+    let run = s.counting.as_ref().map(|j| {
+        let second = j.progress.second.load(Ordering::Relaxed);
+        let (label, p) = if second {
+            ("Step 2 of 2: making objects", &j.progress.objects)
+        } else {
+            ("Step 1 of 2: giving every voxel a class", &j.progress.classify)
+        };
+        RunView { label: label.to_string(), fraction: (p.total() > 0).then(|| p.fraction()) }
+    });
+    let view = CountView {
+        scan,
+        count,
+        picked,
+        found,
+        clumps: summary.clumps,
+        in_clumps: summary.in_clumps,
+        rejected: summary.rejected,
+        to_review: summary.to_review,
+        histogram: s.lists.bins.clone(),
+        tiling_line,
+        has_classifier_result: has_classifier,
+        run,
+    };
+    // The limits follow the settings, except while one is being dragged.
+    if s.limits.drag_upper.is_none()
+        && let Some(settings) = &app.analysis.settings
+        && !ui.ctx().egui_wants_keyboard_input()
+        && !ui.ctx().input(|i| i.pointer.primary_down())
+    {
+        (s.limits.min_um, s.limits.max_um) = (settings.rules.min_diameter_um, settings.rules.max_diameter_um);
+    }
+    let action = count_panel(ui, &view, &mut s.limits);
+    if app.state.volume.as_ref().is_some_and(|v| v.meta.decimation > 1) {
+        ui.add(egui::Label::new("The scan is loaded at reduced resolution. Load it at full resolution for a count that you keep.").wrap());
+    }
+    if count.is_some() {
+        ui.add_space(4.0);
+        let line = ui.add(egui::Label::new(egui::RichText::new(method_line(s)).small()).wrap());
+        tip(line, "count.method");
+        legend(ui);
+    }
+    match action {
+        Some(CountAction::SetLimits { min_um, max_um }) => {
+            if let Some(mut settings) = app.analysis.settings {
+                (settings.rules.min_diameter_um, settings.rules.max_diameter_um) = (min_um, max_um);
+                // Limits that the user set stay with the program.
+                set_settings(app, settings, false);
+                let s = &mut app.analysis.count;
+                if let Some(t) = s.table_mut() {
+                    t.apply_rules(&settings.rules);
+                    s.unsaved = true;
+                    s.refresh();
+                    app.state.invalidate_render();
+                }
+            }
+        }
+        Some(CountAction::CountFromClassifier) => start_count(app, ui.ctx()),
+        Some(CountAction::SaveResult) => save(app),
+        Some(CountAction::ExportTable) => export(app, ui.ctx()),
+        Some(CountAction::Cancel) => {
+            if let Some(j) = &app.analysis.count.counting {
+                j.cancel.cancel();
+            }
+        }
+        None => {}
+    }
+}
+
+fn review_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
+    if !check_ready(app, ui) {
+        return;
+    }
+    let s = &mut app.analysis.count;
+    if s.table().is_none() {
+        ui.label("Nothing to review yet. Pick or count objects first.");
+        return;
+    }
+    // The box "I checked this count" shows when nothing waits and no single object was
+    // decided: then it is the only way to say that a person looked at the count.
+    let checked = s.table().and_then(|t| {
+        let marked = t.summary().checked;
+        let open = t.review_status() == rvox_core::ReviewStatus::NotStarted && !t.objects().is_empty();
+        (marked || open).then_some(marked)
+    });
+    let view = ReviewView { queue: s.lists.queue.clone(), checked };
+    let action = review_panel(ui, &view, &mut s.review);
+    ui.separator();
+    ui.label(egui::RichText::new("All objects").strong());
+    let picked = object_table(ui, &s.lists.rows, &mut s.table_view);
+    if let Some(a) = action {
+        decide(app, a);
+    }
+    if let Some(ObjectTableAction::Select(id)) = picked {
+        select(app, id);
+    }
+}
+
+/// The sections of the side panel on the 3D tab, after the viewer's own sections.
+pub(in crate::app) fn sections(app: &mut RvoxApp, ui: &mut egui::Ui, force: Option<bool>) {
+    sections::section(ui, "Pick", true, force, |ui| pick_section(app, ui));
+    sections::section(ui, "Count", true, force, |ui| count_section(app, ui));
+    sections::section(ui, "Review", true, force, |ui| review_section(app, ui));
+}
+
+/// Dialogs.
+pub(in crate::app) fn windows(_app: &mut RvoxApp, _ctx: &egui::Context) {}
+
+/// The program closes. Nothing is saved by itself; temporary files are removed.
+pub(in crate::app) fn on_exit(app: &mut RvoxApp) {
+    let s = &mut app.analysis.count;
+    s.stop_work();
+    s.other = None;
+    let _ = std::fs::remove_dir_all(temp_folder());
+}

@@ -1,14 +1,16 @@
 # Menus and tools
 
-This chapter is a reference of every item in the **File**, **View**, **Tools** and **Help** menus. It also lists the keyboard shortcuts and the command line. At the end it helps you when something goes wrong.
+This chapter is a reference of every item in the **File**, **View**, **Tools** and **Help** menus. The **Project** menu and the **Datasets** and **Compare** tabs are in [Analysis](09-analysis.md). This chapter also lists the keyboard shortcuts and the command line. At the end it helps you when something goes wrong.
 
 **In this chapter**
 
 - [Menu bar](#menu)
 - [File menu](#menu.file)
 - [View menu](#menu.view)
+- [Project menu and analysis tabs](#project-menu-07)
 - [Tools menu](#menu.tools)
 - [Help menu](#menu.help)
+- [Updates](#update)
 - [Keyboard shortcuts](#shortcuts)
 - [Command line](#cli)
 - [If something goes wrong](#trouble)
@@ -17,7 +19,7 @@ This chapter is a reference of every item in the **File**, **View**, **Tools** a
 <a id="menu"></a>
 ## Menu bar
 
-**In short:** The menu bar is at the top left of the window. It has four menus: **File**, **View**, **Tools** and **Help**. Rest the pointer on an item to read a tooltip.
+**In short:** The menu bar is at the top left of the window. It has five menus: **File**, **Project**, **View**, **Tools** and **Help**. Rest the pointer on an item to read a tooltip.
 
 **Details**
 
@@ -25,7 +27,7 @@ Click a menu name to open the menu. Click an item to run it. Click outside the m
 
 ![The menu bar with the four menus](img/07/menu-bar.png)
 
-*The menu bar. The pointers show File (1), View (2), Tools (3) and Help (4).*
+*The menu bar. The pointers show File (1), View (2), Tools (3) and Help (4). The picture is from a version without the **Project** menu, which is between **File** and **View**.*
 
 <a id="menu.file"></a>
 ## File menu
@@ -102,6 +104,13 @@ The program saves the volume as it is in memory. If the program loaded the data 
 *The four volume formats.*
 
 If the full-resolution data is not loaded yet, the program shows "Wait until the full-resolution data has loaded before exporting." If no data is open it shows "Open a dataset first."
+
+<a id="project-menu-07"></a>
+## Project menu and analysis tabs
+
+- **Project** makes, opens and closes an analysis project and adds scans to it. See [The Project menu](09-analysis.md#menu.project).
+- With a project open, the **Datasets** tab lists the scans. See [The Datasets tab](09-analysis.md#scans).
+- With a project open, the **Compare** tab compares the groups. See [Compare groups](09-analysis.md#compare).
 
 <a id="menu.view"></a>
 ## View menu
@@ -250,7 +259,7 @@ The paths in the log lines hold your Windows user name. Remove it before you sen
 <a id="menu.help"></a>
 ## Help menu
 
-**In short:** **Help** opens the manual, the list of mouse controls and the About window.
+**In short:** **Help** opens the manual, the list of mouse controls, the updates and the About window.
 
 **Details**
 
@@ -262,6 +271,9 @@ The paths in the log lines hold your Windows user name. Remove it before you sen
 |---|---|
 | <a id="menu.help.manual"></a>**User manual** | Opens this manual in your web browser. The manual page has a search field. See [Search the manual](01-get-started.md#manual-search). |
 | <a id="menu.help.mouse-controls"></a>**Mouse controls** | Opens the **Mouse controls** window. |
+| <a id="menu.help.check-updates"></a>**Check for updates...** | Asks for a newer version and shows the result. See [Updates](#update). |
+| <a id="menu.help.whats-new"></a>**What's new...** | Lists what changed in this version and in the older ones. It does not use the network. |
+| <a id="menu.help.go-back"></a>**Go back to the previous version...** | Brings back the version from before the last update. It is grey when there is none. See [Go back](#update-go-back). |
 | <a id="menu.help.about"></a>**About RVox** | Opens the **About RVox** window. |
 
 **User manual.** The program looks for the manual in this order: the folder in the variable `RVOX_MANUAL_DIR`; the folder `manual` next to the program; the folder `docs/manual` two folders above the program. If it finds none, the status bar shows a warning, "The user manual is not installed", and the program opens the online copy.
@@ -293,6 +305,112 @@ It shows "RVox" with the version number, the short description, the priorities (
 ![The About RVox window](img/07/about.png)
 
 *The About RVox window.*
+
+<a id="update"></a>
+## Updates
+
+**In short:** RVox looks for a new version once a day. You see what changed, and you decide. The version that you had is kept, so you can go back.
+
+**Details**
+
+RVox is a folder, not an installed program. An update changes the files in that folder. It works in the Windows download when you can write in the folder.
+
+**What RVox asks, and when**
+
+When RVox starts, it checks the time of the last check. After one day or more, it asks again. The window appears first; the check runs in the background.
+
+- The list of versions comes from `api.github.com`. The download comes from `github.com` and its file servers. RVox contacts no other host for updates.
+- The request holds the name and the version of the program. It holds nothing about you, your computer or your data. As with each web page, the server sees your network address.
+- RVox uses the proxy of the Windows internet settings, or the variable `HTTPS_PROXY`. It does not read a proxy script.
+- RVox uses the certificates of Windows. A certificate that your administrator added there is accepted.
+- A check that fails at start is only written to the log. No window appears.
+
+**The window Update RVox**
+
+The window opens when a newer version exists. It shows your version, the new version, the size of the download and the changes. The changes are grouped by version, the newest first.
+
+| Control | Function |
+|---|---|
+| <a id="update.now"></a>**Update now** | Downloads the new version and installs it. A bar shows the progress. |
+| <a id="update.skip"></a>**Skip this version** | RVox does not offer this version by itself again. A newer version is offered. **Check for updates...** still offers it. |
+| <a id="update.later"></a>**Later**, **Not now** | Closes the window. Nothing changes. |
+| <a id="update.check-at-start"></a>**Check for updates at start** | On at first. Turn it off to stop the daily check. |
+| <a id="update.cancel"></a>**Cancel** | Stops the download. Nothing changes. It is grey during the last short step, when the files are exchanged. |
+| <a id="update.restart"></a>**Restart now** | Closes RVox and starts the current version. The open dataset opens again. |
+| <a id="update.restart-later"></a>**Later** (after an update) | You go on with your work. The new version starts the next time. |
+| <a id="update.download-page"></a>**Open the download page** | Opens the page with all versions in your web browser. It appears when RVox cannot do the work. |
+| <a id="update.close"></a>**Close** | Closes the window. |
+
+To update:
+
+1. Click **Update now**. The bar shows the download.
+2. Wait for the text "Version ... is installed".
+3. Save your project and export your measurements.
+4. Click **Restart now**.
+
+CAUTION: **Restart now** closes RVox. Work that you did not save or export is lost.
+
+RVox accepts a download only when its size and its SHA-256 checksum are the ones in the list of versions. The program is not code-signed, so RVox cannot check a signature.
+
+NOTE: When an update cannot finish, RVox puts the old files back and tells you the reason. Close other windows that show files of the program folder, then try again.
+
+<a id="update-go-back"></a>
+### Go back to the previous version
+
+**In short:** If something does not work in a new version, go back to the version that you had.
+
+**Details**
+
+1. Click **Help** > **Go back to the previous version...**. The window names both versions.
+2. Click <a id="update.go-back"></a>**Go back**, or <a id="update.go-back.cancel"></a>**Cancel** to keep the present version.
+3. Click **Restart now**.
+
+RVox keeps one earlier version, in the folder `versions\previous`. When you go back, the newer version is kept there. So you can change again in the same way. After you go back, the daily check does not offer the newer version again. **Check for updates...** offers it.
+
+<a id="update-not-starting"></a>
+### If the new version does not start
+
+**In short:** Start the earlier version from the folder `versions\previous`. It puts itself back.
+
+**Details**
+
+1. Open the folder that holds `rvox.exe`.
+2. Open the folder `versions`, then the folder `previous`.
+3. Double-click `rvox.exe` there. A window asks if this version must be the current one again.
+4. Click <a id="update.make-current"></a>**Make it current**.
+5. Click **Restart now**.
+
+The command `versions\previous\rvox.exe update revert` does the same without a window. Use it when no window appears.
+
+<a id="update-off"></a>
+### For administrators
+
+**In short:** You can turn updates off, and you can do all update steps on the command line.
+
+**Details**
+
+RVox does not check by itself, and does not change its folder, in these cases:
+
+- The file `no-updates.txt` is next to `rvox.exe`. An empty file is sufficient.
+- The environment variable `RVOX_NO_UPDATE` is set.
+- The user cannot write in the program folder.
+- The program file does not have the name `rvox.exe`.
+
+**Check for updates...** then gives the reason and the button **Open the download page**.
+
+The commands `rvox update check`, `rvox update install`, `rvox update revert` and `rvox update status` work without a window. See [Command line](#cli).
+
+Several users can share one program folder. Only one RVox can change the folder at a time. A running RVox goes on working after an update; the new version starts the next time.
+
+The program folder holds these folders after an update:
+
+| Folder or file | Contents |
+|---|---|
+| `versions\previous` | The complete earlier version. |
+| `versions\state.json` | Which version is where. |
+| `versions\staging` | The download while it is checked. It is emptied after use. |
+
+NOTE: Files of your own in the program folder stay where they are. Do not keep files of your own in the folders `manual` and `versions`: an update replaces them.
 
 <a id="shortcuts"></a>
 ## Keyboard shortcuts
@@ -336,8 +454,12 @@ The mouse controls of the 3D view are in [3D view](02-3d-view.md#viewport). `Ctr
 | `diagnostics` | Prints the diagnostics report. | `rvox diagnostics` |
 | `demo` | Renders the built-in test volume. It needs no data. | `rvox demo --out demo.png` |
 | `play` | Plays the MP4 movie in the web browser. `--no-open` only writes the player page and prints its path. | `rvox play spin.mp4` |
+| `update check` | Says if a newer version exists, and what it brings. It installs nothing. | `rvox update check` |
+| `update install` | Downloads and installs the newest version. It keeps the present one. | `rvox update install` |
+| `update revert` | Goes back to the earlier version. | `rvox update revert` |
+| `update status` | Prints the program folder, the versions in it and whether updates are possible. | `rvox update status` |
 
-`PATH` is a dataset folder, a slice file in it, or a volume file. Options of `render` and `turntable`: `--out FILE` (required), `--size WIDTHxHEIGHT`, `--mode composite|mip|minip|average|iso`, `--preset NAME`, `--view front|back|left|right|top|bottom|iso|slice`, `--step N` (fixed decimation step, 1 is full resolution; the default is automatic) and `--no-cache`. `info` takes `--step` and `--no-cache`. A picture from the command line uses the preset **Greyscale** if you give no preset, the automatic window and all three overlays. The `render` command always draws the overlays and has no option to switch them off. The movie format comes from the extension: `.mp4` or `.avi`, quality 90.
+`PATH` is a dataset folder, a slice file in it, or a volume file. Options of `render` and `turntable`: `--out FILE` (required), `--size WIDTHxHEIGHT`, `--mode composite|mip|minip|average|iso`, `--preset NAME`, `--view front|back|left|right|top|bottom|iso|slice`, `--light AZIMUTH,ELEVATION` (direction of the light in degrees, for example `-45,45`), `--light-intensity X` (0 to 3, default 1), `--step N` (fixed decimation step, 1 is full resolution; the default is automatic) and `--no-cache`. `info` takes `--step` and `--no-cache`. A picture from the command line uses the preset **Greyscale** if you give no preset, the automatic window and all three overlays. The `render` command always draws the overlays and has no option to switch them off. The movie format comes from the extension: `.mp4` or `.avi`, quality 90.
 
 Example of `rvox info` on the example data:
 
@@ -414,6 +536,9 @@ The messages are in [Export window](04-flight-recorder-and-export.md#export): th
 - The **Diagnostics** and **Log** windows show your Windows user name in paths.
 - A fixed decimation step can give a volume that is too large for the graphics card. The program only shows a warning.
 - The `render` command always draws the overlays.
+- Versions before 0.2.0 cannot update themselves. Download the new version by hand one time.
+- RVox keeps only one earlier version.
+- Updates from inside the program are for the Windows download only.
 
 **See also**
 

@@ -1,0 +1,18 @@
+[package]
+name = "rvox-count"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rvox-core = { workspace = true }
+rvox-labels = { workspace = true }
+rvox-objects = { path = "../rvox-objects" }
+rvox-pick = { path = "../rvox-pick" }
+rvox-project = { path = "../rvox-project" }
+serde_json = { workspace = true }
+log = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }

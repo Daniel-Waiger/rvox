@@ -180,7 +180,7 @@ pub fn label_key(label: &str) -> String {
     clean_label(label).to_lowercase()
 }
 
-/// Totals of all measurements sharing one label (one organ / structure).
+/// Totals of all measurements sharing one label (one structure).
 /// Computed by `rvox_measure::summarize`; plain data so the UI can show it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct LabelSummary {
@@ -239,7 +239,7 @@ impl MeasureList {
         self.items.iter().find(|m| m.id == id)
     }
     /// Set the label of measurement `id`. Labels are SHARED: several
-    /// measurements with the same label belong to one structure (organ).
+    /// measurements with the same label belong to one structure.
     /// The text is cleaned ([`clean_label`]); when a label that differs only
     /// in case already exists, its spelling is used, so "Left Femur" joins
     /// "left femur". An empty label removes it. False when there is no such id.
@@ -466,7 +466,7 @@ mod tests {
         for _ in 0..5 {
             l.push(dummy(0));
         }
-        // Same organ on three measurements, typed with different case / spaces.
+        // Same structure on three measurements, typed with different case / spaces.
         l.set_label(1, "Left femur");
         l.set_label(2, "  left FEMUR ");
         l.set_label(3, "tibia");

@@ -246,7 +246,7 @@ mod tests {
     use rvox_core::{CameraState, ClipBox, ClipPlane, Easing, Keyframe};
 
     fn kf(t: f32) -> Keyframe {
-        Keyframe { time: t, camera: CameraState::default(), clip_box: ClipBox::default(), clip_plane: ClipPlane::default(), easing: Easing::Smooth }
+        Keyframe { time: t, camera: CameraState::default(), clip_box: ClipBox::default(), clip_plane: ClipPlane::default(), easing: Easing::Smooth, lighting: None }
     }
     fn anim(times: &[f32]) -> Animation {
         Animation { keyframes: times.iter().map(|t| kf(*t)).collect(), ..Default::default() }

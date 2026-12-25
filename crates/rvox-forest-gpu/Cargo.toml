@@ -1,0 +1,18 @@
+[package]
+name = "rvox-forest-gpu"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rvox-core = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+pollster = { workspace = true }
+log = { workspace = true }
+
+[dev-dependencies]
+rvox-features = { workspace = true }
+rvox-features-gpu = { workspace = true }
+rvox-forest = { workspace = true }

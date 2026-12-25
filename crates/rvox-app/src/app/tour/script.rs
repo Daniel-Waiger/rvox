@@ -4,7 +4,7 @@
 //! (command name, argument count and types) so that `rvox --tour-check` can validate a script
 //! without opening a window. See `docs/dev/tour-scripting.md` for the reference.
 
-use rvox_core::{ClipBox, RenderMode, Sampling};
+use rvox_core::{ClipBox, Lighting, RenderMode, Sampling};
 use std::fmt;
 use std::path::PathBuf;
 
@@ -313,6 +313,8 @@ pub enum ModKey {
     Shift,
     Ctrl,
     Alt,
+    /// The L key: held during a left drag, it moves the light in the 3-D view.
+    L,
 }
 
 /// A key with the modifiers held while it is pressed.
@@ -361,6 +363,8 @@ pub fn parse_key_combo(s: &str) -> PResult<KeyCombo> {
 pub enum TabName {
     View3d,
     Slice,
+    Datasets,
+    Compare,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -472,6 +476,8 @@ pub enum Cmd {
     Preset(String),
     Opacity(f32),
     Lighting(bool),
+    /// Direction of the light in degrees as seen on screen, and its brightness.
+    Light { azimuth: f32, elevation: f32, intensity: Option<f32> },
     Background { top: [f32; 3], bottom: [f32; 3] },
     ClipBox(ClipBox),
     ClipReset,
@@ -517,7 +523,7 @@ pub struct Step {
 /// All commands, for the error message of an unknown name and for the documentation.
 pub const COMMAND_NAMES: &[&str] = &[
     "move", "click", "double-click", "right-click", "mouse-down", "mouse-up", "drag", "wheel", "key", "hold", "release", "type", "wait", "pause", "window", "open", "phantom", "load-options", "reload", "tab", "plane", "slice",
-    "crosshair", "tool", "tool-option", "list-view", "label", "clear-measurements", "render-mode", "quality", "sampling", "intensity-window", "preset", "opacity", "lighting", "background", "clip-box", "clip-reset", "cutting-plane",
+    "crosshair", "tool", "tool-option", "list-view", "label", "clear-measurements", "render-mode", "quality", "sampling", "intensity-window", "preset", "opacity", "lighting", "light", "background", "clip-box", "clip-reset", "cutting-plane",
     "camera", "orbit", "zoom", "projection", "overlays", "section", "menu", "close-menu", "show", "close-windows", "recorder", "caption", "title", "highlight", "fps", "shot", "record", "dump-targets",
 ];
 
@@ -600,8 +606,8 @@ fn parse_line(tokens: &[String]) -> PResult<Cmd> {
             let w = a.maybe_word();
             let m = match w.as_deref() {
                 None | Some("all") if name == "release" => None,
-                Some(w) => Some(one_of(w, "modifier", &[("shift", ModKey::Shift), ("ctrl", ModKey::Ctrl), ("alt", ModKey::Alt)])?),
-                None => return Err("hold needs a modifier: shift, ctrl or alt".into()),
+                Some(w) => Some(one_of(w, "modifier", &[("shift", ModKey::Shift), ("ctrl", ModKey::Ctrl), ("alt", ModKey::Alt), ("l", ModKey::L)])?),
+                None => return Err("hold needs a modifier: shift, ctrl, alt or l".into()),
             };
             if name == "hold" { Cmd::Hold(m.ok_or("hold needs a modifier")?) } else { Cmd::Release(m) }
         }
@@ -652,7 +658,7 @@ fn parse_line(tokens: &[String]) -> PResult<Cmd> {
             Cmd::LoadOptions { step, cache }
         }
         "reload" => Cmd::Reload,
-        "tab" => Cmd::Tab(one_of(&a.word("tab")?, "tab", &[("3d", TabName::View3d), ("view3d", TabName::View3d), ("slice", TabName::Slice)])?),
+        "tab" => Cmd::Tab(one_of(&a.word("tab")?, "tab", &[("3d", TabName::View3d), ("view3d", TabName::View3d), ("slice", TabName::Slice), ("datasets", TabName::Datasets), ("compare", TabName::Compare)])?),
         "plane" => Cmd::Plane(one_of(&a.word("plane")?, "plane", &[("xy", PlaneSel::Xy), ("xz", PlaneSel::Xz), ("yz", PlaneSel::Yz), ("ortho", PlaneSel::Ortho)])?),
         "slice" => {
             let plane = one_of(&a.word("plane")?, "plane", &[("xy", PlaneName::Xy), ("xz", PlaneName::Xz), ("yz", PlaneName::Yz)])?;
@@ -700,6 +706,15 @@ fn parse_line(tokens: &[String]) -> PResult<Cmd> {
         "preset" => Cmd::Preset(a.word("preset name")?),
         "opacity" => Cmd::Opacity(a.number("opacity scale")?.clamp(0.0, 20.0)),
         "lighting" => Cmd::Lighting(onoff(&a.word("on or off")?, "lighting")?),
+        "light" => {
+            let azimuth = a.number("azimuth in degrees")?;
+            let elevation = a.number("elevation in degrees")?;
+            if !(-180.0..=180.0).contains(&azimuth) || !(-90.0..=90.0).contains(&elevation) {
+                return Err("light needs an azimuth of -180 to 180 and an elevation of -90 to 90".into());
+            }
+            let intensity = a.maybe_number("intensity")?.map(|v| v.clamp(0.0, Lighting::MAX_INTENSITY));
+            Cmd::Light { azimuth, elevation, intensity }
+        }
         "background" => {
             let top = rgb(&a.word("colour")?)?;
             let bottom = match a.maybe_word() {
@@ -996,6 +1011,8 @@ mod tests {
         assert_eq!(one("hold shift"), Cmd::Hold(ModKey::Shift));
         assert_eq!(one("release"), Cmd::Release(None));
         assert_eq!(one("release ctrl"), Cmd::Release(Some(ModKey::Ctrl)));
+        assert_eq!(one("hold L"), Cmd::Hold(ModKey::L));
+        assert_eq!(one("release l"), Cmd::Release(Some(ModKey::L)));
         assert_eq!(one(r#"type "femur" rate=20"#), Cmd::Type { text: "femur".into(), rate: 20.0 });
     }
 
@@ -1036,6 +1053,15 @@ mod tests {
         assert_eq!(one("preset Bone"), Cmd::Preset("Bone".into()));
         assert_eq!(one("opacity 0.5"), Cmd::Opacity(0.5));
         assert_eq!(one("lighting off"), Cmd::Lighting(false));
+        assert_eq!(one("light -45 30"), Cmd::Light { azimuth: -45.0, elevation: 30.0, intensity: None });
+        assert_eq!(one("light 180 -90 1.5"), Cmd::Light { azimuth: 180.0, elevation: -90.0, intensity: Some(1.5) });
+        assert_eq!(one("light 0 0 99"), Cmd::Light { azimuth: 0.0, elevation: 0.0, intensity: Some(Lighting::MAX_INTENSITY) });
+        assert!(err("light").message.contains("azimuth"));
+        assert!(err("light 10").message.contains("elevation"));
+        assert!(err("light 10 100").message.contains("-90 to 90"));
+        assert!(err("light 200 0").message.contains("-180 to 180"));
+        assert!(err("light 0 nan").message.contains("number"));
+        assert!(err("light 0 0 bright").message.contains("extra"));
         assert!(matches!(one("background #102030 black"), Cmd::Background { .. }));
         assert!(matches!(one("clip-box 0 1 0 0.5 0.2 1"), Cmd::ClipBox(_)));
         assert_eq!(one("clip-reset"), Cmd::ClipReset);

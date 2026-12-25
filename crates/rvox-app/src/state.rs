@@ -612,6 +612,17 @@ impl AppState {
         self.touch_interaction(now);
     }
 
+    /// Put the light where the viewer sees `view_dir` (L + drag in the 3-D view). A light that is
+    /// fixed to the specimen is stored in specimen (world) coordinates.
+    pub fn place_light(&mut self, view_dir: Vec3, now: Instant) {
+        let l = &mut self.render.lighting;
+        let dir = rvox_ui_panels::light::dir_from_view(view_dir, l.space, self.camera.rotation);
+        if dir != l.light_dir {
+            l.light_dir = dir;
+            self.touch_interaction(now);
+        }
+    }
+
     /// Cutting plane facing the viewer: removes everything nearer than the target.
     pub fn plane_from_view(&mut self) {
         self.render.clip_plane.normal = -self.camera.forward();
@@ -708,13 +719,22 @@ impl AppState {
     // ----------------------------------------------------------- animation
 
     pub fn state_for_keyframe(&self) -> AnimState {
-        AnimState { camera: self.camera, clip_box: self.render.clip_box, clip_plane: self.render.clip_plane }
+        AnimState {
+            camera: self.camera,
+            clip_box: self.render.clip_box,
+            clip_plane: self.render.clip_plane,
+            lighting: Some(self.render.lighting),
+        }
     }
 
     pub fn apply_anim_state(&mut self, s: &AnimState) {
         self.camera = s.camera;
         self.render.clip_box = s.clip_box;
         self.render.clip_plane = s.clip_plane;
+        // A keyframe without a light (older project, turntable) leaves the light as it is.
+        if let Some(light) = s.lighting {
+            self.render.lighting = light;
+        }
     }
 
     /// Apply the animation at the playhead if it moved. Returns true when applied.
@@ -744,7 +764,14 @@ impl AppState {
             self.timeline.time
         };
         let s = self.state_for_keyframe();
-        let kf = Keyframe { time, camera: s.camera, clip_box: s.clip_box, clip_plane: s.clip_plane, easing: Easing::default() };
+        let kf = Keyframe {
+            time,
+            camera: s.camera,
+            clip_box: s.clip_box,
+            clip_plane: s.clip_plane,
+            easing: Easing::default(),
+            lighting: s.lighting,
+        };
         rvox_anim::insert_keyframe(&mut self.anim, kf);
         self.timeline.time = time;
         self.applied_time = time;
@@ -755,6 +782,7 @@ impl AppState {
             k.camera = self.camera;
             k.clip_box = self.render.clip_box;
             k.clip_plane = self.render.clip_plane;
+            k.lighting = Some(self.render.lighting);
         }
     }
 
@@ -787,6 +815,7 @@ impl AppState {
         for k in &mut a.keyframes {
             k.clip_box = self.render.clip_box;
             k.clip_plane = self.render.clip_plane;
+            k.lighting = Some(self.render.lighting);
         }
         a.fps = self.anim.fps;
         self.anim = a;
@@ -937,6 +966,23 @@ mod tests {
     }
 
     #[test]
+    fn placing_the_light_stores_it_in_the_space_of_the_light() {
+        let mut st = AppState::new(Settings::default(), None);
+        st.camera.rotation = glam::Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
+        let t0 = Instant::now();
+        st.place_light(Vec3::Z, t0);
+        assert_eq!(st.render.lighting.light_dir, Vec3::Z);
+        assert!(st.is_interacting(), "draft quality while the light moves");
+        assert!(st.tick_interaction(t0 + Duration::from_secs(1)));
+        st.place_light(Vec3::Z, t0);
+        assert!(!st.is_interacting(), "no change, no draft picture");
+        // Fixed to the specimen: "at the viewer" is world +X for this camera.
+        st.render.lighting.space = rvox_core::LightSpace::Specimen;
+        st.place_light(Vec3::Z, t0);
+        assert!((st.render.lighting.light_dir - Vec3::X).length() < 1e-6, "{:?}", st.render.lighting.light_dir);
+    }
+
+    #[test]
     fn quality_switches_while_interacting() {
         let mut st = state();
         st.settings.interactive_quality = 0.4;
@@ -1079,5 +1125,31 @@ mod tests {
         assert_eq!(st.effective_load_options().max_dim, 1024);
         st.gpu_max_dim = 16384;
         assert_eq!(st.effective_load_options().max_dim, st.settings.load_options.max_dim);
+    }
+
+    #[test]
+    fn keyframes_store_and_restore_the_light() {
+        let mut s = state();
+        s.render.lighting.intensity = 0.5;
+        s.render.lighting.light_dir = rvox_core::glam::Vec3::X;
+        s.add_keyframe();
+        s.render.lighting.intensity = 2.0;
+        s.render.lighting.light_dir = rvox_core::glam::Vec3::Y;
+        s.add_keyframe();
+        assert_eq!(s.anim.keyframes.len(), 2);
+        assert_eq!(s.anim.keyframes[0].lighting.map(|l| l.intensity), Some(0.5));
+        assert_eq!(s.anim.keyframes[1].lighting.map(|l| l.intensity), Some(2.0));
+        // Going to the first keyframe puts its light back.
+        s.goto_keyframe(0);
+        assert_eq!(s.render.lighting.intensity, 0.5);
+        // Updating a keyframe takes the light of the moment.
+        s.render.lighting.intensity = 1.5;
+        s.update_keyframe(0);
+        assert_eq!(s.anim.keyframes[0].lighting.map(|l| l.intensity), Some(1.5));
+        // A keyframe without a light (older project file) does not touch the light.
+        s.anim.keyframes[1].lighting = None;
+        s.render.lighting.intensity = 0.25;
+        s.goto_keyframe(1);
+        assert_eq!(s.render.lighting.intensity, 0.25);
     }
 }

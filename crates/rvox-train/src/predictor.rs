@@ -1,0 +1,354 @@
+//! A classifier that is ready to run on regions of a volume.
+
+use crate::compute::Compute;
+use rvox_core::{
+    Block, BlockF32, BlockU8, CancelToken, Dims, Error, FeatureSet, Forest, IntensityWindow, PixelClassifier, Result,
+    Volume, VoxelBox,
+};
+use rvox_features_gpu::GpuFeatures;
+use rvox_forest_gpu::GpuForest;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+/// Largest tile side on the processor. Small tiles make a cancel quick.
+const CPU_TILE_SIDE: u32 = 96;
+/// Largest tile side on the graphics card (the device limits can make it smaller).
+const GPU_TILE_SIDE: u32 = 192;
+/// Tile side of [`classify_volume`](crate::classify_volume) on the graphics card: one step
+/// of the progress bar.
+const GPU_RUN_SIDE: u32 = 128;
+/// Largest region, in voxels, for which the graphics path also reads the class
+/// probabilities back to give the uncertainty (8 million voxels, a slice of about
+/// 2900 x 2900). A larger region gets labels only.
+const UNCERTAINTY_MAX_VOXELS: usize = 1 << 23;
+/// Largest input block (tile plus halo) on the processor, in voxels. It stops a feature
+/// scale that is far too large before it fills the memory.
+const CPU_MAX_INPUT_VOXELS: u128 = 1 << 27;
+
+/// The classes of the voxels of one region.
+#[derive(Clone, Debug)]
+pub struct Prediction {
+    /// Class index + 1 of every voxel of the region.
+    pub labels: BlockU8,
+    /// How unsure each answer is: 0 = clear, 1 = a tie between two classes. `None` when it
+    /// was not computed (a very large region on the graphics card).
+    pub uncertainty: Option<BlockF32>,
+    /// True when the whole region was computed on the graphics card.
+    pub used_gpu: bool,
+}
+
+/// The graphics card part of a predictor.
+struct GpuParts {
+    device: wgpu::Device,
+    features: Arc<GpuFeatures>,
+    forest: GpuForest,
+}
+
+/// A classifier ready to run. Any GPU error falls back to the CPU for that call (logged).
+pub struct Predictor {
+    forest: Forest,
+    set: FeatureSet,
+    window: IntensityWindow,
+    gpu: Option<GpuParts>,
+    /// Set after the first log line about a fallback, so that it is written once.
+    warned: AtomicBool,
+    tile_limit: Option<u32>,
+}
+
+impl Predictor {
+    /// Check the classifier and prepare the graphics card part (when `compute` has one).
+    ///
+    /// Errors: a broken forest, a forest that does not fit the feature set, or a feature
+    /// scale or window that is not usable. A graphics card that cannot be used is no error.
+    pub fn new(classifier: &PixelClassifier, compute: &Compute, window: IntensityWindow) -> Result<Self> {
+        Self::build(classifier, compute, window, None)
+    }
+
+    /// As [`new`](Self::new), with feature pipelines that were built before for the same
+    /// device (building them takes a moment).
+    pub(crate) fn build(
+        classifier: &PixelClassifier,
+        compute: &Compute,
+        window: IntensityWindow,
+        pipelines: Option<Arc<GpuFeatures>>,
+    ) -> Result<Self> {
+        let set = &classifier.features;
+        let forest = &classifier.forest;
+        if set.channels() != forest.num_features as usize {
+            return Err(Error::invalid(format!(
+                "the classifier has {} feature channels, its forest needs {}",
+                set.channels(),
+                forest.num_features
+            )));
+        }
+        rvox_forest::validate(forest)?;
+        let usable = |s: f32| s.is_finite() && s > 0.0 && s <= rvox_features::MAX_SIGMA;
+        if let Some(f) = set.features.iter().find(|f| !usable(f.sigma_vox)) {
+            return Err(Error::invalid(format!("feature scale {} voxels is not usable", f.sigma_vox)));
+        }
+        if !window.lo.is_finite() || !window.hi.is_finite() {
+            return Err(Error::invalid("the intensity window is not a finite number"));
+        }
+
+        let mut p = Self {
+            forest: forest.clone(),
+            set: set.clone(),
+            window,
+            gpu: None,
+            warned: AtomicBool::new(false),
+            tile_limit: None,
+        };
+        if let Some((device, queue)) = &compute.gpu {
+            if forest.num_classes > rvox_forest_gpu::MAX_CLASSES {
+                log::info!("{} classes are too many for the GPU, the CPU is used", forest.num_classes);
+            } else {
+                let parts = (|| {
+                    let features = match pipelines {
+                        Some(f) => f,
+                        None => Arc::new(GpuFeatures::new(device, queue)?),
+                    };
+                    let forest = GpuForest::new(device, queue, forest)?;
+                    Ok::<_, Error>(GpuParts { device: device.clone(), features, forest })
+                })();
+                match parts {
+                    Ok(parts) => p.gpu = Some(parts),
+                    Err(e) => p.fell_back(&e),
+                }
+            }
+        }
+        Ok(p)
+    }
+
+    /// The feature pipelines, to use them again for the next classifier.
+    pub(crate) fn pipelines(&self) -> Option<Arc<GpuFeatures>> {
+        self.gpu.as_ref().map(|g| g.features.clone())
+    }
+
+    /// Cut regions into tiles of at most `side` voxels per axis (0 counts as 1). Smaller
+    /// tiles need less memory and react faster to a cancel; the classes do not change.
+    pub fn set_tile_limit(&mut self, side: u32) {
+        self.tile_limit = Some(side.max(1));
+    }
+
+    /// Classes of the voxels of `region` (inside the volume). Tiles inside as the limits need.
+    pub fn classify(&self, volume: &Volume, region: VoxelBox, cancel: &CancelToken) -> Result<Prediction> {
+        self.run(volume, region, cancel, region.voxels() <= UNCERTAINTY_MAX_VOXELS)
+    }
+
+    /// Side of the tiles of a run over the whole volume.
+    pub(crate) fn run_side(&self) -> u32 {
+        let side = if self.gpu.is_some() { GPU_RUN_SIDE } else { CPU_TILE_SIDE };
+        side.min(self.tile_limit.unwrap_or(u32::MAX))
+    }
+
+    /// As [`classify`](Self::classify). `gpu_uncertainty`: also read the probabilities back
+    /// on the graphics path (the processor path gives the uncertainty without extra cost).
+    pub(crate) fn run(
+        &self,
+        volume: &Volume,
+        region: VoxelBox,
+        cancel: &CancelToken,
+        gpu_uncertainty: bool,
+    ) -> Result<Prediction> {
+        cancel.check()?;
+        let dims = volume.dims().as_array();
+        let inside = (0..3).all(|a| region.origin[a].checked_add(region.size[a]).is_some_and(|end| end <= dims[a]));
+        if !inside {
+            return Err(Error::invalid(format!("region {region:?} is outside the volume {dims:?}")));
+        }
+        if region.is_empty() {
+            return Ok(Prediction { labels: Block::new(region.size), uncertainty: None, used_gpu: false });
+        }
+        if let Some(gpu) = &self.gpu {
+            match self.run_gpu(gpu, volume, region, cancel, gpu_uncertainty) {
+                Ok(p) => return Ok(p),
+                Err(Error::Cancelled) => return Err(Error::Cancelled),
+                // Any other error: do the whole call again on the processor.
+                Err(e) => self.fell_back(&e),
+            }
+        }
+        self.run_cpu(volume, region, cancel)
+    }
+
+    /// Write one log line for the first fallback of this predictor.
+    fn fell_back(&self, error: &Error) {
+        if !self.warned.swap(true, Ordering::Relaxed) {
+            log::warn!("the GPU cannot classify, the CPU is used instead: {error}");
+        }
+    }
+
+    fn run_gpu(
+        &self,
+        gpu: &GpuParts,
+        volume: &Volume,
+        region: VoxelBox,
+        cancel: &CancelToken,
+        with_uncertainty: bool,
+    ) -> Result<Prediction> {
+        let limits = gpu.device.limits();
+        let halo = self.set.halo();
+        // Every buffer holds 4-byte numbers: the largest number of values in one buffer is
+        // the smaller byte limit / 4. Example: 128 MiB give 33 554 432 values. The shaders
+        // count them with 32 bits.
+        let values = u128::from((limits.max_buffer_size.min(limits.max_storage_buffer_binding_size) / 4).min(u32::MAX.into()));
+        // Numbers per core voxel in the largest buffer: one per feature channel, at least 6
+        // (the texture feature keeps 6 products per voxel).
+        let per_voxel = self.set.channels().max(6) as u128;
+        let forest_voxels = u128::from(gpu.forest.max_voxels());
+        let groups = limits.max_compute_workgroups_per_dimension;
+        let fits = |t: [u32; 3]| {
+            // Input block = tile plus the halo on both sides of each axis.
+            let input = [0, 1, 2].map(|a| u128::from(t[a]) + 2 * u128::from(halo[a]));
+            let core: u128 = t.iter().map(|&v| u128::from(v)).product();
+            input.iter().product::<u128>() <= values
+                && core * per_voxel <= values
+                && core <= forest_voxels
+                // One workgroup covers 8 x 8 voxels of one slice.
+                && input[0].div_ceil(8) <= groups.into()
+                && input[1].div_ceil(8) <= groups.into()
+                && input[2] <= groups.into()
+        };
+        let side = GPU_TILE_SIDE.min(self.tile_limit.unwrap_or(u32::MAX));
+        let tiles = plan_tiles(region, side, fits)
+            .ok_or_else(|| Error::Gpu("the buffer limits of this device are too small for one tile".into()))?;
+
+        let mut labels: BlockU8 = Block::new(region.size);
+        let mut unsure: Option<BlockF32> = with_uncertainty.then(|| Block::new(region.size));
+        for tile in tiles {
+            cancel.check()?;
+            let raw = rvox_features::tile_input_raw(volume, tile, &self.set);
+            let features = gpu.features.compute_raw_to_buffer(&raw, self.window, &self.set)?;
+            let prediction = gpu.forest.predict(&features.buffer, features.voxels, features.channels)?;
+            let classes = gpu.forest.read_labels(&prediction)?;
+            if classes.len() != tile.voxels() {
+                return Err(Error::Gpu(format!("{} labels came back for {} voxels", classes.len(), tile.voxels())));
+            }
+            paste(&mut labels, region, tile, &classes);
+            if let Some(unsure) = &mut unsure {
+                let probs = gpu.forest.read_probs(&prediction)?;
+                paste(unsure, region, tile, &uncertainty(&probs, tile.voxels(), prediction.classes as usize));
+            }
+        }
+        Ok(Prediction { labels, uncertainty: unsure, used_gpu: true })
+    }
+
+    fn run_cpu(&self, volume: &Volume, region: VoxelBox, cancel: &CancelToken) -> Result<Prediction> {
+        let halo = self.set.halo();
+        let fits = |t: [u32; 3]| {
+            let input: u128 = (0..3).map(|a| u128::from(t[a]) + 2 * u128::from(halo[a])).product();
+            input <= CPU_MAX_INPUT_VOXELS
+        };
+        let side = CPU_TILE_SIDE.min(self.tile_limit.unwrap_or(u32::MAX));
+        let tiles = plan_tiles(region, side, fits)
+            .ok_or_else(|| Error::invalid("the largest feature scale is too large, choose smaller scales"))?;
+
+        let mut labels: BlockU8 = Block::new(region.size);
+        let mut unsure: BlockF32 = Block::new(region.size);
+        for tile in tiles {
+            cancel.check()?;
+            let input = rvox_features::tile_input(volume, tile, &self.set, self.window);
+            let features = rvox_features::compute_features(&input, &self.set, cancel)?;
+            let (classes, u) = rvox_forest::classify_blocks(&self.forest, &features, cancel)?;
+            paste(&mut labels, region, tile, &classes.data);
+            paste(&mut unsure, region, tile, &u.data);
+        }
+        Ok(Prediction { labels, uncertainty: Some(unsure), used_gpu: false })
+    }
+}
+
+/// Cut `region` into tiles of at most `side` voxels per axis that all pass `fits`. The
+/// longest side is halved until the tile fits (z first when sides are equal). `None` when
+/// not even one voxel fits.
+fn plan_tiles(region: VoxelBox, side: u32, fits: impl Fn([u32; 3]) -> bool) -> Option<Vec<VoxelBox>> {
+    let mut tile = region.size.map(|s| s.min(side.max(1)));
+    while !fits(tile) {
+        // `max_by_key` takes the last of equal values: z, then y, then x.
+        let axis = (0..3).max_by_key(|&a| tile[a])?;
+        if tile[axis] <= 1 {
+            return None;
+        }
+        tile[axis] = tile[axis].div_ceil(2);
+    }
+    let size = Dims::new(region.size[0], region.size[1], region.size[2]);
+    let mut tiles = VoxelBox::tiles(size, tile);
+    for t in &mut tiles {
+        for (o, start) in t.origin.iter_mut().zip(region.origin) {
+            *o += start;
+        }
+    }
+    Some(tiles)
+}
+
+/// Copy the values of one tile (layout of the tile box) into the block of the region.
+fn paste<T: Copy>(out: &mut Block<T>, region: VoxelBox, tile: VoxelBox, values: &[T]) {
+    let [sx, sy, sz] = tile.size;
+    let off = [0, 1, 2].map(|a| tile.origin[a] - region.origin[a]);
+    let mut lines = values.chunks_exact(sx as usize);
+    for z in 0..sz {
+        for y in 0..sy {
+            let Some(line) = lines.next() else { return };
+            let at = out.index(off[0], off[1] + y, off[2] + z);
+            out.data[at..at + line.len()].copy_from_slice(line);
+        }
+    }
+}
+
+/// Uncertainty of every voxel from the class probabilities of the graphics card
+/// (`probs[class * voxels + voxel]`).
+///
+/// Formula: `uncertainty = 1 - (p1 - p2)`, the same as on the processor, where `p1` is the
+/// largest and `p2` the second largest class probability of the voxel. In words: how close
+/// the second choice is to the first one; 0 is a clear answer, 1 a tie. Example:
+/// (0.7, 0.2, 0.1) gives `1 - 0.5 = 0.5`.
+fn uncertainty(probs: &[f32], voxels: usize, classes: usize) -> Vec<f32> {
+    (0..voxels)
+        .map(|v| {
+            let (mut p1, mut p2) = (0.0f32, 0.0f32);
+            for c in 0..classes {
+                let p = probs[c * voxels + v];
+                if p > p1 {
+                    (p1, p2) = (p, p1);
+                } else if p > p2 {
+                    p2 = p;
+                }
+            }
+            (1.0 - (p1 - p2)).clamp(0.0, 1.0)
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tiles_cover_the_region_once() {
+        let region = VoxelBox::new([3, 4, 5], [10, 7, 1]);
+        let tiles = plan_tiles(region, 4, |_| true).unwrap();
+        assert_eq!(tiles.len(), 3 * 2);
+        assert_eq!(tiles[0], VoxelBox::new([3, 4, 5], [4, 4, 1]));
+        assert_eq!(tiles.iter().map(|t| t.voxels()).sum::<usize>(), 70);
+        assert!(tiles.iter().all(|t| region.intersect(t) == *t));
+        // A limit on the voxels halves the longest side: 10 x 7 -> 5 x 7 -> 5 x 4.
+        let tiles = plan_tiles(region, 100, |t| t[0] * t[1] * t[2] <= 20).unwrap();
+        assert_eq!(tiles[0].size, [5, 4, 1]);
+        assert!(plan_tiles(region, 100, |_| false).is_none());
+    }
+
+    #[test]
+    fn paste_places_a_tile() {
+        let region = VoxelBox::new([1, 1, 1], [4, 3, 2]);
+        let mut out: BlockU8 = Block::new(region.size);
+        paste(&mut out, region, VoxelBox::new([3, 2, 2], [2, 2, 1]), &[1, 2, 3, 4]);
+        assert_eq!((out.get(2, 1, 1), out.get(3, 1, 1), out.get(2, 2, 1), out.get(3, 2, 1)), (1, 2, 3, 4));
+        assert_eq!(out.data.iter().filter(|&&v| v != 0).count(), 4);
+    }
+
+    #[test]
+    fn uncertainty_hand_values() {
+        // Two voxels, three classes: (0.7, 0.2, 0.1) and (0.5, 0.5, 0).
+        let u = uncertainty(&[0.7, 0.5, 0.2, 0.5, 0.1, 0.0], 2, 3);
+        assert!((u[0] - 0.5).abs() < 1e-6);
+        assert_eq!(u[1], 1.0);
+    }
+}

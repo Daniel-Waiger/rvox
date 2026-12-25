@@ -42,7 +42,7 @@
 
 use rvox_core::anim::{Animation, Easing, Keyframe};
 use rvox_core::glam::{Quat, Vec3};
-use rvox_core::{CameraState, ClipBox, ClipPlane};
+use rvox_core::{CameraState, ClipBox, ClipPlane, Lighting};
 
 /// Keyframes closer in time than this (seconds) count as the same time.
 pub const TIME_EPS: f32 = 1e-3;
@@ -53,16 +53,61 @@ pub struct AnimState {
     pub camera: CameraState,
     pub clip_box: ClipBox,
     pub clip_plane: ClipPlane,
+    /// The light, or `None` when the animation does not set it (leave the light as it is).
+    pub lighting: Option<Lighting>,
 }
 
 impl From<&Keyframe> for AnimState {
     fn from(k: &Keyframe) -> Self {
-        Self { camera: k.camera, clip_box: k.clip_box, clip_plane: k.clip_plane }
+        Self { camera: k.camera, clip_box: k.clip_box, clip_plane: k.clip_plane, lighting: k.lighting }
     }
 }
 
 fn keyframe_from(state: &AnimState, time: f32, easing: Easing) -> Keyframe {
-    Keyframe { time, camera: state.camera, clip_box: state.clip_box, clip_plane: state.clip_plane, easing }
+    Keyframe {
+        time,
+        camera: state.camera,
+        clip_box: state.clip_box,
+        clip_plane: state.clip_plane,
+        easing,
+        lighting: state.lighting,
+    }
+}
+
+/// The light between two keyframes, at the share `u` (0..1) of the way from the first to
+/// the second.
+///
+/// Every number of the light (intensity, ambient, diffuse, specular, shininess) moves in a
+/// straight line: `value = a + (b - a) * u`. Example: intensity 1.0 and 2.0, a quarter of
+/// the way: 1.0 + (2.0 - 1.0) * 0.25 = 1.25. The direction turns along the shortest arc
+/// between the two directions, at an even rate.
+///
+/// What cannot be blended is taken from the first keyframe until the second is reached:
+/// on / off, what the light is fixed to (camera or specimen), and far light / point light.
+/// When the two keyframes fix the light to different things, the direction also stays that
+/// of the first, because the two directions are not in the same space.
+///
+/// When only one of the keyframes has a light, that light is used; with none, `None`.
+fn interp_lighting(a: Option<Lighting>, b: Option<Lighting>, u: f32) -> Option<Lighting> {
+    let (a, b) = match (a, b) {
+        (None, None) => return None,
+        (Some(l), None) | (None, Some(l)) => return Some(l),
+        (Some(a), Some(b)) => (a, b),
+    };
+    Some(Lighting {
+        enabled: a.enabled,
+        ambient: lerp(a.ambient, b.ambient, u),
+        diffuse: lerp(a.diffuse, b.diffuse, u),
+        specular: lerp(a.specular, b.specular, u),
+        shininess: lerp(a.shininess, b.shininess, u),
+        light_dir: if a.space == b.space { slerp_dir(a.light_dir, b.light_dir, u) } else { a.light_dir },
+        intensity: lerp(a.intensity, b.intensity, u),
+        space: a.space,
+        point_distance: match (a.point_distance, b.point_distance) {
+            (Some(x), Some(y)) => Some(lerp(x, y, u)),
+            _ => a.point_distance,
+        },
+    })
 }
 
 fn clean_time(t: f32) -> f32 {
@@ -167,7 +212,7 @@ fn interp_segment(prev: Option<&Keyframe>, k0: &Keyframe, k1: &Keyframe, next: O
         normal: slerp_dir(k0.clip_plane.normal, k1.clip_plane.normal, u),
         offset: lerp(k0.clip_plane.offset, k1.clip_plane.offset, u),
     };
-    AnimState { camera, clip_box, clip_plane }
+    AnimState { camera, clip_box, clip_plane, lighting: interp_lighting(k0.lighting, k1.lighting, u) }
 }
 
 /// Sample the animation at time `t` seconds. See the crate docs.
@@ -306,6 +351,7 @@ fn kf_at_camera(camera: CameraState, time: f32) -> Keyframe {
         clip_box: ClipBox::default(),
         clip_plane: ClipPlane::default(),
         easing: Easing::Linear,
+        lighting: None,
     }
 }
 
@@ -451,7 +497,7 @@ mod tests {
         let a = rng.vec(0.5) + Vec3::splat(0.5);
         let clip_box = ClipBox { min: a * 0.5, max: a * 0.5 + Vec3::splat(0.5) };
         let clip_plane = ClipPlane { enabled: true, normal: norm_or(rng.vec(2.0), Vec3::Z), offset: rng.next() };
-        Keyframe { time, camera, clip_box, clip_plane, easing: Easing::Smooth }
+        Keyframe { time, camera, clip_box, clip_plane, easing: Easing::Smooth, lighting: None }
     }
 
     fn random_anim(seed: u64, n: usize) -> Animation {
@@ -757,5 +803,57 @@ mod tests {
         assert!(Player::default().advance(&Animation::default(), f32::NAN).is_none());
         let mut q = Player { playing: true, time: f32::NAN, speed: 1.0 };
         assert!(finite(&q.advance(&a, f32::NAN).unwrap()));
+    }
+
+    fn lit(time: f32, lighting: Option<Lighting>) -> Keyframe {
+        Keyframe { lighting, ..kf_at_camera(CameraState::default(), time) }
+    }
+
+    #[test]
+    fn the_light_moves_between_keyframes() {
+        use rvox_core::LightSpace;
+        let a = Lighting { intensity: 1.0, ambient: 0.2, light_dir: Vec3::X, ..Lighting::default() };
+        let b = Lighting { intensity: 2.0, ambient: 0.6, light_dir: Vec3::Y, ..Lighting::default() };
+        let anim = Animation { keyframes: vec![lit(0.0, Some(a)), lit(4.0, Some(b))], ..Animation::default() };
+        assert_eq!(sample(&anim, 0.0).unwrap().lighting, Some(a));
+        assert_eq!(sample(&anim, 4.0).unwrap().lighting, Some(b));
+        // A quarter of the way (linear easing): 1.0 + (2.0 - 1.0) * 0.25 = 1.25.
+        let q = sample(&anim, 1.0).unwrap().lighting.unwrap();
+        assert!((q.intensity - 1.25).abs() < 1e-6 && (q.ambient - 0.3).abs() < 1e-6);
+        // Half way the direction is half way round the arc from +X to +Y, and of length 1.
+        let h = sample(&anim, 2.0).unwrap().lighting.unwrap();
+        let s = std::f32::consts::FRAC_1_SQRT_2;
+        assert!((h.light_dir - Vec3::new(s, s, 0.0)).length() < 1e-5);
+
+        // What cannot be blended comes from the first keyframe until the second is reached.
+        let c = Lighting { enabled: false, space: LightSpace::Specimen, point_distance: Some(2.0), light_dir: Vec3::Z, ..b };
+        let anim = Animation { keyframes: vec![lit(0.0, Some(a)), lit(4.0, Some(c))], ..Animation::default() };
+        let m = sample(&anim, 2.0).unwrap().lighting.unwrap();
+        assert_eq!((m.enabled, m.space, m.point_distance, m.light_dir), (true, LightSpace::Camera, None, Vec3::X));
+        assert!((m.intensity - 1.5).abs() < 1e-6);
+        assert_eq!(sample(&anim, 4.0).unwrap().lighting, Some(c));
+        // Two point lights: the distance moves too.
+        let d = Lighting { point_distance: Some(4.0), ..c };
+        let anim = Animation { keyframes: vec![lit(0.0, Some(c)), lit(2.0, Some(d))], ..Animation::default() };
+        assert_eq!(sample(&anim, 1.0).unwrap().lighting.unwrap().point_distance, Some(3.0));
+    }
+
+    #[test]
+    fn keyframes_without_a_light_leave_it_alone() {
+        let a = Lighting { intensity: 2.5, ..Lighting::default() };
+        // None at all: nothing is set, at a keyframe and between two.
+        let anim = Animation { keyframes: vec![lit(0.0, None), lit(2.0, None)], ..Animation::default() };
+        assert!((0..=4).all(|i| sample(&anim, i as f32 * 0.5).unwrap().lighting.is_none()));
+        assert!(turntable(&CameraState::default(), Vec3::Y, 1.0, 3.0).keyframes.iter().all(|k| k.lighting.is_none()));
+        // Only one of the two has a light: that light is used between them.
+        let anim = Animation { keyframes: vec![lit(0.0, Some(a)), lit(2.0, None)], ..Animation::default() };
+        assert_eq!(sample(&anim, 1.0).unwrap().lighting, Some(a));
+        let anim = Animation { keyframes: vec![lit(0.0, None), lit(2.0, Some(a))], ..Animation::default() };
+        assert_eq!(sample(&anim, 1.0).unwrap().lighting, Some(a));
+        // The light travels with a keyframe through the editing functions.
+        let mut anim = Animation::default();
+        insert_keyframe(&mut anim, lit(1.0, Some(a)));
+        move_keyframe(&mut anim, 0, 3.0);
+        assert_eq!(anim.keyframes[0].lighting, Some(a));
     }
 }

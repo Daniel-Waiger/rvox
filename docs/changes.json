@@ -1,0 +1,178 @@
+{
+  "versions": [
+    {
+      "version": "0.2.0",
+      "date": "",
+      "items": [
+        {
+          "title": "Analysis project",
+          "text": [
+            "A project holds many scans in groups, the classifiers and the results. Menu Project, New project.",
+            "The Datasets tab shows for each scan its labels, its result and whether the count was reviewed."
+          ]
+        },
+        {
+          "title": "Resolution check for a new project",
+          "text": [
+            "Enter the size of the smallest object. RVox says how many voxels lie across it in each scan",
+            "and warns when that is too few to count or to measure."
+          ]
+        },
+        {
+          "title": "Train a classifier with a brush",
+          "text": [
+            "Paint a few strokes of each class on a slice. RVox learns from them and colours the scan.",
+            "It runs on the graphics card, or on the processor when there is none. Classifiers have versions."
+          ]
+        },
+        {
+          "title": "Count particles",
+          "text": [
+            "Count the objects of a class in the whole scan, or pick them in the 3D view with a wand or a spray.",
+            "Touching particles are split, clumps are counted by volume, and you can review each object."
+          ]
+        },
+        {
+          "title": "Compare groups",
+          "text": [
+            "The Compare tab plots one value per scan by group and tests the groups against each other.",
+            "The exported table says which classifier and which rules made each number."
+          ]
+        },
+        {
+          "title": "Software updates from inside the program",
+          "text": [
+            "RVox looks for a new version once a day and shows what changed before you update.",
+            "You can skip a version. Help has Check for updates, What's new and the way back."
+          ]
+        },
+        {
+          "title": "Go back to the previous version",
+          "text": [
+            "An update keeps the version that you had. One command in the Help menu brings it back.",
+            "If a new version does not start, start rvox.exe in the folder versions\\previous."
+          ]
+        },
+        {
+          "title": "Brightness of the light",
+          "text": [
+            "The new intensity slider in the Lighting group makes the light weaker or stronger."
+          ]
+        },
+        {
+          "title": "Light ball and ready-made directions",
+          "text": [
+            "Drag on the light ball to set where the light comes from.",
+            "The buttons Headlight, Top left and Side set a direction with one click."
+          ]
+        },
+        {
+          "title": "Move the light with L and drag",
+          "text": [
+            "Hold L and drag in the 3D view. A marker shows where the light comes from."
+          ]
+        },
+        {
+          "title": "Light fixed to the specimen",
+          "text": [
+            "The light can turn with your view, or stay on the specimen while you turn the view."
+          ]
+        },
+        {
+          "title": "Point light",
+          "text": [
+            "Put the light at a point near the volume and set its distance from the centre."
+          ]
+        },
+        {
+          "title": "Keyframes store the light",
+          "text": [
+            "A keyframe of the flight recorder now holds the light.",
+            "The light changes smoothly between keyframes, also in exported movies."
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.1.1",
+      "date": "2026-12-23",
+      "items": [
+        {
+          "title": "Program icon",
+          "text": [
+            "The program has an icon. You see it on the program file, the title bar and the taskbar."
+          ]
+        },
+        {
+          "title": "Name and version in Windows",
+          "text": [
+            "Task Manager and the file properties show the name RVox and the version."
+          ]
+        },
+        {
+          "title": "Graphics requirements in the start note",
+          "text": [
+            "The START HERE text says that integrated graphics is sufficient.",
+            "The functions of the program are the same as in 0.1.0."
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.1.0",
+      "date": "2026-12-22",
+      "items": [
+        {
+          "title": "Open large scans",
+          "text": [
+            "SkyScan folders, stacks of BMP, TIFF, PNG or JPEG slices, RAW, NRRD and multi-page TIFF."
+          ]
+        },
+        {
+          "title": "3D view",
+          "text": [
+            "Composite, MIP, MinIP, average and isosurface.",
+            "An editor for the transfer function with ready-made presets."
+          ]
+        },
+        {
+          "title": "Cut into the volume",
+          "text": [
+            "Hold Shift and drag a face of the clipping box."
+          ]
+        },
+        {
+          "title": "Slice view",
+          "text": [
+            "Flat slices and three planes side by side, linked by a crosshair."
+          ]
+        },
+        {
+          "title": "Measurements",
+          "text": [
+            "Line, freehand, polygon and magic wand, with labels and totals.",
+            "Export the table as a CSV file."
+          ]
+        },
+        {
+          "title": "Flight recorder",
+          "text": [
+            "Make movies with keyframes: MP4, AVI or a sequence of pictures."
+          ]
+        },
+        {
+          "title": "Command line",
+          "text": [
+            "The commands rvox render, rvox turntable and rvox info work without a window."
+          ]
+        },
+        {
+          "title": "User manual",
+          "text": [
+            "A manual with three tutorials and videos comes with the program."
+          ]
+        }
+      ]
+    }
+  ]
+}

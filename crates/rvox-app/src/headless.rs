@@ -30,12 +30,19 @@ pub fn build_scene(volume: &Volume, hist: &Histogram, args: &RenderArgs, aspect:
     let tf = rvox_tf::preset(name)
         .ok_or_else(|| anyhow!("unknown preset {name:?}; available: {}", rvox_tf::preset_names().join(", ")))?;
     let lut = rvox_tf::bake(&tf, crate::state::LUT_LEN);
-    let settings = RenderSettings {
+    let mut settings = RenderSettings {
         mode: args.mode,
         quality: quality.clamp(0.25, 4.0),
         window: rvox_proc::auto_window(hist, 0.5, 99.9),
         ..RenderSettings::default()
     };
+    // The light moves with the camera here, so the angles are as seen in every picture.
+    if let Some(a) = args.light {
+        settings.lighting.light_dir = rvox_ui_panels::render_panel::angles_to_dir(a.azimuth, a.elevation);
+    }
+    if let Some(i) = args.light_intensity {
+        settings.lighting.intensity = i;
+    }
     let mut camera = default_camera();
     if let Some(v) = args.view {
         rvox_camera::set_view(&mut camera, v);
@@ -222,6 +229,17 @@ pub fn diagnostics(settings: &Settings) -> Result<()> {
     Ok(())
 }
 
+/// `rvox update ...`.
+fn update(action: crate::update::UpdateCommand, mut settings: Settings) -> Result<()> {
+    let program = rvox_update::Program::locate(crate::update::running_version())?;
+    let source = crate::update::Source::from_env();
+    let changed = crate::update::run_command(action, &program, &source, crate::update::platform_ok(), &mut settings, crate::update::now_seconds(), &mut std::io::stdout())?;
+    if changed && let Err(e) = settings.save() {
+        log::warn!("could not save the settings: {e}");
+    }
+    Ok(())
+}
+
 /// Run a headless command.
 pub fn run(cmd: Command, backend: Option<GpuBackend>) -> Result<()> {
     let settings = Settings::load();
@@ -236,6 +254,7 @@ pub fn run(cmd: Command, backend: Option<GpuBackend>) -> Result<()> {
         }
         Command::Info { path, load } => info(&path, &load, &settings),
         Command::Diagnostics => diagnostics(&settings),
+        Command::Update { action } => update(action, settings),
         Command::Play { movie, no_open } => {
             if no_open {
                 let page = crate::player::write_player_page(&movie, &crate::player::player_dir()).context("could not write the player page")?;
@@ -255,7 +274,7 @@ mod tests {
     use rvox_core::{Dims, phantom};
 
     fn args() -> RenderArgs {
-        RenderArgs { size: None, mode: rvox_core::RenderMode::Composite, preset: None, view: None }
+        RenderArgs { size: None, mode: rvox_core::RenderMode::Composite, preset: None, view: None, light: None, light_intensity: None }
     }
 
     #[test]
@@ -265,6 +284,11 @@ mod tests {
         let s = build_scene(&v, &h, &args(), 1.5, 1.0).unwrap();
         assert_eq!(s.tf.name, DEFAULT_PRESET);
         assert!(s.settings.window[0] < s.settings.window[1]);
+        assert_eq!(s.settings.lighting, rvox_core::Lighting::default());
+        let lit = RenderArgs { light: Some(crate::cli::LightAngles { azimuth: 90.0, elevation: 0.0 }), light_intensity: Some(2.0), ..args() };
+        let l = build_scene(&v, &h, &lit, 1.5, 1.0).unwrap().settings.lighting;
+        assert!((l.light_dir - glam::Vec3::X).length() < 1e-6, "from the right: {:?}", l.light_dir);
+        assert_eq!(l.intensity, 2.0);
         let bad = RenderArgs { preset: Some("nope".into()), ..args() };
         let e = build_scene(&v, &h, &bad, 1.0, 1.0).err().unwrap().to_string();
         assert!(e.contains("Bone"), "lists the valid presets: {e}");

@@ -1,0 +1,590 @@
+# Analysis: count objects and compare groups
+
+This chapter shows how to count particles in many scans and how to compare groups of specimens. You make a project, train a classifier, count the objects of each scan and compare the groups. You can also pick and count objects in one open dataset without a project.
+
+The pictures in this chapter do not show the example dataset. They show a synthetic demo project (12 small scans in the groups A, B and C) and the built-in phantom. The numbers in the pictures are examples only.
+
+**In this chapter**
+
+- [What an analysis project is](#project)
+- [The Project menu](#menu.project)
+- [Make a project](#project.new.create)
+- [The project tree and the groups](#project.legend)
+- [The Datasets tab](#scans)
+- [Hide the group names](#scans.blind)
+- [Train a classifier](#train)
+- [Count objects](#count)
+- [Review a count](#count.review)
+- [Compare groups](#compare)
+- [Limits](#limits-09)
+
+<a id="project"></a>
+## What an analysis project is
+
+**In short:** An analysis project is a folder that holds a list of scans, their groups, the classifiers and the results. The scans stay where they are. RVox does not copy and does not change them.
+
+**Details**
+
+The work goes in this order:
+
+1. [Make a project](#project.new.create) and add the scans. Give each scan a group.
+2. [Train a classifier](#train): paint some voxels of each class on a few scans.
+3. [Count](#count) the objects of each scan, and [review](#count.review) the doubtful ones.
+4. [Compare](#compare) the groups.
+
+The project folder holds these files. Do not change them by hand.
+
+| File or folder | Contents |
+|---|---|
+| `project.json` | The name, the scans, the groups and the list of classifiers and results. |
+| `project.json.bak` | The project file from before the last save. |
+| `labels/` | The voxels that you painted, for each scan. |
+| `classifiers/` | One file for each saved version of a classifier. |
+| `results/` | For each scan: the class of each voxel, the object table and a record of how they were made. |
+
+The project knows each scan by the place of its files. When you move the files of a scan, use [Relink](#scans.relink).
+
+NOTE: **File** > **Save project...** is a different thing. It stores one view of one dataset (see [File menu](07-menus-and-tools.md#menu.file)). Use the **Project** menu for an analysis project.
+
+<a id="menu.project"></a>
+## The Project menu
+
+**In short:** **Project** makes, opens and closes an analysis project, and adds scans to it.
+
+**Details**
+
+![The Project menu](img/09/project-menu.png)
+
+*The **Project** menu while a project is open. Without a project, the last four items are grey.*
+
+| Item | Function |
+|---|---|
+| <a id="menu.project.new"></a>**New project...** | Opens the dialog [New analysis project](#project.new.create). |
+| <a id="menu.project.open"></a>**Open project...** | Asks for the folder of a project and opens it. The program loads the newest stored classifier. |
+| <a id="menu.project.close"></a>**Close project** | Saves and closes the project. The loaded scan stays on the screen. The **Datasets** and **Compare** tabs go away. |
+| <a id="menu.project.add-scans"></a>**Add scans...** | Asks for one or more scan folders and adds them. |
+| <a id="menu.project.add-volumes"></a>**Add volume files...** | Asks for scans that are one file each (NRRD, MHD, TIFF, RAW) and adds them. |
+| <a id="menu.project.blind"></a>**Hide group names** | See [Hide the group names](#scans.blind). |
+
+A scan gets the name of its folder or file. A scan that is in the project already is not added again.
+
+<a id="project.new.create"></a>
+## Make a project
+
+**In short:** Give a name, a folder, the scans and the diameter of the smallest object that you want to find. The dialog says if the scans can show such an object.
+
+**Details**
+
+![The dialog New analysis project with the resolution table and three pictures of a sampled object](img/09/new-project.png)
+
+*The dialog **New analysis project**, with three scans and a smallest object of 40 µm.*
+
+1. Click **Project** > **New project...**.
+2. Type a name in **Name**.
+3. Type a folder in **Folder**, or click **Browse...**. When the folder that you choose is not empty, RVox makes a new folder in it.
+4. Click **Add scans...** and select the scan folders. You can also add scans later.
+5. Type the diameter of the smallest object in **Smallest object to find, diameter**.
+6. Read the resolution table.
+7. Click **Create project**. The program opens the **Datasets** tab.
+
+| Control | Function |
+|---|---|
+| <a id="project.new.name"></a>**Name** | The name of the project. |
+| <a id="project.new.folder"></a>**Folder** | The folder for the project files. No scan is copied into it. |
+| <a id="project.new.browse"></a>**Browse...** | Asks for the folder. |
+| <a id="project.new.add-scans"></a>**Add scans...** | Adds scan folders. The list shows the voxel size and the size of each scan. |
+| <a id="project.new.diameter"></a>**Smallest object to find, diameter** | The diameter in micrometres. The size limits of the count come from it. The start value is 25 µm. |
+| <a id="project.new.resolution"></a>Resolution table | For each load step: the voxel size, the voxels across the object and what works. |
+| <a id="project.new.picture"></a>Three pictures | One round object as the scan sees it at the load steps 1, 2 and 4. |
+| <a id="project.new.formula"></a>Formula | The calculation for load step 1, with your numbers. |
+| <a id="project.new.cancel"></a>**Cancel** | Closes the dialog. No project is made. `Esc` does the same. |
+
+The **Create project** button is grey until there is a name and a folder.
+
+<a id="resolution-check"></a>
+### The resolution check
+
+**Voxels across** is the number of voxels that lie side by side across the smallest object:
+
+`voxels across = diameter / (voxel size x load step)`
+
+The load step is the decimation of the load: 1 keeps each voxel, 2 keeps each second voxel on each axis. See [Decimation](01-get-started.md#load.decimation).
+
+| Voxels across | Verdict | Meaning |
+|---|---|---|
+| 8 or more | **Good** | You can count, split touching objects and measure sizes. |
+| 4 to less than 8 | **Count only** | Touching objects and sizes are not reliable. |
+| Less than 4 | **Too coarse** | Objects cannot be told from noise. |
+
+Example: the smallest object is 40 µm and the voxel size is 5 µm.
+
+| Load step | Calculation | Verdict |
+|---|---|---|
+| 1 | 40 / (5 x 1) = 8 voxels | Good |
+| 2 | 40 / (5 x 2) = 4 voxels | Count only |
+| 4 | 40 / (5 x 4) = 2 voxels | Too coarse |
+
+When the voxel sizes of the scans differ, the table uses the largest one. The limits of 4 and 8 voxels are a rule of thumb.
+
+CAUTION: Training and counting use the volume that is loaded. **Auto** decimation can load a large scan at a reduced size. Before you paint or count, open **Load options** and set **Decimation** to **1**. Click **Reload with these options**.
+
+<a id="project.legend"></a>
+## The project tree and the groups
+
+**In short:** With a project open, a panel at the left lists the scans by group. Three marks show the state of each scan. A click on a scan opens it.
+
+**Details**
+
+![The project tree at the left and the table of the Datasets tab](img/09/datasets.png)
+
+*The project tree (left) and the table of the **Datasets** tab (right).*
+
+| Mark | Meaning |
+|---|---|
+| **L** filled | The scan has voxels that you painted. |
+| **S** filled | The scan has a current result. |
+| **S!** amber | The result is older: another classifier version or other rules made it. |
+| **R** filled | You reviewed the count. |
+| **R…** amber | A review is in progress. |
+| A mark that is not filled | Not done. |
+
+The legend also lists **S…** (running). This version does not show it on a scan.
+
+| Control | Function |
+|---|---|
+| <a id="project.scan"></a>Row of a scan | Opens the scan. Its tooltip gives the state in words. |
+| <a id="project.group"></a>Row of a group | Folds or unfolds the scans of the group. |
+| <a id="project.add-scans"></a>**Add scans...** | Adds scans to the project. |
+| <a id="project.groups"></a>**Groups...** | Opens the window **Groups and factors**. |
+
+### Groups and factors
+
+A **factor** is one way to group the scans, for example "Treatment". Its levels are the groups. A new project has the factor **Group** without groups.
+
+![The window Groups and factors](img/09/groups-window.png)
+
+*The window **Groups and factors**.*
+
+1. Click **Groups...**.
+2. Type the name of a group in the field below the factor. Press `Enter`.
+3. Do this for each group, then click **Close**.
+4. In the **Datasets** tab, choose the group of each scan.
+
+| Control | Function |
+|---|---|
+| <a id="project.groups.level-name"></a>Field below a factor | The name of a new group. |
+| <a id="project.groups.add-level"></a>**Add group** | Adds the group. |
+| <a id="project.groups.factor-name"></a>**Name** (New factor) | The name of a new factor. |
+| <a id="project.groups.factor-levels"></a>**Groups** (New factor) | The names of its groups, with commas between them. |
+| <a id="project.groups.add-factor"></a>**Add factor** | Adds the factor. |
+| <a id="project.groups.group-by"></a>**Group the scans by** | Shows only with two factors or more. It selects the factor of the project tree and of **Compare**. |
+| <a id="project.groups.close"></a>**Close** | Closes the window. |
+
+NOTE: You cannot rename or remove a group or a factor in this version.
+
+<a id="tabs.datasets"></a>
+<a id="scans"></a>
+## The Datasets tab
+
+**In short:** The **Datasets** tab shows one row for each scan: its group, its voxel size, its state and its count.
+
+**Details**
+
+The tab shows when a project is open. Click a scan name to open the scan. Then use the **3D view** and **Slice view** tabs.
+
+| Control | Function |
+|---|---|
+| <a id="scans.add"></a>**Add scans...** | Adds scan folders. |
+| <a id="scans.add-factor"></a>**Add factor...** | Opens the window **Groups and factors**. |
+| <a id="scans.run-all"></a>**Run on all...** | Counts the scans of the project with the classifier in use. See [Run on all](#run-on-all). |
+| <a id="scans.search"></a>**Search scans** | Shows only the scans whose name or group has the words that you type. |
+
+| Column | Meaning |
+|---|---|
+| <a id="scans.open"></a>**Scan** | The name. A click opens the scan. |
+| <a id="scans.level"></a>**Group** | A list. Choose the group of the scan. There is one column for each factor. |
+| <a id="scans.voxel"></a>**Voxel µm** | The edge of one voxel. "-" means that the files do not give it. Set it in the [Project section](#project.info.voxel). |
+| <a id="scans.resolution"></a>**Resolution** | The voxels across the smallest object at load step 1. See [The resolution check](#resolution-check). |
+| <a id="scans.labels"></a>**Labels** | "yes" when you painted voxels on this scan. |
+| <a id="scans.result"></a>**Segmentation** | The classifier version of the stored result, and "current" or "older". |
+| <a id="scans.count"></a>**Count** | The number of particles. A clump counts as its estimated number. |
+| <a id="scans.review"></a>**Review** | "not yet", the number of objects that wait, or "reviewed". |
+| <a id="scans.source"></a>**Source** | "found", "moved" or "changed". |
+| <a id="scans.relink"></a>**Relink...** | Shows when the files are moved or changed. Point the project at the files again. |
+| <a id="scans.remove"></a>**Remove** | Takes the scan out of the project. The program asks first. |
+| <a id="scans.remove.yes"></a>**Yes** | Removes the scan. The scan files, the labels and the result files stay on the disk. |
+| <a id="scans.remove.no"></a>**No** | Keeps the scan. |
+
+<a id="run-on-all"></a>
+### Run on all
+
+**In short:** **Run on all...** counts one scan after the other, so that you do not open each scan yourself.
+
+![The window Run on all scans over the table of the Datasets tab](img/09/run-all.png)
+
+*The window **Run on all scans**. Two scans of the demo project have no result.*
+
+It needs a saved classifier in use and the smallest object of the project. A small window asks which scans to count. Each scan is counted with the same size limits, and each result is saved as with **Save result**. While the run goes, the progress shows above the table and the **Count** section is off. A scan that fails does not stop the run. The reason shows at the end.
+
+| Control | Function |
+|---|---|
+| <a id="scans.run-all.all"></a>**All scans** | Counts each scan again. |
+| <a id="scans.run-all.missing"></a>**Only scans without a current result** | Counts the scans with no result or with an older one. This is the start choice. |
+| <a id="scans.run-all.run"></a>**Run** | Starts the run. The open scan stays open. |
+| <a id="scans.run-all.cancel"></a>**Cancel** (window) | Closes the window. Nothing is counted. |
+| <a id="scans.run-all.stop"></a>**Cancel** (progress) | Stops the run. The scans that are finished stay saved. |
+| <a id="scans.run-all.close"></a>**Close** | Takes away the lines about the last run. |
+
+![The Datasets tab after a run: a line with the number of counted scans above the table](img/09/run-all-done.png)
+
+*After a run of all scans. Each scan has a current result, and no count is reviewed.*
+
+CAUTION: A new count replaces the stored result of the scan. The review decisions of the replaced result are lost, and the new count is not reviewed. Picks that are not saved on a scan of the run are lost too.
+
+NOTE: The scans are loaded with your **Load options**. Set **Decimation** to **1** before the run, as for a single count.
+
+<a id="project.info"></a>
+### Project section
+
+**In short:** The **Project** section of the side panel shows the facts of the project.
+
+| Control | Function |
+|---|---|
+| <a id="project.info.folder"></a>**Folder** | The project folder. |
+| <a id="project.info.diameter"></a>**Smallest object** | Its diameter. When you change it, the size limits change, and stored results show as "older". |
+| <a id="project.info.voxel"></a>**Its voxel size** | The voxel size of the open scan at full resolution. Set it when the files do not give it. |
+| <a id="project.info.open"></a>**Open...** | Opens another project. |
+| <a id="project.info.save"></a>**Save** | Writes the project file. The program also saves each change of the project at once. |
+
+<a id="project.classifier"></a>
+### Classifiers section
+
+**In short:** The **Classifiers** section lists the saved classifiers, the newest first.
+
+| Control | Function |
+|---|---|
+| <a id="project.classifier.row"></a>Name and version | A click makes this version the classifier in use. |
+
+The word "in use" marks the classifier that the **Slice view** tab and the count use.
+
+<a id="scans.blind"></a>
+## Hide the group names
+
+**In short:** **Hide group names while I label and review** shows neutral scan names and no groups. Then you do not know the group of a scan while you paint and review.
+
+**Details**
+
+When you know the group, you can paint or decide in favour of the result that you expect. With hidden names, you cannot.
+
+![The project tree and the table with hidden group names](img/09/datasets-hidden.png)
+
+*Hidden group names. The scans have the names **Scan 01** to **Scan 12**, and the group column is gone.*
+
+- Turn it on or off with the check box in the **Datasets** tab, or with **Project** > **Hide group names**.
+- The neutral names are the same each time. Their order does not follow the groups.
+- The **Dataset** section and the status bar use the neutral name too.
+
+CAUTION: The **Compare** tab still shows the groups. An exported comparison table, the project folder and the log file hold the real names.
+
+<a id="train"></a>
+## Train a classifier
+
+**In short:** A classifier gives a class to each voxel. You paint some voxels of each class on slice images, and the program learns from them. The controls are on the **Slice view** tab.
+
+**Details**
+
+![The Slice view tab after training: painted strokes and the prediction on a slice, with the sections Classifier and Training](img/09/train.png)
+
+*Three classes after some strokes. The strong colours are painted voxels. The light colours are the prediction.*
+
+NOTE: The classifier uses the grey values as they are stored. Reconstruct all scans of a project with the same settings, so that one material has the same grey value in each scan.
+
+1. Open a scan of the project.
+2. In the **Classifier** section, turn on **Paint**.
+3. Click the class **Particle** and drag on some particles.
+4. Press `2` with the pointer on the slice image. Paint some voxels of the specimen.
+5. Press `3`. Paint some background. Include places near the particles and near the specimen.
+6. Look at the prediction. Paint more where it is wrong.
+7. Move to other slices and to other scans, and paint there too.
+8. Click **Save as new version**, or **Save as v2** and so on.
+
+The program saves the painted voxels in the project by itself. It does not save the classifier by itself.
+
+CAUTION: Only a saved classifier can count. Save it before you count. Without a project, you cannot save it.
+
+<a id="train.classifier"></a>
+### Classifier section
+
+| Control | Function |
+|---|---|
+| <a id="train.paint"></a>**Paint** | On: the left button paints on the slice. Off: the measuring tools work. |
+| <a id="train.name"></a>**Name** | The name under which the classifier is saved. |
+| <a id="train.class"></a>Class row | A click makes the class active. The number keys `1` to `9` do the same while the pointer is on the slice image. |
+| <a id="train.class.color"></a>Colour square | The colour of the class. |
+| <a id="train.class.voxels"></a>Voxel number | The painted voxels of this scan in the class. |
+| <a id="train.class.add"></a>**Add class...** | Adds a class. |
+| <a id="train.class.rename"></a>**Rename** | Gives the active class a new name. |
+| <a id="train.class.remove"></a>**Remove** | Removes the active class and its painted voxels. The program asks first. |
+| <a id="train.tool"></a>**Brush** / **Eraser** | The brush paints the active class. The eraser removes labels. |
+| <a id="train.brush"></a>**brush radius, voxels** | 0.5 to 60. `Shift` + wheel on the slice image changes it too. |
+| <a id="train.paint-in"></a>**This slice** / **3-D ball** | A flat disc on one slice, or a ball through several slices. |
+| <a id="train.overlay.labels"></a>**Labels** | Shows the painted voxels. |
+| <a id="train.overlay.prediction"></a>**Prediction** | Shows the class that the classifier gives to each voxel of the slice. |
+| <a id="train.overlay.uncertainty"></a>**Uncertainty** | Shows where the classifier is not sure. Paint there next. |
+| <a id="train.overlay.opacity"></a>**overlay opacity** | How strongly the colours cover the slice image. |
+| <a id="train.undo"></a>**Undo** | Takes back the last stroke. |
+| <a id="train.redo"></a>**Redo** | Paints the stroke again. |
+
+![The uncertainty overlay on a slice image](img/09/train-uncertainty.png)
+
+*The **Uncertainty** overlay. It is strong at the borders between the classes.*
+
+The class names have a function in the count:
+
+- The objects to count are the voxels of the class **Particle**. Without a class of that name, the program uses a class with "particle", "grain" or "object" in its name. Else it uses the second class.
+- A class with "specimen" in its name gives the surface area of the specimen.
+
+<a id="train.features"></a>
+### Features section
+
+**In short:** A feature is one measurement around each voxel, for example the grey value after smoothing. The classifier uses the features to tell the classes apart. The start selection is a good first choice.
+
+![The Features section with its grid of kinds and sizes](img/09/train-features.png)
+
+*The **Features** section: kinds in the rows, sizes in micrometres in the columns.*
+
+| Control | Function |
+|---|---|
+| <a id="train.neighbourhood"></a>**Neighbourhood** | **2-D** looks at one slice. **3-D** looks at the slices above and below too. |
+| <a id="train.scale"></a>**Scale in µm** | The size of the area that a feature looks at. The columns follow the voxel size. |
+| <a id="train.feature.smoothed"></a>**Smoothed** | The grey value after smoothing. |
+| <a id="train.feature.edge"></a>**Edge strength** | How fast the grey value changes. |
+| <a id="train.feature.blob"></a>**Blob** | Responds to round bright or dark spots of about this size. |
+| <a id="train.feature.ridge"></a>**Ridge and plate** | Tells lines and sheets from round shapes. |
+| <a id="train.feature.texture"></a>**Texture** | How strong and how aligned the changes are. |
+| <a id="train.features-on"></a>Number on | The number of features in use. More features take longer. |
+
+NOTE: Large sizes make the work much slower.
+
+<a id="train.training"></a>
+### Training section
+
+| Control or line | Function |
+|---|---|
+| <a id="train.live"></a>**Live update** | Trains again after each stroke. It is on at the start. |
+| <a id="train.now"></a>**Train now** | Shows when **Live update** is off. Trains once. |
+| <a id="train.trained"></a>**Trained on** | The painted voxels, the number of scans and the time. |
+| <a id="train.groups"></a>**Groups covered** | A check mark for each group that has a scan with labels in the classifier. It does not show with hidden group names. |
+| <a id="train.oob"></a>**Held-out check** | See below. |
+| <a id="train.weakest"></a>**Weakest class** | The class that is wrong most often. Paint more of it. |
+| <a id="train.device"></a>**Runs on** | The graphics card or the processor, and the time for one slice. |
+| <a id="train.cancel"></a>**Cancel** | Stops a long training. |
+| <a id="train.predict"></a>**Count this scan (3D tab)** | Goes to the **3D view** tab. There, use [Count from the classifier result](#count.from-classifier). |
+| <a id="train.save"></a>**Save as new version** | Stores the classifier as the next version. The button shows the number, for example **Save as v2**. Older versions stay. |
+
+Training needs painted voxels of two classes or more. The classifier also learns from the labelled scans of the project that are not open. When their features or classes differ, a line names them.
+
+**Read the held-out check with care.** The classifier is a set of decision trees. Each tree learns from a part of the painted voxels and is tested on the rest. The line gives the share of right answers in these tests. It is optimistic: painted voxels next to each other are very similar, so the test voxels are almost like the training voxels. An honest test is a scan on which you painted nothing. Count it and check the result by eye.
+
+<a id="count"></a>
+## Count objects
+
+**In short:** Count the particles of the open scan on the **3D view** tab. Pick them with the mouse, or count them from the classifier result. The sections **Pick**, **Count** and **Review** are below the **Camera** section.
+
+**Details**
+
+![The 3D view with three picked objects and the sections Pick and Count](img/09/count.png)
+
+*The built-in phantom in **Isosurface** mode: three objects are picked (amber).*
+
+There are two ways to count:
+
+- **Pick**: click some particles, then let the program find the others. This needs no classifier and no project.
+- **Classifier**: the program gives a class to each voxel of the scan and makes objects from the particle class. This needs a saved classifier.
+
+<a id="count.pick"></a>
+### Pick section
+
+**In short:** Pick particles in the 3D view with the wand or the spray. Then **Find all like these** finds more.
+
+1. Set **Render** > **Mode** so that you see the particles. **Isosurface** works well. See [Mode](02-3d-view.md#render.mode).
+2. Click **Wand** and click a few particles. Or click **Spray** and drag over many particles.
+3. Click **Find all like these**.
+4. Click **Erase** and click the objects that are wrong.
+
+| Control | Function |
+|---|---|
+| <a id="count.pick.orbit"></a>**Orbit** | The left button turns the view. |
+| <a id="count.pick.wand"></a>**Wand** | A click picks one particle. It starts at the brightest voxel behind the surface that you click. |
+| <a id="count.pick.spray"></a>**Spray** | A drag picks all particles under the brush. |
+| <a id="count.pick.erase"></a>**Erase** | A click takes a picked or found object away. |
+| <a id="count.pick.brush"></a>**brush width** | The width of the spray brush in micrometres. |
+| <a id="count.pick.tolerance"></a>**tolerance** | How far a grey value can be from the clicked one and still join. |
+| <a id="count.pick.visible"></a>**Pick only what I can see** | A pick uses only what the clipping and the opacity show. |
+| <a id="count.pick.split"></a>**Split touching particles** | Cuts objects apart where they touch. |
+| <a id="count.pick.brighter"></a>**Brighter voxels join** | Voxels brighter than the clicked one join, however bright they are. |
+| <a id="count.pick.find"></a>**Find all like these** | Searches the whole scan for objects like the picked ones. It also looks in parts that you clipped away. |
+| <a id="count.pick.undo"></a>**Undo** | Takes back the last click, stroke, search or erase. |
+| <a id="count.pick.clear"></a>**Clear** | Removes all picked and found objects. The program asks first. |
+| <a id="count.pick.cancel"></a>**Cancel** | Stops a search. |
+
+While a pick tool is on, `Alt` + left drag turns the view. The right and middle buttons move it. `Shift` still carves and `L` still moves the light.
+
+<a id="count.result"></a>
+### Count section
+
+**In short:** The large number is the number of particles. The lines below it say where the number comes from.
+
+![The Count section with the size histogram, and the Review section with the object table](img/09/count-panel.png)
+
+*The **Count** and **Review** sections. The program found 4 more objects. The shape rules reject them, so the count stays 3.*
+
+| Control or line | Function |
+|---|---|
+| <a id="count.total"></a>Large number | The particles. A clump counts as its estimated number. |
+| <a id="count.lines"></a>**Picked by you**, **Found by the program**, **In n clumps**, **Rejected**, **To review** | Where the number comes from. |
+| <a id="count.histogram"></a>Histogram | The diameter of each object. Amber bars are in the limits for one particle. Drag the two white lines to set the limits. |
+| <a id="count.limit.min"></a>**One particle:** first field | The smallest diameter of one particle. Smaller objects are debris and do not count. |
+| <a id="count.limit.max"></a>**One particle:** second field | The largest diameter of one particle. Larger objects are clumps. |
+| <a id="count.tiling"></a>Block line | The classifier count works in blocks. The line says how many objects are near block borders or are very large. Nothing is counted twice. |
+| <a id="count.from-classifier"></a>**Count from the classifier result** | Counts the whole scan with the classifier in use. There are two steps: a class for each voxel, then the objects. |
+| <a id="count.cancel"></a>**Cancel** | Stops the count. |
+| <a id="count.save"></a>**Save result** | Stores the objects and the count in the project. It needs a project scan. |
+| <a id="count.export"></a>**Export table...** | Writes the object table as a CSV file. |
+| <a id="count.method"></a>Method line | Says if the table comes from picks or from a classifier version. |
+| <a id="count.legend"></a>Colours | Amber: picked. Pale blue: found. Violet: clump. Grey: rejected. White: selected. |
+
+CAUTION: RVox does not save a count by itself. Click **Save result** before you open another scan or close the program. After a decision in the review, click **Save result** again.
+
+**How the program classes an object.** The size limits come from the smallest object of the project: 0.7 to 1.25 times its diameter. Without a project, they come from the middle size of the picked objects. You can change them.
+
+| Class | The object | Counts as |
+|---|---|---|
+| particle | is in the size limits and round enough | 1 |
+| clump | is too large for one particle | its volume divided by the volume of one particle, rounded, at least 2 |
+| elongated | is long and thin | 0 |
+| debris | is too small, or not round enough | 0 |
+
+The volume of one particle is the middle value of the volumes of the single particles. Example: one particle has 2500 µm³. A clump of 6900 µm³ counts as 3.
+
+An object that you pick counts as a particle, or as a clump when it is one.
+
+<a id="count.review"></a>
+### Review section
+
+**In short:** The review queue holds the objects that the program is not sure about: clumps and objects near a limit. Decide about each one.
+
+1. Click an object in the queue. The views move to it.
+2. Press `A` to accept it, or `R` to reject it.
+3. For a wrong number, click **It is one** or **It is N**.
+4. Click **Save result**.
+
+| Control | Function |
+|---|---|
+| <a id="count.review.row"></a>Row of the queue | Number, class, diameter and confidence (0 to 1). The least certain object is first. |
+| <a id="count.review.accept"></a>**Accept (A)** | The class and the count are right. |
+| <a id="count.review.reject"></a>**Reject (R)** | The object does not count. |
+| <a id="count.review.one"></a>**It is one** | The object is one particle. |
+| <a id="count.review.n"></a>**It is N** | The object is a clump of N particles. Set N in the field. |
+| <a id="count.review.checked"></a>**I checked this count** | Shows when no object waits and you decided about no object. Select it when you looked at the count and it is right. |
+| <a id="count.table.row"></a>**id** (table **All objects**) | Shows the object in the 3D view and on the slice images. |
+| <a id="count.table.sort"></a>Column header | Sorts the table. A second click turns the order. |
+
+A count is **reviewed** when no object waits and you decided about at least one object, or you selected **I checked this count**. A picked object counts as decided.
+
+NOTE: The mark **I checked this count** goes away when you change the size limits or add or remove objects, because the count is then another one. Click **Save result** to keep the mark.
+
+<a id="tabs.compare"></a>
+<a id="compare"></a>
+## Compare groups
+
+**In short:** The **Compare** tab shows one dot for each specimen, the middle value of each group, and a test.
+
+**Details**
+
+![The Compare tab: dot plot, test, pair table and the side panel](img/09/compare.png)
+
+*Particles per specimen in three groups. The hollow dot comes from an older result. Two scans of group C have no result.*
+
+Each scan is one specimen and gives one value. Two scans of the same specimen are not two specimens.
+
+| Control | Function |
+|---|---|
+| <a id="compare.measure"></a>**Measure** | The number that is compared. See the table below. |
+| <a id="compare.group-by"></a>**Group by** | The factor whose groups the plot and the test use. |
+| <a id="compare.reviewed"></a>**Only reviewed counts** | Leaves out the scans whose count you did not review. |
+| <a id="compare.current"></a>**Only current results** | Leaves out the results of an older classifier or other rules. |
+| <a id="compare.export"></a>**Export table...** | Writes the values, the group numbers, the test and the origin of the numbers as a CSV file. |
+| <a id="compare.stale"></a>Amber warning | Some values are older. Count those scans again before you compare. |
+| <a id="compare.plot"></a>Dot plot | One dot for each specimen. The line is the middle value (median) of the group. A click on a dot opens the scan. |
+| <a id="compare.legend"></a>Legend | Filled dot: current result. Hollow dot: older result. |
+| <a id="compare.sources"></a>**Where the numbers come from** | The classifier, the rules, the filters and the scans. Each exported table holds these lines. |
+
+The same controls are also in the **Compare** section of the side panel.
+
+| Measure | Meaning |
+|---|---|
+| Particles per specimen | The count of each scan. |
+| Particles per mm² of surface | The count divided by the surface area of the specimen. It needs a classifier with a specimen class. |
+| Mean particle diameter (µm) | The mean diameter of the single particles. |
+| Share of particles in clumps | 0 to 1. |
+| Surface area (mm²) | The surface of the specimen. It needs a classifier with a specimen class. |
+
+When a classifier is in use, only its results take part. A scan that has only a picked result then shows as "no result of classifier". The list **Scans without a value** names each scan that is left out, and why.
+
+<a id="compare.test"></a>
+### The test
+
+**In short:** The test asks how often groups that do not differ would give a difference as large as yours. The answer is the p-value.
+
+The program uses a rank test. It looks at the order of the values, not at their size.
+
+| Groups with values | Test |
+|---|---|
+| 2 | Mann-Whitney U |
+| 3 or more | Kruskal-Wallis |
+
+The lines show the test, its statistic (U or H), the p-value, an effect size and notes. Read the notes. They say what the result can and cannot show.
+
+**Exact and approximate p-values.** For small groups the program counts each way of dealing the specimens into the groups. Then the p-value is **exact**. For more than 2 million ways, it uses a formula that is close. Then the p-value is **approximate**, and the notes say so. With two groups and no equal values, the value is exact also above that limit, when the product of the two group sizes is 400 or less (for example 20 and 20).
+
+**Small groups limit the p-value.** Six specimens go into two groups of 3 in 20 ways. The most extreme result and its mirror are 2 of the 20. So the smallest possible p-value is 2 / 20 = 0.1. Two groups of 3 can never give p below 0.05, however large the difference is. Two groups of 4 can give 2 / 70 = 0.029.
+
+A large p-value does not show that the groups are the same. A p-value does not say how large a difference is. Look at the dots.
+
+<a id="compare.pairs"></a>
+### Pairs of groups
+
+**In short:** With three groups or more, the table compares each pair of groups.
+
+![The pair table and the list of the scans with their values](img/09/compare-table.png)
+
+*The pair table and the scan table. The column **p (Holm)** is the p-value after the correction.*
+
+The column **p (Holm)** corrects each p-value for the number of pairs. Use that column when you look at more than one pair. The column **kind** says if the p-value of the pair is exact or approximate.
+
+| Control | Function |
+|---|---|
+| <a id="compare.scan"></a>Scan name (table **Scans**) | Opens the scan. |
+
+<a id="limits-09"></a>
+## Limits
+
+- The scans of one project must have the same grey scale. The classifier uses the stored grey values. Reconstruct all scans of a project with the same settings.
+- There are no regions of a specimen. The column **Region** of the object table is empty.
+- You cannot rename or remove a group or a factor.
+- There is no control for the shape rules. You can set only the size limits and the split.
+- Touching particles are split only when they have enough voxels. At 7 voxels across, the split is not reliable.
+- The sphericity of box shapes is too high. The elongation rule finds long, thin objects.
+- A whole scan on the processor is very slow. Use a computer with a graphics card.
+- The object table is saved as numbers. RVox does not export a volume that gives each object its own number.
+- A count of a scan loaded with a decimation above 1 is not reliable.
+- The analysis tools were tested only with synthetic scans and a software graphics driver. They were not tested on real scans, on a real graphics card or on Windows. Speed and memory use are not measured. Check some counts by hand before you use the numbers.
+- The file dialogs of the system were not tested for the analysis tools.
+
+**See also**
+
+- [Get started](01-get-started.md)
+- [3D view](02-3d-view.md)
+- [Slice view](05-slice-view.md)
+- [Menus and tools](07-menus-and-tools.md)

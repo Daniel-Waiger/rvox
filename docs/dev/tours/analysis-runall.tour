@@ -1,0 +1,84 @@
+# "Run on all" on the Datasets tab of the demo project: the confirm window, a run of the scans
+# without a current result, a run of all scans with one scan open, and Cancel.
+#
+# 1. Make the demo project (scans 11 and 12 have no result):
+#      cargo run -p rvox-app --example make_analysis_demo -- <scratch>/demo
+# 2. Run this tour with the project opened at start. The run writes into the project: make a new
+#    demo before the next run of the tour.
+#      RVOX_ANALYSIS_PROJECT=<scratch>/demo/demo.rvoxproj \
+#        rvox --tour docs/dev/tours/analysis-runall.tour --tour-out <scratch>/out
+#
+# The small scans of the demo are counted in a moment (all 12 in about a second), so the
+# "during" pictures and the number of scans that Cancel leaves depend on the speed of the
+# computer. In a very fast one the run is over before the click, and the tour stops there.
+#
+# After the run of all scans the counts are the numbers of balls that the demo generator
+# prints (11, 12, 14, 12, 7, 6, 7, 5, 3, 1, 1, 2).
+
+window 1600 900
+
+tab datasets
+# The newest classifier of the project is loaded in the background. No scan is open yet, so the
+# tour waits for controls here, not with "wait settled".
+wait target text:"in use" timeout=120
+section "Dataset" close
+wait 1
+shot runall-before caption=off cursor=off
+
+# The confirm window. The start choice is "only scans without a current result".
+click scans.run-all
+wait target scans.run-all.run
+wait 0.5
+shot runall-confirm caption=off cursor=off
+click scans.run-all.run
+wait target scans.run-all.close timeout=600
+wait 1
+shot runall-missing-after caption=off cursor=off
+click scans.run-all.close
+wait 0.5
+
+# Open a scan and look at its count.
+click text[1]:"specimen_02"
+wait loaded
+wait settled
+panels timeline=off
+tab 3d
+section "Render" close
+section "Transfer function" close
+section "Pick" close
+wait settled
+wait 1
+shot runall-open-before caption=off cursor=off
+
+# All 12 scans, the open one among them.
+tab datasets
+click scans.run-all
+wait target scans.run-all.run
+click scans.run-all.all
+wait 0.5
+shot runall-confirm-all caption=off cursor=off
+click scans.run-all.run
+# While the run goes, the Count section of the open scan is off.
+tab 3d
+shot runall-count-off caption=off cursor=off
+tab datasets
+shot runall-all-during caption=off cursor=off
+wait target scans.run-all.close timeout=900
+wait 1
+shot runall-all-after caption=off cursor=off
+tab 3d
+wait settled
+wait 1
+shot runall-open-after caption=off cursor=off
+
+# Cancel: the scans that are finished stay stored.
+tab datasets
+click scans.run-all.close
+click scans.run-all
+wait target scans.run-all.run
+click scans.run-all.all
+click scans.run-all.run
+click scans.run-all.stop dur=0
+wait target scans.run-all.close timeout=600
+wait 1
+shot runall-cancelled caption=off cursor=off

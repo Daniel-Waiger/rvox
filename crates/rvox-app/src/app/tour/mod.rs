@@ -208,6 +208,11 @@ fn btn_index(b: PointerButton) -> usize {
     }
 }
 
+/// Press or release of the L key (held with `hold l`, not a modifier).
+fn l_key(pressed: bool, modifiers: Modifiers) -> Event {
+    Event::Key { key: egui::Key::L, physical_key: Some(egui::Key::L), pressed, repeat: false, modifiers }
+}
+
 /// Real user input that a running tour must not let through.
 fn is_user_input(e: &Event) -> bool {
     matches!(
@@ -250,6 +255,8 @@ pub struct Tour {
     sent_first: bool,
     down: [bool; 3],
     mods: (bool, bool, bool),
+    /// The L key is held (`hold l`).
+    l_held: bool,
     ripples: Vec<Ripple>,
     ops: VecDeque<Op>,
     cur_line: usize,
@@ -301,6 +308,7 @@ impl Tour {
             sent_first: false,
             down: [false; 3],
             mods: (false, false, false),
+            l_held: false,
             ripples: Vec::new(),
             ops: VecDeque::new(),
             cur_line: 0,
@@ -574,6 +582,10 @@ impl Tour {
                     ModKey::Shift => self.mods.0 = true,
                     ModKey::Ctrl => self.mods.1 = true,
                     ModKey::Alt => self.mods.2 = true,
+                    ModKey::L => {
+                        self.l_held = true;
+                        ev.push(l_key(true, self.mods_now()));
+                    }
                 }
                 ev.push(Event::ModifiersChanged(self.mods_now()));
                 Ok(Poll::Done)
@@ -583,7 +595,12 @@ impl Tour {
                     Some(ModKey::Shift) => self.mods.0 = false,
                     Some(ModKey::Ctrl) => self.mods.1 = false,
                     Some(ModKey::Alt) => self.mods.2 = false,
+                    Some(ModKey::L) => {}
                     None => self.mods = (false, false, false),
+                }
+                if matches!(m, None | Some(ModKey::L)) && self.l_held {
+                    self.l_held = false;
+                    ev.push(l_key(false, self.mods_now()));
                 }
                 ev.push(Event::ModifiersChanged(self.mods_now()));
                 Ok(Poll::Done)
@@ -969,13 +986,15 @@ impl Tour {
                 rec(&format!("region.menu.{}", name.to_ascii_lowercase()), r.expand2(vec2(8.0, 3.0)));
             }
         }
-        for (id, label) in [("3d", "3D view"), ("slice", "Slice view")] {
+        for (id, label) in [("3d", "3D view"), ("slice", "Slice view"), ("datasets", "Datasets"), ("compare", "Compare")] {
             if let Some(r) = in_rect("region.tabs", label) {
                 rec(&format!("region.tab.{id}"), r.expand2(vec2(14.0, 3.0)));
             }
         }
         if let Some(c) = rvox_ui_help::rect_of(ctx, "region.central") {
             match app.tab {
+                Tab::Datasets => rec("region.datasets", c),
+                Tab::Compare => rec("region.compare", c),
                 Tab::View3d => rec("region.viewport", c),
                 Tab::Slice => {
                     rec("region.slice", c);

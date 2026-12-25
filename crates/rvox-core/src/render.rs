@@ -25,7 +25,32 @@ pub enum Sampling {
     Linear,
 }
 
+/// What the light direction is fixed to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum LightSpace {
+    /// `light_dir` is in view space: the light moves with the camera (a headlight
+    /// when the direction is +Z).
+    #[default]
+    Camera,
+    /// `light_dir` is in world space: the light stays fixed to the specimen while the
+    /// camera moves.
+    Specimen,
+}
+
+fn one() -> f32 {
+    1.0
+}
+
 /// Phong lighting from the intensity gradient.
+///
+/// The shaded colour of a sample is
+/// `base * (ambient + intensity * diffuse * n_dot_l) + intensity * specular * highlight`,
+/// where `n_dot_l` is the cosine of the angle between the surface normal and the direction
+/// to the light (0 when the surface faces away) and `highlight = n_dot_h ^ shininess`.
+/// In words: `ambient` is light that reaches every surface, the `diffuse` part is strongest
+/// where the surface faces the light, the `specular` part is the small bright reflection,
+/// and `intensity` is the brightness of the light source itself (it does not change the
+/// ambient part).
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Lighting {
     pub enabled: bool,
@@ -33,13 +58,43 @@ pub struct Lighting {
     pub diffuse: f32,
     pub specular: f32,
     pub shininess: f32,
-    /// Direction *towards* the light in view space (headlight = +Z).
+    /// Direction *towards* the light, in the space given by `space` (view space:
+    /// headlight = +Z).
     pub light_dir: Vec3,
+    /// Brightness of the light source, 0..=[`Lighting::MAX_INTENSITY`]. 1 = the look of
+    /// earlier versions.
+    #[serde(default = "one")]
+    pub intensity: f32,
+    /// What `light_dir` is fixed to.
+    #[serde(default)]
+    pub space: LightSpace,
+    /// `None`: the light is far away (parallel rays). `Some(d)`: a point light at
+    /// `light_dir.normalize() * d` from the volume centre, `d` in world units (the longest
+    /// volume edge is 1.0).
+    #[serde(default)]
+    pub point_distance: Option<f32>,
+}
+
+impl Lighting {
+    /// Largest light intensity the controls allow.
+    pub const MAX_INTENSITY: f32 = 3.0;
+    /// Smallest and largest point-light distance the controls allow (world units).
+    pub const POINT_DISTANCE_RANGE: (f32, f32) = (0.6, 10.0);
 }
 
 impl Default for Lighting {
     fn default() -> Self {
-        Self { enabled: true, ambient: 0.35, diffuse: 0.7, specular: 0.25, shininess: 24.0, light_dir: Vec3::new(0.3, 0.4, 1.0) }
+        Self {
+            enabled: true,
+            ambient: 0.35,
+            diffuse: 0.7,
+            specular: 0.25,
+            shininess: 24.0,
+            light_dir: Vec3::new(0.3, 0.4, 1.0),
+            intensity: 1.0,
+            space: LightSpace::Camera,
+            point_distance: None,
+        }
     }
 }
 
@@ -145,5 +200,19 @@ impl Default for RenderSettings {
             show_axes: true,
             show_scale_bar: true,
         }
+    }
+}
+
+#[cfg(test)]
+mod lighting_tests {
+    use super::*;
+
+    #[test]
+    fn old_project_lighting_gets_the_new_defaults() {
+        // A project file written before the light intensity, space and point distance existed.
+        let old = r#"{"enabled":true,"ambient":0.35,"diffuse":0.7,"specular":0.25,"shininess":24.0,"light_dir":[0.3,0.4,1.0]}"#;
+        let l: Lighting = serde_json::from_str(old).unwrap();
+        assert_eq!(l, Lighting::default());
+        assert_eq!((l.intensity, l.space, l.point_distance), (1.0, LightSpace::Camera, None));
     }
 }

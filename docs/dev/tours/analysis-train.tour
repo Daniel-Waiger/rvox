@@ -1,0 +1,69 @@
+# Train a classifier on the built-in phantom: paint three classes on the middle XY slice,
+# wait for the training and look at the prediction. No dataset and no project are needed.
+#
+#   rvox --tour docs/dev/tours/analysis-train.tour --tour-out out/train
+
+window 1600 900
+phantom 96
+wait loaded
+tab slice
+wait settled
+section "Slice view" close
+section "Measure" close
+wait 0.5
+shot train-01-sections caption=off cursor=off
+
+click train.paint
+# Class 1 inside the dense ball.
+drag slice.xy:0.72,0.50 slice.xy:0.77,0.50 dur=0.6
+# Class 2 on the body (the key over the image chooses the class).
+key 2
+drag slice.xy:0.38,0.30 slice.xy:0.55,0.27 dur=0.8
+drag slice.xy:0.40,0.62 slice.xy:0.55,0.70 dur=0.8
+# Class 3 in the air, chosen with a click on its row.
+click text:Background
+drag slice.xy:0.05,0.06 slice.xy:0.25,0.05 dur=0.8
+drag slice.xy:0.94,0.60 slice.xy:0.94,0.92 dur=0.8
+move text:"Weakest class"
+wait 4
+shot train-02-prediction caption=off cursor=off
+# Manual pictures (the "m09-" shots) go to docs/manual/img/09 without that prefix.
+move win:0.75,0.99
+wait 0.5
+shot m09-train crop=region.tabs,region.slice,region.section.classifier,train.save pad=0 cursor=off
+
+# The labels alone, then the prediction alone.
+click train.overlay.prediction
+wait 0.5
+shot train-03-labels-only caption=off cursor=off
+click train.overlay.prediction
+click train.overlay.labels
+wait 0.5
+shot train-04-prediction-only caption=off cursor=off
+click train.overlay.uncertainty
+wait 1
+shot train-05-uncertainty caption=off cursor=off
+move win:0.75,0.99
+wait 0.5
+shot m09-uncertainty crop=region.slice pad=0 cursor=off
+click train.overlay.uncertainty
+click train.overlay.labels
+
+# The other planes get their own prediction.
+plane ortho
+wait 6
+shot train-06-ortho caption=off cursor=off
+plane xy
+
+section "Classifier" close
+section "Features" open
+wait 1
+shot train-07-features-training caption=off cursor=off
+move win:0.75,0.99
+wait 0.5
+shot m09-features crop=region.section.features,train.features-on pad=10 cursor=off
+
+# Save without a project says what is missing.
+click train.save
+wait 0.5
+shot train-08-no-project caption=off cursor=off

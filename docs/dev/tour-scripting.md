@@ -12,7 +12,7 @@ pictures for the user manual.
 
 Contents: [quick start](#quick-start) - [how it works](#how-it-works) - [targets](#targets) -
 [commands](#commands) - [finding target ids](#finding-target-ids) - [screenshots and videos](#screenshots-and-videos) -
-[annotate](#rvox-annotate) - [compose](#rvox-compose) - [worked example](#worked-example) - [troubleshooting](#troubleshooting)
+[annotate](#rvox-annotate) - [compose](#rvox-compose) - [worked example](#worked-example) - [analysis screens](#tours-of-the-analysis-screens) - [troubleshooting](#troubleshooting)
 
 ## Quick start
 
@@ -95,9 +95,11 @@ Text inside a scrolled panel counts only while it is visible.
 |---|---|
 | `region.window` | The whole window. |
 | `region.menu`, `region.menu.file`, `.view`, `.tools`, `.help` | The menu bar and its buttons. |
-| `region.tabs`, `region.tab.3d`, `region.tab.slice` | The tab strip and its buttons. |
+| `region.tabs`, `region.tab.3d`, `region.tab.slice`, `region.tab.datasets`, `region.tab.compare` | The tab strip and its buttons. The last two exist only with an analysis project. |
+| `region.project` | The project tree at the left (only with an analysis project). |
+| `region.datasets`, `region.compare` | The central area of the **Datasets** tab and of the **Compare** tab. |
 | `region.side` | The side panel. `region.status`: the status bar. `region.timeline`: the flight recorder panel. |
-| `region.section.<name>` | The header bar of a side-panel section: `dataset`, `load-options`, `render`, `transfer-function`, `clipping`, `camera`, `flight-recorder`, `slice-view`, `measure`. |
+| `region.section.<name>` | The header bar of a side-panel section: `dataset`, `load-options`, `render`, `transfer-function`, `clipping`, `camera`, `flight-recorder`, `slice-view`, `measure`, `pick`, `count`, `review`, `classifier`, `features`, `training`, `project`, `classifiers`, `compare`, `where-the-numbers-come-from`. |
 | `region.central` | The area right of / above the panels. |
 | `region.viewport` | The 3-D viewport (3D tab). |
 | `region.slice` | The slice area (Slice tab). `region.slice.xy`, `.xz`, `.yz`: one slice pane (in the ortho layout, the three panes). `region.slice.readout`: the crosshair read-out of the ortho layout. |
@@ -124,8 +126,8 @@ the distance; `dur=` sets it) and then rest briefly, like a person would.
 | `drag <from> <to> [via <p1> <p2> ...] [dur=s] [button=...]` | Move to `from`, press, move to `to` (through the `via` points on a smooth curve, for freehand shapes), release. `->` between the targets is allowed. | `drag slice.xy:0.2,0.5 slice.xy:0.8,0.5 dur=1.2` |
 | `wheel [<target>] <notches> [dur=s]` | Turn the wheel. Positive = away from you (zoom in; previous slice), negative = towards you. Whole notches, evenly spread over `dur`. Without a target the cursor stays. | `wheel region.viewport 3 dur=0.8` |
 | `key <combo> [count=n]` | Press a key: `Enter`, `Esc`, `Backspace`, `Delete`, `Tab`, `Space`, `Up`/`Down`/`Left`/`Right`, `PageUp`, `PageDown`, `F`, `1`, `F5`, ... with modifiers: `Ctrl+2`, `Shift+F`, `Alt+X`. | `key PageDown count=5` |
-| `hold shift\|ctrl\|alt` | Keep a modifier down (Shift-drag carves the 3-D volume). | `hold shift` |
-| `release [shift\|ctrl\|alt\|all]` | Let it go. | `release shift` |
+| `hold shift\|ctrl\|alt\|l` | Keep a modifier or the L key down (Shift-drag carves the 3-D volume, L-drag moves the light). | `hold shift` |
+| `release [shift\|ctrl\|alt\|l\|all]` | Let it go. | `release shift` |
 | `type "text" [rate=n]` | Type text into the focused field, `rate` characters per second (default 14). Click the field first. | `type "Left lung"` |
 
 ### Waits
@@ -150,7 +152,7 @@ These change the program directly, without clicking. Use them for things not wor
 | `phantom <n>` | Open the built-in phantom volume (n x n x n voxels, 8 to 512). |
 | `load-options [step=<n\|auto>] [cache=on\|off]` | Decimation step and cache use for the next load. |
 | `reload` | Reload with the current load options. |
-| `tab 3d\|slice` | Switch tab. |
+| `tab 3d\|slice\|datasets\|compare` | Switch tab. `datasets` and `compare` need an open analysis project. |
 | `plane xy\|xz\|yz\|ortho` | Slice plane or the orthogonal layout. |
 | `slice <xy\|xz\|yz> <index>` | Slice index: a number, a percentage (`40%`) or `mid`. |
 | `crosshair <x> <y> <z>` | Crosshair voxel (numbers, percentages or `mid`). |
@@ -161,6 +163,7 @@ These change the program directly, without clicking. Use them for things not wor
 | `clear-measurements` | Remove all measurements. |
 | `render-mode composite\|mip\|minip\|average\|iso` | Render mode. |
 | `quality <f>`, `sampling nearest\|linear`, `opacity <f>`, `lighting on\|off` | Render settings. |
+| `light <azimuth> <elevation> [intensity]` | Direction of the light in degrees, as seen with the camera at that moment (azimuth -180..180, 0 = from the viewer, positive = from the right; elevation -90..90, positive = from above) and its brightness 0..3 (kept when not given). Put it after `camera` / `orbit`. The other light controls have ids: `render.light.space`, `.point`, `.distance`, `.ball`, `.presets`, `.reset`. | `light -45 45 1.5` |
 | `intensity-window <lo> <hi>` / `intensity-window auto` | Window as fractions 0..1, or the automatic one. |
 | `preset "<name>"` | Transfer-function preset (`Bone`, `Soft tissue`, `Hot metal`, ...). Unknown name: the error lists the valid ones. |
 | `background <colour> [<colour2>]` | `black`, `white`, `grey`, `blue` or `#rrggbb`; two colours make a gradient. |
@@ -196,6 +199,42 @@ These change the program directly, without clicking. Use them for things not wor
 | `record stop` | Finish the file. (If the script ends first the recording is closed with a warning.) |
 | `fps <n>` | Set the tour clock (5 - 60 fps) without recording. |
 | `dump-targets <file.json>` | Write every target available right now (see below). |
+
+## Updates in a tour
+
+A tour never goes to the network for updates by itself. To show the update window, set the
+environment variable `RVOX_UPDATE_FEED` to a JSON file of this computer before you start RVox.
+The program then reads the list of releases from that file and uses no network. The file has
+the form of the answer of the GitHub releases API:
+
+```json
+[{ "tag_name": "v9.0.0",
+   "body": "## New in 9.0.0\n\n- A new thing. It does more.\n",
+   "assets": [{ "name": "rvox-9.0.0-windows-x64.zip", "size": 75000000,
+                "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                "browser_download_url": "https://github.com/x/rvox-9.0.0-windows-x64.zip" }] }]
+```
+
+Rules:
+
+* The addresses in the file are not used as paths. A download is read only from the folder of
+  the feed file, under the fixed name `rvox-<version>-windows-x64.zip`. An asset `changes.json`
+  is read from the same folder.
+* The size and the SHA-256 in the feed must match the zip, or nothing is installed. With the
+  made-up values above the window can be shown, but not installed.
+* The window says that the list comes from a file, and shows the file name.
+* The check at start runs in a tour when the variable is set (a tour starts from clean
+  settings, so the check is always due). The window needs the Windows program named
+  `rvox.exe` in a folder that you can write in; else it gives the reason in place of the offer.
+* **Update now** really changes the folder of the running `rvox.exe`. Do this only with a copy
+  of the program in a scratch folder.
+
+```text
+wait target update.now
+shot update-window crop=update.now,update.later pad=300
+click menu.help
+click menu.help.whats-new
+```
 
 ## Finding target ids
 
@@ -322,6 +361,40 @@ and a callout picture of the side panel (`spec.json` as above, names from `out/s
 ```text
 rvox annotate out/side.png --spec spec.json --out manual/side-annotated.png
 ```
+
+## Tours of the analysis screens
+
+Four tours drive the analysis screens. Each says at its top how to run it:
+`docs/dev/tours/analysis-project.tour`, `analysis-train.tour`, `analysis-count.tour` and
+`analysis-compare.tour`. The train and count tours use the built-in phantom and need no project.
+Their `m09-` shots are the pictures of chapter 9 of the manual: copy them to
+`docs/manual/img/09/` without the prefix.
+
+### The demo project
+
+```text
+cargo run -p rvox-app --example make_analysis_demo -- <folder> [--older]
+```
+
+It writes 12 small synthetic scans into `<folder>/scans` and a project `<folder>/demo.rvoxproj`
+with the groups A, B and C, a stand-in classifier and the results of 10 scans. With `--older`
+one result is not current. The folder must not hold a demo already. The project and tour
+runs change it, so make a new one for each run.
+
+### Environment variables
+
+A tour cannot use the file dialogs of the system. These variables take their place. A normal
+start does not need them.
+
+| Variable | Meaning |
+|---|---|
+| `RVOX_ANALYSIS_PROJECT` | Open this project folder at start. When it does not exist, it is made there, with a smallest object of 100 um. `.rvoxproj` is added to the name when it is missing. |
+| `RVOX_ANALYSIS_ADD_SCAN` | Add these scans to that project when they are not in it. Separate several paths as in `PATH` (`:` or, on Windows, `;`). The dialog **New analysis project** also starts with these scans. |
+| `RVOX_COMPARE_DEMO` | Open this project when none is open. The value can be the project folder or the folder that the demo tool wrote. |
+
+`analysis-project.tour` also uses `RVOX_TOUR_WORK`: the folder of the demo project. It makes a
+second project in it. The project side panel shows the full path of the project folder, so keep
+that panel out of pictures that go into the repository.
 
 ## Troubleshooting
 

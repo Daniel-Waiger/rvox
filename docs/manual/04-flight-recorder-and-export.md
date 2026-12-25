@@ -43,22 +43,27 @@ The **Play** button is grey when the path has no length. **Update**, **Go** and 
 <a id="flight-keyframes"></a>
 ## Keyframes
 
-**In short:** Move the camera, then click **Add key**. The program stores the camera and the clipping. Add more keyframes to make a path.
+**In short:** Move the camera, then click **Add key**. The program stores the camera, the clipping and the light. Add more keyframes to make a path.
 
 **Details**
 
 A keyframe stores:
 
 - the camera: target point, rotation, distance, field of view and projection;
-- the clipping: the clipping box and the cutting plane.
+- the clipping: the clipping box and the cutting plane;
+- the light: all values of the Lighting group of the Render section.
 
-A keyframe does **not** store the render mode, the transfer function, the intensity window, the lighting or the background. These stay as they are in the Render section for the whole movie.
+Between two keyframes the light moves smoothly: the direction turns and the intensity and the other values change in a straight line. On or off, **Light moves with** and **Point light** change at the next keyframe.
+
+A keyframe does **not** store the render mode, the transfer function, the intensity window or the background. These stay as they are in the Render section for the whole movie.
+
+A keyframe from an older project file, and the keyframes of a turntable, have no light. They leave the light as it is.
 
 | Control | Function |
 |---|---|
-| <a id="flight.add-key"></a>**Add key** | Adds a keyframe with the current camera and clipping. The first keyframe is at 0 s. A later keyframe is at the playhead. If a keyframe is within 0.05 s of the playhead, the new keyframe goes 1 s after the last keyframe. |
-| <a id="flight.update"></a>**Update** | Replaces the selected keyframe with the current camera and clipping. The time stays. |
-| <a id="flight.go"></a>**Go** | Moves the camera to the selected keyframe. |
+| <a id="flight.add-key"></a>**Add key** | Adds a keyframe with the current camera, clipping and light. The first keyframe is at 0 s. A later keyframe is at the playhead. If a keyframe is within 0.05 s of the playhead, the new keyframe goes 1 s after the last keyframe. |
+| <a id="flight.update"></a>**Update** | Replaces the selected keyframe with the current camera, clipping and light. The time stays. |
+| <a id="flight.go"></a>**Go** | Moves the camera to the selected keyframe and sets its clipping and light. |
 | <a id="flight.remove"></a>**Remove** | Deletes the selected keyframe. |
 | <a id="flight.marker"></a>Keyframe marker | A diamond on the scrub bar. Click it to select the keyframe and go to it. Drag it to change its time. |
 

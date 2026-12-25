@@ -42,18 +42,60 @@
 //!   interacting.
 //! * All entry points return `Err(Error::Gpu(..))` instead of panicking.
 //!
+//! ## Label overlay
+//!
+//! A second volume with one byte per voxel (0 = nothing, 1..=255 = a label) can be drawn into
+//! the picture, to light up picked objects or the classes of a classifier.
+//!
+//! ```no_run
+//! # use rvox_core::{Dims, VoxelBox};
+//! # use rvox_render::{GpuContext, OverlayStyle, VolumeRenderer};
+//! # fn demo(gpu: &GpuContext, r: &mut VolumeRenderer, dims: Dims) -> rvox_core::Result<()> {
+//! let labels = vec![0u8; dims.voxels()]; // the volume layout, x fastest
+//! r.set_overlay(&gpu.device, &gpu.queue, dims, &labels)?;
+//! // Label 1 red, label 2 green.
+//! let style = OverlayStyle { colors: vec![[255, 0, 0, 255], [0, 255, 0, 255]], opacity: 0.8, enabled: true };
+//! r.set_overlay_style(&gpu.queue, &style);
+//! // While the user picks objects: send only the box that changed.
+//! r.update_overlay(&gpu.queue, VoxelBox::new([4, 4, 4], [2, 2, 2]), &[1; 8])?;
+//! # Ok(()) }
+//! ```
+//!
+//! * A label is drawn when the table has a colour for it with alpha above 0. The strength of a
+//!   label is `opacity * alpha of its colour`. No colours are set at the start.
+//! * Labels are read voxel by voxel (nearest), at the same positions as the data. The clip box
+//!   and the clip plane cut them like the data.
+//! * Composite: the label colour replaces the transfer-function colour of the sample (lighting
+//!   stays), and a labelled sample has an opacity of at least 0.25 per voxel at full strength,
+//!   so that it shows where the data is dim. Objects in front of it still hide it.
+//! * Isosurface: the surface takes the label colour when the voxel at the hit, or the voxel
+//!   one step inwards (along the surface normal), is labelled. A label that the surface does
+//!   not touch in this way is not seen.
+//! * MIP, MinIP and average: the pixel is tinted with the colour of the first labelled voxel
+//!   on the ray, over the grey result.
+//! * `set_volume` with another size drops the overlay, as `clear_volume` does. A new volume of
+//!   the same size keeps it: clear it when the data changes.
+//! * The labels take one byte of GPU memory per voxel. Without a visible overlay the renderer
+//!   uses the pipeline that has no overlay code.
+//!
 //! ## Notes
 //!
 //! * 8-bit volumes are stored as `R8Unorm`; 16-bit as `R16Unorm` when the
 //!   device was created with `TEXTURE_FORMAT_16BIT_NORM` (done by
 //!   [`device_descriptor`]), otherwise reduced to 8 bit.
-//! * `ClipPlane` is in world space; `ClipBox` in uvw; `Lighting::light_dir`
-//!   in view space. The opacity reference step is one (smallest) voxel edge.
+//! * `ClipPlane` is in world space; `ClipBox` in uvw. The opacity reference step is one
+//!   (smallest) voxel edge.
+//! * `Lighting::light_dir` is in view space (`LightSpace::Camera`: the light moves with the
+//!   camera) or in world space (`LightSpace::Specimen`: the renderer turns it into view space
+//!   for each frame). `point_distance` makes a point light; `intensity` scales the diffuse and
+//!   specular parts.
 //! * Rays are built from the camera basis (not from an inverse view-projection
 //!   matrix) for precision; they match `CameraState::view_proj` exactly.
 
 mod context;
+mod overlay;
 mod renderer;
 
 pub use context::{BackendPref, GpuContext, adapter_score, device_descriptor, list_adapters};
+pub use overlay::OverlayStyle;
 pub use renderer::{MAX_RAY_STEPS, VolumeRenderer, VolumeUpload};

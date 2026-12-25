@@ -10,7 +10,7 @@ use crate::state::{AppState, Severity, describe_stats};
 use anyhow::anyhow;
 use egui::{Color32, Key, KeyboardShortcut, Modifiers, PointerButton, Sense};
 use glam::Vec2;
-use rvox_core::{CancelToken, Progress, Volume};
+use rvox_core::{CancelToken, Progress, RenderMode, Volume};
 use rvox_export::ImageFormat;
 use rvox_proc::Axis;
 use rvox_render::VolumeRenderer;
@@ -26,6 +26,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 pub(crate) mod tour;
+mod analysis;
+mod update_ui;
 
 const TARGET_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 /// Time budget per UI frame for movie export steps.
@@ -33,6 +35,17 @@ const MOVIE_BUDGET: Duration = Duration::from_millis(30);
 
 fn v2(v: egui::Vec2) -> Vec2 {
     Vec2::new(v.x, v.y)
+}
+
+/// Text of the light marker: it says why moving the light does not change the picture.
+fn light_note(enabled: bool, mode: RenderMode) -> &'static str {
+    if !enabled {
+        "Light (Lighting is off: no effect)"
+    } else if !matches!(mode, RenderMode::Composite | RenderMode::Isosurface) {
+        "Light (no effect in this mode)"
+    } else {
+        "Light"
+    }
 }
 
 // ------------------------------------------------------------------ GPU side
@@ -155,6 +168,22 @@ struct DiagWindow {
 pub enum Tab {
     View3d,
     Slice,
+    /// The scans of the analysis project (only with an open project).
+    Datasets,
+    /// The comparison of the groups (only with an open project).
+    Compare,
+}
+
+impl Tab {
+    /// Label, help topic and tour region of a tab.
+    fn info(self) -> (&'static str, &'static str) {
+        match self {
+            Tab::View3d => ("3D view", "tabs.3d"),
+            Tab::Slice => ("Slice view", "tabs.slice"),
+            Tab::Datasets => ("Datasets", "tabs.datasets"),
+            Tab::Compare => ("Compare", "tabs.compare"),
+        }
+    }
 }
 
 struct Shot {
@@ -206,6 +235,10 @@ pub struct RvoxApp {
     clip_drag: Option<crate::clipdrag::ClipDrag>,
     /// Clip-box face under the cursor while Shift is held (highlighted).
     clip_hover: Option<crate::clipdrag::Face>,
+    /// The left button is moving the light (the drag started with L held).
+    light_drag: bool,
+    /// Draw the light marker in the 3-D view (L is held or the light is being moved).
+    light_marker: bool,
     /// Debug (`--carve`): face kept highlighted for screenshots.
     debug_face: Option<crate::clipdrag::Face>,
     /// Debug (`--sections`): force all side-panel sections open or closed.
@@ -218,6 +251,10 @@ pub struct RvoxApp {
     export_done: Option<String>,
     /// Scripted tour (`--tour`): injects input and captures pictures.
     tour: Option<tour::Tour>,
+    /// Software updates: the background work and the update window.
+    update: crate::update::Updater,
+    /// The analysis screens (project, train, count, compare).
+    analysis: analysis::Analysis,
 }
 
 impl RvoxApp {
@@ -340,12 +377,16 @@ impl RvoxApp {
             shot,
             clip_drag: None,
             clip_hover: None,
+            light_drag: false,
+            light_marker: false,
             debug_face,
             hover: cli.hover.clone(),
             sections_force: match cli.sections.as_deref() { Some("open") => Some(true), Some("closed") => Some(false), _ => None },
             last_export: None,
             export_done: None,
             tour,
+            update: crate::update::Updater::for_this_program(),
+            analysis: analysis::Analysis::new(),
         };
         match cli.plane.as_deref() {
             Some("xy") | None => {}
@@ -666,6 +707,7 @@ impl RvoxApp {
         self.poll_dialog(ctx);
         self.poll_task();
         self.pump_movie();
+        analysis::poll(self, ctx);
         if self.state.tick_interaction(now) {
             self.state.invalidate_render();
         }
@@ -730,7 +772,7 @@ impl RvoxApp {
     fn set_tab(&mut self, tab: Tab) {
         if self.tab != tab {
             self.tab = tab;
-            if tab == Tab::Slice {
+            if tab != Tab::View3d {
                 // The hidden timeline cannot advance playback.
                 self.state.timeline.playing = false;
             }
@@ -875,6 +917,8 @@ impl RvoxApp {
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                 }
             });
+            let m_project = ui.menu_button("Project", |ui| analysis::project::menu(self, ui));
+            tip(m_project.response, "menu.project");
             tip(m_file.response, "menu.file");
             let m_view = ui.menu_button("View", |ui| {
                 let views_menu = ui.menu_button("Standard views", |ui| {
@@ -957,6 +1001,21 @@ impl RvoxApp {
                     self.show_help = true;
                     ui.close();
                 }
+                ui.separator();
+                if tip(ui.button("Check for updates..."), "menu.help.check-updates").clicked() {
+                    let ctx = ctx.clone();
+                    self.update.check_now(move || ctx.request_repaint());
+                    ui.close();
+                }
+                if tip(ui.button("What's new..."), "menu.help.whats-new").clicked() {
+                    self.update.show_whats_new();
+                    ui.close();
+                }
+                if tip(ui.add_enabled(self.update.has_previous(), egui::Button::new("Go back to the previous version...")), "menu.help.go-back").clicked() {
+                    self.update.ask_go_back();
+                    ui.close();
+                }
+                ui.separator();
                 if tip(ui.button("About RVox"), "menu.help.about").clicked() {
                     self.show_about = true;
                     ui.close();
@@ -1124,6 +1183,15 @@ impl RvoxApp {
                 });
                 if self.tab == Tab::Slice {
                     self.slice_sections(ui, force);
+                    analysis::train::sections(self, ui, force);
+                    return;
+                }
+                if self.tab == Tab::Datasets {
+                    analysis::project::side(self, ui, force);
+                    return;
+                }
+                if self.tab == Tab::Compare {
+                    analysis::compare::side(self, ui, force);
                     return;
                 }
                 sections::section(ui, "Load options", false, force, |ui| {
@@ -1139,7 +1207,8 @@ impl RvoxApp {
                 });
                 sections::section(ui, "Render", true, force, |ui| {
                     let old = self.state.render;
-                    if panels::render_panel(ui, &mut self.state.render) {
+                    let rotation = self.state.camera.rotation;
+                    if panels::render_panel_in_view(ui, &mut self.state.render, rotation) {
                         self.state.note_render_edit(&old);
                     }
                     ui.horizontal(|ui| {
@@ -1187,6 +1256,7 @@ impl RvoxApp {
                         self.state.request_view(r);
                     }
                 });
+                analysis::count::sections(self, ui, force);
             });
         });
     }
@@ -1367,8 +1437,29 @@ impl RvoxApp {
                 ctx.set_cursor_icon(if self.clip_drag.is_some() { egui::CursorIcon::Grabbing } else { egui::CursorIcon::Grab });
             }
 
-            // Camera input.
-            if let Some(drag) = self.clip_drag {
+            // Light: with L held, the left button places the light instead of turning the camera.
+            // The drag stays a light drag until the button is released.
+            let l_down = self.state.volume.is_some() && !ctx.egui_wants_keyboard_input() && ctx.input(|i| i.key_down(Key::L) && !i.modifiers.command && !i.modifiers.shift);
+            if !ctx.input(|i| i.pointer.primary_down()) {
+                self.light_drag = false;
+            } else if l_down && self.clip_drag.is_none() && resp.is_pointer_button_down_on() {
+                self.light_drag = true;
+            }
+            let place_light = self.light_drag || (l_down && resp.clicked());
+            self.light_marker = l_down || self.light_drag;
+            if self.light_marker && (resp.hovered() || self.light_drag) {
+                ctx.set_cursor_icon(egui::CursorIcon::Crosshair);
+            }
+
+            // Camera input. A pick tool of the Count screen can take the left button.
+            let picking = analysis::count::viewport_input(self, &resp, rect, vp);
+            if picking {
+                // The pick tool used the pointer.
+            } else if place_light {
+                if let Some(pos) = resp.interact_pointer_pos() {
+                    self.state.place_light(panels::overlay::viewport_light_dir(pos, rect), now);
+                }
+            } else if let Some(drag) = self.clip_drag {
                 if let Some(pos) = resp.interact_pointer_pos() {
                     self.state.update_clip_drag(&drag, local(pos), now);
                 }
@@ -1388,7 +1479,7 @@ impl RvoxApp {
                     self.state.zoom_at(factor, v2(p - rect.min), vp, now);
                 }
             }
-            if resp.double_clicked() {
+            if resp.double_clicked() && !l_down && !picking {
                 if shift {
                     self.state.reset_clip_box();
                 } else {
@@ -1399,6 +1490,7 @@ impl RvoxApp {
                 ctx.request_repaint_after(crate::state::INTERACT_IDLE + Duration::from_millis(20));
             }
 
+            analysis::count::sync_overlay(self);
             self.render_viewport(full);
 
             let painter = ui.painter_at(rect);
@@ -1410,6 +1502,7 @@ impl RvoxApp {
                 painter.image(t.id, rect, uv, Color32::WHITE);
             }
             self.paint_overlays(&painter, rect, vp);
+            analysis::count::paint_viewport(self, &painter, rect, vp);
             self.paint_welcome(ui, rect);
             if ctx.input(|i| !i.raw.hovered_files.is_empty()) {
                 painter.rect_filled(rect, 0.0, Color32::from_black_alpha(160));
@@ -1420,18 +1513,24 @@ impl RvoxApp {
 
     /// Compact tab strip over the central area.
     fn tab_strip(&mut self, ui: &mut egui::Ui) {
+        // The analysis tabs exist only with an open project.
+        if !self.analysis.has_project() && matches!(self.tab, Tab::Datasets | Tab::Compare) {
+            self.tab = Tab::View3d;
+        }
         let mut want = self.tab;
-        let active_topic = if self.tab == Tab::View3d { "tabs.3d" } else { "tabs.slice" };
+        let tabs: &[Tab] = if self.analysis.has_project() { &[Tab::View3d, Tab::Slice, Tab::Datasets, Tab::Compare] } else { &[Tab::View3d, Tab::Slice] };
+        let active_topic = self.tab.info().1;
         egui::Panel::top("tabs").resizable(false).exact_size(30.0).frame(egui::Frame::new().fill(Color32::from_gray(20))).show(ui, |ui| {
             rvox_ui_help::record_rect(ui.ctx(), "region.panel.tabs", ui.max_rect());
             ui.horizontal_centered(|ui| {
                 ui.add_space(6.0);
-                for (tab, label) in [(Tab::View3d, "3D view"), (Tab::Slice, "Slice view")] {
+                for &tab in tabs {
+                    let (label, topic) = tab.info();
                     let active = self.tab == tab;
                     let galley = ui.painter().layout_no_wrap(label.to_string(), egui::FontId::proportional(14.0), Color32::WHITE);
                     let size = egui::vec2(galley.size().x + 28.0, 26.0);
                     let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
-                    let resp = tip(resp, if tab == Tab::View3d { "tabs.3d" } else { "tabs.slice" });
+                    let resp = tip(resp, topic);
                     let fill = if active {
                         Color32::from_gray(52)
                     } else if resp.hovered() {
@@ -1536,6 +1635,7 @@ impl RvoxApp {
             }
             self.refresh_slice_texture(&ctx, &v);
             let slice = self.slice.slice_ref();
+            analysis::train::prepare_slice(self, &ctx, &v, slice);
             let (w, h) = rvox_proc::slice_dims(&v, slice.axis);
             let frame = rvox_measure::VoxelFrame::from_volume(&v);
             let input = SliceViewInput {
@@ -1550,7 +1650,9 @@ impl RvoxApp {
                 wand_preview: None,
             };
             let extras = SliceViewExtras { highlight_label: self.slice.highlight_label.clone(), ..Default::default() };
-            let out = self.slice.viewer.show_with(ui, input, extras);
+            let paint = analysis::slice_paint(&self.analysis, slice);
+            let out = self.slice.viewer.show_painted(ui, input, extras, paint);
+            analysis::train::after_slice(self, &out, &v, slice);
             let before = self.slice.hover_text.clone();
             if let Some((sev, text)) = self.slice.apply_viewer_output(&out, &v, self.state.preview_only) {
                 self.state.message(sev, text);
@@ -1588,6 +1690,7 @@ impl RvoxApp {
             self.refresh_ortho_texture(ctx, v, axis);
             let r = rects[i].translate(rect.min.to_vec2());
             let slice = self.slice.slice_of(axis);
+            analysis::train::prepare_slice(self, ctx, v, slice);
             let (w, h) = rvox_proc::slice_dims(v, axis);
             let input = SliceViewInput {
                 texture: self.ortho_tex[slot].as_ref(),
@@ -1602,7 +1705,9 @@ impl RvoxApp {
             };
             let extras = SliceViewExtras { crosshair: self.slice.crosshair.then(|| pane_crosshair(axis, self.slice.index)), accent: Some(plane_color(axis)), highlight_label: self.slice.highlight_label.clone() };
             let viewer = &mut self.slice.ortho_viewers[slot];
-            let out = ui.scope_builder(egui::UiBuilder::new().id_salt(("ortho_pane", i)).max_rect(r), |ui| viewer.show_with(ui, input, extras)).inner;
+            let paint = analysis::slice_paint(&self.analysis, slice);
+            let out = ui.scope_builder(egui::UiBuilder::new().id_salt(("ortho_pane", i)).max_rect(r), |ui| viewer.show_painted(ui, input, extras, paint)).inner;
+            analysis::train::after_slice(self, &out, v, slice);
             if let Some((sev, text)) = self.slice.apply_pane_output(axis, &out, v, self.state.preview_only) {
                 self.state.message(sev, text);
             }
@@ -1744,6 +1849,10 @@ impl RvoxApp {
                 );
             }
         }
+        if self.light_marker {
+            let seen = panels::light::dir_in_view(s.lighting.light_dir, s.lighting.space, self.state.camera.rotation);
+            panels::paint_light_marker(painter, rect, seen, light_note(s.lighting.enabled, s.mode));
+        }
         if self.state.preview_only {
             painter.text(
                 rect.left_top() + egui::vec2(12.0, 10.0),
@@ -1882,6 +1991,7 @@ impl RvoxApp {
     }
 
     fn windows(&mut self, ctx: &egui::Context) {
+        analysis::windows(self, ctx);
         self.export_done_window(ctx);
         self.clear_cache_window(ctx);
         // Error dialog.
@@ -1909,6 +2019,7 @@ impl RvoxApp {
         }
         self.diagnostics_window(ctx);
         self.export_window(ctx);
+        self.update_window(ctx);
         if self.show_log {
             egui::Window::new("Log").open(&mut self.show_log).default_size([700.0, 300.0]).show(ctx, |ui| {
                 ui.horizontal(|ui| {
@@ -1947,6 +2058,7 @@ impl RvoxApp {
                     ("Double-click or F", "fit to window"),
                     ("Shift + left drag on a box face", "push that face in to cut into the volume"),
                     ("Shift + double-click", "undo all cuts"),
+                    ("L + left drag", "move the light; a marker shows where it comes from"),
                     ("Ctrl+O", "open folder"),
                     ("Esc", "cancel loading"),
                     ("Drop folder / file", "open it"),
@@ -1966,7 +2078,7 @@ impl RvoxApp {
                     ("Ctrl + wheel, pinch", "zoom at the cursor"),
                     ("Middle or right drag", "pan"),
                     ("Wheel, Up / Down / Left / Right, PageUp / PageDown", "previous / next slice"),
-                    ("Labels", "measurements with the same label form one organ (one colour, shared totals and a volume estimate); merge or rename labels in the \"By label\" view of the Measure section"),
+                    ("Labels", "measurements with the same label form one structure (one colour, shared totals and a volume estimate); merge or rename labels in the \"By label\" view of the Measure section"),
                     ("Ortho (XY, XZ, YZ together)", "three planes linked by a crosshair; each view zooms and pans on its own"),
                     ("Ortho, Pointer tool", "click or drag in a view to move the crosshair there (sets the slice of the other two views); click a shape to select it"),
                     ("Ortho, wheel or arrow keys", "step the slice of the view under the cursor (moves its line in the other views)"),
@@ -2131,6 +2243,10 @@ impl eframe::App for RvoxApp {
             self.timeline_panel(ui);
         }
         probe.note(ui, "region.timeline");
+        if self.analysis.has_project() {
+            analysis::project::left_panel(self, ui);
+        }
+        probe.note(ui, "region.project");
         if self.show_side {
             self.side_panel(ui);
         }
@@ -2141,7 +2257,10 @@ impl eframe::App for RvoxApp {
         match self.tab {
             Tab::View3d => self.central(ui),
             Tab::Slice => self.central_slice(ui),
+            Tab::Datasets => analysis::project::central(self, ui),
+            Tab::Compare => analysis::compare::central(self, ui),
         }
+        self.update_tick(&ctx);
         self.windows(&ctx);
         if let Some(topic) = rvox_ui_help::take_manual_request(&ctx) {
             self.open_manual(&topic);
@@ -2163,6 +2282,8 @@ impl eframe::App for RvoxApp {
     }
 
     fn on_exit(&mut self) {
+        analysis::on_exit(self);
+        self.update.shutdown();
         self.state.cancel_load();
         self.cancel_movie();
         if let Some(t) = &self.task {
@@ -2283,5 +2404,20 @@ mod icon_tests {
         assert_eq!(icon.rgba[3], 0);
         let centre = (128 * 256 + 128) * 4;
         assert_eq!(icon.rgba[centre + 3], 255);
+    }
+}
+
+#[cfg(test)]
+mod light_tests {
+    use super::*;
+
+    #[test]
+    fn marker_note_says_when_the_light_does_nothing() {
+        assert_eq!(light_note(true, RenderMode::Composite), "Light");
+        assert_eq!(light_note(true, RenderMode::Isosurface), "Light");
+        assert!(light_note(false, RenderMode::Composite).contains("off"));
+        for m in [RenderMode::Mip, RenderMode::MinIp, RenderMode::Average] {
+            assert!(light_note(true, m).contains("no effect"), "{m:?}");
+        }
     }
 }

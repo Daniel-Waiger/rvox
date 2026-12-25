@@ -1,7 +1,9 @@
 //! The big slice image area: display, navigation and the drawing tools.
 
+use crate::brush::{Brush, BrushEvent, brush_outline, clamp_brush_point, stroke_points, wheel_steps};
 use crate::format::{format_length_um, plane_name};
 use crate::logic::*;
+use crate::overlay::{SlicePaint, opacity_tint};
 use egui::{Align2, Color32, CursorIcon, Event, FontId, Key, MouseWheelUnit, Painter, Pos2, Rect, Sense, Shape, Stroke, Ui, Vec2, pos2, vec2};
 use rvox_measure::{Draft, Kind, MeasureList, Measurement, SlicePoint, SliceRef, Tool};
 
@@ -30,6 +32,11 @@ pub fn kind_color(kind: Kind) -> Color32 {
 
 /// Colour of the shape being drawn.
 pub const DRAFT_COLOR: Color32 = Color32::from_rgb(255, 150, 60);
+
+/// Colour of the outline of a painting brush.
+const BRUSH_COLOR: Color32 = Color32::WHITE;
+/// Colour of the outline of an erasing brush.
+const ERASER_COLOR: Color32 = Color32::from_rgb(255, 110, 100);
 
 /// What the viewer needs from the application every frame.
 pub struct SliceViewInput<'a> {
@@ -97,6 +104,14 @@ pub struct SliceViewOutput {
     pub clicked_blank: bool,
     /// Zoom or pan changed.
     pub view_changed: bool,
+    /// Brush only: the parts of the stroke reported this frame, in order. Apply them to the
+    /// slice that was shown, BEFORE `slice_delta`.
+    pub brush_events: Vec<BrushEvent>,
+    /// Brush only: wanted change of the brush radius in slice pixels (Shift + wheel; up =
+    /// larger, one pixel per notch). The application applies it and sets the limits.
+    pub brush_radius_delta: i32,
+    /// Brush only: number key 1 to 9 pressed while the pointer is over the image.
+    pub class_key: Option<u8>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -127,6 +142,11 @@ pub struct SliceViewer {
     last_rect: Option<Rect>,
     /// A Pointer-tool press started on blank image: drags report `picked`.
     pick_drag: bool,
+    /// The last reported point of the brush stroke in progress.
+    stroke: Option<SlicePoint>,
+    /// Shift + wheel movement not yet turned into radius steps (lines, points).
+    radius_lines: f32,
+    radius_points: f32,
 }
 
 impl SliceViewer {
@@ -150,6 +170,31 @@ impl SliceViewer {
         !matches!(self.draft, DraftShape::None)
     }
 
+    /// True between [`BrushEvent::Begin`] and [`BrushEvent::End`].
+    pub fn is_painting(&self) -> bool {
+        self.stroke.is_some()
+    }
+
+    fn end_stroke(&mut self, out: &mut SliceViewOutput) {
+        if self.stroke.take().is_some() {
+            out.brush_events.push(BrushEvent::End);
+        }
+    }
+
+    /// Carry the stroke in progress on to `to`, adding to this frame's `Move`.
+    fn extend_stroke(&mut self, to: SlicePoint, radius: f32, out: &mut SliceViewOutput) {
+        let Some(last) = self.stroke else { return };
+        let points = stroke_points(last, to, radius);
+        if points.is_empty() {
+            return;
+        }
+        self.stroke = Some(to);
+        match out.brush_events.last_mut() {
+            Some(BrushEvent::Move(all)) => all.extend(points),
+            _ => out.brush_events.push(BrushEvent::Move(points)),
+        }
+    }
+
     /// Where the slice point `p` is on screen (after the last frame), if the viewer has been shown.
     pub fn to_screen(&self, p: SlicePoint) -> Option<Pos2> {
         let (xf, r) = (self.xf?, self.last_rect?);
@@ -168,6 +213,11 @@ impl SliceViewer {
 
     /// [`SliceViewer::show`] with a linked crosshair and / or an accent colour.
     pub fn show_with(&mut self, ui: &mut Ui, input: SliceViewInput<'_>, extras: SliceViewExtras) -> SliceViewOutput {
+        self.show_painted(ui, input, extras, SlicePaint::default())
+    }
+
+    /// [`SliceViewer::show_with`] with overlay pictures over the slice and / or a brush.
+    pub fn show_painted(&mut self, ui: &mut Ui, input: SliceViewInput<'_>, extras: SliceViewExtras, paint: SlicePaint<'_>) -> SliceViewOutput {
         let mut out = SliceViewOutput::default();
         let mut size = ui.available_size();
         if !size.x.is_finite() {
@@ -181,6 +231,20 @@ impl SliceViewer {
         self.last_rect = Some(rect);
         let painter = ui.painter_at(rect);
         painter.rect_filled(rect, 0.0, Color32::from_gray(16));
+
+        let brush = paint.brush;
+        // A stroke belongs to one slice and one brush: a change of either ends it.
+        if brush.is_none() || self.last_slice != Some(input.slice) || self.last_image != input.image_size {
+            self.end_stroke(&mut out);
+        }
+        // With a brush the measuring tools rest.
+        if brush.is_some() {
+            self.cancel_draft();
+            self.pick_drag = false;
+        } else {
+            self.radius_lines = 0.0;
+            self.radius_points = 0.0;
+        }
 
         // Changing tool or slice cancels a shape in progress.
         if self.last_tool != input.tool || self.last_slice.is_some_and(|s| s != input.slice) {
@@ -198,6 +262,7 @@ impl SliceViewer {
             _ => {
                 self.xf = None;
                 self.cancel_draft();
+                self.end_stroke(&mut out);
                 if rect.width() >= 2.0 && rect.height() >= 2.0 {
                     let msg = if input.texture.is_none() { "No dataset" } else { "No image" };
                     painter.text(rect.center(), Align2::CENTER_CENTER, msg, FontId::proportional(14.0), Color32::GRAY);
@@ -261,7 +326,7 @@ impl SliceViewer {
                 xf = c;
             }
         }
-        if input.tool == Tool::Pointer && resp.double_clicked_by(egui::PointerButton::Primary) {
+        if brush.is_none() && input.tool == Tool::Pointer && resp.double_clicked_by(egui::PointerButton::Primary) {
             xf = fit;
             if !self.fitted {
                 out.view_changed = true;
@@ -276,6 +341,17 @@ impl SliceViewer {
             for e in &events {
                 if let Event::MouseWheel { unit, delta, modifiers, .. } = e {
                     if modifiers.ctrl || modifiers.command {
+                        continue;
+                    }
+                    // Brush: Shift + wheel is the radius. Some systems turn Shift + wheel
+                    // into a sideways movement, so take whichever direction moved.
+                    if brush.is_some() && modifiers.shift {
+                        let d = if delta.y != 0.0 { delta.y } else { delta.x };
+                        out.brush_radius_delta += match unit {
+                            MouseWheelUnit::Line => wheel_steps(&mut self.radius_lines, d, 1.0),
+                            MouseWheelUnit::Page => wheel_steps(&mut self.radius_lines, d * 10.0, 1.0),
+                            MouseWheelUnit::Point => wheel_steps(&mut self.radius_points, d, WHEEL_POINTS_PER_STEP),
+                        };
                         continue;
                     }
                     let d = if delta.y != 0.0 { delta.y } else { 0.0 };
@@ -334,8 +410,17 @@ impl SliceViewer {
             out.hover = hover_slice.map(|p| SlicePoint::new(p[0], p[1]));
         }
 
-        if hovered && input.tool != Tool::Pointer {
+        if hovered && (brush.is_some() || input.tool != Tool::Pointer) {
             ui.ctx().set_cursor_icon(CursorIcon::Crosshair);
+        }
+
+        // ---- brush -----------------------------------------------------
+        if let Some(brush) = brush {
+            self.brush_input(ui, &resp, rect, &xf, img, brush, &mut out);
+            let over_image = (hovered || self.stroke.is_some()) && hover_slice.is_some();
+            if over_image && !ui.ctx().egui_wants_keyboard_input() {
+                out.class_key = ui.input(|i| class_key(&i.events));
+            }
         }
 
         // Keys that edit the draft.
@@ -360,8 +445,10 @@ impl SliceViewer {
 
         let to_pt = |p: Pos2, xf: &Xform| clamp_point(to_slice(p, xf), img);
         let (pressed, down, released) = ui.input(|i| (i.pointer.primary_pressed(), i.pointer.primary_down(), i.pointer.primary_released()));
-        match input.tool {
-            Tool::Line | Tool::Freehand => {
+        // `None` while a brush is active: no tool runs.
+        match brush.is_none().then_some(input.tool) {
+            None => {}
+            Some(Tool::Line | Tool::Freehand) => {
                 if pressed && hovered && !self.drawing
                     && let Some(p) = pointer {
                         let s = to_pt(p, &xf);
@@ -398,7 +485,7 @@ impl SliceViewer {
                     }
                 }
             }
-            Tool::Polygon => {
+            Some(Tool::Polygon) => {
                 let dbl = resp.double_clicked_by(egui::PointerButton::Primary);
                 if dbl {
                     if let DraftShape::Polygon(pts) = &mut self.draft {
@@ -425,7 +512,7 @@ impl SliceViewer {
                         }
                     }
             }
-            Tool::Wand => {
+            Some(Tool::Wand) => {
                 if resp.clicked_by(egui::PointerButton::Primary)
                     && let Some(p) = resp.interact_pointer_pos().or(pointer) {
                         let sl = to_slice(p, &xf);
@@ -434,7 +521,7 @@ impl SliceViewer {
                         }
                     }
             }
-            Tool::Pointer => {
+            Some(Tool::Pointer) => {
                 if pressed && hovered
                     && let Some(p) = pointer {
                         let sl = to_slice(p, &xf);
@@ -472,7 +559,16 @@ impl SliceViewer {
         let size_px = xf.image_size(img);
         let img_rect = Rect::from_min_size(pos2(origin.x + xf.origin[0], origin.y + xf.origin[1]), vec2(size_px[0], size_px[1]));
         if img_rect.is_positive() && img_rect.is_finite() {
-            painter.image(tex.id(), img_rect, Rect::from_min_max(Pos2::ZERO, pos2(1.0, 1.0)), Color32::WHITE);
+            let whole = Rect::from_min_max(Pos2::ZERO, pos2(1.0, 1.0));
+            painter.image(tex.id(), img_rect, whole, Color32::WHITE);
+            // Same rectangle as the slice: overlay pixels lie exactly on slice pixels.
+            for layer in [paint.below, paint.above].into_iter().flatten() {
+                if layer.texture.resolution() == [img[0] as usize, img[1] as usize]
+                    && let Some(tint) = opacity_tint(layer.opacity)
+                {
+                    painter.image(layer.texture.id(), img_rect, whole, tint);
+                }
+            }
             painter.rect_stroke(img_rect, 0.0, Stroke::new(1.0, Color32::from_gray(90)), egui::StrokeKind::Outside);
         }
 
@@ -516,7 +612,51 @@ impl SliceViewer {
             stroke_path(&painter, pts, false, Color32::WHITE, 2.0);
             tag(&painter, pos2(x0, y + 3.0), Align2::LEFT_TOP, &label, Color32::WHITE);
         }
+        // The brush outline, on top of everything: where the next dab goes.
+        if let Some(b) = brush {
+            let at = self.stroke.or_else(|| hover_slice.filter(|_| hovered).map(|p| clamp_brush_point(p, img)));
+            if let Some(at) = at {
+                let pts = brush_outline(&xf, at, b.radius).into_iter().map(|q| pos2(origin.x + q[0], origin.y + q[1])).collect();
+                stroke_path(&painter, pts, true, if b.erase { ERASER_COLOR } else { BRUSH_COLOR }, 1.2);
+            }
+        }
         out
+    }
+
+    /// Turn this frame's pointer events into brush events. The events are read one by one,
+    /// so no point of a fast movement is lost and a quick click is not missed.
+    #[allow(clippy::too_many_arguments)]
+    fn brush_input(&mut self, ui: &Ui, resp: &egui::Response, rect: Rect, xf: &Xform, img: [u32; 2], brush: Brush, out: &mut SliceViewOutput) {
+        let slice_of = |p: Pos2| xf.to_slice(p.x - rect.min.x, p.y - rect.min.y);
+        // The press is ours: nothing lies over the view there.
+        let ours = resp.hovered() || resp.is_pointer_button_down_on() || resp.clicked();
+        let (events, down) = ui.input(|i| (i.events.clone(), i.pointer.primary_down()));
+        for e in &events {
+            match *e {
+                Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed: true, .. } => {
+                    self.end_stroke(out); // a release that never arrived
+                    let p = slice_of(pos);
+                    let on_image = p[0] >= 0.0 && p[1] >= 0.0 && p[0] <= img[0] as f32 && p[1] <= img[1] as f32;
+                    if ours && rect.contains(pos) && on_image {
+                        let p = clamp_brush_point(p, img);
+                        self.stroke = Some(p);
+                        out.brush_events.push(BrushEvent::Begin(p));
+                    }
+                }
+                Event::PointerMoved(pos) if self.stroke.is_some() => {
+                    self.extend_stroke(clamp_brush_point(slice_of(pos), img), brush.radius, out);
+                }
+                Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed: false, .. } if self.stroke.is_some() => {
+                    self.extend_stroke(clamp_brush_point(slice_of(pos), img), brush.radius, out);
+                    self.end_stroke(out);
+                }
+                Event::WindowFocused(false) => self.end_stroke(out),
+                _ => {}
+            }
+        }
+        if !down {
+            self.end_stroke(out);
+        }
     }
 
     fn paint_measurement(&self, painter: &Painter, m: &Measurement, selected: bool, color: Color32, sc: &dyn Fn(SlicePoint) -> Pos2) {
@@ -566,6 +706,18 @@ impl SliceViewer {
             }
         }
     }
+}
+
+/// The class chosen with a number key this frame (the last one wins). Keys with Ctrl, Alt
+/// or Command are shortcuts of the program, not class keys.
+fn class_key(events: &[Event]) -> Option<u8> {
+    const KEYS: [Key; 9] = [Key::Num1, Key::Num2, Key::Num3, Key::Num4, Key::Num5, Key::Num6, Key::Num7, Key::Num8, Key::Num9];
+    events.iter().rev().find_map(|e| match e {
+        Event::Key { key, pressed: true, repeat: false, modifiers, .. } if !(modifiers.ctrl || modifiers.alt || modifiers.command) => {
+            KEYS.iter().position(|k| k == key).map(|n| n as u8 + 1)
+        }
+        _ => None,
+    })
 }
 
 /// A polyline with a dark outline so it reads on bright and dark image areas.

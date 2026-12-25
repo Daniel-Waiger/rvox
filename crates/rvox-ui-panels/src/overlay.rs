@@ -1,4 +1,4 @@
-//! Viewport overlays: bounding / clip box, axes gizmo, scale bar.
+//! Viewport overlays: bounding / clip box, axes gizmo, scale bar, light marker.
 //!
 //! The projection, clipping and nice-number logic is in pure functions.
 
@@ -191,6 +191,63 @@ pub fn paint_scale_bar(painter: &Painter, rect: Rect, um_per_pixel: f64) {
     painter.text(pos, Align2::CENTER_BOTTOM, &label, font, Color32::WHITE);
 }
 
+/// Radius of the circle in the 3-D view that stands for the front half of the light ball while
+/// the light is moved with the mouse: 45 % of the shorter side of the view, at least 1 point.
+pub fn light_circle_radius(rect: Rect) -> f32 {
+    let r = 0.45 * rect.width().min(rect.height());
+    if r.is_finite() { r.max(1.0) } else { 1.0 }
+}
+
+/// Light direction (view space) for the pointer at `pos` in the 3-D view `rect`.
+///
+/// The same mapping as the light ball: `offset = (pos - centre) / radius` with
+/// [`light_circle_radius`], then [`crate::light::offset_to_dir`]. The centre of the view is a
+/// light from the viewer; the circle and everything outside it is a light from the side.
+pub fn viewport_light_dir(pos: Pos2, rect: Rect) -> Vec3 {
+    crate::light::offset_to_dir((pos - rect.center()) / light_circle_radius(rect))
+}
+
+/// Screen position of the light marker for a light at `view_dir`, and whether the light is
+/// behind: `position = centre + radius * (x, -y)` of the direction scaled to length 1.
+pub fn light_marker(rect: Rect, view_dir: Vec3) -> (Pos2, bool) {
+    let (offset, behind) = crate::light::dir_to_offset(view_dir);
+    (rect.center() + offset * light_circle_radius(rect), behind)
+}
+
+/// Draw where the light comes from: a small sun on the light circle, a line to the centre of the
+/// view and `note` at the top. A light behind the specimen is drawn as an empty sun.
+pub fn paint_light_marker(painter: &Painter, rect: Rect, view_dir: Vec3, note: &str) {
+    if !usable(rect) {
+        return;
+    }
+    let painter = painter.with_clip_rect(painter.clip_rect().intersect(rect));
+    let centre = rect.center();
+    let (sun, behind) = light_marker(rect, view_dir);
+    let amber = Color32::from_rgb(255, 200, 60);
+    let dark = Color32::from_black_alpha(200);
+    painter.circle_stroke(centre, light_circle_radius(rect), Stroke::new(1.0, Color32::from_white_alpha(50)));
+    painter.line_segment([centre, sun], Stroke::new(3.5, dark));
+    painter.line_segment([centre, sun], Stroke::new(1.5, amber));
+    painter.circle_filled(centre, 2.5, amber);
+    for k in 0..8 {
+        let a = k as f32 * std::f32::consts::FRAC_PI_4;
+        let d = egui::vec2(a.cos(), a.sin());
+        painter.line_segment([sun + d * 11.0, sun + d * 16.0], Stroke::new(2.0, amber));
+    }
+    painter.circle_filled(sun, 9.0, dark);
+    if behind {
+        painter.circle_stroke(sun, 7.0, Stroke::new(2.0, amber));
+    } else {
+        painter.circle_filled(sun, 7.5, amber);
+    }
+    let pos = rect.center_top() + egui::vec2(0.0, 10.0);
+    let font = FontId::proportional(14.0);
+    for (dx, dy) in [(-1.0, 0.0), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)] {
+        painter.text(pos + egui::vec2(dx, dy), Align2::CENTER_TOP, note, font.clone(), dark);
+    }
+    painter.text(pos, Align2::CENTER_TOP, note, font, amber);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -199,6 +256,23 @@ mod tests {
 
     fn rect() -> Rect {
         Rect::from_min_max(Pos2::new(100.0, 50.0), Pos2::new(300.0, 250.0))
+    }
+
+    #[test]
+    fn light_marker_and_pointer_agree() {
+        let r = rect(); // 200 x 200 around (200, 150)
+        assert_eq!(light_circle_radius(r), 90.0);
+        assert!((viewport_light_dir(r.center(), r) - Vec3::Z).length() < 1e-6);
+        assert!((viewport_light_dir(Pos2::new(200.0, 60.0), r) - Vec3::Y).length() < 1e-6, "top of the circle");
+        assert!((viewport_light_dir(Pos2::new(5000.0, 150.0), r) - Vec3::X).length() < 1e-6, "outside: from the side");
+        let pos = Pos2::new(160.0, 120.0);
+        let (marker, behind) = light_marker(r, viewport_light_dir(pos, r));
+        assert!((marker - pos).length() < 1e-3 && !behind, "{marker:?}");
+        assert_eq!(light_marker(r, Vec3::NEG_Z), (r.center(), true));
+        for bad in [Rect::NOTHING, Rect::from_min_size(Pos2::ZERO, egui::vec2(f32::NAN, 1.0))] {
+            assert!(light_circle_radius(bad) >= 1.0);
+            assert!(viewport_light_dir(Pos2::ZERO, bad).is_finite());
+        }
     }
 
     #[test]
