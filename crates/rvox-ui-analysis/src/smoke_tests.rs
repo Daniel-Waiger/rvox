@@ -1,0 +1,555 @@
+//! Headless egui frames through every piece, with empty and with full data, in a narrow and in a
+//! wide window, plus clicks that must give the right action.
+
+#[path = "../examples/shared/sample.rs"]
+mod sample;
+
+use crate::*;
+use egui::{Context, Event, Key, Modifiers, PointerButton, Pos2, RawInput, Rect, Ui, vec2};
+
+const NARROW: f32 = 340.0;
+const WIDE: f32 = 1200.0;
+
+/// A window of fixed size with its own clock.
+struct Window {
+    ctx: Context,
+    size: egui::Vec2,
+    time: f64,
+}
+
+impl Window {
+    fn new(width: f32) -> Self {
+        Self { ctx: Context::default(), size: vec2(width, 1800.0), time: 0.0 }
+    }
+
+    fn frame(&mut self, events: Vec<Event>, f: &mut dyn FnMut(&mut Ui)) {
+        self.time += 0.25;
+        let raw = RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, self.size)), time: Some(self.time), events, ..Default::default() };
+        let mut o = self.ctx.run_ui(raw, |ui| f(ui));
+        o.textures_delta.clear();
+    }
+
+    fn settle(&mut self, f: &mut dyn FnMut(&mut Ui)) {
+        for _ in 0..4 {
+            self.frame(vec![], f);
+        }
+    }
+
+    fn click_at(&mut self, pos: Pos2, f: &mut dyn FnMut(&mut Ui)) {
+        let button = |pressed| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+        self.frame(vec![Event::PointerMoved(pos)], f);
+        self.frame(vec![button(true)], f);
+        self.frame(vec![button(false)], f);
+        self.frame(vec![], f);
+    }
+
+    /// Click the middle of the control with help topic `id` (for several: the last one drawn).
+    fn click(&mut self, id: &str, f: &mut dyn FnMut(&mut Ui)) {
+        self.settle(f);
+        let rect = rvox_ui_help::rect_of(&self.ctx, id).unwrap_or_else(|| panic!("{id} is not drawn"));
+        self.click_at(rect.center(), f);
+    }
+
+    fn key(&mut self, key: Key, f: &mut dyn FnMut(&mut Ui)) {
+        let event = |pressed| Event::Key { key, physical_key: None, pressed, repeat: false, modifiers: Modifiers::NONE };
+        self.frame(vec![event(true)], f);
+        self.frame(vec![event(false)], f);
+    }
+}
+
+/// Click a control and give back every action that came out.
+fn actions_of<A: Clone>(width: f32, id: &str, f: &mut dyn FnMut(&mut Ui) -> Option<A>) -> Vec<A> {
+    let mut w = Window::new(width);
+    let mut got = Vec::new();
+    w.click(id, &mut |ui| got.extend(f(ui)));
+    got
+}
+
+// ------------------------------------------------------------------ everything draws
+
+fn draw_empty(ui: &mut Ui) {
+    assert_eq!(project_tree(ui, &Default::default(), &mut Default::default()), None);
+    assert_eq!(project_tree(ui, &ProjectTreeView { name: "p".into(), ..Default::default() }, &mut Default::default()), None);
+    assert_eq!(scan_table(ui, &Default::default(), &mut Default::default()), None);
+    assert_eq!(classifier_panel(ui, &Default::default(), &mut Default::default()), None);
+    assert!(!features_panel(ui, &mut Default::default()));
+    assert_eq!(training_panel(ui, &Default::default(), &mut Default::default()), None);
+    assert_eq!(pick_panel(ui, &mut Default::default(), &Default::default()), None);
+    assert_eq!(pick_panel(ui, &mut Default::default(), &PickView { have_scan: true, ..Default::default() }), None);
+    assert_eq!(count_panel(ui, &Default::default(), &mut Default::default()), None);
+    assert_eq!(count_panel(ui, &CountView { scan: "s".into(), ..Default::default() }, &mut Default::default()), None);
+    assert_eq!(count_panel(ui, &CountView { scan: "s".into(), count: Some(0), ..Default::default() }, &mut Default::default()), None);
+    assert_eq!(review_panel(ui, &Default::default(), &mut Default::default()), None);
+    assert_eq!(object_table(ui, &[], &mut Default::default()), None);
+    assert_eq!(compare_view(ui, &Default::default(), &mut Default::default()), None);
+}
+
+fn draw_full(ui: &mut Ui) {
+    let mut tree_state = ProjectTreeState { selected: Some("s3".into()), ..Default::default() };
+    let tree = sample::tree();
+    assert_eq!(project_tree(ui, &tree, &mut tree_state), None);
+    assert_eq!(project_tree(ui, &ProjectTreeView { blind: true, ..tree }, &mut tree_state), None);
+    let mut scans = sample::scans();
+    assert_eq!(scan_table(ui, &scans, &mut Default::default()), None);
+    scans.blind = true;
+    assert_eq!(scan_table(ui, &scans, &mut ScanTableState { search: "nothing like this".into(), ..Default::default() }), None);
+    // The classifier, the features and training.
+    assert_eq!(classifier_panel(ui, &sample::classifier(), &mut sample::classifier_state()), None);
+    features_panel(ui, &mut sample::features_state());
+    assert_eq!(training_panel(ui, &sample::training(), &mut Default::default()), None);
+    assert_eq!(pick_panel(ui, &mut sample::pick_state(), &sample::pick()), None);
+    let busy = PickView { run: Some(RunView { label: "Searching".into(), fraction: None }), ..sample::pick() };
+    assert_eq!(pick_panel(ui, &mut sample::pick_state(), &busy), None);
+    assert_eq!(count_panel(ui, &sample::count(), &mut sample::count_state()), None);
+    assert_eq!(review_panel(ui, &sample::review_view(), &mut ReviewState { selected: Some(118), ..Default::default() }), None);
+    assert_eq!(object_table(ui, &sample::objects(), &mut Default::default()), None);
+    assert_eq!(compare_view(ui, &sample::comparison(), &mut Default::default()), None);
+}
+
+#[test]
+fn every_piece_draws_empty_and_full_narrow_and_wide() {
+    for width in [NARROW, WIDE, 60.0] {
+        let mut w = Window::new(width);
+        w.settle(&mut draw_empty);
+        let mut w = Window::new(width);
+        w.settle(&mut draw_full);
+    }
+}
+
+#[test]
+fn the_dialog_draws() {
+    for (width, height) in [(NARROW, 500.0), (WIDE, 900.0), (120.0, 100.0)] {
+        let mut w = Window::new(width);
+        w.size.y = height;
+        for view in [NewProjectView::default(), sample::new_project(), NewProjectView { scans: vec![NewScanView::default()], error: Some("The folder is not empty.".into()) }] {
+            let mut state = sample::new_project_state();
+            w.settle(&mut |ui| assert_eq!(new_project_dialog(ui.ctx(), &mut state, &view), None));
+        }
+    }
+}
+
+/// Bad numbers and indices are repaired, nothing panics.
+#[test]
+fn bad_values_are_repaired() {
+    let mut w = Window::new(NARROW);
+    let mut classifier = ClassifierState { active: 99, brush_radius: f32::NAN, opacity: 7.0, rename: Some((12, "x".into())), confirm_remove: Some(40), ..Default::default() };
+    let mut features = FeaturesState { voxel_um: f64::NAN, scales_vox: [f64::NAN; SCALE_COUNT], ..Default::default() };
+    let mut pick = PickState { brush_um: f64::INFINITY, tolerance: u32::MAX, ..Default::default() };
+    let mut count = CountState { min_um: f64::NAN, max_um: f64::NAN, drag_upper: Some(true) };
+    let mut new = NewProjectState { diameter_um: f64::NAN, ..Default::default() };
+    let mut review = ReviewState { selected: Some(999), place: usize::MAX, n: 0 };
+    let mut compare = CompareState { measure: 50, factor: 50, ..Default::default() };
+    let mut bad = sample::comparison();
+    bad.axis = rvox_stats::Axis { min: f64::NAN, max: f64::NAN, ticks: vec![f64::NAN] };
+    bad.points[0].value = f64::NAN;
+    bad.points[1].group = 77;
+    bad.dots.push(rvox_stats::Dot { group: 9, index: 9, x_offset: f64::NAN, value: f64::NAN });
+    let mut hist = sample::count();
+    hist.histogram = vec![SizeBin { lo_um: f64::NAN, hi_um: f64::INFINITY, count: u32::MAX }];
+    let training = TrainingView { trained: true, seconds: f32::NAN, oob_accuracy: Some(f32::NAN), slice_ms: Some(f32::INFINITY), run: Some(RunView { label: String::new(), fraction: Some(f32::NAN) }), ..Default::default() };
+    w.settle(&mut |ui| {
+        classifier_panel(ui, &sample::classifier(), &mut classifier);
+        classifier_panel(ui, &ClassifierView::default(), &mut ClassifierState { active: 3, ..Default::default() });
+        features_panel(ui, &mut features);
+        training_panel(ui, &training, &mut TrainingState::default());
+        pick_panel(ui, &mut pick, &sample::pick());
+        count_panel(ui, &hist, &mut count);
+        review_panel(ui, &sample::review_view(), &mut review);
+        compare_view(ui, &bad, &mut compare);
+        let rows = [ObjectRow { diameter_um: f64::NAN, volume_um3: f64::INFINITY, sphericity: f64::NAN, confidence: f32::NAN, ..Default::default() }];
+        object_table(ui, &rows, &mut ObjectTableState::default());
+        new_project_dialog(ui.ctx(), &mut new, &sample::new_project());
+    });
+    assert_eq!((classifier.active, classifier.brush_radius, classifier.opacity, classifier.rename.clone(), classifier.confirm_remove), (3, 5.0, 1.0, None, None));
+    assert_eq!(pick.tolerance, 255);
+    assert_eq!(pick.brush_um, 200.0);
+    assert_eq!((count.min_um, count.max_um), (0.0, f64::INFINITY));
+    assert_eq!(new.diameter_um, 25.0);
+    assert_eq!(review.n, 2);
+    assert_eq!(review.selected, Some(420), "the last object takes the place");
+    assert_eq!((compare.measure, compare.factor), (2, 0));
+}
+
+// ------------------------------------------------------------------ clicks give actions
+
+#[test]
+fn project_tree_clicks() {
+    let view = sample::tree();
+    for width in [NARROW, WIDE] {
+        let mut state = ProjectTreeState::default();
+        let got = actions_of(width, "project.scan", &mut |ui| project_tree(ui, &view, &mut state));
+        assert_eq!(got, [ProjectAction::OpenScan("s11".into())]);
+        assert_eq!(state.selected.as_deref(), Some("s11"));
+        assert_eq!(actions_of(width, "project.add-scans", &mut |ui| project_tree(ui, &view, &mut Default::default())), [ProjectAction::AddScans]);
+        assert_eq!(actions_of(width, "project.groups", &mut |ui| project_tree(ui, &view, &mut Default::default())), [ProjectAction::EditGroups]);
+    }
+    // A click on a group folds it.
+    let mut state = ProjectTreeState::default();
+    let got = actions_of::<ProjectAction>(NARROW, "project.group", &mut |ui| project_tree(ui, &view, &mut state));
+    assert!(got.is_empty() && state.closed.contains("Group C"), "{state:?}");
+}
+
+#[test]
+fn scan_table_clicks() {
+    let mut view = sample::scans();
+    let width = 1600.0;
+    let click = |view: &ScanTableView, state: &mut ScanTableState, id: &str| actions_of(width, id, &mut |ui| scan_table(ui, view, state));
+    let mut state = ScanTableState::default();
+    assert_eq!(click(&view, &mut state, "scans.open"), [ScanTableAction::Open("s11".into())]);
+    assert_eq!(click(&view, &mut state, "scans.add"), [ScanTableAction::AddScans]);
+    assert_eq!(click(&view, &mut state, "scans.add-factor"), [ScanTableAction::AddFactor]);
+    assert_eq!(click(&view, &mut state, "scans.run-all"), [ScanTableAction::RunAll]);
+    assert_eq!(click(&view, &mut state, "scans.blind"), [ScanTableAction::SetBlind(true)]);
+    view.running = true;
+    assert_eq!(click(&view, &mut state, "scans.run-all"), []);
+    // Relink is only there for the scan that moved.
+    assert_eq!(click(&view, &mut state, "scans.relink"), [ScanTableAction::Relink("s9".into())]);
+    // Remove asks first.
+    let mut w = Window::new(width);
+    let mut got = Vec::new();
+    let mut f = |ui: &mut Ui| got.extend(scan_table(ui, &view, &mut state));
+    w.click("scans.remove", &mut f);
+    w.click("scans.remove.yes", &mut f);
+    assert_eq!(got, [ScanTableAction::Remove("s11".into())]);
+    // A level from the picker of the last row.
+    let mut w = Window::new(width);
+    let mut got = Vec::new();
+    let mut state = ScanTableState::default();
+    let mut f = |ui: &mut Ui| got.extend(scan_table(ui, &view, &mut state));
+    w.click("scans.level", &mut f);
+    w.settle(&mut f);
+    let combo = rvox_ui_help::rect_of(&w.ctx, "scans.level").expect("picker");
+    // The list opens under or over the picker; try the places until "A" is hit.
+    for dy in [-90.0, -70.0, -50.0, -30.0, 30.0, 50.0, 70.0, 90.0] {
+        w.click_at(Pos2::new(combo.left() + 20.0, combo.center().y + dy), &mut f);
+        w.click("scans.level", &mut f);
+    }
+    assert!(got.iter().any(|a| matches!(a, ScanTableAction::SetLevel { scan, factor, level } if scan == "s11" && factor == "Group" && level != "C")), "{got:?}");
+}
+
+#[test]
+fn dialog_clicks() {
+    let view = sample::new_project();
+    for width in [NARROW, WIDE] {
+        let click = |state: &mut NewProjectState, id: &str| actions_of(width, id, &mut |ui| new_project_dialog(ui.ctx(), state, &view));
+        let mut state = sample::new_project_state();
+        assert_eq!(click(&mut state, "project.new.create"), [NewProjectAction::Create]);
+        assert_eq!(click(&mut state, "project.new.cancel"), [NewProjectAction::Cancel]);
+        assert_eq!(click(&mut state, "project.new.browse"), [NewProjectAction::BrowseFolder]);
+        assert_eq!(click(&mut state, "project.new.add-scans"), [NewProjectAction::AddScans]);
+        // Create is off without a name.
+        let mut state = NewProjectState { name: "  ".into(), ..sample::new_project_state() };
+        assert_eq!(click(&mut state, "project.new.create"), []);
+    }
+    let mut w = Window::new(WIDE);
+    let mut state = sample::new_project_state();
+    let mut got = Vec::new();
+    let mut f = |ui: &mut Ui| got.extend(new_project_dialog(ui.ctx(), &mut state, &view));
+    w.settle(&mut f);
+    w.key(Key::Escape, &mut f);
+    assert_eq!(got, [NewProjectAction::Cancel]);
+}
+
+#[test]
+fn classifier_clicks_and_keys() {
+    let view = sample::classifier();
+    for width in [NARROW, WIDE] {
+        let mut state = sample::classifier_state();
+        let click = |state: &mut ClassifierState, id: &str| actions_of(width, id, &mut |ui| classifier_panel(ui, &view, state));
+        assert_eq!(click(&mut state, "train.class.add"), [ClassifierAction::AddClass]);
+        assert_eq!(click(&mut state, "train.undo"), [ClassifierAction::Undo]);
+        assert_eq!(click(&mut state, "train.redo"), [], "nothing to redo");
+        assert_eq!(click(&mut state, "train.class"), []);
+        assert_eq!(state.active, 3, "the last class row");
+        click(&mut state, "train.overlay.uncertainty");
+        assert!(state.show_uncertainty);
+    }
+    // Number keys choose a class.
+    let mut w = Window::new(NARROW);
+    let mut state = sample::classifier_state();
+    let mut got = Vec::new();
+    let mut f = |ui: &mut Ui| got.extend(classifier_panel(ui, &view, &mut state));
+    w.settle(&mut f);
+    w.key(Key::Num3, &mut f);
+    w.key(Key::Num9, &mut f);
+    assert_eq!(state.active, 2);
+    // Rename: type, then Enter.
+    let mut w = Window::new(NARROW);
+    let mut state = sample::classifier_state();
+    let mut got = Vec::new();
+    let mut f = |ui: &mut Ui| got.extend(classifier_panel(ui, &view, &mut state));
+    w.settle(&mut f);
+    let rect = |w: &Window, id: &str| rvox_ui_help::rect_of(&w.ctx, id).expect("drawn").center();
+    let rename = rect(&w, "train.class.rename");
+    w.click_at(rename, &mut f);
+    w.settle(&mut f);
+    w.frame(vec![Event::Key { key: Key::End, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::NONE }], &mut f);
+    w.frame(vec![Event::Text("2".into())], &mut f);
+    w.key(Key::Enter, &mut f);
+    assert_eq!(got, [ClassifierAction::RenameClass(0, "Particle2".into())]);
+    // Remove asks first.
+    let mut w = Window::new(NARROW);
+    let mut state = sample::classifier_state();
+    let mut got = Vec::new();
+    let mut f = |ui: &mut Ui| got.extend(classifier_panel(ui, &view, &mut state));
+    w.click("train.class.remove", &mut f);
+    w.settle(&mut f);
+    // The last control with this topic is "Keep it"; "Remove it" is left of it.
+    let keep = rvox_ui_help::rect_of(&w.ctx, "train.class.remove").expect("drawn");
+    w.click_at(Pos2::new(16.0, keep.center().y), &mut f);
+    assert_eq!(got, [ClassifierAction::RemoveClass(0)]);
+}
+
+#[test]
+fn features_and_training_clicks() {
+    for width in [NARROW, WIDE] {
+        let mut state = sample::features_state();
+        let got = actions_of(width, "train.feature.texture", &mut |ui| features_panel(ui, &mut state).then_some(()));
+        assert_eq!(got.len(), 1);
+        assert_eq!((state.on[4][4], state.count_on()), (true, 15));
+
+        let mut view = sample::training();
+        let click = |view: &TrainingView, id: &str| actions_of(width, id, &mut |ui| training_panel(ui, view, &mut Default::default()));
+        assert_eq!(click(&view, "train.cancel"), [TrainingAction::Cancel]);
+        assert_eq!(click(&view, "train.predict"), [], "a run is going");
+        view.run = None;
+        assert_eq!(click(&view, "train.predict"), [TrainingAction::Predict]);
+        assert_eq!(click(&view, "train.save"), [TrainingAction::SaveVersion]);
+        let mut state = TrainingState::default();
+        let mut w = Window::new(width);
+        let mut got = Vec::new();
+        let mut f = |ui: &mut Ui| got.extend(training_panel(ui, &view, &mut state));
+        w.click("train.live", &mut f);
+        w.click("train.now", &mut f);
+        assert_eq!(got, [TrainingAction::TrainNow]);
+    }
+}
+
+#[test]
+fn pick_clicks() {
+    for width in [NARROW, WIDE] {
+        let view = sample::pick();
+        let mut state = sample::pick_state();
+        let click = |state: &mut PickState, id: &str| actions_of(width, id, &mut |ui| pick_panel(ui, state, &view));
+        assert_eq!(click(&mut state, "count.pick.find"), [PickAction::FindSimilar]);
+        assert_eq!(click(&mut state, "count.pick.undo"), [PickAction::Undo]);
+        click(&mut state, "count.pick.wand");
+        assert_eq!(state.tool, PickTool::Wand);
+        click(&mut state, "count.pick.brighter");
+        assert!(state.brighter_join);
+        // Clear asks first: "Clear", then "Yes".
+        let mut w = Window::new(width);
+        let mut got = Vec::new();
+        let mut f = |ui: &mut Ui| got.extend(pick_panel(ui, &mut state, &view));
+        w.click("count.pick.clear", &mut f);
+        w.settle(&mut f);
+        // The last control with this topic is "No"; "Yes" is just left of it.
+        let no = rvox_ui_help::rect_of(&w.ctx, "count.pick.clear").expect("drawn");
+        w.click_at(Pos2::new(no.left() - 14.0, no.center().y), &mut f);
+        assert_eq!(got, [PickAction::Clear]);
+    }
+}
+
+#[test]
+fn count_clicks_and_limit_drag() {
+    for width in [NARROW, WIDE] {
+        let view = sample::count();
+        let mut state = sample::count_state();
+        let click = |view: &CountView, state: &mut CountState, id: &str| actions_of(width, id, &mut |ui| count_panel(ui, view, state));
+        assert_eq!(click(&view, &mut state, "count.from-classifier"), [CountAction::CountFromClassifier]);
+        assert_eq!(click(&view, &mut state, "count.save"), [CountAction::SaveResult]);
+        assert_eq!(click(&view, &mut state, "count.export"), [CountAction::ExportTable]);
+        let busy = CountView { run: Some(RunView::default()), ..view.clone() };
+        assert_eq!(click(&busy, &mut state, "count.cancel"), [CountAction::Cancel]);
+        assert_eq!(click(&busy, &mut state, "count.save"), []);
+        // A plain click on the histogram changes nothing.
+        let before = state;
+        assert_eq!(click(&view, &mut state, "count.histogram"), []);
+        assert_eq!(state, before);
+
+        // Drag the upper limit to the right edge of the histogram.
+        let mut w = Window::new(width);
+        let mut got = Vec::new();
+        let mut state = sample::count_state();
+        let mut f = |ui: &mut Ui| got.extend(count_panel(ui, &view, &mut state));
+        w.settle(&mut f);
+        let area = rvox_ui_help::rect_of(&w.ctx, "count.histogram").expect("histogram");
+        // The axis of the sample goes from 14 to 70 µm; the limit 50 is at this place.
+        let plot = Rect::from_min_max(area.min + vec2(4.0, 4.0), area.max - vec2(4.0, 16.0));
+        let from = Pos2::new(plot.left() + (50.0 - 14.0) / 56.0 * plot.width(), area.center().y);
+        let to = Pos2::new(plot.left() + (62.0 - 14.0) / 56.0 * plot.width(), area.center().y);
+        let button = |pos, pressed| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+        w.frame(vec![Event::PointerMoved(from)], &mut f);
+        w.frame(vec![button(from, true)], &mut f);
+        w.frame(vec![Event::PointerMoved(from + vec2(12.0, 0.0))], &mut f);
+        w.frame(vec![Event::PointerMoved(to)], &mut f);
+        w.frame(vec![button(to, false)], &mut f);
+        w.settle(&mut f);
+        assert_eq!(got.len(), 1, "{got:?}");
+        assert!(matches!(got[0], CountAction::SetLimits { min_um, max_um } if min_um == 26.0 && (max_um - 62.0).abs() < 0.5), "{got:?}");
+    }
+}
+
+#[test]
+fn review_clicks_keys_and_move_on() {
+    let view = sample::review_view();
+    for width in [NARROW, WIDE] {
+        let mut state = ReviewState { selected: Some(118), ..Default::default() };
+        let click = |state: &mut ReviewState, id: &str| actions_of(width, id, &mut |ui| review_panel(ui, &view, state));
+        assert_eq!(click(&mut state, "count.review.accept"), [ReviewAction::Accept(118)]);
+        assert_eq!(click(&mut state, "count.review.reject"), [ReviewAction::Reject(118)]);
+        assert_eq!(click(&mut state, "count.review.one"), [ReviewAction::SetCount(118, 1)]);
+        // The last control with the topic of "It is N" is the number field; the button is left of it.
+        let mut w = Window::new(width);
+        let mut got = Vec::new();
+        let mut s = ReviewState { selected: Some(118), n: 3, ..Default::default() };
+        let mut f = |ui: &mut Ui| got.extend(review_panel(ui, &view, &mut s));
+        w.settle(&mut f);
+        let number = rvox_ui_help::rect_of(&w.ctx, "count.review.n").expect("drawn");
+        w.click_at(Pos2::new(number.left() - 20.0, number.center().y), &mut f);
+        assert_eq!(got, [ReviewAction::SetCount(118, 3)]);
+        // A click on a row shows the object.
+        let got = click(&mut state, "count.review.row");
+        assert!(matches!(got[..], [ReviewAction::Show(_)]), "{got:?}");
+        assert_eq!(state.selected.map(ReviewAction::Show), got.first().copied());
+    }
+    // Keys, and the next object after one left the queue.
+    let mut w = Window::new(NARROW);
+    let mut state = ReviewState { selected: Some(121), ..Default::default() };
+    let mut got = Vec::new();
+    let mut queue = view.clone();
+    let mut f = |ui: &mut Ui| got.extend(review_panel(ui, &queue, &mut state));
+    w.settle(&mut f);
+    w.key(Key::A, &mut f);
+    w.key(Key::R, &mut f);
+    assert_eq!(got, [ReviewAction::Accept(121), ReviewAction::Reject(121)]);
+    queue.queue.remove(1);
+    let mut got = Vec::new();
+    w.settle(&mut |ui| got.extend(review_panel(ui, &queue, &mut state)));
+    assert_eq!(got, [ReviewAction::Show(302)]);
+}
+
+#[test]
+fn object_table_sort_and_select() {
+    let rows = sample::objects();
+    let mut state = ObjectTableState::default();
+    let got = actions_of(WIDE, "count.table.row", &mut |ui| object_table(ui, &rows, &mut state));
+    // Sorted by id, the last row is object 307.
+    assert_eq!(got, [ObjectTableAction::Select(307)]);
+    assert_eq!(state.selected, Some(307));
+    // The last header is "State": first click sorts by it, the second turns the order.
+    let mut w = Window::new(WIDE);
+    let mut state = ObjectTableState::default();
+    let mut f = |ui: &mut Ui| {
+        object_table(ui, &rows, &mut state);
+    };
+    w.click("count.table.sort", &mut f);
+    w.click("count.table.sort", &mut f);
+    assert_eq!((state.sort, state.ascending), (ObjectColumn::State, false));
+}
+
+#[test]
+fn a_long_table_draws_only_what_is_seen() {
+    let rows: Vec<ObjectRow> = (1..=20_000).map(|id| ObjectRow { id, ..Default::default() }).collect();
+    let mut w = Window::new(WIDE);
+    w.settle(&mut |ui| {
+        object_table(ui, &rows, &mut ObjectTableState::default());
+    });
+    let last = rvox_ui_help::rect_of(&w.ctx, "count.table.row").expect("rows");
+    assert!(last.bottom() < 2000.0, "{last:?}");
+}
+
+#[test]
+fn compare_clicks() {
+    let view = sample::comparison();
+    for width in [NARROW, WIDE] {
+        let mut state = CompareState::default();
+        let click = |state: &mut CompareState, id: &str| actions_of(width, id, &mut |ui| compare_view(ui, &view, state));
+        assert_eq!(click(&mut state, "compare.export"), [CompareAction::ExportTable]);
+        assert_eq!(click(&mut state, "compare.reviewed"), [CompareAction::Changed]);
+        assert!(state.reviewed_only);
+        assert_eq!(click(&mut state, "compare.current"), [CompareAction::Changed]);
+        assert!(state.current_only);
+        assert_eq!(click(&mut state, "compare.scan"), [CompareAction::OpenScan("s11".into())]);
+    }
+}
+
+/// A click on a dot of the plot opens that scan.
+#[test]
+fn compare_dot_click() {
+    let mut view = sample::comparison();
+    // One group, one dot in the middle of the axis: it sits in the middle of the plot.
+    view.groups.truncate(1);
+    view.summaries.clear();
+    view.points.truncate(1);
+    view.points[0].value = 125.0;
+    view.dots = vec![rvox_stats::Dot { group: 0, index: 0, x_offset: 0.0, value: 125.0 }];
+    view.stale = 0;
+    let mut w = Window::new(NARROW);
+    let mut got = Vec::new();
+    let mut f = |ui: &mut Ui| got.extend(compare_view(ui, &view, &mut CompareState::default()));
+    w.settle(&mut f);
+    let area = rvox_ui_help::rect_of(&w.ctx, "compare.plot").expect("plot");
+    // One group: a wide band, so 46 px axis on the left, 84 px right, 28 px on top, 36 px below.
+    let at = Pos2::new((area.left() + 46.0 + area.right() - 84.0) / 2.0, (area.top() + 28.0 + area.bottom() - 36.0) / 2.0);
+    w.click_at(at, &mut f);
+    assert_eq!(got, [CompareAction::OpenScan("s0".into())]);
+}
+
+// ------------------------------------------------------------------ help topics
+
+/// `id | title | tooltip` lines of TOPICS.md.
+fn topics() -> Vec<(String, String, String)> {
+    include_str!("../TOPICS.md")
+        .lines()
+        .filter(|l| !l.starts_with(['#', '`']) && l.matches(" | ").count() == 2)
+        .map(|l| {
+            let mut parts = l.split(" | ");
+            (parts.next().unwrap_or_default().to_string(), parts.next().unwrap_or_default().to_string(), parts.next().unwrap_or_default().to_string())
+        })
+        .collect()
+}
+
+#[test]
+fn topics_file_covers_the_ids_and_fits() {
+    let topics = topics();
+    assert!(topics.len() > 100, "{}", topics.len());
+    let ctx = Context::default();
+    let mut o = ctx.run_ui(Default::default(), |_| {});
+    o.textures_delta.clear();
+    for (id, title, tip) in &topics {
+        assert!(["project", "scans", "train", "count", "compare"].contains(&id.split('.').next().unwrap_or("")), "{id}");
+        assert!(id.chars().all(|c| c.is_ascii_lowercase() || c == '.' || c == '-'), "{id}");
+        assert_eq!(topics.iter().filter(|t| &t.0 == id).count(), 1, "twice: {id}");
+        assert!(!title.is_empty() && !tip.is_empty(), "{id}");
+        let font = egui::TextStyle::Body.resolve(&ctx.global_style());
+        let rows = ctx.layer_painter(egui::LayerId::background()).layout(tip.clone(), font, egui::Color32::WHITE, rvox_ui_help::TIP_WIDTH).rows.len();
+        assert!(rows <= rvox_ui_help::MAX_TIP_LINES, "{id}: {rows} lines");
+    }
+    // Every quoted id in the sources is in the file, and every control topic of the file is used.
+    let sources = [
+        include_str!("classifier.rs"),
+        include_str!("compare.rs"),
+        include_str!("count.rs"),
+        include_str!("features.rs"),
+        include_str!("new_project.rs"),
+        include_str!("pick.rs"),
+        include_str!("project_tree.rs"),
+        include_str!("review.rs"),
+        include_str!("scan_table.rs"),
+        include_str!("training.rs"),
+    ];
+    let used: std::collections::BTreeSet<&str> = sources
+        .iter()
+        .flat_map(|s| s.split('"'))
+        .filter(|lit| {
+            ["project.", "scans.", "train.", "count.", "compare."].iter().any(|p| lit.starts_with(p)) && lit.chars().all(|c| c.is_ascii_lowercase() || c == '.' || c == '-')
+        })
+        .collect();
+    for id in &used {
+        assert!(topics.iter().any(|t| t.0 == *id), "not in TOPICS.md: {id}");
+    }
+    for (id, _, _) in topics.iter().filter(|t| t.0.contains('.')) {
+        assert!(used.contains(id.as_str()), "in TOPICS.md but not used: {id}");
+    }
+}

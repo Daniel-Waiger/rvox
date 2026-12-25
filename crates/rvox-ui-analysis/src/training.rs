@@ -1,0 +1,147 @@
+//! The training panel: what the classifier was trained on, how good it looks, and the buttons to
+//! use it.
+
+use crate::common::{Icon, RunView, field, finite_or, hint, icon, run_row, short, thousands};
+use egui::Ui;
+use rvox_ui_help::tip;
+
+/// Whether the labels of a group went into the training.
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct GroupCoverView {
+    pub name: String,
+    pub covered: bool,
+}
+
+/// What the program knows about the classifier.
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct TrainingView {
+    /// A classifier is ready.
+    pub trained: bool,
+    pub voxels: u64,
+    pub scans: u32,
+    /// Training time.
+    pub seconds: f32,
+    pub groups: Vec<GroupCoverView>,
+    /// Share of right answers (0 to 1) on labelled voxels that each tree did not see.
+    pub oob_accuracy: Option<f32>,
+    pub weakest_class: Option<String>,
+    /// Where the work runs: the name of the graphics card, or "CPU".
+    pub device: String,
+    /// Time to predict one slice, milliseconds.
+    pub slice_ms: Option<f32>,
+    /// Number of the version that "Save as new version" makes.
+    pub next_version: u32,
+    /// A run that is going.
+    pub run: Option<RunView>,
+    /// A message, for example why the training failed.
+    pub message: Option<String>,
+}
+
+/// What the user chose.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TrainingState {
+    /// Train again after each stroke.
+    pub live_update: bool,
+}
+
+impl Default for TrainingState {
+    fn default() -> Self {
+        Self { live_update: true }
+    }
+}
+
+/// What the user asked for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TrainingAction {
+    /// Train once (shown when Live update is off).
+    TrainNow,
+    /// Predict the whole open scan.
+    Predict,
+    /// Store the classifier as a new version.
+    SaveVersion,
+    /// Stop the run.
+    Cancel,
+}
+
+/// The share of right answers as words: 0.9634 gives "96 %", that is `share * 100`, rounded.
+fn percent(share: f32) -> String {
+    format!("{:.0} %", finite_or(f64::from(share), 0.0).clamp(0.0, 1.0) * 100.0)
+}
+
+fn report(ui: &mut Ui, view: &TrainingView) {
+    let seconds = finite_or(f64::from(view.seconds), 0.0).max(0.0);
+    let scans = if view.scans == 1 { "1 scan".to_string() } else { format!("{} scans", view.scans) };
+    tip(field(ui, "Trained on", format!("{} voxels from {scans}, in {} s", thousands(view.voxels), short(seconds, 1))), "train.trained");
+    if !view.groups.is_empty() {
+        let r = ui.horizontal_top(|ui| {
+            let width = (ui.available_width() * 0.36).min(112.0);
+            ui.allocate_ui_with_layout(egui::vec2(width, ui.spacing().interact_size.y), egui::Layout::left_to_right(egui::Align::Min), |ui| {
+                ui.set_min_width(width);
+                ui.add(egui::Label::new("Groups covered").wrap());
+            });
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing.x = 4.0;
+                for g in &view.groups {
+                    icon(ui, if g.covered { Icon::Check } else { Icon::Cross });
+                    ui.label(&g.name);
+                    ui.add_space(4.0);
+                }
+            });
+        });
+        tip(r.response, "train.groups");
+    }
+    let check = match view.oob_accuracy {
+        Some(a) => format!("{} right on labelled voxels that each tree did not see", percent(a)),
+        None => "not known".into(),
+    };
+    tip(field(ui, "Held-out check", check), "train.oob");
+    if let Some(w) = &view.weakest_class {
+        tip(field(ui, "Weakest class", w.as_str()), "train.weakest");
+    }
+}
+
+/// The training section.
+pub fn training_panel(ui: &mut Ui, view: &TrainingView, state: &mut TrainingState) -> Option<TrainingAction> {
+    let mut action = None;
+    ui.horizontal_wrapped(|ui| {
+        tip(ui.checkbox(&mut state.live_update, "Live update"), "train.live");
+        ui.label(egui::RichText::new("trains again after each stroke").small());
+    });
+    if !state.live_update && tip(ui.add_enabled(view.run.is_none(), egui::Button::new("Train now")), "train.now").clicked() {
+        action = Some(TrainingAction::TrainNow);
+    }
+    if view.trained {
+        report(ui, view);
+    } else {
+        hint(ui, "Not trained yet. Paint some voxels of at least two classes.");
+    }
+    if !view.device.is_empty() {
+        let speed = match view.slice_ms {
+            Some(ms) if ms.is_finite() && ms >= 0.0 => format!("{}, {} ms per slice", view.device, short(f64::from(ms), 0)),
+            _ => view.device.clone(),
+        };
+        tip(field(ui, "Runs on", speed), "train.device");
+    }
+    if let Some(m) = &view.message {
+        ui.horizontal_top(|ui| {
+            icon(ui, Icon::Warn);
+            ui.add(egui::Label::new(m).wrap());
+        });
+    }
+    if let Some(run) = &view.run
+        && run_row(ui, run, "train.cancel")
+    {
+        action = Some(TrainingAction::Cancel);
+    }
+    ui.horizontal_wrapped(|ui| {
+        let ready = view.trained && view.run.is_none();
+        if tip(ui.add_enabled(ready, egui::Button::new("Predict this scan")), "train.predict").clicked() {
+            action = Some(TrainingAction::Predict);
+        }
+        let save = if view.next_version > 0 { format!("Save as v{}", view.next_version) } else { "Save as new version".to_string() };
+        if tip(ui.add_enabled(view.trained, egui::Button::new(save)), "train.save").clicked() {
+            action = Some(TrainingAction::SaveVersion);
+        }
+    });
+    action
+}

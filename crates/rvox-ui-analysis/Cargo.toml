@@ -1,0 +1,18 @@
+[package]
+name = "rvox-ui-analysis"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rvox-core = { workspace = true }
+rvox-ui-help = { workspace = true }
+rvox-stats = { path = "../rvox-stats" }
+egui = { workspace = true }
+
+[dev-dependencies]
+eframe = { workspace = true }
+egui-wgpu = { workspace = true }
+# The gallery example writes its pictures as PNG.
+image = { workspace = true }

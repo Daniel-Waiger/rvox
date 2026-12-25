@@ -34,6 +34,7 @@ rvox-measure = { workspace = true }
 rvox-ui-slice = { workspace = true }
 rvox-ui-help = { workspace = true }
 rvox-update = { workspace = true }
+rvox-ui-analysis = { path = "../rvox-ui-analysis" }
 rvox-workspace = { path = "../rvox-workspace" }
 rvox-train = { path = "../rvox-train" }
 rvox-count = { path = "../rvox-count" }

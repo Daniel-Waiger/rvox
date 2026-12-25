@@ -1,0 +1,58 @@
+//! # rvox-ui-analysis - the panels and dialogs of the analysis screens
+//!
+//! Every piece is a plain function. It draws into an [`egui::Ui`] (the dialog: into an
+//! [`egui::Context`]), reads a **view** struct (what the program knows), edits a small **state**
+//! struct in place (what the user typed or chose) and returns what the user asked for as an
+//! **action**. No piece opens a file, starts work or touches the GPU. All view and state structs
+//! are plain data with [`Default`]; no type of an engine crate is used.
+//!
+//! | Function | View | State | Action |
+//! |---|---|---|---|
+//! | [`project_tree`] | [`ProjectTreeView`] | [`ProjectTreeState`] | [`ProjectAction`] |
+//! | [`scan_table`] | [`ScanTableView`] | [`ScanTableState`] | [`ScanTableAction`] |
+//! | [`new_project_dialog`] | [`NewProjectView`] | [`NewProjectState`] | [`NewProjectAction`] |
+//! | [`classifier_panel`] | [`ClassifierView`] | [`ClassifierState`] | [`ClassifierAction`] |
+//! | [`features_panel`] | - | [`FeaturesState`] | `bool` changed |
+//! | [`training_panel`] | [`TrainingView`] | [`TrainingState`] | [`TrainingAction`] |
+//! | [`pick_panel`] | [`PickView`] | [`PickState`] | [`PickAction`] |
+//! | [`count_panel`] | [`CountView`] | [`CountState`] | [`CountAction`] |
+//! | [`review_panel`] | [`ReviewView`] | [`ReviewState`] | [`ReviewAction`] |
+//! | [`object_table`] | `&[ObjectRow]` | [`ObjectTableState`] | [`ObjectTableAction`] |
+//! | [`compare_view`] | [`CompareView`] | [`CompareState`] | [`CompareAction`] |
+//!
+//! All pieces accept empty data (then they say in one line what to do first), repair numbers that
+//! are not finite, and fit a side panel of about 340 points; tables scroll sideways.
+//!
+//! The help topics of the controls are listed in `TOPICS.md` next to the `Cargo.toml`.
+
+pub mod classifier;
+pub mod common;
+pub mod compare;
+pub mod count;
+pub mod features;
+pub mod new_project;
+pub mod pick;
+pub mod plot;
+pub mod project_tree;
+pub mod review;
+pub mod scan_table;
+pub mod training;
+
+pub use classifier::{BrushTool, ClassView, ClassifierAction, ClassifierState, ClassifierView, PaintIn, classifier_panel};
+pub use common::{ResultMark, ReviewMark, RunView};
+pub use compare::{CompareAction, CompareGroupView, ComparePointView, CompareState, CompareView, compare_view};
+pub use count::{CountAction, CountState, CountView, SizeBin, count_panel};
+pub use features::{FeaturesState, SCALE_COUNT, features_panel};
+pub use new_project::{NewProjectAction, NewProjectState, NewProjectView, NewScanView, ResolutionRow, new_project_dialog, resolution_rows};
+pub use pick::{PickAction, PickState, PickTool, PickView, pick_panel};
+pub use project_tree::{ProjectAction, ProjectTreeState, ProjectTreeView, TreeGroupView, TreeScanView, project_tree};
+pub use review::{ObjectColumn, ObjectRow, ObjectTableAction, ObjectTableState, ReviewAction, ReviewItem, ReviewState, ReviewView, object_table, review_panel, sort_rows};
+pub use scan_table::{FactorView, LevelView, ScanRowView, ScanTableAction, ScanTableState, ScanTableView, SourceMark, scan_table};
+pub use training::{GroupCoverView, TrainingAction, TrainingState, TrainingView, training_panel};
+
+// The smoke tests share the sample data of the gallery, which names this crate.
+#[cfg(test)]
+extern crate self as rvox_ui_analysis;
+
+#[cfg(test)]
+mod smoke_tests;
