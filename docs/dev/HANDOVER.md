@@ -199,7 +199,7 @@ What exists:
 
 Checks that were run, and their limits:
 
-- `cargo test --workspace --no-fail-fast`: 802 passed, 2 failed. The 2 failures are in
+- `cargo test --workspace --no-fail-fast`: 906 passed, 2 failed. The 2 failures are in
   `rvox-app` and only on Linux (`player::tests::page_embeds_the_movie_and_escapes_names`,
   `app::tour::capture::tests::recorder_reorders_frames`); they failed before this work too.
 - The work was done on Linux without a GPU and without a display. `rvox-app` compiles there
@@ -221,8 +221,9 @@ Checks that were run, and their limits:
 
 Known limits and open decisions:
 
-- Tiles are uploaded to the GPU as 32-bit floats. An 8-bit upload with conversion on the GPU
-  would move a quarter of the data.
+- Tiles go to the GPU in the bit depth of the scan (`compute_raw`, 1 or 2 bytes per voxel).
+  The GPU turns them into floats with a table that the CPU fills, so its input is bit for
+  bit that of the CPU path.
 - The halo of a tile grows with the largest feature scale. Large scales should be computed
   on a smaller copy of the volume. Not written.
 - The CPU forest classifies about 0.3 million voxels per second on 4 cores (measured once,
@@ -238,6 +239,33 @@ Known limits and open decisions:
   with equal values too. Larger cases use the normal or the chi-square approximation; the
   result says which. Small groups limit the p-value itself: 3 against 3 cannot go below 0.1.
 - A key frame stores the light (`Keyframe::lighting`) and the light is interpolated in playback and in movie export. A key frame of an older project file, and a turntable, have no light and leave it as it is. Not seen on a screen.
-- Connected components and the split need the mask of the region in memory. A whole
-  2000 x 2000 x 1000 scan must be done region by region. Merging regions is not written.
+- The object step runs in blocks (`rvox_objects::objects_tiled`): blocks overlap, an object
+  belongs to the block of its first voxel, an object too large for the overlap is found whole
+  and processed alone, one too large for the memory limit is reported as pieces. The result
+  equals the untiled result (`tests/tiled.rs`, `tests/tiled_fuzz.rs`). Speed and memory on a
+  real scan are not measured. An id volume of the objects is not written.
 - `docs/dev/analysis-math.md` lists every formula with its place in the code.
+
+## 12. Software updates (2026-12-25, same branch)
+
+- `rvox-update` and `rvox-app/src/update.rs`: the program looks at the GitHub releases at
+  most once a day (not on a shared folder it cannot write to, not with `no-updates.txt` next
+  to the program, not with `RVOX_NO_UPDATE`), shows the changes of each version
+  (`docs/changes.json`, the single source of the bulletins), and can update, skip a version
+  and go back. Help menu: Check for updates, What's new, Go back to the previous version.
+  Command line: `rvox update check | install | revert | status`.
+- An update keeps the version before in `versions/previous`. Going back swaps the two. When
+  a new version does not start, the user starts `versions\previous\rvox.exe`.
+- A download is installed only when its size and SHA-256 are those of the release list, from
+  `https` on four GitHub hosts. There is NO code signature: trust rests on HTTPS to GitHub
+  and on the owner's GitHub account.
+- Checked: `cargo test -p rvox-update --test live -- --ignored` reads the real release list
+  and downloads, checks and unpacks the real 0.1.1 zip (run once on Linux, through a proxy).
+- NOT checked: the window (never seen; rule 8 is not satisfied), anything on Windows (the
+  swap of a running `rvox.exe`, the certificate store, a facility proxy, antivirus), and
+  `tools/package_release.py` (only compiled and dry-run).
+- To release: write the entry of the version in `docs/changes.json` (title of 60 characters,
+  1 to 3 lines of 100), set `version` in `Cargo.toml`, run the package script, upload the
+  zip AND `changes.json` as assets. Version 0.1.x has no updater: its users download 0.2.0
+  by hand once.
+- New crates: `ureq` (rustls, platform certificate store), `rustls` with `ring`, `sha2`, `zip`.

@@ -90,10 +90,11 @@ Cargo workspace, one crate per responsibility. Library crates depend only on
 | `rvox-pick` | Picking in the 3-D view on the CPU: first visible voxel, 3-D wand, spray, find similar. |
 | `rvox-project` | The analysis project folder: scans, groups, classifier versions, results, lock. |
 | `rvox-stats` | Group comparison: summaries, rank tests, dot-plot layout. |
+| `rvox-update` | Software updates from inside the program: check, checked download, install, go back. Used by `rvox-app`. |
 
 Build waves: 13 leaf crates in parallel, then `rvox-loader`, then `rvox-app`.
 
-The nine analysis crates (from `rvox-features` down) are libraries that the application
+The nine analysis crates (from `rvox-features` to `rvox-stats`) are libraries that the application
 does not use yet. Their shared data types and the exact numeric definitions are in
 `rvox-core/src/analysis.rs`. The GPU and the CPU path of the classifier must give the same
 classes: `rvox-forest-gpu/tests/pipeline.rs` checks this. `docs/dev/analysis-math.md` lists

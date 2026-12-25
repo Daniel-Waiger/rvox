@@ -29,6 +29,14 @@ Line numbers are not given because they move; search for the function name.
 | `mean +- sqrt(((a - c) / 2)^2 + b^2)` | `eigen.rs`, `eigenvalues_sym2` | The two eigenvalues of a symmetric 2 x 2 matrix. |
 | trigonometric method | `eigen.rs`, `eigenvalues_sym3` | The three eigenvalues of a symmetric 3 x 3 matrix in closed form: subtract the mean, scale, find one angle, the three values are 120 degrees apart. |
 
+## Raw tiles on the GPU (`rvox-features-gpu/src/raw.rs`, `unpack.wgsl`)
+
+| Formula | Where | In words |
+|---|---|---|
+| word = `i / per_word`, place = `i % per_word`, value = `(word >> (place * bits))` and the lowest `bits` bits | `unpack.wgsl`, `raw_value` | A buffer on the graphics card holds 32-bit words. Four 8-bit values or two 16-bit values are packed into one word; this finds value `i` again. |
+| `table[raw] = window(raw / max)` | `raw.rs`, `conversion_table` | The CPU computes the float value of every possible raw value once (256 or 65536 numbers). The card only looks the number up, so its input is bit for bit that of the CPU path. |
+| `voxels * bytes per voxel`, rounded up to whole 4-byte words | `raw.rs`, `upload_bytes` | Bytes that go to the card for a tile: 1 per voxel for 8-bit scans, 2 for 16-bit, where a float tile needs 4. |
+
 ## Classifier (`rvox-forest/src`, prediction also in `rvox-forest-gpu/src/shader.wgsl`)
 
 | Formula | Where | In words |
@@ -68,6 +76,15 @@ Line numbers are not given because they move; search for the function name.
 | `count = round(V / single volume)`, at least 2 | `rules.rs` | How many particles a clump holds. The single volume is the median volume of the single particles. |
 | `V > clump_volume_factor * single volume` | `rules.rs` | An object in the size range with too much volume is a clump too. Two touching particles have only 1.26 times the diameter of one. |
 | `0.5 + 0.5 * min(r / margin, 1)`, `r = |value - limit| / limit` | `rules.rs` | Confidence: 1 far from every limit, 0.5 at a limit. |
+
+## Objects in blocks (`rvox-objects/src/tiled.rs`)
+
+| Formula | Where | In words |
+|---|---|---|
+| anchor = the voxel with the smallest z, then y, then x | `tiled.rs` | The first voxel of an object in scan order. It is a voxel of the object, so it lies in exactly one block: that block counts the object. No rounding, and no problem with an object on the corner of eight blocks. |
+| margin = `ceil(3 * diameter)`, between 8 and 128 voxels | `tiled.rs`, `TilingOptions::for_object` | The overlap of the blocks. Three diameters hold a clump of many objects. |
+| box of the object plus one voxel around it `>` the limit | `tiled.rs`, `Run::grow` | An object that is too large to load whole is reported as pieces, one per block. The pieces do not overlap. |
+| `round(piece volume / single volume)`, no minimum | `rules.rs`, `apply_rules` | How many single objects a piece stands for. The pieces of one object add up to about the right number. |
 
 ## Picking in the 3-D view (`rvox-pick/src`)
 
@@ -116,3 +133,11 @@ Line numbers are not given because they move; search for the function name.
 | world direction to view direction with the camera axes | `renderer.rs`, `light_values` | A light fixed to the specimen is turned into the camera's view each frame. |
 | `value = a + (b - a) * u`; the direction turns along the shortest arc | `rvox-anim/src/lib.rs`, `interp_lighting` | The light between two keyframes of the flight recorder, at the share `u` of the way. |
 | pointer position in the circle to a direction on the front half of a ball | `light.rs`, `offset_to_dir` | Dragging on the light ball or in the view with `L`. |
+
+## Software updates (`rvox-update/src`)
+
+| Formula | Where | In words |
+|---|---|---|
+| now - last check `>=` 86 400 s | `policy.rs`, `auto_check_due` | The program looks for a new version at most once a day. |
+| SHA-256 of the download = the value in the list of versions | `download.rs` | A fingerprint of the file. A download that was changed or cut off has another fingerprint and is refused. |
+| bytes arrived / bytes of the download | `rvox-app/src/update.rs`, `progress_of` | The length of the progress bar. |
