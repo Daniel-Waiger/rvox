@@ -62,7 +62,7 @@ fn stack() -> SliceStack {
 }
 
 fn keyframe(t: f32) -> Keyframe {
-    Keyframe { time: t, camera: CameraState::default(), clip_box: ClipBox::default(), clip_plane: ClipPlane::default(), easing: Easing::Smooth }
+    Keyframe { time: t, camera: CameraState::default(), clip_box: ClipBox::default(), clip_plane: ClipPlane::default(), easing: Easing::Smooth, lighting: None }
 }
 
 #[test]

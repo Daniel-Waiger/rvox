@@ -321,7 +321,7 @@ A far light has parallel rays: all parts get light from the same direction. A po
 
 - The light has no effect in **Max intensity (MIP)**, **Min intensity** and **Average (X-ray)** mode.
 - The light makes no cast shadows.
-- A project file stores the light. A keyframe does not. A movie uses the light that is set when you export it.
+- A project file stores the light. A keyframe of the flight recorder stores it too: during playback and in a movie the light moves smoothly from one keyframe to the next. A keyframe from an older project file, and a turntable, do not set the light: the light stays as it is.
 
 The command line can set the direction and the intensity. See [Command line](07-menus-and-tools.md#cli).
 

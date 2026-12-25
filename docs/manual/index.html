@@ -1504,7 +1504,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <ul>
 <li>The light has no effect in <strong>Max intensity (MIP)</strong>, <strong>Min intensity</strong> and <strong>Average (X-ray)</strong> mode.</li>
 <li>The light makes no cast shadows.</li>
-<li>A project file stores the light. A keyframe does not. A movie uses the light that is set when you export it.</li>
+<li>A project file stores the light. A keyframe of the flight recorder stores it too: during playback and in a movie the light moves smoothly from one keyframe to the next. A keyframe from an older project file, and a turntable, do not set the light: the light stays as it is.</li>
 </ul>
 <p>The command line can set the direction and the intensity. See <a href="#cli">Command line</a>.</p>
 <p>The pictures show the <strong>Isosurface</strong> mode, because shading is easy to see on a surface. Each row changes one slider.</p>
@@ -2425,14 +2425,17 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <p>The <strong>Play</strong> button is grey when the path has no length. <strong>Update</strong>, <strong>Go</strong> and <strong>Remove</strong> are grey when no keyframe is selected. <strong>Export movie</strong>, <strong>Export frames</strong> and <strong>Clear</strong> are grey when the path has no keyframe.</p>
 <p><a id="flight-keyframes"></a></p>
 <h2 id="keyframes">Keyframes</h2>
-<p class="short"><strong>In short:</strong> Move the camera, then click <strong>Add key</strong>. The program stores the camera and the clipping. Add more keyframes to make a path.</p>
+<p class="short"><strong>In short:</strong> Move the camera, then click <strong>Add key</strong>. The program stores the camera, the clipping and the light. Add more keyframes to make a path.</p>
 <p><strong>Details</strong></p>
 <p>A keyframe stores:</p>
 <ul>
 <li>the camera: target point, rotation, distance, field of view and projection;</li>
-<li>the clipping: the clipping box and the cutting plane.</li>
+<li>the clipping: the clipping box and the cutting plane;</li>
+<li>the light: all values of the Lighting group of the Render section.</li>
 </ul>
-<p>A keyframe does <strong>not</strong> store the render mode, the transfer function, the intensity window, the lighting or the background. These stay as they are in the Render section for the whole movie.</p>
+<p>Between two keyframes the light moves smoothly: the direction turns and the intensity and the other values change in a straight line. On or off, <strong>Light moves with</strong> and <strong>Point light</strong> change at the next keyframe.</p>
+<p>A keyframe does <strong>not</strong> store the render mode, the transfer function, the intensity window or the background. These stay as they are in the Render section for the whole movie.</p>
+<p>A keyframe from an older project file, and the keyframes of a turntable, have no light. They leave the light as it is.</p>
 <table>
 <thead>
 <tr>
@@ -2443,15 +2446,15 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <tbody>
 <tr>
 <td><a id="flight.add-key"></a><strong>Add key</strong></td>
-<td>Adds a keyframe with the current camera and clipping. The first keyframe is at 0 s. A later keyframe is at the playhead. If a keyframe is within 0.05 s of the playhead, the new keyframe goes 1 s after the last keyframe.</td>
+<td>Adds a keyframe with the current camera, clipping and light. The first keyframe is at 0 s. A later keyframe is at the playhead. If a keyframe is within 0.05 s of the playhead, the new keyframe goes 1 s after the last keyframe.</td>
 </tr>
 <tr>
 <td><a id="flight.update"></a><strong>Update</strong></td>
-<td>Replaces the selected keyframe with the current camera and clipping. The time stays.</td>
+<td>Replaces the selected keyframe with the current camera, clipping and light. The time stays.</td>
 </tr>
 <tr>
 <td><a id="flight.go"></a><strong>Go</strong></td>
-<td>Moves the camera to the selected keyframe.</td>
+<td>Moves the camera to the selected keyframe and sets its clipping and light.</td>
 </tr>
 <tr>
 <td><a id="flight.remove"></a><strong>Remove</strong></td>
