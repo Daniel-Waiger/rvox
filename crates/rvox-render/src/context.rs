@@ -77,8 +77,8 @@ pub fn list_adapters(pref: BackendPref) -> Vec<wgpu::AdapterInfo> {
 }
 
 /// Features and limits RVox wants from `adapter`: 16-bit normalised textures
-/// when available and the largest 3-D texture / buffer sizes the adapter
-/// offers. Pass the result to `request_device` (the GUI does this when eframe
+/// when available and the largest 3-D texture, buffer and storage-buffer
+/// binding sizes the adapter offers. Pass the result to `request_device` (the GUI does this when eframe
 /// creates the device).
 pub fn device_descriptor(adapter: &wgpu::Adapter) -> wgpu::DeviceDescriptor<'static> {
     let al = adapter.limits();
@@ -90,6 +90,9 @@ pub fn device_descriptor(adapter: &wgpu::Adapter) -> wgpu::DeviceDescriptor<'sta
     limits.max_texture_dimension_3d = al.max_texture_dimension_3d;
     limits.max_texture_dimension_2d = al.max_texture_dimension_2d;
     limits.max_buffer_size = al.max_buffer_size;
+    // The analysis compute shaders (image features, forest) bind whole tiles as storage
+    // buffers. The wgpu default of 128 MiB per binding would keep the tiles small.
+    limits.max_storage_buffer_binding_size = al.max_storage_buffer_binding_size;
     wgpu::DeviceDescriptor {
         label: Some("rvox device"),
         required_features,
