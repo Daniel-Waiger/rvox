@@ -37,7 +37,8 @@ pub use analysis::{
     ANALYSIS_PROJECT_VERSION, AnalysisProject, Block, BlockF32, BlockU8, BlockU32, BorderNote, CLASS_CLUMP, CLASS_DEBRIS, CLASS_ELONGATED,
     CLASS_PARTICLE, ClassDef, ClassifierRef, DatasetEntry,
     Factor, FeatureKind, FeatureSet, FeatureSpec, Forest, ForestNode, IntensityWindow, LABEL_NONE, LEAF, Neighbourhood,
-    ObjectRecord, ObjectState, PixelClassifier, ResolutionCheck, ResolutionLevel, ResultRef, ReviewStatus, TargetObject,
+    ObjectRecord, ObjectState, PixelClassifier, RESULT_SUMMARY_FILE, ResolutionCheck, ResolutionLevel, ResultRef, ResultSummary,
+    ReviewStatus, TargetObject,
     TrainingInfo, VoxelBox, gaussian_radius, resolution_check,
 };
 pub use anim::{Animation, Easing, Keyframe};

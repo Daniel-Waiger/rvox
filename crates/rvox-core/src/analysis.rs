@@ -460,6 +460,41 @@ pub struct ObjectRecord {
     pub border: BorderNote,
 }
 
+/// The numbers of one stored result (file `summary.json` next to the object table), so that
+/// the project screens can show counts without reading every object.
+#[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ResultSummary {
+    /// Rows of the object table.
+    pub objects: u32,
+    /// Objects of class "particle" that are not rejected.
+    pub particles: u32,
+    /// Objects of class "clump" that are not rejected, and the single objects they stand for.
+    pub clumps: u32,
+    pub in_clumps: u32,
+    /// The count: `particles + in_clumps`.
+    pub total: u32,
+    /// Objects that count as nothing ("elongated", "debris", or rejected by the user).
+    pub rejected: u32,
+    /// Objects that still wait for a look by the user.
+    pub to_review: u32,
+    /// Volume of one particle that the clump counts use.
+    pub single_volume_um3: Option<f64>,
+    /// Mean equivalent diameter of the particles, micrometres.
+    pub mean_diameter_um: Option<f64>,
+    /// Surface area of the specimen in square millimetres, when a specimen class was given.
+    pub surface_mm2: Option<f64>,
+    /// Objects near a block border, processed again, and pieces of too large objects.
+    pub near_border: u32,
+    pub reprocessed: u32,
+    pub pieces: u32,
+    /// How the result was made, for the user: for example "classifier particles v3" or "picks".
+    pub method: String,
+}
+
+/// Name of the file that holds a [`ResultSummary`].
+pub const RESULT_SUMMARY_FILE: &str = "summary.json";
+
 /// How well a voxel size resolves an object. Rule of thumb, see [`resolution_check`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ResolutionLevel {
