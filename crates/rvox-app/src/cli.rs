@@ -3,7 +3,7 @@
 
 use clap::{Args, Parser, Subcommand};
 use rvox_camera::StandardView;
-use rvox_core::RenderMode;
+use rvox_core::{Lighting, RenderMode};
 use rvox_session::GpuBackend;
 use std::path::PathBuf;
 use std::str::FromStr;
@@ -67,6 +67,33 @@ pub fn parse_backend(s: &str) -> Result<GpuBackend, String> {
     }
 }
 
+/// Direction of the light in degrees, `AZIMUTH,ELEVATION` as in the Lighting controls.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LightAngles {
+    /// Left or right, -180..180; 0 = from the viewer, positive = from the right.
+    pub azimuth: f32,
+    /// Down or up, -90..90; positive = from above.
+    pub elevation: f32,
+}
+
+pub fn parse_light(s: &str) -> Result<LightAngles, String> {
+    let bad = || format!("light must be AZIMUTH,ELEVATION in degrees (-180..180 and -90..90), e.g. -45,45, got {s:?}");
+    let (a, e) = s.split_once(',').ok_or_else(bad)?;
+    let azimuth: f32 = a.trim().parse().map_err(|_| bad())?;
+    let elevation: f32 = e.trim().parse().map_err(|_| bad())?;
+    if !(-180.0..=180.0).contains(&azimuth) || !(-90.0..=90.0).contains(&elevation) {
+        return Err(bad());
+    }
+    Ok(LightAngles { azimuth, elevation })
+}
+
+pub fn parse_light_intensity(s: &str) -> Result<f32, String> {
+    match s.trim().parse::<f32>() {
+        Ok(v) if (0.0..=Lighting::MAX_INTENSITY).contains(&v) => Ok(v),
+        _ => Err(format!("light intensity must be a number from 0 to {}, got {s:?}", Lighting::MAX_INTENSITY)),
+    }
+}
+
 /// Options shared by every command that renders.
 #[derive(Args, Debug, Clone, PartialEq)]
 pub struct RenderArgs {
@@ -82,6 +109,12 @@ pub struct RenderArgs {
     /// Standard view: front, back, left, right, top, bottom, iso, slice.
     #[arg(long, value_parser = parse_view)]
     pub view: Option<StandardView>,
+    /// Light direction as AZIMUTH,ELEVATION in degrees, e.g. -45,45 (from above and the left).
+    #[arg(long, value_parser = parse_light, value_name = "AZ,EL", allow_hyphen_values = true)]
+    pub light: Option<LightAngles>,
+    /// Brightness of the light, 0 to 3 (1 is the normal value).
+    #[arg(long, value_parser = parse_light_intensity, value_name = "X")]
+    pub light_intensity: Option<f32>,
 }
 
 /// Options shared by every command that loads a dataset.
@@ -308,6 +341,24 @@ mod tests {
         assert_eq!(parse_cross("10, 20,30"), Some([10, 20, 30]));
         assert_eq!(parse_cross("10,20"), None);
         assert_eq!(parse_cross("a,b,c"), None);
+    }
+
+    #[test]
+    fn light_options() {
+        let c = p(&["render", "x", "--out", "a.png", "--light", "-45,30", "--light-intensity", "1.5"]).unwrap();
+        let Some(Command::Render { render, .. }) = c.command else { panic!("not a render command") };
+        assert_eq!(render.light, Some(LightAngles { azimuth: -45.0, elevation: 30.0 }));
+        assert_eq!(render.light_intensity, Some(1.5));
+        let c = p(&["demo", "--out", "d.png"]).unwrap();
+        let Some(Command::Demo { render, .. }) = c.command else { panic!("not a demo command") };
+        assert_eq!((render.light, render.light_intensity), (None, None));
+        for bad in ["45", "a,b", "200,0", "0,91", "nan,0", "1,2,3"] {
+            assert!(parse_light(bad).is_err(), "{bad}");
+        }
+        for bad in ["-1", "3.5", "nan", "x"] {
+            assert!(parse_light_intensity(bad).is_err(), "{bad}");
+        }
+        assert_eq!(parse_light_intensity("0"), Ok(0.0));
     }
 
     #[test]

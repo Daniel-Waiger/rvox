@@ -27,6 +27,7 @@ All mouse actions work in the 3D picture of the **3D view** tab. The picture fol
 | <a id="viewport.zoom"></a>Wheel | Zooms toward the pointer. See [Zoom](#zoom). |
 | <a id="viewport.fit"></a>Double-click, or `F` | Frames the whole volume. See [Fit](#fit). |
 | <a id="viewport.carve"></a>`Shift` + left drag on a box face | Pushes the face in and cuts into the volume. `Shift` + double-click undoes the cuts. See [Carving](#carving). |
+| <a id="viewport.light"></a>`L` + left drag | Moves the light. The volume does not turn. See [Move the light](#move-the-light). |
 | <a id="viewport.drop"></a>Drop a folder or a file on the window | Opens it as a dataset. A dark layer with **Drop to open** appears while the files are over the window. |
 
 | Key | Result |
@@ -95,6 +96,25 @@ Fit puts the centre of the volume in the middle of the picture. It sets the dist
 
 *Before: the volume is zoomed in. After: a double-click.*
 
+### Move the light
+
+**In short:** Hold `L` and drag with the left button to move the light. The volume does not turn. Use it to show a shape with its shading.
+
+**Details**
+
+The place of the pointer gives the direction of the light, as on the [light ball](#render.light.ball). The middle of the 3D picture is a light from your side. The large circle and the area outside it give a light from the side.
+
+While you hold `L`, a marker shows the light. It is a small sun on a line from the middle of the picture. An empty sun is a light behind the specimen. The text at the top says when the light has no effect.
+
+To move the light:
+
+1. Hold `L`. The marker appears.
+2. Press the left button on the 3D picture and keep it down.
+3. Move the pointer. The shading follows.
+4. Release the button and then `L`.
+
+NOTE: `L` does not work while you type in a field, and not together with `Shift` or `Ctrl`. A dataset must be open.
+
 <a id="render"></a>
 ## Render section
 
@@ -123,6 +143,8 @@ The section is open at first. All changes act at once. The program saves the qua
 | 11 | **Jitter** | Hides stripe patterns. See [Jitter](#render.jitter). |
 | 12 | **Box**, **Axes**, **Scale bar** | The overlays. See [Overlays](#overlays). |
 | 13 | **Quality while moving** | The quality during a move. See [Quality while moving](#render.interactive-quality). |
+
+NOTE: The **Lighting** group has more controls than this picture shows. See [Lighting](#render.lighting).
 
 ### Mode
 
@@ -234,11 +256,19 @@ When a dataset loads, the program sets the window from 0.5 % to 99.9 % of the hi
 ### Lighting
 
 <a id="render.lighting"></a>
-**In short:** **Lighting** adds shading. It makes surfaces look solid. The light works in **Composite** and **Isosurface** mode. It is on at first.
+**In short:** **Lighting** adds shading. It makes surfaces look solid. You set the brightness and the place of the light. The light works in **Composite** and **Isosurface** mode. It is on at first.
 
 **Details**
 
-The program takes the direction of a surface from the change of the values around a point. Light shades the surface with that direction. The light is fixed to the camera. It does not turn with the volume. Click the group name to open or close the group.
+The program takes the direction of a surface from the change of the values around a point. Light shades the surface with that direction. Click the group name to open or close the group.
+
+The colour of a point is the sum of three parts:
+
+- **ambient** is the same on all surfaces.
+- **diffuse** is strongest where a surface faces the light.
+- **specular** is the small bright reflection.
+
+**intensity** is the brightness of the light source. It multiplies the **diffuse** and **specular** parts. It does not change the **ambient** part.
 
 ![Two 3D views: lighting off on the left and lighting on on the right](img/02/render-lighting.jpg)
 
@@ -253,8 +283,47 @@ The program takes the direction of a surface from the change of the values aroun
 | <a id="render.light.shininess"></a>**shininess** | 1 to 128, 24 | The size of the highlights. A high value gives small highlights. |
 | <a id="render.light.azimuth"></a>**azimuth** | -180° to 180°, 16.7° | The direction of the light to the left or right. 0° is the direction of the viewer. A positive value is to the right. |
 | <a id="render.light.elevation"></a>**elevation** | -90° to 90°, 21° | The direction of the light up or down. A positive value lights from above. |
+| <a id="render.light.intensity"></a>**intensity** | 0 to 3, 1 | The brightness of the light source. 0 leaves only the **ambient** light. |
+| <a id="render.light.ball"></a>Light ball | | A round picture of a ball. The bright spot shows where the light comes from. Drag on the ball to move the light. |
+| <a id="render.light.presets"></a>**Headlight**, **Top left**, **Side** | | Ready-made directions. **Headlight** is from your side. **Side** is from the right, almost along the surface. |
+| <a id="render.light.reset"></a>**Reset** | | Sets all light values back to the start values. **Enabled** does not change. |
+| <a id="render.light.space"></a>**Light moves with** | **Camera**, **Specimen**; **Camera** | What the light is fixed to. |
+| <a id="render.light.point"></a>**Point light** | off | Puts the light at a point near the volume. |
+| <a id="render.light.distance"></a>**distance** | 0.6 to 10, 2 | The distance of the point light from the centre of the volume. It is grey when **Point light** is off. |
 
 To type a value, click the number in the slider box, type the value and press `Enter`.
+
+**The direction of the light**
+
+The sliders **azimuth** and **elevation**, the light ball and the three presets set the same direction. They show the light as you see it now. You can also [move the light](#move-the-light) in the 3D picture.
+
+The light ball shows the side of a ball that faces you. A drag outside the ball gives a light from the side. For a light behind the specimen, set **azimuth** above 90° or below -90°. The ball then shows a ring in place of the spot.
+
+To set the light with the ball:
+
+1. Open the **Lighting** group.
+2. Press the left button on the light ball.
+3. Drag until the bright spot is where you want the light.
+4. Release the button.
+
+**Light moves with**
+
+- **Camera**: the light turns with your view. A shape keeps the same lighting from all sides.
+- **Specimen**: the light stays fixed on the specimen. When you turn the view, you see the lit side and the dark side.
+
+The picture does not change at the moment you select one of the two. With **Specimen**, the sliders and the ball change while you turn the view.
+
+**Point light**
+
+A far light has parallel rays: all parts get light from the same direction. A point light is near the volume, so each part gets light from a different direction. **azimuth** and **elevation** give the direction from the centre of the volume to the point. The distance 1 is the longest edge of the volume. The brightness does not decrease with the distance. At a distance below 0.9 the light can be inside the box of the volume.
+
+**Limits**
+
+- The light has no effect in **Max intensity (MIP)**, **Min intensity** and **Average (X-ray)** mode.
+- The light makes no cast shadows.
+- A project file stores the light. A keyframe does not. A movie uses the light that is set when you export it.
+
+The command line can set the direction and the intensity. See [Command line](07-menus-and-tools.md#cli).
 
 The pictures show the **Isosurface** mode, because shading is easy to see on a surface. Each row changes one slider.
 

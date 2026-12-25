@@ -143,6 +143,17 @@ pub fn run_action(app: &mut RvoxApp, ctx: &Context, cmd: &Cmd) -> Result<(), Str
         }
         Cmd::Opacity(o) => edit_render(app, |r| r.opacity_scale = *o),
         Cmd::Lighting(on) => edit_render(app, |r| r.lighting.enabled = *on),
+        Cmd::Light { azimuth, elevation, intensity } => {
+            // Like the sliders of the panel: the angles are as seen with the camera of this moment.
+            let rotation = app.state.camera.rotation;
+            edit_render(app, |r| {
+                let seen = rvox_ui_panels::render_panel::angles_to_dir(*azimuth, *elevation);
+                r.lighting.light_dir = rvox_ui_panels::light::dir_from_view(seen, r.lighting.space, rotation);
+                if let Some(i) = intensity {
+                    r.lighting.intensity = *i;
+                }
+            });
+        }
         Cmd::Background { top, bottom } => edit_render(app, |r| r.background = rvox_core::Background { top: *top, bottom: *bottom }),
         Cmd::ClipBox(b) => edit_render(app, |r| r.clip_box = *b),
         Cmd::ClipReset => app.state.reset_clip_box(),

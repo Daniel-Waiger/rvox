@@ -83,8 +83,16 @@ fn every_panel_runs_with_none_and_some() {
             rs.quality = f32::NAN;
             rs.window = [f32::NAN, 7.0];
             rs.lighting.light_dir = Vec3::ZERO;
+            rs.lighting.intensity = f32::NAN;
+            rs.lighting.point_distance = Some(f32::INFINITY);
             render_panel(ui, &mut rs);
             assert!(rs.quality.is_finite() && rs.window[0] < rs.window[1]);
+            assert!(rs.lighting.intensity == 1.0 && rs.lighting.point_distance.is_some_and(f32::is_finite));
+            rs.lighting.space = LightSpace::Specimen;
+            render_panel_in_view(ui, &mut rs, Quat::from_rotation_y(1.0));
+            render_panel_in_view(ui, &mut rs, Quat::NAN);
+            assert!(rs.lighting.light_dir.is_finite());
+            paint_light_marker(&ui.painter().clone(), SCREEN, Vec3::NAN, "Light");
 
             let mut cb = ClipBox { min: Vec3::splat(0.9), max: Vec3::splat(0.1) };
             let mut cp = ClipPlane { enabled: true, normal: Vec3::ZERO, offset: f32::INFINITY };
@@ -213,6 +221,92 @@ fn render_panel_click_toggles_something() {
     };
     let (_, s) = scan_click(&RenderSettings::default(), &run, &|s| *s != RenderSettings::default()).expect("no control reacted");
     assert_ne!(s, RenderSettings::default());
+}
+
+/// Open the "Lighting" group with a click on its header, then click the middle of the control
+/// with help topic `id` (for several controls with one topic: the last one).
+fn click_light(s: &mut RenderSettings, rotation: Quat, id: &str) {
+    let ctx = Context::default();
+    // A tall screen, so that no control is outside the window.
+    let mut time = 0.0;
+    let mut step = |events: Vec<Event>, s: &mut RenderSettings| {
+        time += 0.25;
+        let screen = Rect::from_min_size(Pos2::ZERO, egui::vec2(420.0, 1600.0));
+        let raw = RawInput { screen_rect: Some(screen), time: Some(time), events, ..Default::default() };
+        let mut o = ctx.run_ui(raw, |ui| {
+            render_panel_in_view(ui, s, rotation);
+        });
+        o.textures_delta.clear();
+    };
+    for target in ["render.lighting", id] {
+        for _ in 0..4 {
+            step(vec![], s);
+        }
+        let pos = rvox_ui_help::rect_of(&ctx, target).unwrap_or_else(|| panic!("{target} is not drawn")).center();
+        step(vec![Event::PointerMoved(pos)], s);
+        step(vec![btn(pos, true)], s);
+        step(vec![btn(pos, false)], s);
+        step(vec![], s);
+    }
+}
+
+#[test]
+fn light_controls_react() {
+    let start = RenderSettings::default();
+    // Turned camera, so that view and specimen directions differ.
+    let turn = Quat::from_rotation_y(1.0);
+    let mut s = start;
+    click_light(&mut s, turn, "render.light.space");
+    assert_eq!(s.lighting.space, LightSpace::Specimen);
+    // The light did not move on screen.
+    let seen = light::dir_in_view(s.lighting.light_dir, s.lighting.space, turn);
+    assert!((seen - start.lighting.light_dir.normalize()).length() < 1e-4, "{seen:?}");
+
+    // The last preset button is "Side"; for a specimen light it is stored as a world direction.
+    click_light(&mut s, turn, "render.light.presets");
+    let side = turn * light::LightPreset::Side.view_dir();
+    assert!((s.lighting.light_dir - side).length() < 1e-5, "{:?}", s.lighting.light_dir);
+
+    click_light(&mut s, turn, "render.light.point");
+    assert_eq!(s.lighting.point_distance, Some(light::DEFAULT_POINT_DISTANCE));
+    click_light(&mut s, turn, "render.light.point");
+    assert_eq!(s.lighting.point_distance, None);
+
+    // The ball centre is a light from the viewer.
+    click_light(&mut s, Quat::IDENTITY, "render.light.ball");
+    assert!((s.lighting.light_dir - Vec3::Z).length() < 1e-5, "{:?}", s.lighting.light_dir);
+
+    s.lighting.intensity = 2.0;
+    click_light(&mut s, turn, "render.light.reset");
+    assert_eq!(s.lighting, start.lighting);
+
+    // A disabled Lighting group does not react.
+    let mut off = start;
+    off.lighting.enabled = false;
+    click_light(&mut off, turn, "render.light.space");
+    assert_eq!(off.lighting.space, LightSpace::Camera);
+}
+
+#[test]
+fn light_ball_press_and_drag_pick_a_direction() {
+    let ctx = Context::default();
+    let rect = std::cell::Cell::new(Rect::NOTHING);
+    let picked = std::cell::Cell::new(None);
+    let mut f = |ui: &mut Ui| {
+        let (resp, p) = light::light_ball(ui, Vec3::Z);
+        rect.set(resp.rect);
+        picked.set(p.or(picked.get()));
+    };
+    frame(&ctx, vec![], &mut f);
+    let centre = rect.get().center();
+    let right = centre + egui::vec2(100.0, 0.0);
+    frame(&ctx, vec![Event::PointerMoved(centre)], &mut f);
+    frame(&ctx, vec![btn(centre, true)], &mut f);
+    assert!((picked.get().expect("press") - Vec3::Z).length() < 1e-5);
+    frame(&ctx, vec![Event::PointerMoved(right)], &mut f);
+    frame(&ctx, vec![btn(right, false)], &mut f);
+    let p = picked.get().expect("no direction picked");
+    assert!((p - Vec3::X).length() < 1e-5, "dragged off the right side: {p:?}");
 }
 
 #[test]

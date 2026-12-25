@@ -12,6 +12,8 @@
 //! |---|---|---|
 //! | [`load_options_panel`]`(ui, &mut LoadOptions, Option<&SliceStack>)` | decimation, quality, budget, ROI, preview, cache, threads | `bool` changed |
 //! | [`render_panel`]`(ui, &mut RenderSettings)` | mode, sampling, quality, window, opacity, iso, lighting, background, jitter, overlay toggles | `bool` changed |
+//! | [`render_panel_in_view`]`(ui, &mut RenderSettings, camera_rotation)` | the same; the light controls show directions as seen by this camera | `bool` changed |
+//! | [`light::light_ball`]`(ui, view_dir)` | nothing | `(Response, Option<Vec3>)` picked light direction |
 //! | [`clip_panel`]`(ui, &mut ClipBox, &mut ClipPlane)` | box ranges (cannot cross), plane | [`ClipPanelOutput`] `{ changed, request }` (`ClipRequest::PlaneFromView`: the app sets the plane normal from the camera) |
 //! | [`camera_panel`]`(ui, &mut CameraState)` | projection, field of view | [`CameraPanelOutput`] `{ changed, request: Option<ViewRequest> }`; the app maps `ViewRequest` onto the camera crate |
 //! | [`timeline_panel`]`(ui, &mut Animation, &mut TimelineState)` | keyframe times (drag), fps, loop, playback clock | `Option<`[`TimelineAction`]`>` |
@@ -36,6 +38,8 @@
 //!   draws the volume box and, if the clip box is not full, the clip box in
 //!   a second colour. Edges are clipped in clip space before the divide.
 //! * [`paint_axes_gizmo`]`(painter, rect, camera.rotation)` draws the X/Y/Z triad.
+//! * [`paint_light_marker`]`(painter, rect, view_dir, note)` shows where the light comes from
+//!   while it is moved with the mouse; [`overlay::viewport_light_dir`] maps the pointer to it.
 //! * [`paint_scale_bar`]`(painter, rect, um_per_pixel)` draws a 1-2-5 scale bar.
 //!   Compute `um_per_pixel` as `volume.um_per_world_unit() * world_units_per_pixel`
 //!   (for a perspective camera, at the target distance:
@@ -48,6 +52,7 @@
 pub mod camera_panel;
 pub mod clip_panel;
 pub mod info_panel;
+pub mod light;
 pub mod load_options;
 pub mod overlay;
 pub mod progress;
@@ -60,9 +65,9 @@ pub use camera_panel::{CameraPanelOutput, ViewRequest, camera_panel};
 pub use clip_panel::{ClipPanelOutput, ClipRequest, clip_panel};
 pub use info_panel::info_panel;
 pub use load_options::{LoadOutcome, load_options_panel, load_outcome};
-pub use overlay::{paint_axes_gizmo, paint_bounding_box, paint_scale_bar};
+pub use overlay::{paint_axes_gizmo, paint_bounding_box, paint_light_marker, paint_scale_bar};
 pub use progress::progress_row;
-pub use render_panel::render_panel;
+pub use render_panel::{render_panel, render_panel_in_view};
 pub use slice_view::slice_view;
 pub use timeline::{TimelineAction, TimelineState, timeline_panel};
 

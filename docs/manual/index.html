@@ -1110,6 +1110,10 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <td>Pushes the face in and cuts into the volume. <code>Shift</code> + double-click undoes the cuts. See <a href="#carving">Carving</a>.</td>
 </tr>
 <tr>
+<td><a id="viewport.light"></a><code>L</code> + left drag</td>
+<td>Moves the light. The volume does not turn. See <a href="#move-the-light">Move the light</a>.</td>
+</tr>
+<tr>
 <td><a id="viewport.drop"></a>Drop a folder or a file on the window</td>
 <td>Opens it as a dataset. A dark layer with <strong>Drop to open</strong> appears while the files are over the window.</td>
 </tr>
@@ -1174,6 +1178,19 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <p>Fit puts the centre of the volume in the middle of the picture. It sets the distance so that the volume fits in any turn, with a margin of 10 %. <strong>Fit</strong> in the <strong>Camera</strong> section does the same.</p>
 <p><img alt="Two 3D views: a zoomed view and the view after a double-click" src="img/02/mouse-fit.jpg"></p>
 <p><em>Before: the volume is zoomed in. After: a double-click.</em></p>
+<h3 id="move-the-light">Move the light</h3>
+<p class="short"><strong>In short:</strong> Hold <code>L</code> and drag with the left button to move the light. The volume does not turn. Use it to show a shape with its shading.</p>
+<p><strong>Details</strong></p>
+<p>The place of the pointer gives the direction of the light, as on the <a href="#render.light.ball">light ball</a>. The middle of the 3D picture is a light from your side. The large circle and the area outside it give a light from the side.</p>
+<p>While you hold <code>L</code>, a marker shows the light. It is a small sun on a line from the middle of the picture. An empty sun is a light behind the specimen. The text at the top says when the light has no effect.</p>
+<p>To move the light:</p>
+<ol>
+<li>Hold <code>L</code>. The marker appears.</li>
+<li>Press the left button on the 3D picture and keep it down.</li>
+<li>Move the pointer. The shading follows.</li>
+<li>Release the button and then <code>L</code>.</li>
+</ol>
+<p class="note"><strong>NOTE:</strong> <code>L</code> does not work while you type in a field, and not together with <code>Shift</code> or <code>Ctrl</code>. A dataset must be open.</p>
 <p><a id="render"></a></p>
 <h2 id="render-section">Render section</h2>
 <p class="short"><strong>In short:</strong> The <strong>Render</strong> section sets how the program draws the volume: the mode, the quality, the opacity, the light, the background and the overlays.</p>
@@ -1257,6 +1274,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 </tr>
 </tbody>
 </table>
+<p class="note"><strong>NOTE:</strong> The <strong>Lighting</strong> group has more controls than this picture shows. See <a href="#render.lighting">Lighting</a>.</p>
 <h3 id="mode">Mode</h3>
 <p><a id="render.mode"></a>
 <strong>In short:</strong> The mode sets what the picture shows. <strong>Composite</strong> shows colour and opacity. <strong>Max intensity (MIP)</strong> shows the brightest voxel on each ray. Use <strong>Composite</strong> for most work.</p>
@@ -1370,9 +1388,16 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <p><em>From left to right: </em><em>min</em><em> 0.004 and </em><em>max</em><em> 0.271 (automatic), </em><em>min</em><em> 0.08, and </em><em>max</em><em> 0.12.</em></p>
 <h3 id="lighting">Lighting</h3>
 <p><a id="render.lighting"></a>
-<strong>In short:</strong> <strong>Lighting</strong> adds shading. It makes surfaces look solid. The light works in <strong>Composite</strong> and <strong>Isosurface</strong> mode. It is on at first.</p>
+<strong>In short:</strong> <strong>Lighting</strong> adds shading. It makes surfaces look solid. You set the brightness and the place of the light. The light works in <strong>Composite</strong> and <strong>Isosurface</strong> mode. It is on at first.</p>
 <p><strong>Details</strong></p>
-<p>The program takes the direction of a surface from the change of the values around a point. Light shades the surface with that direction. The light is fixed to the camera. It does not turn with the volume. Click the group name to open or close the group.</p>
+<p>The program takes the direction of a surface from the change of the values around a point. Light shades the surface with that direction. Click the group name to open or close the group.</p>
+<p>The colour of a point is the sum of three parts:</p>
+<ul>
+<li><strong>ambient</strong> is the same on all surfaces.</li>
+<li><strong>diffuse</strong> is strongest where a surface faces the light.</li>
+<li><strong>specular</strong> is the small bright reflection.</li>
+</ul>
+<p><strong>intensity</strong> is the brightness of the light source. It multiplies the <strong>diffuse</strong> and <strong>specular</strong> parts. It does not change the <strong>ambient</strong> part.</p>
 <p><img alt="Two 3D views: lighting off on the left and lighting on on the right" src="img/02/render-lighting.jpg"></p>
 <p><em>Before: </em><em>Enabled</em><em> off. After: </em><em>Enabled</em><em> on.</em></p>
 <table>
@@ -1419,9 +1444,69 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <td>-90° to 90°, 21°</td>
 <td>The direction of the light up or down. A positive value lights from above.</td>
 </tr>
+<tr>
+<td><a id="render.light.intensity"></a><strong>intensity</strong></td>
+<td>0 to 3, 1</td>
+<td>The brightness of the light source. 0 leaves only the <strong>ambient</strong> light.</td>
+</tr>
+<tr>
+<td><a id="render.light.ball"></a>Light ball</td>
+<td></td>
+<td>A round picture of a ball. The bright spot shows where the light comes from. Drag on the ball to move the light.</td>
+</tr>
+<tr>
+<td><a id="render.light.presets"></a><strong>Headlight</strong>, <strong>Top left</strong>, <strong>Side</strong></td>
+<td></td>
+<td>Ready-made directions. <strong>Headlight</strong> is from your side. <strong>Side</strong> is from the right, almost along the surface.</td>
+</tr>
+<tr>
+<td><a id="render.light.reset"></a><strong>Reset</strong></td>
+<td></td>
+<td>Sets all light values back to the start values. <strong>Enabled</strong> does not change.</td>
+</tr>
+<tr>
+<td><a id="render.light.space"></a><strong>Light moves with</strong></td>
+<td><strong>Camera</strong>, <strong>Specimen</strong>; <strong>Camera</strong></td>
+<td>What the light is fixed to.</td>
+</tr>
+<tr>
+<td><a id="render.light.point"></a><strong>Point light</strong></td>
+<td>off</td>
+<td>Puts the light at a point near the volume.</td>
+</tr>
+<tr>
+<td><a id="render.light.distance"></a><strong>distance</strong></td>
+<td>0.6 to 10, 2</td>
+<td>The distance of the point light from the centre of the volume. It is grey when <strong>Point light</strong> is off.</td>
+</tr>
 </tbody>
 </table>
 <p>To type a value, click the number in the slider box, type the value and press <code>Enter</code>.</p>
+<p><strong>The direction of the light</strong></p>
+<p>The sliders <strong>azimuth</strong> and <strong>elevation</strong>, the light ball and the three presets set the same direction. They show the light as you see it now. You can also <a href="#move-the-light">move the light</a> in the 3D picture.</p>
+<p>The light ball shows the side of a ball that faces you. A drag outside the ball gives a light from the side. For a light behind the specimen, set <strong>azimuth</strong> above 90° or below -90°. The ball then shows a ring in place of the spot.</p>
+<p>To set the light with the ball:</p>
+<ol>
+<li>Open the <strong>Lighting</strong> group.</li>
+<li>Press the left button on the light ball.</li>
+<li>Drag until the bright spot is where you want the light.</li>
+<li>Release the button.</li>
+</ol>
+<p><strong>Light moves with</strong></p>
+<ul>
+<li><strong>Camera</strong>: the light turns with your view. A shape keeps the same lighting from all sides.</li>
+<li><strong>Specimen</strong>: the light stays fixed on the specimen. When you turn the view, you see the lit side and the dark side.</li>
+</ul>
+<p>The picture does not change at the moment you select one of the two. With <strong>Specimen</strong>, the sliders and the ball change while you turn the view.</p>
+<p><strong>Point light</strong></p>
+<p>A far light has parallel rays: all parts get light from the same direction. A point light is near the volume, so each part gets light from a different direction. <strong>azimuth</strong> and <strong>elevation</strong> give the direction from the centre of the volume to the point. The distance 1 is the longest edge of the volume. The brightness does not decrease with the distance. At a distance below 0.9 the light can be inside the box of the volume.</p>
+<p><strong>Limits</strong></p>
+<ul>
+<li>The light has no effect in <strong>Max intensity (MIP)</strong>, <strong>Min intensity</strong> and <strong>Average (X-ray)</strong> mode.</li>
+<li>The light makes no cast shadows.</li>
+<li>A project file stores the light. A keyframe does not. A movie uses the light that is set when you export it.</li>
+</ul>
+<p>The command line can set the direction and the intensity. See <a href="#cli">Command line</a>.</p>
 <p>The pictures show the <strong>Isosurface</strong> mode, because shading is easy to see on a surface. Each row changes one slider.</p>
 <p><img alt="Nine pictures of the specimen with different ambient, diffuse and specular values" src="img/02/render-light-a.jpg"></p>
 <p><em>Rows: </em><em>ambient</em><em> 0, 0.35 and 1. </em><em>diffuse</em><em> 0, 0.70 and 1. </em><em>specular</em><em> 0, 0.25 and 1.</em></p>
@@ -4502,7 +4587,7 @@ Notes:
 </tr>
 </tbody>
 </table>
-<p><code>PATH</code> is a dataset folder, a slice file in it, or a volume file. Options of <code>render</code> and <code>turntable</code>: <code>--out FILE</code> (required), <code>--size WIDTHxHEIGHT</code>, <code>--mode composite|mip|minip|average|iso</code>, <code>--preset NAME</code>, <code>--view front|back|left|right|top|bottom|iso|slice</code>, <code>--step N</code> (fixed decimation step, 1 is full resolution; the default is automatic) and <code>--no-cache</code>. <code>info</code> takes <code>--step</code> and <code>--no-cache</code>. A picture from the command line uses the preset <strong>Greyscale</strong> if you give no preset, the automatic window and all three overlays. The <code>render</code> command always draws the overlays and has no option to switch them off. The movie format comes from the extension: <code>.mp4</code> or <code>.avi</code>, quality 90.</p>
+<p><code>PATH</code> is a dataset folder, a slice file in it, or a volume file. Options of <code>render</code> and <code>turntable</code>: <code>--out FILE</code> (required), <code>--size WIDTHxHEIGHT</code>, <code>--mode composite|mip|minip|average|iso</code>, <code>--preset NAME</code>, <code>--view front|back|left|right|top|bottom|iso|slice</code>, <code>--light AZIMUTH,ELEVATION</code> (direction of the light in degrees, for example <code>-45,45</code>), <code>--light-intensity X</code> (0 to 3, default 1), <code>--step N</code> (fixed decimation step, 1 is full resolution; the default is automatic) and <code>--no-cache</code>. <code>info</code> takes <code>--step</code> and <code>--no-cache</code>. A picture from the command line uses the preset <strong>Greyscale</strong> if you give no preset, the automatic window and all three overlays. The <code>render</code> command always draws the overlays and has no option to switch them off. The movie format comes from the extension: <code>.mp4</code> or <code>.avi</code>, quality 90.</p>
 <p>Example of <code>rvox info</code> on the example data:</p>
 <pre><code class="language-text">Dataset:      110.26_5_0.25AI_4K_3.5um__rec
 Folder:       D:/scans/example/REC

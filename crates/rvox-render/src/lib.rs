@@ -47,8 +47,12 @@
 //! * 8-bit volumes are stored as `R8Unorm`; 16-bit as `R16Unorm` when the
 //!   device was created with `TEXTURE_FORMAT_16BIT_NORM` (done by
 //!   [`device_descriptor`]), otherwise reduced to 8 bit.
-//! * `ClipPlane` is in world space; `ClipBox` in uvw; `Lighting::light_dir`
-//!   in view space. The opacity reference step is one (smallest) voxel edge.
+//! * `ClipPlane` is in world space; `ClipBox` in uvw. The opacity reference step is one
+//!   (smallest) voxel edge.
+//! * `Lighting::light_dir` is in view space (`LightSpace::Camera`: the light moves with the
+//!   camera) or in world space (`LightSpace::Specimen`: the renderer turns it into view space
+//!   for each frame). `point_distance` makes a point light; `intensity` scales the diffuse and
+//!   specular parts.
 //! * Rays are built from the camera basis (not from an inverse view-projection
 //!   matrix) for precision; they match `CameraState::view_proj` exactly.
 

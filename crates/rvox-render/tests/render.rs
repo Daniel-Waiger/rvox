@@ -2,8 +2,8 @@
 
 use rvox_core::glam::{Quat, Vec3};
 use rvox_core::{
-    Background, CameraState, ClipBox, ClipPlane, Dims, Frame, Projection, RenderMode, RenderSettings, Sampling, TfLut,
-    Volume, phantom,
+    Background, CameraState, ClipBox, ClipPlane, Dims, Frame, LightSpace, Lighting, Projection, RenderMode, RenderSettings,
+    Sampling, TfLut, Volume, phantom,
 };
 use rvox_render::{BackendPref, GpuContext, VolumeRenderer, device_descriptor, list_adapters};
 use std::sync::OnceLock;
@@ -432,6 +432,37 @@ fn lut_colours_and_lighting_and_sampling() {
     s.opacity_scale = f32::NAN;
     s.clip_plane = ClipPlane { enabled: true, normal: Vec3::ZERO, offset: f32::NAN };
     render(g, &mut r, (16, 16), &CameraState { distance: 0.0, ..Default::default() }, &s);
+}
+
+#[test]
+fn light_intensity_direction_space_and_point_light() {
+    let g = need_gpu!();
+    let mut r = renderer(g, &phantom::cube(48));
+    let mut s = settings(RenderMode::Isosurface);
+    s.iso_level = 0.4;
+    s.lighting = Lighting { light_dir: Vec3::new(-1.0, 1.0, 0.5), ..Lighting::default() };
+    let mean = |f: &Frame| (0..64).flat_map(|y| (0..64).map(move |x| (x, y))).map(|(x, y)| lum(f.pixel(x, y))).sum::<f32>() / 4096.0;
+    let one = render(g, &mut r, (64, 64), &cam(), &s);
+    // Intensity 0 leaves only the ambient light.
+    s.lighting.intensity = 0.0;
+    let off = render(g, &mut r, (64, 64), &cam(), &s);
+    assert!(mean(&off) + 1.0 < mean(&one), "intensity 0: {} intensity 1: {}", mean(&off), mean(&one));
+    s.lighting.intensity = 1.0;
+    // Moving the light changes the image.
+    let mut moved = s;
+    moved.lighting.light_dir = Vec3::new(1.0, -1.0, 0.5);
+    assert_ne!(render(g, &mut r, (64, 64), &cam(), &moved).rgba, one.rgba);
+    // With an unturned camera, world and view directions are the same.
+    let mut specimen = s;
+    specimen.lighting.space = LightSpace::Specimen;
+    assert_eq!(render(g, &mut r, (64, 64), &cam(), &specimen).rgba, one.rgba);
+    // With a turned camera they are not.
+    let turned = CameraState { rotation: Quat::from_rotation_y(1.2), ..cam() };
+    assert_ne!(render(g, &mut r, (64, 64), &turned, &specimen).rgba, render(g, &mut r, (64, 64), &turned, &s).rgba);
+    // A near point light differs from a far light in the same direction.
+    let mut point = s;
+    point.lighting.point_distance = Some(Lighting::POINT_DISTANCE_RANGE.0);
+    assert_ne!(render(g, &mut r, (64, 64), &cam(), &point).rgba, one.rgba);
 }
 
 #[test]

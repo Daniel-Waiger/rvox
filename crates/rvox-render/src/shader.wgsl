@@ -12,8 +12,9 @@ struct U {
     clip_min: vec4<f32>,
     clip_max: vec4<f32>,
     plane: vec4<f32>,     // xyz normal, w offset
-    light: vec4<f32>,     // xyz dir to light (view space), w ambient
-    light2: vec4<f32>,    // diffuse, specular, shininess, _
+    light: vec4<f32>,     // xyz dir to a far light (view space), w ambient
+    light2: vec4<f32>,    // diffuse, specular, shininess, intensity
+    light_pos: vec4<f32>, // xyz point light position (world), w = 1 for a point light
     bg_top: vec4<f32>,    // sRGB
     bg_bot: vec4<f32>,
     p0: vec4<f32>,        // step_world, ref_step, opacity_scale, iso_level
@@ -87,29 +88,58 @@ fn gradient(p: vec3<f32>) -> vec3<f32> {
     return vec3<f32>(gx, gy, gz) / vox;
 }
 
+// A world direction as the viewer sees it: x to the right, y up, z towards the viewer.
+fn to_view(w: vec3<f32>) -> vec3<f32> {
+    return vec3<f32>(dot(w, u.right.xyz), dot(w, u.up.xyz), -dot(w, u.fwd.xyz));
+}
+
+// Unit direction from the sample at p (volume coordinates 0..1) to the light, in view space.
+// A far light has parallel rays: the direction is the same for all samples.
+// A point light: the sample is at world = (p - 0.5) * world_size (volume centre = 0), and the
+// direction is normalize(light_position - world). So two samples on two sides of the light are
+// lit from two sides. The brightness does not fall with the distance.
+fn light_direction(p: vec3<f32>) -> vec3<f32> {
+    if u.light_pos.w < 0.5 {
+        return u.light.xyz;
+    }
+    let to_light = u.light_pos.xyz - (p - vec3<f32>(0.5)) * u.world_size.xyz;
+    let len = length(to_light);
+    if len < 1e-6 {
+        return vec3<f32>(0.0, 0.0, 1.0); // the sample is at the light: light it from the viewer
+    }
+    return to_view(to_light / len);
+}
+
+// Colour of a lit sample:
+//   base * (ambient + intensity * diffuse * n_dot_l) + intensity * specular * highlight
+// n_dot_l   = cosine of the angle between the surface normal n and the direction l to the light
+//             (1 when the surface faces the light, 0.5 at 60 degrees, 0 when it faces away).
+// highlight = n_dot_h ^ shininess, h = the direction half way between l and the viewer.
+// intensity = brightness of the light source; it does not change the ambient part.
 fn shade(base: vec3<f32>, p: vec3<f32>, dir: vec3<f32>) -> vec3<f32> {
     let ambient = u.light.w;
     let diffuse = u.light2.x;
     let spec_k = u.light2.y;
     let shin = u.light2.z;
+    let intensity = u.light2.w;
     let g = gradient(p);
     let gl = length(g);
     if gl < 1e-5 {
-        return base * (ambient + 0.5 * diffuse);
+        // A flat region has no surface normal: use half of the diffuse light.
+        return base * (ambient + intensity * 0.5 * diffuse);
     }
     // Normal points towards lower intensity (outwards of a dense object).
-    var n = -g / gl;
-    n = vec3<f32>(dot(n, u.right.xyz), dot(n, u.up.xyz), -dot(n, u.fwd.xyz)); // to view space
-    let dv = vec3<f32>(dot(dir, u.right.xyz), dot(dir, u.up.xyz), -dot(dir, u.fwd.xyz));
-    let v = -dv;
+    let n_view = to_view(-g / gl);
+    let v = -to_view(dir);
+    var n = n_view;
     if dot(n, v) < 0.0 {
         n = -n;
     }
-    let l = u.light.xyz;
+    let l = light_direction(p);
     let ndl = max(dot(n, l), 0.0);
     let h = normalize(l + v);
     let spec = select(0.0, pow(max(dot(n, h), 0.0), shin), ndl > 0.0);
-    return base * (ambient + diffuse * ndl) + vec3<f32>(spec_k * spec);
+    return base * (ambient + intensity * diffuse * ndl) + vec3<f32>(intensity * spec_k * spec);
 }
 
 @fragment

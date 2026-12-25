@@ -10,7 +10,7 @@ use crate::state::{AppState, Severity, describe_stats};
 use anyhow::anyhow;
 use egui::{Color32, Key, KeyboardShortcut, Modifiers, PointerButton, Sense};
 use glam::Vec2;
-use rvox_core::{CancelToken, Progress, Volume};
+use rvox_core::{CancelToken, Progress, RenderMode, Volume};
 use rvox_export::ImageFormat;
 use rvox_proc::Axis;
 use rvox_render::VolumeRenderer;
@@ -33,6 +33,17 @@ const MOVIE_BUDGET: Duration = Duration::from_millis(30);
 
 fn v2(v: egui::Vec2) -> Vec2 {
     Vec2::new(v.x, v.y)
+}
+
+/// Text of the light marker: it says why moving the light does not change the picture.
+fn light_note(enabled: bool, mode: RenderMode) -> &'static str {
+    if !enabled {
+        "Light (Lighting is off: no effect)"
+    } else if !matches!(mode, RenderMode::Composite | RenderMode::Isosurface) {
+        "Light (no effect in this mode)"
+    } else {
+        "Light"
+    }
 }
 
 // ------------------------------------------------------------------ GPU side
@@ -206,6 +217,10 @@ pub struct RvoxApp {
     clip_drag: Option<crate::clipdrag::ClipDrag>,
     /// Clip-box face under the cursor while Shift is held (highlighted).
     clip_hover: Option<crate::clipdrag::Face>,
+    /// The left button is moving the light (the drag started with L held).
+    light_drag: bool,
+    /// Draw the light marker in the 3-D view (L is held or the light is being moved).
+    light_marker: bool,
     /// Debug (`--carve`): face kept highlighted for screenshots.
     debug_face: Option<crate::clipdrag::Face>,
     /// Debug (`--sections`): force all side-panel sections open or closed.
@@ -340,6 +355,8 @@ impl RvoxApp {
             shot,
             clip_drag: None,
             clip_hover: None,
+            light_drag: false,
+            light_marker: false,
             debug_face,
             hover: cli.hover.clone(),
             sections_force: match cli.sections.as_deref() { Some("open") => Some(true), Some("closed") => Some(false), _ => None },
@@ -1139,7 +1156,8 @@ impl RvoxApp {
                 });
                 sections::section(ui, "Render", true, force, |ui| {
                     let old = self.state.render;
-                    if panels::render_panel(ui, &mut self.state.render) {
+                    let rotation = self.state.camera.rotation;
+                    if panels::render_panel_in_view(ui, &mut self.state.render, rotation) {
                         self.state.note_render_edit(&old);
                     }
                     ui.horizontal(|ui| {
@@ -1367,8 +1385,26 @@ impl RvoxApp {
                 ctx.set_cursor_icon(if self.clip_drag.is_some() { egui::CursorIcon::Grabbing } else { egui::CursorIcon::Grab });
             }
 
+            // Light: with L held, the left button places the light instead of turning the camera.
+            // The drag stays a light drag until the button is released.
+            let l_down = self.state.volume.is_some() && !ctx.egui_wants_keyboard_input() && ctx.input(|i| i.key_down(Key::L) && !i.modifiers.command && !i.modifiers.shift);
+            if !ctx.input(|i| i.pointer.primary_down()) {
+                self.light_drag = false;
+            } else if l_down && self.clip_drag.is_none() && resp.is_pointer_button_down_on() {
+                self.light_drag = true;
+            }
+            let place_light = self.light_drag || (l_down && resp.clicked());
+            self.light_marker = l_down || self.light_drag;
+            if self.light_marker && (resp.hovered() || self.light_drag) {
+                ctx.set_cursor_icon(egui::CursorIcon::Crosshair);
+            }
+
             // Camera input.
-            if let Some(drag) = self.clip_drag {
+            if place_light {
+                if let Some(pos) = resp.interact_pointer_pos() {
+                    self.state.place_light(panels::overlay::viewport_light_dir(pos, rect), now);
+                }
+            } else if let Some(drag) = self.clip_drag {
                 if let Some(pos) = resp.interact_pointer_pos() {
                     self.state.update_clip_drag(&drag, local(pos), now);
                 }
@@ -1388,7 +1424,7 @@ impl RvoxApp {
                     self.state.zoom_at(factor, v2(p - rect.min), vp, now);
                 }
             }
-            if resp.double_clicked() {
+            if resp.double_clicked() && !l_down {
                 if shift {
                     self.state.reset_clip_box();
                 } else {
@@ -1744,6 +1780,10 @@ impl RvoxApp {
                 );
             }
         }
+        if self.light_marker {
+            let seen = panels::light::dir_in_view(s.lighting.light_dir, s.lighting.space, self.state.camera.rotation);
+            panels::paint_light_marker(painter, rect, seen, light_note(s.lighting.enabled, s.mode));
+        }
         if self.state.preview_only {
             painter.text(
                 rect.left_top() + egui::vec2(12.0, 10.0),
@@ -1947,6 +1987,7 @@ impl RvoxApp {
                     ("Double-click or F", "fit to window"),
                     ("Shift + left drag on a box face", "push that face in to cut into the volume"),
                     ("Shift + double-click", "undo all cuts"),
+                    ("L + left drag", "move the light; a marker shows where it comes from"),
                     ("Ctrl+O", "open folder"),
                     ("Esc", "cancel loading"),
                     ("Drop folder / file", "open it"),
@@ -2283,5 +2324,20 @@ mod icon_tests {
         assert_eq!(icon.rgba[3], 0);
         let centre = (128 * 256 + 128) * 4;
         assert_eq!(icon.rgba[centre + 3], 255);
+    }
+}
+
+#[cfg(test)]
+mod light_tests {
+    use super::*;
+
+    #[test]
+    fn marker_note_says_when_the_light_does_nothing() {
+        assert_eq!(light_note(true, RenderMode::Composite), "Light");
+        assert_eq!(light_note(true, RenderMode::Isosurface), "Light");
+        assert!(light_note(false, RenderMode::Composite).contains("off"));
+        for m in [RenderMode::Mip, RenderMode::MinIp, RenderMode::Average] {
+            assert!(light_note(true, m).contains("no effect"), "{m:?}");
+        }
     }
 }

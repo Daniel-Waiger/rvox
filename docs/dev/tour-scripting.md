@@ -124,8 +124,8 @@ the distance; `dur=` sets it) and then rest briefly, like a person would.
 | `drag <from> <to> [via <p1> <p2> ...] [dur=s] [button=...]` | Move to `from`, press, move to `to` (through the `via` points on a smooth curve, for freehand shapes), release. `->` between the targets is allowed. | `drag slice.xy:0.2,0.5 slice.xy:0.8,0.5 dur=1.2` |
 | `wheel [<target>] <notches> [dur=s]` | Turn the wheel. Positive = away from you (zoom in; previous slice), negative = towards you. Whole notches, evenly spread over `dur`. Without a target the cursor stays. | `wheel region.viewport 3 dur=0.8` |
 | `key <combo> [count=n]` | Press a key: `Enter`, `Esc`, `Backspace`, `Delete`, `Tab`, `Space`, `Up`/`Down`/`Left`/`Right`, `PageUp`, `PageDown`, `F`, `1`, `F5`, ... with modifiers: `Ctrl+2`, `Shift+F`, `Alt+X`. | `key PageDown count=5` |
-| `hold shift\|ctrl\|alt` | Keep a modifier down (Shift-drag carves the 3-D volume). | `hold shift` |
-| `release [shift\|ctrl\|alt\|all]` | Let it go. | `release shift` |
+| `hold shift\|ctrl\|alt\|l` | Keep a modifier or the L key down (Shift-drag carves the 3-D volume, L-drag moves the light). | `hold shift` |
+| `release [shift\|ctrl\|alt\|l\|all]` | Let it go. | `release shift` |
 | `type "text" [rate=n]` | Type text into the focused field, `rate` characters per second (default 14). Click the field first. | `type "Left lung"` |
 
 ### Waits
@@ -161,6 +161,7 @@ These change the program directly, without clicking. Use them for things not wor
 | `clear-measurements` | Remove all measurements. |
 | `render-mode composite\|mip\|minip\|average\|iso` | Render mode. |
 | `quality <f>`, `sampling nearest\|linear`, `opacity <f>`, `lighting on\|off` | Render settings. |
+| `light <azimuth> <elevation> [intensity]` | Direction of the light in degrees, as seen with the camera at that moment (azimuth -180..180, 0 = from the viewer, positive = from the right; elevation -90..90, positive = from above) and its brightness 0..3 (kept when not given). Put it after `camera` / `orbit`. The other light controls have ids: `render.light.space`, `.point`, `.distance`, `.ball`, `.presets`, `.reset`. | `light -45 45 1.5` |
 | `intensity-window <lo> <hi>` / `intensity-window auto` | Window as fractions 0..1, or the automatic one. |
 | `preset "<name>"` | Transfer-function preset (`Bone`, `Soft tissue`, `Hot metal`, ...). Unknown name: the error lists the valid ones. |
 | `background <colour> [<colour2>]` | `black`, `white`, `grey`, `blue` or `#rrggbb`; two colours make a gradient. |

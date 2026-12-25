@@ -612,6 +612,17 @@ impl AppState {
         self.touch_interaction(now);
     }
 
+    /// Put the light where the viewer sees `view_dir` (L + drag in the 3-D view). A light that is
+    /// fixed to the specimen is stored in specimen (world) coordinates.
+    pub fn place_light(&mut self, view_dir: Vec3, now: Instant) {
+        let l = &mut self.render.lighting;
+        let dir = rvox_ui_panels::light::dir_from_view(view_dir, l.space, self.camera.rotation);
+        if dir != l.light_dir {
+            l.light_dir = dir;
+            self.touch_interaction(now);
+        }
+    }
+
     /// Cutting plane facing the viewer: removes everything nearer than the target.
     pub fn plane_from_view(&mut self) {
         self.render.clip_plane.normal = -self.camera.forward();
@@ -934,6 +945,23 @@ mod tests {
         st.render.opacity_scale = 0.5;
         assert!(st.render_request((800, 600)).is_some(), "settings changed");
         assert!(st.render_request((0, 600)).is_none(), "empty viewport");
+    }
+
+    #[test]
+    fn placing_the_light_stores_it_in_the_space_of_the_light() {
+        let mut st = AppState::new(Settings::default(), None);
+        st.camera.rotation = glam::Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
+        let t0 = Instant::now();
+        st.place_light(Vec3::Z, t0);
+        assert_eq!(st.render.lighting.light_dir, Vec3::Z);
+        assert!(st.is_interacting(), "draft quality while the light moves");
+        assert!(st.tick_interaction(t0 + Duration::from_secs(1)));
+        st.place_light(Vec3::Z, t0);
+        assert!(!st.is_interacting(), "no change, no draft picture");
+        // Fixed to the specimen: "at the viewer" is world +X for this camera.
+        st.render.lighting.space = rvox_core::LightSpace::Specimen;
+        st.place_light(Vec3::Z, t0);
+        assert!((st.render.lighting.light_dir - Vec3::X).length() < 1e-6, "{:?}", st.render.lighting.light_dir);
     }
 
     #[test]
