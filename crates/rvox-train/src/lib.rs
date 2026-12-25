@@ -1,0 +1,52 @@
+//! # rvox-train - train and run the voxel classifier of one open scan
+//!
+//! The "Train a classifier" screen works like this: the user paints a few brush strokes
+//! for each class on slices. After a stroke the program trains a random forest on the
+//! labelled voxels (of this scan and, as stored rows, of other scans of the project) and
+//! shows the classes of the visible slice. Later the whole scan is classified into a label
+//! file. This crate does all of that without any user interface.
+//!
+//! * [`Session`]: one open scan with its labels and classes. Training and the preview
+//!   prediction run in background threads; [`Session::poll`] collects the results.
+//! * [`Predictor`]: a classifier ready to run on a region, on the graphics card when
+//!   possible, else on the processor. Both give the same classes.
+//! * [`classify_volume`]: the whole scan, tile by tile, into a label file.
+//! * [`ScanSamples`]: the labelled voxels of one scan as feature rows, stored in the
+//!   project so that other scans can be trained with them.
+//!
+//! ```no_run
+//! # fn demo(volume: rvox_core::Volume) -> rvox_core::Result<()> {
+//! use rvox_core::{ClassDef, FeatureKind, IntensityWindow, Neighbourhood, VoxelBox};
+//! use rvox_train::{Compute, Session, feature_set_um};
+//!
+//! let classes = vec![
+//!     ClassDef { name: "object".into(), color: [255, 0, 0] },
+//!     ClassDef { name: "other".into(), color: [0, 0, 255] },
+//! ];
+//! let voxel_um = volume.spacing_um()[0];
+//! let set = feature_set_um(&[(FeatureKind::Smoothed, 2.5)], voxel_um, Neighbourhood::Volume3D);
+//! let mut session = Session::new("scan_01", volume, classes, set, IntensityWindow::default());
+//! session.labels_mut().paint_ball([10.0, 10.0, 10.0], 3.0, 1);
+//! session.labels_mut().paint_ball([20.0, 10.0, 10.0], 3.0, 2);
+//! session.train(Vec::new(), Default::default());
+//! loop {
+//!     for _event in session.poll() { /* show the report, ask for a prediction */ }
+//!     if !session.is_busy() {
+//!         break;
+//!     }
+//! }
+//! session.predict(VoxelBox::new([0, 0, 10], [64, 64, 1]), &Compute::cpu());
+//! # Ok(()) }
+//! ```
+
+mod compute;
+mod predictor;
+mod run;
+mod samples;
+mod session;
+
+pub use compute::Compute;
+pub use predictor::{Prediction, Predictor};
+pub use run::{VolumeRun, classify_volume};
+pub use samples::{ScanSamples, feature_set_um, features_key};
+pub use session::{Session, SessionEvent, TrainReport};
