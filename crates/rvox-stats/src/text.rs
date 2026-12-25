@@ -62,7 +62,9 @@ pub fn report_text(groups: &[Group], test: &TestResult, value_label: &str) -> St
     if let Some(df) = test.df {
         out += &format!(", df = {df}");
     }
-    let p = if test.p < 0.0001 { number(test.p, 2) } else { format!("{:.4}", test.p) };
+    // Four decimals for ordinary p-values; below 0.001 two significant digits, so that a
+    // very small p does not print as 0.0002 or 0.0000.
+    let p = if test.p < 0.001 { number(test.p, 2) } else { format!("{:.4}", test.p) };
     out += &format!(", p = {p} ({})", if test.exact { "exact" } else { "approximate" });
     if let Some(e) = test.effect {
         out += &format!(", {effect} = {}", number(e, 3));
@@ -129,7 +131,7 @@ mod tests {
         let text = report_text(&g, &r, "Particles per specimen");
         assert!(text.starts_with("Particles per specimen\n"));
         assert!(text.contains("A: n = 4, median 207.5, quartiles 197.75 to 221.25, range 188 to 243\n"), "{text}");
-        assert!(text.contains("Kruskal-Wallis: H = 9.846, df = 2, p = 0.0073 (approximate), epsilon squared = 0.895\n"), "{text}");
+        assert!(text.contains("Kruskal-Wallis: H = 9.846, df = 2, p = 0.00017 (exact), epsilon squared = 0.895\n"), "{text}");
         for note in &r.notes {
             assert!(text.contains(note.as_str()));
         }

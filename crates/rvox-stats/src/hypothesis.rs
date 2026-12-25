@@ -7,6 +7,87 @@ use rvox_core::{Error, Result};
 
 /// Largest `n1 * n2` for which the exact distribution of U is counted.
 const EXACT_LIMIT: usize = 400;
+/// Largest number of arrangements that the exact permutation test counts one by one.
+const EXACT_ARRANGEMENTS: f64 = 2.0e6;
+
+/// The number of ways to deal all specimens into groups of the given sizes:
+/// `N! / (n1! * n2! * ...)`, with `N` the number of all specimens.
+///
+/// In words: line the specimens up by rank and hand out group names; this is the number of
+/// different hand-outs. Example: 3 and 3 specimens: 6! / (3! * 3!) = 20. Three groups of 4:
+/// 12! / (4! * 4! * 4!) = 34 650.
+fn arrangements(sizes: &[usize]) -> f64 {
+    let mut ways = 1.0f64;
+    let mut placed = 0usize;
+    for &n in sizes {
+        for k in 1..=n {
+            placed += 1;
+            ways *= placed as f64 / k as f64;
+        }
+    }
+    ways
+}
+
+/// Exact p-value of a rank test by counting every arrangement (a permutation test).
+///
+/// `ranks` are the ranks of all specimens (equal values share a rank), the first
+/// `sizes[0]` belong to group 1, the next `sizes[1]` to group 2, and so on.
+///
+/// The idea: if the groups did not differ, the group names would be no more than labels
+/// dealt out at random, and every way of dealing them would be equally likely. For each
+/// way the function computes how far apart the groups are,
+/// `S = R1^2 / n1 + R2^2 / n2 + ...` (`R` = sum of the ranks of a group, `n` = its size;
+/// S is large when some groups hold mostly high and others mostly low ranks; H of the
+/// Kruskal-Wallis test and U of the Mann-Whitney test rise and fall with S). Then
+/// `p = (ways with S at least as large as observed) / (all ways)`.
+/// Example: 1, 1, 1 against 2, 2, 2: of the 20 ways only 2 separate the groups fully, so
+/// p = 2 / 20 = 0.1.
+///
+/// This needs no approximation and is right with equal values and with small groups. The
+/// caller checks with [`arrangements`] that the number of ways is small enough to count.
+fn exact_rank_p(ranks: &[f64], sizes: &[usize]) -> f64 {
+    let spread = |sums: &[f64]| sums.iter().zip(sizes).map(|(s, &n)| s * s / n as f64).sum::<f64>();
+    let mut observed = vec![0.0; sizes.len()];
+    let mut first = 0;
+    for (g, &n) in sizes.iter().enumerate() {
+        observed[g] = ranks[first..first + n].iter().sum();
+        first += n;
+    }
+    let target = spread(&observed);
+    // Rounding: two ways with the same S must count as equal.
+    let limit = target - 1e-9 * target.abs().max(1.0);
+
+    struct Count<'a> {
+        ranks: &'a [f64],
+        sizes: &'a [usize],
+        limit: f64,
+        hits: f64,
+        all: f64,
+    }
+    // Give specimen `i` to each group that still has room, then go on with specimen i + 1.
+    fn deal(c: &mut Count, i: usize, left: &mut [usize], sums: &mut [f64]) {
+        if i == c.ranks.len() {
+            let s: f64 = sums.iter().zip(c.sizes).map(|(s, &n)| s * s / n as f64).sum();
+            c.all += 1.0;
+            if s >= c.limit {
+                c.hits += 1.0;
+            }
+            return;
+        }
+        for g in 0..left.len() {
+            if left[g] > 0 {
+                left[g] -= 1;
+                sums[g] += c.ranks[i];
+                deal(c, i + 1, left, sums);
+                sums[g] -= c.ranks[i];
+                left[g] += 1;
+            }
+        }
+    }
+    let mut count = Count { ranks, sizes, limit, hits: 0.0, all: 0.0 };
+    deal(&mut count, 0, &mut sizes.to_vec(), &mut vec![0.0; sizes.len()]);
+    if count.all > 0.0 { (count.hits / count.all).min(1.0) } else { 1.0 }
+}
 
 /// The answer of one test.
 #[derive(Clone, Debug, PartialEq)]
@@ -163,6 +244,8 @@ pub fn kruskal_wallis(groups: &[Group]) -> Result<TestResult> {
     let n = count as f64;
     let k = used.len();
     let all_equal = ties.first() == Some(&count);
+    let sizes: Vec<usize> = used.iter().map(|g| g.values.len()).collect();
+    let exact = !all_equal && arrangements(&sizes) <= EXACT_ARRANGEMENTS;
 
     let (h, p, effect) = if all_equal {
         // Every value is the same: all ranks are equal and H would be 0 divided by 0.
@@ -194,8 +277,9 @@ pub fn kruskal_wallis(groups: &[Group]) -> Result<TestResult> {
         // Example: N = 9 with three pairs gives C = 1 - 18/720 = 0.975.
         let correction = 1.0 - tie_sum(&ties) / (n * n * n - n);
         let h = uncorrected / correction;
-        // p: chance of an H at least this large when the groups do not differ.
-        let p = chi_square_sf(h, (k - 1) as f64);
+        // p: chance of an H at least this large when the groups do not differ. Counted
+        // exactly when there are few enough arrangements, else from the chi-square curve.
+        let p = if exact { exact_rank_p(&ranks, &sizes) } else { chi_square_sf(h, (k - 1) as f64) };
         // Effect size epsilon squared = H / (N - 1): the share of the variation of the ranks
         // that is explained by the groups, from 0 (none) to 1 (all). Example: H = 9.85 with
         // N = 12 gives 0.895.
@@ -207,7 +291,14 @@ pub fn kruskal_wallis(groups: &[Group]) -> Result<TestResult> {
         notes.push("All values are equal, so there is nothing to compare: H is not defined and p is set to 1.".to_string());
     }
     let smallest = used.iter().map(|g| g.values.len()).min().unwrap_or(0);
-    if smallest < 5 {
+    if exact {
+        notes.push(format!(
+            "Exact p-value: all {} ways of dealing the specimens into the groups were counted.",
+            arrangements(&sizes).round() as u64
+        ));
+    } else if all_equal {
+        // The note above says it all.
+    } else if smallest < 5 {
         notes.push(format!("Only {smallest} specimen(s) in the smallest group: the p-value is approximate (chi-square approximation)."));
     } else {
         notes.push("The p-value uses the chi-square approximation.".to_string());
@@ -226,7 +317,7 @@ pub fn kruskal_wallis(groups: &[Group]) -> Result<TestResult> {
     }
     notes.extend(common_notes(&used, p));
 
-    Ok(TestResult { test: "Kruskal-Wallis", statistic: h, df: Some((k - 1) as u32), p, exact: false, effect, notes })
+    Ok(TestResult { test: "Kruskal-Wallis", statistic: h, df: Some((k - 1) as u32), p, exact, effect, notes })
 }
 
 /// How many of all arrangements of `n1` values of group A and `n2` values of group B give
@@ -317,8 +408,13 @@ fn mann_whitney_groups(first: &Group, second: &Group) -> Result<TestResult> {
 
     let count = pooled.len();
     let all_equal = ties.first() == Some(&count);
-    let exact = ties.is_empty() && n1.saturating_mul(n2) <= EXACT_LIMIT;
-    let p = if exact {
+    // With equal values the quick counting rule for U does not hold; every arrangement is
+    // then counted one by one, when there are few enough.
+    let permute = !ties.is_empty() && !all_equal && arrangements(&[n1, n2]) <= EXACT_ARRANGEMENTS;
+    let exact = permute || (ties.is_empty() && n1.saturating_mul(n2) <= EXACT_LIMIT);
+    let p = if permute {
+        exact_rank_p(&ranks, &[n1, n2])
+    } else if exact {
         exact_p(u, n1, n2)
     } else if all_equal {
         1.0
@@ -490,11 +586,23 @@ mod tests {
         close(r.statistic, h, 1e-12);
         close(r.statistic, 9.846153846153847, 1e-12);
         assert_eq!(r.df, Some(2));
-        close(r.p, (-h / 2.0).exp(), 1e-12);
-        close(r.p, 0.007277, 1e-6);
-        assert!(!r.exact);
+        // Exact: 12! / (4! 4! 4!) = 34 650 ways to deal the specimens into the groups; only
+        // the 3! = 6 ways that keep the three blocks of ranks together are this far apart.
+        close(r.p, 6.0 / 34650.0, 1e-15);
+        assert!(r.exact);
         close(r.effect.unwrap(), h / 11.0, 1e-12);
-        assert!(has_note(&r, "Only 4 specimen(s)") && has_note(&r, "approximate"));
+        assert!(has_note(&r, "all 34650 ways"));
+        // The chi-square curve would have given exp(-H / 2) = 0.0073 here: far too large.
+        close(chi_square_sf(h, 2.0), 0.007277, 1e-6);
+
+        // Three groups of 6 have 17 153 136 ways: too many to count, so the curve is used.
+        let big: Vec<Group> = (0..3).map(|g| group("g", &(0..6).map(|i| f64::from(g * 6 + i)).collect::<Vec<_>>())).collect();
+        let r = kruskal_wallis(&big).unwrap();
+        let h = 12.0 / (18.0 * 19.0) * (441.0 + 3249.0 + 8649.0) / 6.0 - 3.0 * 19.0;
+        close(r.statistic, h, 1e-12);
+        close(r.p, (-h / 2.0).exp(), 1e-12);
+        assert!(!r.exact && has_note(&r, "chi-square approximation"));
+        let r = kruskal_wallis(&three()).unwrap();
         assert!(has_note(&r, "not which one"));
         // 3 pairs * 2/70 = 0.0857: no pair can pass.
         assert!(has_note(&r, "lowest possible: 0.0857"));
@@ -509,8 +617,9 @@ mod tests {
         let c = 1.0 - 18.0 / 720.0;
         close(raw, 7.2, 1e-12);
         close(r.statistic, raw / c, 1e-12);
-        close(r.p, (-raw / c / 2.0).exp(), 1e-12);
-        assert!(has_note(&r, "equal"));
+        // Exact: 9! / (3! 3! 3!) = 1680 ways, 6 of them keep the three blocks together.
+        close(r.p, 6.0 / 1680.0, 1e-15);
+        assert!(r.exact && has_note(&r, "equal"));
     }
 
     #[test]
@@ -582,18 +691,32 @@ mod tests {
     #[test]
     fn mann_whitney_with_ties() {
         let r = mann_whitney(&[1.0, 2.0, 2.0], &[2.0, 3.0, 4.0]).unwrap();
-        assert!(!r.exact);
+        // Small groups with equal values: every arrangement is counted.
+        // Ranks 1, 3, 3, 3, 5, 6; group 1 holds 1, 3, 3 (sum 7, the middle is 10.5). Of the
+        // 20 ways to choose 3 ranks, 3 have a sum of 7 or less and 3 a sum of 14 or more.
+        assert!(r.exact);
         assert_eq!(r.statistic, 1.0);
-        let z = (3.5 - 0.5) / 4.65f64.sqrt();
-        close(r.p, 2.0 * normal_sf(z), 1e-14);
-        close(r.p, 0.16415972847851523, 1e-12);
+        close(r.p, 6.0 / 20.0, 1e-15);
         close(r.effect.unwrap(), 1.0 - 2.0 / 9.0, 1e-15);
-        assert!(has_note(&r, "Some values are equal") && has_note(&r, "rough"));
+        assert!(has_note(&r, "Exact p-value"));
 
-        // The approximation can fall below what is possible at all: it must say so.
+        // Fully separated with equal values: 2 of 20 ways, the smallest p of 3 against 3.
+        // (The normal approximation gave 0.047 here, which no exact test can reach.)
         let r = mann_whitney(&[1.0, 1.0, 1.0], &[2.0, 2.0, 2.0]).unwrap();
-        assert!(r.p < 0.1);
-        assert!(has_note(&r, "do not rely on it"));
+        close(r.p, 0.1, 1e-15);
+        assert!(r.exact && has_note(&r, "a result below 0.05 is impossible"));
+
+        // 12 against 12 with equal values: C(24, 12) = 2 704 156 ways are too many to
+        // count, so the normal approximation with the tie correction is used.
+        let a: Vec<f64> = (0..12).map(f64::from).collect();
+        let b: Vec<f64> = (6..18).map(f64::from).collect();
+        let r = mann_whitney(&a, &b).unwrap();
+        assert!(!r.exact && has_note(&r, "Some values are equal"));
+        // By hand: U1 = 18, middle 72, six pairs of equal values (tie sum 36),
+        // variance = 144 / 12 * (25 - 36 / (24 * 23)) = 299.217..., z = (54 - 0.5) / sqrt(variance).
+        assert_eq!(r.statistic, 18.0);
+        let variance: f64 = 144.0 / 12.0 * (25.0 - 36.0 / (24.0 * 23.0));
+        close(r.p, 2.0 * normal_sf(53.5 / variance.sqrt()), 1e-14);
 
         let r = mann_whitney(&[3.0, 3.0], &[3.0, 3.0]).unwrap();
         assert_eq!((r.p, r.statistic, r.effect), (1.0, 2.0, Some(0.0)));
