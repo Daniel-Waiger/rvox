@@ -64,6 +64,48 @@
 //! `slice_delta` is already limited to the valid range. When the slice, plane or tool changes,
 //! the viewer cancels a shape in progress by itself.
 //!
+//! # Overlay and brush
+//! Both are optional: [`SliceViewer::show_painted`] takes a [`SlicePaint`] next to the usual
+//! input and extras; `show` and `show_with` are `show_painted` with an empty one.
+//! ```ignore
+//! // Pictures of the slice size, transparent where there is nothing. Label 0 = transparent,
+//! // label k = palette[k - 1]. Rebuild when the labels, the prediction or the slice change.
+//! let image = rvox_ui_slice::overlay_image(&labels, [w, h], &palette);
+//! let labels_tex = ctx.load_texture("labels", image, rvox_ui_slice::SLICE_TEXTURE_OPTIONS);
+//!
+//! let paint = SlicePaint {
+//!     below: prediction_tex.as_ref().map(|t| OverlayLayer { texture: t, opacity: 0.4 }),
+//!     above: Some(OverlayLayer { texture: &labels_tex, opacity: 0.7 }),
+//!     brush: Some(Brush { radius, erase: false }), // `None`: the measuring tools work
+//! };
+//! let out = viewer.show_painted(ui, input, extras, paint);
+//! for event in &out.brush_events {
+//!     match event {
+//!         // One stroke = one undo step. `last` is kept by the app to join the segments.
+//!         BrushEvent::Begin(p) => { labels.begin_stroke(); last = [p.u, p.v]; /* paint_disc */ }
+//!         BrushEvent::Move(points) => { /* paint_stroke(last, points...); last = the last one */ }
+//!         BrushEvent::End => { labels.end_stroke(); }
+//!     }
+//! }
+//! radius = (radius + out.brush_radius_delta as f32).clamp(1.0, 64.0);
+//! if let Some(k) = out.class_key { class = k; }        // 1 to 9
+//! // Then apply out.slice_delta, as above. Request a repaint after a change of the labels.
+//! ```
+//! * A stroke is `Begin`, `Move`s, `End`. Points are slice coordinates inside the image
+//!   (`0 <= u < width`): a stroke that leaves the image runs along its border. The gap
+//!   between two points is at most half the radius (at least 0.5 pixel), so dabs
+//!   ([`brush_pixels`]) leave no holes. The viewer stores no labels.
+//! * A stroke also ends when the slice or the image size changes, when there is no image
+//!   any more, when the window loses focus or when the brush is taken away. Every `Begin`
+//!   has its `End`, at the latest the next time the viewer is shown.
+//! * While a brush is given, the measuring tools draw, select and pick nothing, and a
+//!   double-click does not fit the image. Pan, zoom, wheel and arrow keys work as before.
+//!   Shift + wheel asks for another radius; keys 1 to 9 over the image give `class_key`.
+//! * The outline is a circle of the radius in slice pixels; where pixels are not square it
+//!   is the ellipse that is painted.
+//! * Each viewer (also each pane of the orthogonal layout) takes its own overlays and brush
+//!   and reports only the strokes that start on its own image.
+//!
 //! # Mouse and keyboard
 //! * Left button: the active tool. Line: press-drag-release. Freehand: press and draw.
 //!   Polygon: click corners; double-click, Enter, or a click on the first corner closes
@@ -78,14 +120,18 @@
 //!   press or drag on blank image reports `SliceViewOutput::picked`; the app moves the crosshair.
 //! * Slice numbers shown and used are 0-based, like [`SliceRef::index`].
 
+mod brush;
 mod format;
 mod labels;
 mod logic;
+mod overlay;
 mod panel;
 #[cfg(test)]
 mod smoke_tests;
 mod viewer;
 
+pub use brush::{Brush, BrushEvent, brush_outline, brush_pixels, clamp_brush_point, stroke_points};
+pub use overlay::{OverlayLayer, SlicePaint, overlay_image};
 pub use format::{format_area_um2, format_length_um, plane_name, sig_digits};
 pub use logic::{
     CrossSegments, Xform, clamp_pan, crosshair_segments, dist_point_polyline, dist_point_segment, fit_xform, hit_test, path_length_um, pixel_aspect, point_in_polygon, scale_bar,

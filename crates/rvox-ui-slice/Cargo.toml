@@ -11,3 +11,18 @@ rvox-proc = { workspace = true }
 rvox-measure = { workspace = true }
 egui = { workspace = true }
 rvox-ui-help = { workspace = true }
+# Only for the example window (`--features demo`): the library does not need them.
+eframe = { workspace = true, optional = true }
+image = { workspace = true, optional = true }
+
+[features]
+demo = ["dep:eframe", "dep:image"]
+
+[[example]]
+name = "overlay_brush"
+required-features = ["demo"]
+
+[lints.cargo]
+# `eframe` is used by the example window only, so a build of the library alone with
+# `--features demo` would call it unused.
+unused_dependencies = "allow"
