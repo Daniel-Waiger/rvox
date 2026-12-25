@@ -1,7 +1,9 @@
 //! The ray-marching volume renderer.
 
+use crate::overlay::{Overlay, OverlayStyle};
 use rvox_core::{
-    CameraState, Error, Frame, LightSpace, Lighting, Projection, RenderMode, RenderSettings, Result, Sampling, TfLut, Volume, VoxelType,
+    CameraState, Dims, Error, Frame, LightSpace, Lighting, Projection, RenderMode, RenderSettings, Result, Sampling, TfLut, Volume,
+    VoxelBox, VoxelType,
 };
 
 /// Hard cap on ray steps per pixel: keeps every frame bounded so the driver
@@ -10,7 +12,7 @@ use rvox_core::{
 pub const MAX_RAY_STEPS: u32 = 3072;
 
 /// Upload granularity for volume data.
-const SLAB_BYTES: usize = 32 << 20;
+pub(crate) const SLAB_BYTES: usize = 32 << 20;
 
 const HEADLESS_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
 
@@ -37,6 +39,7 @@ struct Uniforms {
     p1: [f32; 4],
     p2: [u32; 4],
     p3: [u32; 4],
+    ov: [f32; 4],
 }
 
 /// The light of one frame, in the form the shader uses.
@@ -107,7 +110,8 @@ pub struct VolumeRenderer {
     module: wgpu::ShaderModule,
     bgl: wgpu::BindGroupLayout,
     layout: wgpu::PipelineLayout,
-    pipelines: Vec<(wgpu::TextureFormat, wgpu::RenderPipeline)>,
+    /// One pipeline for each target format, without (false) and with (true) the label overlay.
+    pipelines: Vec<(wgpu::TextureFormat, bool, wgpu::RenderPipeline)>,
     uniform: wgpu::Buffer,
     samp_lin: wgpu::Sampler,
     samp_nn: wgpu::Sampler,
@@ -118,6 +122,7 @@ pub struct VolumeRenderer {
     lut_view: wgpu::TextureView,
     lut_len: u32,
     bind_group: Option<wgpu::BindGroup>,
+    overlay: Overlay,
     headless: Option<Headless>,
 }
 
@@ -223,6 +228,12 @@ impl VolumeRenderer {
             ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
             count: None,
         };
+        let load_entry = |binding, sample_type, view_dimension| wgpu::BindGroupLayoutEntry {
+            binding,
+            visibility: wgpu::ShaderStages::FRAGMENT,
+            ty: wgpu::BindingType::Texture { sample_type, view_dimension, multisampled: false },
+            count: None,
+        };
         let bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("rvox bgl"),
             entries: &[
@@ -240,6 +251,8 @@ impl VolumeRenderer {
                 tex_entry(2, wgpu::TextureViewDimension::D2),
                 samp_entry(3),
                 samp_entry(4),
+                load_entry(5, wgpu::TextureSampleType::Uint, wgpu::TextureViewDimension::D3),
+                load_entry(6, wgpu::TextureSampleType::Float { filterable: true }, wgpu::TextureViewDimension::D2),
             ],
         });
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -291,27 +304,30 @@ impl VolumeRenderer {
             lut_view,
             lut_len,
             bind_group: None,
+            overlay: Overlay::new(device),
             headless: None,
         };
-        this.pipeline_index(device, target_format);
-        this.pipeline_index(device, HEADLESS_FORMAT);
+        this.pipeline_index(device, target_format, false);
+        this.pipeline_index(device, HEADLESS_FORMAT, false);
         if let Some(e) = pollster::block_on(scope.pop()) {
             return Err(gpu_err("could not create the volume renderer pipeline", e));
         }
         Ok(this)
     }
 
-    fn pipeline_index(&mut self, device: &wgpu::Device, format: wgpu::TextureFormat) -> usize {
-        if let Some(i) = self.pipelines.iter().position(|(f, _)| *f == format) {
+    fn pipeline_index(&mut self, device: &wgpu::Device, format: wgpu::TextureFormat, overlay: bool) -> usize {
+        if let Some(i) = self.pipelines.iter().position(|(f, o, _)| (*f, *o) == (format, overlay)) {
             return i;
         }
+        let constants = [("OVERLAY", if overlay { 1.0 } else { 0.0 })];
+        let options = wgpu::PipelineCompilationOptions { constants: &constants, ..Default::default() };
         let p = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("rvox volume pipeline"),
             layout: Some(&self.layout),
             vertex: wgpu::VertexState {
                 module: &self.module,
                 entry_point: Some("vs_main"),
-                compilation_options: Default::default(),
+                compilation_options: options.clone(),
                 buffers: &[],
             },
             primitive: wgpu::PrimitiveState::default(),
@@ -320,13 +336,13 @@ impl VolumeRenderer {
             fragment: Some(wgpu::FragmentState {
                 module: &self.module,
                 entry_point: Some("fs_main"),
-                compilation_options: Default::default(),
+                compilation_options: options,
                 targets: &[Some(wgpu::ColorTargetState { format, blend: None, write_mask: wgpu::ColorWrites::ALL })],
             }),
             multiview_mask: None,
             cache: None,
         });
-        self.pipelines.push((format, p));
+        self.pipelines.push((format, overlay, p));
         self.pipelines.len() - 1
     }
 
@@ -334,10 +350,67 @@ impl VolumeRenderer {
         self.volume.is_some()
     }
 
-    /// Drop the GPU volume (renders show only the background afterwards).
+    /// Drop the GPU volume and the overlay (renders show only the background afterwards).
     pub fn clear_volume(&mut self) {
         self.volume = None;
+        self.overlay.clear();
         self.bind_group = None;
+    }
+
+    /// Set or replace the whole label overlay. `labels` has one byte per voxel in the volume
+    /// layout (x fastest): 0 = nothing, 1..=255 = a label. `dims` must be the size of the volume
+    /// that is set. The colours come from [`set_overlay_style`](Self::set_overlay_style).
+    ///
+    /// The call sends all bytes before it returns (in slabs, like the volume). While only some
+    /// voxels change, [`update_overlay`](Self::update_overlay) is much cheaper.
+    pub fn set_overlay(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, dims: Dims, labels: &[u8]) -> Result<()> {
+        let Some(v) = &self.volume else {
+            return Err(Error::invalid("an overlay needs a volume; set the volume first"));
+        };
+        let [x, y, z] = v.dims;
+        if dims != Dims::new(x, y, z) {
+            return Err(Error::invalid(format!(
+                "the overlay is {}x{}x{} voxels but the volume is {x}x{y}x{z}",
+                dims.x, dims.y, dims.z
+            )));
+        }
+        // The overlay pipelines are made when they are first needed, so that a start without
+        // an overlay does not compile them.
+        let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
+        self.pipeline_index(device, self.target_format, true);
+        self.pipeline_index(device, HEADLESS_FORMAT, true);
+        if let Some(e) = pollster::block_on(scope.pop()) {
+            self.pipelines.retain(|(_, overlay, _)| !overlay);
+            return Err(gpu_err("could not create the overlay pipeline", e));
+        }
+        let result = self.overlay.set_labels(device, queue, dims, labels);
+        // A new texture, or no texture after an error, needs a new bind group.
+        if !matches!(result, Ok(false)) {
+            self.bind_group = None;
+        }
+        result.map(|_| ())
+    }
+
+    /// Replace the labels of one box of the overlay. `labels` has one byte per voxel of the box
+    /// (x fastest). There must be an overlay, and the box must be inside the volume.
+    pub fn update_overlay(&mut self, queue: &wgpu::Queue, at: VoxelBox, labels: &[u8]) -> Result<()> {
+        self.overlay.update_labels(queue, at, labels)
+    }
+
+    /// Remove the overlay and free its texture. The colours and the opacity are kept.
+    pub fn clear_overlay(&mut self) {
+        self.overlay.clear();
+        self.bind_group = None;
+    }
+
+    /// True while there is an overlay, also when its style hides it.
+    pub fn has_overlay(&self) -> bool {
+        self.overlay.has_labels()
+    }
+
+    /// Set the colours and the opacity of the overlay. Cheap, may be called every frame.
+    pub fn set_overlay_style(&mut self, queue: &wgpu::Queue, style: &OverlayStyle) {
+        self.overlay.set_style(queue, style);
     }
 
     /// Replace the transfer-function lookup table (any length 2..=max 2-D size).
@@ -353,7 +426,8 @@ impl VolumeRenderer {
     /// when the device has `TEXTURE_FORMAT_16BIT_NORM`; otherwise 16-bit data
     /// is reduced to 8 bit). Data is streamed from `volume.as_bytes()` in
     /// z-slabs of about 64 MB; nothing is copied beforehand. Replaces any
-    /// previous volume (also on failure the old one is kept).
+    /// previous volume (also on failure the old one is kept). An overlay of
+    /// another size is dropped.
     pub fn set_volume(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, volume: &Volume) -> Result<()> {
         let mut up = self.begin_upload(device, volume)?;
         while !self.continue_upload(device, queue, &mut up, std::time::Duration::from_secs(3600))? {}
@@ -479,6 +553,7 @@ impl VolumeRenderer {
         let view = up.texture.create_view(&wgpu::TextureViewDescriptor::default());
         self.volume =
             Some(VolumeGpu { _texture: up.texture.clone(), view, dims: [d.x, d.y, d.z], world_size: up.volume.world_size() });
+        self.overlay.keep_only(d);
         self.bind_group = None;
         Ok(true)
     }
@@ -488,6 +563,7 @@ impl VolumeRenderer {
             return;
         }
         let vol_view = self.volume.as_ref().map(|v| &v.view).unwrap_or(&self.dummy_view);
+        let (label_view, color_view) = self.overlay.views();
         self.bind_group = Some(device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("rvox bind group"),
             layout: &self.bgl,
@@ -497,6 +573,8 @@ impl VolumeRenderer {
                 wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(&self.lut_view) },
                 wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::Sampler(&self.samp_lin) },
                 wgpu::BindGroupEntry { binding: 4, resource: wgpu::BindingResource::Sampler(&self.samp_nn) },
+                wgpu::BindGroupEntry { binding: 5, resource: wgpu::BindingResource::TextureView(label_view) },
+                wgpu::BindGroupEntry { binding: 6, resource: wgpu::BindingResource::TextureView(color_view) },
             ],
         }));
     }
@@ -566,6 +644,7 @@ impl VolumeRenderer {
                 (s.sampling == Sampling::Linear) as u32,
                 (s.clip_plane.enabled as u32) | ((has_vol as u32) << 1),
             ],
+            ov: [self.overlay.opacity(), 0.0, 0.0, 0.0],
         }
     }
 
@@ -594,7 +673,7 @@ impl VolumeRenderer {
     ) -> Result<()> {
         Self::check_size(device, size)?;
         self.ensure_bind_group(device);
-        let pi = self.pipeline_index(device, format);
+        let pi = self.pipeline_index(device, format, self.overlay.visible());
         let u = self.uniforms(size, camera, settings, format.is_srgb());
         let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
         queue.write_buffer(&self.uniform, 0, bytemuck::bytes_of(&u));
@@ -615,7 +694,7 @@ impl VolumeRenderer {
             });
             pass.set_viewport(0.0, 0.0, size.0 as f32, size.1 as f32, 0.0, 1.0);
             pass.set_scissor_rect(0, 0, size.0, size.1);
-            pass.set_pipeline(&self.pipelines[pi].1);
+            pass.set_pipeline(&self.pipelines[pi].2);
             if let Some(bg) = &self.bind_group {
                 pass.set_bind_group(0, bg, &[]);
             }
@@ -745,7 +824,7 @@ mod tests {
         macro_rules! fields {
             ($($f:ident),*) => { vec![$((stringify!($f), offset_of!(Uniforms, $f))),*] };
         }
-        let rust = fields!(eye, fwd, rs, us, right, up, world_size, inv_dims, clip_min, clip_max, plane, light, light2, light_pos, bg_top, bg_bot, p0, p1, p2, p3);
+        let rust = fields!(eye, fwd, rs, us, right, up, world_size, inv_dims, clip_min, clip_max, plane, light, light2, light_pos, bg_top, bg_bot, p0, p1, p2, p3, ov);
         let wgsl: Vec<(&str, usize)> = members.iter().map(|m| (m.name.as_deref().unwrap_or(""), m.offset as usize)).collect();
         assert_eq!(wgsl, rust);
         assert_eq!(*span as usize, std::mem::size_of::<Uniforms>());
