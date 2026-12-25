@@ -51,7 +51,7 @@ what is open.
 ```
 cargo build --release -p rvox-app          # target/release/rvox.exe
 python tools/package_release.py            # dist/rvox-<version>-windows-x64.zip (the download)
-cargo test --workspace                     # 476 tests on 2026-12-22
+cargo test --workspace                     # 1078 passed on 2026-12-25 (Linux, see section 13)
 cargo clippy --workspace --all-targets     # must give 0 warnings
 python docs/manual/build_html.py --check   # must give "0 problem(s)"
 python docs/manual/tours/check_tutorials.py
@@ -178,11 +178,13 @@ python docs/manual/tours/check_tutorials.py
     the title-bar and taskbar picture. The download of release v0.1.0 was made before the
     icon and does not have it; release v0.1.1 has the icon.
 
+After this, sections 11 to 13 were done and merged into `main` on 2026-12-25 (pull request 1).
 No work is in progress. Update this section when you start or complete work.
 
-## 11. Analysis tools, first part (2026-12-25, branch `claude/magical-babbage-9g82xi`)
+## 11. Analysis tools, first part (2026-12-25)
 
-Not merged into `main`. The owner asked for analysis tools: voxel classification like a
+Merged into `main` with pull request 1. `Cargo.toml` still says version 0.1.1: no release has
+these parts yet. The owner asked for analysis tools: voxel classification like a
 pixel classifier with brush labels (GPU first, CPU fallback), an analysis project that holds
 many scans in groups, particle counting on a specimen with a wand in the 3-D view, group
 comparison, a resolution calculator, and control of the light in the 3-D view.
@@ -247,7 +249,7 @@ Known limits and open decisions:
   real scan are not measured. An id volume of the objects is not written.
 - `docs/dev/analysis-math.md` lists every formula with its place in the code.
 
-## 12. Software updates (2026-12-25, same branch)
+## 12. Software updates (2026-12-25, merged)
 
 - `rvox-update` and `rvox-app/src/update.rs`: the program looks at the GitHub releases at
   most once a day (not on a shared folder it cannot write to, not with `no-updates.txt` next
@@ -271,7 +273,7 @@ Known limits and open decisions:
   by hand once.
 - New crates: `ureq` (rustls, platform certificate store), `rustls` with `ring`, `sha2`, `zip`.
 
-## 13. Analysis screens (2026-12-25, same branch)
+## 13. Analysis screens (2026-12-25, merged)
 
 What a user can do now (manual chapter 9, `docs/manual/09-analysis.md`):
 
