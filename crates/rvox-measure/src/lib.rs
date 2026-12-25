@@ -73,7 +73,7 @@
 //!
 //! ## Labels and groups
 //! Labels are SHARED: measurements with the same label (compared by `label_key`, ignoring
-//! case and surrounding spaces) belong to one structure, e.g. an organ outlined on many slices.
+//! case and surrounding spaces) belong to one structure, e.g. a part outlined on many slices.
 //! `MeasureList::{set_label, rename_label, merge_labels}` manage them.
 //! `summarize(&list, &frame)` returns one `LabelSummary` per label (in `list.labels()` order)
 //! plus one with an empty label for unlabelled measurements. Lengths sum line / freehand members;

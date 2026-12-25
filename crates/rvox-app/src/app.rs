@@ -2078,7 +2078,7 @@ impl RvoxApp {
                     ("Ctrl + wheel, pinch", "zoom at the cursor"),
                     ("Middle or right drag", "pan"),
                     ("Wheel, Up / Down / Left / Right, PageUp / PageDown", "previous / next slice"),
-                    ("Labels", "measurements with the same label form one organ (one colour, shared totals and a volume estimate); merge or rename labels in the \"By label\" view of the Measure section"),
+                    ("Labels", "measurements with the same label form one structure (one colour, shared totals and a volume estimate); merge or rename labels in the \"By label\" view of the Measure section"),
                     ("Ortho (XY, XZ, YZ together)", "three planes linked by a crosshair; each view zooms and pans on its own"),
                     ("Ortho, Pointer tool", "click or drag in a view to move the crosshair there (sets the slice of the other two views); click a shape to select it"),
                     ("Ortho, wheel or arrow keys", "step the slice of the view under the cursor (moves its line in the other views)"),

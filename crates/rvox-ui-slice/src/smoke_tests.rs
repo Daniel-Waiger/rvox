@@ -816,7 +816,7 @@ fn by_label_view_renders_everywhere_without_panicking() {
                 let mut p = PanelFx::new(width, n);
                 for id in 1..=n as u32 {
                     if id % 3 != 0 {
-                        p.label(id, &format!("organ {}", id % 3));
+                        p.label(id, &format!("part {}", id % 3));
                     }
                 }
                 if n == 6 {

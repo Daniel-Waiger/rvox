@@ -1,5 +1,5 @@
 //! Per-label totals ("groups"): lengths, areas and a volume estimate for all
-//! measurements that share one label (one structure / organ).
+//! measurements that share one label (one structure).
 
 use crate::model::*;
 use crate::text::{field, num, plane_name, sig};

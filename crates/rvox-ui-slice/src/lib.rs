@@ -31,7 +31,7 @@
 //! ```
 //!
 //! # Shared labels
-//! The id is unique per measurement; the LABEL names the structure (organ) and is shared by many
+//! The id is unique per measurement; the LABEL names the structure and is shared by many
 //! measurements (`MeasureList::set_label` joins an existing label, case-insensitively).
 //! * Label field in each row: edits a private buffer (kept in [`MeasurePanelState`]); reports
 //!   `Rename(id, text)` once, on Enter or when the field loses focus and only if the text changed;
