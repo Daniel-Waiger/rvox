@@ -92,7 +92,9 @@ python docs/manual/tours/check_tutorials.py
    section with the same anchor. `build_html.py --check` enforces this.
 8. **Drive new interface parts with a tour before you call them done.** The tours found
    about 20 defects that the unit tests did not find.
-9. Reports to the owner: one consolidated list of bullets for each milestone.
+9. Reports to the owner: one consolidated report for each milestone, in bullets and short
+   paragraphs, at the END of the run. No interim reports, status tables or partial results
+   during the run (the owner repeated this on 2026-12-25).
 
 ## 6. Working pattern that held up
 
