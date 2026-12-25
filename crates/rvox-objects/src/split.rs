@@ -18,10 +18,10 @@ pub struct SplitOptions {
 }
 
 /// One connected component: its voxels (block indices, in scan order) and its box.
-struct Component {
-    voxels: Vec<usize>,
-    min: [u32; 3],
-    max: [u32; 3],
+pub(crate) struct Component {
+    pub(crate) voxels: Vec<usize>,
+    pub(crate) min: [u32; 3],
+    pub(crate) max: [u32; 3],
 }
 
 const OUTSIDE: u32 = u32::MAX;
@@ -93,8 +93,9 @@ impl Grid {
     }
 }
 
-/// Region number (0, 1, ...) of every voxel of one component.
-fn split_component(
+/// Region number (0, 1, ...) of every voxel of one component. The result depends only on the
+/// shape of the component, not on where it lies in the block or how large the block is.
+pub(crate) fn split_component(
     comp: &Component,
     block: [u32; 3],
     spacing_um: [f64; 3],
@@ -214,6 +215,17 @@ fn split_component(
     Ok(label)
 }
 
+/// The options must be usable numbers.
+pub(crate) fn check_options(opts: &SplitOptions) -> Result<()> {
+    if !(opts.min_depth_um >= 0.0 && opts.min_depth_um.is_finite()) {
+        return Err(Error::invalid(format!("min_depth_um must be 0 or more, got {}", opts.min_depth_um)));
+    }
+    if !(0.0..=64.0).contains(&opts.smooth_vox) {
+        return Err(Error::invalid(format!("smooth_vox must be between 0 and 64, got {}", opts.smooth_vox)));
+    }
+    Ok(())
+}
+
 /// Split touching objects: seeds = maxima of the (smoothed) distance map with the depth rule of
 /// [`SplitOptions::min_depth_um`], then every foreground voxel joins the seed whose basin it
 /// lies in (watershed by flooding from the seeds in order of decreasing distance, 26-connected,
@@ -227,12 +239,7 @@ pub fn split_touching(
 ) -> Result<(BlockU32, u32)> {
     let n = check_block(mask, "mask")?;
     check_spacing(spacing_um)?;
-    if !(opts.min_depth_um >= 0.0 && opts.min_depth_um.is_finite()) {
-        return Err(Error::invalid(format!("min_depth_um must be 0 or more, got {}", opts.min_depth_um)));
-    }
-    if !(0.0..=64.0).contains(&opts.smooth_vox) {
-        return Err(Error::invalid(format!("smooth_vox must be between 0 and 64, got {}", opts.smooth_vox)));
-    }
+    check_options(opts)?;
     let (mut ids, found) = label_components(mask, Connectivity::TwentySix, cancel)?;
     let mut comps: Vec<Component> =
         (0..found).map(|_| Component { voxels: Vec::new(), min: [u32::MAX; 3], max: [0; 3] }).collect();

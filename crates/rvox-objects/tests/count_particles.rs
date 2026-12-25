@@ -7,12 +7,15 @@
 //! rods (long thin objects, which must not be counted). The right count is 15.
 
 use rvox_core::{
-    BlockU8, CancelToken, Dims, FeatureKind, FeatureSet, FeatureSpec, IntensityWindow, Neighbourhood, Volume, VoxelBox,
+    BlockU8, BorderNote, CancelToken, Dims, FeatureKind, FeatureSet, FeatureSpec, IntensityWindow, Neighbourhood,
+    ObjectRecord, Volume, VoxelBox,
 };
 use rvox_features::{compute_region, sample_features};
 use rvox_forest::{TrainOptions, TrainingSet, classify_blocks, train};
 use rvox_labels::LabelVolume;
-use rvox_objects::{ObjectRules, SplitOptions, apply_rules, measure_objects, split_touching};
+use rvox_objects::{
+    BlockMask, ObjectRules, SplitOptions, TilingOptions, apply_rules, measure_objects, objects_tiled, split_touching,
+};
 
 const N: u32 = 72;
 const C: f64 = 36.0;
@@ -164,6 +167,21 @@ fn fifteen_particles_are_counted() {
     );
     assert_eq!(outcome.particles + outcome.in_clumps, 15, "the count must be 15");
     assert_eq!((outcome.particles, outcome.clumps, outcome.rejected), (15, 0, 0));
+
+    // The same mask block by block, with blocks much smaller than the specimen: the same
+    // objects and the same count.
+    for (block, margin) in [(24, 12), (24, 4), (17, 9)] {
+        let opts = TilingOptions { block: [block; 3], margin, ..Default::default() };
+        let mut tiled =
+            objects_tiled(&mut BlockMask::new(&mask), &volume, Some(&split), &opts, &cancel, None).unwrap();
+        let counted = apply_rules(&mut tiled.objects, &rules);
+        eprintln!("block {block} margin {margin}: {}", rvox_objects::tiling_summary(&tiled));
+        assert_eq!(counted, outcome, "block {block} margin {margin}");
+        assert_eq!(counted.particles + counted.in_clumps, 15);
+        let plain: Vec<ObjectRecord> =
+            tiled.objects.into_iter().map(|o| ObjectRecord { border: BorderNote::Inside, ..o }).collect();
+        assert_eq!(plain, objects, "block {block} margin {margin}");
+    }
 
     // Without the split the three touching particles are one object. The volume check of
     // the rules must still see that it holds three, so the count stays 15.

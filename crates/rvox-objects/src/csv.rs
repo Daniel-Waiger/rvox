@@ -1,10 +1,10 @@
 //! The object table as CSV text.
 
-use rvox_core::{Error, ObjectRecord, ObjectState, Result, VoxelBox};
+use rvox_core::{BorderNote, Error, ObjectRecord, ObjectState, Result, VoxelBox};
 use std::fmt::Write as _;
 use std::path::Path;
 
-const HEADER: [&str; 26] = [
+const HEADER: [&str; 27] = [
     "id",
     "class",
     "state",
@@ -31,7 +31,11 @@ const HEADER: [&str; 26] = [
     "confidence",
     "count",
     "region",
+    "border",
 ];
+
+/// Columns of a table written before the `border` column existed. It still loads.
+const OLD_COLUMNS: usize = HEADER.len() - 1;
 
 const STATES: [(ObjectState, &str); 5] = [
     (ObjectState::Found, "found"),
@@ -39,6 +43,13 @@ const STATES: [(ObjectState, &str); 5] = [
     (ObjectState::NeedsReview, "needs_review"),
     (ObjectState::Accepted, "accepted"),
     (ObjectState::Rejected, "rejected"),
+];
+
+const BORDERS: [(BorderNote, &str); 4] = [
+    (BorderNote::Inside, "inside"),
+    (BorderNote::NearBorder, "near_border"),
+    (BorderNote::Reprocessed, "reprocessed"),
+    (BorderNote::Piece, "piece"),
 ];
 
 /// A text field, quoted when it holds a comma, a quote or a line break.
@@ -54,10 +65,11 @@ pub fn objects_to_csv(objects: &[ObjectRecord]) -> String {
     for o in objects {
         let state = STATES.iter().find(|s| s.0 == o.state).map_or("found", |s| s.1);
         let (b, v, u) = (o.bbox, o.centroid_vox, o.centroid_um);
+        let border = BORDERS.iter().find(|s| s.0 == o.border).map_or("inside", |s| s.1);
         // Writing to a String cannot fail.
         let _ = writeln!(
             out,
-            "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
+            "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
             o.id,
             text_field(&o.class),
             state,
@@ -84,6 +96,7 @@ pub fn objects_to_csv(objects: &[ObjectRecord]) -> String {
             o.confidence,
             o.count,
             text_field(&o.region),
+            border,
         );
     }
     out
@@ -131,15 +144,24 @@ fn parse_rows(text: &str) -> Result<Vec<Vec<String>>> {
     Ok(rows)
 }
 
-fn record(f: &[String], row: usize) -> Result<ObjectRecord> {
+/// One row. `columns` is the number of columns of the header of this table.
+fn record(f: &[String], row: usize, columns: usize) -> Result<ObjectRecord> {
     fn num<T: std::str::FromStr>(f: &[String], i: usize, row: usize) -> Result<T> {
         f[i].trim()
             .parse()
             .map_err(|_| Error::invalid(format!("object table row {row}, column {}: bad number {:?}", HEADER[i], f[i])))
     }
-    if f.len() != HEADER.len() {
-        return Err(Error::invalid(format!("object table row {row}: {} columns, expected {}", f.len(), HEADER.len())));
+    if f.len() != columns {
+        return Err(Error::invalid(format!("object table row {row}: {} columns, expected {columns}", f.len())));
     }
+    let border = match f.get(OLD_COLUMNS) {
+        None => BorderNote::Inside,
+        Some(text) => BORDERS
+            .iter()
+            .find(|s| s.1 == text)
+            .map(|s| s.0)
+            .ok_or_else(|| Error::invalid(format!("object table row {row}: unknown border note {text:?}")))?,
+    };
     let state = STATES
         .iter()
         .find(|s| s.1 == f[2])
@@ -165,20 +187,23 @@ fn record(f: &[String], row: usize) -> Result<ObjectRecord> {
         confidence: num(f, 23, row)?,
         count: num(f, 24, row)?,
         region: f[25].clone(),
+        border,
     })
 }
 
-/// Reads what [`objects_to_csv`] wrote. A different header, a wrong number of columns, an
-/// unknown state or a bad number is an error.
+/// Reads what [`objects_to_csv`] wrote. A table without the `border` column (written by an
+/// older version) loads with [`BorderNote::Inside`]. A different header, a wrong number of
+/// columns, an unknown state or border note, or a bad number is an error.
 pub fn objects_from_csv(text: &str) -> Result<Vec<ObjectRecord>> {
     let rows = parse_rows(text.strip_prefix('\u{feff}').unwrap_or(text))?;
     let Some((header, rows)) = rows.split_first() else {
         return Err(Error::invalid("object table is empty (no header line)"));
     };
-    if header.iter().ne(HEADER.iter()) {
+    let columns = header.len();
+    if !(columns == HEADER.len() || columns == OLD_COLUMNS) || header.iter().ne(HEADER[..columns].iter()) {
         return Err(Error::invalid("object table has an unexpected header line"));
     }
-    rows.iter().enumerate().map(|(i, r)| record(r, i + 1)).collect()
+    rows.iter().enumerate().map(|(i, r)| record(r, i + 1, columns)).collect()
 }
 
 /// Write the table to a file. The text goes to a temporary file next to it first, so that a
@@ -223,6 +248,7 @@ mod tests {
             confidence: 0.625,
             count: 3,
             region: " left, upper ".into(),
+            border: BorderNote::Reprocessed,
         };
         let mut all = vec![a.clone()];
         for (i, (state, _)) in STATES.iter().enumerate() {
@@ -244,6 +270,29 @@ mod tests {
         let other = format!("\u{feff}{}", objects_to_csv(plain).replace('\n', "\r\n"));
         assert_eq!(objects_from_csv(&other).unwrap(), plain);
         assert!(objects_from_csv(&objects_to_csv(&[])).unwrap().is_empty());
+    }
+
+    #[test]
+    fn border_notes_and_old_tables() {
+        let mut t: Vec<ObjectRecord> = Vec::new();
+        for (i, (border, name)) in BORDERS.iter().enumerate() {
+            let o = ObjectRecord { id: i as u32 + 1, border: *border, ..table()[1].clone() };
+            let text = objects_to_csv(std::slice::from_ref(&o));
+            assert!(text.lines().next().unwrap().ends_with(",region,border"));
+            assert!(text.trim_end().ends_with(name), "{text}");
+            t.push(o);
+        }
+        assert_eq!(objects_from_csv(&objects_to_csv(&t)).unwrap(), t);
+        // A table of an older version: no border column.
+        let plain = ObjectRecord { border: BorderNote::Inside, class: "particle".into(), ..table()[1].clone() };
+        let new = objects_to_csv(std::slice::from_ref(&plain));
+        let old = new.replace(",region,border", ",region").replace(",inside\n", "\n");
+        assert_ne!(old, new);
+        assert_eq!(objects_from_csv(&old).unwrap(), std::slice::from_ref(&plain));
+        // The number of columns of a row must match the header of its own table.
+        assert!(objects_from_csv(&new.replace(",region,border", ",region")).is_err());
+        assert!(objects_from_csv(&new.replace(",inside\n", "\n")).is_err());
+        assert!(objects_from_csv(&new.replace(",inside", ",outside")).is_err());
     }
 
     #[test]

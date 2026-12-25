@@ -2,7 +2,7 @@
 
 use crate::check_block;
 use rayon::prelude::*;
-use rvox_core::{BlockU32, CancelToken, Error, ObjectRecord, ObjectState, Result, Volume, VoxelBox};
+use rvox_core::{BlockU32, BorderNote, CancelToken, Error, ObjectRecord, ObjectState, Result, Volume, VoxelBox};
 use std::collections::HashMap;
 use std::f64::consts::PI;
 
@@ -58,11 +58,14 @@ impl Sums {
     }
 }
 
-/// Sums of the objects that have voxels in slice `z` of the id block.
+/// Sums of the objects that have voxels in slice `z` of the id block. Only the voxels inside
+/// `region` (in block indices) are summed; the neighbour test of the faces looks at the whole
+/// block.
 fn slice_sums(
     ids: &BlockU32,
     count: u32,
     z: u32,
+    region: VoxelBox,
     volume: &Volume,
     origin: [u32; 3],
     value: &(impl Fn(usize) -> u32 + Sync),
@@ -71,9 +74,10 @@ fn slice_sums(
     let (row, plane) = (nx as usize, nx as usize * ny as usize);
     let dims = volume.dims();
     let mut out: HashMap<u32, Sums> = HashMap::new();
-    for y in 0..ny {
+    let end = region.end();
+    for y in region.origin[1]..end[1] {
         let base = plane * z as usize + row * y as usize;
-        for x in 0..nx {
+        for x in region.origin[0]..end[0] {
             let i = base + x as usize;
             let id = ids.data[i];
             if id == 0 {
@@ -161,6 +165,7 @@ fn record(id: u32, s: &Sums, spacing: [f64; 3], origin: [u32; 3]) -> ObjectRecor
         confidence: 0.0,
         count: 1,
         region: String::new(),
+        border: BorderNote::Inside,
     };
     if s.n == 0 {
         return r;
@@ -190,11 +195,12 @@ fn record(id: u32, s: &Sums, spacing: [f64; 3], origin: [u32; 3]) -> ObjectRecor
     // it gets 1; long, flat or ragged objects have more area and get less.
     r.sphericity = (PI.cbrt() * (6.0 * r.volume_um3).powf(2.0 / 3.0) / area).min(1.0);
 
-    let mut centre = [0.0; 3];
     for a in 0..3 {
         // Centroid = mean of the voxel positions (sum / number).
-        centre[a] = s.pos[a] as f64 / n;
-        r.centroid_vox[a] = origin[a] as f64 + centre[a];
+        // The positions are relative to the block, so `origin * n` moves the sum into the
+        // volume first. The division is then the same for every block that holds the
+        // object. Example: voxels 1 and 2 of a block at 10: (10 * 2 + 3) / 2 = 11.5.
+        r.centroid_vox[a] = (origin[a] as u64 * s.n + s.pos[a]) as f64 / n;
         // In um, from the outer corner of the volume: voxel i has its centre at
         // (i + 0.5) * voxel size.
         r.centroid_um[a] = (r.centroid_vox[a] + 0.5) * spacing[a];
@@ -255,6 +261,21 @@ pub fn measure_objects(
     origin: [u32; 3],
     cancel: &CancelToken,
 ) -> Result<Vec<ObjectRecord>> {
+    measure_region(ids, count, volume, origin, VoxelBox::new([0; 3], ids.size), cancel)
+}
+
+/// [`measure_objects`], but only the voxels inside `region` (block indices, inside the block)
+/// belong to the records. A face towards a voxel with the same id outside the region is not
+/// surface: the object goes on there. The tiled run measures the pieces of a too large
+/// object with this.
+pub(crate) fn measure_region(
+    ids: &BlockU32,
+    count: u32,
+    volume: &Volume,
+    origin: [u32; 3],
+    region: VoxelBox,
+    cancel: &CancelToken,
+) -> Result<Vec<ObjectRecord>> {
     let n = check_block(ids, "ids")?;
     let dims = volume.dims().as_array();
     if (0..3).any(|a| origin[a] as u64 + ids.size[a] as u64 > dims[a] as u64) {
@@ -272,21 +293,21 @@ pub fn measure_objects(
         Vec::new()
     } else if let Some(data) = volume.as_u8() {
         let value = |i: usize| data[i] as u32;
-        (0..ids.size[2])
+        (region.origin[2]..region.end()[2])
             .into_par_iter()
             .map(|z| {
                 cancel.check()?;
-                slice_sums(ids, count, z, volume, origin, &value)
+                slice_sums(ids, count, z, region, volume, origin, &value)
             })
             .collect::<Result<_>>()?
     } else {
         let data = volume.as_u16().ok_or_else(|| Error::unsupported("voxel type of the volume"))?;
         let value = |i: usize| data[i] as u32;
-        (0..ids.size[2])
+        (region.origin[2]..region.end()[2])
             .into_par_iter()
             .map(|z| {
                 cancel.check()?;
-                slice_sums(ids, count, z, volume, origin, &value)
+                slice_sums(ids, count, z, region, volume, origin, &value)
             })
             .collect::<Result<_>>()?
     };

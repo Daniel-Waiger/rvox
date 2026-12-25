@@ -1,7 +1,7 @@
 //! Rules that turn measurements into classes.
 
 use crate::SplitOptions;
-use rvox_core::{ObjectRecord, ObjectState};
+use rvox_core::{BorderNote, ObjectRecord, ObjectState};
 use std::f64::consts::PI;
 
 // The class names are shared with the other crates through rvox-core.
@@ -164,6 +164,14 @@ fn single_volume(objects: &[ObjectRecord], rules: &ObjectRules) -> Option<f64> {
 /// Example: single volume 2500 um^3, factor 1.6: an object of 6900 um^3 is above
 /// 4000 um^3, so it is a clump of round(6900 / 2500) = 3.
 ///
+/// A record with [`BorderNote::Piece`] is a part of an object that was too large to process
+/// whole (tiled run). Its size and shape say nothing about single particles, so it skips the
+/// rules above: it is always a "clump" with state `NeedsReview` and confidence 0.5, and its
+/// count is `round(piece volume / single volume)` with NO minimum, so that the counts of the
+/// pieces of one object add up to about the right number (a small piece counts 0 or 1).
+/// Without a single volume its count is 1. A piece that the user decided keeps state,
+/// class and count.
+///
 /// State: `NeedsReview` for every clump and for objects closer than `review_margin` to a limit
 /// that decides their class, else `Found`.
 ///
@@ -178,7 +186,8 @@ pub fn apply_rules(objects: &mut [ObjectRecord], rules: &ObjectRules) -> RulesOu
             o.confidence = 1.0;
             continue;
         }
-        let (class, conf, near) = classify(o, rules);
+        let (class, conf, near) =
+            if o.border == BorderNote::Piece { (CLUMP, 0.5, true) } else { classify(o, rules) };
         o.class.clear();
         o.class.push_str(class);
         o.confidence = conf;
@@ -200,7 +209,15 @@ pub fn apply_rules(objects: &mut [ObjectRecord], rules: &ObjectRules) -> RulesOu
         }
     }
     for o in objects.iter_mut() {
-        if o.class == CLUMP && (!decided(o.state) || o.count < 2) {
+        if o.border == BorderNote::Piece {
+            if !decided(o.state) {
+                // count = volume of this piece / volume of one particle, rounded. No minimum:
+                // one object is cut into several pieces and each counts its own share.
+                // Example: single volume 100 um^3, pieces of 260, 130 and 40 um^3 count
+                // 3 + 1 + 0 = 4, close to 430 / 100.
+                o.count = single.map_or(1, |v| (o.volume_um3 / v).round() as u32);
+            }
+        } else if o.class == CLUMP && (!decided(o.state) || o.count < 2) {
             // count = volume of the clump / volume of one particle, rounded, at least 2.
             // (`as u32` turns a value that is not a number into 0 and caps very large ones.)
             o.count = single.map_or(2, |v| ((o.volume_um3 / v).round() as u32).max(2));
@@ -264,6 +281,7 @@ mod tests {
             confidence: 0.0,
             count: 1,
             region: String::new(),
+            border: BorderNote::Inside,
         }
     }
 
@@ -379,6 +397,44 @@ mod tests {
         let mut t = vec![rec(1, 20.0, 0.9, 1.0)];
         apply_rules(&mut t, &exact);
         assert_eq!((t[0].confidence, t[0].state), (0.5, ObjectState::Found));
+    }
+
+    #[test]
+    fn pieces_are_clumps_without_a_minimum_count() {
+        let single = PI * 30f64.powi(3) / 6.0;
+        let piece = |id, share: f64| {
+            let mut o = rec(id, 30.0, 0.95, 1.0);
+            o.border = BorderNote::Piece;
+            o.volume_um3 = share * single;
+            o
+        };
+        // The pieces look like particles (or like debris), and are clumps all the same.
+        let mut t = vec![rec(1, 30.0, 0.95, 1.0), piece(2, 2.6), piece(3, 1.3), piece(4, 0.4), piece(5, 0.0)];
+        t[4].equiv_diameter_um = 0.0;
+        let out = apply_rules(&mut t, &rules());
+        assert_eq!(t.iter().map(|o| o.count).collect::<Vec<_>>(), [1, 3, 1, 0, 0]);
+        for o in &t[1..] {
+            assert_eq!((o.class.as_str(), o.state, o.confidence), ("clump", ObjectState::NeedsReview, 0.5));
+        }
+        // The pieces do not take part in the single volume; 2.6 + 1.3 + 0.4 = 4.3 particles.
+        assert_eq!(out.single_volume_um3, Some(single));
+        assert_eq!((out.particles, out.clumps, out.in_clumps, out.to_review, out.rejected), (1, 4, 4, 4, 0));
+        let before = t.clone();
+        assert_eq!(apply_rules(&mut t, &rules()), out);
+        assert_eq!(t, before);
+
+        // What the user decided stays, also a count below 2.
+        t[1].state = ObjectState::Accepted;
+        t[1].count = 1;
+        t[2].state = ObjectState::Rejected;
+        let out = apply_rules(&mut t, &rules());
+        assert_eq!((t[1].class.as_str(), t[1].count, t[1].confidence), ("clump", 1, 1.0));
+        assert_eq!((t[2].state, t[2].count), (ObjectState::Rejected, 1));
+        assert_eq!((out.clumps, out.in_clumps, out.rejected), (3, 1, 1));
+
+        // No particle and no size limits: nothing to divide by.
+        let mut t = vec![piece(1, 7.0)];
+        assert_eq!(apply_rules(&mut t, &ObjectRules::default()).in_clumps, 1);
     }
 
     #[test]
