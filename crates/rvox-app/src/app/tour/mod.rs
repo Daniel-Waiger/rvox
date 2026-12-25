@@ -986,13 +986,15 @@ impl Tour {
                 rec(&format!("region.menu.{}", name.to_ascii_lowercase()), r.expand2(vec2(8.0, 3.0)));
             }
         }
-        for (id, label) in [("3d", "3D view"), ("slice", "Slice view")] {
+        for (id, label) in [("3d", "3D view"), ("slice", "Slice view"), ("datasets", "Datasets"), ("compare", "Compare")] {
             if let Some(r) = in_rect("region.tabs", label) {
                 rec(&format!("region.tab.{id}"), r.expand2(vec2(14.0, 3.0)));
             }
         }
         if let Some(c) = rvox_ui_help::rect_of(ctx, "region.central") {
             match app.tab {
+                Tab::Datasets => rec("region.datasets", c),
+                Tab::Compare => rec("region.compare", c),
                 Tab::View3d => rec("region.viewport", c),
                 Tab::Slice => {
                     rec("region.slice", c);

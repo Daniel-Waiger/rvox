@@ -67,6 +67,8 @@ pub fn run_action(app: &mut RvoxApp, ctx: &Context, cmd: &Cmd) -> Result<(), Str
         Cmd::Tab(t) => app.set_tab(match t {
             super::script::TabName::View3d => Tab::View3d,
             super::script::TabName::Slice => Tab::Slice,
+            super::script::TabName::Datasets => Tab::Datasets,
+            super::script::TabName::Compare => Tab::Compare,
         }),
         Cmd::Plane(p) => {
             let v = app.state.volume.clone();

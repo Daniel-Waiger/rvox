@@ -26,6 +26,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 pub(crate) mod tour;
+mod analysis;
 mod update_ui;
 
 const TARGET_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -167,6 +168,22 @@ struct DiagWindow {
 pub enum Tab {
     View3d,
     Slice,
+    /// The scans of the analysis project (only with an open project).
+    Datasets,
+    /// The comparison of the groups (only with an open project).
+    Compare,
+}
+
+impl Tab {
+    /// Label, help topic and tour region of a tab.
+    fn info(self) -> (&'static str, &'static str) {
+        match self {
+            Tab::View3d => ("3D view", "tabs.3d"),
+            Tab::Slice => ("Slice view", "tabs.slice"),
+            Tab::Datasets => ("Datasets", "tabs.datasets"),
+            Tab::Compare => ("Compare", "tabs.compare"),
+        }
+    }
 }
 
 struct Shot {
@@ -236,6 +253,8 @@ pub struct RvoxApp {
     tour: Option<tour::Tour>,
     /// Software updates: the background work and the update window.
     update: crate::update::Updater,
+    /// The analysis screens (project, train, count, compare).
+    analysis: analysis::Analysis,
 }
 
 impl RvoxApp {
@@ -367,6 +386,7 @@ impl RvoxApp {
             export_done: None,
             tour,
             update: crate::update::Updater::for_this_program(),
+            analysis: analysis::Analysis::new(),
         };
         match cli.plane.as_deref() {
             Some("xy") | None => {}
@@ -687,6 +707,7 @@ impl RvoxApp {
         self.poll_dialog(ctx);
         self.poll_task();
         self.pump_movie();
+        analysis::poll(self, ctx);
         if self.state.tick_interaction(now) {
             self.state.invalidate_render();
         }
@@ -751,7 +772,7 @@ impl RvoxApp {
     fn set_tab(&mut self, tab: Tab) {
         if self.tab != tab {
             self.tab = tab;
-            if tab == Tab::Slice {
+            if tab != Tab::View3d {
                 // The hidden timeline cannot advance playback.
                 self.state.timeline.playing = false;
             }
@@ -896,6 +917,8 @@ impl RvoxApp {
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                 }
             });
+            let m_project = ui.menu_button("Project", |ui| analysis::project::menu(self, ui));
+            tip(m_project.response, "menu.project");
             tip(m_file.response, "menu.file");
             let m_view = ui.menu_button("View", |ui| {
                 let views_menu = ui.menu_button("Standard views", |ui| {
@@ -1160,6 +1183,15 @@ impl RvoxApp {
                 });
                 if self.tab == Tab::Slice {
                     self.slice_sections(ui, force);
+                    analysis::train::sections(self, ui, force);
+                    return;
+                }
+                if self.tab == Tab::Datasets {
+                    analysis::project::side(self, ui, force);
+                    return;
+                }
+                if self.tab == Tab::Compare {
+                    analysis::compare::side(self, ui, force);
                     return;
                 }
                 sections::section(ui, "Load options", false, force, |ui| {
@@ -1224,6 +1256,7 @@ impl RvoxApp {
                         self.state.request_view(r);
                     }
                 });
+                analysis::count::sections(self, ui, force);
             });
         });
     }
@@ -1418,8 +1451,11 @@ impl RvoxApp {
                 ctx.set_cursor_icon(egui::CursorIcon::Crosshair);
             }
 
-            // Camera input.
-            if place_light {
+            // Camera input. A pick tool of the Count screen can take the left button.
+            let picking = analysis::count::viewport_input(self, &resp, rect, vp);
+            if picking {
+                // The pick tool used the pointer.
+            } else if place_light {
                 if let Some(pos) = resp.interact_pointer_pos() {
                     self.state.place_light(panels::overlay::viewport_light_dir(pos, rect), now);
                 }
@@ -1454,6 +1490,7 @@ impl RvoxApp {
                 ctx.request_repaint_after(crate::state::INTERACT_IDLE + Duration::from_millis(20));
             }
 
+            analysis::count::sync_overlay(self);
             self.render_viewport(full);
 
             let painter = ui.painter_at(rect);
@@ -1465,6 +1502,7 @@ impl RvoxApp {
                 painter.image(t.id, rect, uv, Color32::WHITE);
             }
             self.paint_overlays(&painter, rect, vp);
+            analysis::count::paint_viewport(self, &painter, rect, vp);
             self.paint_welcome(ui, rect);
             if ctx.input(|i| !i.raw.hovered_files.is_empty()) {
                 painter.rect_filled(rect, 0.0, Color32::from_black_alpha(160));
@@ -1476,17 +1514,23 @@ impl RvoxApp {
     /// Compact tab strip over the central area.
     fn tab_strip(&mut self, ui: &mut egui::Ui) {
         let mut want = self.tab;
-        let active_topic = if self.tab == Tab::View3d { "tabs.3d" } else { "tabs.slice" };
+        // The analysis tabs exist only with an open project.
+        if !self.analysis.has_project() && matches!(self.tab, Tab::Datasets | Tab::Compare) {
+            self.tab = Tab::View3d;
+        }
+        let tabs: &[Tab] = if self.analysis.has_project() { &[Tab::View3d, Tab::Slice, Tab::Datasets, Tab::Compare] } else { &[Tab::View3d, Tab::Slice] };
+        let active_topic = self.tab.info().1;
         egui::Panel::top("tabs").resizable(false).exact_size(30.0).frame(egui::Frame::new().fill(Color32::from_gray(20))).show(ui, |ui| {
             rvox_ui_help::record_rect(ui.ctx(), "region.panel.tabs", ui.max_rect());
             ui.horizontal_centered(|ui| {
                 ui.add_space(6.0);
-                for (tab, label) in [(Tab::View3d, "3D view"), (Tab::Slice, "Slice view")] {
+                for &tab in tabs {
+                    let (label, topic) = tab.info();
                     let active = self.tab == tab;
                     let galley = ui.painter().layout_no_wrap(label.to_string(), egui::FontId::proportional(14.0), Color32::WHITE);
                     let size = egui::vec2(galley.size().x + 28.0, 26.0);
                     let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
-                    let resp = tip(resp, if tab == Tab::View3d { "tabs.3d" } else { "tabs.slice" });
+                    let resp = tip(resp, topic);
                     let fill = if active {
                         Color32::from_gray(52)
                     } else if resp.hovered() {
@@ -1591,6 +1635,7 @@ impl RvoxApp {
             }
             self.refresh_slice_texture(&ctx, &v);
             let slice = self.slice.slice_ref();
+            analysis::train::prepare_slice(self, &ctx, &v, slice);
             let (w, h) = rvox_proc::slice_dims(&v, slice.axis);
             let frame = rvox_measure::VoxelFrame::from_volume(&v);
             let input = SliceViewInput {
@@ -1605,7 +1650,9 @@ impl RvoxApp {
                 wand_preview: None,
             };
             let extras = SliceViewExtras { highlight_label: self.slice.highlight_label.clone(), ..Default::default() };
-            let out = self.slice.viewer.show_with(ui, input, extras);
+            let paint = analysis::slice_paint(&self.analysis, slice);
+            let out = self.slice.viewer.show_painted(ui, input, extras, paint);
+            analysis::train::after_slice(self, &out, &v, slice);
             let before = self.slice.hover_text.clone();
             if let Some((sev, text)) = self.slice.apply_viewer_output(&out, &v, self.state.preview_only) {
                 self.state.message(sev, text);
@@ -1643,6 +1690,7 @@ impl RvoxApp {
             self.refresh_ortho_texture(ctx, v, axis);
             let r = rects[i].translate(rect.min.to_vec2());
             let slice = self.slice.slice_of(axis);
+            analysis::train::prepare_slice(self, ctx, v, slice);
             let (w, h) = rvox_proc::slice_dims(v, axis);
             let input = SliceViewInput {
                 texture: self.ortho_tex[slot].as_ref(),
@@ -1657,7 +1705,9 @@ impl RvoxApp {
             };
             let extras = SliceViewExtras { crosshair: self.slice.crosshair.then(|| pane_crosshair(axis, self.slice.index)), accent: Some(plane_color(axis)), highlight_label: self.slice.highlight_label.clone() };
             let viewer = &mut self.slice.ortho_viewers[slot];
-            let out = ui.scope_builder(egui::UiBuilder::new().id_salt(("ortho_pane", i)).max_rect(r), |ui| viewer.show_with(ui, input, extras)).inner;
+            let paint = analysis::slice_paint(&self.analysis, slice);
+            let out = ui.scope_builder(egui::UiBuilder::new().id_salt(("ortho_pane", i)).max_rect(r), |ui| viewer.show_painted(ui, input, extras, paint)).inner;
+            analysis::train::after_slice(self, &out, v, slice);
             if let Some((sev, text)) = self.slice.apply_pane_output(axis, &out, v, self.state.preview_only) {
                 self.state.message(sev, text);
             }
@@ -1941,6 +1991,7 @@ impl RvoxApp {
     }
 
     fn windows(&mut self, ctx: &egui::Context) {
+        analysis::windows(self, ctx);
         self.export_done_window(ctx);
         self.clear_cache_window(ctx);
         // Error dialog.
@@ -2192,6 +2243,10 @@ impl eframe::App for RvoxApp {
             self.timeline_panel(ui);
         }
         probe.note(ui, "region.timeline");
+        if self.analysis.has_project() {
+            analysis::project::left_panel(self, ui);
+        }
+        probe.note(ui, "region.project");
         if self.show_side {
             self.side_panel(ui);
         }
@@ -2202,6 +2257,8 @@ impl eframe::App for RvoxApp {
         match self.tab {
             Tab::View3d => self.central(ui),
             Tab::Slice => self.central_slice(ui),
+            Tab::Datasets => analysis::project::central(self, ui),
+            Tab::Compare => analysis::compare::central(self, ui),
         }
         self.update_tick(&ctx);
         self.windows(&ctx);
@@ -2225,6 +2282,7 @@ impl eframe::App for RvoxApp {
     }
 
     fn on_exit(&mut self) {
+        analysis::on_exit(self);
         self.update.shutdown();
         self.state.cancel_load();
         self.cancel_movie();

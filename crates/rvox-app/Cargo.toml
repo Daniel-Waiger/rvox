@@ -34,6 +34,16 @@ rvox-measure = { workspace = true }
 rvox-ui-slice = { workspace = true }
 rvox-ui-help = { workspace = true }
 rvox-update = { workspace = true }
+rvox-workspace = { path = "../rvox-workspace" }
+rvox-train = { path = "../rvox-train" }
+rvox-count = { path = "../rvox-count" }
+rvox-project = { path = "../rvox-project" }
+rvox-labels = { workspace = true }
+rvox-objects = { path = "../rvox-objects" }
+rvox-pick = { path = "../rvox-pick" }
+rvox-stats = { path = "../rvox-stats" }
+rvox-forest = { workspace = true }
+rvox-features = { workspace = true }
 eframe = { workspace = true }
 egui = { workspace = true }
 egui-wgpu = { workspace = true }

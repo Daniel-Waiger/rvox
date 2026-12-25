@@ -363,6 +363,8 @@ pub fn parse_key_combo(s: &str) -> PResult<KeyCombo> {
 pub enum TabName {
     View3d,
     Slice,
+    Datasets,
+    Compare,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -656,7 +658,7 @@ fn parse_line(tokens: &[String]) -> PResult<Cmd> {
             Cmd::LoadOptions { step, cache }
         }
         "reload" => Cmd::Reload,
-        "tab" => Cmd::Tab(one_of(&a.word("tab")?, "tab", &[("3d", TabName::View3d), ("view3d", TabName::View3d), ("slice", TabName::Slice)])?),
+        "tab" => Cmd::Tab(one_of(&a.word("tab")?, "tab", &[("3d", TabName::View3d), ("view3d", TabName::View3d), ("slice", TabName::Slice), ("datasets", TabName::Datasets), ("compare", TabName::Compare)])?),
         "plane" => Cmd::Plane(one_of(&a.word("plane")?, "plane", &[("xy", PlaneSel::Xy), ("xz", PlaneSel::Xz), ("yz", PlaneSel::Yz), ("ortho", PlaneSel::Ortho)])?),
         "slice" => {
             let plane = one_of(&a.word("plane")?, "plane", &[("xy", PlaneName::Xy), ("xz", PlaneName::Xz), ("yz", PlaneName::Yz)])?;
