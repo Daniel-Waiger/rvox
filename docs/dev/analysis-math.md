@@ -99,6 +99,8 @@ Line numbers are not given because they move; search for the function name.
 | `U = rank sum of group 1 - n1 (n1 + 1) / 2` | `hypothesis.rs`, `mann_whitney` | The number of pairs (one value of each group) in which group 1 is larger. |
 | `count(n1, n2, U) = count(n1 - 1, n2, U - n2) + count(n1, n2 - 1, U)` | `hypothesis.rs`, `u_distribution` | Counts every possible arrangement, for the exact p-value of small groups without ties. |
 | `z = (|U - n1 n2 / 2| - 0.5) / sqrt(variance)` | `hypothesis.rs` | The approximation for larger groups or ties. |
+| `N! / (n1! * n2! * ...)` | `hypothesis.rs`, `arrangements` | The number of ways to deal all specimens into the groups. 3 and 3: 20. Three groups of 4: 34 650. |
+| `p = (ways at least as far apart as observed) / (all ways)` | `hypothesis.rs`, `exact_rank_p` | The exact p-value: every way of dealing the group names is counted. Used when there are at most 2 million ways; it is right with equal values and small groups. Larger cases use the two approximations above. |
 | `2 / C(n1 + n2, n1)` | `hypothesis.rs`, `smallest_exact_p` | The smallest p-value the group sizes allow. 3 and 3 specimens: 0.1. |
 | sorted p-values times `m`, `m - 1`, ... | `hypothesis.rs`, `holm` | Correction for many pair comparisons. |
 | `H / (N - 1)`; `1 - 2 U / (n1 n2)` | `hypothesis.rs` | Effect sizes: the share of the rank variation that the groups explain; the share of pairs where the second group is larger minus the share where the first is. |
@@ -112,4 +114,5 @@ Line numbers are not given because they move; search for the function name.
 | `base * (ambient + intensity * diffuse * n_dot_l) + intensity * specular * highlight` | `shader.wgsl`, `shade` | Ambient light reaches every surface. The diffuse part is strongest where the surface faces the light. The specular part is the small bright reflection. Intensity is the brightness of the light itself. |
 | `normalize(light position - sample position)` | `shader.wgsl`, `light_direction` | A point light: each sample is lit from where the light is. |
 | world direction to view direction with the camera axes | `renderer.rs`, `light_values` | A light fixed to the specimen is turned into the camera's view each frame. |
+| `value = a + (b - a) * u`; the direction turns along the shortest arc | `rvox-anim/src/lib.rs`, `interp_lighting` | The light between two keyframes of the flight recorder, at the share `u` of the way. |
 | pointer position in the circle to a direction on the front half of a ball | `light.rs`, `offset_to_dir` | Dragging on the light ball or in the view with `L`. |

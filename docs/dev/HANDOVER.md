@@ -199,7 +199,7 @@ What exists:
 
 Checks that were run, and their limits:
 
-- `cargo test --workspace --no-fail-fast`: 797 passed, 2 failed. The 2 failures are in
+- `cargo test --workspace --no-fail-fast`: 802 passed, 2 failed. The 2 failures are in
   `rvox-app` and only on Linux (`player::tests::page_embeds_the_movie_and_escapes_names`,
   `app::tour::capture::tests::recorder_reorders_frames`); they failed before this work too.
 - The work was done on Linux without a GPU and without a display. `rvox-app` compiles there
@@ -234,9 +234,10 @@ Known limits and open decisions:
   Particles of 7 voxels across leave less than half a voxel of depth.
 - The sphericity estimate is too high for boxy shapes (a 3 x 3 x 30 rod gets 0.80). Elongation
   catches rods.
-- With ties and small groups the Mann-Whitney p-value is an approximation. An exact
-  permutation test is not written. The Kruskal-Wallis p-value is always an approximation.
-- The flight recorder does not store the light: a key frame has no field for it.
+- Rank tests give an exact p-value (every arrangement counted) up to 2 million arrangements,
+  with equal values too. Larger cases use the normal or the chi-square approximation; the
+  result says which. Small groups limit the p-value itself: 3 against 3 cannot go below 0.1.
+- A key frame stores the light (`Keyframe::lighting`) and the light is interpolated in playback and in movie export. A key frame of an older project file, and a turntable, have no light and leave it as it is. Not seen on a screen.
 - Connected components and the split need the mask of the region in memory. A whole
   2000 x 2000 x 1000 scan must be done region by region. Merging regions is not written.
 - `docs/dev/analysis-math.md` lists every formula with its place in the code.
