@@ -56,7 +56,35 @@ The priorities, in this order:
 
 *Click in one view to move the crosshair in the other two.*
 
-**Flight recorder.** Record camera and clipping keyframes, or generate a turntable. Export PNG or TIFF frames, or an AVI or MP4 movie.
+**Flight recorder.** Record camera, clipping and light keyframes, or generate a turntable. Export PNG or TIFF frames, or an AVI or MP4 movie.
+
+### New in the source, for version 0.2.0
+
+These parts are in `main`. They are not in the 0.1.1 download. They were tested with synthetic scans on a software graphics driver only, not yet on Windows, on a real graphics card or on real scans.
+
+**Light.** Set the direction and the intensity of the light: drag on a light ball, or hold `L` and drag in the 3-D view. The light can follow your view or stay fixed to the specimen, and it can be a point near the volume.
+
+**Analysis project.** A project holds many scans in groups, the classifiers and the results. When you make a project, a calculator says how many voxels lie across your smallest object in each scan, and warns when that is too few to count or to measure.
+
+**Train a classifier with a brush.** Paint a few strokes of each class on a slice. RVox learns from them (a random forest on image features) and colours the scan. Features and prediction run on the GPU; there is a processor fallback.
+
+![The Slice view tab after training: painted strokes and the prediction on a slice of a synthetic scan](docs/manual/img/09/train.png)
+
+*Three classes after some strokes on a synthetic demo scan. Strong colours are painted voxels, light colours are the prediction.*
+
+**Count particles.** Count the objects of a class in a whole scan, or pick them in the 3-D view with a wand or a spray. Touching particles are split, clumps are counted by volume, and a review queue shows the objects that the program is not sure about. **Run on all** counts every scan of the project.
+
+![The 3-D view with three picked objects and the Pick and Count sections, on the built-in phantom](docs/manual/img/09/count.png)
+
+*Three picked objects on the built-in phantom.*
+
+**Compare groups.** One value for each specimen, plotted by group, with a rank test (Mann-Whitney or Kruskal-Wallis, exact p-values for small groups). The exported table says which classifier and which rules made each number.
+
+![The Compare tab: a dot plot of three groups, the test and the pair table, on a synthetic demo project](docs/manual/img/09/compare.png)
+
+*A synthetic demo project with three groups. The numbers are examples only.*
+
+**Software updates.** RVox looks for a new version once a day and shows what changed. You can update, skip a version, or go back to the version that you had.
 
 ## Speed
 
@@ -118,20 +146,23 @@ RVox also works without a window.
 | `demo` | Render the built-in phantom (no dataset needed) | `rvox demo --out demo.png` |
 | `play` | Play an exported MP4 in your web browser | `rvox play spin.mp4` |
 | `diagnostics` | Print the GPU and system report | `rvox diagnostics` |
+| `update` | Check for a new version, install it, or go back (in `main`, not in 0.1.1) | `rvox update check` |
 
 Use `rvox <command> --help` for all options. The global option `--backend auto|vulkan|dx12` picks the graphics API.
 
 ## Documentation
 
-- [User manual](docs/manual/README.md) - every menu and tool in eight chapters, with before and after pictures. In the program, an **i** button opens the manual at the topic. The manual page has a search field.
+- [User manual](docs/manual/README.md) - every menu and tool in nine chapters, with before and after pictures. In the program, an **i** button opens the manual at the topic. The manual page has a search field.
 - [Intro video](docs/video/rvox-intro.mp4) - RVox in 30 seconds, without sound.
 - [Tutorials](docs/manual/08-tutorials.md) - three step-by-step tutorials, each with a video: look at a dataset, measure a structure, make a movie.
+- [Analysis chapter](docs/manual/09-analysis.md) - projects, training, counting, review and group comparison, with their limits.
+- [docs/dev/analysis-math.md](docs/dev/analysis-math.md) - every formula of the analysis tools in plain words, with its place in the code.
 - [DESIGN.md](DESIGN.md) - goals, conventions and structure.
 - [docs/README.md](docs/README.md) - index of the documentation folder.
 
 ## Project layout
 
-One Cargo workspace with 19 crates. Each crate has one job. The application depends on the layers below it.
+One Cargo workspace with 33 crates. Each crate has one job. The application depends on the layers below it.
 
 ```mermaid
 graph TD
@@ -140,16 +171,19 @@ graph TD
     gpu[Rendering and output]
     load[Loading]
     maths[Maths and measurement]
+    analysis[Analysis]
     core[rvox-core]
     app --> ui
     app --> gpu
     app --> load
     app --> maths
+    app --> analysis
     ui --> maths
     ui --> core
     gpu --> core
     load --> core
     maths --> core
+    analysis --> core
 ```
 
 | Crate | Responsibility |
@@ -172,14 +206,26 @@ graph TD
 | `rvox-ui-panels` | Side panels and viewport overlays |
 | `rvox-ui-slice` | Slice view and the Measure panel |
 | `rvox-ui-help` | Shared help layer (tooltips) |
+| `rvox-ui-analysis` | Panels of the analysis screens |
+| `rvox-features`, `rvox-features-gpu` | Image features for the classifier, on the processor and as GPU compute shaders |
+| `rvox-forest`, `rvox-forest-gpu` | Random forest: training, and prediction on the processor and on the GPU |
+| `rvox-labels` | Brush labels with undo; label and object volume files |
+| `rvox-objects` | Connected objects, distance map, split of touching objects, measurements and rules |
+| `rvox-pick` | Picking in the 3-D view: wand, spray, find similar |
+| `rvox-project` | The analysis project folder: scans, groups, classifier versions, results |
+| `rvox-stats` | Group comparison: rank tests, exact p-values, dot-plot layout |
+| `rvox-workspace`, `rvox-train`, `rvox-count` | The open project, the training session and the count, for the screens |
+| `rvox-update` | Software updates: check, checked download, install, go back |
 | `rvox-app` | The GUI application and the command line |
 
-In the diagram, "UI crates" are `rvox-ui-tf`, `rvox-ui-panels`, `rvox-ui-slice` and `rvox-ui-help`; "Rendering and output" are `rvox-render`, `rvox-camera`, `rvox-anim`, `rvox-export` and `rvox-tf`; "Loading" is `rvox-loader` with `rvox-dataset`, `rvox-decode`, `rvox-cache` and `rvox-formats`; "Maths and measurement" are `rvox-proc` and `rvox-measure`. `rvox-session` sits beside them.
+In the diagram, "UI crates" are `rvox-ui-tf`, `rvox-ui-panels`, `rvox-ui-slice`, `rvox-ui-analysis` and `rvox-ui-help`; "Analysis" are the crates from `rvox-features` to `rvox-count` in the table, and `rvox-update` belongs to the application; "Rendering and output" are `rvox-render`, `rvox-camera`, `rvox-anim`, `rvox-export` and `rvox-tf`; "Loading" is `rvox-loader` with `rvox-dataset`, `rvox-decode`, `rvox-cache` and `rvox-formats`; "Maths and measurement" are `rvox-proc` and `rvox-measure`. `rvox-session` sits beside them.
 
 ## Status and limits
 
 - Early software (v0.1). Checked on a synthetic phantom and on one real embryo scan. Other scanners and data are untested.
-- About 400 automated tests cover the crates. Windows is the first target; other systems are not tested.
+- About 1090 automated tests cover the crates. Windows is the first target; other systems are not tested.
+- The analysis tools, the light controls and the software updates are new and are not in a release yet. They were tested with synthetic scans and a software graphics driver only. Check some counts by hand before you use the numbers.
+- The classifier uses the grey values as they are stored: reconstruct all scans of one analysis project with the same settings.
 - The user manual, the tooltips and the three video tutorials were made with one example scan. Windows file dialogs are described in words; a script cannot show them.
 - There is no installer. Download the zip from the Releases page, or build from source. The program is not code-signed.
 - The download was tested on Windows Server 2019 only. Windows 10 and 11 are expected to work, but are not tested.
