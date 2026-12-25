@@ -16,6 +16,7 @@
 //!   labels/<dataset id>.rvlbl        training labels (written elsewhere; path only)
 //!   classifiers/<name>-v<version>.json
 //!   results/<dataset id>/<name>-v<version>/labels.rvseg, objects.csv, provenance.json
+//!   results/<dataset id>/picks/      the same files for objects the user picked
 //! ```
 //!
 //! ## Usage
@@ -42,6 +43,9 @@
 //! # Ok(()) }
 //! ```
 //!
+//! Objects that the user picked, with no classifier, are stored in the same way with
+//! [`ProjectStore::begin_pick_result`] (classifier name [`PICKS_NAME`], version 0).
+//!
 //! ## Rules
 //! * Nothing changes on disk in `project.json` until [`ProjectStore::save`]. Classifier
 //!   files and `provenance.json` are written at once.
@@ -67,7 +71,7 @@ pub use datasets::SourceStatus;
 pub use files::{hash_text, safe_id};
 pub use fingerprint::fingerprint;
 pub use lock::LockInfo;
-pub use results::{ResultStatus, StaleReason};
+pub use results::{PICKS_NAME, ResultStatus, StaleReason};
 pub use store::ProjectStore;
 pub use time::{now_rfc3339, rfc3339_from_unix};
 

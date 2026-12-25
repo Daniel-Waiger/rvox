@@ -7,6 +7,15 @@ use rvox_core::{ClassifierRef, Error, PixelClassifier, Result, ResultRef, Review
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 
+/// The name under which [`ProjectStore::begin_pick_result`] stores objects that the user
+/// picked: a "classifier name" with version 0 that no classifier may use.
+pub const PICKS_NAME: &str = "picks";
+
+/// A result that no classifier made (version 0, no hash).
+fn is_pick_result(r: &ResultRef) -> bool {
+    r.classifier_name == PICKS_NAME && r.classifier_version == 0 && r.classifier_hash.is_empty()
+}
+
 /// Whether the newest result of a dataset is up to date.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ResultStatus {
@@ -63,11 +72,14 @@ impl ProjectStore {
 
     /// Store a classifier as the next version of its name (1, 2, 3, ...); the `version` of
     /// the argument is ignored. The file is written at once and never overwritten; call
-    /// [`save`](Self::save) to record it in the project. Error for an empty name and for
-    /// numbers that JSON cannot hold (NaN, infinity).
+    /// [`save`](Self::save) to record it in the project. Error for an empty name, for the
+    /// name [`PICKS_NAME`] and for numbers that JSON cannot hold (NaN, infinity).
     pub fn add_classifier(&mut self, classifier: &PixelClassifier) -> Result<ClassifierRef> {
         if classifier.name.trim().is_empty() {
             return Err(Error::invalid("the classifier name is empty"));
+        }
+        if classifier.name == PICKS_NAME {
+            return Err(Error::invalid(format!("the name {PICKS_NAME:?} is kept for picked objects; use another name")));
         }
         let latest = self.latest_classifier(&classifier.name).map_or(0, |c| c.version);
         let version = latest.checked_add(1).ok_or_else(|| Error::invalid("no free classifier version number"))?;
@@ -160,6 +172,32 @@ impl ProjectStore {
             .ok_or_else(|| Error::invalid("unsafe classifier file name"))?;
         let (name, version, hash) = (entry.name.clone(), entry.version, entry.hash.clone());
 
+        self.new_result(dataset_id, &run, (name, version, hash), rules_text)
+    }
+
+    /// Prepare a result that no classifier made: the objects the user picked. Like
+    /// [`begin_result`](Self::begin_result), with the classifier name [`PICKS_NAME`], version
+    /// 0 and an empty hash, in the folder `results/<dataset id>/picks`. A committed pick
+    /// result replaces the older pick result of the dataset.
+    /// [`result_status`](Self::result_status) with the name "picks" says `Current` as long as
+    /// the rules text is the same.
+    pub fn begin_pick_result(&mut self, dataset_id: &str, rules_text: &str) -> Result<ResultRef> {
+        if self.dataset(dataset_id).is_none() || !is_safe_id(dataset_id) {
+            return Err(Error::NotFound(format!("no dataset {dataset_id:?} in the project")));
+        }
+        // A classifier run folder always ends in "-v<version>", so "picks" is free.
+        self.new_result(dataset_id, PICKS_NAME, (PICKS_NAME.to_string(), 0, String::new()), rules_text)
+    }
+
+    /// Make the folder `results/<dataset id>/<run>` and describe the result in it. The
+    /// caller has checked the dataset id.
+    fn new_result(
+        &mut self,
+        dataset_id: &str,
+        run: &str,
+        (name, version, hash): (String, u32, String),
+        rules_text: &str,
+    ) -> Result<ResultRef> {
         let relative = format!("results/{dataset_id}/{run}");
         let labels_file = PathBuf::from(format!("{relative}/labels.rvseg"));
         let objects_file = PathBuf::from(format!("{relative}/objects.csv"));
@@ -260,6 +298,14 @@ impl ProjectStore {
         else {
             return ResultStatus::None;
         };
+        // Picked objects depend on no classifier: only the rules can make them old.
+        if is_pick_result(result) {
+            return if hash_text(rules_text) == result.rules_hash {
+                ResultStatus::Current
+            } else {
+                ResultStatus::Stale(StaleReason::RulesChanged)
+            };
+        }
         let used = result.classifier_version;
         if let Some(latest) = self.latest_classifier(classifier_name)
             && latest.version > used
@@ -429,6 +475,49 @@ mod tests {
         assert!(s.project().results.is_empty());
         assert!(s.warnings().iter().any(|w| w.contains("result files were kept")));
         assert!(s.folder().join("results/a/c-v1/provenance.json").is_file());
+    }
+
+    #[test]
+    fn pick_result_life_cycle() {
+        let (_d, mut s) = project_with(&["a", "b"]);
+        assert!(s.begin_pick_result("x", "r").is_err());
+        assert!(s.begin_pick_result("../a", "r").is_err());
+        assert!(s.add_classifier(&classifier(PICKS_NAME)).is_err());
+        assert_eq!(s.result_status("a", PICKS_NAME, "r"), ResultStatus::None);
+
+        let r = s.begin_pick_result("a", "r").unwrap();
+        assert_eq!((r.classifier_name.as_str(), r.classifier_version, r.classifier_hash.as_str()), ("picks", 0, ""));
+        assert_eq!(r.labels_file.to_str(), Some("results/a/picks/labels.rvseg"));
+        assert_eq!(r.objects_file.to_str(), Some("results/a/picks/objects.csv"));
+        assert!(s.resolve_file(&r.objects_file).unwrap().parent().unwrap().is_dir());
+        assert!(s.newest_result("a").is_none());
+        s.commit_result(r.clone()).unwrap();
+        assert_eq!(s.newest_result("a"), Some(&r));
+        assert_eq!(s.result_status("a", PICKS_NAME, "r"), ResultStatus::Current);
+        assert_eq!(s.result_status("a", PICKS_NAME, "other"), ResultStatus::Stale(StaleReason::RulesChanged));
+        assert_eq!(s.result_status("b", PICKS_NAME, "r"), ResultStatus::None);
+        let provenance = s.folder().join("results/a/picks/provenance.json");
+        let p: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(provenance).unwrap()).unwrap();
+        assert_eq!((p["classifier_name"].as_str(), p["rules"].as_str()), (Some("picks"), Some("r")));
+
+        // a classifier result lives next to it; a new pick result replaces the old one only
+        let v1 = s.add_classifier(&classifier("c")).unwrap();
+        let by_classifier = s.begin_result("a", &v1, "r").unwrap();
+        s.commit_result(by_classifier.clone()).unwrap();
+        s.commit_result(r.clone()).unwrap();
+        s.set_review("a", ReviewStatus::Reviewed).unwrap();
+        let again = s.begin_pick_result("a", "r2").unwrap();
+        assert!(s.warnings().iter().any(|w| w.contains("will be replaced")));
+        s.commit_result(again.clone()).unwrap();
+        assert_eq!(s.project().results, [by_classifier, again]);
+        assert_eq!(s.result_status("a", PICKS_NAME, "r2"), ResultStatus::Current);
+        assert_eq!(s.result_status("a", "c", "r"), ResultStatus::Current);
+        assert!(s.validate().is_empty());
+        s.save().unwrap();
+        let t = ProjectStore::open(s.folder()).unwrap();
+        assert!(t.warnings().is_empty());
+        assert_eq!(t.project().results, s.project().results);
+        assert_eq!(t.result_status("a", PICKS_NAME, "r2"), ResultStatus::Current);
     }
 
     #[test]
