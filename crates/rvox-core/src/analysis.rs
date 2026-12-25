@@ -403,6 +403,25 @@ pub enum ObjectState {
     Rejected,
 }
 
+/// How an object relates to the blocks a large scan is cut into for the object step.
+/// It lets a user check later whether the count near block borders is right.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub enum BorderNote {
+    /// The object lies inside one block, away from its borders (or the scan was not cut).
+    #[default]
+    Inside,
+    /// The object reaches over a block border. It was seen whole in the overlap of the
+    /// blocks and counted once.
+    NearBorder,
+    /// The object was too large for the overlap. Its whole extent was found and it was
+    /// processed again on its own.
+    Reprocessed,
+    /// A piece of an object that is too large to process whole. The pieces of one object
+    /// do not overlap, so their volumes add up; the count of single objects in it comes
+    /// from the volume.
+    Piece,
+}
+
 /// One row of the object table.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ObjectRecord {
@@ -436,6 +455,9 @@ pub struct ObjectRecord {
     pub count: u32,
     /// Name of the user-painted region the centroid is in; empty = none.
     pub region: String,
+    /// Relation to the block borders of a tiled run.
+    #[serde(default)]
+    pub border: BorderNote,
 }
 
 /// How well a voxel size resolves an object. Rule of thumb, see [`resolution_check`].
