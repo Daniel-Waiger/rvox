@@ -70,6 +70,12 @@ pub struct Settings {
     pub interactive_quality: f32,
     /// Render quality once the camera is at rest.
     pub final_quality: f32,
+    /// Look for a new version of the program once a day.
+    pub check_updates: bool,
+    /// The version the user chose to skip, such as `"0.2.0"`.
+    pub skipped_version: Option<String>,
+    /// When the program looked for a new version last, seconds since 1970.
+    pub last_update_check: Option<u64>,
 }
 
 impl Default for Settings {
@@ -85,6 +91,9 @@ impl Default for Settings {
             window: WindowState::default(),
             interactive_quality: 0.5,
             final_quality: 1.0,
+            check_updates: true,
+            skipped_version: None,
+            last_update_check: None,
         }
     }
 }
@@ -210,6 +219,24 @@ mod tests {
         assert_eq!(Settings::load_from(d.path()), s2);
         assert_eq!(std::fs::read_dir(d.path()).unwrap().count(), 1);
         assert!(std::fs::read_to_string(d.path().join(SETTINGS_FILE)).unwrap().contains("\"dx12\""));
+    }
+
+    #[test]
+    fn update_settings_and_a_file_of_an_older_version() {
+        let d = tempfile::tempdir().unwrap();
+        // A settings file of version 0.1.1 has none of the update fields.
+        std::fs::write(d.path().join(SETTINGS_FILE), r#"{"ui_scale": 1.5, "final_quality": 2.0}"#).unwrap();
+        let mut s = Settings::load_from(d.path());
+        assert_eq!((s.ui_scale, s.check_updates, s.skipped_version.clone(), s.last_update_check), (1.5, true, None, None));
+        s.check_updates = false;
+        s.skipped_version = Some("0.3.0".into());
+        s.last_update_check = Some(1_800_000_000);
+        s.save_to(d.path()).unwrap();
+        assert_eq!(Settings::load_from(d.path()), s);
+        // A bad value of one field does not lose the others.
+        std::fs::write(d.path().join(SETTINGS_FILE), r#"{"check_updates": false, "last_update_check": "never", "skipped_version": null}"#).unwrap();
+        let s = Settings::load_from(d.path());
+        assert_eq!((s.check_updates, s.last_update_check, s.skipped_version), (false, None, None));
     }
 
     #[test]

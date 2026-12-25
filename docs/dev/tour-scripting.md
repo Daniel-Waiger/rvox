@@ -198,6 +198,42 @@ These change the program directly, without clicking. Use them for things not wor
 | `fps <n>` | Set the tour clock (5 - 60 fps) without recording. |
 | `dump-targets <file.json>` | Write every target available right now (see below). |
 
+## Updates in a tour
+
+A tour never goes to the network for updates by itself. To show the update window, set the
+environment variable `RVOX_UPDATE_FEED` to a JSON file of this computer before you start RVox.
+The program then reads the list of releases from that file and uses no network. The file has
+the form of the answer of the GitHub releases API:
+
+```json
+[{ "tag_name": "v9.0.0",
+   "body": "## New in 9.0.0\n\n- A new thing. It does more.\n",
+   "assets": [{ "name": "rvox-9.0.0-windows-x64.zip", "size": 75000000,
+                "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                "browser_download_url": "https://github.com/x/rvox-9.0.0-windows-x64.zip" }] }]
+```
+
+Rules:
+
+* The addresses in the file are not used as paths. A download is read only from the folder of
+  the feed file, under the fixed name `rvox-<version>-windows-x64.zip`. An asset `changes.json`
+  is read from the same folder.
+* The size and the SHA-256 in the feed must match the zip, or nothing is installed. With the
+  made-up values above the window can be shown, but not installed.
+* The window says that the list comes from a file, and shows the file name.
+* The check at start runs in a tour when the variable is set (a tour starts from clean
+  settings, so the check is always due). The window needs the Windows program named
+  `rvox.exe` in a folder that you can write in; else it gives the reason in place of the offer.
+* **Update now** really changes the folder of the running `rvox.exe`. Do this only with a copy
+  of the program in a scratch folder.
+
+```text
+wait target update.now
+shot update-window crop=update.now,update.later pad=300
+click menu.help
+click menu.help.whats-new
+```
+
 ## Finding target ids
 
 Put `dump-targets targets.json` after the screen you want to describe (after the `wait settled`):

@@ -229,6 +229,17 @@ pub fn diagnostics(settings: &Settings) -> Result<()> {
     Ok(())
 }
 
+/// `rvox update ...`.
+fn update(action: crate::update::UpdateCommand, mut settings: Settings) -> Result<()> {
+    let program = rvox_update::Program::locate(crate::update::running_version())?;
+    let source = crate::update::Source::from_env();
+    let changed = crate::update::run_command(action, &program, &source, crate::update::platform_ok(), &mut settings, crate::update::now_seconds(), &mut std::io::stdout())?;
+    if changed && let Err(e) = settings.save() {
+        log::warn!("could not save the settings: {e}");
+    }
+    Ok(())
+}
+
 /// Run a headless command.
 pub fn run(cmd: Command, backend: Option<GpuBackend>) -> Result<()> {
     let settings = Settings::load();
@@ -243,6 +254,7 @@ pub fn run(cmd: Command, backend: Option<GpuBackend>) -> Result<()> {
         }
         Command::Info { path, load } => info(&path, &load, &settings),
         Command::Diagnostics => diagnostics(&settings),
+        Command::Update { action } => update(action, settings),
         Command::Play { movie, no_open } => {
             if no_open {
                 let page = crate::player::write_player_page(&movie, &crate::player::player_dir()).context("could not write the player page")?;

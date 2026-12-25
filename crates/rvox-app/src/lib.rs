@@ -14,3 +14,4 @@ pub mod player;
 pub mod sections;
 pub mod slicetab;
 pub mod state;
+pub mod update;

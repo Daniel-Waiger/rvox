@@ -1,6 +1,7 @@
 //! Command-line definition (clap). The GUI and all headless commands live in
 //! the one `rvox` binary.
 
+use crate::update::UpdateCommand;
 use clap::{Args, Parser, Subcommand};
 use rvox_camera::StandardView;
 use rvox_core::{Lighting, RenderMode};
@@ -200,6 +201,11 @@ pub enum Command {
         #[arg(long)]
         arrow: bool,
     },
+    /// Look for a new version, install it, or go back to the version before (no window).
+    Update {
+        #[command(subcommand)]
+        action: UpdateCommand,
+    },
     /// Render the built-in phantom volume (works without any dataset).
     Demo {
         #[arg(long, short = 'o')]
@@ -328,6 +334,18 @@ mod tests {
         assert!(p(&["render", "x", "--out", "a.png", "--size", "big"]).is_err());
         assert!(p(&["render", "x", "--out", "a.png", "--mode", "xyz"]).is_err());
         assert_eq!(p(&["--backend", "dx12"]).unwrap().backend, Some(GpuBackend::Dx12));
+    }
+
+    #[test]
+    fn update_commands() {
+        for (word, action) in [("check", UpdateCommand::Check), ("install", UpdateCommand::Install), ("revert", UpdateCommand::Revert), ("status", UpdateCommand::Status)] {
+            assert_eq!(p(&["update", word]).unwrap().command, Some(Command::Update { action }));
+        }
+        assert!(p(&["update"]).is_err());
+        assert!(p(&["update", "now"]).is_err());
+        // "Restart now" passes the dataset after "--", so any name is a path.
+        let c = p(&["--", "update"]).unwrap();
+        assert_eq!((c.command, c.path), (None, Some(PathBuf::from("update"))));
     }
 
     #[test]

@@ -147,6 +147,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <a class="sec" href="#view-menu">View menu</a>
 <a class="sec" href="#tools-menu">Tools menu</a>
 <a class="sec" href="#help-menu">Help menu</a>
+<a class="sec" href="#updates">Updates</a>
 <a class="sec" href="#keyboard-shortcuts">Keyboard shortcuts</a>
 <a class="sec" href="#command-line">Command line</a>
 <a class="sec" href="#if-something-goes-wrong">If something goes wrong</a>
@@ -213,7 +214,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <tr>
 <td>7</td>
 <td><a href="#chapter-07">Menus and tools</a></td>
-<td>Each menu item, diagnostics, the command line, problems</td>
+<td>Each menu item, updates, diagnostics, the command line, problems</td>
 </tr>
 <tr>
 <td>8</td>
@@ -4100,6 +4101,7 @@ Click <strong>All</strong> for one table with all measurements. Click <strong>By
 <li><a href="#menu.view">View menu</a></li>
 <li><a href="#menu.tools">Tools menu</a></li>
 <li><a href="#menu.help">Help menu</a></li>
+<li><a href="#update">Updates</a></li>
 <li><a href="#shortcuts">Keyboard shortcuts</a></li>
 <li><a href="#cli">Command line</a></li>
 <li><a href="#trouble">If something goes wrong</a></li>
@@ -4421,7 +4423,7 @@ Notes:
 <p>The paths in the log lines hold your Windows user name. Remove it before you send the text to other people. The log file is <code>rvox.log</code> in <code>%LOCALAPPDATA%\rvox\logs</code>. At 5 MB the program starts a new file and keeps 3 old ones (<code>rvox.log.1</code> to <code>rvox.log.3</code>). Warnings and errors are written at once. A crash is also written to the log.</p>
 <p><a id="menu.help"></a></p>
 <h2 id="help-menu">Help menu</h2>
-<p class="short"><strong>In short:</strong> <strong>Help</strong> opens the manual, the list of mouse controls and the About window.</p>
+<p class="short"><strong>In short:</strong> <strong>Help</strong> opens the manual, the list of mouse controls, the updates and the About window.</p>
 <p><strong>Details</strong></p>
 <p><img alt="The Help menu" src="img/07/menu-help.png"></p>
 <p><em>The Help menu.</em></p>
@@ -4440,6 +4442,18 @@ Notes:
 <tr>
 <td><a id="menu.help.mouse-controls"></a><strong>Mouse controls</strong></td>
 <td>Opens the <strong>Mouse controls</strong> window.</td>
+</tr>
+<tr>
+<td><a id="menu.help.check-updates"></a><strong>Check for updates...</strong></td>
+<td>Asks for a newer version and shows the result. See <a href="#update">Updates</a>.</td>
+</tr>
+<tr>
+<td><a id="menu.help.whats-new"></a><strong>What's new...</strong></td>
+<td>Lists what changed in this version and in the older ones. It does not use the network.</td>
+</tr>
+<tr>
+<td><a id="menu.help.go-back"></a><strong>Go back to the previous version...</strong></td>
+<td>Brings back the version from before the last update. It is grey when there is none. See <a href="#update-go-back">Go back</a>.</td>
 </tr>
 <tr>
 <td><a id="menu.help.about"></a><strong>About RVox</strong></td>
@@ -4463,6 +4477,138 @@ Notes:
 <p>It shows "RVox" with the version number, the short description, the priorities (load speed, clear errors, features) and the line "GPU: name (graphics API)".</p>
 <p><img alt="The About RVox window" src="img/07/about.png"></p>
 <p><em>The About RVox window.</em></p>
+<p><a id="update"></a></p>
+<h2 id="updates">Updates</h2>
+<p class="short"><strong>In short:</strong> RVox looks for a new version once a day. You see what changed, and you decide. The version that you had is kept, so you can go back.</p>
+<p><strong>Details</strong></p>
+<p>RVox is a folder, not an installed program. An update changes the files in that folder. It works in the Windows download when you can write in the folder.</p>
+<p><strong>What RVox asks, and when</strong></p>
+<p>When RVox starts, it checks the time of the last check. After one day or more, it asks again. The window appears first; the check runs in the background.</p>
+<ul>
+<li>The list of versions comes from <code>api.github.com</code>. The download comes from <code>github.com</code> and its file servers. RVox contacts no other host for updates.</li>
+<li>The request holds the name and the version of the program. It holds nothing about you, your computer or your data. As with each web page, the server sees your network address.</li>
+<li>RVox uses the proxy of the Windows internet settings, or the variable <code>HTTPS_PROXY</code>. It does not read a proxy script.</li>
+<li>RVox uses the certificates of Windows. A certificate that your administrator added there is accepted.</li>
+<li>A check that fails at start is only written to the log. No window appears.</li>
+</ul>
+<p><strong>The window Update RVox</strong></p>
+<p>The window opens when a newer version exists. It shows your version, the new version, the size of the download and the changes. The changes are grouped by version, the newest first.</p>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a id="update.now"></a><strong>Update now</strong></td>
+<td>Downloads the new version and installs it. A bar shows the progress.</td>
+</tr>
+<tr>
+<td><a id="update.skip"></a><strong>Skip this version</strong></td>
+<td>RVox does not offer this version by itself again. A newer version is offered. <strong>Check for updates...</strong> still offers it.</td>
+</tr>
+<tr>
+<td><a id="update.later"></a><strong>Later</strong>, <strong>Not now</strong></td>
+<td>Closes the window. Nothing changes.</td>
+</tr>
+<tr>
+<td><a id="update.check-at-start"></a><strong>Check for updates at start</strong></td>
+<td>On at first. Turn it off to stop the daily check.</td>
+</tr>
+<tr>
+<td><a id="update.cancel"></a><strong>Cancel</strong></td>
+<td>Stops the download. Nothing changes. It is grey during the last short step, when the files are exchanged.</td>
+</tr>
+<tr>
+<td><a id="update.restart"></a><strong>Restart now</strong></td>
+<td>Closes RVox and starts the current version. The open dataset opens again.</td>
+</tr>
+<tr>
+<td><a id="update.restart-later"></a><strong>Later</strong> (after an update)</td>
+<td>You go on with your work. The new version starts the next time.</td>
+</tr>
+<tr>
+<td><a id="update.download-page"></a><strong>Open the download page</strong></td>
+<td>Opens the page with all versions in your web browser. It appears when RVox cannot do the work.</td>
+</tr>
+<tr>
+<td><a id="update.close"></a><strong>Close</strong></td>
+<td>Closes the window.</td>
+</tr>
+</tbody>
+</table>
+<p>To update:</p>
+<ol>
+<li>Click <strong>Update now</strong>. The bar shows the download.</li>
+<li>Wait for the text "Version ... is installed".</li>
+<li>Save your project and export your measurements.</li>
+<li>Click <strong>Restart now</strong>.</li>
+</ol>
+<p class="caution"><strong>CAUTION:</strong> <strong>Restart now</strong> closes RVox. Work that you did not save or export is lost.</p>
+<p>RVox accepts a download only when its size and its SHA-256 checksum are the ones in the list of versions. The program is not code-signed, so RVox cannot check a signature.</p>
+<p class="note"><strong>NOTE:</strong> When an update cannot finish, RVox puts the old files back and tells you the reason. Close other windows that show files of the program folder, then try again.</p>
+<p><a id="update-go-back"></a></p>
+<h3 id="go-back-to-the-previous-version">Go back to the previous version</h3>
+<p class="short"><strong>In short:</strong> If something does not work in a new version, go back to the version that you had.</p>
+<p><strong>Details</strong></p>
+<ol>
+<li>Click <strong>Help</strong> &gt; <strong>Go back to the previous version...</strong>. The window names both versions.</li>
+<li>Click <a id="update.go-back"></a><strong>Go back</strong>, or <a id="update.go-back.cancel"></a><strong>Cancel</strong> to keep the present version.</li>
+<li>Click <strong>Restart now</strong>.</li>
+</ol>
+<p>RVox keeps one earlier version, in the folder <code>versions\previous</code>. When you go back, the newer version is kept there. So you can change again in the same way. After you go back, the daily check does not offer the newer version again. <strong>Check for updates...</strong> offers it.</p>
+<p><a id="update-not-starting"></a></p>
+<h3 id="if-the-new-version-does-not-start">If the new version does not start</h3>
+<p class="short"><strong>In short:</strong> Start the earlier version from the folder <code>versions\previous</code>. It puts itself back.</p>
+<p><strong>Details</strong></p>
+<ol>
+<li>Open the folder that holds <code>rvox.exe</code>.</li>
+<li>Open the folder <code>versions</code>, then the folder <code>previous</code>.</li>
+<li>Double-click <code>rvox.exe</code> there. A window asks if this version must be the current one again.</li>
+<li>Click <a id="update.make-current"></a><strong>Make it current</strong>.</li>
+<li>Click <strong>Restart now</strong>.</li>
+</ol>
+<p>The command <code>versions\previous\rvox.exe update revert</code> does the same without a window. Use it when no window appears.</p>
+<p><a id="update-off"></a></p>
+<h3 id="for-administrators">For administrators</h3>
+<p class="short"><strong>In short:</strong> You can turn updates off, and you can do all update steps on the command line.</p>
+<p><strong>Details</strong></p>
+<p>RVox does not check by itself, and does not change its folder, in these cases:</p>
+<ul>
+<li>The file <code>no-updates.txt</code> is next to <code>rvox.exe</code>. An empty file is sufficient.</li>
+<li>The environment variable <code>RVOX_NO_UPDATE</code> is set.</li>
+<li>The user cannot write in the program folder.</li>
+<li>The program file does not have the name <code>rvox.exe</code>.</li>
+</ul>
+<p><strong>Check for updates...</strong> then gives the reason and the button <strong>Open the download page</strong>.</p>
+<p>The commands <code>rvox update check</code>, <code>rvox update install</code>, <code>rvox update revert</code> and <code>rvox update status</code> work without a window. See <a href="#cli">Command line</a>.</p>
+<p>Several users can share one program folder. Only one RVox can change the folder at a time. A running RVox goes on working after an update; the new version starts the next time.</p>
+<p>The program folder holds these folders after an update:</p>
+<table>
+<thead>
+<tr>
+<th>Folder or file</th>
+<th>Contents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>versions\previous</code></td>
+<td>The complete earlier version.</td>
+</tr>
+<tr>
+<td><code>versions\state.json</code></td>
+<td>Which version is where.</td>
+</tr>
+<tr>
+<td><code>versions\staging</code></td>
+<td>The download while it is checked. It is emptied after use.</td>
+</tr>
+</tbody>
+</table>
+<p class="note"><strong>NOTE:</strong> Files of your own in the program folder stay where they are. Do not keep files of your own in the folders <code>manual</code> and <code>versions</code>: an update replaces them.</p>
 <p><a id="shortcuts"></a></p>
 <h2 id="keyboard-shortcuts">Keyboard shortcuts</h2>
 <p class="short"><strong>In short:</strong> One table lists all keys.</p>
@@ -4588,6 +4734,26 @@ Notes:
 <td>Plays the MP4 movie in the web browser. <code>--no-open</code> only writes the player page and prints its path.</td>
 <td><code>rvox play spin.mp4</code></td>
 </tr>
+<tr>
+<td><code>update check</code></td>
+<td>Says if a newer version exists, and what it brings. It installs nothing.</td>
+<td><code>rvox update check</code></td>
+</tr>
+<tr>
+<td><code>update install</code></td>
+<td>Downloads and installs the newest version. It keeps the present one.</td>
+<td><code>rvox update install</code></td>
+</tr>
+<tr>
+<td><code>update revert</code></td>
+<td>Goes back to the earlier version.</td>
+<td><code>rvox update revert</code></td>
+</tr>
+<tr>
+<td><code>update status</code></td>
+<td>Prints the program folder, the versions in it and whether updates are possible.</td>
+<td><code>rvox update status</code></td>
+</tr>
 </tbody>
 </table>
 <p><code>PATH</code> is a dataset folder, a slice file in it, or a volume file. Options of <code>render</code> and <code>turntable</code>: <code>--out FILE</code> (required), <code>--size WIDTHxHEIGHT</code>, <code>--mode composite|mip|minip|average|iso</code>, <code>--preset NAME</code>, <code>--view front|back|left|right|top|bottom|iso|slice</code>, <code>--light AZIMUTH,ELEVATION</code> (direction of the light in degrees, for example <code>-45,45</code>), <code>--light-intensity X</code> (0 to 3, default 1), <code>--step N</code> (fixed decimation step, 1 is full resolution; the default is automatic) and <code>--no-cache</code>. <code>info</code> takes <code>--step</code> and <code>--no-cache</code>. A picture from the command line uses the preset <strong>Greyscale</strong> if you give no preset, the automatic window and all three overlays. The <code>render</code> command always draws the overlays and has no option to switch them off. The movie format comes from the extension: <code>.mp4</code> or <code>.avi</code>, quality 90.</p>
@@ -4651,6 +4817,9 @@ From cache:   yes
 <li>The <strong>Diagnostics</strong> and <strong>Log</strong> windows show your Windows user name in paths.</li>
 <li>A fixed decimation step can give a volume that is too large for the graphics card. The program only shows a warning.</li>
 <li>The <code>render</code> command always draws the overlays.</li>
+<li>Versions before 0.2.0 cannot update themselves. Download the new version by hand one time.</li>
+<li>RVox keeps only one earlier version.</li>
+<li>Updates from inside the program are for the Windows download only.</li>
 </ul>
 <p><strong>See also</strong></p>
 <ul>

@@ -20,7 +20,7 @@ RVox shows CT data in 3D and in slices. This manual tells you how to use each pa
 | 4 | [Flight recorder and export](04-flight-recorder-and-export.md) | Keyframes, turntable, movies, pictures |
 | 5 | [Slice view](05-slice-view.md) | Planes, slices, the orthogonal views and the crosshair |
 | 6 | [Measure](06-measure.md) | Line, freehand, polygon and magic wand; labels; totals; export |
-| 7 | [Menus and tools](07-menus-and-tools.md) | Each menu item, diagnostics, the command line, problems |
+| 7 | [Menus and tools](07-menus-and-tools.md) | Each menu item, updates, diagnostics, the command line, problems |
 | 8 | [Tutorials](08-tutorials.md) | Three tutorials with videos: look at a dataset, measure a structure, make a movie |
 
 ## Words in this manual

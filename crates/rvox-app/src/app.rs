@@ -26,6 +26,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 pub(crate) mod tour;
+mod update_ui;
 
 const TARGET_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 /// Time budget per UI frame for movie export steps.
@@ -233,6 +234,8 @@ pub struct RvoxApp {
     export_done: Option<String>,
     /// Scripted tour (`--tour`): injects input and captures pictures.
     tour: Option<tour::Tour>,
+    /// Software updates: the background work and the update window.
+    update: crate::update::Updater,
 }
 
 impl RvoxApp {
@@ -363,6 +366,7 @@ impl RvoxApp {
             last_export: None,
             export_done: None,
             tour,
+            update: crate::update::Updater::for_this_program(),
         };
         match cli.plane.as_deref() {
             Some("xy") | None => {}
@@ -974,6 +978,21 @@ impl RvoxApp {
                     self.show_help = true;
                     ui.close();
                 }
+                ui.separator();
+                if tip(ui.button("Check for updates..."), "menu.help.check-updates").clicked() {
+                    let ctx = ctx.clone();
+                    self.update.check_now(move || ctx.request_repaint());
+                    ui.close();
+                }
+                if tip(ui.button("What's new..."), "menu.help.whats-new").clicked() {
+                    self.update.show_whats_new();
+                    ui.close();
+                }
+                if tip(ui.add_enabled(self.update.has_previous(), egui::Button::new("Go back to the previous version...")), "menu.help.go-back").clicked() {
+                    self.update.ask_go_back();
+                    ui.close();
+                }
+                ui.separator();
                 if tip(ui.button("About RVox"), "menu.help.about").clicked() {
                     self.show_about = true;
                     ui.close();
@@ -1949,6 +1968,7 @@ impl RvoxApp {
         }
         self.diagnostics_window(ctx);
         self.export_window(ctx);
+        self.update_window(ctx);
         if self.show_log {
             egui::Window::new("Log").open(&mut self.show_log).default_size([700.0, 300.0]).show(ctx, |ui| {
                 ui.horizontal(|ui| {
@@ -2183,6 +2203,7 @@ impl eframe::App for RvoxApp {
             Tab::View3d => self.central(ui),
             Tab::Slice => self.central_slice(ui),
         }
+        self.update_tick(&ctx);
         self.windows(&ctx);
         if let Some(topic) = rvox_ui_help::take_manual_request(&ctx) {
             self.open_manual(&topic);
@@ -2204,6 +2225,7 @@ impl eframe::App for RvoxApp {
     }
 
     fn on_exit(&mut self) {
+        self.update.shutdown();
         self.state.cancel_load();
         self.cancel_movie();
         if let Some(t) = &self.task {
