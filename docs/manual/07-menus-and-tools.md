@@ -1,12 +1,13 @@
 # Menus and tools
 
-This chapter is a reference of every item in the **File**, **View**, **Tools** and **Help** menus. It also lists the keyboard shortcuts and the command line. At the end it helps you when something goes wrong.
+This chapter is a reference of every item in the **File**, **View**, **Tools** and **Help** menus. The **Project** menu and the **Datasets** and **Compare** tabs are in [Analysis](09-analysis.md). This chapter also lists the keyboard shortcuts and the command line. At the end it helps you when something goes wrong.
 
 **In this chapter**
 
 - [Menu bar](#menu)
 - [File menu](#menu.file)
 - [View menu](#menu.view)
+- [Project menu and analysis tabs](#project-menu-07)
 - [Tools menu](#menu.tools)
 - [Help menu](#menu.help)
 - [Updates](#update)
@@ -18,7 +19,7 @@ This chapter is a reference of every item in the **File**, **View**, **Tools** a
 <a id="menu"></a>
 ## Menu bar
 
-**In short:** The menu bar is at the top left of the window. It has four menus: **File**, **View**, **Tools** and **Help**. Rest the pointer on an item to read a tooltip.
+**In short:** The menu bar is at the top left of the window. It has five menus: **File**, **Project**, **View**, **Tools** and **Help**. Rest the pointer on an item to read a tooltip.
 
 **Details**
 
@@ -26,7 +27,7 @@ Click a menu name to open the menu. Click an item to run it. Click outside the m
 
 ![The menu bar with the four menus](img/07/menu-bar.png)
 
-*The menu bar. The pointers show File (1), View (2), Tools (3) and Help (4).*
+*The menu bar. The pointers show File (1), View (2), Tools (3) and Help (4). The picture is from a version without the **Project** menu, which is between **File** and **View**.*
 
 <a id="menu.file"></a>
 ## File menu
@@ -103,6 +104,13 @@ The program saves the volume as it is in memory. If the program loaded the data 
 *The four volume formats.*
 
 If the full-resolution data is not loaded yet, the program shows "Wait until the full-resolution data has loaded before exporting." If no data is open it shows "Open a dataset first."
+
+<a id="project-menu-07"></a>
+## Project menu and analysis tabs
+
+- **Project** makes, opens and closes an analysis project and adds scans to it. See [The Project menu](09-analysis.md#menu.project).
+- With a project open, the **Datasets** tab lists the scans. See [The Datasets tab](09-analysis.md#scans).
+- With a project open, the **Compare** tab compares the groups. See [Compare groups](09-analysis.md#compare).
 
 <a id="menu.view"></a>
 ## View menu

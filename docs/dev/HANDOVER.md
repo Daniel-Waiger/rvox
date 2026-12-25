@@ -27,8 +27,9 @@ what is open.
 | Movies | Flight recorder with key frames, export to MP4 (H.264, Media Foundation), AVI, image sequence; "Play in web browser" |
 | Slice view | XY / XZ / YZ / Ortho (linked crosshair), intensity window |
 | Measure | Line, freehand, polygon, magic wand (with a Smoothing option for noisy data); shared labels with colours, rename, merge, per-label totals and a volume estimate; CSV / TSV |
-| Help | 239 help topics: tooltips (3 lines at most, placed outside the panel) and "i" buttons that open the manual at the topic |
-| Manual | `docs/manual`: 8 chapters in Simplified Technical English, about 170 pictures, 3 tutorials, 3 tutorial videos, single-page `index.html` with a search bar |
+| Analysis | Project with scans in groups, classifier trained with a brush (GPU, CPU fallback), particle count from the classifier or by picking in the 3D view, review, group comparison with rank tests. See section 13 |
+| Help | 417 help topics: tooltips (3 lines at most, placed outside the panel) and "i" buttons that open the manual at the topic |
+| Manual | `docs/manual`: 9 chapters in Simplified Technical English, about 170 pictures, 3 tutorials, 3 tutorial videos, single-page `index.html` with a search bar |
 
 ## 3. Where things are
 
@@ -195,7 +196,7 @@ What exists:
 | Random forest, CPU and GPU | `rvox-forest`, `rvox-forest-gpu` | Library, tested. Training is on the CPU only |
 | Labels, objects, picking, project, statistics | `rvox-labels`, `rvox-objects`, `rvox-pick`, `rvox-project`, `rvox-stats` | Libraries, tested |
 | Light: intensity, drag with `L`, light ball, specimen-fixed light, point light | `rvox-render`, `rvox-ui-panels/src/light.rs`, `rvox-app` | In the program. Help topics, manual text, tour command `light`, `--light`, `--light-intensity` |
-| Screens of the analysis tools | - | NOT written. The application does not use the nine analysis crates yet |
+| Screens of the analysis tools | `rvox-app/src/app/analysis/` | In the program, see section 13 |
 
 Checks that were run, and their limits:
 
@@ -269,3 +270,87 @@ Known limits and open decisions:
   zip AND `changes.json` as assets. Version 0.1.x has no updater: its users download 0.2.0
   by hand once.
 - New crates: `ureq` (rustls, platform certificate store), `rustls` with `ring`, `sha2`, `zip`.
+
+## 13. Analysis screens (2026-12-25, same branch)
+
+What a user can do now (manual chapter 9, `docs/manual/09-analysis.md`):
+
+- **Project** menu: new project (with the resolution calculator), open, close, add scans.
+  A panel at the left lists the scans by group; the **Datasets** tab is the table.
+- **Slice view** tab: sections Classifier, Features, Training. Paint classes with a brush,
+  the classifier trains after each stroke and colours the slice; save as a new version.
+- **3D view** tab: sections Pick, Count, Review. Wand and spray in the 3-D view, "Find all
+  like these", count from the classifier result, size limits on a histogram, review queue,
+  "I checked this count", save and export.
+- **Compare** tab: dot plot by group, rank test, pair table, export with the origin of the
+  numbers.
+- **Run on all** on the Datasets tab: counts scan after scan in one background thread with
+  the classifier in use and the same size limits, stores each result, shows progress, can
+  be cancelled; a scan that fails does not stop the run (`batch.rs`).
+
+Where the code is:
+
+| Part | Where |
+|---|---|
+| State of the open project for the screens | `rvox-workspace` |
+| Training session and prediction (GPU or CPU) | `rvox-train` |
+| Count, picker, object table, result files | `rvox-count` |
+| Panels (no files, no GPU) | `rvox-ui-analysis` |
+| Join to the window | `rvox-app/src/app/analysis/`: `mod.rs` (shared state), `project.rs`, `train.rs`, `count.rs`, `compare.rs`, `batch.rs`; hooks in `app.rs` are marked `analysis::` |
+| Label overlay in the 3-D picture | `rvox-render` (`set_overlay`, `update_overlay`) |
+| Overlay pictures and brush on a slice | `rvox-ui-slice` (`show_painted`) |
+
+How to try it without data:
+
+```
+cargo run -p rvox-app --example make_analysis_demo -- <folder>   # 12 small scans, groups A B C
+RVOX_ANALYSIS_PROJECT=<folder>/demo.rvoxproj rvox                # opens the project at start
+rvox --tour docs/dev/tours/analysis-train.tour --tour-out <out>  # also -project, -count, -compare
+```
+
+On Linux without a monitor the window ran under `xvfb-run` with Mesa lavapipe
+(`VK_DRIVER_FILES`), the local `x11` feature of `eframe` (not committed), and the packages
+`libxkbcommon-x11-0` and `libxcb-xkb1`.
+
+Checks that were run:
+
+- `cargo test --workspace --no-fail-fast` with lavapipe: 1078 passed, 2 failed, 13 ignored.
+  The 2 failures are the Linux-only ones named in section 11.
+- `cargo clippy --workspace --all-targets`: only the old Linux-only warnings of `rvox-export`.
+- Tours `docs/dev/tours/analysis-{project,train,count,compare,runall}.tour` ran to the end
+  on the virtual display and their pictures were looked at. After "Run on all" the 12 demo
+  scans had the counts of the generator (11, 12, 14, 12, 7, 6, 7, 5, 3, 1, 1, 2).
+- An end-to-end tour by the lead (open a scan without result, add a class, paint three
+  classes, save version 2, count from the classifier, save, look at Compare and Datasets)
+  gave the 1 particle that the demo scan holds, after the specimen class was also painted
+  near its border. With labels in the middle of the specimen only, its border was classed
+  as particle and the count was 23. This is how such a classifier behaves, not a defect,
+  but a user must know it: paint the borders too.
+- `build_html.py --check`: 0 problems, 417 help topics, 9 chapters.
+
+NOT checked: a real GPU, DirectX 12, Windows, the native file dialogs, real scans (speed,
+memory, tiles larger than the test volumes), two programs on one project.
+
+Open, in the order of use:
+
+- The classifier sees the stored grey values (no window fitted to a scan, see
+  `feature_window`): the scans of a project must have the same grey scale. A window fitted
+  to each scan (0.1 to 99.9 percent) was tried first; it cut sparse bright particles down
+  to the specimen grey and they were lost. Nothing in the program checks that the grey
+  scales of the scans agree.
+- During "Run on all" the Slice tab can still train and predict on the GPU. Picks that are
+  not saved on a scan of the run are dropped when its turn comes.
+- A classifier must be SAVED before it can count; without a project a classifier count is
+  not possible (picking works without a project).
+- With a classifier in use, the Compare tab leaves out scans that have only a picked count.
+- "Find all like these" searches the whole scan, also parts that the clipping hides.
+- No rename or delete of groups and factors. No control for the shape rules.
+- The project lock of `rvox-project` is not taken by the program.
+- No regions of a specimen (the column Region is empty). No export of an object-id volume.
+- The label overlay of the 3-D view is uploaded on the window thread.
+- The pictures of chapter 9 come from the tours in `docs/dev/tours/analysis-*.tour`
+  (`shot m09-...`); they have no numbered pointers and there is no `docs/manual/tours/09/`.
+  `img/07/menu-bar.png` and the window pictures of chapter 1 are from before the Project menu.
+- Rule 10: older tests and tours still hold words of one use case (labels in
+  `rvox-measure` tests, the name of the example tour). Not changed.
+

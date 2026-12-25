@@ -23,6 +23,8 @@ wait 2
 click menu.project
 wait 0.6
 shot menu
+# Manual pictures (the "m09-" shots) go to docs/manual/img/09 without that prefix.
+shot m09-menu crop=menu.project,menu.project.blind pad=14 cursor=off
 key Esc
 
 # The project that is open: tree, table with its results, side panel with the classifiers.
@@ -30,6 +32,10 @@ click region.tab.datasets
 section "Dataset" close
 wait 1
 shot demo-datasets
+move win:0.75,0.99
+wait 0.5
+# The side panel is left out: it shows the folder of the project, which is a folder of this computer.
+shot m09-datasets crop=text:"demo",text:"Groups...",scans.search,text[12]:"Remove" pad=8 cursor=off
 click text[1]:"specimen_07"
 wait loaded
 wait settled
@@ -46,6 +52,9 @@ shot other-data
 click scans.blind
 wait 1
 shot blind
+move win:0.75,0.99
+wait 0.5
+shot m09-blind crop=text:"demo",text:"Groups...",scans.search,text[12]:"Remove" pad=8 cursor=off
 click scans.blind
 wait 0.8
 
@@ -64,6 +73,7 @@ type "40"
 key Enter
 wait 0.5
 shot new-project
+shot m09-new-project crop=text:"New analysis project",project.new.name,project.new.cancel pad=14 cursor=off
 click project.new.create
 wait 1
 
@@ -79,6 +89,7 @@ type "B"
 key Enter
 wait 0.5
 shot groups-window
+shot m09-groups crop=text:"Groups and factors",project.groups.close,text:"A factor is one way to group the scans. Its levels are the groups." pad=14 cursor=off
 click project.groups.close
 wait 0.5
 # Row 1: the first "-" on the screen. The second "A" is the entry of the open list (the first

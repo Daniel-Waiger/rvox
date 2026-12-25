@@ -20,11 +20,18 @@ tab compare
 wait target text:"Test across groups" timeout=120
 wait 1
 shot compare-top caption=off cursor=off
+# Manual pictures (the "m09-" shots) go to docs/manual/img/09 without that prefix.
+move win:0.75,0.99
+wait 0.5
+shot m09-compare cursor=off
 
 # The pair table and the scan table.
 wheel region.compare -30 dur=0.8
 wait 1
 shot compare-table caption=off cursor=off
+move win:0.75,0.99
+wait 0.5
+shot m09-compare-table crop=text:"Pairs of groups",text:"With these group sizes no pair can reach an adjusted p below 0.05 with an exact test (lowest possible: 0.0857). More specimens are needed.",text:"specimen_12: no result of classifier \"demo\"" pad=8 cursor=off
 
 wheel region.compare 30 dur=0.8
 section "Dataset" close

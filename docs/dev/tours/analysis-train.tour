@@ -27,6 +27,10 @@ drag slice.xy:0.94,0.60 slice.xy:0.94,0.92 dur=0.8
 move text:"Weakest class"
 wait 4
 shot train-02-prediction caption=off cursor=off
+# Manual pictures (the "m09-" shots) go to docs/manual/img/09 without that prefix.
+move win:0.75,0.99
+wait 0.5
+shot m09-train crop=region.tabs,region.slice,region.section.classifier,train.save pad=0 cursor=off
 
 # The labels alone, then the prediction alone.
 click train.overlay.prediction
@@ -39,6 +43,9 @@ shot train-04-prediction-only caption=off cursor=off
 click train.overlay.uncertainty
 wait 1
 shot train-05-uncertainty caption=off cursor=off
+move win:0.75,0.99
+wait 0.5
+shot m09-uncertainty crop=region.slice pad=0 cursor=off
 click train.overlay.uncertainty
 click train.overlay.labels
 
@@ -52,6 +59,9 @@ section "Classifier" close
 section "Features" open
 wait 1
 shot train-07-features-training caption=off cursor=off
+move win:0.75,0.99
+wait 0.5
+shot m09-features crop=region.section.features,train.features-on pad=10 cursor=off
 
 # Save without a project says what is missing.
 click train.save

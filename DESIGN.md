@@ -90,15 +90,21 @@ Cargo workspace, one crate per responsibility. Library crates depend only on
 | `rvox-pick` | Picking in the 3-D view on the CPU: first visible voxel, 3-D wand, spray, find similar. |
 | `rvox-project` | The analysis project folder: scans, groups, classifier versions, results, lock. |
 | `rvox-stats` | Group comparison: summaries, rank tests, dot-plot layout. |
+| `rvox-workspace` | The open analysis project for the screens: rows of the scan table, groups, values for the comparison. |
+| `rvox-train` | Training session: samples from labels, live training, prediction of a scan on the GPU or the CPU. |
+| `rvox-count` | Count from a label volume, the picker of the 3-D view, the object table, result files. |
+| `rvox-ui-analysis` | egui panels of the analysis screens. No file access and no GPU. |
 | `rvox-update` | Software updates from inside the program: check, checked download, install, go back. Used by `rvox-app`. |
 
 Build waves: 13 leaf crates in parallel, then `rvox-loader`, then `rvox-app`.
 
-The nine analysis crates (from `rvox-features` to `rvox-stats`) are libraries that the application
-does not use yet. Their shared data types and the exact numeric definitions are in
-`rvox-core/src/analysis.rs`. The GPU and the CPU path of the classifier must give the same
-classes: `rvox-forest-gpu/tests/pipeline.rs` checks this. `docs/dev/analysis-math.md` lists
-every formula.
+The analysis crates (from `rvox-features` to `rvox-stats`) are libraries without a window.
+`rvox-workspace`, `rvox-train` and `rvox-count` put them together; `rvox-ui-analysis` draws the
+panels; `rvox-app/src/app/analysis/` joins both to the window (tabs Datasets and Compare,
+sections Classifier, Features, Training, Pick and Count). The shared data types and the exact
+numeric definitions are in `rvox-core/src/analysis.rs`. The GPU and the CPU path of the
+classifier must give the same classes: `rvox-forest-gpu/tests/pipeline.rs` checks this.
+`docs/dev/analysis-math.md` lists every formula.
 
 ## 3. Conventions (see `rvox-core/src/lib.rs`)
 

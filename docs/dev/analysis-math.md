@@ -141,3 +141,30 @@ Line numbers are not given because they move; search for the function name.
 | now - last check `>=` 86 400 s | `policy.rs`, `auto_check_due` | The program looks for a new version at most once a day. |
 | SHA-256 of the download = the value in the list of versions | `download.rs` | A fingerprint of the file. A download that was changed or cut off has another fingerprint and is refused. |
 | bytes arrived / bytes of the download | `rvox-app/src/update.rs`, `progress_of` | The length of the progress bar. |
+
+## Training on several scans (`rvox-train/src`, `rvox-app/src/app/analysis/train/`)
+
+| Formula | Where | In words |
+|---|---|---|
+| scale in µm = sigma in voxels × voxel size | `rvox-train/src/samples.rs`, `features_key` | The size of a feature in real units. Samples of two scans are used together only when these sizes are equal. Example: 4 voxels of 2.5 µm and 2 voxels of 5 µm are both 10 µm. |
+| sigma here = sigma trained × voxel trained ÷ voxel here | `train/setup.rs`, `at_voxel_size` | A classifier that was trained on 2.5 µm voxels is used on 5 µm voxels with half the smoothing width in voxels, so that the width in µm stays the same. |
+| v = stored grey value ÷ max | `train/setup.rs`, `feature_window` | What the classifier sees: the stored grey value on a scale from 0 to 1, with max = 255 (8 bit) or 65535 (16 bit). The same for every scan, so the scans of a project must have the same grey scale. No window is fitted to a scan: a fitted window cut a few small bright objects down to the grey of the material below them. |
+| recall of class k = right answers of class k ÷ labelled voxels of class k | `rvox-train/src/session.rs`, `weakest_class` | Of the voxels of one class, the share that the trees recognised when they had not seen them. The class with the lowest share is shown as the weakest class. |
+| uncertainty = 1 − (p1 − p2) | `rvox-train/src/predictor.rs` | p1 and p2 are the two highest class probabilities of a voxel. 0 = sure, 1 = the two best classes are equal. |
+| colour = grey + u × (yellow − grey) | `train/overlay.rs` | The uncertainty picture: the more unsure a voxel, the more yellow. |
+| third coordinate = slice number + 0.5 | `train/brush.rs`, `voxel_point` | A brush stroke on a slice lies in the middle of the slice, because voxel i covers the range i to i + 1. |
+
+## Count and compare (`rvox-count/src`, `rvox-workspace/src`, `rvox-ui-analysis/src`)
+
+| Formula | Where | In words |
+|---|---|---|
+| lower limit = 0.7 × d, upper limit = 1.25 × d | `rvox-count/src/settings.rs`, `for_object` | d is the typical diameter of one particle. Below 0.7 d an object has only a third of the volume and is taken as debris. Two touching particles have 2^(1/3) = 1.26 times the diameter, so an object above 1.25 d is a clump. |
+| split depth = the larger of 0.1 × d and 0.4 voxel | same | How deep the dip between two touching particles must be before they are cut apart. |
+| area = (faces along x × sy·sz + faces along y × sx·sz + faces along z × sx·sy) ÷ 1.5 | `rvox-count/src/count.rs`, `specimen_area_mm2` | The surface of the specimen class from its outer voxel faces. The division by 1.5 corrects the staircase of a round surface. Right on average for round shapes; a flat face along the axes comes out 1.5 times too small. |
+| middle value of the object diameters | `rvox-app/src/app/analysis/count/job.rs`, `median_diameter` | When no size limits are set, they are made from the middle object size (half of the objects are smaller, half are larger). |
+| particles per mm² = count ÷ surface area | `rvox-workspace/src/compare.rs`, `Metric::value` | Makes specimens of different size comparable. Example: 120 particles on 40 mm² = 3 per mm². |
+| share in clumps = particles in clumps ÷ all particles | same | 0 to 1. Example: 30 of 120 = 0.25. |
+| voxels across = diameter ÷ (voxel × load step) | `rvox-ui-analysis/src/new_project.rs`, `resolution_rows` | The resolution check of the New project window, the same formula as `resolution_check`. |
+| bytes = x × y × z × bytes per voxel, summed over the scans | same, `data_bytes` | How much memory the scans need at a load step. |
+| loaded voxel = scan voxel × load step | `rvox-app/src/app/analysis/project.rs` | A scan loaded with step 2 has voxels of twice the size. |
+

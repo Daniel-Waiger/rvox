@@ -12,7 +12,7 @@ pictures for the user manual.
 
 Contents: [quick start](#quick-start) - [how it works](#how-it-works) - [targets](#targets) -
 [commands](#commands) - [finding target ids](#finding-target-ids) - [screenshots and videos](#screenshots-and-videos) -
-[annotate](#rvox-annotate) - [compose](#rvox-compose) - [worked example](#worked-example) - [troubleshooting](#troubleshooting)
+[annotate](#rvox-annotate) - [compose](#rvox-compose) - [worked example](#worked-example) - [analysis screens](#tours-of-the-analysis-screens) - [troubleshooting](#troubleshooting)
 
 ## Quick start
 
@@ -95,9 +95,11 @@ Text inside a scrolled panel counts only while it is visible.
 |---|---|
 | `region.window` | The whole window. |
 | `region.menu`, `region.menu.file`, `.view`, `.tools`, `.help` | The menu bar and its buttons. |
-| `region.tabs`, `region.tab.3d`, `region.tab.slice` | The tab strip and its buttons. |
+| `region.tabs`, `region.tab.3d`, `region.tab.slice`, `region.tab.datasets`, `region.tab.compare` | The tab strip and its buttons. The last two exist only with an analysis project. |
+| `region.project` | The project tree at the left (only with an analysis project). |
+| `region.datasets`, `region.compare` | The central area of the **Datasets** tab and of the **Compare** tab. |
 | `region.side` | The side panel. `region.status`: the status bar. `region.timeline`: the flight recorder panel. |
-| `region.section.<name>` | The header bar of a side-panel section: `dataset`, `load-options`, `render`, `transfer-function`, `clipping`, `camera`, `flight-recorder`, `slice-view`, `measure`. |
+| `region.section.<name>` | The header bar of a side-panel section: `dataset`, `load-options`, `render`, `transfer-function`, `clipping`, `camera`, `flight-recorder`, `slice-view`, `measure`, `pick`, `count`, `review`, `classifier`, `features`, `training`, `project`, `classifiers`, `compare`, `where-the-numbers-come-from`. |
 | `region.central` | The area right of / above the panels. |
 | `region.viewport` | The 3-D viewport (3D tab). |
 | `region.slice` | The slice area (Slice tab). `region.slice.xy`, `.xz`, `.yz`: one slice pane (in the ortho layout, the three panes). `region.slice.readout`: the crosshair read-out of the ortho layout. |
@@ -150,7 +152,7 @@ These change the program directly, without clicking. Use them for things not wor
 | `phantom <n>` | Open the built-in phantom volume (n x n x n voxels, 8 to 512). |
 | `load-options [step=<n\|auto>] [cache=on\|off]` | Decimation step and cache use for the next load. |
 | `reload` | Reload with the current load options. |
-| `tab 3d\|slice` | Switch tab. |
+| `tab 3d\|slice\|datasets\|compare` | Switch tab. `datasets` and `compare` need an open analysis project. |
 | `plane xy\|xz\|yz\|ortho` | Slice plane or the orthogonal layout. |
 | `slice <xy\|xz\|yz> <index>` | Slice index: a number, a percentage (`40%`) or `mid`. |
 | `crosshair <x> <y> <z>` | Crosshair voxel (numbers, percentages or `mid`). |
@@ -359,6 +361,40 @@ and a callout picture of the side panel (`spec.json` as above, names from `out/s
 ```text
 rvox annotate out/side.png --spec spec.json --out manual/side-annotated.png
 ```
+
+## Tours of the analysis screens
+
+Four tours drive the analysis screens. Each says at its top how to run it:
+`docs/dev/tours/analysis-project.tour`, `analysis-train.tour`, `analysis-count.tour` and
+`analysis-compare.tour`. The train and count tours use the built-in phantom and need no project.
+Their `m09-` shots are the pictures of chapter 9 of the manual: copy them to
+`docs/manual/img/09/` without the prefix.
+
+### The demo project
+
+```text
+cargo run -p rvox-app --example make_analysis_demo -- <folder> [--older]
+```
+
+It writes 12 small synthetic scans into `<folder>/scans` and a project `<folder>/demo.rvoxproj`
+with the groups A, B and C, a stand-in classifier and the results of 10 scans. With `--older`
+one result is not current. The folder must not hold a demo already. The project and tour
+runs change it, so make a new one for each run.
+
+### Environment variables
+
+A tour cannot use the file dialogs of the system. These variables take their place. A normal
+start does not need them.
+
+| Variable | Meaning |
+|---|---|
+| `RVOX_ANALYSIS_PROJECT` | Open this project folder at start. When it does not exist, it is made there, with a smallest object of 100 um. `.rvoxproj` is added to the name when it is missing. |
+| `RVOX_ANALYSIS_ADD_SCAN` | Add these scans to that project when they are not in it. Separate several paths as in `PATH` (`:` or, on Windows, `;`). The dialog **New analysis project** also starts with these scans. |
+| `RVOX_COMPARE_DEMO` | Open this project when none is open. The value can be the project folder or the folder that the demo tool wrote. |
+
+`analysis-project.tour` also uses `RVOX_TOUR_WORK`: the folder of the demo project. It makes a
+second project in it. The project side panel shows the full path of the project folder, so keep
+that panel out of pictures that go into the repository.
 
 ## Troubleshooting
 

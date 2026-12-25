@@ -5,6 +5,41 @@
       "date": "",
       "items": [
         {
+          "title": "Analysis project",
+          "text": [
+            "A project holds many scans in groups, the classifiers and the results. Menu Project, New project.",
+            "The Datasets tab shows for each scan its labels, its result and whether the count was reviewed."
+          ]
+        },
+        {
+          "title": "Resolution check for a new project",
+          "text": [
+            "Enter the size of the smallest object. RVox says how many voxels lie across it in each scan",
+            "and warns when that is too few to count or to measure."
+          ]
+        },
+        {
+          "title": "Train a classifier with a brush",
+          "text": [
+            "Paint a few strokes of each class on a slice. RVox learns from them and colours the scan.",
+            "It runs on the graphics card, or on the processor when there is none. Classifiers have versions."
+          ]
+        },
+        {
+          "title": "Count particles",
+          "text": [
+            "Count the objects of a class in the whole scan, or pick them in the 3D view with a wand or a spray.",
+            "Touching particles are split, clumps are counted by volume, and you can review each object."
+          ]
+        },
+        {
+          "title": "Compare groups",
+          "text": [
+            "The Compare tab plots one value per scan by group and tests the groups against each other.",
+            "The exported table says which classifier and which rules made each number."
+          ]
+        },
+        {
           "title": "Software updates from inside the program",
           "text": [
             "RVox looks for a new version once a day and shows what changed before you update.",
