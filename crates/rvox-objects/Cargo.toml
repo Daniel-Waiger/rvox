@@ -1,0 +1,17 @@
+[package]
+name = "rvox-objects"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rvox-core = { workspace = true }
+rayon = { workspace = true }
+log = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+rvox-features = { path = "../rvox-features" }
+rvox-forest = { path = "../rvox-forest" }
+rvox-labels = { path = "../rvox-labels" }
