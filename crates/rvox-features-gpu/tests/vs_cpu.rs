@@ -1,11 +1,11 @@
-//! GPU features against the CPU reference. Every test skips (prints a note) when there is no
-//! GPU adapter.
+//! GPU features against the CPU reference, and the raw upload against the float upload.
+//! Every test skips (prints a note) when there is no GPU adapter.
 
 use rvox_core::{
-    BlockF32, CancelToken, Error, FeatureKind, FeatureSet, FeatureSpec, IntensityWindow, Neighbourhood, Volume, VoxelBox,
-    phantom,
+    Block, BlockF32, CancelToken, Dims, Error, FeatureKind, FeatureSet, FeatureSpec, IntensityWindow, Neighbourhood,
+    Volume, VoxelBox, phantom,
 };
-use rvox_features::{compute_features, tile_input};
+use rvox_features::{RawBlock, compute_features, normalise, tile_input, tile_input_raw};
 use rvox_features_gpu::{GpuFeatureTile, GpuFeatures};
 use std::sync::OnceLock;
 
@@ -202,4 +202,207 @@ fn bad_input_and_too_large_tiles_are_errors() {
     assert_same_as_cpu(&gpu, &noise(&set, [side; 3]), &set, "largest tile");
     let too_large = gpu.compute(&noise(&set, [side + 8; 3]), &set);
     assert!(matches!(too_large, Err(Error::Gpu(_))), "{too_large:?}");
+}
+
+// ----- The raw upload: 8-bit or 16-bit tiles, normalised on the GPU -----
+
+/// Largest accepted difference between the raw path and the float path on the GPU.
+const RAW_TOLERANCE: f32 = 1e-5;
+
+/// Seeded grey values over the whole range of the voxel type.
+fn noise_volume(dims: Dims, sixteen_bit: bool) -> Volume {
+    let mut state = 23u32;
+    let mut next = || {
+        state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        state >> 16
+    };
+    let n = dims.voxels();
+    if sixteen_bit {
+        Volume::from_u16(dims, [1.0; 3], (0..n).map(|_| next() as u16).collect()).expect("volume")
+    } else {
+        Volume::from_u8(dims, [1.0; 3], (0..n).map(|_| (next() >> 8) as u8).collect()).expect("volume")
+    }
+}
+
+/// The default, a narrow one, and two without width (a step; 51/255 = 13107/65535 = 0.2
+/// is also a grey value of both depths).
+fn windows() -> [IntensityWindow; 4] {
+    [(0.0, 1.0), (0.2, 0.7), (0.5, 0.5), (0.2, 0.2)].map(|(lo, hi)| IntensityWindow { lo, hi })
+}
+
+/// Largest difference between two sets of channels; the shapes must be equal.
+fn largest_difference(a: &[BlockF32], b: &[BlockF32], what: &str) -> f32 {
+    assert_eq!(a.len(), b.len(), "{what}");
+    let mut worst = 0.0f32;
+    for (x, y) in a.iter().zip(b) {
+        assert_eq!((x.size, x.data.len()), (y.size, y.data.len()), "{what}");
+        for (&v, &w) in x.data.iter().zip(&y.data) {
+            assert!(v.is_finite() && w.is_finite(), "{what}: {v} and {w}");
+            worst = worst.max((v - w).abs());
+        }
+    }
+    worst
+}
+
+#[test]
+fn raw_upload_gives_the_same_features_as_float_upload_and_cpu() {
+    let g = need_gpu!();
+    let gpu = features(g);
+    let (mut worst_float, mut worst_cpu) = (0.0f32, 0.0f32);
+    for sixteen_bit in [false, true] {
+        let volume = noise_volume(Dims::new(19, 14, 9), sixteen_bit);
+        // Sides that are not multiples of 4, at the border of the volume and away from it.
+        for core in [VoxelBox::new([0; 3], [13, 9, 7]), VoxelBox::new([6, 5, 2], [13, 9, 7])] {
+            for n in [Neighbourhood::Slice2D, Neighbourhood::Volume3D] {
+                for kind in FeatureKind::ALL {
+                    let set = FeatureSet { neighbourhood: n, features: vec![FeatureSpec { kind, sigma_vox: 1.0 }] };
+                    let raw = tile_input_raw(&volume, core, &set);
+                    for window in windows() {
+                        let what = format!("{kind:?} {n:?} 16 bit {sixteen_bit} {core:?} {window:?}");
+                        let input = tile_input(&volume, core, &set, window);
+                        let got = gpu.compute_raw(&raw, window, &set).expect("raw");
+                        assert_eq!(got.len(), set.channels(), "{what}");
+                        let float = gpu.compute(&input, &set).expect("float");
+                        let d = largest_difference(&got, &float, &what);
+                        assert!(d <= RAW_TOLERANCE, "{what}: raw and float differ by {d}");
+                        worst_float = worst_float.max(d);
+                        let cpu = compute_features(&input, &set, &CancelToken::new()).expect("cpu");
+                        let d = largest_difference(&got, &cpu, &what);
+                        assert!(d <= TOLERANCE, "{what}: raw GPU and CPU differ by {d}");
+                        worst_cpu = worst_cpu.max(d);
+                    }
+                }
+            }
+        }
+    }
+    eprintln!("largest difference: raw against float upload {worst_float:e}, raw against CPU {worst_cpu:e}");
+}
+
+/// A sigma far below one voxel gives the weights 0, 1, 0: "Smoothed" then returns the block
+/// that the unpack pass made.
+fn identity_2d() -> FeatureSet {
+    FeatureSet {
+        neighbourhood: Neighbourhood::Slice2D,
+        features: vec![FeatureSpec { kind: FeatureKind::Smoothed, sigma_vox: 0.01 }],
+    }
+}
+
+/// A raw tile with a core of `core` voxels (one halo voxel in x and y). The core holds the
+/// values 0, 1, 2, ... so that every value is seen.
+fn counting_tile(core: [u32; 3], sixteen_bit: bool) -> RawBlock {
+    let size = [core[0] + 2, core[1] + 2, core[2]];
+    let mut index = Vec::new();
+    for z in 0..size[2] {
+        for y in 0..size[1] {
+            for x in 0..size[0] {
+                let inside = |v: u32, n: u32| (v.max(1) - 1).min(n - 1);
+                index.push(inside(x, core[0]) + core[0] * (inside(y, core[1]) + core[1] * z));
+            }
+        }
+    }
+    if sixteen_bit {
+        RawBlock::U16(Block { size, data: index.iter().map(|&i| i as u16).collect() })
+    } else {
+        RawBlock::U8(Block { size, data: index.iter().map(|&i| i as u8).collect() })
+    }
+}
+
+fn assert_unpacked(gpu: &GpuFeatures, raw: &RawBlock, core: [u32; 3], window: IntensityWindow) -> f32 {
+    let set = identity_2d();
+    let got = gpu.compute_raw(raw, window, &set).expect("raw");
+    let whole = normalise(raw, window);
+    let mut want = BlockF32::new(core);
+    for z in 0..core[2] {
+        for y in 0..core[1] {
+            for x in 0..core[0] {
+                want.set(x, y, z, whole.get(x + 1, y + 1, z));
+            }
+        }
+    }
+    let what = format!("unpack {core:?} {window:?}, {} bytes", raw.bytes());
+    let d = largest_difference(&got, &[want], &what);
+    assert!(d <= RAW_TOLERANCE, "{what}: {d}");
+    d
+}
+
+/// Every grey value of both depths, converted on the GPU, against the CPU conversion.
+#[test]
+fn every_raw_value_is_unpacked_and_normalised() {
+    let g = need_gpu!();
+    let gpu = features(g);
+    let mut worst = 0.0f32;
+    for window in windows() {
+        worst = worst.max(assert_unpacked(&gpu, &counting_tile([16, 16, 1], false), [16, 16, 1], window));
+        worst = worst.max(assert_unpacked(&gpu, &counting_tile([256, 256, 1], true), [256, 256, 1], window));
+    }
+    // Block sizes with every number of values in the last 32-bit word.
+    for width in 1..=8 {
+        for sixteen_bit in [false, true] {
+            let core = [width, 1, 1];
+            worst = worst.max(assert_unpacked(&gpu, &counting_tile(core, sixteen_bit), core, IntensityWindow::default()));
+        }
+    }
+    eprintln!("largest difference of the unpacked values against the CPU: {worst:e}");
+}
+
+#[test]
+fn raw_buffer_holds_the_same_values_as_compute_raw() {
+    let g = need_gpu!();
+    let gpu = features(g);
+    let window = IntensityWindow { lo: 0.2, hi: 0.7 };
+    for sixteen_bit in [false, true] {
+        let volume = noise_volume(Dims::new(16, 12, 10), sixteen_bit);
+        for n in [Neighbourhood::Slice2D, Neighbourhood::Volume3D] {
+            let set = every_kind(n, 1.0);
+            let raw = tile_input_raw(&volume, VoxelBox::new([3, 2, 1], [7, 6, 5]), &set);
+            let tile = gpu.compute_raw_to_buffer(&raw, window, &set).expect("tile");
+            assert_eq!((tile.size, tile.voxels, tile.channels as usize), ([7, 6, 5], 210, set.channels()));
+            assert!(tile.buffer.usage().contains(wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC));
+            let blocks = gpu.compute_raw(&raw, window, &set).expect("compute");
+            let flat: Vec<f32> = blocks.iter().flat_map(|b| b.data.iter().copied()).collect();
+            assert_eq!(read_tile(g, &tile), flat);
+        }
+    }
+}
+
+#[test]
+fn bad_raw_input_and_too_large_raw_tiles_are_errors() {
+    let g = need_gpu!();
+    let limits = wgpu::Limits { max_storage_buffer_binding_size: 1 << 18, ..Default::default() };
+    let request = wgpu::DeviceDescriptor { required_limits: limits, ..Default::default() };
+    let (device, queue) = pollster::block_on(g.adapter.request_device(&request)).expect("small device");
+    let gpu = GpuFeatures::new(&device, &queue).expect("pipelines");
+    let set = every_kind(Neighbourhood::Volume3D, 1.0);
+    let w = IntensityWindow::default();
+    let empty = FeatureSet::default();
+    let u8_block = |size: [u32; 3], values: usize| RawBlock::U8(Block { size, data: vec![0; values] });
+    let u16_block = |size: [u32; 3], values: usize| RawBlock::U16(Block { size, data: vec![0; values] });
+
+    for bad in [
+        u8_block([3, 3, 3], 27),        // smaller than the halo
+        u8_block([20, 20, 20], 10),     // too few values
+        u16_block([20, 20, 20], 8001),  // too many values
+        u16_block([0, 0, 0], 0),        // nothing
+        u8_block([u32::MAX; 3], 4),     // absurd size
+    ] {
+        assert!(matches!(gpu.compute_raw(&bad, w, &set), Err(Error::Invalid(_))), "{:?}", bad.size());
+        assert!(gpu.compute_raw_to_buffer(&bad, w, &set).is_err(), "{:?}", bad.size());
+    }
+    assert!(gpu.compute_raw(&u8_block([2, 2, 2], 8), w, &empty).expect("no features").is_empty());
+    assert!(gpu.compute_raw(&u8_block([2, 2, 2], 7), w, &empty).is_err());
+    assert!(gpu.compute_raw_to_buffer(&u8_block([2, 2, 2], 8), w, &empty).is_err());
+    for (lo, hi) in [(f32::NAN, 1.0), (0.0, f32::INFINITY)] {
+        let window = IntensityWindow { lo, hi };
+        assert!(gpu.compute_raw(&u8_block([20, 20, 20], 8000), window, &set).is_err(), "{lo} {hi}");
+        assert!(gpu.compute_raw(&u8_block([2, 2, 2], 8), window, &empty).is_err(), "{lo} {hi}");
+    }
+
+    // The tile size limit of the float path holds for the raw path.
+    let side = (gpu.max_core_voxels(set.channels() as u32, set.halo()) as f64).cbrt().round() as u32;
+    let volume = noise_volume(Dims::new(side + 8, side + 8, side + 8), true);
+    let fits = tile_input_raw(&volume, VoxelBox::new([0; 3], [side; 3]), &set);
+    assert_eq!(gpu.compute_raw(&fits, w, &set).expect("largest tile").len(), set.channels());
+    let too_large = tile_input_raw(&volume, VoxelBox::new([0; 3], [side + 8; 3]), &set);
+    let result = gpu.compute_raw(&too_large, w, &set);
+    assert!(matches!(result, Err(Error::Gpu(_))), "{result:?}");
 }

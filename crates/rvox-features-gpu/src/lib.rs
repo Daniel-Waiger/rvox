@@ -23,6 +23,17 @@
 //! # }
 //! ```
 //!
+//! ## Raw upload: the way for scans
+//! Use [`GpuFeatures::compute_raw`] / [`GpuFeatures::compute_raw_to_buffer`] for every tile of
+//! a scan, with `rvox_features::tile_input_raw` and the intensity window. The tile goes to the
+//! card in the bit depth of the scan and is normalised there, so 1 byte per voxel (8-bit
+//! scans) or 2 bytes (16-bit scans) cross to the card instead of 4: a quarter or half. For an
+//! input block of 256 x 256 x 256 voxels that is 17 MB or 34 MB instead of 67 MB, and the CPU
+//! does not make a float copy of the tile. The memory used on the card does not get smaller:
+//! the float block is made there, next to the raw buffer. [`upload_bytes`] gives the sizes.
+//! The float entry points ([`GpuFeatures::compute`], [`GpuFeatures::compute_to_buffer`]) are
+//! for data that is already float.
+//!
 //! ## Tile size
 //! All buffers of a tile must fit in the limits of the device. Cut the volume into roughly
 //! cubic cores of side `cbrt(gpu.max_core_voxels(channels, set.halo()))`. Too large a tile
@@ -39,16 +50,18 @@
 
 mod gpu;
 mod plan;
+mod raw;
 
 #[cfg(test)]
 mod eigen;
 
 pub use gpu::{GpuFeatureTile, GpuFeatures};
 pub use plan::max_core_voxels_for_limits;
+pub use raw::upload_bytes;
 
 /// The WGSL sources as `(name, source)`, for validation tests.
 pub fn shader_sources() -> Vec<(&'static str, &'static str)> {
-    vec![("blur", gpu::BLUR_WGSL), ("derive", gpu::DERIVE_WGSL)]
+    vec![("blur", gpu::BLUR_WGSL), ("derive", gpu::DERIVE_WGSL), ("unpack", gpu::UNPACK_WGSL)]
 }
 
 #[cfg(test)]
@@ -82,16 +95,21 @@ mod tests {
         assert_eq!(found, wanted);
     }
 
-    /// Both shaders declare the uniform block with the size of the Rust struct.
+    /// Every shader declares its uniform block with the size of the Rust struct.
     #[test]
     fn uniform_block_matches_rust() {
         for (name, source) in shader_sources() {
             let module = naga::front::wgsl::parse_str(source).unwrap();
+            let (block, size) = if name == "unpack" {
+                ("Unpack", std::mem::size_of::<raw::UnpackUniform>())
+            } else {
+                ("Params", std::mem::size_of::<gpu::Params>())
+            };
             let span = module.types.iter().find_map(|(_, t)| match (t.name.as_deref(), &t.inner) {
-                (Some("Params"), naga::TypeInner::Struct { span, .. }) => Some(*span as usize),
+                (Some(n), naga::TypeInner::Struct { span, .. }) if n == block => Some(*span as usize),
                 _ => None,
             });
-            assert_eq!(span, Some(std::mem::size_of::<gpu::Params>()), "{name}.wgsl");
+            assert_eq!(span, Some(size), "{name}.wgsl");
         }
     }
 }

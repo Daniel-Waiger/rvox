@@ -7,10 +7,8 @@ publish.workspace = true
 
 [dependencies]
 rvox-core = { workspace = true }
+rvox-features = { workspace = true }
 wgpu = { workspace = true }
 bytemuck = { workspace = true }
 pollster = { workspace = true }
 log = { workspace = true }
-
-[dev-dependencies]
-rvox-features = { workspace = true }

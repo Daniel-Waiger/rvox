@@ -18,6 +18,15 @@
 //! * Building blocks: [`extract_block`], [`gaussian_kernel`], [`eigenvalues_sym2`],
 //!   [`eigenvalues_sym3`].
 //!
+//! ## Raw tiles for the GPU
+//! [`tile_input_raw`] (and [`extract_raw_block`]) give a [`RawBlock`]: the same voxels as
+//! [`tile_input`], but in the bit depth of the scan and not yet normalised. Use it for every
+//! tile of a scan that goes to the GPU (`rvox-features-gpu`, `compute_raw`): it takes 1 byte
+//! per voxel (8-bit scans) or 2 bytes (16-bit scans) instead of the 4 bytes of a float block,
+//! so a quarter or half of the data is copied and sent. The float blocks stay for the CPU
+//! path and for data that is already float. [`normalise`] turns a raw block into exactly the
+//! float block.
+//!
 //! Channel order: the features in the order of the [`FeatureSet`](rvox_core::FeatureSet)
 //! list; inside one feature the eigenvalues, largest first.
 //!
@@ -49,7 +58,7 @@ mod sample;
 #[cfg(test)]
 mod tests;
 
-pub use block::{extract_block, tile_input};
+pub use block::{RawBlock, extract_block, extract_raw_block, normalise, tile_input, tile_input_raw};
 pub use compute::{MAX_SIGMA, compute_features, compute_region};
 pub use eigen::{eigenvalues_sym2, eigenvalues_sym3};
 pub use filter::gaussian_kernel;

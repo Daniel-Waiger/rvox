@@ -1,12 +1,15 @@
 //! The wgpu side: pipelines, buffers, running the passes and reading results back.
 
 use crate::plan::{Entry, Pass, Plan, Slot, dispatch_counts, gaussian_kernel, max_core_voxels_for_limits, plan_for_block};
+use crate::raw::{UnpackParams, raw_bytes, split_words, upload_bytes};
 use bytemuck::{Pod, Zeroable};
-use rvox_core::{BlockF32, Error, FeatureSet, Result, gaussian_radius};
+use rvox_core::{BlockF32, Error, FeatureSet, IntensityWindow, Result, gaussian_radius};
+use rvox_features::RawBlock;
 use std::time::Duration;
 
 pub(crate) const BLUR_WGSL: &str = include_str!("blur.wgsl");
 pub(crate) const DERIVE_WGSL: &str = include_str!("derive.wgsl");
+pub(crate) const UNPACK_WGSL: &str = include_str!("unpack.wgsl");
 
 /// Passes recorded into one command buffer. Several small submissions instead of one long
 /// one keep the driver's watchdog from stopping a big tile.
@@ -15,7 +18,7 @@ const PASSES_PER_SUBMIT: usize = 8;
 /// Longest wait for the GPU when results are read back.
 const READ_TIMEOUT: Duration = Duration::from_secs(60);
 
-/// The uniform block of both shaders (`struct Params` in WGSL, 64 bytes).
+/// The uniform block of the blur and derive shaders (`struct Params` in WGSL, 64 bytes).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
 pub(crate) struct Params {
@@ -84,6 +87,22 @@ pub struct GpuFeatureTile {
     pub channels: u32,
 }
 
+/// The tile as it is uploaded.
+enum Source<'a> {
+    /// A normalised float block, written straight into the input buffer.
+    Float(&'a [f32]),
+    /// The raw bytes of a tile; the unpack pass fills the input buffer from them.
+    Raw(&'a [u8], UnpackParams),
+}
+
+/// Does a block of this size hold exactly `values` values, at least one?
+fn check_block(size: [u32; 3], values: usize) -> Result<()> {
+    if size.contains(&0) || size.iter().map(|&v| v as u128).product::<u128>() != values as u128 {
+        return Err(Error::invalid(format!("input block {size:?} has {values} values")));
+    }
+    Ok(())
+}
+
 /// The buffers that live while the passes of one tile are recorded.
 struct Buffers {
     input: wgpu::Buffer,
@@ -125,6 +144,7 @@ impl GpuFeatures {
         };
         let blur = module("rvox features blur", BLUR_WGSL);
         let derive = module("rvox features derive", DERIVE_WGSL);
+        let unpack = module("rvox features unpack", UNPACK_WGSL);
 
         let entry = |binding, ty| wgpu::BindGroupLayoutEntry {
             binding,
@@ -149,7 +169,11 @@ impl GpuFeatures {
                 device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                     label: Some(e.name()),
                     layout: Some(&pipeline_layout),
-                    module: if *e == Entry::Blur { &blur } else { &derive },
+                    module: match e {
+                        Entry::Blur => &blur,
+                        Entry::Unpack => &unpack,
+                        _ => &derive,
+                    },
                     entry_point: Some(e.name()),
                     compilation_options: Default::default(),
                     cache: None,
@@ -168,9 +192,7 @@ impl GpuFeatures {
     pub fn compute(&self, input: &BlockF32, set: &FeatureSet) -> Result<Vec<BlockF32>> {
         if set.features.is_empty() {
             // Like the CPU: no features, no blocks (but the block itself must be sound).
-            if input.size.contains(&0) || input.size.iter().map(|&v| v as u128).product::<u128>() != input.data.len() as u128 {
-                return Err(Error::invalid(format!("input block {:?} has {} values", input.size, input.data.len())));
-            }
+            check_block(input.size, input.data.len())?;
             return Ok(Vec::new());
         }
         let tile = self.compute_to_buffer(input, set)?;
@@ -180,14 +202,45 @@ impl GpuFeatures {
     /// As [`compute`](Self::compute), but the channels stay on the GPU for the classifier.
     /// Returns as soon as the work is queued. An empty feature set is an error here.
     pub fn compute_to_buffer(&self, input: &BlockF32, set: &FeatureSet) -> Result<GpuFeatureTile> {
-        let plan = plan_for_block(input, set)?;
+        let plan = plan_for_block(input.size, input.data.len(), set)?;
+        self.run(Source::Float(&input.data), &plan)
+    }
+
+    /// As [`compute`](Self::compute), but the tile is uploaded raw, 1 or 2 bytes per voxel
+    /// (see [`upload_bytes`](crate::upload_bytes)), and turned into floats on the GPU with a
+    /// table that the CPU fills (value / max value of the voxel type, then the window), so
+    /// that the floats are bit for bit those of the CPU path on every graphics card. `input` is core + `set.halo()` on each side
+    /// (see `rvox_features::tile_input_raw`). The answer is that of `compute` on
+    /// `rvox_features::normalise(input, window)`.
+    ///
+    /// A window bound that is not a finite number is an error.
+    pub fn compute_raw(&self, input: &RawBlock, window: IntensityWindow, set: &FeatureSet) -> Result<Vec<BlockF32>> {
+        if set.features.is_empty() {
+            check_block(input.size(), input.voxels())?;
+            UnpackParams::new(input, window)?;
+            return Ok(Vec::new());
+        }
+        let tile = self.compute_raw_to_buffer(input, window, set)?;
+        self.read_back(&tile)
+    }
+
+    /// As [`compute_to_buffer`](Self::compute_to_buffer), with a raw upload (see
+    /// [`compute_raw`](Self::compute_raw)).
+    pub fn compute_raw_to_buffer(&self, input: &RawBlock, window: IntensityWindow, set: &FeatureSet) -> Result<GpuFeatureTile> {
+        let plan = plan_for_block(input.size(), input.voxels(), set)?;
+        let params = UnpackParams::new(input, window)?;
+        self.run(Source::Raw(raw_bytes(input), params), &plan)
+    }
+
+    /// Check the limits, run all passes of `plan` on the uploaded tile and catch GPU errors.
+    fn run(&self, source: Source, plan: &Plan) -> Result<GpuFeatureTile> {
         let limits = self.device.limits();
         plan.check_limits(limits.max_buffer_size, limits.max_storage_buffer_binding_size, limits.max_compute_workgroups_per_dimension)?;
 
         // Catch errors (mainly "out of GPU memory") so that they do not become panics.
         let out_of_memory = self.device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
         let validation = self.device.push_error_scope(wgpu::ErrorFilter::Validation);
-        let result = self.record(input, &plan);
+        let result = self.record(source, plan);
         let e_validation = pollster::block_on(validation.pop());
         let e_memory = pollster::block_on(out_of_memory.pop());
         if let Some(e) = e_memory {
@@ -206,7 +259,8 @@ impl GpuFeatures {
 
     /// Largest number of core voxels of one tile for `channels` channels with this device's
     /// limits (buffer size, storage binding size) and a given halo. See
-    /// [`max_core_voxels_for_limits`].
+    /// [`max_core_voxels_for_limits`]. It holds for the float and the raw upload: the raw
+    /// buffer (1 or 2 bytes per voxel) is never larger than the float block (4 bytes).
     pub fn max_core_voxels(&self, channels: u32, halo: [u32; 3]) -> u64 {
         let l = self.device.limits();
         max_core_voxels_for_limits(l.max_buffer_size, l.max_storage_buffer_binding_size, channels, halo)
@@ -222,8 +276,47 @@ impl GpuFeatures {
         b
     }
 
+    fn bind_group(&self, label: &str, resources: [&wgpu::Buffer; 4]) -> wgpu::BindGroup {
+        let entries: Vec<wgpu::BindGroupEntry> = resources
+            .iter()
+            .enumerate()
+            .map(|(i, b)| wgpu::BindGroupEntry { binding: i as u32, resource: b.as_entire_binding() })
+            .collect();
+        self.device.create_bind_group(&wgpu::BindGroupDescriptor { label: Some(label), layout: &self.layout, entries: &entries })
+    }
+
+    /// Upload the raw bytes of a tile and submit the pass that writes the normalised float
+    /// block into `buffers.input`. Submissions run in order, so the later passes see it.
+    fn unpack(&self, bytes: &[u8], params: &UnpackParams, buffers: &Buffers) -> Result<()> {
+        use wgpu::BufferUsages as U;
+        let packed = self.buffer("rvox raw tile", upload_bytes(bytes.len() as u64, 1), U::STORAGE | U::COPY_DST);
+        // Whole words go up as they are (no copy on the CPU), then the padded last word.
+        let (whole, last) = split_words(bytes);
+        if !whole.is_empty() {
+            self.queue.write_buffer(&packed, 0, whole);
+        }
+        if let Some(word) = last {
+            self.queue.write_buffer(&packed, whole.len() as u64, &word);
+        }
+        let uniform = self.filled_buffer("rvox unpack params", bytemuck::bytes_of(&params.uniform), U::UNIFORM);
+        // The conversion table of the CPU (1 KiB for 8 bit, 256 KiB for 16 bit).
+        let table = self.filled_buffer("rvox unpack table", bytemuck::cast_slice(&params.table), U::STORAGE);
+        let group = self.bind_group(Entry::Unpack.name(), [&uniform, &packed, buffers.slot(Slot::Input)?, &table]);
+        let mut encoder = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("rvox unpack") });
+        {
+            let mut cpass = encoder
+                .begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("rvox unpack"), timestamp_writes: None });
+            let [x, y, z] = dispatch_counts(params.size);
+            cpass.set_pipeline(&self.pipelines[Entry::Unpack as usize]);
+            cpass.set_bind_group(0, &group, &[]);
+            cpass.dispatch_workgroups(x, y, z);
+        }
+        self.queue.submit([encoder.finish()]);
+        Ok(())
+    }
+
     /// Create the buffers, record all passes and submit them. Returns the output buffer.
-    fn record(&self, input: &BlockF32, plan: &Plan) -> Result<wgpu::Buffer> {
+    fn record(&self, source: Source, plan: &Plan) -> Result<wgpu::Buffer> {
         use wgpu::BufferUsages as U;
         let work = |label, slot| self.buffer(label, plan.slot_bytes(slot), U::STORAGE);
         let mut weights: Vec<(u32, wgpu::Buffer)> = Vec::new();
@@ -234,8 +327,13 @@ impl GpuFeatures {
                 weights.push((key, self.filled_buffer("rvox weights", bytemuck::cast_slice(&w), U::STORAGE)));
             }
         }
+        let input = match &source {
+            Source::Float(values) => self.filled_buffer("rvox feature input", bytemuck::cast_slice(values), U::STORAGE),
+            // Filled on the card by the unpack pass below.
+            Source::Raw(..) => self.buffer("rvox feature input", plan.slot_bytes(Slot::Input), U::STORAGE),
+        };
         let buffers = Buffers {
-            input: self.filled_buffer("rvox feature input", bytemuck::cast_slice(&input.data), U::STORAGE),
+            input,
             a: work("rvox work a", Slot::A),
             b: work("rvox work b", Slot::B),
             c: plan.uses(Slot::C).then(|| work("rvox work c", Slot::C)),
@@ -244,6 +342,10 @@ impl GpuFeatures {
             weights,
             no_weights: self.buffer("rvox no weights", 4, U::STORAGE),
         };
+
+        if let Source::Raw(bytes, params) = &source {
+            self.unpack(bytes, params, &buffers)?;
+        }
 
         for chunk in plan.passes.chunks(PASSES_PER_SUBMIT) {
             let mut groups = Vec::with_capacity(chunk.len());
@@ -256,16 +358,7 @@ impl GpuFeatures {
                     .find(|(k, _)| pass.entry == Entry::Blur && *k == pass.sigma.to_bits())
                     .map_or(&buffers.no_weights, |(_, b)| b);
                 let resources = [&uniform, buffers.slot(pass.src)?, buffers.slot(pass.dst)?, weights];
-                let entries: Vec<wgpu::BindGroupEntry> = resources
-                    .iter()
-                    .enumerate()
-                    .map(|(i, b)| wgpu::BindGroupEntry { binding: i as u32, resource: b.as_entire_binding() })
-                    .collect();
-                groups.push(self.device.create_bind_group(&wgpu::BindGroupDescriptor {
-                    label: Some(pass.entry.name()),
-                    layout: &self.layout,
-                    entries: &entries,
-                }));
+                groups.push(self.bind_group(pass.entry.name(), resources));
             }
 
             let mut encoder = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("rvox features") });

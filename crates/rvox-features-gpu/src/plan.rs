@@ -3,7 +3,7 @@
 //!
 //! All functions here are pure, so they are tested on machines without a graphics card.
 
-use rvox_core::{BlockF32, Error, FeatureKind, FeatureSet, Neighbourhood, Result, gaussian_radius};
+use rvox_core::{Error, FeatureKind, FeatureSet, Neighbourhood, Result, gaussian_radius};
 
 /// Largest accepted `sigma_vox`, the same as in the CPU crate. Real tiles hit the buffer
 /// limits of the device long before this value.
@@ -41,7 +41,8 @@ pub(crate) fn gaussian_kernel(sigma: f32) -> Vec<f32> {
 /// A storage buffer used by a pass.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Slot {
-    /// The uploaded input block (never written).
+    /// The float input block: uploaded as it is, or filled by the unpack pass before the
+    /// passes of the plan. The passes of the plan only read it.
     Input,
     /// Work buffers of the size of the input block.
     A,
@@ -67,11 +68,22 @@ pub(crate) enum Entry {
     Product,
     /// Eigenvalues of the blurred structure tensor.
     TensorEigen,
+    /// Raw 8-bit or 16-bit values to the float input block. It fills [`Slot::Input`] before
+    /// the passes of a plan run, so it is in no pass list.
+    Unpack,
 }
 
 impl Entry {
-    pub(crate) const ALL: [Entry; 7] =
-        [Entry::Blur, Entry::CopyCore, Entry::Gradient, Entry::Laplacian, Entry::Hessian, Entry::Product, Entry::TensorEigen];
+    pub(crate) const ALL: [Entry; 8] = [
+        Entry::Blur,
+        Entry::CopyCore,
+        Entry::Gradient,
+        Entry::Laplacian,
+        Entry::Hessian,
+        Entry::Product,
+        Entry::TensorEigen,
+        Entry::Unpack,
+    ];
 
     /// Name of the function in the WGSL source.
     pub(crate) fn name(self) -> &'static str {
@@ -83,12 +95,13 @@ impl Entry {
             Entry::Hessian => "hessian",
             Entry::Product => "product",
             Entry::TensorEigen => "tensor_eigen",
+            Entry::Unpack => "unpack",
         }
     }
 
     /// True when the pass runs over the whole input block, false when over the core only.
     pub(crate) fn whole_block(self) -> bool {
-        matches!(self, Entry::Blur | Entry::Product)
+        matches!(self, Entry::Blur | Entry::Product | Entry::Unpack)
     }
 }
 
@@ -210,11 +223,12 @@ pub(crate) fn check_set(set: &FeatureSet) -> Result<()> {
     Ok(())
 }
 
-/// [`plan`] for a real block; also fails when the block's data does not match its size.
-pub(crate) fn plan_for_block(input: &BlockF32, set: &FeatureSet) -> Result<Plan> {
-    let plan = plan(input.size, set)?;
-    if plan.input_voxels() != input.data.len() as u64 {
-        return Err(Error::invalid(format!("input block {:?} has {} values", input.size, input.data.len())));
+/// [`plan`] for a real block of size `size` that holds `values` values; also fails when the
+/// two do not match.
+pub(crate) fn plan_for_block(size: [u32; 3], values: usize, set: &FeatureSet) -> Result<Plan> {
+    let plan = plan(size, set)?;
+    if plan.input_voxels() != values as u64 {
+        return Err(Error::invalid(format!("input block {size:?} has {values} values")));
     }
     Ok(plan)
 }
@@ -518,10 +532,10 @@ mod tests {
     #[test]
     fn block_data_must_match_its_size() {
         let s = set(Neighbourhood::Volume3D, &[(FeatureKind::Smoothed, 1.0)]);
-        assert!(plan_for_block(&BlockF32::new([8, 8, 8]), &s).is_ok());
-        let short = BlockF32 { size: [8, 8, 8], data: vec![0.0; 511] };
-        assert!(plan_for_block(&short, &s).is_err());
-        assert!(plan_for_block(&BlockF32::new([0, 0, 0]), &s).is_err());
+        assert!(plan_for_block([8, 8, 8], 512, &s).is_ok());
+        assert!(plan_for_block([8, 8, 8], 511, &s).is_err());
+        assert!(plan_for_block([8, 8, 8], 513, &s).is_err());
+        assert!(plan_for_block([0, 0, 0], 0, &s).is_err());
     }
 
     #[test]
