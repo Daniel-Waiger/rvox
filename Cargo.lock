@@ -2292,6 +2292,52 @@ dependencies = [
 ]
 
 [[package]]
+name = "rvox-features"
+version = "0.1.1"
+dependencies = [
+ "log",
+ "rayon",
+ "rvox-core",
+]
+
+[[package]]
+name = "rvox-features-gpu"
+version = "0.1.1"
+dependencies = [
+ "bytemuck",
+ "log",
+ "pollster",
+ "rvox-core",
+ "rvox-features",
+ "wgpu",
+]
+
+[[package]]
+name = "rvox-forest"
+version = "0.1.1"
+dependencies = [
+ "log",
+ "rayon",
+ "rvox-core",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "rvox-forest-gpu"
+version = "0.1.1"
+dependencies = [
+ "bytemuck",
+ "log",
+ "pollster",
+ "rvox-core",
+ "rvox-features",
+ "rvox-features-gpu",
+ "rvox-forest",
+ "wgpu",
+]
+
+[[package]]
 name = "rvox-formats"
 version = "0.1.1"
 dependencies = [
@@ -2302,6 +2348,15 @@ dependencies = [
  "rvox-core",
  "tempfile",
  "tiff",
+]
+
+[[package]]
+name = "rvox-labels"
+version = "0.1.1"
+dependencies = [
+ "log",
+ "rvox-core",
+ "tempfile",
 ]
 
 [[package]]
@@ -2331,6 +2386,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "rvox-objects"
+version = "0.1.1"
+dependencies = [
+ "log",
+ "rayon",
+ "rvox-core",
+ "rvox-features",
+ "rvox-forest",
+ "rvox-labels",
+ "tempfile",
+]
+
+[[package]]
+name = "rvox-pick"
+version = "0.1.1"
+dependencies = [
+ "log",
+ "rayon",
+ "rvox-core",
+]
+
+[[package]]
 name = "rvox-proc"
 version = "0.1.1"
 dependencies = [
@@ -2338,6 +2415,18 @@ dependencies = [
  "log",
  "rayon",
  "rvox-core",
+]
+
+[[package]]
+name = "rvox-project"
+version = "0.1.1"
+dependencies = [
+ "blake3",
+ "log",
+ "rvox-core",
+ "serde",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -2365,6 +2454,14 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+]
+
+[[package]]
+name = "rvox-stats"
+version = "0.1.1"
+dependencies = [
+ "log",
+ "rvox-core",
 ]
 
 [[package]]
