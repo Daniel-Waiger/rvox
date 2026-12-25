@@ -18,6 +18,7 @@
 //! * **Colour**: transfer-function output is straight (non-premultiplied)
 //!   linear RGBA in `[0,1]`. Frames handed to export are 8-bit sRGB RGBA.
 
+pub mod analysis;
 pub mod anim;
 pub mod camera;
 pub mod dataset;
@@ -32,6 +33,12 @@ pub mod render;
 pub mod tf;
 pub mod volume;
 
+pub use analysis::{
+    ANALYSIS_PROJECT_VERSION, AnalysisProject, Block, BlockF32, BlockU8, BlockU32, ClassDef, ClassifierRef, DatasetEntry,
+    Factor, FeatureKind, FeatureSet, FeatureSpec, Forest, ForestNode, IntensityWindow, LABEL_NONE, LEAF, Neighbourhood,
+    ObjectRecord, ObjectState, PixelClassifier, ResolutionCheck, ResolutionLevel, ResultRef, ReviewStatus, TargetObject,
+    TrainingInfo, VoxelBox, gaussian_radius, resolution_check,
+};
 pub use anim::{Animation, Easing, Keyframe};
 pub use camera::{CameraState, Projection};
 pub use dataset::{Roi, ScanInfo, SliceFormat, SliceInfo, SliceStack};
@@ -41,7 +48,7 @@ pub use histogram::Histogram;
 pub use load::{Decimation, LoadOptions, LoadQuality};
 pub use progress::{CancelToken, Progress};
 pub use project::{DatasetRef, PROJECT_VERSION, Project};
-pub use render::{Background, ClipBox, ClipPlane, Lighting, RenderMode, RenderSettings, Sampling};
+pub use render::{Background, ClipBox, ClipPlane, LightSpace, Lighting, RenderMode, RenderSettings, Sampling};
 pub use tf::{Curve, CurveInterp, CurvePoint, TfLut, TransferFunction};
 pub use volume::{ByteSource, Dims, Volume, VolumeMeta, VoxelType};
 
