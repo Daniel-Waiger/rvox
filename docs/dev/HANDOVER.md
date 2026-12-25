@@ -96,6 +96,11 @@ python docs/manual/tours/check_tutorials.py
    paragraphs, at the END of the run. No interim reports, status tables or partial results
    during the run (the owner repeated this on 2026-12-25).
 
+10. **No words of one use case in the software** (the owner, 2026-12-25): interface text,
+    help, manual, code names, comments and tests say particle, grain, object, specimen,
+    region, fibre. Not the name of what one study counts or of what it scans. Names that a
+    user types (labels, classes, regions, project names) are the user's own.
+
 ## 6. Working pattern that held up
 
 1. Write the shared contract first (core types, model, help topics, style rules).

@@ -16,7 +16,7 @@ pub struct ObjectRules {
     pub max_diameter_um: f64,
     /// Default 0.6: below this an object in the size range is not a single particle.
     pub min_sphericity: f64,
-    /// Default 2.5: above this it is "elongated" (a hair or a fibre).
+    /// Default 2.5: above this it is "elongated" (a fibre or another long, thin object).
     pub max_elongation: f64,
     /// Default 0.1: relative distance to a limit under which the state is `NeedsReview`.
     pub review_margin: f64,
@@ -150,7 +150,7 @@ fn single_volume(objects: &[ObjectRecord], rules: &ObjectRules) -> Option<f64> {
 ///
 /// All other records get, from the first line that applies:
 /// 1. diameter below `min_diameter_um`: "debris";
-/// 2. elongation above `max_elongation`: "elongated" (a hair or a fibre);
+/// 2. elongation above `max_elongation`: "elongated" (a fibre or another long, thin object);
 /// 3. diameter above `max_diameter_um`: "clump", with
 ///    `count = round(object volume / single volume)`, at least 2 (how many particles of
 ///    typical size fit in it: 2.8 times the volume counts as 3). The single volume is the

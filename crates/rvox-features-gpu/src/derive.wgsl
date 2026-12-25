@@ -134,7 +134,7 @@ fn eigen3(xx0: f32, yy0: f32, zz0: f32, xy0: f32, xz0: f32, yz0: f32) -> vec3<f3
     let phi = acos(clamp(det / 2.0, -1.0, 1.0)) / 3.0;
     let l1 = q + 2.0 * p * cos(phi);
     let l3 = q + 2.0 * p * cos(phi + 2.0943951023931953);
-    // The three add up to 3 q. Rounding can put the middle one a hair outside the others.
+    // The three add up to 3 q. Rounding can put the middle one slightly outside the others.
     let l2 = max(min(3.0 * q - l1 - l3, l1), l3);
     return vec3<f32>(l1, l2, l3) * big;
 }

@@ -169,7 +169,7 @@ fn paint_ball(painter: &Painter, center: Pos2, radius: f32, view_dir: Vec3, enab
     const SEGMENTS: u32 = 40;
     let dim = if enabled { 1.0 } else { 0.45 };
     let colour = |offset: Vec2| {
-        // Offsets on the rim can be a hair outside the circle from rounding.
+        // Offsets on the rim can be slightly outside the circle from rounding.
         let level = ball_level(offset * 0.999, view_dir).unwrap_or(0.15);
         Color32::from_gray((level * dim * 255.0).round() as u8)
     };

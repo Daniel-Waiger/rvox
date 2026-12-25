@@ -4,7 +4,7 @@
 //!
 //! The specimen: a large dim ball (the body) with 12 small bright balls on its surface
 //! (single particles), 3 more bright balls that touch each other (a clump) and 2 thin bright
-//! rods (hairs, which must not be counted). The right count is 15.
+//! rods (long thin objects, which must not be counted). The right count is 15.
 
 use rvox_core::{
     BlockU8, CancelToken, Dims, FeatureKind, FeatureSet, FeatureSpec, IntensityWindow, Neighbourhood, Volume, VoxelBox,
