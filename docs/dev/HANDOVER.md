@@ -171,3 +171,65 @@ python docs/manual/tours/check_tutorials.py
     icon and does not have it; release v0.1.1 has the icon.
 
 No work is in progress. Update this section when you start or complete work.
+
+## 11. Analysis tools, first part (2026-12-25, branch `claude/magical-babbage-9g82xi`)
+
+Not merged into `main`. The owner asked for analysis tools: voxel classification like a
+pixel classifier with brush labels (GPU first, CPU fallback), an analysis project that holds
+many scans in groups, particle counting on a specimen with a wand in the 3-D view, group
+comparison, a resolution calculator, and control of the light in the 3-D view.
+
+What exists:
+
+| Part | Where | State |
+|---|---|---|
+| Shared types and exact definitions | `rvox-core/src/analysis.rs` | Done. The contract of all analysis crates |
+| Features, CPU and GPU | `rvox-features`, `rvox-features-gpu` | Library, tested. The GPU gives the CPU numbers to 1e-3 |
+| Random forest, CPU and GPU | `rvox-forest`, `rvox-forest-gpu` | Library, tested. Training is on the CPU only |
+| Labels, objects, picking, project, statistics | `rvox-labels`, `rvox-objects`, `rvox-pick`, `rvox-project`, `rvox-stats` | Libraries, tested |
+| Light: intensity, drag with `L`, light ball, specimen-fixed light, point light | `rvox-render`, `rvox-ui-panels/src/light.rs`, `rvox-app` | In the program. Help topics, manual text, tour command `light`, `--light`, `--light-intensity` |
+| Screens of the analysis tools | - | NOT written. The application does not use the nine analysis crates yet |
+
+Checks that were run, and their limits:
+
+- `cargo test --workspace --no-fail-fast`: 797 passed, 2 failed. The 2 failures are in
+  `rvox-app` and only on Linux (`player::tests::page_embeds_the_movie_and_escapes_names`,
+  `app::tour::capture::tests::recorder_reorders_frames`); they failed before this work too.
+- The work was done on Linux without a GPU and without a display. `rvox-app` compiles there
+  only with the `x11` feature of `eframe` added in the workspace `Cargo.toml`; this change
+  is NOT committed.
+- GPU tests ran on Mesa lavapipe (a software Vulkan driver; point `VK_DRIVER_FILES` at its
+  `.json` file). All GPU tests passed there, the new light test of `rvox-render` too.
+  NOTHING ran on a real GPU, on DirectX 12 or on Windows. Speed is not measured.
+- `rvox-forest-gpu/tests/pipeline.rs`: features and forest on the GPU give the same class
+  as the CPU for every voxel of the phantom tiles.
+- `rvox-objects/tests/count_particles.rs`: the CPU chain (labels, training, classification,
+  split, measurement, rules) counts 15 of 15 particles on a synthetic specimen.
+- The light was seen only in pictures made by `rvox demo --light ...` on lavapipe. The
+  panel, the light ball and the `L` drag were never seen on a screen. Rule 8 (drive new
+  interface parts with a tour) is NOT yet satisfied for them.
+- `python docs/manual/build_html.py --check`: 0 problems, 247 help topics. The pictures of
+  the new light controls are missing; `img/02/render-section.png` and
+  `img/07/mouse-controls.png` are out of date.
+
+Known limits and open decisions:
+
+- Tiles are uploaded to the GPU as 32-bit floats. An 8-bit upload with conversion on the GPU
+  would move a quarter of the data.
+- The halo of a tile grows with the largest feature scale. Large scales should be computed
+  on a smaller copy of the volume. Not written.
+- The CPU forest classifies about 0.3 million voxels per second on 4 cores (measured once,
+  on random values). A whole scan needs the GPU.
+- Out-of-bag accuracy is optimistic for voxel labels. A held-out scan is the honest test.
+- The 3-D wand starts at the brightest voxel behind the surface hit (`pick_peak`). The first
+  version started at the hit and selected only the rim of an object.
+- The watershed split needs a depth limit below about a quarter of the particle radius.
+  Particles of 7 voxels across leave less than half a voxel of depth.
+- The sphericity estimate is too high for boxy shapes (a 3 x 3 x 30 rod gets 0.80). Elongation
+  catches rods.
+- With ties and small groups the Mann-Whitney p-value is an approximation. An exact
+  permutation test is not written. The Kruskal-Wallis p-value is always an approximation.
+- The flight recorder does not store the light: a key frame has no field for it.
+- Connected components and the split need the mask of the region in memory. A whole
+  2000 x 2000 x 1000 scan must be done region by region. Merging regions is not written.
+- `docs/dev/analysis-math.md` lists every formula with its place in the code.

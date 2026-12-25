@@ -81,8 +81,23 @@ Cargo workspace, one crate per responsibility. Library crates depend only on
 | `rvox-ui-panels` | egui panels (load options, render, clipping, timeline, info) and overlay painters. |
 | `rvox-loader` | Progressive parallel load pipeline (uses dataset, decode, proc, cache). |
 | `rvox-app` | The GUI application and headless command line. |
+| `rvox-features` | Image features on the CPU (Gaussian, edge, blob, Hessian, structure tensor). The reference for the GPU. |
+| `rvox-features-gpu` | The same features as wgpu compute shaders. |
+| `rvox-forest` | Random forest: training and prediction on the CPU, classifier files. |
+| `rvox-forest-gpu` | Random-forest prediction as a wgpu compute shader. |
+| `rvox-labels` | Sparse brush labels with undo; label and object-id volume files. |
+| `rvox-objects` | Connected components, distance map, watershed split, object measurements and rules, object table CSV. |
+| `rvox-pick` | Picking in the 3-D view on the CPU: first visible voxel, 3-D wand, spray, find similar. |
+| `rvox-project` | The analysis project folder: scans, groups, classifier versions, results, lock. |
+| `rvox-stats` | Group comparison: summaries, rank tests, dot-plot layout. |
 
 Build waves: 13 leaf crates in parallel, then `rvox-loader`, then `rvox-app`.
+
+The nine analysis crates (from `rvox-features` down) are libraries that the application
+does not use yet. Their shared data types and the exact numeric definitions are in
+`rvox-core/src/analysis.rs`. The GPU and the CPU path of the classifier must give the same
+classes: `rvox-forest-gpu/tests/pipeline.rs` checks this. `docs/dev/analysis-math.md` lists
+every formula.
 
 ## 3. Conventions (see `rvox-core/src/lib.rs`)
 
