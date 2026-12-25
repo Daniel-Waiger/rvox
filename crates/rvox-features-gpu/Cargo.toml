@@ -13,4 +13,4 @@ pollster = { workspace = true }
 log = { workspace = true }
 
 [dev-dependencies]
-rvox-features = { path = "../rvox-features" }
+rvox-features = { workspace = true }

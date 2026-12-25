@@ -12,6 +12,6 @@ log = { workspace = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }
-rvox-features = { path = "../rvox-features" }
-rvox-forest = { path = "../rvox-forest" }
-rvox-labels = { path = "../rvox-labels" }
+rvox-features = { workspace = true }
+rvox-forest = { workspace = true }
+rvox-labels = { workspace = true }

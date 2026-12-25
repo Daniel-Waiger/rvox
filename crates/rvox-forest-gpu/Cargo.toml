@@ -13,6 +13,6 @@ pollster = { workspace = true }
 log = { workspace = true }
 
 [dev-dependencies]
-rvox-features = { path = "../rvox-features" }
-rvox-features-gpu = { path = "../rvox-features-gpu" }
-rvox-forest = { path = "../rvox-forest" }
+rvox-features = { workspace = true }
+rvox-features-gpu = { workspace = true }
+rvox-forest = { workspace = true }
