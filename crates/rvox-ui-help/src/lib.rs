@@ -337,6 +337,8 @@ mod tests {
         "help.info", "menu", "dialog", "viewport", "viewport.orbit", "viewport.pan", "viewport.zoom", "viewport.fit", "viewport.carve", "viewport.light", "viewport.drop",
         "viewer", "viewer.navigate", "viewer.ortho",
         "status", "status.message", "status.stats", "status.gpu",
+        // Section topics of the analysis chapter: anchors of the manual, no control has them.
+        "project", "scans", "train", "count", "compare",
     ];
 
     fn rust_sources() -> Vec<(String, String)> {

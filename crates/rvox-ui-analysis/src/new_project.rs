@@ -1,7 +1,7 @@
 //! The dialog that makes a new project: name, folder, scans, and the resolution calculator that
 //! says whether the scans can show the objects the user wants to count.
 
-use crate::common::{Icon, finite_or, hint, icon, short, voxel_text};
+use crate::common::{Icon, counted, finite_or, hint, icon, short, voxel_text};
 use egui::{Color32, Rect, Sense, Stroke, StrokeKind, Ui, Vec2, vec2};
 use rvox_core::{ResolutionLevel, resolution_check};
 use rvox_ui_help::tip;
@@ -285,6 +285,7 @@ fn scan_list(ui: &mut Ui, view: &NewProjectView, action: &mut Option<NewProjectA
         0 => "No scans yet. A project can start without scans.".to_string(),
         _ if voxel <= 0.0 => format!("{n} added. The voxel size is not known."),
         _ if differ => format!("{n} added. The voxel sizes differ."),
+        1 => format!("1 added. Voxel size: {} µm.", voxel_text(voxel)),
         _ => format!("{n} added. Voxel size: {} µm in all {n}.", voxel_text(voxel)),
     };
     ui.horizontal_wrapped(|ui| {
@@ -335,11 +336,9 @@ pub fn new_project_dialog(ctx: &egui::Context, state: &mut NewProjectState, view
             if !view.scans.is_empty() {
                 ui.separator();
                 let (one, all) = data_bytes(&view.scans);
-                ui.add(egui::Label::new("Analysis runs at ×1, full resolution. The 3-D view can still show a lighter copy.").wrap());
-                ui.add(
-                    egui::Label::new(format!("Data to process: {} per scan, {} for {} scans. Scans are not copied.", size_text(one), size_text(all), view.scans.len()))
-                        .wrap(),
-                );
+                ui.add(egui::Label::new("Training and counting use the volume that is loaded. For full resolution, set Decimation to 1 in Load options.").wrap());
+                let scans = counted(view.scans.len() as u64, "scan", "scans");
+                ui.add(egui::Label::new(format!("Data to process: {} per scan, {} for {scans}. Scans are not copied.", size_text(one), size_text(all))).wrap());
             }
         });
         ui.separator();

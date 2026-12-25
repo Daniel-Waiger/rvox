@@ -4,7 +4,7 @@
 //! * `count/overlay.rs` - the bytes that light up the objects in the 3-D and slice views.
 //! * this file - the state of the screen, its three sections and the hooks of `app.rs`.
 
-mod job;
+pub(super) mod job;
 mod overlay;
 
 use super::super::{RvoxApp, Tab};
@@ -625,7 +625,6 @@ fn start_count(app: &mut RvoxApp, ctx: &egui::Context) {
         volume,
         classifier,
         compute: super::compute(app),
-        histogram: app.state.histogram.clone(),
         labels: labels.clone(),
         settings,
         diameter_um,
@@ -687,7 +686,8 @@ fn finish_count(app: &mut RvoxApp, done: CountJob, result: rvox_core::Result<Cou
     s.refresh();
     let device = if used_gpu { "graphics card" } else { "processor" };
     let sizes = if settings_made { " Size limits were set from the middle object size." } else { "" };
-    app.state.info(format!("Counted {total} particles with {name} on the {device}.{sizes}"));
+    let noun = if total == 1 { "particle" } else { "particles" };
+    app.state.info(format!("Counted {total} {noun} with {name} on the {device}.{sizes}"));
     app.state.invalidate_render();
 }
 
@@ -813,7 +813,8 @@ fn save(app: &mut RvoxApp) {
             s.unsaved = false;
             let name = w.display_name(&scan);
             app.analysis.touch();
-            app.state.info(format!("Saved the count of {name}: {total} particles."));
+            let noun = if total == 1 { "particle" } else { "particles" };
+            app.state.info(format!("Saved the count of {name}: {total} {noun}."));
         }
         Err(e) => app.state.error(format!("The result could not be saved: {e}")),
     }
@@ -886,13 +887,25 @@ fn decide(app: &mut RvoxApp, action: ReviewAction) {
         return;
     }
     let Some(table) = s.table_mut() else { return };
+    if let ReviewAction::SetChecked(checked) = action {
+        table.set_checked(checked);
+        s.unsaved = true;
+        s.refresh();
+        app.analysis.touch();
+        app.state.info(if checked {
+            "Marked as checked. Save the result to keep the mark."
+        } else {
+            "The mark is taken back. Save the result to keep this."
+        });
+        return;
+    }
     let done = match action {
         ReviewAction::Accept(id) => table.set_state(id, ObjectState::Accepted),
         ReviewAction::Reject(id) => table.set_state(id, ObjectState::Rejected),
         ReviewAction::SetCount(id, n) => {
             table.set_class(id, if n > 1 { CLASS_CLUMP } else { CLASS_PARTICLE }, n)
         }
-        ReviewAction::Show(_) => false,
+        ReviewAction::Show(_) | ReviewAction::SetChecked(_) => false,
     };
     if done {
         s.unsaved = true;
@@ -1417,6 +1430,7 @@ fn count_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
     if !check_ready(app, ui) {
         return;
     }
+    if app.analysis.batch.is_running() { ui.label("\"Run on all\" is counting. This section is off until it has ended."); ui.disable(); }
     let scan = scan_name(app);
     let has_classifier = app.analysis.classifier.is_some()
         && (app.analysis.workspace.is_none() || app.analysis.scan.is_some());
@@ -1513,7 +1527,14 @@ fn review_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
         ui.label("Nothing to review yet. Pick or count objects first.");
         return;
     }
-    let view = ReviewView { queue: s.lists.queue.clone() };
+    // The box "I checked this count" shows when nothing waits and no single object was
+    // decided: then it is the only way to say that a person looked at the count.
+    let checked = s.table().and_then(|t| {
+        let marked = t.summary().checked;
+        let open = t.review_status() == rvox_core::ReviewStatus::NotStarted && !t.objects().is_empty();
+        (marked || open).then_some(marked)
+    });
+    let view = ReviewView { queue: s.lists.queue.clone(), checked };
     let action = review_panel(ui, &view, &mut s.review);
     ui.separator();
     ui.label(egui::RichText::new("All objects").strong());

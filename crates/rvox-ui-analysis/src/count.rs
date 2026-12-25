@@ -1,6 +1,6 @@
 //! The count panel: the number, where it comes from, the size histogram with the two limits.
 
-use crate::common::{AMBER, Icon, RunView, hint, icon, run_row, short, thousands};
+use crate::common::{AMBER, Icon, RunView, counted, hint, icon, run_row, short, thousands};
 use egui::{Align2, Color32, FontId, Pos2, Rect, Sense, Stroke, Ui, vec2};
 use rvox_ui_help::tip;
 
@@ -153,9 +153,9 @@ fn numbers(ui: &mut Ui, view: &CountView) {
     let r = ui
         .scope(|ui| {
             line(ui, "Picked by you", thousands(view.picked.into()));
-            line(ui, "Found like these", thousands(view.found.into()));
+            line(ui, "Found by the program", thousands(view.found.into()));
             let clumps = format!("In {} {}", view.clumps, if view.clumps == 1 { "clump" } else { "clumps" });
-            let in_clumps = if view.clumps == 0 { "0".to_string() } else { format!("{} particles, from the clump volume", view.in_clumps) };
+            let in_clumps = if view.clumps == 0 { "0".to_string() } else { format!("{}, from the clump volume", counted(view.in_clumps.into(), "particle", "particles")) };
             line(ui, &clumps, in_clumps);
             line(ui, "Rejected", thousands(view.rejected.into()));
             ui.horizontal(|ui| {
@@ -166,7 +166,7 @@ fn numbers(ui: &mut Ui, view: &CountView) {
                 });
                 if view.to_review > 0 {
                     icon(ui, Icon::Warn);
-                    ui.colored_label(AMBER, format!("{} objects", view.to_review));
+                    ui.colored_label(AMBER, counted(view.to_review.into(), "object", "objects"));
                 } else {
                     ui.label("none");
                 }
@@ -261,7 +261,7 @@ pub fn count_panel(ui: &mut Ui, view: &CountView, state: &mut CountState) -> Opt
             let r = ui
                 .horizontal_wrapped(|ui| {
                     ui.label(egui::RichText::new(thousands(n.into())).size(34.0).strong());
-                    ui.label(format!("particles on {}", view.scan));
+                    ui.label(format!("{} on {}", if n == 1 { "particle" } else { "particles" }, view.scan));
                 })
                 .response;
             tip(r, "count.total");
@@ -290,7 +290,7 @@ pub fn count_panel(ui: &mut Ui, view: &CountView, state: &mut CountState) -> Opt
         action = Some(CountAction::CountFromClassifier);
     }
     if !view.has_classifier_result {
-        hint(ui, "No classifier result for this scan yet. Predict the scan first.");
+        hint(ui, "No classifier result for this scan yet. Train or load a classifier first. Save a trained one to count with it.");
     }
     ui.horizontal_wrapped(|ui| {
         if tip(ui.add_enabled(idle && view.count.is_some(), egui::Button::new("Save result")), "count.save").clicked() {

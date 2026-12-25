@@ -8,6 +8,7 @@
 //! | [`poll`] | `begin_frame` | finished background work, the change of the loaded volume |
 //! | [`project::menu`] | the menu bar | the Project menu |
 //! | [`project::left_panel`] | before the side panel | the project tree |
+//! | `batch::poll` | `poll` | "Run on all": store what the background thread counted |
 //! | [`project::central`], [`compare::central`] | the Datasets and Compare tabs | the scan table, the comparison |
 //! | [`project::side`], [`compare::side`] | the side panel of those tabs | their sections |
 //! | [`train::sections`] | the side panel of the Slice tab | Classifier, Features, Training |
@@ -22,6 +23,7 @@ use rvox_core::{ClassDef, ClassifierRef, PixelClassifier};
 use rvox_measure::SliceRef;
 use rvox_ui_slice::SlicePaint;
 
+mod batch;
 pub(super) mod compare;
 pub(super) mod count;
 pub(super) mod project;
@@ -46,6 +48,8 @@ pub(super) struct Analysis {
     /// Volume generation that the screens were told about.
     volume_gen: u64,
     pub project: project::Screen,
+    /// "Run on all" of the Datasets tab.
+    batch: batch::Screen,
     pub train: train::Screen,
     pub count: count::Screen,
     pub compare: compare::Screen,
@@ -62,6 +66,7 @@ impl Analysis {
             changes: 0,
             volume_gen: u64::MAX,
             project: Default::default(),
+            batch: Default::default(),
             train: Default::default(),
             count: Default::default(),
             compare: Default::default(),
@@ -137,6 +142,8 @@ pub(super) fn poll(app: &mut RvoxApp, ctx: &egui::Context) {
     }
     project::poll(app, ctx);
     train::poll(app, ctx);
+    // Before the count screen: it then reads a result that the run stored in this frame.
+    batch::poll(app, ctx);
     count::poll(app, ctx);
     compare::poll(app, ctx);
 }

@@ -161,6 +161,7 @@ pub fn review_view() -> ReviewView {
             item(415, "particle", 23.0, 0.58, 1, BorderNote::Inside),
             item(420, "particle", 26.7, 0.62, 1, BorderNote::Inside),
         ],
+        checked: None,
     }
 }
 

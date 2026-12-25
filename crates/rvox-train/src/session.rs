@@ -601,6 +601,12 @@ fn predictor_for(
     Ok(predictor)
 }
 
+/// The smallest voxel edge of a volume in micrometres (the scales of the features are in
+/// voxels of this size).
+fn smallest_voxel_um(volume: &Volume) -> f64 {
+    volume.spacing_um().into_iter().fold(f64::INFINITY, f64::min)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -628,10 +634,4 @@ mod tests {
         assert_eq!(weakest_class(&[8, 2, 0, 1, 1, 0, 0, 0, 0], 3), Some(1));
         assert_eq!(weakest_class(&[0; 4], 2), None);
     }
-}
-
-/// The smallest voxel edge of a volume in micrometres (the scales of the features are in
-/// voxels of this size).
-fn smallest_voxel_um(volume: &Volume) -> f64 {
-    volume.spacing_um().into_iter().fold(f64::INFINITY, f64::min)
 }

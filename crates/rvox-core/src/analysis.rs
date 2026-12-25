@@ -490,6 +490,9 @@ pub struct ResultSummary {
     pub pieces: u32,
     /// How the result was made, for the user: for example "classifier particles v3" or "picks".
     pub method: String,
+    /// A person looked at the count as a whole and said that it is right. This is how a
+    /// count without any doubtful object becomes "reviewed".
+    pub checked: bool,
 }
 
 /// Name of the file that holds a [`ResultSummary`].

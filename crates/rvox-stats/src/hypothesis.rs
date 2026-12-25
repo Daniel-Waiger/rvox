@@ -529,7 +529,7 @@ pub fn pairwise_notes(groups: &[Group]) -> Result<Vec<String>> {
     }
     let pooled: Vec<f64> = used.iter().flat_map(|g| g.values.iter().copied()).collect();
     if !rank_with_ties(&pooled).1.is_empty() {
-        notes.push("Some values are equal: pairs with equal values use an approximate p-value.".to_string());
+        notes.push("Some values are equal: they share the average rank. The column kind says for each pair if its p-value is exact.".to_string());
     }
     Ok(notes)
 }

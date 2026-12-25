@@ -179,11 +179,11 @@ fn warning(ui: &mut Ui, view: &CompareView) {
     if view.stale == 0 {
         return;
     }
-    let text = format!(
-        "{} of {} values come from results that are not current. Hollow dots mark them. Run those scans again before you compare.",
-        view.stale,
-        view.points.len()
-    );
+    let text = if view.stale == 1 {
+        format!("1 of {} values comes from a result that is not current. A hollow dot marks it. Run that scan again before you compare.", view.points.len())
+    } else {
+        format!("{} of {} values come from results that are not current. Hollow dots mark them. Run those scans again before you compare.", view.stale, view.points.len())
+    };
     let r = egui::Frame::new()
         .fill(Color32::from_rgb(58, 46, 18))
         .stroke(Stroke::new(1.0, AMBER))
@@ -399,7 +399,15 @@ pub fn compare_view(ui: &mut Ui, view: &CompareView, state: &mut CompareState) -
     let mut action = tool_row(ui, view, state);
     ui.add_space(4.0);
     if view.points.is_empty() {
-        hint(ui, "No values yet. Put the scans in groups and count them; each counted scan gives one dot.");
+        // The list under this line says why each scan has no value.
+        let text = if state.reviewed_only || state.current_only {
+            "No scan has a value with these filters."
+        } else if state.measure != 0 {
+            "No scan has a value for this measure."
+        } else {
+            "No values yet. Put the scans in groups and count them; each counted scan gives one dot."
+        };
+        hint(ui, text);
     } else {
         warning(ui, view);
         ui.add_space(4.0);

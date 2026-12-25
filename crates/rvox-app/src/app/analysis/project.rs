@@ -253,6 +253,7 @@ pub(in crate::app) fn central(app: &mut RvoxApp, ui: &mut egui::Ui) {
     let selected = selected_scan(app);
     let mut action = None;
     egui::CentralPanel::default().show(ui, |ui| {
+        super::batch::progress_area(app, ui);
         let screen = &mut app.analysis.project;
         let Some(v) = &screen.views else {
             ui.label(NO_PROJECT);
@@ -269,7 +270,7 @@ pub(in crate::app) fn central(app: &mut RvoxApp, ui: &mut egui::Ui) {
         Some(ScanTableAction::SetLevel { scan, factor, level }) => edit(app, |w| w.set_level(&scan, &factor, &level)),
         Some(ScanTableAction::AddScans) => pick(app, &ctx, PickFor::AddScans),
         Some(ScanTableAction::AddFactor) => open_groups(app),
-        Some(ScanTableAction::RunAll) => app.state.info("Run each scan from its Count section for now."),
+        Some(ScanTableAction::RunAll) => super::batch::open(app),
         Some(ScanTableAction::SetBlind(blind)) => set_blind(app, blind),
         Some(ScanTableAction::Relink(id)) => pick(app, &ctx, PickFor::Relink(id)),
         Some(ScanTableAction::Remove(id)) => remove_scan(app, &id),
@@ -287,10 +288,12 @@ pub(in crate::app) fn side(app: &mut RvoxApp, ui: &mut egui::Ui, force: Option<b
 pub(in crate::app) fn windows(app: &mut RvoxApp, ctx: &egui::Context) {
     new_dialog_window(app, ctx);
     groups_window(app, ctx);
+    super::batch::windows(app, ctx);
 }
 
 /// The program closes.
 pub(in crate::app) fn on_exit(app: &mut RvoxApp) {
+    super::batch::on_exit(app);
     save_if_unsaved(app);
 }
 
@@ -483,7 +486,7 @@ fn show_names(app: &mut RvoxApp) {
 /// The formula: `loaded voxel = scan voxel * load step`, for x, y and z. The load step keeps
 /// only each step-th voxel, so one stored voxel then stands for a cube of step voxels on each
 /// side. Example: a scan with 2.5 um voxels loaded at step 2 has 5 um voxels.
-fn loaded_voxel_um(scan_voxel_um: [f64; 3], step: u32) -> [f64; 3] {
+pub(super) fn loaded_voxel_um(scan_voxel_um: [f64; 3], step: u32) -> [f64; 3] {
     scan_voxel_um.map(|v| v * f64::from(step.max(1)))
 }
 
@@ -634,7 +637,7 @@ fn specimen_class(classifier: Option<&PixelClassifier>) -> Option<u8> {
 }
 
 /// The counting settings for a smallest object, with the classes of the classifier in use.
-fn default_settings(diameter_um: f64, voxel_um: f64, classifier: Option<&PixelClassifier>) -> CountSettings {
+pub(super) fn default_settings(diameter_um: f64, voxel_um: f64, classifier: Option<&PixelClassifier>) -> CountSettings {
     let mut s = CountSettings::for_object(diameter_um, voxel_um, particle_class(classifier));
     s.specimen_class = specimen_class(classifier);
     s
@@ -1182,6 +1185,9 @@ fn refresh(app: &mut RvoxApp) {
         app.analysis.project.views = None;
         return;
     };
+    // The scan that "Run on all" counts now is marked in the tree and in the table.
+    let running = app.analysis.batch.running_scan();
+    let mark = |r: &ScanRow| if running == Some(r.id.as_str()) { ResultMark::Running { percent: None } } else { result_mark(&r.result) };
     let project = w.store().project();
     let factors: Vec<FactorView> = project
         .factors
@@ -1209,7 +1215,7 @@ fn refresh(app: &mut RvoxApp) {
                         id: r.id.clone(),
                         name: r.display.clone(),
                         has_labels: r.has_labels,
-                        result: result_mark(&r.result),
+                        result: mark(r),
                         review: review_mark(r.review, r.summary.as_ref().map_or(0, |s| s.to_review)),
                     })
                     .collect(),
@@ -1223,8 +1229,8 @@ fn refresh(app: &mut RvoxApp) {
     } else {
         rows.sort_by_key(|r| project.datasets.iter().position(|d| d.id == r.id));
     }
-    let rows = rows.into_iter().map(|r| table_row(r, &factors, w.voxel_size_known(&r.id))).collect();
-    let table = ScanTableView { factors, rows, blind: project.blind, running: false };
+    let rows = rows.into_iter().map(|r| ScanRowView { result: mark(r), ..table_row(r, &factors, w.voxel_size_known(&r.id)) }).collect();
+    let table = ScanTableView { factors, rows, blind: project.blind, running: app.analysis.batch.is_running() };
     app.analysis.project.views = Some(Views { changes, tree, table });
 }
 

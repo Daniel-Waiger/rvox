@@ -99,7 +99,9 @@ pub fn features_panel(ui: &mut Ui, state: &mut FeaturesState) -> bool {
                 for (s, scale_um) in um.into_iter().enumerate() {
                     let r = ui.checkbox(&mut state.on[k][s], "");
                     changed |= r.changed();
-                    let extra = format!("{} at {} µm = {} voxels.", kind.label(), short(scale_um, 2), short(state.scales_vox[s], 2));
+                    let vox = short(state.scales_vox[s], 2);
+                    let word = if vox == "1" { "voxel" } else { "voxels" };
+                    let extra = format!("{} at {} µm = {vox} {word}.", kind.label(), short(scale_um, 2));
                     tip_with(r, kind_topic(kind), &extra);
                 }
                 ui.end_row();

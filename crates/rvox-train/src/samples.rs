@@ -132,8 +132,8 @@ fn write_then_rename(path: &Path, bytes: &[u8]) -> Result<()> {
 /// Example: sigma 4 voxels at 2.5 um voxels and sigma 2 voxels at 5 um voxels are both
 /// 10 um, so two scans with different voxel sizes can share one classifier.
 ///
-/// The intensity window is NOT in the key: each scan has its own window so that its grey
-/// values become comparable with those of the other scans.
+/// The intensity window is NOT in the key. The program gives every scan the same window
+/// (the whole grey scale), so the scans of a project must have the same grey scale.
 ///
 /// Example: `3d;smoothed@2.5um;edge@10um`.
 pub fn features_key(set: &FeatureSet, voxel_um: f64) -> String {

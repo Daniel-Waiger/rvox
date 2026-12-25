@@ -1,6 +1,6 @@
 //! The left panel of a project: its scans, grouped by level, with three status marks each.
 
-use crate::common::{AMBER, BLUE, DONE_FILL, GREY, ResultMark, ReviewMark, hint, rgb};
+use crate::common::{AMBER, BLUE, DONE_FILL, GREY, ResultMark, ReviewMark, counted, hint, rgb};
 use egui::{Align2, Color32, FontId, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Ui, vec2};
 use rvox_ui_help::{tip, tip_with};
 use std::collections::BTreeSet;
@@ -173,7 +173,7 @@ fn legend(ui: &mut Ui) {
     let r = ui
         .scope(|ui| {
             line(ui, &[(done("L"), "has training labels")]);
-            line(ui, &[(done("S"), "segmented"), (open("S!", AMBER), "older classifier"), (open("S…", BLUE), "running")]);
+            line(ui, &[(done("S"), "segmented"), (open("S!", AMBER), "older result"), (open("S…", BLUE), "running")]);
             line(ui, &[(done("R"), "count reviewed"), (open("R…", AMBER), "in review")]);
         })
         .response;
@@ -190,10 +190,11 @@ pub fn project_tree(ui: &mut Ui, view: &ProjectTreeView, state: &mut ProjectTree
     }
     ui.add(egui::Label::new(egui::RichText::new(&view.name).strong()).truncate());
     let named_groups = view.groups.iter().filter(|g| !g.level.is_empty()).count();
+    let scan_text = counted(scans as u64, "scan", "scans");
     let summary = if view.blind {
-        format!("{scans} scans · group names hidden")
+        format!("{scan_text} · group names hidden")
     } else {
-        format!("{scans} scans · {named_groups} groups")
+        format!("{scan_text} · {}", counted(named_groups as u64, "group", "groups"))
     };
     ui.label(egui::RichText::new(summary).small());
     ui.add_space(4.0);

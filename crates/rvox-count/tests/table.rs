@@ -239,3 +239,26 @@ fn a_count_that_nobody_looked_at_is_not_reviewed() {
     assert!(t.set_state(1, ObjectState::Accepted));
     assert_eq!(t.review_status(), ReviewStatus::Reviewed);
 }
+
+#[test]
+fn a_person_can_mark_a_whole_count_as_checked() {
+    let folder = std::env::temp_dir().join(format!("rvox-count-checked-{}", std::process::id()));
+    let records = vec![record(1, 30.0, 0.95, 1.0), record(2, 30.0, 0.95, 1.0)];
+    let mut t = ObjectTable::new(records, &rules(), "classifier");
+    assert_eq!(t.review_status(), ReviewStatus::NotStarted);
+    t.set_checked(true);
+    assert_eq!(t.review_status(), ReviewStatus::Reviewed);
+    // The mark is stored with the result and read back.
+    t.save(&folder).unwrap();
+    let mut back = ObjectTable::load(&folder, &rules()).unwrap();
+    assert!(back.summary().checked);
+    assert_eq!(back.review_status(), ReviewStatus::Reviewed);
+    // Other rules make another count: the mark goes away.
+    back.apply_rules(&rules());
+    assert!(!back.summary().checked);
+    assert_eq!(back.review_status(), ReviewStatus::NotStarted);
+    // Taking the mark back works too.
+    t.set_checked(false);
+    assert_eq!(t.review_status(), ReviewStatus::NotStarted);
+    let _ = std::fs::remove_dir_all(&folder);
+}

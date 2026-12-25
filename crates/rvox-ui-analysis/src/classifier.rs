@@ -1,6 +1,6 @@
 //! The classifier panel: name, classes, brush tools, overlays, undo.
 
-use crate::common::{finite_or, hint, thousands};
+use crate::common::{counted, finite_or, hint};
 use egui::{Key, Ui, vec2};
 use rvox_ui_help::tip;
 
@@ -133,7 +133,7 @@ fn class_row(ui: &mut Ui, i: usize, class: &ClassView, state: &mut ClassifierSta
         }
         // The voxel count goes to the right edge; the name takes the rest.
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            tip(ui.label(egui::RichText::new(format!("{} voxels", thousands(class.voxels))).weak()), "train.class.voxels");
+            tip(ui.label(egui::RichText::new(counted(class.voxels, "voxel", "voxels")).weak()), "train.class.voxels");
             ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                 let name = if class.name.is_empty() { "(no name)" } else { &class.name };
                 let width = ui.available_width();
@@ -171,7 +171,8 @@ fn class_list(ui: &mut Ui, view: &ClassifierView, state: &mut ClassifierState, a
     if let Some(i) = state.confirm_remove {
         match view.classes.get(i) {
             Some(c) => {
-                ui.add(egui::Label::new(format!("Remove \"{}\" and erase its {} painted voxels?", c.name, thousands(c.voxels))).wrap());
+                let voxels = counted(c.voxels, "painted voxel", "painted voxels");
+                ui.add(egui::Label::new(format!("Remove \"{}\" and erase its {voxels}?", c.name)).wrap());
                 ui.horizontal(|ui| {
                     if tip(ui.button("Remove it"), "train.class.remove").clicked() {
                         *action = Some(ClassifierAction::RemoveClass(i));

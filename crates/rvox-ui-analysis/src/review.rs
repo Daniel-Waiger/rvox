@@ -24,6 +24,9 @@ pub struct ReviewItem {
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct ReviewView {
     pub queue: Vec<ReviewItem>,
+    /// The mark "I checked this count": `None` hides the box (nothing to check, or single
+    /// objects were decided already), `Some(value)` shows it.
+    pub checked: Option<bool>,
 }
 
 /// What the user chose.
@@ -51,6 +54,8 @@ pub enum ReviewAction {
     Reject(u32),
     /// The object stands for this many particles (1 = it is one).
     SetCount(u32, u32),
+    /// The user says that the whole count is right (true), or takes that back.
+    SetChecked(bool),
 }
 
 /// Words for the relation of an object to the block borders; `None` for an object inside a block.
@@ -79,6 +84,11 @@ pub fn review_panel(ui: &mut Ui, view: &ReviewView, state: &mut ReviewState) -> 
     if view.queue.is_empty() {
         state.selected = None;
         hint(ui, "Nothing to review. Objects that the program is not sure about appear here.");
+        if let Some(mut checked) = view.checked
+            && tip(ui.checkbox(&mut checked, "I checked this count"), "count.review.checked").changed()
+        {
+            return Some(ReviewAction::SetChecked(checked));
+        }
         return None;
     }
     // The selected object left the queue: take the one that moved into its place.

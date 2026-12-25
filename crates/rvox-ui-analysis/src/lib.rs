@@ -10,6 +10,8 @@
 //! |---|---|---|---|
 //! | [`project_tree`] | [`ProjectTreeView`] | [`ProjectTreeState`] | [`ProjectAction`] |
 //! | [`scan_table`] | [`ScanTableView`] | [`ScanTableState`] | [`ScanTableAction`] |
+//! | [`run_all_dialog`] | [`RunAllView`] | [`RunAllState`] | [`RunAllAction`] |
+//! | [`run_all_progress`] | [`RunProgressView`] | - | [`RunProgressAction`] |
 //! | [`new_project_dialog`] | [`NewProjectView`] | [`NewProjectState`] | [`NewProjectAction`] |
 //! | [`classifier_panel`] | [`ClassifierView`] | [`ClassifierState`] | [`ClassifierAction`] |
 //! | [`features_panel`] | - | [`FeaturesState`] | `bool` changed |
@@ -23,7 +25,7 @@
 //! All pieces accept empty data (then they say in one line what to do first), repair numbers that
 //! are not finite, and fit a side panel of about 340 points; tables scroll sideways.
 //!
-//! The help topics of the controls are listed in `TOPICS.md` next to the `Cargo.toml`.
+//! The help topics of the controls are registered in `rvox-ui-help/src/topics.rs`.
 
 pub mod classifier;
 pub mod common;
@@ -35,6 +37,7 @@ pub mod pick;
 pub mod plot;
 pub mod project_tree;
 pub mod review;
+pub mod run_all;
 pub mod scan_table;
 pub mod training;
 
@@ -47,6 +50,7 @@ pub use new_project::{NewProjectAction, NewProjectState, NewProjectView, NewScan
 pub use pick::{PickAction, PickState, PickTool, PickView, pick_panel};
 pub use project_tree::{ProjectAction, ProjectTreeState, ProjectTreeView, TreeGroupView, TreeScanView, project_tree};
 pub use review::{ObjectColumn, ObjectRow, ObjectTableAction, ObjectTableState, ReviewAction, ReviewItem, ReviewState, ReviewView, object_table, review_panel, sort_rows};
+pub use run_all::{RunAllAction, RunAllState, RunAllView, RunProgressAction, RunProgressView, run_all_dialog, run_all_progress};
 pub use scan_table::{FactorView, LevelView, ScanRowView, ScanTableAction, ScanTableState, ScanTableView, SourceMark, scan_table};
 pub use training::{GroupCoverView, TrainingAction, TrainingState, TrainingView, training_panel};
 

@@ -158,7 +158,9 @@ fn stand_in_classifier() -> PixelClassifier {
             num_classes: 2,
             num_features: 1,
             tree_roots: vec![0],
-            nodes: vec![ForestNode { feature: 0, threshold: 150.0, left: 1, right: 2 }, leaf(0), leaf(1)],
+            // The feature is the smoothed grey value on the scale 0 to 1 (grey / 255). The split
+            // lies between the specimen (80) and the particles (215): 150 / 255 = 0.59.
+            nodes: vec![ForestNode { feature: 0, threshold: 150.0 / 255.0, left: 1, right: 2 }, leaf(0), leaf(1)],
             leaf_probs: vec![1.0, 0.0, 0.0, 1.0],
         },
         trained_voxel_um: VOXEL_UM,

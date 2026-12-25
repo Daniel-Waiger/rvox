@@ -668,7 +668,7 @@ fn start_session(app: &mut RvoxApp) {
         return;
     }
     let Some(volume) = app.state.volume.clone() else { return };
-    let window = setup::feature_window(&volume, app.state.histogram.as_ref());
+    let window = setup::feature_window();
     let target = target_of(app);
     let in_use = classifier_key(app);
     let classifier = app.analysis.classifier.as_ref().map(|(_, c)| c);

@@ -237,6 +237,11 @@ pub fn thousands(n: u64) -> String {
     out
 }
 
+/// A number with its noun, for one or for many: "1 scan", "3 scans", "17 730 voxels".
+pub(crate) fn counted(n: u64, one: &str, many: &str) -> String {
+    format!("{} {}", thousands(n), if n == 1 { one } else { many })
+}
+
 /// A number with at most `decimals` places and no zeros at the end: 2.50 gives "2.5".
 /// A value that is not finite gives "-".
 pub fn short(v: f64, decimals: usize) -> String {
@@ -269,6 +274,9 @@ mod tests {
         assert_eq!(short(f64::NAN, 2), "-");
         assert_eq!(voxel_text(2.5), "2.50");
         assert_eq!(voxel_text(0.0), "-");
+        assert_eq!(counted(1, "scan", "scans"), "1 scan");
+        assert_eq!(counted(0, "scan", "scans"), "0 scans");
+        assert_eq!(counted(17730, "voxel", "voxels"), "17\u{a0}730 voxels");
     }
 
     #[test]

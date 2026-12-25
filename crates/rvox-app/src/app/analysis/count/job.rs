@@ -2,7 +2,7 @@
 //! count from a classifier. No egui and no GPU handles of the window here, so it can be tested.
 
 use rvox_core::{
-    CancelToken, ClassDef, ClipBox, ClipPlane, Histogram, ObjectRecord, PixelClassifier, Progress, RenderMode,
+    CancelToken, ClassDef, ClipBox, ClipPlane, ObjectRecord, PixelClassifier, Progress, RenderMode,
     RenderSettings, Result, TfLut, Volume, VoxelBox,
 };
 use crate::app::analysis::train::setup::{at_voxel_size, feature_window};
@@ -11,7 +11,7 @@ use rvox_pick::{Ray, Visibility, WandOptions};
 use rvox_train::{Compute, Predictor, classify_volume};
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 /// Largest number of rays of the spray brush in one step; more wait for the next one.
 pub const MAX_RAYS: usize = 3000;
@@ -262,8 +262,6 @@ pub struct CountInput {
     pub volume: Volume,
     pub classifier: PixelClassifier,
     pub compute: Compute,
-    /// Histogram of the volume, when there is one (else it is computed).
-    pub histogram: Option<Histogram>,
     /// Where the label file goes (its folder is made when missing).
     pub labels: PathBuf,
     /// The settings in force, when there are any.
@@ -290,11 +288,37 @@ pub struct CountOutput {
     pub used_gpu: bool,
 }
 
+/// Number of classifier counts that run at this moment.
+static RUNNING: AtomicUsize = AtomicUsize::new(0);
+
+/// True while a classifier count runs (of the open scan or of "Run on all"). "Run on all" asks
+/// this before it starts, so that there is one count on the graphics card at a time.
+pub fn count_running() -> bool {
+    RUNNING.load(Ordering::SeqCst) > 0
+}
+
+/// Counts one running count, also when it ends with an error or a panic.
+struct Running;
+
+impl Running {
+    fn start() -> Self {
+        RUNNING.fetch_add(1, Ordering::SeqCst);
+        Self
+    }
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        RUNNING.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
 pub fn run_count(input: CountInput, cancel: &CancelToken, progress: &CountProgress) -> Result<CountOutput> {
-    let CountInput { volume, classifier, compute, histogram, labels, settings, diameter_um, split } = input;
+    let _running = Running::start();
+    let CountInput { volume, classifier, compute, labels, settings, diameter_um, split } = input;
     let voxel = volume.spacing_um().into_iter().fold(f64::INFINITY, f64::min);
     let classifier = at_voxel_size(&classifier, voxel);
-    let window = feature_window(&volume, histogram.as_ref());
+    let window = feature_window();
     let predictor = Predictor::new(&classifier, &compute, window)?;
     if let Some(folder) = labels.parent() {
         std::fs::create_dir_all(folder).map_err(|e| rvox_core::Error::io(folder, e))?;
@@ -423,7 +447,7 @@ mod tests {
             ClassDef { name: "particle".into(), color: [255, 0, 0] },
         ];
         let set = rvox_train::feature_set_um(&[(FeatureKind::Smoothed, 5.0)], 10.0, Neighbourhood::Volume3D);
-        let window = feature_window(volume, None);
+        let window = feature_window();
         let mut session = rvox_train::Session::new("s", volume.clone(), classes, set, window);
         let d = volume.dims();
         for z in (0..d.z).step_by(2) {
@@ -457,7 +481,6 @@ mod tests {
             volume: volume.clone(),
             classifier: bright_classifier(&volume),
             compute: Compute::cpu(),
-            histogram: None,
             labels: dir.path().join("sub").join("labels.rvseg"),
             settings: None,
             diameter_um: None,

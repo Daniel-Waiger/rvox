@@ -2395,21 +2395,32 @@ dependencies = [
  "rvox-cache",
  "rvox-camera",
  "rvox-core",
+ "rvox-count",
  "rvox-dataset",
  "rvox-decode",
  "rvox-export",
+ "rvox-features",
+ "rvox-forest",
  "rvox-formats",
+ "rvox-labels",
  "rvox-loader",
  "rvox-measure",
+ "rvox-objects",
+ "rvox-pick",
  "rvox-proc",
+ "rvox-project",
  "rvox-render",
  "rvox-session",
+ "rvox-stats",
  "rvox-tf",
+ "rvox-train",
+ "rvox-ui-analysis",
  "rvox-ui-help",
  "rvox-ui-panels",
  "rvox-ui-slice",
  "rvox-ui-tf",
  "rvox-update",
+ "rvox-workspace",
  "serde",
  "serde_json",
  "tempfile",
@@ -2450,6 +2461,20 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "rvox-count"
+version = "0.1.1"
+dependencies = [
+ "log",
+ "rvox-core",
+ "rvox-labels",
+ "rvox-objects",
+ "rvox-pick",
+ "rvox-project",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -2669,6 +2694,37 @@ dependencies = [
 ]
 
 [[package]]
+name = "rvox-train"
+version = "0.1.1"
+dependencies = [
+ "log",
+ "pollster",
+ "rvox-core",
+ "rvox-features",
+ "rvox-features-gpu",
+ "rvox-forest",
+ "rvox-forest-gpu",
+ "rvox-labels",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "wgpu",
+]
+
+[[package]]
+name = "rvox-ui-analysis"
+version = "0.1.1"
+dependencies = [
+ "eframe",
+ "egui",
+ "egui-wgpu",
+ "image",
+ "rvox-core",
+ "rvox-stats",
+ "rvox-ui-help",
+]
+
+[[package]]
 name = "rvox-ui-help"
 version = "0.1.1"
 dependencies = [
@@ -2688,7 +2744,9 @@ dependencies = [
 name = "rvox-ui-slice"
 version = "0.1.1"
 dependencies = [
+ "eframe",
  "egui",
+ "image",
  "rvox-core",
  "rvox-measure",
  "rvox-proc",
@@ -2718,6 +2776,23 @@ dependencies = [
  "tempfile",
  "ureq",
  "zip",
+]
+
+[[package]]
+name = "rvox-workspace"
+version = "0.1.1"
+dependencies = [
+ "image",
+ "log",
+ "rvox-core",
+ "rvox-dataset",
+ "rvox-formats",
+ "rvox-objects",
+ "rvox-project",
+ "rvox-stats",
+ "serde_json",
+ "tempfile",
+ "tiff",
 ]
 
 [[package]]

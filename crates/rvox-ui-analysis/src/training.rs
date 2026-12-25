@@ -1,7 +1,7 @@
 //! The training panel: what the classifier was trained on, how good it looks, and the buttons to
 //! use it.
 
-use crate::common::{Icon, RunView, field, finite_or, hint, icon, run_row, short, thousands};
+use crate::common::{Icon, RunView, counted, field, finite_or, hint, icon, run_row, short};
 use egui::Ui;
 use rvox_ui_help::tip;
 
@@ -55,7 +55,7 @@ impl Default for TrainingState {
 pub enum TrainingAction {
     /// Train once (shown when Live update is off).
     TrainNow,
-    /// Predict the whole open scan.
+    /// Go to the 3D tab, where the whole open scan is run and counted.
     Predict,
     /// Store the classifier as a new version.
     SaveVersion,
@@ -68,10 +68,22 @@ fn percent(share: f32) -> String {
     format!("{:.0} %", finite_or(f64::from(share), 0.0).clamp(0.0, 1.0) * 100.0)
 }
 
+/// The training time in words: with tenths below 10 s, so that a short run is not "0 s".
+fn time_text(seconds: f32) -> String {
+    let s = finite_or(f64::from(seconds), 0.0).max(0.0);
+    if s < 0.05 {
+        "under 0.1 s".into()
+    } else if s < 9.95 {
+        format!("{s:.1} s")
+    } else {
+        format!("{s:.0} s")
+    }
+}
+
 fn report(ui: &mut Ui, view: &TrainingView) {
-    let seconds = finite_or(f64::from(view.seconds), 0.0).max(0.0);
-    let scans = if view.scans == 1 { "1 scan".to_string() } else { format!("{} scans", view.scans) };
-    tip(field(ui, "Trained on", format!("{} voxels from {scans}, in {} s", thousands(view.voxels), short(seconds, 1))), "train.trained");
+    let voxels = counted(view.voxels, "voxel", "voxels");
+    let scans = counted(view.scans.into(), "scan", "scans");
+    tip(field(ui, "Trained on", format!("{voxels} from {scans}, in {}", time_text(view.seconds))), "train.trained");
     if !view.groups.is_empty() {
         let r = ui.horizontal_top(|ui| {
             let width = (ui.available_width() * 0.36).min(112.0);
@@ -135,7 +147,7 @@ pub fn training_panel(ui: &mut Ui, view: &TrainingView, state: &mut TrainingStat
     }
     ui.horizontal_wrapped(|ui| {
         let ready = view.trained && view.run.is_none();
-        if tip(ui.add_enabled(ready, egui::Button::new("Predict this scan")), "train.predict").clicked() {
+        if tip(ui.add_enabled(ready, egui::Button::new("Count this scan (3D tab)")), "train.predict").clicked() {
             action = Some(TrainingAction::Predict);
         }
         let save = if view.next_version > 0 { format!("Save as v{}", view.next_version) } else { "Save as new version".to_string() };
@@ -144,4 +156,18 @@ pub fn training_panel(ui: &mut Ui, view: &TrainingView, state: &mut TrainingStat
         }
     });
     action
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn training_times() {
+        assert_eq!(time_text(0.0), "under 0.1 s");
+        assert_eq!(time_text(0.42), "0.4 s");
+        assert_eq!(time_text(3.0), "3.0 s");
+        assert_eq!(time_text(75.4), "75 s");
+        assert_eq!(time_text(f32::NAN), "under 0.1 s");
+    }
 }

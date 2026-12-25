@@ -213,16 +213,26 @@ impl ObjectTable {
     }
 
     /// Take an object out of the table. Its id is not given out again. False when unknown.
+    /// The "checked" mark of the whole count goes away: the count is another one now.
     pub fn remove(&mut self, id: u32) -> bool {
         let Some(i) = self.index(id) else { return false };
         self.objects.remove(i);
+        self.summary.checked = false;
         self.recount();
         true
+    }
+
+    /// A person says that the whole count is right (`true`), or takes that back. The mark
+    /// stays through decisions about single objects; it goes away when objects are added or
+    /// removed or the rules change.
+    pub fn set_checked(&mut self, checked: bool) {
+        self.summary.checked = checked;
     }
 
     /// Class the objects again with other rules. User decisions are kept.
     pub fn apply_rules(&mut self, rules: &ObjectRules) {
         self.rules = *rules;
+        self.summary.checked = false;
         self.summary.single_volume_um3 = run_rules(&mut self.objects, rules);
         self.recount();
     }
@@ -258,16 +268,17 @@ impl ObjectTable {
     /// How far a person has looked at this table.
     ///
     /// `Reviewed`: no object waits for a look AND a person decided at least one object
-    /// (accepted, rejected or picked it). `InReview`: a person decided some object and others
-    /// still wait. `NotStarted`: nobody decided anything; a count that the program made
-    /// alone is never "reviewed", also when it has no doubtful object.
+    /// (accepted, rejected or picked it) or marked the whole count as checked
+    /// ([`set_checked`](Self::set_checked)). `InReview`: a person did one of these and
+    /// objects still wait. `NotStarted`: nobody did anything; a count that the program made
+    /// alone is never "reviewed" by itself, also when it has no doubtful object.
     pub fn review_status(&self) -> ReviewStatus {
         let waiting = self.objects.iter().any(|o| o.state == ObjectState::NeedsReview);
         let decided = self
             .objects
             .iter()
             .any(|o| matches!(o.state, ObjectState::Accepted | ObjectState::Rejected | ObjectState::Picked));
-        match (decided, waiting) {
+        match (decided || self.summary.checked, waiting) {
             (true, false) => ReviewStatus::Reviewed,
             (true, true) => ReviewStatus::InReview,
             (false, _) => ReviewStatus::NotStarted,
@@ -302,7 +313,8 @@ impl ObjectTable {
         let text = std::fs::read_to_string(&path).map_err(|e| Error::io(&path, e))?;
         let stored: ResultSummary =
             serde_json::from_str(&text).map_err(|e| Error::invalid(format!("{}: {e}", path.display())))?;
-        let summary = summarize(&objects, stored.method.clone(), stored.single_volume_um3, stored.surface_mm2);
+        let mut summary = summarize(&objects, stored.method.clone(), stored.single_volume_um3, stored.surface_mm2);
+        summary.checked = stored.checked;
         // Numbers with decimals are compared with a small slack: JSON reading can change the
         // last digit.
         let mean_differs = match (summary.mean_diameter_um, stored.mean_diameter_um) {
@@ -323,6 +335,8 @@ impl ObjectTable {
 
     fn recount(&mut self) {
         let method = std::mem::take(&mut self.summary.method);
+        let checked = self.summary.checked;
         self.summary = summarize(&self.objects, method, self.summary.single_volume_um3, self.summary.surface_mm2);
+        self.summary.checked = checked;
     }
 }

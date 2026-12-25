@@ -7,7 +7,7 @@
 use egui::{Color32, CursorIcon, Frame, Margin, Pos2, Rect, Sense, Shape, Stroke, Ui, Vec2, epaint::CornerRadiusF32};
 
 /// Section name -> header colour (dim, matte, distinguishable also for colour-blind users).
-pub const PALETTE: [(&str, Color32); 9] = [
+pub const PALETTE: [(&str, Color32); 19] = [
     ("Dataset", Color32::from_rgb(56, 78, 132)),          // slate blue
     ("Load options", Color32::from_rgb(50, 112, 104)),    // teal grey
     ("Render", Color32::from_rgb(76, 110, 64)),           // moss green
@@ -17,12 +17,26 @@ pub const PALETTE: [(&str, Color32); 9] = [
     ("Flight recorder", Color32::from_rgb(150, 70, 100)), // dusty rose
     ("Slice view", Color32::from_rgb(118, 90, 52)),       // amber brown (Slice tab only)
     ("Measure", Color32::from_rgb(76, 102, 52)),          // olive sage (Slice tab only)
+    // The analysis screens. The three of the 3D tab are darker: the hues between the seven
+    // other sections of that tab are close, so lightness helps to tell them apart.
+    ("Pick", Color32::from_rgb(70, 43, 102)),             // dark violet (3D tab)
+    ("Count", Color32::from_rgb(39, 92, 56)),             // dark forest green (3D tab)
+    ("Review", Color32::from_rgb(39, 74, 92)),            // dark steel blue (3D tab)
+    ("Classifier", Color32::from_rgb(107, 86, 143)),      // lavender grey (Slice tab)
+    ("Features", Color32::from_rgb(46, 102, 91)),         // pine (Slice tab)
+    ("Training", Color32::from_rgb(122, 55, 93)),         // mulberry (Slice tab)
+    ("Project", Color32::from_rgb(124, 64, 143)),         // violet (Datasets tab)
+    ("Classifiers", Color32::from_rgb(102, 74, 46)),      // coffee (Datasets tab)
+    ("Compare", Color32::from_rgb(46, 102, 74)),          // sea green (Compare tab)
+    ("Where the numbers come from", Color32::from_rgb(102, 46, 102)), // aubergine (Compare tab)
 ];
 
 /// Sections that are on screen at the same time. Colours only have to be told apart within a group.
-pub const GROUPS: [&[&str]; 2] = [
-    &["Dataset", "Load options", "Render", "Transfer function", "Clipping", "Camera", "Flight recorder"], // 3D view tab
-    &["Dataset", "Slice view", "Measure"],                                                               // Slice view tab
+pub const GROUPS: [&[&str]; 4] = [
+    &["Dataset", "Load options", "Render", "Transfer function", "Clipping", "Camera", "Flight recorder", "Pick", "Count", "Review"], // 3D view tab
+    &["Dataset", "Slice view", "Measure", "Classifier", "Features", "Training"], // Slice view tab
+    &["Dataset", "Project", "Classifiers"],                                     // Datasets tab
+    &["Dataset", "Compare", "Where the numbers come from"],                     // Compare tab
 ];
 
 /// Header text colour.
@@ -64,6 +78,16 @@ pub fn topic_of(title: &str) -> &'static str {
         "Flight recorder" => "flight",
         "Slice view" => "slice",
         "Measure" => "measure",
+        "Pick" => "count.pick",
+        "Count" => "count.result",
+        "Review" => "count.review",
+        "Classifier" => "train.classifier",
+        "Features" => "train.features",
+        "Training" => "train.training",
+        "Project" => "project.info",
+        "Classifiers" => "project.classifier",
+        "Compare" => "compare",
+        "Where the numbers come from" => "compare.sources",
         _ => "",
     }
 }
@@ -176,16 +200,24 @@ mod tests {
     }
 
     #[test]
-    fn palette_covers_exactly_the_nine_sections() {
+    fn palette_covers_exactly_the_sections() {
         let names: Vec<&str> = PALETTE.iter().map(|(n, _)| *n).collect();
         assert_eq!(
             names,
-            ["Dataset", "Load options", "Render", "Transfer function", "Clipping", "Camera", "Flight recorder", "Slice view", "Measure"]
+            [
+                "Dataset", "Load options", "Render", "Transfer function", "Clipping", "Camera", "Flight recorder", "Slice view", "Measure", "Pick", "Count",
+                "Review", "Classifier", "Features", "Training", "Project", "Classifiers", "Compare", "Where the numbers come from"
+            ]
         );
         for g in GROUPS {
             for n in g {
                 assert!(names.contains(n), "{n} has no colour");
             }
+        }
+        // Every section is in a group, and its "i" button has a manual section of its own.
+        for n in &names {
+            assert!(GROUPS.iter().any(|g| g.contains(n)), "{n} is in no group");
+            assert!(rvox_ui_help::topic(topic_of(n)).is_some(), "{n} has no help topic");
         }
     }
 

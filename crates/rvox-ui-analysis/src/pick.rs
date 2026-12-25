@@ -127,7 +127,8 @@ pub fn pick_panel(ui: &mut Ui, state: &mut PickState, view: &PickView) -> Option
         action = Some(PickAction::FindSimilar);
     }
     if view.picks > 0 {
-        hint(ui, &format!("Uses the {} picks as examples.", view.picks));
+        let examples = if view.picks == 1 { "Uses the 1 pick as an example.".to_string() } else { format!("Uses the {} picks as examples.", view.picks) };
+        hint(ui, &examples);
     }
     if let Some(run) = &view.run
         && run_row(ui, run, "count.pick.cancel")

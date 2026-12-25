@@ -123,26 +123,22 @@ pub(in crate::app) fn at_voxel_size(classifier: &PixelClassifier, voxel_um: f64)
     out
 }
 
-/// The grey-value window of the features of a scan: from the grey value below which 0.1
-/// percent of ALL voxels lie to the one below which 99.9 percent lie. It only cuts single
-/// outliers. The display window is not used: it often hides the air and the weakest
-/// material, and two materials that the window makes equal cannot be told apart any more.
+/// The grey-value window of the features: the WHOLE scale of the data type, the same for
+/// every scan. The classifier sees the grey values as they are stored.
 ///
-/// Formula: `lo = P(0.1) / max`, `hi = P(99.9) / max`, with `P(p)` the grey value that `p`
-/// percent of the voxels do not exceed and `max` the largest value of the data type.
-/// Example: 8-bit data with air 0 and brightest material 250 gives lo = 0, hi = 0.98.
-pub(in crate::app) fn feature_window(volume: &Volume, histogram: Option<&rvox_core::Histogram>) -> IntensityWindow {
-    let computed;
-    let h = match histogram {
-        Some(h) => h,
-        None => {
-            computed = rvox_proc::histogram(volume);
-            &computed
-        }
-    };
-    let max = h.voxel.max_value() as f32;
-    let (lo, hi) = (rvox_proc::percentile(h, 0.1) as f32 / max, rvox_proc::percentile(h, 99.9) as f32 / max);
-    if hi > lo { IntensityWindow { lo, hi } } else { IntensityWindow::default() }
+/// Formula: `v = stored grey value / max`, with `max` 255 for 8-bit and 65535 for 16-bit
+/// data. Example: grey 215 of an 8-bit scan is 215 / 255 = 0.84 in every scan.
+///
+/// Why no window fitted to each scan: an earlier version cut the scale at the grey value
+/// that 99.9 percent of the voxels do not exceed. A few small bright objects are less than
+/// 0.1 percent of a scan, so they were cut down to the grey of the material below them and
+/// could not be found. A window fitted to the content also moves when the content changes:
+/// a scan without bright objects would get another scale than a scan with them. The price:
+/// the scans of one project must have the same grey scale (the same reconstruction
+/// settings). The display window is not used either: it often hides the air and the
+/// weakest material.
+pub(in crate::app) fn feature_window() -> IntensityWindow {
+    IntensityWindow::default()
 }
 
 #[cfg(test)]
@@ -196,12 +192,12 @@ mod tests {
     }
 
     #[test]
-    fn the_window_keeps_air_and_weak_material_apart() {
-        let volume = rvox_core::phantom::cube(32);
-        let w = feature_window(&volume, None);
-        // Air (0) and the body (60) of the phantom must not become the same value.
-        assert_eq!((w.apply(0.0), w.apply(250.0 / 255.0)), (0.0, 1.0));
-        assert!(w.apply(60.0 / 255.0) > 0.2);
+    fn the_window_keeps_every_grey_value_apart() {
+        let w = feature_window();
+        // Air, a weak material, a bright one and the top of the scale stay four values: a
+        // few very bright voxels must not be cut down to the material below them.
+        let seen = [0.0, 60.0 / 255.0, 215.0 / 255.0, 1.0].map(|v| w.apply(v));
+        assert_eq!(seen, [0.0, 60.0 / 255.0, 215.0 / 255.0, 1.0]);
     }
 
     #[test]

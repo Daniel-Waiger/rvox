@@ -498,35 +498,10 @@ fn compare_dot_click() {
 
 // ------------------------------------------------------------------ help topics
 
-/// `id | title | tooltip` lines of TOPICS.md.
-fn topics() -> Vec<(String, String, String)> {
-    include_str!("../TOPICS.md")
-        .lines()
-        .filter(|l| !l.starts_with(['#', '`']) && l.matches(" | ").count() == 2)
-        .map(|l| {
-            let mut parts = l.split(" | ");
-            (parts.next().unwrap_or_default().to_string(), parts.next().unwrap_or_default().to_string(), parts.next().unwrap_or_default().to_string())
-        })
-        .collect()
-}
-
+/// Every help topic id that the panels use is registered in `rvox-ui-help` (the one list of
+/// topics; the manual check reads it too).
 #[test]
-fn topics_file_covers_the_ids_and_fits() {
-    let topics = topics();
-    assert!(topics.len() > 100, "{}", topics.len());
-    let ctx = Context::default();
-    let mut o = ctx.run_ui(Default::default(), |_| {});
-    o.textures_delta.clear();
-    for (id, title, tip) in &topics {
-        assert!(["project", "scans", "train", "count", "compare"].contains(&id.split('.').next().unwrap_or("")), "{id}");
-        assert!(id.chars().all(|c| c.is_ascii_lowercase() || c == '.' || c == '-'), "{id}");
-        assert_eq!(topics.iter().filter(|t| &t.0 == id).count(), 1, "twice: {id}");
-        assert!(!title.is_empty() && !tip.is_empty(), "{id}");
-        let font = egui::TextStyle::Body.resolve(&ctx.global_style());
-        let rows = ctx.layer_painter(egui::LayerId::background()).layout(tip.clone(), font, egui::Color32::WHITE, rvox_ui_help::TIP_WIDTH).rows.len();
-        assert!(rows <= rvox_ui_help::MAX_TIP_LINES, "{id}: {rows} lines");
-    }
-    // Every quoted id in the sources is in the file, and every control topic of the file is used.
+fn every_topic_id_of_the_panels_is_registered() {
     let sources = [
         include_str!("classifier.rs"),
         include_str!("compare.rs"),
@@ -536,6 +511,7 @@ fn topics_file_covers_the_ids_and_fits() {
         include_str!("pick.rs"),
         include_str!("project_tree.rs"),
         include_str!("review.rs"),
+        include_str!("run_all.rs"),
         include_str!("scan_table.rs"),
         include_str!("training.rs"),
     ];
@@ -546,10 +522,41 @@ fn topics_file_covers_the_ids_and_fits() {
             ["project.", "scans.", "train.", "count.", "compare."].iter().any(|p| lit.starts_with(p)) && lit.chars().all(|c| c.is_ascii_lowercase() || c == '.' || c == '-')
         })
         .collect();
+    assert!(used.len() > 100, "{}", used.len());
     for id in &used {
-        assert!(topics.iter().any(|t| t.0 == *id), "not in TOPICS.md: {id}");
+        assert!(rvox_ui_help::topic(id).is_some(), "not a help topic: {id}");
     }
-    for (id, _, _) in topics.iter().filter(|t| t.0.contains('.')) {
-        assert!(used.contains(id.as_str()), "in TOPICS.md but not used: {id}");
+}
+
+#[test]
+fn review_box_marks_a_count_without_doubtful_objects() {
+    // Shown and not set: a click sets the mark. Shown and set: a click takes it back.
+    for (now, want) in [(false, true), (true, false)] {
+        let view = ReviewView { queue: Vec::new(), checked: Some(now) };
+        let got = actions_of(WIDE, "count.review.checked", &mut |ui| review_panel(ui, &view, &mut Default::default()));
+        assert_eq!(got, [ReviewAction::SetChecked(want)]);
+    }
+}
+
+#[test]
+fn run_all_clicks() {
+    let view = RunAllView { classifier: "demo v1".into(), all: 12, without_current: 2, reviewed_all: 5, open_in_all: true, ..Default::default() };
+    for width in [NARROW, WIDE] {
+        let click = |view: &RunAllView, state: &mut RunAllState, id: &str| actions_of(width, id, &mut |ui| run_all_dialog(ui.ctx(), view, state));
+        let mut state = RunAllState::default();
+        assert!(state.only_without_current);
+        assert_eq!(click(&view, &mut state, "scans.run-all.run"), [RunAllAction::Run]);
+        assert_eq!(click(&view, &mut state, "scans.run-all.cancel"), [RunAllAction::Cancel]);
+        assert!(click(&view, &mut state, "scans.run-all.all").is_empty() && !state.only_without_current);
+        assert!(click(&view, &mut state, "scans.run-all.missing").is_empty() && state.only_without_current);
+        // Nothing to count: "Run" is off.
+        let none = RunAllView { without_current: 0, ..view.clone() };
+        assert_eq!(click(&none, &mut state, "scans.run-all.run"), []);
+        // The progress: a run has a Cancel button, a finished one a Close button.
+        let running = RunProgressView { title: "scan 1 of 2".into(), run: Some(RunView { label: "Loading".into(), fraction: Some(0.5) }), lines: vec![] };
+        let over = RunProgressView { title: "Counted 1 of 2 scans.".into(), run: None, lines: vec!["b: the scan cannot be loaded".into()] };
+        let press = |view: &RunProgressView, id: &str| actions_of(width, id, &mut |ui| run_all_progress(ui, view));
+        assert_eq!(press(&running, "scans.run-all.stop"), [RunProgressAction::Stop]);
+        assert_eq!(press(&over, "scans.run-all.close"), [RunProgressAction::Close]);
     }
 }
