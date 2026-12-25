@@ -255,18 +255,22 @@ impl ObjectTable {
         out
     }
 
-    /// `Reviewed` when no object waits and there is at least one object; `InReview` when the
-    /// user accepted or rejected some object and others still wait; else `NotStarted`.
+    /// How far a person has looked at this table.
+    ///
+    /// `Reviewed`: no object waits for a look AND a person decided at least one object
+    /// (accepted, rejected or picked it). `InReview`: a person decided some object and others
+    /// still wait. `NotStarted`: nobody decided anything; a count that the program made
+    /// alone is never "reviewed", also when it has no doubtful object.
     pub fn review_status(&self) -> ReviewStatus {
         let waiting = self.objects.iter().any(|o| o.state == ObjectState::NeedsReview);
-        if !waiting && !self.objects.is_empty() {
-            ReviewStatus::Reviewed
-        } else if waiting
-            && self.objects.iter().any(|o| matches!(o.state, ObjectState::Accepted | ObjectState::Rejected))
-        {
-            ReviewStatus::InReview
-        } else {
-            ReviewStatus::NotStarted
+        let decided = self
+            .objects
+            .iter()
+            .any(|o| matches!(o.state, ObjectState::Accepted | ObjectState::Rejected | ObjectState::Picked));
+        match (decided, waiting) {
+            (true, false) => ReviewStatus::Reviewed,
+            (true, true) => ReviewStatus::InReview,
+            (false, _) => ReviewStatus::NotStarted,
         }
     }
 

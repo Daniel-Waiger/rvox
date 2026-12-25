@@ -227,3 +227,15 @@ fn save_and_load() {
     std::fs::remove_file(&csv).unwrap();
     assert!(ObjectTable::load(&folder, &rules()).is_err());
 }
+
+#[test]
+fn a_count_that_nobody_looked_at_is_not_reviewed() {
+    // Two clear particles found by the program: nothing waits, but nobody decided anything.
+    let records = vec![record(1, 30.0, 0.95, 1.0), record(2, 30.0, 0.95, 1.0)];
+    let mut t = ObjectTable::new(records, &rules(), "classifier");
+    assert!(t.review_queue().is_empty());
+    assert_eq!(t.review_status(), ReviewStatus::NotStarted);
+    // One decision by a person, and nothing left to look at: reviewed.
+    assert!(t.set_state(1, ObjectState::Accepted));
+    assert_eq!(t.review_status(), ReviewStatus::Reviewed);
+}
