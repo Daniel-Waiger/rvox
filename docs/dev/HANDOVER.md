@@ -183,8 +183,7 @@ No work is in progress. Update this section when you start or complete work.
 
 ## 11. Analysis tools, first part (2026-12-25)
 
-Merged into `main` with pull request 1. `Cargo.toml` still says version 0.1.1: no release has
-these parts yet. The owner asked for analysis tools: voxel classification like a
+Merged into `main` with pull request 1. Version 0.2.0 (2026-12-26) is the first with these parts. The owner asked for analysis tools: voxel classification like a
 pixel classifier with brush labels (GPU first, CPU fallback), an analysis project that holds
 many scans in groups, particle counting on a specimen with a wand in the 3-D view, group
 comparison, a resolution calculator, and control of the light in the 3-D view.
