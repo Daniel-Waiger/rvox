@@ -1,0 +1,168 @@
+---
+title: Tutorials
+description: Three RVox tutorials with videos: look at a dataset, measure a structure, make a movie. Each one goes from an empty window to a finished result.
+area: tutorials
+nav: tutorials
+head: <link rel="stylesheet" href="{{root}}assets/manual.css">
+---
+<div class="wrap page-head">
+  <div class="stack">
+    <p class="eyebrow">Tutorials</p>
+    <h1>Learn it by doing it</h1>
+    <p class="lede">Three tutorials. Each one goes from an empty window to a finished result, and each one has a video that does the same steps. The videos have subtitles and no sound.</p>
+    <p class="mono muted">All three use one example dataset: a micro-CT scan of a specimen in a container, 2016 × 2016 × 878 voxels, 7.08 µm per voxel. You can use your own dataset. Your numbers are then different.</p>
+    <div class="btns">
+      <a class="more" href="#look">1 · Look at a dataset</a>
+      <a class="more" href="#measure">2 · Measure a structure</a>
+      <a class="more" href="#movie">3 · Make a movie</a>
+    </div>
+  </div>
+</div>
+
+<section class="wrap band tut" aria-labelledby="intro-30">
+  <div class="stack-l tut-intro">
+    <h2 id="intro-30">RVox in 30 seconds</h2>
+    <figure>
+      <video controls preload="none" poster="{{root}}video/rvox-intro-poster.jpg" width="1280" height="720" aria-label="RVox in 30 seconds: 3D volume rendering, colour presets, carving, linked slice views, a magic-wand measurement and a turntable flight">
+        <source src="{{root}}video/rvox-intro.mp4" type="video/mp4">
+      </video>
+      <figcaption>0:30 · A short look at the program with a micro-CT scan.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="wrap band tut" id="look" aria-labelledby="look-h">
+  <div class="stack">
+    <p class="eyebrow">Tutorial 1 · about 10 minutes</p>
+    <h2 id="look-h">Look at a dataset</h2>
+  </div>
+  <div class="row">
+    <div class="tut-media">
+      <figure>
+        <video controls preload="none" poster="{{root}}manual/img/08/video-01.jpg" width="1280" height="720" aria-label="Video of tutorial 1: Look at a dataset">
+          <source src="{{root}}manual/video/01-look-at-a-dataset.mp4" type="video/mp4">
+        </video>
+        <figcaption>Video of tutorial 1 · 2:13</figcaption>
+      </figure>
+      <figure>
+        <img src="{{root}}manual/img/08/t1-ortho-annot.png" width="1280" height="670" loading="lazy" alt="The Slice view tab in Ortho: three slice panes with a crosshair, the crosshair read-out and the side panel, with four numbered pointers">
+        <figcaption>The end of the tutorial: three planes of a micro-CT scan with a linked crosshair.</figcaption>
+      </figure>
+    </div>
+    <div class="stack">
+      <h3>What you learn</h3>
+      <ul class="ticks">
+        <li>Open a dataset and read its size.</li>
+        <li>Turn, move and zoom the 3D view.</li>
+        <li>Choose a render mode, a preset and an intensity window.</li>
+        <li>Cut into the volume and undo the cut.</li>
+        <li>Use the <b>Slice view</b> tab with one plane and with <b>Ortho</b>.</li>
+      </ul>
+      <h3>The steps in short</h3>
+      <ol class="tut-steps">
+        <li>Click <b>File</b>, then <b>Open folder...</b>. Choose the dataset folder.</li>
+        <li>In the 3D view, drag with the left button to turn and with the right button to move. Turn the wheel to zoom. Double-click to see the whole volume again.</li>
+        <li>In <b>Render</b>, choose <b>Max intensity (MIP)</b> in the <b>Mode</b> list. Then choose <b>Composite</b> again.</li>
+        <li>In <b>Transfer function</b>, choose the preset <b>Hot metal</b>. Set the lower <b>Window</b> value to 25. The container disappears.</li>
+        <li>In <b>Camera</b>, click <b>Iso</b>. In <b>Clipping</b>, hold <kbd>Shift</kbd> and drag the top face of the box down. Click <b>Reset box</b> to undo.</li>
+        <li>Click the <b>Slice view</b> tab. Turn the wheel on the image to go through the slices. Click <b>XZ</b> to change the plane.</li>
+        <li>Click <b>Ortho</b>. Drag in the XY pane. The other two panes follow the crosshair.</li>
+      </ol>
+      <a class="more" href="{{root}}manual/08-tutorials.html#tutorial.1">The full tutorial 1</a>
+    </div>
+  </div>
+</section>
+
+<section class="wrap band tut" id="measure" aria-labelledby="measure-h">
+  <div class="stack">
+    <p class="eyebrow">Tutorial 2 · about 20 minutes</p>
+    <h2 id="measure-h">Measure a structure</h2>
+  </div>
+  <div class="row">
+    <div class="tut-media">
+      <figure>
+        <video controls preload="none" poster="{{root}}manual/img/08/video-02.jpg" width="1280" height="720" aria-label="Video of tutorial 2: Measure a structure">
+          <source src="{{root}}manual/video/02-measure-a-structure.mp4" type="video/mp4">
+        </video>
+        <figcaption>Video of tutorial 2 · 2:55</figcaption>
+      </figure>
+      <figure>
+        <img src="{{root}}manual/img/08/t2-bylabel-annot.png" width="1280" height="670" loading="lazy" alt="An outlined structure on a slice, next to the By label list with the area and the volume of each label">
+        <figcaption>The <b>By label</b> list: count, area and volume for each label, on a micro-CT scan.</figcaption>
+      </figure>
+    </div>
+    <div class="stack">
+      <h3>What you learn</h3>
+      <ul class="ticks">
+        <li>Measure a distance with <b>Line</b>.</li>
+        <li>Outline a structure with <b>Polygon</b> and with <b>Magic wand</b>, and use <b>Smoothing</b> on noisy data.</li>
+        <li>Give measurements a label, and use one label on many slices.</li>
+        <li>Read the totals and the volume in the <b>By label</b> list.</li>
+        <li>Rename and merge labels, and export the tables.</li>
+      </ul>
+      <h3>The steps in short</h3>
+      <ol class="tut-steps">
+        <li>Open the dataset. Click the <b>Slice view</b> tab and go to slice 480. Zoom in with <kbd>Ctrl</kbd> and the wheel.</li>
+        <li>With <b>Line</b>, drag across the dense structure. With <b>Polygon</b>, click its corners and double-click the last one.</li>
+        <li>With <b>Magic wand</b>, set <b>Tolerance</b> to 7 and <b>Smoothing</b> to 5. Click inside the structure.</li>
+        <li>Name this region <b>Oval</b>. Type the same name in <b>Label new measurements as</b>.</li>
+        <li>Click inside the structure on the slices 485 and 490. Change the label to <b>Oval B</b>, then do the same on the slices 495 and 500.</li>
+        <li>Click <b>By label</b> and read the area and the volume.</li>
+        <li>Use <b>Merge into</b> to move Oval B into Oval. Then <b>Rename</b> the label.</li>
+        <li>Click <b>Export summary CSV...</b> and <b>Export CSV...</b> to save the tables.</li>
+      </ol>
+      <p class="callout caution"><b>LIMIT</b>The volume is an estimate for the part between the first and the last outlined slice. Here it is not the volume of the whole structure.</p>
+      <a class="more" href="{{root}}manual/08-tutorials.html#tutorial.2">The full tutorial 2</a>
+    </div>
+  </div>
+</section>
+
+<section class="wrap band tut" id="movie" aria-labelledby="movie-h">
+  <div class="stack">
+    <p class="eyebrow">Tutorial 3 · about 15 minutes</p>
+    <h2 id="movie-h">Make a movie</h2>
+  </div>
+  <div class="row">
+    <div class="tut-media">
+      <figure>
+        <video controls preload="none" poster="{{root}}manual/img/08/video-03.jpg" width="1280" height="720" aria-label="Video of tutorial 3: Make a movie">
+          <source src="{{root}}manual/video/03-make-a-movie.mp4" type="video/mp4">
+        </video>
+        <figcaption>Video of tutorial 3 · 2:33. It does not show the Windows file window or the steps after it.</figcaption>
+      </figure>
+      <figure>
+        <img src="{{root}}manual/img/08/t3-result-frames.png" width="1940" height="360" loading="lazy" alt="Three frames of a turntable movie: the specimen in its container, seen from three directions">
+        <figcaption>Three frames of a turntable movie of a micro-CT scan, made on the command line.</figcaption>
+      </figure>
+    </div>
+    <div class="stack">
+      <h3>What you learn</h3>
+      <ul class="ticks">
+        <li>Set up the picture: preset, window and cut.</li>
+        <li>Make a turntable and play it.</li>
+        <li>Make your own camera path with keyframes.</li>
+        <li>Export an MP4 movie and play it in your web browser.</li>
+      </ul>
+      <h3>The steps in short</h3>
+      <ol class="tut-steps">
+        <li>Open the dataset. Choose the preset <b>Hot metal</b>, set the lower <b>Window</b> value to 25 and click <b>Iso</b>.</li>
+        <li>In <b>Clipping</b>, hold <kbd>Shift</kbd> and drag the top face of the box down.</li>
+        <li>In the <b>Flight recorder</b>, click <b>Turntable</b>, then <b>Play</b>. Click <b>Stop</b>.</li>
+        <li>For your own path, click the rewind button, then <b>Clear</b>, then <b>Add key</b>.</li>
+        <li>Turn the volume and click <b>Add key</b>. Cut deeper and click <b>Add key</b> again. Click the rewind button and <b>Play</b> to check the path.</li>
+        <li>Click <b>Export movie</b> and choose the size <b>1280x720</b>.</li>
+        <li>Click <b>Choose file and start...</b>, keep the MP4 file type and save.</li>
+        <li>When the message <b>Export finished</b> shows, click <b>Play in web browser</b>.</li>
+      </ol>
+      <a class="more" href="{{root}}manual/08-tutorials.html#tutorial.3">The full tutorial 3</a>
+    </div>
+  </div>
+</section>
+
+<div class="closing">
+  <div class="wrap">
+    <p>Each <b>i</b> button in the program opens the manual at its topic.</p>
+    <a class="btn btn-fill" href="{{download}}">Download the zip · {{version}}</a>
+    <a class="btn" href="{{root}}manual/index.html">User manual</a>
+  </div>
+</div>

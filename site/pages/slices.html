@@ -1,0 +1,166 @@
+---
+title: Slices and measuring
+description: The Slice view of RVox. XY, XZ and YZ planes with a linked crosshair, four measuring tools, labels with totals and a volume estimate, and CSV export.
+area: slices
+nav: slices
+---
+<div class="wrap page-head">
+  <div class="stack">
+    <p class="eyebrow">Slices and measuring</p>
+    <h1>Look at slices. Measure on them.</h1>
+    <p class="lede">The Slice view shows flat slices of the volume. Draw shapes on them, name the structures, and take the numbers out as a table.</p>
+    <p class="btns">
+      <a class="more" href="#planes">Planes</a>
+      <a class="more" href="#ortho">Ortho</a>
+      <a class="more" href="#window">Window</a>
+      <a class="more" href="#tools">Tools</a>
+      <a class="more" href="#wand">Magic wand</a>
+      <a class="more" href="#labels">Labels</a>
+      <a class="more" href="#export">Export</a>
+    </p>
+  </div>
+</div>
+
+<section class="wrap band" id="planes">
+  <div class="row">
+    <div class="stack">
+      <p class="eyebrow">01 / Planes</p>
+      <h2>Cut the volume three ways.</h2>
+      <p class="measure">XY shows the slices as the scanner made them. XZ and YZ cut the volume in the other two directions. The wheel or an arrow key steps through the slices, <kbd>Ctrl</kbd> + wheel zooms, and a middle or right drag moves the picture.</p>
+      <p class="measure">With the pointer on a slice you read the voxel value and the position. Slice numbers start at 0.</p>
+      <a class="more" href="{{root}}manual/05-slice-view.html#planes">Manual: planes and slices</a>
+    </div>
+    <figure>
+      <a href="{{root}}manual/img/05/planes.png"><img src="{{root}}manual/img/05/planes.png" width="1400" height="789" loading="lazy" alt="Two slice images side by side, one in the XZ plane and one in the YZ plane, each with a scale bar"></a>
+      <figcaption>The XZ plane and the YZ plane of a micro-CT scan.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="wrap band" id="ortho">
+  <div class="row flip">
+    <div class="stack">
+      <p class="eyebrow">02 / Ortho</p>
+      <h2>Three planes, one crosshair.</h2>
+      <p class="measure"><b>Ortho</b> shows XY, XZ and YZ together. Click or drag in one pane and the other two move to that point. The fourth cell gives the voxel, its position in µm and its value.</p>
+      <a class="more" href="{{root}}manual/05-slice-view.html#ortho">Manual: Ortho and the crosshair</a>
+    </div>
+    <figure>
+      <img src="{{root}}img/ortho.png" width="631" height="456" loading="lazy" alt="Three slice panes with crosshair lines and a fourth cell with the crosshair position and value">
+      <figcaption>A micro-CT scan in Ortho. The line colour says which plane a line stands for.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="wrap band" id="window">
+  <div class="row">
+    <div class="stack">
+      <p class="eyebrow">03 / Grey range</p>
+      <h2>Set what is black and what is white.</h2>
+      <p class="measure">The intensity window has two numbers. With a window of 1 to 69, the value 1 and lower show black, 69 and higher show white, and the values between are grey.</p>
+      <p class="measure"><b>Auto</b> takes the window from 0.5&nbsp;% to 99.9&nbsp;% of the histogram. The 3D view uses the same window. You can also colour the slice with the transfer function.</p>
+      <a class="more" href="{{root}}manual/05-slice-view.html#window">Manual: intensity window</a>
+    </div>
+    <figure>
+      <a href="{{root}}manual/img/05/window.png"><img src="{{root}}manual/img/05/window.png" width="1400" height="789" loading="lazy" alt="The same slice twice: dark with the full window, and clear after Auto"></a>
+      <figcaption>A micro-CT scan. Before: window 0 to 255. After: Auto sets 1 to 69.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="wrap band" id="tools">
+  <div class="stack-l">
+    <div class="stack">
+      <p class="eyebrow">04 / Measure</p>
+      <h2>Four tools for length and area.</h2>
+      <p class="measure">A measurement is one shape on one slice. Its numbers come from the raw voxel values and the true voxel size. Example: a line of 484 pixels on voxels of 7.08 µm is 484 × 7.08 µm = 3.43 mm long.</p>
+    </div>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr><th>Tool</th><th>How you draw it</th><th>What you get</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Line</td><td>Press, drag, release.</td><td>Length, angle, mean and standard deviation on the line.</td></tr>
+          <tr><td>Freehand</td><td>Press, follow the structure, release.</td><td>Length of the path, mean and standard deviation on it.</td></tr>
+          <tr><td>Polygon</td><td>Click each corner, double-click to close.</td><td>Perimeter, area, mean and standard deviation inside. Do not cross the sides, or the area can be wrong.</td></tr>
+          <tr><td>Magic wand</td><td>One click inside a structure.</td><td>Area, perimeter, mean and standard deviation of the region.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="pair">
+      <figure>
+        <a href="{{root}}manual/img/06/line.png"><img src="{{root}}manual/img/06/line.png" width="1400" height="789" loading="lazy" alt="A slice before and after a straight line across a bright structure"></a>
+        <figcaption>A line on a slice of a micro-CT scan.</figcaption>
+      </figure>
+      <figure>
+        <a href="{{root}}manual/img/06/polygon.png"><img src="{{root}}manual/img/06/polygon.png" width="1400" height="789" loading="lazy" alt="A slice before and after a polygon with eight corners around a structure"></a>
+        <figcaption>A polygon with eight corners on the same scan.</figcaption>
+      </figure>
+    </div>
+    <p class="measure muted">Measuring is off while only the low-resolution preview is loaded.</p>
+    <a class="more" href="{{root}}manual/06-measure.html#tools">Manual: the measuring tools</a>
+  </div>
+</section>
+
+<section class="wrap band" id="wand">
+  <div class="stack-l">
+    <div class="stack">
+      <p class="eyebrow">05 / Magic wand</p>
+      <h2>One click selects a region.</h2>
+      <p class="measure">The wand takes each connected pixel whose value is near the value that you clicked. Example: you click a value of 100 with a tolerance of 16. Connected pixels from 84 to 116 join.</p>
+      <p class="measure">On noisy data, set <b>Smoothing</b> to 1 to 3 px. It averages the noise for the comparison only. The numbers of the measurement still come from the raw pixels.</p>
+      <p class="callout caution"><b>LIMIT</b>One tolerance counts for values above and below. A structure that is brighter in one part can get holes there. Smoothing rounds corners, and a radius near the size of the structure can let the region flow out.</p>
+    </div>
+    <figure>
+      <a href="{{root}}manual/img/06/smoothing.png"><img src="{{root}}manual/img/06/smoothing.png" width="1400" height="789" loading="lazy" alt="Two wand regions from the same click: one full of small holes, one solid with a clean outline"></a>
+      <figcaption>A micro-CT scan, same click, tolerance 14. Before: Smoothing 0, a region full of holes. After: Smoothing 3, one shape with a few small holes.</figcaption>
+    </figure>
+    <p class="btns">
+      <a class="more" href="{{root}}manual/06-measure.html#measure.tool.wand">Manual: magic wand</a>
+      <a class="more" href="{{root}}manual/06-measure.html#measure.smoothing">Manual: smoothing</a>
+    </p>
+  </div>
+</section>
+
+<section class="wrap band" id="labels">
+  <div class="row">
+    <div class="stack">
+      <p class="eyebrow">06 / Labels</p>
+      <h2>Name a structure. Get its totals.</h2>
+      <p class="measure">Each measurement gets an id and an x, y, z position. A label is the name of a structure, and all measurements with that name share one colour. <b>By label</b> gives the count, the total length, the total area and a volume estimate.</p>
+      <p class="measure">The volume needs areas on two or more slices of one plane. Between two slices, the program takes the mean of the two areas times the distance. At each end it adds half a slice.</p>
+      <p class="callout"><b>EXAMPLE</b>Areas of 1.0, 1.4 and 1.2 mm² on slices 100, 110 and 120, with voxels of 0.01 mm. Between the slices: 1.2 × 0.1 mm + 1.3 × 0.1 mm = 0.25 mm³. The two ends: 1.1 × 0.01 mm = 0.011 mm³. Volume: 0.261 mm³.</p>
+      <p class="measure muted">It is an estimate. In the tests, a ball outlined on every slice came out about 0.2&nbsp;% too small, and on every fourth slice about 6&nbsp;% too small.</p>
+      <a class="more" href="{{root}}manual/06-measure.html#by-label">Manual: labels and volume</a>
+    </div>
+    <figure>
+      <a href="{{root}}manual/img/06/bylabel.png"><img src="{{root}}manual/img/06/bylabel.png" width="891" height="706" loading="lazy" alt="The measurement list grouped by three labels, each with a colour, a count, an area and its rows"></a>
+      <figcaption>The By label view with three labels, on a micro-CT scan.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="wrap band" id="export">
+  <div class="row flip">
+    <div class="stack">
+      <p class="eyebrow">07 / Export</p>
+      <h2>Take the numbers to a spreadsheet.</h2>
+      <p class="measure"><b>Export CSV...</b> saves the list as a file. <b>Copy table</b> puts it on the clipboard as text with tabs, ready to paste. The table has the id, label, type, plane, slice, length, area, statistics and position. The totals for each label export too.</p>
+      <p class="callout caution"><b>KEEP</b>The list belongs to the loaded volume. Export it before you open another dataset or change the decimation or the region.</p>
+      <a class="more" href="{{root}}manual/06-measure.html#measure-export">Manual: copy and export</a>
+    </div>
+    <figure>
+      <a href="{{root}}manual/img/06/list.png"><img src="{{root}}manual/img/06/list.png" width="891" height="514" loading="lazy" alt="A list of four measurements with numbered pointers on its controls and on the export buttons"></a>
+      <figcaption>The measurement list on a micro-CT scan, with the buttons Copy table (9) and Export CSV (10).</figcaption>
+    </figure>
+  </div>
+</section>
+
+<div class="closing">
+  <div class="wrap">
+    <p>Early software, checked on one real scan and a phantom. Check your first numbers.</p>
+    <a class="btn btn-fill" href="{{download}}">Download the zip · {{version}}</a>
+    <a class="btn" href="{{root}}manual/06-measure.html">Manual: measuring</a>
+  </div>
+</div>

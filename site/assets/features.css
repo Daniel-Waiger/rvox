@@ -1,0 +1,4 @@
+/* The feature pages (3D view, slices, analysis). Only what site.css does not have. */
+
+/* A picture of one panel or one window: keep it near its own size, do not stretch it. */
+.row > figure.narrow { flex: 0 1 480px; }

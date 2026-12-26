@@ -1,0 +1,222 @@
+---
+title: Analysis
+description: Count particles in many CT scans and compare groups with RVox. A resolution check, a classifier that you train with a brush, review and rank tests, with their limits.
+area: analysis
+nav: analysis
+head: <link rel="stylesheet" href="assets/features.css">
+---
+<div class="wrap page-head">
+  <div class="stack">
+    <p class="eyebrow">Analysis <span class="badge">new in {{version}}</span></p>
+    <h1>Count the objects. Compare the groups.</h1>
+    <p class="lede">A project holds many scans in groups. You teach a classifier with a brush, count the objects in each scan, check the doubtful ones and compare the groups.</p>
+    <p class="callout caution"><b>LIMIT</b>These tools were tested with synthetic scans and a software graphics driver only. They were not tested on real scans, on a real graphics card or on Windows. Check some counts by hand before you use the numbers. The scans of one project need the same grey scale. <a href="#limits">Read all limits</a>.</p>
+    <p class="btns">
+      <a class="more" href="#project">1 Project</a>
+      <a class="more" href="#train">2 Train</a>
+      <a class="more" href="#count">3 Count</a>
+      <a class="more" href="#review">4 Review</a>
+      <a class="more" href="#run-all">5 Run on all</a>
+      <a class="more" href="#compare">6 Compare</a>
+      <a class="more" href="#numbers">7 Numbers</a>
+    </p>
+  </div>
+</div>
+
+<section class="wrap band" id="project">
+  <div class="row">
+    <div class="stack">
+      <p class="eyebrow">Step 1 / Project</p>
+      <h2>Make a project and check the resolution.</h2>
+      <p class="measure">Name the project, add the scans and give the diameter of the smallest object that you want to find. The scans stay where they are. The dialog says if they can show such an object.</p>
+      <p class="measure">It counts the voxels that lie side by side across that object:</p>
+      <p><code>voxels across = diameter / (voxel size × load step)</code></p>
+      <p class="measure">The load step says how much the scan was shrunk when it loaded: 2 keeps every second voxel on each axis.</p>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr><th>Voxels across</th><th>Verdict</th><th>What works</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>8 or more</td><td>Good</td><td>Count, split touching objects, measure sizes.</td></tr>
+            <tr><td>4 to less than 8</td><td>Count only</td><td>Touching objects and sizes are not reliable.</td></tr>
+            <tr><td>Less than 4</td><td>Too coarse</td><td>Objects cannot be told from noise.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="callout"><b>EXAMPLE</b>The smallest object is 40 µm and a voxel is 5 µm. Load step 1: 40 / (5 × 1) = 8, good. Step 2: 40 / (5 × 2) = 4, count only. Step 4: 40 / (5 × 4) = 2, too coarse.</p>
+      <p class="measure muted">The limits of 4 and 8 are a rule of thumb. Training and counting use the loaded volume, so set <b>Decimation</b> to <b>1</b> in the load options before you paint or count.</p>
+      <a class="more" href="{{root}}manual/09-analysis.html#project.new.create">Manual: make a project</a>
+    </div>
+    <figure class="narrow">
+      <a href="{{root}}manual/img/09/new-project.png"><img src="{{root}}manual/img/09/new-project.png" width="668" height="709" loading="lazy" alt="The New analysis project dialog with three scans, a table of load steps with their verdicts and three pictures of one round object"></a>
+      <figcaption>The dialog with three synthetic demo scans and a smallest object of 40 µm.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="wrap band" id="train">
+  <div class="stack-l">
+    <div class="stack">
+      <p class="eyebrow">Step 2 / Train</p>
+      <h2>Train a classifier with a brush.</h2>
+      <p class="measure">On the <b>Slice view</b> tab, turn on <b>Paint</b>. Drag over some particles, some of the specimen and some background. RVox learns from these strokes (a random forest on image features) and colours the slice. Paint more where it is wrong.</p>
+      <p class="measure">It runs on the graphics card, or on the processor when there is none. The <b>Uncertainty</b> overlay shows where to paint next. The check that the program shows while you train is optimistic, so also look at the count of a scan that you did not paint.</p>
+      <p class="callout caution"><b>SAVE</b>Only a saved classifier can count. Click <b>Save as new version</b> first. The program saves painted voxels by itself, but not the classifier. Without a project you cannot save it.</p>
+    </div>
+    <figure>
+      <a href="{{root}}manual/img/09/train.png"><img src="{{root}}manual/img/09/train.png" width="1592" height="850" loading="lazy" alt="A slice coloured in three classes, next to the Classifier and Training sections"></a>
+      <figcaption>Three classes after some strokes on a synthetic demo scan. Strong colours are painted voxels, light colours are the prediction. Select the picture to see it at full size.</figcaption>
+    </figure>
+    <a class="more" href="{{root}}manual/09-analysis.html#train">Manual: train a classifier</a>
+  </div>
+</section>
+
+<section class="wrap band" id="count">
+  <div class="stack-l">
+    <div class="stack">
+      <p class="eyebrow">Step 3 / Count</p>
+      <h2>Pick in 3D, or count from the classifier.</h2>
+      <p class="measure"><b>Pick</b> some particles in the 3D view with the wand or the spray, then click <b>Find all like these</b>. This needs no classifier and no project. Or click <b>Count from the classifier result</b> to count the whole scan with your saved classifier.</p>
+      <p class="measure">Touching particles are split. Clumps are counted by volume. The diameter of an object is the diameter of a ball with the same volume.</p>
+      <p class="measure">With a project, the size limits for one particle start at 0.7 and 1.25 times the diameter of your smallest object. Move the two lines on the histogram so that your single particles lie between them.</p>
+    </div>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr><th>Class</th><th>The object</th><th>Counts as</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>particle</td><td>is in the size limits and round enough</td><td>1</td></tr>
+          <tr><td>clump</td><td>is too large for one particle</td><td>its volume divided by the volume of one particle, rounded, at least 2</td></tr>
+          <tr><td>elongated</td><td>is long and thin</td><td>0</td></tr>
+          <tr><td>debris</td><td>is too small, or not round enough</td><td>0</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="callout"><b>EXAMPLE</b>For a diameter of 40 µm the limits are 0.7 × 40 = 28 µm and 1.25 × 40 = 50 µm. The volume of one particle is the middle value of the single particles, for example 2500 µm³. A clump of 6900 µm³ is 6900 / 2500 = 2.76, so it counts as 3.</p>
+    <figure>
+      <a href="{{root}}manual/img/09/count.png"><img src="{{root}}manual/img/09/count.png" width="1600" height="900" loading="lazy" alt="A 3D view with a cube, a ball and a rod, picked objects in amber, next to the Pick and Count sections"></a>
+      <figcaption>Three picked objects on the built-in phantom. Select the picture to see it at full size.</figcaption>
+    </figure>
+    <a class="more" href="{{root}}manual/09-analysis.html#count">Manual: count objects</a>
+  </div>
+</section>
+
+<section class="wrap band" id="review">
+  <div class="row">
+    <div class="stack">
+      <p class="eyebrow">Step 4 / Review</p>
+      <h2>Decide about the doubtful objects.</h2>
+      <p class="measure">The review queue holds clumps and objects near a limit, the least certain first. Click one and the views move to it. Press <kbd>A</kbd> to accept or <kbd>R</kbd> to reject, or correct the number of a clump.</p>
+      <p class="measure"><b>Hide group names</b> gives the scans neutral names, so you do not know the group while you paint and review.</p>
+      <p class="callout caution"><b>SAVE</b>RVox does not save a count by itself. Click <b>Save result</b> after you count and again after you review.</p>
+      <p class="btns">
+        <a class="more" href="{{root}}manual/09-analysis.html#count.review">Manual: review</a>
+        <a class="more" href="{{root}}manual/09-analysis.html#scans.blind">Manual: hide group names</a>
+      </p>
+    </div>
+    <figure class="narrow">
+      <a href="{{root}}manual/img/09/count-panel.png"><img src="{{root}}manual/img/09/count-panel.png" width="478" height="862" loading="lazy" alt="The Count section with a size histogram and two limit lines, and the Review section with a table of seven objects"></a>
+      <figcaption>Count and Review on the built-in phantom: 3 particles, 4 rejected, nothing to review.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="wrap band" id="run-all">
+  <div class="row flip">
+    <div class="stack">
+      <p class="eyebrow">Step 5 / Run on all</p>
+      <h2>Count every scan of the project.</h2>
+      <p class="measure"><b>Run on all</b> counts one scan after the other with the classifier in use and the same size limits, and saves each result. It needs a saved classifier. A scan that fails does not stop the run, and the reason shows at the end.</p>
+      <p class="callout caution"><b>CARE</b>A new count replaces the stored result of a scan, and its review decisions are lost. The scans load with your load options, so set <b>Decimation</b> to <b>1</b> first.</p>
+      <a class="more" href="{{root}}manual/09-analysis.html#run-on-all">Manual: Run on all</a>
+    </div>
+    <figure>
+      <a href="{{root}}manual/img/09/run-all.png"><img src="{{root}}manual/img/09/run-all.png" width="880" height="505" loading="lazy" alt="The Run on all scans window over the table of scans, with the choice of all scans or only those without a current result"></a>
+      <figcaption>A synthetic demo project with 12 scans. Two have no result yet.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="wrap band" id="compare">
+  <div class="stack-l">
+    <div class="stack">
+      <p class="eyebrow">Step 6 / Compare</p>
+      <h2>One dot for each specimen.</h2>
+      <p class="measure">The <b>Compare</b> tab plots one value for each scan by group, with a line at the median. Two scans of the same specimen are not two specimens.</p>
+      <p class="measure">The test is a rank test: it uses the order of the values, not their size. It is Mann-Whitney U for two groups and Kruskal-Wallis for three or more. The p-value says how often groups that do not differ would give a difference as large as yours.</p>
+      <p class="measure">For small groups the p-value is exact: the program counts each way to deal the specimens into the groups, up to 2 million ways. Above that it mostly uses a close formula, and says so. With three groups or more, a table compares each pair and corrects for the number of pairs (Holm).</p>
+      <p class="callout caution"><b>LIMIT</b>Two groups of 3 cannot go below p = 0.1, however large the difference is. Six specimens go into two groups of 3 in 20 ways, and the most extreme result and its mirror are 2 of them: 2 / 20 = 0.1. Two groups of 4 can reach 2 / 70 = 0.029.</p>
+      <p class="measure muted">A large p-value does not show that the groups are the same. Look at the dots.</p>
+    </div>
+    <figure>
+      <a href="{{root}}manual/img/09/compare.png"><img src="{{root}}manual/img/09/compare.png" width="1600" height="900" loading="lazy" alt="A dot plot of particles per specimen in three groups, the test result, a table of pairs and the list of sources"></a>
+      <figcaption>A synthetic demo project with three groups. The numbers are examples only. A hollow dot comes from an older result. Select the picture to see it at full size.</figcaption>
+    </figure>
+    <a class="more" href="{{root}}manual/09-analysis.html#compare">Manual: compare groups</a>
+  </div>
+</section>
+
+<section class="wrap band" id="numbers">
+  <div class="row">
+    <div class="stack">
+      <p class="eyebrow">Step 7 / Numbers</p>
+      <h2>Each number says where it comes from.</h2>
+      <p class="measure">The classifier version, the rules, the filters and the scans are listed next to the plot, and each exported table holds these lines. You can compare only reviewed counts, or only current results.</p>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr><th>Measure</th><th>How it is made</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Particles per specimen</td><td>The count of the scan.</td></tr>
+            <tr><td>Particles per mm² of surface</td><td>Count divided by surface area. 120 particles on 40 mm² are 3 per mm².</td></tr>
+            <tr><td>Mean particle diameter (µm)</td><td>The mean diameter of the single particles.</td></tr>
+            <tr><td>Share of particles in clumps</td><td>Particles in clumps divided by all particles. 30 of 120 is 0.25.</td></tr>
+            <tr><td>Surface area (mm²)</td><td>The outer voxel faces of the specimen class, divided by 1.5 to correct for the steps on a round surface.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="measure muted">The two surface measures need a classifier with a class for the specimen. A flat face along the axes comes out 1.5 times too small.</p>
+      <p class="btns">
+        <a class="more" href="{{root}}manual/09-analysis.html#compare">Manual: measures and export</a>
+        <a class="more" href="{{repo}}/blob/main/docs/dev/analysis-math.md">All formulas</a>
+      </p>
+    </div>
+    <figure>
+      <a href="{{root}}manual/img/09/compare-table.png"><img src="{{root}}manual/img/09/compare-table.png" width="819" height="560" loading="lazy" alt="A table of pairs of groups with p-values, and a table of scans with group, count, review and classifier version"></a>
+      <figcaption>The pair table and the scan table of the synthetic demo project.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="wrap band" id="limits">
+  <div class="stack">
+    <p class="eyebrow">Limits</p>
+    <h2>What these tools cannot do yet.</h2>
+    <ul class="ticks measure">
+      <li>They were tested with synthetic scans and a software graphics driver only. They were not tested on real scans, on a real graphics card or on Windows.</li>
+      <li>Speed and memory use are not measured. A whole scan on the processor is very slow, so use a computer with a graphics card.</li>
+      <li>The scans of one project must have the same grey scale, because the classifier uses the stored grey values. Reconstruct them with the same settings.</li>
+      <li>A classifier must be saved before it can count.</li>
+      <li>A count of a scan that was loaded with a decimation above 1 is not reliable.</li>
+      <li>Touching particles are split only when they have enough voxels. At 7 voxels across, the split is not reliable.</li>
+      <li>There is no control for the shape rules. You can set only the size limits and the split.</li>
+      <li>The sphericity of box shapes is too high. The elongation rule finds long, thin objects.</li>
+      <li>There are no regions of a specimen. The column Region of the object table is empty.</li>
+      <li>You cannot rename or remove a group or a factor.</li>
+      <li>The object table is saved as numbers. RVox does not export a volume that gives each object its own number.</li>
+      <li>The file windows of the system were not tested for these tools.</li>
+    </ul>
+    <a class="more" href="{{root}}manual/09-analysis.html#limits-09">Manual: limits</a>
+  </div>
+</section>
+
+<div class="closing">
+  <div class="wrap">
+    <p>Count one scan by hand too, and compare the two numbers.</p>
+    <a class="btn btn-fill" href="{{download}}">Download the zip · {{version}}</a>
+    <a class="btn" href="{{root}}manual/09-analysis.html">Manual: analysis</a>
+  </div>
+</div>

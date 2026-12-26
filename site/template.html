@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{page_title}}</title>
+<meta name="description" content="{{description}}">
+<meta property="og:title" content="{{page_title}}">
+<meta property="og:description" content="{{description}}">
+<meta property="og:image" content="{{site_url}}img/social-preview.png">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="{{root}}assets/icon.png">
+<link rel="preload" href="{{root}}assets/fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{root}}assets/site.css">
+<script>
+// The theme is set before the first paint, so the page does not flash.
+(function () {
+  try {
+    var t = localStorage.getItem("rvox-theme");
+    if (t === "dark" || t === "light") document.documentElement.setAttribute("data-theme", t);
+  } catch (e) {}
+})();
+</script>
+{{head}}
+</head>
+<body data-area="{{area}}">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <div class="wrap top-in">
+    <a class="brand" href="{{root}}index.html">
+      <img src="{{root}}assets/icon.png" alt="" width="34" height="34">
+      <span class="brand-name">RVOX</span>
+      <span class="chip">v{{version}}</span>
+    </a>
+    <nav class="nav" aria-label="Pages">
+{{nav}}
+    </nav>
+    <button class="theme" id="theme" type="button" aria-label="Switch between the dark and the light look">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg>
+    </button>
+    <a class="btn btn-fill" href="{{download}}">Download</a>
+  </div>
+</header>
+<main id="main">
+{{content}}
+</main>
+<footer class="foot">
+  <div class="wrap foot-in">
+    <div>
+      <div class="brand-name">RVOX</div>
+      <p>Fast GPU viewer for CT data.<br>Early software, version {{version}}. <a href="{{root}}developers.html#limits">Read the limits</a>.</p>
+    </div>
+    <ul>
+      <li><a href="{{download}}">Download for Windows</a></li>
+      <li><a href="{{root}}manual/index.html">User manual</a></li>
+      <li><a href="{{root}}changes.html">What changed</a></li>
+    </ul>
+    <ul>
+      <li><a href="{{repo}}">Source on GitHub</a></li>
+      <li><a href="{{repo}}/issues">Report a problem</a></li>
+      <li><a href="{{repo}}/blob/main/LICENSE">MIT licence</a></li>
+    </ul>
+  </div>
+</footer>
+<script src="{{root}}assets/site.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+---
+title: Page not found
+description: This page does not exist on the RVox website.
+area:
+nav:
+head: <base href="https://daniel-waiger.github.io/rvox/"><link rel="icon" href="assets/icon.png"><link rel="stylesheet" href="assets/site.css">
+---
+<!-- GitHub Pages shows this page for every missing address, at any depth. So the head sets a
+     base address, and loads the stylesheet again after it: the link of the template comes
+     before the base and does not work at a deeper address. The base is a full address,
+     because `build.py --check` reads a path such as /rvox/ as a folder of this computer. -->
+<div class="wrap page-head">
+  <div class="stack">
+    <p class="eyebrow">404</p>
+    <h1>This page does not exist</h1>
+    <p class="lede">The address is wrong, or the page has moved.</p>
+    <div class="btns">
+      <a class="btn btn-fill" href="index.html">Home</a>
+      <a class="btn" href="manual/index.html">User manual</a>
+      <a class="btn" href="{{download}}">Download · {{version}}</a>
+    </div>
+  </div>
+</div>
+<script>
+// With a base address, "#main" would lead to the home page. Keep the skip link on this page.
+var skip = document.querySelector(".skip");
+if (skip) skip.href = location.href.split("#")[0] + "#main";
+</script>

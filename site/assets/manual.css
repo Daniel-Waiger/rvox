@@ -1,0 +1,138 @@
+/* The manual and the tutorials page. Colours come from the variables of site.css only. */
+
+/* ---------------------------------------------------------------- head and layout */
+
+.mhead { padding-block: 44px 32px; }
+.mhead h1 { font-size: clamp(34px, 4.4vw, 44px); line-height: 1.08; }
+.mhead .eyebrow { flex-wrap: wrap; }
+.mhead .eyebrow a { color: inherit; text-decoration: none; }
+.mhead .eyebrow a:hover { color: var(--text); text-decoration: underline; }
+
+.mlayout { display: grid; grid-template-columns: minmax(0, 260px) minmax(0, 1fr); gap: 48px; align-items: start; padding-bottom: 72px; }
+.mlayout > .mtext { grid-column: 2; grid-row: 1; }
+
+/* ---------------------------------------------------------------- side menu */
+
+.mside { grid-column: 1; grid-row: 1; min-width: 0; margin-top: 32px; }
+.mside summary { cursor: pointer; font-family: var(--mono); font-size: 14px; padding: 12px 14px; border: 1px solid var(--line); background: var(--panel); }
+.mside-in { display: flex; flex-direction: column; gap: 24px; padding-top: 18px; }
+.mside.auto[open] > summary { display: none; }
+.mside.auto[open] .mside-in { padding-top: 0; }
+
+.mtoc, .mtoc ul { list-style: none; margin: 0; padding: 0; }
+.mtoc { border-top: 1px solid var(--line); font-size: 14.5px; line-height: 1.35; }
+.mtoc > li { border-bottom: 1px solid var(--line); }
+.mtoc > li > a { display: grid; grid-template-columns: 22px 1fr; gap: 6px; padding: 9px 0; color: var(--text); text-decoration: none; }
+.mtoc > li > a span { font-family: var(--mono); font-size: 12.5px; color: var(--muted); }
+.mtoc > li > a[aria-current="page"] { font-weight: 600; box-shadow: inset 3px 0 0 var(--accent); padding-left: 10px; }
+.mtoc a:hover { color: var(--accent); }
+.mtoc ul { padding: 0 0 10px 38px; }
+.mtoc ul a { display: block; padding: 4px 0; color: var(--muted); text-decoration: none; }
+.mhome { display: inline-block; margin-top: 16px; font-family: var(--mono); font-size: 13px; }
+
+/* ---------------------------------------------------------------- search */
+
+.msearch { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.msearch label { font-family: var(--mono); font-size: 12.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.msearch input { width: 100%; font: 400 16px/1.3 var(--body); color: var(--text); background: var(--raise); border: 1px solid var(--line); border-radius: 0; padding: 10px 12px; }
+.msearch-status { font-family: var(--mono); font-size: 12.5px; color: var(--muted); }
+.msearch-status:empty { display: none; }
+.msearch-results { list-style: none; margin: 0; padding: 0; }
+.msearch-results:not(:empty) { border-top: 1px solid var(--line); }
+.msearch-results li { border-bottom: 1px solid var(--line); }
+.msearch-results a { display: flex; flex-direction: column; gap: 2px; padding: 10px 6px 10px 0; color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
+.msearch-results a:hover, .msearch-results a:focus-visible { background: var(--panel); }
+.msearch-results a:focus-visible { outline-offset: -2px; }
+.msearch-results .t { font-weight: 600; font-size: 15px; color: var(--accent); }
+.msearch-results .c { font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
+.msearch-results .s { font-size: 13.5px; line-height: 1.45; color: var(--muted); }
+.msearch-results mark { background: none; color: var(--text); font-weight: 600; text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 3px; }
+
+/* ---------------------------------------------------------------- the text */
+
+.mtext { min-width: 0; font-size: 16.5px; line-height: 1.65; }
+.mlayout > .mtext { padding-top: 32px; }
+.mtext :is(p, ul, ol, h3, h4, pre, .callout), .mhead .lede { max-width: 35em; }
+.mtext :is(ul, ol):has(figure, table, pre) { max-width: none; }
+.mtext > * + * { margin-top: 16px; }
+.mtext :is(ul, ol) { margin-block: 14px; padding-left: 24px; }
+.mtext li + li { margin-top: 6px; }
+.mtext li > * + * { margin-top: 12px; }
+.mtext h2 { font-weight: 300; font-size: clamp(27px, 3vw, 30px); line-height: 1.15; margin: 64px 0 0; padding-top: 20px; border-top: 1px solid var(--line); }
+.mtext > h2:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.mtext h3 { font-weight: 500; font-size: 22px; margin-top: 40px; }
+.mtext h4 { font-size: 18px; margin-top: 28px; }
+.mtext code { overflow-wrap: anywhere; }
+.mtext :not(pre) > code { background: var(--panel); padding: 1px 5px; }
+.mtext td code { white-space: normal; }
+.mtext kbd { font-size: 0.85em; }
+.mtext pre { font-size: 13.5px; }
+.mtext pre code { overflow-wrap: normal; }
+.mtext hr { border: 0; border-top: 1px solid var(--line); margin: 56px 0 0; }
+.mtext hr + h2 { border-top: 0; margin-top: 24px; padding-top: 0; }
+
+.mtext .short { border-left: 2px solid var(--area); padding-left: 14px; }
+.mtext .details-label { font-family: var(--mono); font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-top: 24px; }
+
+.mtext figure { margin-block: 24px; }
+.mtext figure img { max-width: 100%; height: auto; }
+.mtext img { border: 1px solid var(--line); }
+.mtext figure video { width: 100%; aspect-ratio: 16 / 9; object-fit: contain; }
+.mtext figcaption { font-size: 12.5px; line-height: 1.5; max-width: 70ch; }
+
+.mtext .scroll { margin-block: 20px; }
+.mtext table { font-size: 15px; line-height: 1.5; }
+.mtext table:has(th:nth-child(4)) { min-width: 560px; }
+.mtext td:last-child, .mtext th:last-child { padding-right: 0; }
+
+/* The place that a link points at. */
+.mtext :is(h2, h3, h4):has(:target), .mtext :is(h2, h3, h4):target,
+.mtext tr:has(:target), .mtext p:has(> a:target) { background: var(--note); }
+
+.mpager { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 72px; border-top: 1px solid var(--line); padding-top: 24px; }
+.mpager a { flex: 1 1 220px; display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--line); padding: 14px 18px; text-decoration: none; color: var(--text); }
+.mpager a:hover { border-color: var(--text); color: var(--text); }
+.mpager span { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.mpager .next { text-align: right; }
+
+/* ---------------------------------------------------------------- start page of the manual */
+
+.mindex { display: flex; flex-direction: column; gap: 56px; padding-block: 40px 80px; }
+.mindex > .msearch { max-width: 44em; width: 100%; }
+.mindex h2 { margin: 0; padding: 0; border: 0; }
+.mindex ol.mchapters { list-style: none; max-width: none; padding: 0; margin: 20px 0 0; border-top: 1px solid var(--line); }
+.mindex .mchapters li { margin: 0; border-bottom: 1px solid var(--line); }
+.mchapters a { display: grid; grid-template-columns: 44px minmax(0, 15em) minmax(0, 1fr); gap: 6px 20px; align-items: baseline; padding: 16px 0; text-decoration: none; color: var(--text); }
+.mchapters a:hover { background: var(--panel); color: var(--text); }
+.mchapters .n { font-family: var(--mono); font-size: 13px; color: var(--accent); }
+.mchapters b { font: 500 21px/1.25 var(--display); }
+.mchapters .c { color: var(--muted); font-size: 15.5px; }
+
+/* ---------------------------------------------------------------- tutorials page */
+
+.tut .row { align-items: flex-start; margin-top: 28px; }
+.tut-steps { margin: 0; padding-left: 24px; display: flex; flex-direction: column; gap: 8px; max-width: 34em; }
+.tut-steps li::marker { font-family: var(--mono); font-size: 14px; color: var(--accent); }
+.tut-media { flex: 1.3 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 24px; }
+.tut video, .tut-intro video { width: 100%; aspect-ratio: 16 / 9; object-fit: contain; }
+.tut-intro { max-width: 960px; }
+
+/* ---------------------------------------------------------------- narrow screens */
+
+@media (max-width: 900px) {
+  .mlayout { display: block; }
+  .mside { margin-top: 20px; }
+  .mside.auto[open] > summary { display: list-item; }
+  .mside.auto[open] .mside-in { padding-top: 18px; }
+  .mlayout > .mtext { padding-top: 24px; }
+  .mchapters a { grid-template-columns: 34px minmax(0, 1fr); }
+  .mchapters .c { grid-column: 2; }
+}
+@media (min-width: 901px) {
+  .mside.auto[open] { position: sticky; top: var(--m-top, 96px); max-height: calc(100vh - var(--m-top, 96px) - 16px); overflow-y: auto; padding-right: 8px; }
+}
+@media (max-width: 720px) {
+  .mtext { font-size: 16px; }
+  .mtext h2 { margin-top: 48px; }
+  .mpager .next { text-align: left; }
+}

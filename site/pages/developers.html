@@ -1,0 +1,371 @@
+---
+title: For developers and facility staff
+description: How RVox is built: Rust, wgpu and egui, the crates, the checks of the analysis tools, the command line, the tests, and the limits.
+area: developers
+nav: developers
+head: <link rel="stylesheet" href="assets/pages.css">
+---
+<div class="wrap page-head">
+  <div class="stack">
+    <p class="eyebrow">Developers and facility staff</p>
+    <h1>How RVox is built, and what it cannot do yet</h1>
+    <p class="lede">For people who change the code, and for staff of imaging facilities who decide whether to offer the program.</p>
+    <nav class="jump" aria-label="Sections of this page">
+      <a href="#built">Built with</a>
+      <a href="#structure">Structure</a>
+      <a href="#checks">Checks of the analysis</a>
+      <a href="#build">Build and command line</a>
+      <a href="#tests">Tests and tours</a>
+      <a href="#limits">Limits</a>
+      <a href="#part">Take part</a>
+    </nav>
+  </div>
+</div>
+
+<div class="sect-band" id="built">
+  <section class="wrap sect">
+    <header>
+      <p class="eyebrow">01 / Built with</p>
+      <h2>Rust, wgpu and egui</h2>
+    </header>
+    <div class="sect-body">
+      <div class="facts">
+        <div><b>Rust</b><span>edition 2024, version 1.100 or newer</span></div>
+        <div><b>wgpu</b><span>Vulkan or DirectX 12, no OpenGL</span></div>
+        <div><b>egui</b><span>the interface</span></div>
+        <div><b>MIT</b><span>licence</span></div>
+      </div>
+      <p class="measure">RVox is a viewer for CT reconstructions. It exists because the viewer in use before it kept failing to show data over a Remote Desktop session.</p>
+      <p>The priorities, in this order:</p>
+      <ol class="ranks">
+        <li><span><b>Load speed.</b> You see your data almost at once.</span></li>
+        <li><span><b>Clear errors.</b> When something fails, RVox says what and why.</span></li>
+        <li><span><b>Features.</b></span></li>
+      </ol>
+    </div>
+  </section>
+</div>
+
+<div class="sect-band" id="structure">
+  <section class="wrap sect">
+    <header>
+      <p class="eyebrow">02 / Structure</p>
+      <h2>33 crates, one job each</h2>
+    </header>
+    <div class="sect-body">
+      <p class="measure">One Cargo workspace. The application depends on the layers below it. The shared types and conventions are in <code>rvox-core</code>.</p>
+      <div class="layers">
+        <div class="layer-wide layer-top"><b>Application</b><span>the window, the command line, updates · 2 crates</span></div>
+        <div><b>Interface</b><span>5 crates</span></div>
+        <div><b>Loading</b><span>5 crates</span></div>
+        <div><b>Rendering and output</b><span>5 crates</span></div>
+        <div><b>Maths and measurement</b><span>2 crates</span></div>
+        <div><b>Analysis</b><span>12 crates</span></div>
+        <div class="layer-wide"><b>Shared</b><span>rvox-core: types and conventions · rvox-session: beside the layers</span></div>
+      </div>
+
+      <h3>Loading</h3>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Crate</th><th>Job</th></tr></thead>
+          <tbody>
+            <tr><td><code>rvox-loader</code></td><td>The progressive, parallel load pipeline</td></tr>
+            <tr><td><code>rvox-dataset</code></td><td>Finds slice stacks, sorts them, reads the log file of the scanner</td></tr>
+            <tr><td><code>rvox-decode</code></td><td>Fast decoders for one slice (BMP, TIFF, PNG, JPEG), with decimation and region</td></tr>
+            <tr><td><code>rvox-cache</code></td><td>The memory-mapped volume cache on disk</td></tr>
+            <tr><td><code>rvox-formats</code></td><td>Raw, NRRD and multi-page TIFF import; volume export</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Rendering and output</h3>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Crate</th><th>Job</th></tr></thead>
+          <tbody>
+            <tr><td><code>rvox-render</code></td><td>The ray marcher on the graphics card, also without a window</td></tr>
+            <tr><td><code>rvox-tf</code></td><td>Transfer-function curves, presets, JSON, import of transfer-function files of other viewers</td></tr>
+            <tr><td><code>rvox-camera</code></td><td>Orbit, pan, zoom, standard views</td></tr>
+            <tr><td><code>rvox-anim</code></td><td>Keyframes and turntable maths</td></tr>
+            <tr><td><code>rvox-export</code></td><td>PNG, TIFF, image sequences, AVI and MP4</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Maths and measurement</h3>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Crate</th><th>Job</th></tr></thead>
+          <tbody>
+            <tr><td><code>rvox-proc</code></td><td>Histogram, statistics, downsampling, cropping, slice extraction on the processor</td></tr>
+            <tr><td><code>rvox-measure</code></td><td>Line, freehand, polygon and magic wand; labels; CSV</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Analysis</h3>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Crate</th><th>Job</th></tr></thead>
+          <tbody>
+            <tr><td><code>rvox-features</code></td><td>Image features on the processor, the reference for the graphics card</td></tr>
+            <tr><td><code>rvox-features-gpu</code></td><td>The same features as compute shaders</td></tr>
+            <tr><td><code>rvox-forest</code></td><td>Random forest: training, prediction on the processor, classifier files</td></tr>
+            <tr><td><code>rvox-forest-gpu</code></td><td>Prediction of the random forest as a compute shader</td></tr>
+            <tr><td><code>rvox-labels</code></td><td>Brush labels with undo; label and object volume files</td></tr>
+            <tr><td><code>rvox-objects</code></td><td>Connected objects, distance map, split of touching objects, measurements and rules</td></tr>
+            <tr><td><code>rvox-pick</code></td><td>Picking in the 3D view: wand, spray, find similar</td></tr>
+            <tr><td><code>rvox-project</code></td><td>The project folder: scans, groups, classifier versions, results</td></tr>
+            <tr><td><code>rvox-stats</code></td><td>Group comparison: rank tests, exact p-values, dot-plot layout</td></tr>
+            <tr><td><code>rvox-workspace</code></td><td>The open project, for the screens</td></tr>
+            <tr><td><code>rvox-train</code></td><td>The training session, for the screens</td></tr>
+            <tr><td><code>rvox-count</code></td><td>The count, for the screens: object table and result files</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Interface</h3>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Crate</th><th>Job</th></tr></thead>
+          <tbody>
+            <tr><td><code>rvox-ui-tf</code></td><td>Transfer-function editor and histogram</td></tr>
+            <tr><td><code>rvox-ui-panels</code></td><td>Side panels and overlays on the picture</td></tr>
+            <tr><td><code>rvox-ui-slice</code></td><td>Slice view and the Measure panel</td></tr>
+            <tr><td><code>rvox-ui-analysis</code></td><td>Panels of the analysis screens, with no file access and no work on the graphics card</td></tr>
+            <tr><td><code>rvox-ui-help</code></td><td>The shared help layer (tooltips)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Application and shared</h3>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Crate</th><th>Job</th></tr></thead>
+          <tbody>
+            <tr><td><code>rvox-app</code></td><td>The window program and the command line</td></tr>
+            <tr><td><code>rvox-update</code></td><td>Software updates: check, checked download, install, go back</td></tr>
+            <tr><td><code>rvox-core</code></td><td>Shared types and conventions: volume, camera, transfer function, errors, built-in phantom</td></tr>
+            <tr><td><code>rvox-session</code></td><td>Project files, settings, logging, diagnostics</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="sect-band" id="checks">
+  <section class="wrap sect">
+    <header>
+      <p class="eyebrow">03 / Checks</p>
+      <h2>How the analysis is kept honest</h2>
+    </header>
+    <div class="sect-body">
+      <h3>The graphics card against the processor</h3>
+      <p class="measure">The classifier runs on the graphics card, or on the processor when there is none. The test <code>rvox-forest-gpu/tests/pipeline.rs</code> runs both on parts of the built-in phantom. It demands the same class for at least 99.5 % of the voxels, because the two round numbers differently. In the run on a software graphics driver, every voxel got the same class. The test is skipped on a computer without a graphics adapter.</p>
+      <h3>Blocks against one piece</h3>
+      <p class="measure">A large scan is counted in blocks. The test <code>rvox-objects/tests/tiled.rs</code> compares the objects with those of a run without blocks, for several block sizes: each number must be the same, bit for bit. An object that is too large to load whole is the exception. It is reported as pieces.</p>
+      <h3>Exact p-values for small groups</h3>
+      <p class="measure">The group comparison counts every way of dealing the specimens into the groups, up to 2 million ways. Larger cases can use an approximation. The result says which one you got.</p>
+      <h3>Every formula is written down</h3>
+      <p class="measure"><a href="{{repo}}/blob/main/docs/dev/analysis-math.md">docs/dev/analysis-math.md</a> lists each formula of the analysis tools in plain words, with its place in the code. Four of them:</p>
+      <div class="formulas">
+        <div class="formula">
+          <h4>Is the scan fine enough?</h4>
+          <p class="eq">voxels across = diameter / (voxel size × load step)</p>
+          <p>How many voxels lie side by side across the smallest object. From 8 is good, 4 to 8 is good enough to count only, below 4 is too coarse. These limits are a rule of thumb.</p>
+          <p class="ex">25 µm / (2.5 µm × 2) = 5 voxels</p>
+        </div>
+        <div class="formula">
+          <h4>One particle, debris or clump?</h4>
+          <p class="eq">lower = 0.7 × d, upper = 1.25 × d</p>
+          <p>d is the typical diameter of one particle. A smaller object is debris. A larger one is a clump: two touching particles have 1.26 times the diameter of one.</p>
+          <p class="ex">d = 40 µm: one particle is 28 µm to 50 µm</p>
+        </div>
+        <div class="formula">
+          <h4>Specimens of different size</h4>
+          <p class="eq">particles per mm² = count / surface area</p>
+          <p>Makes specimens of different size comparable. The surface area is an estimate from the outer voxel faces of the specimen.</p>
+          <p class="ex">120 particles on 40 mm² = 3 per mm²</p>
+        </div>
+        <div class="formula">
+          <h4>The smallest p-value a group size allows</h4>
+          <p class="eq">p = 2 / C(n1 + n2, n1)</p>
+          <p>Six specimens go into two groups of 3 in 20 ways. The most extreme result and its mirror are 2 of the 20.</p>
+          <p class="ex">3 and 3: 2 / 20 = 0.1<br>4 and 4: 2 / 70 = 0.029</p>
+        </div>
+      </div>
+      <p class="callout caution"><b>LIMIT</b>These checks compare the program with itself and with synthetic data. They do not show that a count is right on your scans. Check some counts by hand.</p>
+    </div>
+  </section>
+</div>
+
+<div class="sect-band" id="build">
+  <section class="wrap sect">
+    <header>
+      <p class="eyebrow">04 / Build</p>
+      <h2>From source, and without a window</h2>
+    </header>
+    <div class="sect-body">
+      <p class="measure">You need the <a href="https://rustup.rs">Rust toolchain</a>, version 1.100 or newer. To run the program, you need Windows 10 or later (64-bit) and a graphics card with a Vulkan or DirectX 12 driver.</p>
+      <pre><code>git clone {{repo}}.git
+cd rvox
+cargo build --release
+.\target\release\rvox.exe</code></pre>
+      <p class="measure">To open a dataset at start, give its path:</p>
+      <pre><code>.\target\release\rvox.exe "D:\scans\my_scan\REC"</code></pre>
+
+      <h3>Command line</h3>
+      <div class="scroll">
+        <table class="cmds">
+          <thead><tr><th>Command</th><th>What it does, and an example</th></tr></thead>
+          <tbody>
+            <tr><td><code>render</code></td><td>Renders one picture.<code class="example">rvox render D:\scan <span>--out</span> view.png <span>--size</span> 1920x1080 <span>--mode</span> mip <span>--preset</span> Bone <span>--view</span> iso</code></td></tr>
+            <tr><td><code>turntable</code></td><td>Renders a turntable movie (<code>.mp4</code> or <code>.avi</code>).<code class="example">rvox turntable D:\scan <span>--out</span> spin.mp4 <span>--seconds</span> 6 <span>--fps</span> 30</code></td></tr>
+            <tr><td><code>info</code></td><td>Prints facts about the dataset and the load.<code class="example">rvox info D:\scan</code></td></tr>
+            <tr><td><code>demo</code></td><td>Renders the built-in phantom. No data needed.<code class="example">rvox demo <span>--out</span> demo.png</code></td></tr>
+            <tr><td><code>play</code></td><td>Plays an exported MP4 in your web browser.<code class="example">rvox play spin.mp4</code></td></tr>
+            <tr><td><code>diagnostics</code></td><td>Prints the report about the graphics card and the system.<code class="example">rvox diagnostics</code></td></tr>
+            <tr><td><code>update</code></td><td>Checks for a new version, installs it, or goes back.<code class="example">rvox update check</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="measure"><code>rvox COMMAND --help</code> lists all options. <code>--backend auto|vulkan|dx12</code> chooses the graphics API.</p>
+      <a class="more" href="{{root}}manual/07-menus-and-tools.html#cli">Command line in the manual</a>
+    </div>
+  </section>
+</div>
+
+<div class="sect-band" id="tests">
+  <section class="wrap sect">
+    <header>
+      <p class="eyebrow">05 / Tests</p>
+      <h2>Tests and tours</h2>
+    </header>
+    <div class="sect-body">
+      <p class="measure">The last full run of <code>cargo test --workspace</code> in the project notes is from 25 December 2026. It ran on Linux, without a graphics card, on a software Vulkan driver (Mesa lavapipe). It did not run on Windows.</p>
+      <div class="facts">
+        <div><b>1078</b><span>tests passed</span></div>
+        <div><b>2</b><span>failed, on Linux only</span></div>
+        <div><b>13</b><span>not run (ignored)</span></div>
+      </div>
+      <p class="measure">The two failures are in <code>rvox-app</code>: <code>player::tests::page_embeds_the_movie_and_escapes_names</code> and <code>app::tour::capture::tests::recorder_reorders_frames</code>.</p>
+      <h3>What a tour is</h3>
+      <p class="measure">A tour is a script that drives the real program. It sends mouse and keyboard events into the window, as a person does, and takes pictures. Tours check the interface and make the pictures and videos of the manual. They found about 20 defects that the unit tests did not find.</p>
+      <pre><code>rvox --tour script.tour --tour-out folder</code></pre>
+      <p class="measure">A tour cannot drive the file dialogs of Windows, the clipboard, or the start of the web browser.</p>
+    </div>
+  </section>
+</div>
+
+<div class="sect-band" id="limits">
+  <section class="wrap sect">
+    <header>
+      <p class="eyebrow">06 / Limits</p>
+      <h2>Status and limits</h2>
+      <p class="mono muted">Read this before you offer RVox to others.</p>
+    </header>
+    <div class="sect-body">
+      <p class="callout caution"><b>EARLY</b>RVox is early software (version {{version}}). It was checked on a synthetic phantom and on one real scan. Other scanners and other data are untested.</p>
+
+      <h3>Scanners and files</h3>
+      <ul class="ticks">
+        <li>RVox was tested with Bruker SkyScan data and log files so far.</li>
+        <li>The slice images are plain BMP, TIFF, PNG or JPEG files, which other systems write too.</li>
+        <li>The reader for the scanner's log file (voxel size, scan settings) is the part that is specific to one maker. Readers for other systems can be added.</li>
+      </ul>
+
+      <h3>Computers and systems</h3>
+      <ul class="ticks">
+        <li>Windows is the first target. Other systems are not tested.</li>
+        <li>The download was tested on Windows Server 2019 only. Windows 10 and 11 are expected to work, but are not tested.</li>
+        <li>The program was tested with a discrete NVIDIA graphics card only. Integrated graphics is expected to work, but is not tested: 3D rotation is slower, and the volume uses the main memory of the computer. With 8 GB of memory or less, set a lower <b>Memory budget</b> in the load options.</li>
+        <li>Load times on cold disks and network shares are not measured. The speed numbers come from files that were already in the file cache of the operating system.</li>
+        <li>There is no installer. The program is not code-signed, so Windows can warn you at the first start.</li>
+        <li>On Linux, the window program compiles only with a change that is not in the repository.</li>
+      </ul>
+
+      <h3>Not tested</h3>
+      <ul class="ticks">
+        <li>Windows file dialogs, the clipboard, and the start of the web browser by an <b>i</b> button. A script cannot drive them.</li>
+        <li>Most of the manual text and pictures were made by software agents and only spot-checked.</li>
+        <li>The manual, the tooltips and the three video tutorials were made with one example scan.</li>
+      </ul>
+
+      <h3>Analysis tools, new in 0.2.0: not checked</h3>
+      <ul class="ticks">
+        <li>No real graphics card, no DirectX 12, no Windows. They ran on Linux with a software graphics driver.</li>
+        <li>No real scans, only synthetic ones. Speed and memory use are not measured, and tiles larger than the test volumes were not run.</li>
+        <li>The file dialogs of the system.</li>
+        <li>Two programs that work on one project. The program does not lock the project.</li>
+        <li>Check some counts by hand before you use the numbers.</li>
+      </ul>
+
+      <h3>Analysis tools: how they behave</h3>
+      <ul class="ticks">
+        <li>All scans of one project must have the same grey scale: reconstruct them with the same settings. The program does not check this.</li>
+        <li>A count of a scan that was loaded with a decimation above 1 is not reliable.</li>
+        <li>Paint the border of the specimen too when you train. With labels in the middle only, the border can be classed as particle.</li>
+        <li>The out-of-bag accuracy of a classifier is optimistic for voxel labels. A scan that was not used for training is the honest test.</li>
+        <li>Touching particles are split only when they have enough voxels. At 7 voxels across, the split is not reliable.</li>
+        <li>The sphericity of box shapes is too high.</li>
+        <li>The surface area is an estimate. It is right on average for round shapes; a flat face along the axes comes out 1.5 times too small.</li>
+        <li>A whole scan on the processor is very slow. Use a computer with a graphics card.</li>
+        <li>Small groups limit the p-value: 3 against 3 cannot go below 0.1.</li>
+        <li>A classifier must be saved before it can count, and it needs a project. You can pick objects without a project.</li>
+        <li>With a classifier in use, the <b>Compare</b> tab leaves out scans that have only a picked count.</li>
+        <li><b>Find all like these</b> searches the whole scan, also the parts that the clipping box hides.</li>
+        <li>During <b>Run on all</b>, the Slice view tab can still train. Picks that are not saved on a scan of the run are lost when its turn comes.</li>
+        <li>You cannot rename or remove a group or a factor. There is no control for the shape rules.</li>
+        <li>There are no regions of a specimen: the column <b>Region</b> is empty. RVox does not export a volume that gives each object its own number.</li>
+      </ul>
+
+      <h3>Light, new in 0.2.0</h3>
+      <ul class="ticks">
+        <li>Tested on a software graphics driver only. In the project notes, the light panel, the light ball and the drag with <kbd>L</kbd> were never seen on a screen.</li>
+        <li>The light in keyframes and in exported movies was not seen on a screen.</li>
+        <li>A turntable, and a keyframe of an older project file, store no light and leave it as it is.</li>
+      </ul>
+
+      <h3>Software updates, new in 0.2.0: not checked</h3>
+      <ul class="ticks">
+        <li>The update window was never seen on a screen.</li>
+        <li>Nothing was checked on Windows: the exchange of a running <code>rvox.exe</code>, the certificate store, the proxy of a facility, antivirus software.</li>
+        <li>When the project notes were written, the script that packages the download had only been compiled and tried without a build.</li>
+        <li>There is no code signature. A download is accepted when its size and SHA-256 checksum match the release list. Trust rests on the secure connection to GitHub and on the GitHub account of the owner.</li>
+        <li>Versions before 0.2.0 cannot update themselves. RVox keeps one earlier version. Updates from inside the program are for the Windows download only.</li>
+        <li>The automatic build of the download runs no tests.</li>
+      </ul>
+
+      <h3>Viewing, measuring and export</h3>
+      <ul class="ticks">
+        <li>Minimum-intensity mode shows nothing when there is air around the specimen.</li>
+        <li>A project file does not keep measurements. Export them as CSV before you close the program.</li>
+        <li>Measurement ids are not used again after Clear.</li>
+        <li>A fixed decimation step that gives a volume too large for the card only shows a warning.</li>
+        <li>The Slice view and the Bottom view of the 3D tab show the same orientation.</li>
+        <li>The intensity window is shared by the two tabs.</li>
+        <li>An AVI file is limited to 1.9 GB, and an MP4 movie to 4096 × 2304 pixels.</li>
+        <li>The Export window opens at the top left. The <code>render</code> command always draws the overlays.</li>
+        <li>Diagnostics shows "Memory: unknown" on Windows. The Diagnostics and Log windows show your Windows user name in paths.</li>
+      </ul>
+    </div>
+  </section>
+</div>
+
+<div class="sect-band" id="part">
+  <section class="wrap sect">
+    <header>
+      <p class="eyebrow">07 / Take part</p>
+      <h2>Read it, try it, report it</h2>
+    </header>
+    <div class="sect-body">
+      <p class="measure">The source is public, under the <a href="{{repo}}/blob/main/LICENSE">MIT licence</a>. When something goes wrong, open an issue and say what you did and what you saw.</p>
+      <p class="measure">A report from <b>Tools &gt; Diagnostics</b> helps. It holds the path of your user folder, so remove that before you send it.</p>
+      <div class="btns">
+        <a class="btn btn-fill" href="{{repo}}/issues">Report a problem</a>
+        <a class="btn" href="{{repo}}">Source on GitHub</a>
+      </div>
+    </div>
+  </section>
+</div>

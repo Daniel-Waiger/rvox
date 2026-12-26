@@ -1,0 +1,151 @@
+---
+title: RVox · Fast GPU viewer for CT data
+description: RVox opens a CT reconstruction and shows it in 3D at once. Cut into it, measure it, count objects on it, make a movie. Free, for Windows.
+area:
+nav:
+---
+<div class="wrap hero">
+  <div class="hero-text">
+    <p class="eyebrow plain">For CT reconstructions · Windows</p>
+    <h1>Fast GPU viewer<br>for CT data</h1>
+    <p class="lede">Open a reconstruction folder and see it in 3D at once, while the rest still loads. Cut into it, measure it, count what is on it, make a movie of it.</p>
+    <div class="btns">
+      <a class="btn btn-fill" href="{{download}}">Download the zip · {{version}}</a>
+      <a class="btn" href="{{root}}tutorials.html">See the tutorials</a>
+    </div>
+    <p class="mono muted">Windows 10 or later · Vulkan or DirectX 12 · nothing is installed · free, MIT licence</p>
+  </div>
+  <div class="hero-media">
+    <div class="screen">
+      <video id="intro" muted loop playsinline preload="metadata" poster="{{root}}video/rvox-intro-poster.jpg" width="1280" height="720" aria-label="RVox in 30 seconds: 3D volume rendering, colour presets, carving, linked slice views, a magic-wand measurement and a turntable flight">
+        <source src="{{root}}video/rvox-intro.mp4" type="video/mp4">
+      </video>
+      <div class="screen-bar">
+        <button id="intro-toggle" type="button" aria-label="Play the video">&#9654;</button>
+        <span>RVox in 30 seconds</span>
+        <span id="intro-state">paused</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="readouts">
+  <div class="wrap">
+    <div class="readout"><b>≈ 60 ms</b><span>until the preview is on screen</span></div>
+    <div class="readout"><b>≈ 1.1 s</b><span>to read the whole 4 GB stack</span></div>
+    <div class="readout"><b>≈ 36 ms</b><span>to open it again from the cache</span></div>
+    <div class="readout note">1000 BMP slices of 2000 × 2000 on the development server, files already in the system file cache. Cold disks and network shares are not measured yet.</div>
+  </div>
+</div>
+
+<section class="wrap band" data-area="3d">
+  <div class="row">
+    <div class="stack">
+      <p class="eyebrow">01 / Look</p>
+      <h2>Five ways to render. One curve to tune.</h2>
+      <p class="measure">Composite, MIP, MinIP, average and isosurface, ray marched on the graphics card. A transfer-function editor with presets sets colour and opacity. You move the light with the mouse.</p>
+      <a class="more" href="{{root}}3d-view.html">The 3D view</a>
+    </div>
+    <figure>
+      <img src="{{root}}img/presets.png" width="800" height="658" loading="lazy" alt="The same scan rendered with four presets">
+      <figcaption>The same scan with four presets: Bone, Soft tissue, Hot metal, Translucent shell.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="wrap band" data-area="3d">
+  <div class="row flip">
+    <div class="stack">
+      <p class="eyebrow">02 / Cut</p>
+      <h2>Carve into the volume with one drag.</h2>
+      <p class="measure">Hold <kbd>Shift</kbd>, take a face of the clipping box and push. The inside shows while you move. <kbd>Shift</kbd> + double-click undoes all cuts.</p>
+      <a class="more" href="{{root}}3d-view.html#carve">Clipping and carving</a>
+    </div>
+    <figure>
+      <img src="{{root}}img/carving.png" width="800" height="498" loading="lazy" alt="The clipping box pushed down into a scan, showing the inside of the specimen">
+      <figcaption>A box face pushed into the scan.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="wrap band" data-area="slices">
+  <div class="row">
+    <div class="stack">
+      <p class="eyebrow">03 / Measure</p>
+      <h2>Line, polygon, magic wand. Numbers you can export.</h2>
+      <p class="measure">Measure on XY, XZ and YZ slices with a linked crosshair. Each measurement has an id, a position and statistics. Labels give totals and a volume estimate. The table goes out as CSV.</p>
+      <a class="more" href="{{root}}slices.html">Slices and measuring</a>
+    </div>
+    <figure>
+      <img src="{{root}}img/measure.png" width="1000" height="611" loading="lazy" alt="The Slice view tab with a measurement list next to the slice image">
+      <figcaption>Measurements on the built-in synthetic phantom.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="wrap band" data-area="analysis">
+  <div class="box">
+    <div class="box-head">
+      <p class="eyebrow">04 / Count and compare</p>
+      <span class="badge">new in 0.2.0</span>
+    </div>
+    <h2 class="measure">Teach it with a brush. Count the particles. Compare the groups.</h2>
+    <div class="pair">
+      <figure>
+        <img src="{{root}}manual/img/09/train.png" width="1592" height="850" loading="lazy" alt="Painted strokes and the prediction of the classifier on a slice of a synthetic scan">
+        <figcaption>A few strokes of each class train a classifier. It runs on the graphics card.</figcaption>
+      </figure>
+      <figure>
+        <img src="{{root}}manual/img/09/compare.png" width="1600" height="900" loading="lazy" alt="A dot plot of three groups with a rank test and a table of pairs">
+        <figcaption>One value for each specimen, a rank test, and where each number comes from.</figcaption>
+      </figure>
+    </div>
+    <p class="callout caution"><b>LIMIT</b>These tools were tested with synthetic scans so far. Check some counts by hand before you use the numbers.</p>
+    <a class="more" href="{{root}}analysis.html">Analysis projects</a>
+  </div>
+</section>
+
+<section class="wrap band" data-area="tutorials">
+  <div class="row flip">
+    <div class="stack">
+      <p class="eyebrow">05 / Learn</p>
+      <h2>Three tutorials with videos. A manual behind each button.</h2>
+      <p class="measure">Look at a dataset, measure a structure, make a movie: each tutorial is a few minutes. In the program, an <b>i</b> button opens the manual at the topic of the control next to it.</p>
+      <div class="btns">
+        <a class="more" href="{{root}}tutorials.html">Tutorials</a>
+        <a class="more" href="{{root}}manual/index.html">User manual</a>
+      </div>
+    </div>
+    <figure>
+      <img src="{{root}}img/ortho.png" width="631" height="456" loading="lazy" alt="Three orthogonal slices of a scan with a linked crosshair">
+      <figcaption>Click in one view to move the crosshair in the other two.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="wrap band" data-area="developers">
+  <div class="row">
+    <div class="stack">
+      <p class="eyebrow">For developers and facility staff</p>
+      <h2>Rust, wgpu, and every formula written down.</h2>
+      <p class="measure">One Cargo workspace with one job for each crate. A test compares the classes that the graphics card gives with those of the processor. Clear errors come before features.</p>
+      <a class="more" href="{{root}}developers.html">How it is built</a>
+    </div>
+    <div class="facts" style="flex: 1.3 1 480px">
+      <div><b>33</b><span>crates</span></div>
+      <div><b>≈ 1090</b><span>automated tests</span></div>
+      <div><b>417</b><span>help topics</span></div>
+      <div><b>9</b><span>manual chapters</span></div>
+      <div><b>0</b><span>OpenGL</span></div>
+      <div><b>MIT</b><span>licence</span></div>
+    </div>
+  </div>
+</section>
+
+<div class="closing" id="download">
+  <div class="wrap">
+    <p>Early software. Tested with Bruker SkyScan data and log files so far. Open to other systems.</p>
+    <a class="btn btn-fill" href="{{download}}">Download the zip · {{version}}</a>
+    <a class="btn" href="{{root}}developers.html#limits">Read the limits</a>
+  </div>
+</div>

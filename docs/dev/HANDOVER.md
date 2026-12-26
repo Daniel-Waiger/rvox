@@ -360,3 +360,32 @@ Open, in the order of use:
 - Rule 10: older tests and tours still hold words of one use case (labels in
   `rvox-measure` tests, the name of the example tour). Not changed.
 
+## 14. Website (2026-12-26)
+
+- `site/` holds a static website without a framework: `build.py` (the generator and the link
+  check), `template.html`, `assets/` (stylesheets, scripts, self-hosted IBM Plex fonts under
+  the OFL), `pages/` (hand-written pages), `gen/` (the manual chapters from `docs/manual/*.md`
+  and the changes from `docs/changes.json`). `site/README.md` says how to build and extend it.
+  Pictures and videos are taken from `docs/` at build time; `site/_out` is not committed.
+- Pages: Home, 3D view, Slices, Analysis, Tutorials, Manual (start page, 9 chapter pages, a
+  search over all chapters), Changes, Developers (with the limits), a page for missing addresses.
+- Design, decided with the owner from two mock-ups: one layout, two looks. Light = concrete
+  grey, dark = slate grey; the visitor's system picks and a switch in the header overrides.
+  Thin condensed headlines, monospaced labels, pictures as figures with captions. Each area
+  has the colour of its section in the program. The home page plays the intro video without
+  sound, not for visitors who asked for less motion or to save data.
+- Wording rule of the owner (2026-12-26): the pages do not name a scanner maker or product.
+  One sentence says that the program was tested with Bruker SkyScan data and log files so far
+  (closing line of Home, Limits of Developers, README). The program itself says "Import .tf".
+- Publishing: `.github/workflows/pages.yml` builds with `site/build.py --check` and deploys
+  to GitHub Pages (https://daniel-waiger.github.io/rvox/). The owner switches Pages on once:
+  Settings, Pages, Source = "GitHub Actions". The workflow has NOT run yet.
+- Checked: `site/build.py --check` (18 pages, 0 problems); every page looked at in a headless
+  browser in both looks at 1440 px and at 390 px, no sideways scrolling; the manual search
+  tested over `file://`. NOT checked: Firefox, Safari, a real phone, the published address.
+- Screenshots and videos were recorded before the wording rule: some show the old button
+  "Import CTvox .tf" and the file name of the example dataset. `img/09/compare.png` shows
+  "Program: RVox 0.1.1". They can be made again only with the real dataset on Windows.
+- To change the look: `site/assets/site.css` (variables at the top). To change a text: the
+  page in `site/pages/`, or the Markdown chapter for manual text.
+

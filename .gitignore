@@ -2,3 +2,4 @@
 /dist/
 /tour-out/
 *.rs.bk
+/site/_out/

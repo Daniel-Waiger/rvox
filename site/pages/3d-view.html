@@ -1,0 +1,173 @@
+---
+title: 3D view
+description: The 3D view of RVox. Five render modes, a transfer-function editor, clipping and carving, light, camera views, the flight recorder and movie export.
+area: 3d
+nav: 3d
+---
+<div class="wrap page-head">
+  <div class="stack">
+    <p class="eyebrow">3D view</p>
+    <h1>Turn it, cut it, light it, film it.</h1>
+    <p class="lede">Open a reconstruction folder and the volume is on screen as a coarse preview, then at full resolution. The graphics card draws it, with Vulkan or DirectX 12.</p>
+    <p class="btns">
+      <a class="more" href="#modes">Render modes</a>
+      <a class="more" href="#transfer">Colour</a>
+      <a class="more" href="#carve">Carving</a>
+      <a class="more" href="#light">Light</a>
+      <a class="more" href="#camera">Camera</a>
+      <a class="more" href="#movie">Movies</a>
+      <a class="more" href="#speed">Loading</a>
+    </p>
+  </div>
+</div>
+
+<section class="wrap band" id="modes">
+  <div class="stack-l">
+    <div class="stack">
+      <p class="eyebrow">01 / Render</p>
+      <h2>Five ways to render the same scan.</h2>
+      <p class="measure">For each pixel the program sends a ray through the volume and combines the voxel values on it. Example: a ray meets the values 10, 40 and 20. MIP shows 40, Min intensity shows 10, Average shows their mean, about 23.</p>
+    </div>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr><th>Mode</th><th>What the picture shows</th><th>Use it to</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Composite</td><td>Colour and opacity, added along the ray from front to back.</td><td>See surfaces and inner structure with depth.</td></tr>
+          <tr><td>Max intensity (MIP)</td><td>The largest value on the ray.</td><td>Find dense structures. It gives no depth cue.</td></tr>
+          <tr><td>Min intensity</td><td>The smallest value on the ray.</td><td>Find cavities in dense material. Cut to a slab inside the specimen first, because a ray through air shows nothing useful.</td></tr>
+          <tr><td>Average (X-ray)</td><td>The mean of all values on the ray.</td><td>Make a picture like an X-ray.</td></tr>
+          <tr><td>Isosurface</td><td>The first point that reaches the iso level, in one colour.</td><td>Show one surface and its shape.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <figure>
+      <a href="{{root}}manual/img/02/render-modes.jpg"><img src="{{root}}manual/img/02/render-modes.jpg" width="1406" height="868" loading="lazy" alt="Six renderings of one scan: composite, maximum intensity, average, isosurface, and minimum intensity of the whole volume and of a thin slab"></a>
+      <figcaption>A micro-CT scan in the five modes. Min intensity has two pictures: the whole volume, which shows only the box, and a slab. Select the picture to see it at full size.</figcaption>
+    </figure>
+    <a class="more" href="{{root}}manual/02-3d-view.html#render.mode">Manual: render modes</a>
+  </div>
+</section>
+
+<section class="wrap band" id="transfer">
+  <div class="row flip">
+    <div class="stack">
+      <p class="eyebrow">02 / Colour</p>
+      <h2>A transfer function decides what you see.</h2>
+      <p class="measure">It turns each voxel value into a colour and an opacity. You edit five curves (opacity, red, green, blue, luminance) over a histogram, or you start from one of 13 presets.</p>
+      <p class="measure">The intensity window sets the range of values that the curves work on. When a dataset loads, the program sets it from 0.5&nbsp;% to 99.9&nbsp;% of the histogram. You can save a transfer function to a file, and import a <code>.tf</code> transfer-function file of another viewer.</p>
+      <a class="more" href="{{root}}manual/03-transfer-function.html#tf.presets">Manual: presets and curves</a>
+    </div>
+    <figure>
+      <img src="{{root}}img/presets.png" width="800" height="658" loading="lazy" alt="Four renderings of the same scan: ivory, pink, orange to yellow, and pale blue">
+      <figcaption>A micro-CT scan with four presets: Bone, Soft tissue, Hot metal, Translucent shell.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="wrap band" id="carve">
+  <div class="stack-l">
+    <div class="stack">
+      <p class="eyebrow">03 / Cut</p>
+      <h2>Carve into the volume with Shift and drag.</h2>
+      <p class="measure">Hold <kbd>Shift</kbd> and a face of the clipping box lights up under the pointer. Drag it into the volume. The inside shows while you move. <kbd>Shift</kbd> + double-click undoes all cuts.</p>
+      <p class="measure">The <b>Clipping</b> section has sliders for the same box, and a cutting plane at any angle. Turn the volume, click <b>From view</b>, and the near half goes away. A cut changes the picture only. The loaded data and your measurements stay.</p>
+    </div>
+    <figure>
+      <a href="{{root}}manual/img/02/carve-steps.jpg"><img src="{{root}}manual/img/02/carve-steps.jpg" width="1400" height="528" loading="lazy" alt="Two views: the lit top face of the box before the drag, and the face pushed down to show the inside of the specimen"></a>
+      <figcaption>A micro-CT scan. Before: Shift held, the pointer on a face. After: during the drag.</figcaption>
+    </figure>
+    <a class="more" href="{{root}}manual/02-3d-view.html#clip">Manual: clipping and carving</a>
+  </div>
+</section>
+
+<section class="wrap band" id="light">
+  <div class="stack-l">
+    <div class="stack">
+      <p class="eyebrow">04 / Light <span class="badge">new controls in {{version}}</span></p>
+      <h2>Move the light to show a shape.</h2>
+      <p class="measure">Lighting shades surfaces in Composite and Isosurface mode. New are an intensity slider, a light ball with three ready-made directions, and <kbd>L</kbd> + drag in the 3D view. The light can follow your view or stay fixed to the specimen, and it can be a point near the volume.</p>
+      <p class="callout caution"><b>LIMIT</b>The light has no effect in MIP, Min intensity and Average mode, and it makes no cast shadows. The new light controls were tested with synthetic scans and a software graphics driver only.</p>
+    </div>
+    <figure>
+      <a href="{{root}}manual/img/02/render-light-b.jpg"><img src="{{root}}manual/img/02/render-light-b.jpg" width="1406" height="896" loading="lazy" alt="Nine renderings of one surface with different highlight sizes and light directions"></a>
+      <figcaption>A micro-CT scan in Isosurface mode. Each row changes one slider: shininess, azimuth (left and right), elevation (up and down).</figcaption>
+    </figure>
+    <a class="more" href="{{root}}manual/02-3d-view.html#render.lighting">Manual: lighting</a>
+  </div>
+</section>
+
+<section class="wrap band" id="camera">
+  <div class="stack-l">
+    <div class="stack">
+      <p class="eyebrow">05 / Look</p>
+      <h2>Drag to turn. One click for a standard view.</h2>
+      <p class="measure">A left drag turns the volume, a right or middle drag moves it, and the wheel zooms at the pointer. Double-click or press <kbd>F</kbd> to fit it to the window. Buttons turn the camera to Front, Back, Left, Right, Top, Bottom, Iso and Slice.</p>
+      <p class="measure">Choose <b>Orthographic</b> to compare sizes: parts of the same size then look the same size. A scale bar shows a length in nm, µm or mm.</p>
+    </div>
+    <figure>
+      <a href="{{root}}manual/img/02/camera-views.jpg"><img src="{{root}}manual/img/02/camera-views.jpg" width="1408" height="652" loading="lazy" alt="Eight views of one scan from the front, back, left, right, top, bottom, a corner and the slice direction"></a>
+      <figcaption>The standard views of a micro-CT scan, each followed by Fit.</figcaption>
+    </figure>
+    <a class="more" href="{{root}}manual/02-3d-view.html#camera">Manual: camera</a>
+  </div>
+</section>
+
+<section class="wrap band" id="movie">
+  <div class="stack-l">
+    <div class="stack">
+      <p class="eyebrow">06 / Movie</p>
+      <h2>Record a path. Export a movie.</h2>
+      <p class="measure">Turn to a view, click <b>Add key</b>, and repeat. A keyframe holds the camera, the clipping and the light, and the program moves smoothly between keyframes. <b>Turntable</b> makes one full turn in 6 seconds.</p>
+      <p class="measure">Export an MP4 (H.264, up to 4096 × 2304 pixels), an AVI (Motion JPEG, up to about 1.9 GB) or a sequence of PNG, TIFF or JPEG pictures. The render mode, transfer function, window and background are the same for the whole movie.</p>
+    </div>
+    <div class="pair">
+      <figure>
+        <a href="{{root}}manual/img/04/flight-path.jpg"><img src="{{root}}manual/img/04/flight-path.jpg" width="1358" height="806" loading="lazy" alt="Five frames of a camera path that goes from the front view over a corner view to the top view"></a>
+        <figcaption>A micro-CT scan on a path with three keyframes, at five times.</figcaption>
+      </figure>
+      <figure>
+        <video controls preload="none" poster="{{root}}manual/img/08/video-03.jpg" width="960" height="480">
+          <source src="{{root}}manual/video/03-make-a-movie.mp4" type="video/mp4">
+        </video>
+        <figcaption>Tutorial video: make a movie, with a micro-CT scan.</figcaption>
+      </figure>
+    </div>
+    <p class="btns">
+      <a class="more" href="{{root}}manual/04-flight-recorder-and-export.html#flight">Manual: flight recorder</a>
+      <a class="more" href="{{root}}manual/04-flight-recorder-and-export.html#export">Manual: export</a>
+    </p>
+  </div>
+</section>
+
+<section class="wrap band" id="speed">
+  <div class="stack-l">
+    <div class="stack">
+      <p class="eyebrow">07 / Load</p>
+      <h2>A preview first, the full volume after it.</h2>
+      <p class="measure">The program reads a few slices, shows a coarse preview and keeps loading. You can turn the preview at once. It keeps the loaded volume in a cache on disk, so the next open of the same data is much faster.</p>
+    </div>
+    <div class="facts">
+      <div><b>≈ 60 ms</b><span>preview on screen</span></div>
+      <div><b>≈ 1.1 s</b><span>whole stack read</span></div>
+      <div><b>≈ 2.3 s</b><span>more to send the full volume to the graphics card</span></div>
+      <div><b>≈ 36 ms</b><span>to open it again from the cache</span></div>
+    </div>
+    <p class="callout caution"><b>LIMIT</b>These times are for a 4 GB stack of 1000 BMP slices (2000 × 2000) on the development server, with the files already in the system file cache. Cold disks and network shares are not measured yet.</p>
+    <figure>
+      <a href="{{root}}manual/img/01/preview-before-after.jpg"><img src="{{root}}manual/img/01/preview-before-after.jpg" width="1400" height="497" loading="lazy" alt="Two renderings of one specimen: the coarse preview and the sharper full volume"></a>
+      <figcaption>A micro-CT scan. Before: the preview (192 × 192 × 84 voxels). After: the full volume, loaded at decimation 1/8.</figcaption>
+    </figure>
+    <p class="measure">The cache holds at most 50 GB and removes the oldest entries first. A single volume file (NRRD, MetaImage, raw, multi-page TIFF) has no preview and no cache.</p>
+    <a class="more" href="{{root}}manual/01-get-started.html#load.cache">Manual: loading and the cache</a>
+  </div>
+</section>
+
+<div class="closing">
+  <div class="wrap">
+    <p>Early software, checked on one real scan and a phantom. Try it on yours.</p>
+    <a class="btn btn-fill" href="{{download}}">Download the zip · {{version}}</a>
+    <a class="btn" href="{{root}}manual/02-3d-view.html">Manual: the 3D view</a>
+  </div>
+</div>
