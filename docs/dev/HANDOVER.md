@@ -266,6 +266,11 @@ Known limits and open decisions:
 - NOT checked: the window (never seen; rule 8 is not satisfied), anything on Windows (the
   swap of a running `rvox.exe`, the certificate store, a facility proxy, antivirus), and
   `tools/package_release.py` (only compiled and dry-run).
+- `.github/workflows/release.yml` (since 0.2.0): when `Cargo.toml` changes on `main` and its
+  version has no release, a Windows runner runs `tools/package_release.py` and makes a DRAFT
+  release with the zip and `changes.json`. A person starts the program from the draft once
+  and clicks "Publish release". A failed build leaves the end of its log as a comment on
+  the commit. The workflow runs no tests.
 - To release: write the entry of the version in `docs/changes.json` (title of 60 characters,
   1 to 3 lines of 100), set `version` in `Cargo.toml`, run the package script, upload the
   zip AND `changes.json` as assets. Version 0.1.x has no updater: its users download 0.2.0

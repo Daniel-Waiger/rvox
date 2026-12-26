@@ -1,0 +1,91 @@
+# Builds the Windows download and makes a DRAFT release when the version in Cargo.toml on
+# main has no release yet. A person starts the program from the draft once and then clicks
+# "Publish release". Nothing is published by this workflow.
+name: Draft release
+
+on:
+  push:
+    branches: [main]
+    paths: [Cargo.toml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: draft-release
+  cancel-in-progress: false
+
+jobs:
+  draft:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version and existing releases
+        id: v
+        shell: bash
+        run: |
+          v=$(grep -m1 '^version' Cargo.toml | sed 's/.*"\(.*\)".*/\1/')
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if gh release list --limit 200 --json tagName --jq '.[].tagName' | grep -qx "v$v"; then
+            echo "A release v$v exists already (draft or published). Nothing to do."
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Tools
+        if: steps.v.outputs.build == 'true'
+        shell: bash
+        run: |
+          rustup update stable
+          rustup default stable
+          python -m pip install --quiet markdown
+
+      - name: Build and package
+        if: steps.v.outputs.build == 'true'
+        shell: bash
+        run: |
+          set -o pipefail
+          python tools/package_release.py 2>&1 | tee build.log
+
+      - name: Draft release
+        if: steps.v.outputs.build == 'true'
+        shell: bash
+        run: |
+          v=${{ steps.v.outputs.version }}
+          {
+            cat "dist/release-notes-$v.md"
+            echo
+            echo "## Download"
+            echo
+            echo "Get \`rvox-$v-windows-x64.zip\`, unpack it and start \`rvox.exe\`. Nothing is installed."
+            echo "You need Windows 10 or later (64-bit) and a graphics card with a Vulkan or DirectX 12 driver."
+            echo
+            echo "## Limits"
+            echo
+            echo "- The analysis tools, the light controls and the software updates are new. They were tested with synthetic scans only. Check some counts by hand before you use the numbers."
+            echo "- The program is not signed. Windows can show \"Windows protected your PC\": click \"More info\", then \"Run anyway\"."
+            echo "- Versions before 0.2.0 cannot update themselves. Download this version by hand one time."
+          } > notes.md
+          gh release create "v$v" "dist/rvox-$v-windows-x64.zip" dist/changes.json \
+            --draft --title "RVox $v" --notes-file notes.md --target "$GITHUB_SHA"
+
+      # The build log cannot be read from outside GitHub by everyone who works on this
+      # repository, so a failed build leaves its last lines as a comment on the commit.
+      - name: Report a failed build
+        if: failure()
+        shell: bash
+        run: |
+          {
+            echo "The draft-release build failed. Last lines of the log:"
+            echo
+            echo '```'
+            tail -n 60 build.log 2>/dev/null | cut -c1-400 || echo "(no build log)"
+            echo '```'
+          } > fail.md
+          gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/comments" -F body=@fail.md --silent || true
