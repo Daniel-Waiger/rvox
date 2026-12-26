@@ -4,7 +4,7 @@
 
 <h1 align="center"><img src="docs/img/icon.png" alt="" width="52" align="absmiddle"> RVox</h1>
 
-<p align="center"><b>A fast GPU volume viewer for CT reconstructions, for people who work with Bruker SkyScan data.</b></p>
+<p align="center"><b>Fast GPU viewer for CT data.</b></p>
 
 <p align="center">
   <img alt="Rust" src="https://img.shields.io/badge/language-Rust-b7410e">
@@ -13,7 +13,7 @@
   <img alt="Status" src="https://img.shields.io/badge/status-early%20(v0.2)-orange">
 </p>
 
-*Embryo scan, 2016 x 2016 x 878 voxels, 7.08 um voxels, rendered by RVox (Hot metal preset).*
+*A micro-CT scan, 2016 x 2016 x 878 voxels, 7.08 um voxels, rendered by RVox (Hot metal preset).*
 
 <p align="center">
   <a href="docs/video/rvox-intro.mp4"><img src="docs/video/rvox-intro.webp" alt="RVox in 30 seconds: 3D volume rendering, colour presets, carving, linked slice views, a magic-wand measurement and a turntable flight" width="900"></a>
@@ -40,7 +40,7 @@ The priorities, in this order:
 
 **Carving.** Hold Shift and drag a face of the clipping box to cut into the volume.
 
-![The clipping box pushed down into the embryo scan, showing the inside of the specimen](docs/img/carving.png)
+![The clipping box pushed down into the scan, showing the inside of the specimen](docs/img/carving.png)
 
 *Shift + drag pushes a box face in. Shift + double-click undoes all cuts.*
 
@@ -52,7 +52,7 @@ The priorities, in this order:
 
 **Orthogonal views.** The XY, XZ and YZ planes side by side with a linked crosshair. You can measure in each view.
 
-![Three orthogonal slices of the embryo scan with a linked crosshair and its coordinates](docs/img/ortho.png)
+![Three orthogonal slices of the scan with a linked crosshair and its coordinates](docs/img/ortho.png)
 
 *Click in one view to move the crosshair in the other two.*
 
@@ -120,7 +120,7 @@ cargo build --release
 .\target\release\rvox.exe "D:\scans\my_scan\REC"
 ```
 
-RVox opens a SkyScan reconstruction folder (or any file in it): 8-bit BMP, 8/16-bit TIFF, PNG or JPEG slices. It reads pixel size and scan data from the `*_rec.log` file. It also opens raw volumes, NRRD and multi-page TIFF.
+RVox opens a reconstruction folder (or any file in it): 8-bit BMP, 8/16-bit TIFF, PNG or JPEG slices. It reads pixel size and scan data from the log file of the scanner (`*_rec.log`). It also opens raw volumes, NRRD and multi-page TIFF.
 
 **Mouse controls in the 3-D view**
 
@@ -189,13 +189,13 @@ graph TD
 | Crate | Responsibility |
 |---|---|
 | `rvox-core` | Shared types and conventions: volume, camera, transfer function, errors, phantom |
-| `rvox-dataset` | Find slice stacks, natural sort, SkyScan log parser |
+| `rvox-dataset` | Find slice stacks, natural sort, reader for the log file of the scanner |
 | `rvox-decode` | Fast single-slice decoders (BMP, TIFF, PNG, JPEG) with decimation and ROI |
 | `rvox-cache` | Memory-mapped on-disk volume cache |
 | `rvox-formats` | Raw, NRRD and multi-page TIFF import; volume export |
 | `rvox-proc` | Histogram, statistics, downsampling, cropping, CPU slice extraction |
 | `rvox-loader` | Progressive parallel load pipeline |
-| `rvox-tf` | Transfer-function curves, presets, JSON, CTvox `.tf` import |
+| `rvox-tf` | Transfer-function curves, presets, JSON, `.tf` import |
 | `rvox-camera` | Orbit, pan, zoom, standard views |
 | `rvox-render` | wgpu ray marcher and headless rendering |
 | `rvox-anim` | Keyframes and turntable maths |
@@ -222,7 +222,7 @@ In the diagram, "UI crates" are `rvox-ui-tf`, `rvox-ui-panels`, `rvox-ui-slice`,
 
 ## Status and limits
 
-- Early software (v0.2). Checked on a synthetic phantom and on one real embryo scan. Other scanners and data are untested.
+- Early software (v0.2). Checked on a synthetic phantom and on one real micro-CT scan. It was tested with Bruker SkyScan data and log files so far. The slice images are plain BMP, TIFF, PNG or JPEG files, which other systems write too; the reader for the log file of the scanner is the part that is specific to one maker. Readers for other systems can be added.
 - About 1090 automated tests cover the crates. Windows is the first target; other systems are not tested.
 - The analysis tools, the light controls and the software updates are new in 0.2.0. They were tested with synthetic scans and a software graphics driver only. Check some counts by hand before you use the numbers.
 - The classifier uses the grey values as they are stored: reconstruct all scans of one analysis project with the same settings.

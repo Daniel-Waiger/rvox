@@ -163,7 +163,7 @@ pub(crate) const ALL: &[Topic] = &[
     t("tf.presets", "Presets", "Replace all curves with a ready-made transfer function."),
     t("tf.load", "Load", "Read a transfer function from a file."),
     t("tf.save", "Save", "Write the transfer function to a file."),
-    t("tf.import", "Import CTvox .tf", "Read a transfer function that CTvox saved."),
+    t("tf.import", "Import .tf", "Read a transfer function from a .tf file that another viewer saved."),
     t("tf.reset", "Reset", "Set the curves back to the default transfer function."),
     // --------------------------------------------------------------- clipping
     t("clip", "Clipping", "Cut away parts of the volume with a box or with a plane."),

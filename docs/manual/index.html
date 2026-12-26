@@ -105,7 +105,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <a class="sec" href="#channels">Channels</a>
 <a class="sec" href="#linear-and-smooth">Linear and Smooth</a>
 <a class="sec" href="#presets">Presets</a>
-<a class="sec" href="#load-save-import-ctvox-tf-and-reset">Load, Save, Import CTvox .tf and Reset</a>
+<a class="sec" href="#load-save-import-tf-and-reset">Load, Save, Import .tf and Reset</a>
 <a class="sec" href="#how-the-transfer-function-works-in-each-render-mode">How the transfer function works in each render mode</a>
 <a class="sec" href="#facts-and-limits">Facts and limits</a>
 <a class="ch" href="#chapter-04">Flight recorder and export</a>
@@ -1918,7 +1918,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <li><a href="#tf-channels">Channels</a></li>
 <li><a href="#tf.interp.linear">Linear and Smooth</a></li>
 <li><a href="#tf.presets">Presets</a></li>
-<li><a href="#tf.load">Load, Save, Import CTvox .tf and Reset</a></li>
+<li><a href="#tf.load">Load, Save, Import .tf and Reset</a></li>
 <li><a href="#tf-modes">How the transfer function works in each render mode</a></li>
 <li><a href="#tf-limits">Facts and limits</a></li>
 </ul>
@@ -2254,11 +2254,11 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <p><img alt="All 13 presets on the same data, in the order of the list" src="img/03/tf-gallery-all.jpg"></p>
 <p><em>All presets, from Greyscale (top left) to Translucent shell (bottom right).</em></p>
 <p><a id="tf.load"></a></p>
-<h2 id="load-save-import-ctvox-tf-and-reset">Load, Save, Import CTvox .tf and Reset</h2>
-<p class="short"><strong>In short:</strong> <strong>Load</strong> and <strong>Save</strong> read and write a transfer function as a file. <strong>Import CTvox .tf</strong> reads a file from CTvox. <strong>Reset</strong> goes back to the default.</p>
+<h2 id="load-save-import-tf-and-reset">Load, Save, Import .tf and Reset</h2>
+<p class="short"><strong>In short:</strong> <strong>Load</strong> and <strong>Save</strong> read and write a transfer function as a file. <strong>Import .tf</strong> reads a <code>.tf</code> file that another viewer saved. <strong>Reset</strong> goes back to the default.</p>
 <p><strong>Details</strong></p>
-<p><img alt="The buttons Presets, Load, Save, Import CTvox .tf and Reset" src="img/03/tf-buttons.png"></p>
-<p><em>The button row: Presets (1), Load (2), Save (3), Import CTvox .tf (4), Reset (5).</em></p>
+<p><img alt="The buttons Presets, Load, Save, Import .tf and Reset" src="img/03/tf-buttons.png"></p>
+<p><em>The button row: Presets (1), Load (2), Save (3), Import .tf (4), Reset (5).</em></p>
 <table>
 <thead>
 <tr>
@@ -2285,8 +2285,8 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 </tr>
 <tr>
 <td>4</td>
-<td><a id="tf.import"></a><strong>Import CTvox .tf</strong></td>
-<td>Reads a transfer function that CTvox saved (<code>.tf</code>).</td>
+<td><a id="tf.import"></a><strong>Import .tf</strong></td>
+<td>Reads a transfer function from a <code>.tf</code> file that another viewer saved.</td>
 </tr>
 <tr>
 <td>5</td>
@@ -2307,12 +2307,12 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
   &quot;luminance&quot;: { &quot;points&quot;: [ ... ], &quot;interp&quot;: &quot;Linear&quot; }
 }
 </code></pre>
-<p><strong>Import CTvox .tf.</strong> The format of CTvox is not published. RVox reads it from the structure of sample files. Keep these limits in mind:</p>
+<p><strong>Import .tf.</strong> A <code>.tf</code> file is a small binary file with four curves. Its format is not published. RVox reads it from the structure of sample files. Keep these limits in mind:</p>
 <ul>
-<li>RVox reads four curves: red, green, blue and opacity. CTvox has no luminance curve. RVox sets luminance to 1.</li>
+<li>RVox reads four curves: red, green, blue and opacity. The file has no luminance curve. RVox sets luminance to 1.</li>
 <li>One flag of each curve is taken as "smooth". This reading is a guess from a few sample files. If a curve looks too rounded or too angular, click <strong>Linear</strong> or <strong>Smooth</strong>.</li>
-<li>A file that does not match the known layout exactly is refused. The message is "Could not import the CTvox transfer function", followed by the reason.</li>
-<li>The window of CTvox is not part of the file. Set the window yourself.</li>
+<li>A file that does not match the known layout exactly is refused. The message is "Could not import the transfer function", followed by the reason.</li>
+<li>The intensity window is not part of the file. Set the window yourself.</li>
 </ul>
 <h3 id="before-and-after-reset">Before and after: Reset</h3>
 <p><img alt="Before: Bone. After: Reset gives the default grey ramp." src="img/03/tf-reset-view.jpg"></p>
@@ -4788,7 +4788,7 @@ Notes:
 Folder:       D:/scans/example/REC
 Slices:       1755 files, 4032 x 4032 px, U8, Bmp
 Pixel size:   3.54152 um (from ...\110.26_5_0.25AI_4K_3.5um__rec.log)
-Scanner:      SkyScan1272
+Scanner:      (the model, from the log file)
 loaded in 0.04 s (total 0.03 s, from cache, decimated 1/2)
 Volume:       2016 x 2016 x 878 voxels, U8, 3403.1 MB
 Voxel size:   7.08304 x 7.08304 x 7.08304 um

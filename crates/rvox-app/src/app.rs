@@ -443,7 +443,7 @@ impl RvoxApp {
                     .save_file(),
                 DialogKind::TfLoad => d.set_title("Load transfer function").add_filter("Transfer function", &["json"]).pick_file(),
                 DialogKind::TfSave => d.set_title("Save transfer function").set_file_name("transfer.json").add_filter("Transfer function", &["json"]).save_file(),
-                DialogKind::TfImport => d.set_title("Import CTvox transfer function").add_filter("CTvox transfer function", &["tf"]).pick_file(),
+                DialogKind::TfImport => d.set_title("Import a transfer function").add_filter("Transfer function (.tf)", &["tf"]).pick_file(),
                 DialogKind::ExportImage => d
                     .set_title("Export image")
                     .set_file_name("rvox.png")

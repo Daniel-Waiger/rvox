@@ -189,7 +189,7 @@ pub fn info(path: &Path, load: &LoadArgs, settings: &Settings) -> Result<()> {
             println!("Slices:       {} files, {} x {} px, {:?}, {:?}", s.files.len(), s.info.width, s.info.height, s.info.voxel, s.info.format);
             match s.scan.pixel_size_um {
                 Some(p) => println!("Pixel size:   {p} um (from {})", s.scan.log_path.as_ref().map_or("log".into(), |p| p.display().to_string())),
-                None => println!("Pixel size:   unknown (no SkyScan log found; 1 um assumed)"),
+                None => println!("Pixel size:   unknown (no log file of the scanner found; 1 um assumed)"),
             }
             if let Some(sc) = &s.scan.scanner {
                 println!("Scanner:      {sc}");

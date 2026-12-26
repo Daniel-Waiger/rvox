@@ -525,16 +525,16 @@ impl AppState {
     }
 
     pub fn import_ctvox_tf(&mut self, path: &Path) {
-        let name = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "CTvox".into());
+        let name = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "imported".into());
         let r = std::fs::read(path)
             .map_err(|e| format!("{}: {e}", path.display()))
             .and_then(|b| rvox_tf::import_ctvox_tf(&b, &name).map_err(|e| e.to_string()));
         match r {
             Ok(tf) => {
                 self.set_tf(tf);
-                self.info(format!("Imported CTvox transfer function {}", path.display()));
+                self.info(format!("Imported the transfer function {}", path.display()));
             }
-            Err(e) => self.error(format!("Could not import the CTvox transfer function: {e}")),
+            Err(e) => self.error(format!("Could not import the transfer function: {e}")),
         }
     }
 

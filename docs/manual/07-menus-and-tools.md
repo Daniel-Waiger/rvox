@@ -468,7 +468,7 @@ Dataset:      110.26_5_0.25AI_4K_3.5um__rec
 Folder:       D:/scans/example/REC
 Slices:       1755 files, 4032 x 4032 px, U8, Bmp
 Pixel size:   3.54152 um (from ...\110.26_5_0.25AI_4K_3.5um__rec.log)
-Scanner:      SkyScan1272
+Scanner:      (the model, from the log file)
 loaded in 0.04 s (total 0.03 s, from cache, decimated 1/2)
 Volume:       2016 x 2016 x 878 voxels, U8, 3403.1 MB
 Voxel size:   7.08304 x 7.08304 x 7.08304 um

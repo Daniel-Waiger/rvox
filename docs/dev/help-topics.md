@@ -151,7 +151,7 @@ Each id is also the anchor of its section in the user manual (`index.html#<id>`)
 | `tf.presets` | Presets | Replace all curves with a ready-made transfer function. |
 | `tf.load` | Load | Read a transfer function from a file. |
 | `tf.save` | Save | Write the transfer function to a file. |
-| `tf.import` | Import CTvox .tf | Read a transfer function that CTvox saved. |
+| `tf.import` | Import .tf | Read a transfer function from a .tf file that another viewer saved. |
 | `tf.reset` | Reset | Set the curves back to the default transfer function. |
 | `clip` | Clipping | Cut away parts of the volume with a box or with a plane. |
 | `clip.box` | Clipping box | Keep only the part of the volume inside the box. Values are fractions of the volume. |

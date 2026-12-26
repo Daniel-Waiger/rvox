@@ -385,7 +385,7 @@ impl TfEditor {
             if tip(ui.button("Save"), "tf.save").clicked() {
                 out.action = Some(TfAction::SaveRequested);
             }
-            if tip(ui.button("Import CTvox .tf"), "tf.import").clicked() {
+            if tip(ui.button("Import .tf"), "tf.import").clicked() {
                 out.action = Some(TfAction::ImportCtvoxRequested);
             }
             if tip(ui.button("Reset"), "tf.reset").clicked() {

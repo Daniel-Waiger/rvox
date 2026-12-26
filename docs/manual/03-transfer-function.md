@@ -10,7 +10,7 @@ This chapter explains the **Transfer function** section of the side panel. The t
 - [Channels](#tf-channels)
 - [Linear and Smooth](#tf.interp.linear)
 - [Presets](#tf.presets)
-- [Load, Save, Import CTvox .tf and Reset](#tf.load)
+- [Load, Save, Import .tf and Reset](#tf.load)
 - [How the transfer function works in each render mode](#tf-modes)
 - [Facts and limits](#tf-limits)
 
@@ -255,22 +255,22 @@ NOTE: A preset that uses a colour map has 33 points on each colour curve. Greysc
 *All presets, from Greyscale (top left) to Translucent shell (bottom right).*
 
 <a id="tf.load"></a>
-## Load, Save, Import CTvox .tf and Reset
+## Load, Save, Import .tf and Reset
 
-**In short:** **Load** and **Save** read and write a transfer function as a file. **Import CTvox .tf** reads a file from CTvox. **Reset** goes back to the default.
+**In short:** **Load** and **Save** read and write a transfer function as a file. **Import .tf** reads a `.tf` file that another viewer saved. **Reset** goes back to the default.
 
 **Details**
 
-![The buttons Presets, Load, Save, Import CTvox .tf and Reset](img/03/tf-buttons.png)
+![The buttons Presets, Load, Save, Import .tf and Reset](img/03/tf-buttons.png)
 
-*The button row: Presets (1), Load (2), Save (3), Import CTvox .tf (4), Reset (5).*
+*The button row: Presets (1), Load (2), Save (3), Import .tf (4), Reset (5).*
 
 | No. | Control | Function |
 |---|---|---|
 | 1 | **Presets** | See [Presets](#tf.presets). |
 | 2 | **Load** | Reads a `.json` transfer function. A file dialog opens. |
 | 3 | <a id="tf.save"></a>**Save** | Writes the transfer function to a `.json` file. The default name is `transfer.json`. |
-| 4 | <a id="tf.import"></a>**Import CTvox .tf** | Reads a transfer function that CTvox saved (`.tf`). |
+| 4 | <a id="tf.import"></a>**Import .tf** | Reads a transfer function from a `.tf` file that another viewer saved. |
 | 5 | <a id="tf.reset"></a>**Reset** | Sets all curves to the default: a grey ramp, opacity rising from 0 to 1, luminance 1. |
 
 NOTE: The program opens native file dialogs. The manual describes them in words only.
@@ -290,12 +290,12 @@ NOTE: The program opens native file dialogs. The manual describes them in words 
 }
 ```
 
-**Import CTvox .tf.** The format of CTvox is not published. RVox reads it from the structure of sample files. Keep these limits in mind:
+**Import .tf.** A `.tf` file is a small binary file with four curves. Its format is not published. RVox reads it from the structure of sample files. Keep these limits in mind:
 
-- RVox reads four curves: red, green, blue and opacity. CTvox has no luminance curve. RVox sets luminance to 1.
+- RVox reads four curves: red, green, blue and opacity. The file has no luminance curve. RVox sets luminance to 1.
 - One flag of each curve is taken as "smooth". This reading is a guess from a few sample files. If a curve looks too rounded or too angular, click **Linear** or **Smooth**.
-- A file that does not match the known layout exactly is refused. The message is "Could not import the CTvox transfer function", followed by the reason.
-- The window of CTvox is not part of the file. Set the window yourself.
+- A file that does not match the known layout exactly is refused. The message is "Could not import the transfer function", followed by the reason.
+- The intensity window is not part of the file. Set the window yourself.
 
 ### Before and after: Reset
 

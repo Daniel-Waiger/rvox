@@ -476,7 +476,7 @@ pub const CTVOX_TF_FORMAT: &str = "tf, u16 version=1, u8 0x17, 4 x [u8 smooth, u
 /// Best-effort import of a CTvox `.tf` file. Anything that does not match
 /// the known layout exactly returns [`Error::Unsupported`].
 pub fn import_ctvox_tf(bytes: &[u8], name: &str) -> Result<TransferFunction> {
-    let bad = |why: &str| Error::unsupported(format!("CTvox .tf file '{name}': {why}"));
+    let bad = |why: &str| Error::unsupported(format!(".tf file '{name}': {why}"));
     if bytes.len() < 6 || &bytes[0..2] != b"tf" {
         return Err(bad("missing 'tf' signature"));
     }

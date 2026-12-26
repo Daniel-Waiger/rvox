@@ -1,7 +1,7 @@
 # RVox — design
 
-RVox is a GPU volume viewer for CT reconstructions (SkyScan slice
-stacks first), written in Rust. It is an original program: it does not reuse
+RVox is a GPU volume viewer for CT reconstructions (slice stacks
+first), written in Rust. It is an original program: it does not reuse
 code, artwork or UI layout from any existing viewer.
 
 **Priority order: (1) load speed, (2) reliability and clear errors, (3)
@@ -11,9 +11,10 @@ dataset, on local disk or a network share.
 ## 1. Features
 
 ### Loading — the top priority
-- Open a SkyScan reconstruction folder (or any file in it): `*_rec0000.bmp`
+- Open a reconstruction folder (or any file in it): `*_rec0000.bmp`
   style stacks of 8-bit BMP, 8/16-bit TIFF, PNG or JPEG slices.
-- Pixel size and scan parameters read from the SkyScan log (`*_rec.log`).
+- Pixel size and scan parameters read from the log file of the scanner (`*_rec.log`;
+  the reader knows the Bruker SkyScan log, the only one tested so far).
 - **Two-pass progressive load**: a coarse preview volume (longest edge about
   192 voxels, read with row/slice skipping) is shown first; the full target
   resolution replaces it when ready.
@@ -44,7 +45,7 @@ dataset, on local disk or a network share.
 ### Transfer function
 - Curves for opacity, red, green, blue, luminance over a histogram backdrop.
 - Built-in presets and colour maps; save / load as JSON.
-- Best-effort import of CTvox `.tf` files.
+- Best-effort import of `.tf` transfer-function files of another viewer.
 
 ### Output
 - Screenshot (PNG / TIFF) at any resolution.
@@ -66,12 +67,12 @@ Cargo workspace, one crate per responsibility. Library crates depend only on
 | Crate | Responsibility |
 |---|---|
 | `rvox-core` | Frozen shared types and conventions (volume, dataset, options, transfer function, camera, render settings, animation, project, errors, phantom). |
-| `rvox-dataset` | Find slice stacks in a folder; natural sort; SkyScan log parser. |
+| `rvox-dataset` | Find slice stacks in a folder; natural sort; reader for the log file of the scanner. |
 | `rvox-decode` | Fast single-slice decoders with decimation and ROI. |
 | `rvox-cache` | Memory-mapped on-disk volume cache. |
 | `rvox-formats` | Raw / NRRD / multi-page TIFF import; volume export. |
 | `rvox-proc` | Histogram, statistics, auto-window, downsampling, cropping, CPU slice extraction. |
-| `rvox-tf` | Curve evaluation, LUT baking, presets, JSON, CTvox `.tf` import. |
+| `rvox-tf` | Curve evaluation, LUT baking, presets, JSON, `.tf` import. |
 | `rvox-camera` | Orbit / pan / zoom, arcball, fit, standard views, rays. |
 | `rvox-render` | wgpu volume renderer and WGSL ray marcher; headless rendering. |
 | `rvox-anim` | Keyframe interpolation, turntable, frame sampling. |

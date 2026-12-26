@@ -1,12 +1,20 @@
 # Builds the Windows download and makes a DRAFT release when the version in Cargo.toml on
-# main has no release yet. A person starts the program from the draft once and then clicks
+# main has no published release. An existing draft of that version is made again, so that it
+# always holds what main holds. A person starts the program from the draft once and then clicks
 # "Publish release". Nothing is published by this workflow.
 name: Draft release
 
 on:
   push:
     branches: [main]
-    paths: [Cargo.toml]
+    paths:
+      - Cargo.toml
+      - Cargo.lock
+      - "crates/**"
+      - "docs/manual/**"
+      - docs/changes.json
+      - tools/package_release.py
+      - .github/workflows/release.yml
   workflow_dispatch:
 
 permissions:
@@ -31,11 +39,14 @@ jobs:
         run: |
           v=$(grep -m1 '^version' Cargo.toml | sed 's/.*"\(.*\)".*/\1/')
           echo "version=$v" >> "$GITHUB_OUTPUT"
-          if gh release list --limit 200 --json tagName --jq '.[].tagName' | grep -qx "v$v"; then
-            echo "A release v$v exists already (draft or published). Nothing to do."
+          state=$(gh release list --limit 200 --json tagName,isDraft --jq ".[] | select(.tagName == \"v$v\") | .isDraft")
+          if [ "$state" = "false" ]; then
+            echo "Release v$v is published. Nothing to do."
             echo "build=false" >> "$GITHUB_OUTPUT"
           else
+            # No release yet, or a draft: the draft is made again so that it holds what main holds.
             echo "build=true" >> "$GITHUB_OUTPUT"
+            echo "draft=$state" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Tools
@@ -72,6 +83,9 @@ jobs:
             echo "- The program is not signed. Windows can show \"Windows protected your PC\": click \"More info\", then \"Run anyway\"."
             echo "- Versions before 0.2.0 cannot update themselves. Download this version by hand one time."
           } > notes.md
+          if [ "${{ steps.v.outputs.draft }}" = "true" ]; then
+            gh release delete "v$v" --yes
+          fi
           gh release create "v$v" "dist/rvox-$v-windows-x64.zip" dist/changes.json \
             --draft --title "RVox $v" --notes-file notes.md --target "$GITHUB_SHA"
 
