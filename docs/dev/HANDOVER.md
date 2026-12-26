@@ -183,8 +183,7 @@ No work is in progress. Update this section when you start or complete work.
 
 ## 11. Analysis tools, first part (2026-12-25)
 
-Merged into `main` with pull request 1. `Cargo.toml` still says version 0.1.1: no release has
-these parts yet. The owner asked for analysis tools: voxel classification like a
+Merged into `main` with pull request 1. Version 0.2.0 (2026-12-26) is the first with these parts. The owner asked for analysis tools: voxel classification like a
 pixel classifier with brush labels (GPU first, CPU fallback), an analysis project that holds
 many scans in groups, particle counting on a specimen with a wand in the 3-D view, group
 comparison, a resolution calculator, and control of the light in the 3-D view.
@@ -267,6 +266,11 @@ Known limits and open decisions:
 - NOT checked: the window (never seen; rule 8 is not satisfied), anything on Windows (the
   swap of a running `rvox.exe`, the certificate store, a facility proxy, antivirus), and
   `tools/package_release.py` (only compiled and dry-run).
+- `.github/workflows/release.yml` (since 0.2.0): when `Cargo.toml` changes on `main` and its
+  version has no release, a Windows runner runs `tools/package_release.py` and makes a DRAFT
+  release with the zip and `changes.json`. A person starts the program from the draft once
+  and clicks "Publish release". A failed build leaves the end of its log as a comment on
+  the commit. The workflow runs no tests.
 - To release: write the entry of the version in `docs/changes.json` (title of 60 characters,
   1 to 3 lines of 100), set `version` in `Cargo.toml`, run the package script, upload the
   zip AND `changes.json` as assets. Version 0.1.x has no updater: its users download 0.2.0

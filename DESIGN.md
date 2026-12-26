@@ -8,7 +8,7 @@ code, artwork or UI layout from any existing viewer.
 features.** A user must see their data within about a second of opening a
 dataset, on local disk or a network share.
 
-## 1. Features (v0.1)
+## 1. Features
 
 ### Loading — the top priority
 - Open a SkyScan reconstruction folder (or any file in it): `*_rec0000.bmp`

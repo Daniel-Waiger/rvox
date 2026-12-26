@@ -10,7 +10,7 @@
   <img alt="Rust" src="https://img.shields.io/badge/language-Rust-b7410e">
   <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%20first-0078d4">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-green">
-  <img alt="Status" src="https://img.shields.io/badge/status-early%20(v0.1)-orange">
+  <img alt="Status" src="https://img.shields.io/badge/status-early%20(v0.2)-orange">
 </p>
 
 *Embryo scan, 2016 x 2016 x 878 voxels, 7.08 um voxels, rendered by RVox (Hot metal preset).*
@@ -58,9 +58,9 @@ The priorities, in this order:
 
 **Flight recorder.** Record camera, clipping and light keyframes, or generate a turntable. Export PNG or TIFF frames, or an AVI or MP4 movie.
 
-### New in the source, for version 0.2.0
+### New in version 0.2.0
 
-These parts are in `main`. They are not in the 0.1.1 download. They were tested with synthetic scans on a software graphics driver only, not yet on Windows, on a real graphics card or on real scans.
+These parts were tested with synthetic scans on a software graphics driver only, not yet on a real graphics card or on real scans. Check some counts by hand before you use the numbers.
 
 **Light.** Set the direction and the intensity of the light: drag on a light ball, or hold `L` and drag in the 3-D view. The light can follow your view or stay fixed to the specimen, and it can be a point near the volume.
 
@@ -146,7 +146,7 @@ RVox also works without a window.
 | `demo` | Render the built-in phantom (no dataset needed) | `rvox demo --out demo.png` |
 | `play` | Play an exported MP4 in your web browser | `rvox play spin.mp4` |
 | `diagnostics` | Print the GPU and system report | `rvox diagnostics` |
-| `update` | Check for a new version, install it, or go back (in `main`, not in 0.1.1) | `rvox update check` |
+| `update` | Check for a new version, install it, or go back | `rvox update check` |
 
 Use `rvox <command> --help` for all options. The global option `--backend auto|vulkan|dx12` picks the graphics API.
 
@@ -222,9 +222,9 @@ In the diagram, "UI crates" are `rvox-ui-tf`, `rvox-ui-panels`, `rvox-ui-slice`,
 
 ## Status and limits
 
-- Early software (v0.1). Checked on a synthetic phantom and on one real embryo scan. Other scanners and data are untested.
+- Early software (v0.2). Checked on a synthetic phantom and on one real embryo scan. Other scanners and data are untested.
 - About 1090 automated tests cover the crates. Windows is the first target; other systems are not tested.
-- The analysis tools, the light controls and the software updates are new and are not in a release yet. They were tested with synthetic scans and a software graphics driver only. Check some counts by hand before you use the numbers.
+- The analysis tools, the light controls and the software updates are new in 0.2.0. They were tested with synthetic scans and a software graphics driver only. Check some counts by hand before you use the numbers.
 - The classifier uses the grey values as they are stored: reconstruct all scans of one analysis project with the same settings.
 - The user manual, the tooltips and the three video tutorials were made with one example scan. Windows file dialogs are described in words; a script cannot show them.
 - There is no installer. Download the zip from the Releases page, or build from source. The program is not code-signed.
