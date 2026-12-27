@@ -169,7 +169,7 @@ fn a_cancelled_or_failed_export_leaves_no_folder() {
     assert!(empty());
 
     // The folder of a running export is marked, and goes away when it is not kept.
-    let unfinished = Unfinished::create(out.path()).unwrap();
+    let unfinished = Unfinished::create(out.path(), FOLDER).unwrap();
     assert!(unfinished.path().join(MARKER_FILE).exists());
     drop(unfinished);
     assert!(empty());

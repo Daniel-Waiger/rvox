@@ -1,0 +1,101 @@
+# The controls of a count from a classifier, on the built-in phantom: no project is needed and
+# the classifier is not saved. Then the shape limits and the export of the object volume.
+# RVOX_OBJECTS_EXPORT is the folder that the export writes into (in place of the folder dialog);
+# it must exist.
+#
+#   RVOX_OBJECTS_EXPORT=<folder> rvox --tour docs/dev/tours/analysis-count-controls.tour --tour-out out/count-controls
+#
+# Manual pictures (the "m09-" shots) go to docs/manual/img/09 without that prefix.
+
+window 1400 900
+phantom 96
+wait loaded
+tab slice
+wait settled
+section "Slice view" close
+section "Measure" close
+wait 0.5
+
+# Paint three classes on the middle XY slice. Live update trains after the strokes.
+click train.paint
+drag slice.xy:0.72,0.50 slice.xy:0.77,0.50 dur=0.6
+key 2
+drag slice.xy:0.38,0.30 slice.xy:0.55,0.27 dur=0.8
+drag slice.xy:0.40,0.62 slice.xy:0.55,0.70 dur=0.8
+click text:Background
+drag slice.xy:0.05,0.06 slice.xy:0.25,0.05 dur=0.8
+drag slice.xy:0.94,0.60 slice.xy:0.94,0.92 dur=0.8
+click train.live
+move win:0.75,0.99
+wait 4
+
+tab 3d
+camera iso
+panels timeline=off
+section "Dataset" close
+section "Load options" close
+section "Render" close
+section "Transfer function" close
+section "Camera" close
+section "Prediction" close
+section "Pick" close
+wait settled
+shot cc-before caption=off cursor=off
+
+# Count with the classifier of this session: not saved, and no project.
+click count.from-classifier
+wait target count.total timeout=300
+wait settled timeout=60
+move win:0.4,0.99
+wait 1
+shot cc-counted caption=off cursor=off
+shot m09-count-unsaved crop=region.panel.side pad=0 cursor=off caption=off
+
+# The shape limits: unfold, drag the elongation line to the right end, back to the start values.
+click count.shape
+wait 1
+move win:0.4,0.99
+wait 0.5
+shot cc-shape caption=off cursor=off
+wheel region.panel.side -6 dur=0.5
+wait 1
+shot cc-shape-scrolled caption=off cursor=off
+shot m09-count-shape crop=region.panel.side pad=0 cursor=off caption=off
+drag count.shape.elongation.plot@0.4,0.4 count.shape.elongation.plot@0.97,0.4 dur=1
+wait settled timeout=60
+move win:0.4,0.99
+wait 1
+shot cc-shape-long caption=off cursor=off
+drag count.shape.sphericity.plot@0.6,0.4 count.shape.sphericity.plot@0.97,0.4 dur=1
+wait settled timeout=60
+move win:0.4,0.99
+wait 1
+shot cc-shape-round caption=off cursor=off
+wheel region.panel.side -4 dur=0.5
+click count.shape.reset
+wait settled timeout=60
+move win:0.4,0.99
+wait 1
+shot cc-shape-reset caption=off cursor=off
+wheel region.panel.side 30 dur=0.5
+click count.shape
+wait 0.5
+
+# The object volume: the window, the export as TIFF slices, then as NRRD.
+click count.export.volume
+wait 1
+move win:0.4,0.99
+wait 0.5
+shot cc-export-window caption=off cursor=off
+shot m09-count-export-volume crop=text:"Export object volume",count.export.volume.format,count.export.volume.start,count.export.volume.close pad=160 cursor=off caption=off
+click count.export.volume.start
+wait 6
+shot cc-exported-tiff caption=off cursor=off
+click count.export.volume
+wait 1
+# The last radio button that is drawn is "NRRD file".
+click count.export.volume.format
+wait 0.5
+click count.export.volume.start
+wait 6
+shot cc-exported-nrrd caption=off cursor=off

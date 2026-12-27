@@ -33,9 +33,17 @@ wait settled timeout=60
 pause 1
 shot count-spray
 
+# With "Pick and find only what I can see" the surface view hides everything else: nothing
+# more is found. Without it, the search also takes dim structures that this view does not show.
 click count.pick.find
 pause 3
 wait settled timeout=60
+shot count-find-visible
+click count.pick.visible
+click count.pick.find
+pause 3
+wait settled timeout=60
+click count.pick.visible
 shot count-find
 # Manual pictures (the "m09-" shots) go to docs/manual/img/09 without that prefix.
 move win:0.4,0.99
@@ -46,7 +54,7 @@ shot m09-count cursor=off
 move count.histogram
 pause 1
 shot count-histogram
-wheel region.panel.side -12 dur=1
+wheel region.panel.side -20 dur=1
 pause 1
 shot count-review
 move win:0.4,0.99

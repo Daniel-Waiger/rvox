@@ -1,6 +1,6 @@
 //! The Datasets tab: a tool row and one table row per scan.
 
-use crate::common::{Icon, ResultMark, ReviewMark, group_size_note, hint, icon, mark_line, read_only, short, sideways, swatch, voxel_text, warning_box, write_control, write_tip};
+use crate::common::{AMBER, Icon, ResultMark, ReviewMark, group_size_note, hint, icon, mark_line, read_only, short, sideways, swatch, voxel_text, warning_box, write_control, write_tip};
 use egui::{Ui, vec2};
 use rvox_core::{ResolutionCheck, ResolutionLevel};
 use rvox_ui_help::{tip, tip_with};
@@ -49,6 +49,8 @@ pub struct ScanRowView {
     /// The classifier of the result, for example "v3"; empty = not shown.
     pub result_note: String,
     pub count: Option<u32>,
+    /// The count of a draft that is not saved.
+    pub draft: Option<u32>,
     pub review: ReviewMark,
     pub source: SourceMark,
 }
@@ -252,7 +254,13 @@ pub fn scan_table(ui: &mut Ui, view: &ScanTableView, state: &mut ScanTableState)
                 ui.label(labels);
                 let result = if row.result_note.is_empty() { row.result.text() } else { format!("{}, {}", row.result_note, row.result.text()) };
                 mark_line(ui, row.result.icon(), &result);
-                ui.label(row.count.map_or_else(|| "-".to_string(), |c| c.to_string()));
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 4.0;
+                    ui.label(row.count.map_or_else(|| "-".to_string(), |c| c.to_string()));
+                    if let Some(draft) = row.draft {
+                        tip(ui.colored_label(AMBER, format!("draft {draft}")), "scans.draft");
+                    }
+                });
                 mark_line(ui, row.review.icon(), &row.review.text());
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 4.0;

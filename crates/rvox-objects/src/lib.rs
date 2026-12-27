@@ -55,6 +55,7 @@
 //! classify ([`apply_rules`]) and store as above.
 //!
 //! ## API
+//! * [`objects_tiled_runs`] - the same with the voxels of every object, for an id volume.
 //! * [`objects_tiled`] - the same objects block by block, with [`TilingOptions`],
 //!   [`MaskSource`] ([`BlockMask`], [`FnMask`]), [`TiledOutcome`] and [`tiling_summary`].
 //! * [`label_components`] - connected components ([`Connectivity::Six`] or `TwentySix`).
@@ -83,12 +84,12 @@ mod split;
 mod tiled;
 
 pub use components::{Connectivity, label_components};
-pub use csv::{load_objects_csv, objects_from_csv, objects_to_csv, save_objects_csv};
+pub use csv::{load_objects_csv, objects_from_csv, objects_to_csv, objects_to_csv_with, save_objects_csv};
 pub use distance::{distance_transform, keep_near};
 pub use measure::measure_objects;
 pub use rules::{ObjectRules, RulesOutcome, apply_rules, rules_text};
 pub use split::{SplitOptions, split_touching};
-pub use tiled::{BlockMask, FnMask, MaskSource, TiledOutcome, TilingOptions, objects_tiled, tiling_summary};
+pub use tiled::{BlockMask, FnMask, MaskSource, Runs, TiledOutcome, TilingOptions, objects_tiled, objects_tiled_runs, tiling_summary};
 
 use rvox_core::{Block, Error, Result};
 

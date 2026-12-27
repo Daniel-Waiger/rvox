@@ -369,7 +369,14 @@ These tours drive the analysis screens. Each says at its top how to run it:
 `analysis-compare.tour` and `analysis-predict3d.tour`. The train, count and predict3d tours use the
 built-in phantom and need no project.
 Their `m09-` shots are the pictures of chapter 9 of the manual: copy them to
-`docs/manual/img/09/` without the prefix.
+`docs/manual/img/09/` without the prefix (and make pictures wider than 1400 pixels smaller).
+
+`analysis-count-controls.tour` counts with a classifier that is not saved, on the phantom, and
+drives the shape limits and the export of the object volume. `analysis-count-project.tour`
+drives the surface rule, "Find all like these" with a clip box and the autosave, on a demo
+project made with `--debris`; `analysis-count-draft.tour` then shows that the drafts are there
+after a new start. `count-draft.png` is the two `m09-count-draft*` shots joined with
+`rvox compose`.
 
 `analysis-lock-hold.tour`, `analysis-lock.tour` and `analysis-lock-free.tour` run two programs
 on one project; the top of `analysis-lock.tour` says in which order.
@@ -377,12 +384,13 @@ on one project; the top of `analysis-lock.tour` says in which order.
 ### The demo project
 
 ```text
-cargo run -p rvox-app --example make_analysis_demo -- <folder> [--older]
+cargo run -p rvox-app --example make_analysis_demo -- <folder> [--older] [--picks] [--debris]
 ```
 
 It writes 12 small synthetic scans into `<folder>/scans` and a project `<folder>/demo.rvoxproj`
 with the groups A, B and C, a stand-in classifier and the results of 10 scans. With `--older`
-one result is not current. The folder must not hold a demo already. The project and tour
+one result is not current. With `--debris` each scan also has 3 loose balls away from the
+specimen. The folder must not hold a demo already. The project and tour
 runs change it, so make a new one for each run.
 
 ### Environment variables
@@ -396,6 +404,7 @@ start does not need them.
 | `RVOX_ANALYSIS_ADD_SCAN` | Add these scans to that project when they are not in it. Separate several paths as in `PATH` (`:` or, on Windows, `;`). The dialog **New analysis project** also starts with these scans. |
 | `RVOX_COMPARE_DEMO` | Open this project when none is open. The value can be the project folder or the folder that the demo tool wrote. |
 | `RVOX_PREDICTION_EXPORT` | **Export prediction** writes into this folder, which must exist, without the folder dialog. |
+| `RVOX_OBJECTS_EXPORT` | **Export object volume** writes into this folder, which must exist, without the folder dialog. |
 
 `analysis-project.tour` also uses `RVOX_TOUR_WORK`: the folder of the demo project. It makes a
 second project in it. The project side panel shows the full path of the project folder, so keep

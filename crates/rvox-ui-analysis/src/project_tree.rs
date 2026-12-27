@@ -14,6 +14,8 @@ pub struct TreeScanView {
     pub has_labels: bool,
     pub result: ResultMark,
     pub review: ReviewMark,
+    /// The scan has a count that is not saved.
+    pub draft: bool,
 }
 
 /// The scans of one group.
@@ -98,11 +100,12 @@ fn paint_mark(p: &egui::Painter, rect: Rect, (text, ink, line, fill): Mark) {
 fn scan_row(ui: &mut Ui, scan: &TreeScanView, selected: bool) -> bool {
     let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::click());
     let status = format!(
-        "{}: {}, result {}, review {}.",
+        "{}: {}, result {}, review {}.{}",
         scan.name,
         if scan.has_labels { "has labels" } else { "no labels" },
         scan.result.text(),
-        scan.review.text()
+        scan.review.text(),
+        if scan.draft { " It has a draft count that is not saved." } else { "" }
     );
     let resp = tip_with(resp, "project.scan", &status);
     if ui.is_rect_visible(rect) {

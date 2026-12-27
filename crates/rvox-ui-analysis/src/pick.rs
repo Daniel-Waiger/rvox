@@ -112,7 +112,7 @@ pub fn pick_panel(ui: &mut Ui, state: &mut PickState, view: &PickView) -> Option
         );
     });
     tip(ui.add(egui::Slider::new(&mut state.tolerance, 0..=value_max).logarithmic(value_max > 1000).text("tolerance")), "count.pick.tolerance");
-    tip(ui.checkbox(&mut state.visible_only, "Pick only what I can see"), "count.pick.visible");
+    tip(ui.checkbox(&mut state.visible_only, "Pick and find only what I can see"), "count.pick.visible");
     tip(ui.checkbox(&mut state.split, "Split touching particles"), "count.pick.split");
     tip(ui.checkbox(&mut state.brighter_join, "Brighter voxels join"), "count.pick.brighter");
     ui.separator();
@@ -128,7 +128,8 @@ pub fn pick_panel(ui: &mut Ui, state: &mut PickState, view: &PickView) -> Option
     }
     if view.picks > 0 {
         let examples = if view.picks == 1 { "Uses the 1 pick as an example.".to_string() } else { format!("Uses the {} picks as examples.", view.picks) };
-        hint(ui, &examples);
+        let place = if state.visible_only { "Looks only at what you can see." } else { "Looks at the whole scan, also at hidden parts." };
+        hint(ui, &format!("{examples} {place}"));
     }
     if let Some(run) = &view.run
         && run_row(ui, run, "count.pick.cancel")

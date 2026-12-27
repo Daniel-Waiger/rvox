@@ -340,6 +340,7 @@ fn drop_project(app: &mut RvoxApp) {
     save_if_unsaved(app);
     // Painted labels of the open scan go into the project while it is still locked.
     super::train::flush(app);
+    super::count::flush_draft(app);
     let a = &mut app.analysis;
     a.workspace = None;
     a.scan = None;
@@ -792,9 +793,17 @@ fn sync_settings(app: &mut RvoxApp) {
         }
         old => {
             let mut new = default_settings(now.diameter_um, now.voxel_um, classifier);
+            // A project that was just opened: the limits that the user set in it before.
+            if old.is_none()
+                && before.is_none()
+                && let Some(kept) = w.store().read_count_limits().and_then(|t| rvox_count::CountLimits::read(&t, now.diameter_um))
+            {
+                kept.apply(&mut new);
+            }
             if let Some(old) = old.filter(|_| same_object) {
                 new.rules = old.rules;
                 new.shell_um = old.shell_um;
+                new.shell_side = old.shell_side;
                 if same_classifier {
                     (new.particle_class, new.specimen_class) = (old.particle_class, old.specimen_class);
                 }
@@ -1246,6 +1255,7 @@ fn table_row(row: &ScanRow, factors: &[FactorView], voxel_known: bool) -> ScanRo
             None => String::new(),
         },
         count: row.summary.as_ref().map(|s| s.total),
+        draft: row.draft,
         review: review_mark(row.review, row.summary.as_ref().map_or(0, |s| s.to_review)),
         source: match row.source {
             SourceStatus::Found => SourceMark::Found,
@@ -1299,6 +1309,7 @@ fn refresh(app: &mut RvoxApp) {
                         has_labels: r.has_labels,
                         result: mark(r),
                         review: review_mark(r.review, r.summary.as_ref().map_or(0, |s| s.to_review)),
+                        draft: r.draft.is_some(),
                     })
                     .collect(),
             })

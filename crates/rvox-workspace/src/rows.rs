@@ -27,6 +27,8 @@ pub struct ScanRow {
     /// The numbers of the result; None without a result or when its files cannot be read.
     pub summary: Option<ResultSummary>,
     pub review: ReviewStatus,
+    /// The count of a draft: work on the scan that is not saved. It is not a result.
+    pub draft: Option<u32>,
     /// Name and version of what made the result ("picks" and 0 for picked objects).
     pub classifier: Option<(String, u32)>,
     pub source: SourceStatus,
@@ -150,6 +152,7 @@ impl Workspace {
             result: result.map_or(ResultStatus::None, |r| self.status_of_result(r, rules_text, cache)),
             summary: result.and_then(|r| self.summary_of_result(r)),
             review: result.map_or(ReviewStatus::NotStarted, |r| r.review),
+            draft: self.store().draft_count(&d.id),
             classifier: result.map(|r| (r.classifier_name.clone(), r.classifier_version)),
             source,
         }

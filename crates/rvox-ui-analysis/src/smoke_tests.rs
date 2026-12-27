@@ -135,7 +135,7 @@ fn bad_values_are_repaired() {
     let mut classifier = ClassifierState { active: 99, brush_radius: f32::NAN, opacity: 7.0, rename: Some((12, "x".into())), confirm_remove: Some(40), ..Default::default() };
     let mut features = FeaturesState { voxel_um: f64::NAN, scales_vox: [f64::NAN; SCALE_COUNT], ..Default::default() };
     let mut pick = PickState { brush_um: f64::INFINITY, tolerance: u32::MAX, ..Default::default() };
-    let mut count = CountState { min_um: f64::NAN, max_um: f64::NAN, drag_upper: Some(true) };
+    let mut count = CountState { min_um: f64::NAN, max_um: f64::NAN, drag_upper: Some(true), min_sphericity: f64::NAN, max_elongation: f64::NAN, ..Default::default() };
     let mut new = NewProjectState { diameter_um: f64::NAN, ..Default::default() };
     let mut review = ReviewState { selected: Some(999), place: usize::MAX, n: 0 };
     let mut compare = CompareState { measure: 50, factor: 50, ..Default::default() };
@@ -145,7 +145,7 @@ fn bad_values_are_repaired() {
     bad.points[1].group = 77;
     bad.dots.push(rvox_stats::Dot { group: 9, index: 9, x_offset: f64::NAN, value: f64::NAN });
     let mut hist = sample::count();
-    hist.histogram = vec![SizeBin { lo_um: f64::NAN, hi_um: f64::INFINITY, count: u32::MAX }];
+    hist.histogram = vec![Bin { lo: f64::NAN, hi: f64::INFINITY, count: u32::MAX }];
     let training = TrainingView { trained: true, seconds: f32::NAN, oob_accuracy: Some(f32::NAN), slice_ms: Some(f32::INFINITY), run: Some(RunView { label: String::new(), fraction: Some(f32::NAN) }), ..Default::default() };
     w.settle(&mut |ui| {
         classifier_panel(ui, &sample::classifier(), &mut classifier);
@@ -379,6 +379,9 @@ fn count_clicks_and_limit_drag() {
         assert_eq!(click(&view, &mut state, "count.from-classifier"), [CountAction::CountFromClassifier]);
         assert_eq!(click(&view, &mut state, "count.save"), [CountAction::SaveResult]);
         assert_eq!(click(&view, &mut state, "count.export"), [CountAction::ExportTable]);
+        assert_eq!(click(&view, &mut state, "count.export.volume"), [CountAction::ExportVolume]);
+        let blocked = CountView { volume_blocked: Some("No".into()), ..view.clone() };
+        assert_eq!(click(&blocked, &mut state, "count.export.volume"), []);
         let busy = CountView { run: Some(RunView::default()), ..view.clone() };
         assert_eq!(click(&busy, &mut state, "count.cancel"), [CountAction::Cancel]);
         assert_eq!(click(&busy, &mut state, "count.save"), []);
@@ -408,6 +411,86 @@ fn count_clicks_and_limit_drag() {
         assert_eq!(got.len(), 1, "{got:?}");
         assert!(matches!(got[0], CountAction::SetLimits { min_um, max_um } if min_um == 26.0 && (max_um - 62.0).abs() < 0.5), "{got:?}");
     }
+}
+
+#[test]
+fn shape_limits_unfold_and_reset() {
+    for width in [NARROW, WIDE] {
+        let mut state = CountState { min_sphericity: 0.8, max_elongation: 2.0, ..sample::count_state() };
+        let view = sample::count();
+        let mut w = Window::new(width);
+        let mut got = Vec::new();
+        let mut f = |ui: &mut Ui| got.extend(count_panel(ui, &view, &mut state));
+        w.settle(&mut f);
+        // The section is folded at the start: its controls are not there.
+        assert!(rvox_ui_help::rect_of(&w.ctx, "count.shape.reset").is_none());
+        w.click("count.shape", &mut f);
+        for _ in 0..8 {
+            w.settle(&mut f);
+        }
+        w.click("count.shape.reset", &mut f);
+        assert_eq!(got, [CountAction::SetShape { min_sphericity: 0.6, max_elongation: 2.5 }]);
+    }
+}
+
+#[test]
+fn the_surface_rule_is_chosen() {
+    for width in [NARROW, WIDE] {
+        let mut state = sample::count_state();
+        let view = sample::count();
+        let mut w = Window::new(width);
+        let mut got = Vec::new();
+        {
+            let mut f = |ui: &mut Ui| got.extend(count_panel(ui, &view, &mut state));
+            w.click("count.surface", &mut f);
+            for _ in 0..8 {
+                w.settle(&mut f);
+            }
+            // The last radio button drawn is "away".
+            w.click("count.surface.mode", &mut f);
+        }
+        assert_eq!(got, [CountAction::SetSurface]);
+        assert_eq!((state.surface, state.surface_um), (SurfaceMode::Away, 30.0));
+    }
+}
+
+#[test]
+fn the_object_volume_window_exports_and_closes() {
+    let view = ObjectsExportView { size: [100, 100, 50], voxel_um: [2.5; 3], step: 2, objects: 12, bits: 16 };
+    for width in [NARROW, WIDE] {
+        for (id, want) in [("count.export.volume.start", ObjectsExportAction::Export), ("count.export.volume.close", ObjectsExportAction::Close)] {
+            let mut state = ObjectsExportState::default();
+            let mut w = Window::new(width);
+            let mut got = Vec::new();
+            let mut f = |ui: &mut Ui| got.extend(objects_export_dialog(ui.ctx(), &view, &mut state));
+            w.click(id, &mut f);
+            assert_eq!(got, [want]);
+        }
+    }
+}
+
+#[test]
+fn a_typed_surface_distance_is_taken_when_it_is_complete() {
+    let mut state = CountState { surface: SurfaceMode::Near, surface_um: 30.0, ..sample::count_state() };
+    let view = sample::count();
+    let mut w = Window::new(WIDE);
+    let mut got = Vec::new();
+    {
+        let mut f = |ui: &mut Ui| got.extend(count_panel(ui, &view, &mut state));
+        w.click("count.surface", &mut f);
+        for _ in 0..8 {
+            w.settle(&mut f);
+        }
+        w.click("count.surface.distance", &mut f);
+        // The field is open for typing with its text selected.
+        w.frame(vec![Event::Text("1".into())], &mut f);
+        w.frame(vec![Event::Text("5".into())], &mut f);
+        w.settle(&mut f);
+        w.key(Key::Enter, &mut f);
+        w.settle(&mut f);
+    }
+    assert_eq!(got, [CountAction::SetSurface]);
+    assert_eq!(state.surface_um, 15.0);
 }
 
 #[test]

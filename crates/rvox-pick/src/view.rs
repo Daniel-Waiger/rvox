@@ -325,6 +325,31 @@ pub fn pick_peak(volume: &Volume, ray: &Ray, vis: &Visibility, depth_vox: f32, d
     scene.first_visible(&march).map(|(k, hit)| scene.peak_behind(&march, k, hit, depth_vox, drop))
 }
 
+/// Is a voxel visible: inside the clip box, on the kept side of the clip plane, and with a
+/// value that the window and the lookup table show? The same rules as [`pick`] applies to the
+/// samples of a ray, here for the centre of one voxel. False for a voxel outside the volume.
+pub fn voxel_visible(volume: &Volume, vis: &Visibility, voxel: [u32; 3]) -> bool {
+    let Some(scene) = Scene::new(volume, vis) else { return false };
+    let d = scene.voxels.dims;
+    if (0..3).any(|a| voxel[a] >= d[a]) {
+        return false;
+    }
+    // The centre of voxel i of n lies at uvw = (i + 0.5) / n, in world space at
+    // (uvw - 0.5) * box edge. Example: voxel 0 of 4 on an edge of 1.0 is at -0.375.
+    let uvw = Vec3::from_array(std::array::from_fn(|a| (voxel[a] as f32 + 0.5) / d[a] as f32));
+    let (min, max) = (scene.vis.clip_box.min, scene.vis.clip_box.max);
+    if (0..3).any(|a| uvw[a] < min[a] || uvw[a] > max[a]) {
+        return false;
+    }
+    if let Some(p) = scene.vis.clip_plane.filter(|p| p.enabled && !p.offset.is_nan()) {
+        // Points with dot(normal, p) > offset are cut away.
+        if p.normal.normalize_or(Vec3::Z).dot((uvw - 0.5) * scene.world_size) > p.offset {
+            return false;
+        }
+    }
+    scene.visible(scene.voxels.get(voxel[0], voxel[1], voxel[2]))
+}
+
 /// [`pick_peak`] for many rays at once, in ray order.
 pub(crate) fn pick_all(volume: &Volume, rays: &[Ray], vis: &Visibility, depth_vox: f32, drop: u32) -> Vec<Option<PickHit>> {
     let Some(scene) = Scene::new(volume, vis) else { return vec![None; rays.len()] };

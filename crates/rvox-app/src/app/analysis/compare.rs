@@ -268,6 +268,7 @@ fn view_of(w: &Workspace, c: &Comparison) -> CompareView {
         dots: c.dots.clone(),
         missing: c.missing.iter().map(|(id, why)| (w.display_name(id), why.clone())).collect(),
         stale: c.stale,
+        drafts: c.drafts,
     }
 }
 
@@ -296,8 +297,11 @@ fn rule_lines(text: &str) -> Vec<String> {
         _ => {}
     }
     match (get("shell_um"), number("shell_um")) {
-        (_, Some(shell)) => lines.push(format!("Shell: only objects within {shell} {um} of the specimen")),
-        (Some(_), None) => lines.push("Shell: none, objects at any distance count".to_string()),
+        (_, Some(shell)) if get("shell_side") == Some("away") => {
+            lines.push(format!("Surface rule: only objects farther than {shell} {um} from the specimen"));
+        }
+        (_, Some(shell)) => lines.push(format!("Surface rule: only objects within {shell} {um} of the specimen")),
+        (Some(_), None) => lines.push("Surface rule: none, objects at any distance count".to_string()),
         _ => {}
     }
     lines
@@ -328,11 +332,17 @@ fn provenance(w: &Workspace, request: &Request, rules: &str, c: &Comparison) -> 
         lines.push("No counting settings are open: the rules of the newest result are used".to_string());
     }
     lines.extend(rule_lines(rules));
+    if picked > 0 && lines.iter().any(|l| l.starts_with("Surface rule: only")) {
+        lines.push("The surface rule does not act on the counts that were picked by hand.".to_string());
+    }
     let yes = |b: bool| if b { "yes" } else { "no" };
     lines.push(format!("Grouped by: {}", request.factor));
     lines.push(format!("Only reviewed counts: {}", yes(request.reviewed_only)));
     lines.push(format!("Only current results: {}", yes(request.current_only)));
     lines.push(format!("Scans with a value: {}, without: {}", c.points.len(), c.missing.len()));
+    if c.drafts > 0 {
+        lines.push(format!("Scans with a draft count that is not saved: {}. Drafts take no part.", c.drafts));
+    }
     lines.extend(c.missing.iter().map(|(id, why)| format!("No value for {}: {why}", w.display_name(id))));
     lines.push(format!("Program: RVox {}", env!("CARGO_PKG_VERSION")));
     lines
@@ -723,8 +733,10 @@ mod tests {
         let lines = rule_lines(&CountSettings { shell_um: Some(30.0), ..settings() }.text());
         assert_eq!(lines.len(), 4, "{lines:?}");
         assert_eq!(lines[2], "Touching particles: split, depth 2 \u{b5}m");
-        assert_eq!(lines[3], "Shell: only objects within 30 \u{b5}m of the specimen");
-        assert_eq!(rule_lines(&settings().text())[3], "Shell: none, objects at any distance count");
+        assert_eq!(lines[3], "Surface rule: only objects within 30 \u{b5}m of the specimen");
+        let away = CountSettings { shell_um: Some(30.0), shell_side: rvox_count::ShellSide::Away, ..settings() };
+        assert_eq!(rule_lines(&away.text())[3], "Surface rule: only objects farther than 30 \u{b5}m from the specimen");
+        assert_eq!(rule_lines(&settings().text())[3], "Surface rule: none, objects at any distance count");
         assert!(rule_lines("").is_empty());
     }
 
