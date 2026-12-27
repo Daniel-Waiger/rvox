@@ -99,7 +99,7 @@ Text inside a scrolled panel counts only while it is visible.
 | `region.project` | The project tree at the left (only with an analysis project). |
 | `region.datasets`, `region.compare` | The central area of the **Datasets** tab and of the **Compare** tab. |
 | `region.side` | The side panel. `region.status`: the status bar. `region.timeline`: the flight recorder panel. |
-| `region.section.<name>` | The header bar of a side-panel section: `dataset`, `load-options`, `render`, `transfer-function`, `clipping`, `camera`, `flight-recorder`, `slice-view`, `measure`, `pick`, `count`, `review`, `classifier`, `features`, `training`, `project`, `classifiers`, `compare`, `where-the-numbers-come-from`. |
+| `region.section.<name>` | The header bar of a side-panel section: `dataset`, `load-options`, `render`, `transfer-function`, `clipping`, `camera`, `flight-recorder`, `slice-view`, `measure`, `prediction`, `pick`, `count`, `review`, `classifier`, `features`, `training`, `project`, `classifiers`, `compare`, `where-the-numbers-come-from`. |
 | `region.central` | The area right of / above the panels. |
 | `region.viewport` | The 3-D viewport (3D tab). |
 | `region.slice` | The slice area (Slice tab). `region.slice.xy`, `.xz`, `.yz`: one slice pane (in the ortho layout, the three panes). `region.slice.readout`: the crosshair read-out of the ortho layout. |
@@ -364,9 +364,10 @@ rvox annotate out/side.png --spec spec.json --out manual/side-annotated.png
 
 ## Tours of the analysis screens
 
-Four tours drive the analysis screens. Each says at its top how to run it:
-`docs/dev/tours/analysis-project.tour`, `analysis-train.tour`, `analysis-count.tour` and
-`analysis-compare.tour`. The train and count tours use the built-in phantom and need no project.
+These tours drive the analysis screens. Each says at its top how to run it:
+`docs/dev/tours/analysis-project.tour`, `analysis-train.tour`, `analysis-count.tour`,
+`analysis-compare.tour` and `analysis-predict3d.tour`. The train, count and predict3d tours use the
+built-in phantom and need no project.
 Their `m09-` shots are the pictures of chapter 9 of the manual: copy them to
 `docs/manual/img/09/` without the prefix.
 

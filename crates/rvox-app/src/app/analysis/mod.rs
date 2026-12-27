@@ -14,7 +14,9 @@
 //! | [`train::sections`] | the side panel of the Slice tab | Classifier, Features, Training |
 //! | [`slice_paint`], [`train::prepare_slice`], [`train::after_slice`] | the slice viewer | overlays, the brush |
 //! | [`count::sections`] | the side panel of the 3D tab | Pick, Count, Review |
-//! | [`count::viewport_input`], [`count::paint_viewport`], [`count::sync_overlay`] | the 3-D viewport | picking, the overlay |
+//! | [`predict3d::section`] | the side panel of the 3D tab | Prediction |
+//! | [`count::viewport_input`], [`count::paint_viewport`], [`predict3d::paint_viewport`] | the 3-D viewport | picking, legends |
+//! | [`predict3d::sync_overlay`] | before the 3-D picture | the one overlay: the objects or the prediction |
 //! | [`windows`] | `windows` | dialogs of the screens |
 //! | [`on_exit`] | `on_exit` | save what is open |
 
@@ -26,6 +28,7 @@ use rvox_ui_slice::SlicePaint;
 mod batch;
 pub(super) mod compare;
 pub(super) mod count;
+pub(super) mod predict3d;
 pub(super) mod project;
 pub(super) mod train;
 
@@ -52,6 +55,8 @@ pub(super) struct Analysis {
     batch: batch::Screen,
     pub train: train::Screen,
     pub count: count::Screen,
+    /// The prediction of the whole scan in the 3D view.
+    pub predict: predict3d::Screen,
     pub compare: compare::Screen,
 }
 
@@ -69,6 +74,7 @@ impl Analysis {
             batch: Default::default(),
             train: Default::default(),
             count: Default::default(),
+            predict: Default::default(),
             compare: Default::default(),
         }
     }
@@ -139,12 +145,15 @@ pub(super) fn poll(app: &mut RvoxApp, ctx: &egui::Context) {
         project::on_volume(app);
         train::on_volume(app);
         count::on_volume(app);
+        predict3d::on_volume(app);
     }
     project::poll(app, ctx);
     train::poll(app, ctx);
     // Before the count screen: it then reads a result that the run stored in this frame.
     batch::poll(app, ctx);
     count::poll(app, ctx);
+    // After the count screen: it sees the objects that arrived in this frame.
+    predict3d::poll(app, ctx);
     compare::poll(app, ctx);
 }
 
@@ -173,5 +182,6 @@ pub(super) fn windows(app: &mut RvoxApp, ctx: &egui::Context) {
 pub(super) fn on_exit(app: &mut RvoxApp) {
     train::on_exit(app);
     count::on_exit(app);
+    predict3d::on_exit(app);
     project::on_exit(app);
 }

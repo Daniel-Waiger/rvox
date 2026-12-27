@@ -209,6 +209,31 @@ impl Screen {
         }
     }
 
+    /// For the choice between the overlays of the 3-D view: a number that changes when the
+    /// objects or their colours change, whether there are objects, and whether a pick tool is
+    /// on.
+    pub(in crate::app) fn watch(&self) -> (u64, bool, bool) {
+        (self.draw.rev, self.table().is_some_and(|t| !t.objects().is_empty()), self.pick.tool != PickTool::Orbit)
+    }
+
+    /// Switch the pick tools off.
+    pub(in crate::app) fn orbit(&mut self) {
+        self.pick.tool = PickTool::Orbit;
+        self.stroke = None;
+    }
+
+    /// The overlay of the renderer is taken for something else: draw the objects anew when it
+    /// is theirs again.
+    pub(in crate::app) fn release_overlay(&mut self) {
+        if let Some(j) = self.draw.full.take() {
+            j.cancel.cancel();
+        }
+        self.draw.on_gpu = false;
+        self.draw.remake = false;
+        self.draw.drawn.clear();
+        self.draw.drawn_rev = self.draw.rev.wrapping_sub(1);
+    }
+
     /// The colour value of one object in the views.
     fn value_of(&self, o: &ObjectRecord) -> u8 {
         if self.selected == Some(o.id) {
@@ -572,6 +597,10 @@ fn rebuild_picks(app: &mut RvoxApp, mut records: Vec<ObjectRecord>, keys: Vec<[u
 
 fn start_count(app: &mut RvoxApp, ctx: &egui::Context) {
     if app.analysis.count.counting.is_some() || !ready(app) {
+        return;
+    }
+    if app.analysis.predict.is_running() {
+        app.state.info("Wait until the prediction of the 3D view has ended.");
         return;
     }
     let Some(volume) = app.state.volume.clone() else { return };
@@ -1099,12 +1128,17 @@ fn update_slice(app: &mut RvoxApp, ctx: &egui::Context) {
     s.draw.slice = Some((slice, rev, texture));
 }
 
+/// The colours of the objects in the 3-D view.
+pub(in crate::app) fn overlay_style() -> rvox_render::OverlayStyle {
+    rvox_render::OverlayStyle { colors: overlay::colors(), opacity: 1.0, enabled: true, labelled_only: false }
+}
+
 /// Before the 3-D picture is rendered: bring the overlay of the renderer up to date.
 pub(in crate::app) fn sync_overlay(app: &mut RvoxApp) {
     let s = &mut app.analysis.count;
     let Some(g) = app.gpu.as_mut() else { return };
     let Some(volume) = app.state.volume.clone() else { return };
-    let style = rvox_render::OverlayStyle { colors: overlay::colors(), opacity: 1.0, enabled: true };
+    let style = overlay_style();
     let dims = volume.dims();
 
     // A whole overlay that was made in a thread is ready.

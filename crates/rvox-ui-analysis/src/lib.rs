@@ -19,6 +19,7 @@
 //! | [`pick_panel`] | [`PickView`] | [`PickState`] | [`PickAction`] |
 //! | [`count_panel`] | [`CountView`] | [`CountState`] | [`CountAction`] |
 //! | [`review_panel`] | [`ReviewView`] | [`ReviewState`] | [`ReviewAction`] |
+//! | [`prediction_panel`] | [`PredictionView`] | [`PredictionState`] | [`PredictionAction`] |
 //! | [`object_table`] | `&[ObjectRow]` | [`ObjectTableState`] | [`ObjectTableAction`] |
 //! | [`compare_view`] | [`CompareView`] | [`CompareState`] | [`CompareAction`] |
 //!
@@ -35,6 +36,7 @@ pub mod features;
 pub mod new_project;
 pub mod pick;
 pub mod plot;
+pub mod prediction;
 pub mod project_tree;
 pub mod review;
 pub mod run_all;
@@ -48,6 +50,7 @@ pub use count::{CountAction, CountState, CountView, SizeBin, count_panel};
 pub use features::{FeaturesState, SCALE_COUNT, features_panel};
 pub use new_project::{NewProjectAction, NewProjectState, NewProjectView, NewScanView, ResolutionRow, new_project_dialog, resolution_rows};
 pub use pick::{PickAction, PickState, PickTool, PickView, pick_panel};
+pub use prediction::{OverlayChoice, PredictionAction, PredictionClassView, PredictionResultView, PredictionState, PredictionView, prediction_panel};
 pub use project_tree::{ProjectAction, ProjectTreeState, ProjectTreeView, TreeGroupView, TreeScanView, project_tree};
 pub use review::{ObjectColumn, ObjectRow, ObjectTableAction, ObjectTableState, ReviewAction, ReviewItem, ReviewState, ReviewView, object_table, review_panel, sort_rows};
 pub use run_all::{RunAllAction, RunAllState, RunAllView, RunProgressAction, RunProgressView, run_all_dialog, run_all_progress};

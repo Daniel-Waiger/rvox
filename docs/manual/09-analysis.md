@@ -13,6 +13,7 @@ The pictures in this chapter do not show the example dataset. They show a synthe
 - [The Datasets tab](#scans)
 - [Hide the group names](#scans.blind)
 - [Train a classifier](#train)
+- [Show the prediction in 3D](#predict)
 - [Count objects](#count)
 - [Review a count](#count.review)
 - [Compare groups](#compare)
@@ -385,6 +386,48 @@ NOTE: Large sizes make the work much slower.
 Training needs painted voxels of two classes or more. The classifier also learns from the labelled scans of the project that are not open. When their features or classes differ, a line names them.
 
 **Read the held-out check with care.** The classifier is a set of decision trees. Each tree learns from a part of the painted voxels and is tested on the rest. The line gives the share of right answers in these tests. It is optimistic: painted voxels next to each other are very similar, so the test voxels are almost like the training voxels. An honest test is a scan on which you painted nothing. Count it and check the result by eye.
+
+<a id="predict"></a>
+## Show the prediction in 3D
+
+**In short:** The classifier can give a class to each voxel of the whole scan. The **3D view** tab then shows the classes in their colours. The section **Prediction** is below the **Camera** section.
+
+**Details**
+
+![The 3D view with the classes of the prediction in their colours, and the section Prediction](img/09/predict-3d.png)
+
+*The built-in phantom with the prediction. A box at the top left of the picture names the colours.*
+
+You need a classifier that is trained in this session, or a saved classifier of the project. You do not need a project. You do not need to save the classifier.
+
+1. Train a classifier. See [Train a classifier](#train).
+2. Open the **3D view** tab.
+3. In the **Prediction** section, click **Show prediction in 3D**. A progress bar shows. You can use the program during the work.
+4. Clear the check box of a class to hide its colour.
+   To see objects inside other material, turn on **Show only the checked classes** and clear the check box of the outer class.
+5. Change the clip box, or carve the volume, to look inside. The colours are cut away with the data.
+
+The program starts this work only when you click.
+
+| Control or line | Function |
+|---|---|
+| <a id="predict.run"></a>**Show prediction in 3D** | Classifies the whole loaded scan and shows the result. After the first time, the button is **Make the prediction again**. |
+| <a id="predict.cancel"></a>**Cancel** | Stops the work. |
+| <a id="predict.state"></a>**Current** or **Not current** | **Not current** shows when the classifier changed after the prediction was made. Make the prediction again. |
+| <a id="predict.layer"></a>**Colours in 3D** | Selects the colours of the picture: **Prediction**, **Objects** (picked or counted objects) or **None**. |
+| <a id="predict.class"></a>Check box of a class | Shows or hides the colour of the class. |
+| <a id="predict.only"></a>**Show only the checked classes** | Leaves out all voxels that are not in a checked class. Use it to see objects inside other material. |
+| <a id="predict.opacity"></a>**Opacity** | How strongly the colours cover the volume. |
+
+The colours are those of the classes on the **Slice view** tab. A class with "background" or the word "air" in its name is not checked at the start. A class that is not checked has no colour. Its voxels still show as the transfer function gives them. **Show only the checked classes** removes these voxels from the picture.
+
+In the modes MIP, minimum and average, the first coloured class on each line of sight gives the colour. Clear the check box of an outer class to see the colour of an inner class.
+
+The picture has room for one set of colours. The newest action decides: a new prediction shows the prediction, and a pick or a count shows the objects. The box at the top left of the picture says which colours you see.
+
+The program classifies again only when you click. A scan that you open removes the prediction. When you close the program, the prediction is gone.
+
+NOTE: The prediction has the resolution of the loaded volume. With a decimation above 1, it is coarser than the scan.
 
 <a id="count"></a>
 ## Count objects
