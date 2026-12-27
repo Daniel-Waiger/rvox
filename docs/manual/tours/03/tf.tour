@@ -1,4 +1,4 @@
-# Chapter 3 pictures: the transfer function. Example data: the embryo scan (cached, opens fast).
+# Chapter 3 pictures: the transfer function. Example data: the example scan (cached, opens fast).
 # Raw pictures go to the --tour-out folder; make.sh crops, composes and annotates them.
 window 1600 900
 open ${RVOX_EXAMPLE_DATA}

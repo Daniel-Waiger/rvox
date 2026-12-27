@@ -339,7 +339,7 @@ mod tests {
     #[test]
     fn overlay_text_and_slice_tag() {
         assert_eq!(overlay_text(4, ""), "4");
-        assert_eq!(overlay_text(4, "  femur width "), "4  femur width");
+        assert_eq!(overlay_text(4, "  fibre width "), "4  fibre width");
         let long = overlay_text(12, &"x".repeat(80));
         assert!(long.starts_with("12  xxx") && long.ends_with('\u{2026}') && long.chars().count() <= 33, "{long}");
         assert_eq!(slice_tag("XY", 64, 128), "XY  slice 64 / 127");

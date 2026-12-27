@@ -357,8 +357,8 @@ Open, in the order of use:
 - The pictures of chapter 9 come from the tours in `docs/dev/tours/analysis-*.tour`
   (`shot m09-...`); they have no numbered pointers and there is no `docs/manual/tours/09/`.
   `img/07/menu-bar.png` and the window pictures of chapter 1 are from before the Project menu.
-- Rule 10: older tests and tours still hold words of one use case (labels in
-  `rvox-measure` tests, the name of the example tour). Not changed.
+- Rule 10: tests, comments, tours and docs/dev use neutral words. Two transfer-function presets
+  still have the names "Bone" and "Soft tissue": users type them, so the owner decides.
 
 ## 14. Website (2026-12-26)
 

@@ -43,7 +43,7 @@ wheel region.slice.xy 5 dur=1.0
 wait settled
 shot phantom-slice
 
-caption "Type a label first: new measurements join that organ" pos=top
+caption "Type a label first: new measurements join that region" pos=top
 click text:"none (unlabelled)"
 type "Sphere"
 key Enter

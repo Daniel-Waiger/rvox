@@ -9,7 +9,7 @@
 //! let cancel = CancelToken::new();
 //! let spacing = volume.spacing_um();
 //! // 1. drop foreground that is far from the specimen (optional)
-//! let mask = keep_near(&mask, &body, spacing, 100.0, &cancel)?;
+//! let mask = keep_near(&mask, &specimen, spacing, 100.0, &cancel)?;
 //! // 2. one id per object; touching objects are separated
 //! let split = SplitOptions { min_depth_um: 5.0, smooth_vox: 1.0 };
 //! let (ids, count) = split_touching(&mask, spacing, &split, &cancel)?;

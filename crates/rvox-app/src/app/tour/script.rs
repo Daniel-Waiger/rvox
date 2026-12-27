@@ -1013,7 +1013,7 @@ mod tests {
         assert_eq!(one("release ctrl"), Cmd::Release(Some(ModKey::Ctrl)));
         assert_eq!(one("hold L"), Cmd::Hold(ModKey::L));
         assert_eq!(one("release l"), Cmd::Release(Some(ModKey::L)));
-        assert_eq!(one(r#"type "femur" rate=20"#), Cmd::Type { text: "femur".into(), rate: 20.0 });
+        assert_eq!(one(r#"type "fibre" rate=20"#), Cmd::Type { text: "fibre".into(), rate: 20.0 });
     }
 
     #[test]
@@ -1038,7 +1038,7 @@ mod tests {
         assert_eq!(one("tool-option wand-tolerance=30 eight-connected=on"), Cmd::ToolOption { tolerance: Some(30), eight: Some(true), smoothing: None });
         assert_eq!(one("tool-option wand-smoothing=2"), Cmd::ToolOption { tolerance: None, eight: None, smoothing: Some(2) });
         assert_eq!(one("list-view label"), Cmd::ListView { by_label: true });
-        assert_eq!(one(r#"label "Left lung""#), Cmd::Label("Left lung".into()));
+        assert_eq!(one(r#"label "Left region""#), Cmd::Label("Left region".into()));
         assert_eq!(one("label"), Cmd::Label(String::new()));
         assert_eq!(one("clear-measurements"), Cmd::ClearMeasurements);
     }

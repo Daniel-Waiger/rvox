@@ -1,4 +1,4 @@
-# Chapter 7 pictures: menus, windows and dialogs. Example data: the embryo scan.
+# Chapter 7 pictures: menus, windows and dialogs. Example data: the example scan.
 window 1600 900
 open ${RVOX_EXAMPLE_DATA}
 wait loaded timeout=600

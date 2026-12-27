@@ -1,4 +1,4 @@
-# Chapter 4 pictures: the flight recorder and the export window. Example data: the embryo scan.
+# Chapter 4 pictures: the flight recorder and the export window. Example data: the example scan.
 window 1600 900
 open ${RVOX_EXAMPLE_DATA}
 wait loaded timeout=600

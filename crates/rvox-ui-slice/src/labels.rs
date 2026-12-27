@@ -226,7 +226,7 @@ mod tests {
         let mut l = MeasureList::new();
         let a = l.push(meas());
         let b = l.push(meas());
-        l.set_label(b, "femur");
+        l.set_label(b, "fibre");
         let fb = Color32::from_rgb(1, 2, 3);
         assert_eq!(measurement_color(&l, l.get(a).unwrap(), fb), fb);
         assert_eq!(measurement_color(&l, l.get(b).unwrap(), fb), label_color32(0));
@@ -234,14 +234,14 @@ mod tests {
 
     #[test]
     fn suggestions_filter_case_insensitively() {
-        let all = s(&["Left femur", "Tibia", "femur R", "Tibia"]);
-        assert_eq!(suggest_labels(&all, ""), s(&["Left femur", "Tibia", "femur R"]));
-        assert_eq!(suggest_labels(&all, "  "), s(&["Left femur", "Tibia", "femur R"]));
-        assert_eq!(suggest_labels(&all, "FEM"), s(&["Left femur", "femur R"]));
+        let all = s(&["Left fibre", "Pore", "fibre R", "Pore"]);
+        assert_eq!(suggest_labels(&all, ""), s(&["Left fibre", "Pore", "fibre R"]));
+        assert_eq!(suggest_labels(&all, "  "), s(&["Left fibre", "Pore", "fibre R"]));
+        assert_eq!(suggest_labels(&all, "FIB"), s(&["Left fibre", "fibre R"]));
         assert_eq!(suggest_labels(&all, "xyz"), Vec::<String>::new());
         // Exact match: offered once, first.
-        assert_eq!(suggest_labels(&all, "tibia"), s(&["Tibia"]));
-        assert_eq!(suggest_labels(&s(&["femur R", "femur"]), "femur"), s(&["femur", "femur R"]));
+        assert_eq!(suggest_labels(&all, "pore"), s(&["Pore"]));
+        assert_eq!(suggest_labels(&s(&["fibre R", "fibre"]), "fibre"), s(&["fibre", "fibre R"]));
         assert!(suggest_labels(&[], "a").is_empty());
     }
 

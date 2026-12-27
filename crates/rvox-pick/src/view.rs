@@ -461,7 +461,7 @@ mod tests {
         // alpha between two entries is blended: n = 2, alpha = value / 255 * 0.4
         let ramp = TfLut { rgba: vec![[0.0; 4], [0.0, 0.0, 0.0, 0.4]] };
         let at = |min_alpha| pick(&v, &along_x(), &Visibility { lut: Some(&ramp), min_alpha, ..Default::default() }).map(|h| h.value);
-        assert_eq!(at(0.1), Some(140)); // 140/255 * 0.4 = 0.22, the body (60) gives 0.094
+        assert_eq!(at(0.1), Some(140)); // 140/255 * 0.4 = 0.22, the sphere (60) gives 0.094
         assert_eq!(at(0.09), Some(140));
         assert_eq!(at(0.3), Some(250)); // 250/255 * 0.4 = 0.39
         assert_eq!(at(0.5), None);

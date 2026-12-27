@@ -40,7 +40,7 @@ const ROD: (u32, u32) = (48, 44);
 const CUBE: (u32, u32) = (64, 64);
 
 /// Settings in which only the three bright marks of the phantom are seen: the window starts
-/// above the grey values of the body and its skin.
+/// above the grey values of the sphere and its shell.
 fn settings(mode: RenderMode) -> RenderSettings {
     RenderSettings {
         mode,

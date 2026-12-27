@@ -159,32 +159,32 @@ pub fn distance_transform(
     Ok(Block { size: mask.size, data })
 }
 
-/// Keep only the foreground voxels whose distance to `body` (non-zero voxels of a second mask of
+/// Keep only the foreground voxels whose distance to `specimen` (non-zero voxels of a second mask of
 /// the same size) is at most `max_distance_um`: the "surface shell" rule that removes debris far
-/// from the specimen. Kept voxels keep their value; a foreground voxel inside the body has
-/// distance 0 and is kept. An empty body keeps nothing.
+/// from the specimen. Kept voxels keep their value; a foreground voxel inside the specimen has
+/// distance 0 and is kept. An empty specimen mask keeps nothing.
 ///
-/// Rule: keep voxel `p` when `min over body voxels b of |p - b| <= max_distance_um`, where
+/// Rule: keep voxel `p` when `min over specimen voxels b of |p - b| <= max_distance_um`, where
 /// `|p - b|` is the straight-line distance between the two voxel centres in micrometres.
-/// Example: voxel size 5 um, limit 20 um: voxels up to 4 steps straight out from the body stay.
+/// Example: voxel size 5 um, limit 20 um: voxels up to 4 steps straight out from the specimen stay.
 pub fn keep_near(
     mask: &BlockU8,
-    body: &BlockU8,
+    specimen: &BlockU8,
     spacing_um: [f64; 3],
     max_distance_um: f64,
     cancel: &CancelToken,
 ) -> Result<BlockU8> {
     check_block(mask, "mask")?;
-    check_block(body, "body")?;
+    check_block(specimen, "specimen")?;
     check_spacing(spacing_um)?;
-    if mask.size != body.size {
-        return Err(Error::invalid(format!("mask size {:?} and body size {:?} differ", mask.size, body.size)));
+    if mask.size != specimen.size {
+        return Err(Error::invalid(format!("mask size {:?} and specimen size {:?} differ", mask.size, specimen.size)));
     }
     if max_distance_um.is_nan() || max_distance_um < 0.0 {
         return Err(Error::invalid(format!("max distance must be 0 or more, got {max_distance_um}")));
     }
-    // "Inside" here means "not body", so the result is the squared distance to the body.
-    let d = squared_distances(|i| body.data[i] == 0, body.size, spacing_um, false, cancel)?;
+    // "Inside" here means "not specimen", so the result is the squared distance to the specimen.
+    let d = squared_distances(|i| specimen.data[i] == 0, specimen.size, spacing_um, false, cancel)?;
     // The tiny extra share keeps voxels that lie exactly at the limit despite rounding.
     let limit = max_distance_um * (1.0 + 1e-6);
     let data = mask
@@ -279,13 +279,13 @@ mod tests {
     #[test]
     fn keep_near_removes_far_voxels() {
         let cancel = CancelToken::new();
-        let mut body: BlockU8 = Block::new([12, 3, 3]);
-        body.set(0, 1, 1, 1);
+        let mut specimen: BlockU8 = Block::new([12, 3, 3]);
+        specimen.set(0, 1, 1, 1);
         let mut mask: BlockU8 = Block::new([12, 3, 3]);
         for x in 0..12 {
             mask.set(x, 1, 1, 9);
         }
-        let near = keep_near(&mask, &body, [5.0, 1.0, 1.0], 20.0, &cancel).unwrap();
+        let near = keep_near(&mask, &specimen, [5.0, 1.0, 1.0], 20.0, &cancel).unwrap();
         let kept: Vec<u32> = (0..12).filter(|&x| near.get(x, 1, 1) != 0).collect();
         assert_eq!(kept, vec![0, 1, 2, 3, 4]);
         assert_eq!(near.get(1, 1, 1), 9);
@@ -293,7 +293,7 @@ mod tests {
         let empty: BlockU8 = Block::new([12, 3, 3]);
         let none = keep_near(&mask, &empty, [1.0; 3], f64::INFINITY, &cancel).unwrap();
         assert!(none.data.iter().all(|&v| v == 0));
-        let all = keep_near(&mask, &body, [1.0; 3], f64::INFINITY, &cancel).unwrap();
+        let all = keep_near(&mask, &specimen, [1.0; 3], f64::INFINITY, &cancel).unwrap();
         assert_eq!(all, mask);
     }
 

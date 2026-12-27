@@ -5,7 +5,7 @@
 //! ```no_run
 //! use std::path::Path;
 //! // `path` may be a folder or any file inside the dataset folder.
-//! let stack = rvox_dataset::open_stack(Path::new(r"D:\scans\bone")).unwrap();
+//! let stack = rvox_dataset::open_stack(Path::new(r"D:\scans\sample")).unwrap();
 //! println!("{} slices of {}x{}", stack.files.len(), stack.info.width, stack.info.height);
 //! let (spacing_um, known) = stack.spacing_um();
 //! for w in rvox_dataset::check_stack(&stack) { eprintln!("warning: {w}"); }

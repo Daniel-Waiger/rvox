@@ -171,7 +171,7 @@ fn axes_are_not_flipped() {
 fn z_axis_and_clip_plane() {
     let g = need_gpu!();
     let mut r = renderer(g, &phantom::cube(64));
-    // Iso above the skin: only ball, rod and the +Z cube are hit; the cube is at the image centre.
+    // Iso above the outer shell: only ball, rod and the +Z cube are hit; the cube is at the image centre.
     let mut s = settings(RenderMode::Isosurface);
     s.iso_level = 0.6;
     let f = render(g, &mut r, (128, 128), &cam(), &s);

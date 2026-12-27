@@ -728,10 +728,10 @@ fn focus_field(p: &mut PanelFx, id: u32) {
 fn typing_in_a_label_reports_only_on_enter() {
     let mut p = PanelFx::new(500.0, 2);
     focus_field(&mut p, 1);
-    assert!(p.send(vec![text("Fem")]).is_empty());
-    assert!(p.send(vec![text("ur")]).is_empty());
+    assert!(p.send(vec![text("Fib")]).is_empty());
+    assert!(p.send(vec![text("re")]).is_empty());
     let a = p.send(vec![key(Key::Enter)]);
-    assert_eq!(renames(&a), [&MeasureAction::Rename(1, "Femur".into())], "{a:?}");
+    assert_eq!(renames(&a), [&MeasureAction::Rename(1, "Fibre".into())], "{a:?}");
     // The edit is over: nothing more is reported.
     assert!(p.send(vec![]).is_empty());
     assert!(p.state.edits.is_empty());
@@ -740,7 +740,7 @@ fn typing_in_a_label_reports_only_on_enter() {
 #[test]
 fn escape_restores_the_label_and_reports_nothing() {
     let mut p = PanelFx::new(500.0, 2);
-    p.label(1, "Tibia");
+    p.label(1, "Pore");
     focus_field(&mut p, 1);
     assert!(p.send(vec![text("xx")]).is_empty());
     let a = p.send(vec![key(Key::Escape)]);
@@ -755,7 +755,7 @@ fn escape_restores_the_label_and_reports_nothing() {
 fn losing_focus_commits_and_unchanged_text_does_not() {
     let mut p = PanelFx::new(500.0, 2);
     focus_field(&mut p, 1);
-    p.send(vec![text("Hip")]);
+    p.send(vec![text("Rim")]);
     let click = |p: &mut PanelFx| {
         let mut out = vec![];
         let q = pos2(5.0, 690.0);
@@ -765,9 +765,9 @@ fn losing_focus_commits_and_unchanged_text_does_not() {
         out
     };
     let a = click(&mut p);
-    assert_eq!(renames(&a), [&MeasureAction::Rename(1, "Hip".into())], "{a:?}");
+    assert_eq!(renames(&a), [&MeasureAction::Rename(1, "Rim".into())], "{a:?}");
     // Focus and leave again without typing.
-    p.label(1, "Hip");
+    p.label(1, "Rim");
     focus_field(&mut p, 1);
     let a = click(&mut p);
     assert!(renames(&a).is_empty(), "{a:?}");
@@ -776,27 +776,27 @@ fn losing_focus_commits_and_unchanged_text_does_not() {
 #[test]
 fn suggestions_list_existing_labels_and_a_click_commits() {
     let mut p = PanelFx::new(500.0, 3);
-    p.label(1, "Femur");
-    p.label(2, "Tibia");
+    p.label(1, "Fibre");
+    p.label(2, "Pore");
     focus_field(&mut p, 3);
     p.frames(2);
     assert!(p.has("suggest:0") && p.has("suggest:1"));
     // Typing filters the list.
-    p.send(vec![text("ti")]);
+    p.send(vec![text("po")]);
     p.frames(1);
     assert!(p.has("suggest:0"));
     let first = p.rect("suggest:0");
     assert!(first.height() > 0.0);
     let a = p.click_on("suggest:0");
-    assert_eq!(renames(&a), [&MeasureAction::Rename(3, "Tibia".into())], "{a:?}");
+    assert_eq!(renames(&a), [&MeasureAction::Rename(3, "Pore".into())], "{a:?}");
     assert!(p.state.edits.is_empty());
 }
 
 #[test]
 fn arrow_keys_and_enter_pick_a_suggestion() {
     let mut p = PanelFx::new(500.0, 3);
-    p.label(1, "Femur");
-    p.label(2, "Tibia");
+    p.label(1, "Fibre");
+    p.label(2, "Pore");
     focus_field(&mut p, 3);
     p.frames(2);
     assert!(p.send(vec![key(Key::ArrowDown)]).is_empty());
@@ -805,7 +805,7 @@ fn arrow_keys_and_enter_pick_a_suggestion() {
     let a = p.send(vec![key(Key::ArrowDown)]);
     assert!(a.is_empty());
     let a = p.send(vec![key(Key::Enter)]);
-    assert_eq!(renames(&a), [&MeasureAction::Rename(3, "Tibia".into())], "{a:?}");
+    assert_eq!(renames(&a), [&MeasureAction::Rename(3, "Pore".into())], "{a:?}");
 }
 
 #[test]
@@ -949,8 +949,8 @@ fn viewer_draws_labelled_and_unlabelled_measurements_in_label_colours() {
     let a = f.list.push(dummy(Kind::Line, false, s, vec![vec![p(1.0, 1.0), p(30.0, 30.0)]]));
     let b = f.list.push(dummy(Kind::Polygon, true, s, vec![vec![p(40.0, 40.0), p(80.0, 40.0), p(80.0, 80.0)]]));
     let c = f.list.push(dummy(Kind::Wand, true, s, vec![vec![p(5.0, 5.0), p(9.0, 5.0), p(9.0, 9.0)]]));
-    f.list.set_label(b, "femur");
-    f.list.set_label(c, "femur");
+    f.list.set_label(b, "fibre");
+    f.list.set_label(c, "fibre");
     f.selected = Some(b);
     f.run(vec![]);
     f.run(vec![]);

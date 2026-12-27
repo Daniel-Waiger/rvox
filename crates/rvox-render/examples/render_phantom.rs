@@ -16,9 +16,9 @@ fn demo_lut() -> TfLut {
             if v < 20.0 {
                 [0.0, 0.0, 0.0, 0.0]
             } else if v < 100.0 {
-                [0.15, 0.35, 0.9, 0.05] // body: faint blue haze
+                [0.15, 0.35, 0.9, 0.05] // sphere: faint blue haze
             } else if v < 160.0 {
-                [0.9, 0.5, 0.2, 0.35] // skin: orange
+                [0.9, 0.5, 0.2, 0.35] // outer shell: orange
             } else if v < 225.0 {
                 [0.3, 0.9, 0.35, 0.8] // rod / cube: green
             } else {

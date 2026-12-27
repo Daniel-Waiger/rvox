@@ -10,7 +10,7 @@
 //! // 2. Settings (never fails; corrupt file -> settings.bad.json + defaults).
 //! let mut settings = Settings::load();
 //! // 3. Open a dataset / project.
-//! settings.add_recent("D:/scans/mouse01");
+//! settings.add_recent("D:/scans/sample01");
 //! let _ = settings.save();
 //! // 4. Project files (`*.rvox.json`).
 //! let project = load_project(std::path::Path::new("a.rvox.json")).unwrap_or_default();

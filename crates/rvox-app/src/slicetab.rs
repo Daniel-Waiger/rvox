@@ -751,7 +751,7 @@ impl SliceTab {
             last = Some(self.list.push(m));
         }
         // Shared labels: the marker ball outlined on five XY slices (the middle one above and two
-        // and four slices to either side), two other shapes share "body", the polygon stays unlabelled.
+        // and four slices to either side), two other shapes share "specimen", the polygon stays unlabelled.
         let wand_seed = p(0.74, 0.50);
         let mid = d.z / 2;
         let mut ball = vec![];
@@ -769,7 +769,7 @@ impl SliceTab {
         }
         let ids: Vec<u32> = self.list.items.iter().filter(|m| m.slice == slice && matches!(m.kind, rvox_measure::Kind::Line | rvox_measure::Kind::Freehand)).map(|m| m.id).collect();
         for id in ids {
-            self.list.set_label(id, "body");
+            self.list.set_label(id, "specimen");
         }
         self.touch();
         self.selected = last;
@@ -991,10 +991,10 @@ mod tests {
         let mut t = SliceTab::new();
         t.on_volume(Some(&v));
         t.add_demo_measurements(&v).unwrap();
-        assert_eq!(t.list.labels(), ["marker ball", "body"]);
+        assert_eq!(t.list.labels(), ["marker ball", "specimen"]);
         let zs: Vec<u32> = t.list.ids_with_label("marker ball").iter().map(|i| t.list.get(*i).unwrap().slice.index).collect();
         assert_eq!(zs, [64, 60, 62, 66, 68]);
-        assert_eq!(t.list.ids_with_label("body").len(), 2);
+        assert_eq!(t.list.ids_with_label("specimen").len(), 2);
         assert_eq!(t.list.items.iter().filter(|m| m.label.is_empty()).count(), 1);
         let g = t.groups(&v).to_vec();
         let ball = g.iter().find(|g| g.label == "marker ball").unwrap();
@@ -1010,9 +1010,9 @@ mod tests {
         t.add_demo_measurements(&v).unwrap();
         let n_groups = t.groups(&v).len();
         // Typing an existing label in another case joins it and says so.
-        let (_, note) = t.apply_panel_action(MeasureAction::Rename(3, "BODY".into()), Some(&v));
-        assert_eq!(note.unwrap().1, "Joined existing label \"body\"");
-        assert_eq!(t.list.ids_with_label("body").len(), 3);
+        let (_, note) = t.apply_panel_action(MeasureAction::Rename(3, "SPECIMEN".into()), Some(&v));
+        assert_eq!(note.unwrap().1, "Joined existing label \"specimen\"");
+        assert_eq!(t.list.ids_with_label("specimen").len(), 3);
         assert_eq!(t.groups(&v).len(), n_groups - 1, "the unlabelled group is gone");
         // A fresh label is a plain note.
         let (_, note) = t.apply_panel_action(MeasureAction::Rename(3, "poly".into()), Some(&v));
@@ -1020,9 +1020,9 @@ mod tests {
         // Rename a group; then rename onto an existing one = merge.
         let (_, note) = t.apply_panel_action(MeasureAction::RenameLabel { from: "poly".into(), to: "polygon".into() }, Some(&v));
         assert!(note.unwrap().1.contains("renamed to \"polygon\""));
-        let (_, note) = t.apply_panel_action(MeasureAction::RenameLabel { from: "polygon".into(), to: "BODY".into() }, Some(&v));
-        assert_eq!(note.unwrap().1, "1 measurement merged into \"body\".");
-        let (_, note) = t.apply_panel_action(MeasureAction::MergeLabels { from: vec!["body".into()], into: "marker ball".into() }, Some(&v));
+        let (_, note) = t.apply_panel_action(MeasureAction::RenameLabel { from: "polygon".into(), to: "SPECIMEN".into() }, Some(&v));
+        assert_eq!(note.unwrap().1, "1 measurement merged into \"specimen\".");
+        let (_, note) = t.apply_panel_action(MeasureAction::MergeLabels { from: vec!["specimen".into()], into: "marker ball".into() }, Some(&v));
         assert_eq!(note.unwrap().1, "3 measurements merged into \"marker ball\".");
         assert_eq!(t.list.labels(), ["marker ball"]);
         assert_eq!(t.groups(&v).iter().find(|g| g.label == "marker ball").unwrap().ids.len(), 8);

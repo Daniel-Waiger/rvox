@@ -45,7 +45,7 @@ fn gpu_and_cpu_classify_a_tile_the_same() {
             ],
         };
 
-        // Training labels from the phantom itself, on every third voxel: air, body, dense parts.
+        // Training labels from the phantom itself, on every third voxel: air, specimen, dense parts.
         let mut points = Vec::new();
         let mut y = Vec::new();
         for z in (0..d.z).step_by(3) {

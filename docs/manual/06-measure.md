@@ -298,7 +298,7 @@ Without the check box, the region grows over the four sides of each pixel. On no
 
 Noise is a problem for the wand. Without **Smoothing**, the wand compares each pixel with the value of the seed pixel. If the noise is as big as the difference between the structure and its surroundings, the region has holes (pixels that are outside the range). The result also depends on the noise in the one seed pixel.
 
-In the example data, the noise (standard deviation) of a dense structure is about 6.6 grey values. The difference to the tissue around it is about 12 grey values. **Tolerance** 14 without **Smoothing** gives a ragged region with a perimeter of 354.3 mm. The status bar then shows the hint "The outline is ragged: increase Smoothing". The hint shows when **Smoothing** is 0 and the region has many holes or a very long outline.
+In the example data, the noise (standard deviation) of a dense structure is about 6.6 grey values. The difference to the material around it is about 12 grey values. **Tolerance** 14 without **Smoothing** gives a ragged region with a perimeter of 354.3 mm. The status bar then shows the hint "The outline is ragged: increase Smoothing". The hint shows when **Smoothing** is 0 and the region has many holes or a very long outline.
 
 The solution is **Smoothing**. Set it to 3 px, and click the same seed again (see the first picture of [Smoothing](#measure.smoothing)). The region is one shape, and its perimeter is 15.54 mm.
 

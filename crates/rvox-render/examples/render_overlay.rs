@@ -13,7 +13,7 @@ use rvox_render::{BackendPref, GpuContext, OverlayStyle, VolumeRenderer};
 const SIDE: u32 = 96;
 const TILE: u32 = 320;
 
-/// Air is clear, body and skin are a faint haze, the three marks are solid grey.
+/// Air is clear, the sphere and its shell are a faint haze, the three marks are solid grey.
 fn lut() -> TfLut {
     let rgba = (0..256)
         .map(|v| {

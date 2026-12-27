@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerate the README pictures from the embryo scan (needs Pillow and a built rvox.exe).
+"""Regenerate the README pictures from the example scan (needs Pillow and a built rvox.exe).
 
 Usage:  python docs/img/make_images.py [--hero-only | --card-only] [path\\to\\rvox.exe] [path\\to\\REC folder]
 
