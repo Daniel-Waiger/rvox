@@ -3,6 +3,7 @@
 //! (`headless`) and the command line (`cli`).
 
 pub mod app;
+pub mod bench;
 pub mod cli;
 pub mod clipdrag;
 pub mod export;

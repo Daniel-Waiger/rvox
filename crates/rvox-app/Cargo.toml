@@ -44,7 +44,9 @@ rvox-objects = { path = "../rvox-objects" }
 rvox-pick = { path = "../rvox-pick" }
 rvox-stats = { path = "../rvox-stats" }
 rvox-forest = { workspace = true }
+rvox-forest-gpu = { path = "../rvox-forest-gpu" }
 rvox-features = { workspace = true }
+rvox-features-gpu = { workspace = true }
 eframe = { workspace = true }
 egui = { workspace = true }
 egui-wgpu = { workspace = true }

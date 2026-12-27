@@ -169,7 +169,15 @@ pub enum Command {
         load: LoadArgs,
     },
     /// Print the GPU / system diagnostics report.
-    Diagnostics,
+    Diagnostics {
+        /// Also measure the speed of the graphics card and the processor (synthetic data,
+        /// less than a minute).
+        #[arg(long)]
+        benchmark: bool,
+        /// Graphics API: auto, vulkan, dx12 (default: from the settings file).
+        #[arg(long, value_parser = parse_backend)]
+        backend: Option<GpuBackend>,
+    },
     /// Play an exported MP4 movie in the default web browser.
     Play {
         /// The MP4 movie to play.
@@ -301,8 +309,8 @@ mod tests {
     #[test]
     fn gui_with_and_without_path() {
         assert_eq!(p(&[]).unwrap().path, None);
-        let c = p(&["D:/scans/mouse"]).unwrap();
-        assert_eq!(c.path, Some(PathBuf::from("D:/scans/mouse")));
+        let c = p(&["D:/scans/sample"]).unwrap();
+        assert_eq!(c.path, Some(PathBuf::from("D:/scans/sample")));
         assert!(c.command.is_none());
     }
 
@@ -325,7 +333,11 @@ mod tests {
 
     #[test]
     fn other_commands_and_errors() {
-        assert!(matches!(p(&["diagnostics"]).unwrap().command, Some(Command::Diagnostics)));
+        assert_eq!(p(&["diagnostics"]).unwrap().command, Some(Command::Diagnostics { benchmark: false, backend: None }));
+        assert_eq!(
+            p(&["diagnostics", "--benchmark", "--backend", "dx12"]).unwrap().command,
+            Some(Command::Diagnostics { benchmark: true, backend: Some(GpuBackend::Dx12) })
+        );
         assert!(matches!(p(&["info", "x"]).unwrap().command, Some(Command::Info { .. })));
         let t = p(&["turntable", "x", "--out", "m.avi", "--seconds", "3", "--fps", "24"]).unwrap();
         assert!(matches!(t.command, Some(Command::Turntable { seconds, fps, .. }) if seconds == 3.0 && fps == 24.0));

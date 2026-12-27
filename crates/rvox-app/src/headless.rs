@@ -223,9 +223,15 @@ pub fn info(path: &Path, load: &LoadArgs, settings: &Settings) -> Result<()> {
     Ok(())
 }
 
-pub fn diagnostics(settings: &Settings) -> Result<()> {
-    let d = collect_diagnostics(settings, None);
+pub fn diagnostics(settings: &Settings, backend: GpuBackend, benchmark: bool) -> Result<()> {
+    let settings = Settings { gpu_backend: backend, ..settings.clone() };
+    let d = collect_diagnostics(&settings, None);
     println!("{}", d.to_text());
+    if benchmark {
+        crate::bench::run(backend_pref(backend), None, &mut std::io::stdout()).context("could not write the benchmark")?;
+    } else {
+        println!("Speed test: run `rvox diagnostics --benchmark` to measure the graphics card and the processor.");
+    }
     Ok(())
 }
 
@@ -253,7 +259,7 @@ pub fn run(cmd: Command, backend: Option<GpuBackend>) -> Result<()> {
             self::turntable(&path, &out, seconds, fps, &render, &load, &settings, backend)
         }
         Command::Info { path, load } => info(&path, &load, &settings),
-        Command::Diagnostics => diagnostics(&settings),
+        Command::Diagnostics { benchmark, backend: own } => diagnostics(&settings, own.unwrap_or(backend), benchmark),
         Command::Update { action } => update(action, settings),
         Command::Play { movie, no_open } => {
             if no_open {

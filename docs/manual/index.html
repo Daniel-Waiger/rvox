@@ -4439,6 +4439,66 @@ Notes:
 </tbody>
 </table>
 <p>Send the report when the 3D view is black or very slow, when the program names no GPU, or when the program stops. The report holds the path of your user folder. You can remove it before you send the report.</p>
+<p><a id="speed-test"></a></p>
+<h3 id="speed-test-2">Speed test</h3>
+<p class="short"><strong>In short:</strong> <code>rvox diagnostics --benchmark</code> measures how fast your graphics card and your processor do the heavy work.</p>
+<p><strong>Details</strong></p>
+<p>Type the command in a command window. It prints the diagnostics report and then the speed test. The test makes its own data in the memory, so it needs no dataset and writes no files. It takes less than a minute. Add <code>--backend vulkan</code> or <code>--backend dx12</code> to compare the two graphics APIs. A step that your graphics card cannot do says "not possible" and gives the reason.</p>
+<p>Sample output (your numbers will be different):</p>
+<pre><code class="language-text">Benchmark (synthetic data, less than a minute)
+----------------------------------------------
+Adapter:          NVIDIA RTX A6000 (Vulkan)
+
+Volume upload to the graphics card
+  8-bit           512 x 512 x 512, 128 MB:    5294 MB/s (24 ms)
+  16-bit          512 x 512 x 512, 256 MB:    5838 MB/s (44 ms)
+
+Test classifier: 100 trees, 4754 nodes, 3 classes, 4 features (the features of a new session)
+
+Classification on the graphics card, tile 128 x 128 x 128 (median of 5)
+  features              1.8 ms     1169.4 million voxels/s
+  forest               17.9 ms      117.0 million voxels/s
+  label readback        8.1 ms        985 MB/s   (8.0 MB, 4 bytes per voxel)
+  prob. readback       18.6 ms       1291 MB/s   (24.0 MB, 12 bytes per voxel)
+  tile                 27.8 ms       75.3 million voxels/s   (features + forest + labels)
+
+Classification on the processor, tile 96 x 96 x 96, 40 threads
+  features             36.1 ms       24.5 million voxels/s
+  forest               74.5 ms       11.9 million voxels/s
+  both                110.6 ms        8.0 million voxels/s
+
+Benchmark time: 1 s
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Line</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Volume upload</td>
+<td>How fast a volume goes to the graphics card. This counts when you open a dataset.</td>
+</tr>
+<tr>
+<td>features, forest</td>
+<td>The two steps of the classifier, for one tile (a block of the volume).</td>
+</tr>
+<tr>
+<td>label readback</td>
+<td>How fast the class of each voxel comes back to the computer.</td>
+</tr>
+<tr>
+<td>prob. readback</td>
+<td>How fast the class probabilities come back. The program reads them for the uncertainty of small regions.</td>
+</tr>
+<tr>
+<td>tile</td>
+<td>The time for one tile, without the probabilities. More million voxels/s is faster.</td>
+</tr>
+</tbody>
+</table>
 <p><a id="log"></a></p>
 <h3 id="log-window">Log window</h3>
 <p class="short"><strong>In short:</strong> The <strong>Log</strong> window shows the latest lines of the log file. Use it to see what the program did.</p>
@@ -4747,8 +4807,8 @@ Notes:
 </tr>
 <tr>
 <td><code>diagnostics</code></td>
-<td>Prints the diagnostics report.</td>
-<td><code>rvox diagnostics</code></td>
+<td>Prints the diagnostics report. <code>--benchmark</code> also measures the speed of the graphics card and the processor (see <a href="#speed-test">Speed test</a>). <code>--backend auto\|vulkan\|dx12</code> chooses the graphics API.</td>
+<td><code>rvox diagnostics --benchmark</code></td>
 </tr>
 <tr>
 <td><code>demo</code></td>
