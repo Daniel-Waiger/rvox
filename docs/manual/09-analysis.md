@@ -530,7 +530,7 @@ NOTE: Large sizes still take more time than small sizes.
 | <a id="train.predict"></a>**Count this scan (3D tab)** | Goes to the **3D view** tab. There, use [Count from the classifier result](#count.from-classifier). |
 | <a id="train.save"></a>**Save as new version** | Stores the classifier as the next version. The button shows the number, for example **Save as v2**. Older versions stay. See the warning below. |
 
-**Strokes that are not trained.** Strokes that you paint while **Live update** is off are not in the classifier. A warning above the save button then says: **The classifier does not include the latest strokes. Turn on Live update to train it.** When you save the classifier at that time, the status bar says that the saved version does not include the latest strokes. The program does not keep this warning after you close it.
+**Strokes that are not trained.** Strokes that you paint while **Live update** is off are not in the classifier. A warning below the save button then says: **The classifier does not include the latest strokes. Turn on Live update to train it.** When you save the classifier at that time, the status bar says that the saved version does not include the latest strokes. The program does not keep this warning after you close it.
 
 **Live update.** When it is off, the program only stores the voxels that you paint.
 

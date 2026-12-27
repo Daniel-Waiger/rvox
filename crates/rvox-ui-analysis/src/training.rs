@@ -204,14 +204,9 @@ pub fn training_panel(ui: &mut Ui, view: &TrainingView, state: &mut TrainingStat
     {
         action = Some(TrainingAction::Cancel);
     }
-    if let Some(a) = check_part(ui, &view.check, state) {
-        action = Some(a);
-    }
+    // The buttons come before the checks: the result of a check is long and would push them
+    // out of the window.
     ui.separator();
-    // With live update on, the training follows each stroke by itself.
-    if view.trained && view.strokes_not_trained && !state.live_update {
-        warning_box(ui, NOT_TRAINED_TEXT);
-    }
     ui.horizontal_wrapped(|ui| {
         let ready = view.trained && view.run.is_none();
         if tip(ui.add_enabled(ready, egui::Button::new("Count this scan (3D tab)")), "train.predict").clicked() {
@@ -222,6 +217,13 @@ pub fn training_panel(ui: &mut Ui, view: &TrainingView, state: &mut TrainingStat
             action = Some(TrainingAction::SaveVersion);
         }
     });
+    // With live update on, the training follows each stroke by itself.
+    if view.trained && view.strokes_not_trained && !state.live_update {
+        warning_box(ui, NOT_TRAINED_TEXT);
+    }
+    if let Some(a) = check_part(ui, &view.check, state) {
+        action = Some(a);
+    }
     action
 }
 
