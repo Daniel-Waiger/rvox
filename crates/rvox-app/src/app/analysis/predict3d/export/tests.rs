@@ -5,6 +5,8 @@ use super::*;
 use rvox_core::{FeatureKind, IntensityWindow, Neighbourhood, Volume, phantom};
 use rvox_train::{Compute, Session, feature_set_um};
 use std::path::Path;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 fn class(name: &str, color: [u8; 3]) -> ClassDef {
     ClassDef { name: name.into(), color }
@@ -132,16 +134,18 @@ fn a_cancelled_or_failed_export_leaves_no_folder() {
     // A cancel in the middle: the thread cancels when the first slices are written.
     let cancel = CancelToken::new();
     let progress = Progress::default();
+    let ended = Arc::new(AtomicBool::new(false));
     let watch = {
-        let (cancel, progress) = (cancel.clone(), progress.clone());
+        let (cancel, progress, ended) = (cancel.clone(), progress.clone(), ended.clone());
         std::thread::spawn(move || {
-            while progress.total() == 0 || progress.fraction() == 0.0 {
+            while (progress.total() == 0 || progress.fraction() == 0.0) && !ended.load(Ordering::Relaxed) {
                 std::hint::spin_loop();
             }
             cancel.cancel();
         })
     };
     let result = export(&good, &cancel, &progress);
+    ended.store(true, Ordering::Relaxed);
     watch.join().unwrap();
     match result {
         Err(Error::Cancelled) => assert!(empty(), "the unfinished folder is gone"),
