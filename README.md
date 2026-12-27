@@ -1,7 +1,7 @@
 <p align="center">
   <a href="https://github.com/Daniel-Waiger/rvox"><img alt="Visits" src="https://hits.sh/github.com/Daniel-Waiger/rvox.svg?label=visits"></a>
-  <a href="https://github.com/Daniel-Waiger/rvox/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/Daniel-Waiger/rvox/total?label=downloads"></a>
-  <a href="https://github.com/Daniel-Waiger/rvox/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/Daniel-Waiger/rvox?style=flat&label=stars"></a>
+  <a href="https://github.com/Daniel-Waiger/rvox/releases"><img alt="Downloads" src="https://raw.githubusercontent.com/Daniel-Waiger/rvox/badges/downloads.svg"></a>
+  <a href="https://github.com/Daniel-Waiger/rvox/stargazers"><img alt="Stars" src="https://raw.githubusercontent.com/Daniel-Waiger/rvox/badges/stars.svg"></a>
 </p>
 
 <p align="center">
