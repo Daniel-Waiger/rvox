@@ -30,8 +30,8 @@ move win:0.75,0.99
 wait 2
 shot train-02a-live-off caption=off cursor=off
 click train.live
-wait frames 2
-shot train-02b-live-working caption=off cursor=off
+wait settled
+shot train-02b-live-on caption=off cursor=off
 move text:"Weakest class"
 wait 4
 shot train-02-prediction caption=off cursor=off

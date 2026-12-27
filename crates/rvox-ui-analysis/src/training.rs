@@ -153,6 +153,8 @@ pub fn training_panel(ui: &mut Ui, view: &TrainingView, state: &mut TrainingStat
     }
     if view.trained {
         report(ui, view);
+    } else if state.live_update {
+        hint(ui, "Not trained yet. Paint voxels of two classes or more.");
     } else {
         hint(ui, "Not trained yet. Paint voxels of two classes or more, then click Live update.");
     }
