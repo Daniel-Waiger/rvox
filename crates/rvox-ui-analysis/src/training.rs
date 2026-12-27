@@ -115,13 +115,16 @@ fn report(ui: &mut Ui, view: &TrainingView) {
 
 /// Size of the "Live update" button. It does not change with the text or the spinner.
 const LIVE_SIZE: egui::Vec2 = egui::vec2(184.0, 28.0);
+/// Fill of the "Live update" button while it is on.
+const LIVE_ON_FILL: Color32 = Color32::from_rgb(34, 150, 84);
 
 /// The "Live update" toggle: a normal button when off, filled when on, with a spinner while
 /// the program works. True when it was clicked (`state` then holds the new value).
 fn live_button(ui: &mut Ui, view: &TrainingView, state: &mut TrainingState) -> bool {
     let on = state.live_update;
     let button = if on {
-        let fill = if view.accent == Color32::TRANSPARENT { ui.visuals().selection.bg_fill } else { view.accent };
+        // A fixed, bright green: "on" must be clear at a glance on every section colour.
+        let fill = LIVE_ON_FILL;
         egui::Button::new(egui::RichText::new("Live update: on").strong().color(Color32::WHITE))
             .fill(fill)
             .stroke(egui::Stroke::new(1.5, Color32::WHITE))
