@@ -308,6 +308,49 @@ fn a_click_starts_live_update_and_a_new_scan_ends_it() {
 }
 
 #[test]
+fn strokes_after_the_training_are_said() {
+    let folder = tempfile::tempdir().unwrap();
+    let a = target(folder.path(), "scan_a");
+    let mut s = screen(Some(a.clone()));
+    let stale = |s: &Screen| s.training_view("CPU".into(), false, 2, Vec::new()).strokes_not_trained;
+    three_strokes(&mut s);
+    // Nothing is trained yet: there is nothing to save.
+    assert!(!stale(&s));
+    s.set_live(true);
+    s.train_if_due();
+    wait(&mut s, |s| s.training.is_none());
+    assert!(!stale(&s));
+    assert_eq!(saved_line("grains", 1, stale(&s)), ("Classifier \"grains\" saved as version 1.".into(), false));
+
+    s.set_live(false);
+    stroke(&mut s, 0, MIDDLE, [22.0, 18.0], [25.0, 18.0]);
+    assert!(stale(&s));
+    // Nothing trains by itself.
+    s.train_if_due();
+    assert!(s.training.is_none());
+    let (line, warn) = saved_line("grains", 2, stale(&s));
+    assert!(warn && line.ends_with("It does not include the latest strokes."), "{line}");
+
+    assert_eq!(s.save(), Ok(true));
+    // Another scan of the project: the saved classifier does not know those strokes either.
+    let model = s.session.as_ref().unwrap().classifier().unwrap().clone();
+    s.open(phantom::cube(32), IntensityWindow { lo: 0.0, hi: 1.0 }, Some(&model), Some(target(folder.path(), "scan_b")));
+    assert!(stale(&s));
+    // Another project: nothing to say.
+    let other = tempfile::tempdir().unwrap();
+    s.open(phantom::cube(32), IntensityWindow { lo: 0.0, hi: 1.0 }, Some(&model), Some(target(other.path(), "scan_a")));
+    assert!(!stale(&s));
+
+    // Live update trains them: the warning goes.
+    s.open(phantom::cube(32), IntensityWindow { lo: 0.0, hi: 1.0 }, Some(&model), Some(a));
+    assert!(stale(&s));
+    s.set_live(true);
+    s.train_if_due();
+    wait(&mut s, |s| s.training.is_none());
+    assert!(!stale(&s), "{:?}", s.message);
+}
+
+#[test]
 fn a_second_click_cancels_the_run() {
     let mut s = screen(None);
     three_strokes(&mut s);
