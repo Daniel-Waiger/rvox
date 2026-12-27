@@ -77,6 +77,7 @@
 //!     below: prediction_tex.as_ref().map(|t| OverlayLayer { texture: t, opacity: 0.4 }),
 //!     above: Some(OverlayLayer { texture: &labels_tex, opacity: 0.7 }),
 //!     brush: Some(Brush { radius, erase: false }), // `None`: the measuring tools work
+//!     wipe: Some(wipe), // `below` right of the line only; keep `out.wipe` when it is given
 //! };
 //! let out = viewer.show_painted(ui, input, extras, paint);
 //! for event in &out.brush_events {
@@ -105,6 +106,8 @@
 //!   is the ellipse that is painted.
 //! * Each viewer (also each pane of the orthogonal layout) takes its own overlays and brush
 //!   and reports only the strokes that start on its own image.
+//! * The wipe line has one handle. A press on the handle drags the line and nothing else,
+//!   with a brush or a tool; everywhere else the tool works as without a line.
 //!
 //! # Mouse and keyboard
 //! * Left button: the active tool. Line: press-drag-release. Freehand: press and draw.
@@ -131,7 +134,7 @@ mod smoke_tests;
 mod viewer;
 
 pub use brush::{Brush, BrushEvent, brush_outline, brush_pixels, clamp_brush_point, stroke_points};
-pub use overlay::{OverlayLayer, SlicePaint, overlay_image};
+pub use overlay::{OverlayLayer, SlicePaint, overlay_image, wipe_geometry};
 pub use format::{format_area_um2, format_length_um, plane_name, sig_digits};
 pub use logic::{
     CrossSegments, Xform, clamp_pan, crosshair_segments, dist_point_polyline, dist_point_segment, fit_xform, hit_test, path_length_um, pixel_aspect, point_in_polygon, scale_bar,

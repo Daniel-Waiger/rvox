@@ -23,6 +23,7 @@
 //! | [`review_panel`] | [`ReviewView`] | [`ReviewState`] | [`ReviewAction`] |
 //! | [`prediction_panel`] | [`PredictionView`] | [`PredictionState`] | [`PredictionAction`] |
 //! | [`export_dialog`] | [`ExportView`] | [`ExportState`] | [`ExportAction`] |
+//! | [`objects_export_dialog`] | [`ObjectsExportView`] | [`ObjectsExportState`] | [`ObjectsExportAction`] |
 //! | [`object_table`] | `&[ObjectRow]` | [`ObjectTableState`] | [`ObjectTableAction`] |
 //! | [`compare_view`] | [`CompareView`] | [`CompareState`] | [`CompareAction`] |
 //!
@@ -31,6 +32,7 @@
 //!
 //! The help topics of the controls are registered in `rvox-ui-help/src/topics.rs`.
 
+pub mod check;
 pub mod classifier;
 pub mod common;
 pub mod compare;
@@ -39,6 +41,7 @@ pub mod features;
 pub mod groups;
 pub mod lock;
 pub mod new_project;
+pub mod objects_export;
 pub mod pick;
 pub mod plot;
 pub mod prediction;
@@ -48,14 +51,18 @@ pub mod run_all;
 pub mod scan_table;
 pub mod training;
 
+pub use check::{CheckClassView, CheckResultView, CheckScanView, CheckView};
 pub use classifier::{BrushTool, ClassView, ClassifierAction, ClassifierState, ClassifierView, PaintIn, classifier_panel};
 pub use common::{ResultMark, ReviewMark, RunView};
 pub use compare::{CompareAction, CompareGroupView, ComparePointView, CompareState, CompareView, compare_view};
-pub use count::{CountAction, CountState, CountView, SizeBin, count_panel};
+pub use count::{Bin, CountAction, CountState, CountView, DraftView, SurfaceMode, SurfaceView, count_panel};
 pub use features::{FeaturesState, SCALE_COUNT, features_panel};
 pub use groups::{FactorGroupsView, GroupRowView, GroupsAction, GroupsState, GroupsView, groups_panel};
 pub use lock::{LockHolderView, LockedAction, LockedView, locked_dialog};
 pub use new_project::{NewProjectAction, NewProjectState, NewProjectView, NewScanView, ResolutionRow, new_project_dialog, resolution_rows};
+pub use objects_export::{
+    ObjectsExportAction, ObjectsExportState, ObjectsExportView, objects_export_bytes, objects_export_dialog,
+};
 pub use pick::{PickAction, PickState, PickTool, PickView, pick_panel};
 pub use prediction::{
     ExportAction, ExportFormat, ExportState, ExportView, OverlayChoice, PredictionAction, PredictionClassView, PredictionResultView, PredictionState,
@@ -64,7 +71,7 @@ pub use prediction::{
 pub use project_tree::{ProjectAction, ProjectTreeState, ProjectTreeView, TreeGroupView, TreeScanView, project_tree};
 pub use review::{ObjectColumn, ObjectRow, ObjectTableAction, ObjectTableState, ReviewAction, ReviewItem, ReviewState, ReviewView, object_table, review_panel, sort_rows};
 pub use run_all::{RunAllAction, RunAllState, RunAllView, RunProgressAction, RunProgressView, run_all_dialog, run_all_progress};
-pub use scan_table::{FactorView, LevelView, ScanRowView, ScanTableAction, ScanTableState, ScanTableView, SourceMark, scan_table};
+pub use scan_table::{FactorView, GreyMark, LevelView, ScanRowView, ScanTableAction, ScanTableState, ScanTableView, SourceMark, scan_table};
 pub use training::{GroupCoverView, TrainingAction, TrainingState, TrainingView, training_panel};
 
 // The smoke tests share the sample data of the gallery, which names this crate.

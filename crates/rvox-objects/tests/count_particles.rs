@@ -117,6 +117,7 @@ fn fifteen_particles_are_counted() {
 
     // 2. Train on the labelled voxels.
     let set = FeatureSet {
+        version: 0,
         neighbourhood: Neighbourhood::Volume3D,
         features: vec![
             FeatureSpec { kind: FeatureKind::Smoothed, sigma_vox: 1.0 },

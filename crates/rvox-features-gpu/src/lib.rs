@@ -12,6 +12,7 @@
 //! use rvox_core::{FeatureKind, FeatureSet, FeatureSpec, Neighbourhood};
 //! let gpu = rvox_features_gpu::GpuFeatures::new(device, queue)?;
 //! let set = FeatureSet {
+//!     version: rvox_core::FEATURE_VERSION,
 //!     neighbourhood: Neighbourhood::Volume3D,
 //!     features: vec![FeatureSpec { kind: FeatureKind::Smoothed, sigma_vox: 1.0 }],
 //! };
@@ -34,6 +35,11 @@
 //! The float entry points ([`GpuFeatures::compute`], [`GpuFeatures::compute_to_buffer`]) are
 //! for data that is already float.
 //!
+//! ## Large scales on a reduced copy
+//! A feature set of version 1 with scales above 4 voxels is computed with
+//! [`GpuFeatures::compute_levels_to_buffer`] from `rvox_features::tile_levels`; the other
+//! entry points refuse such a set.
+//!
 //! ## Tile size
 //! All buffers of a tile must fit in the limits of the device. Cut the volume into roughly
 //! cubic cores of side `cbrt(gpu.max_core_voxels(channels, set.halo()))`. Too large a tile
@@ -49,6 +55,7 @@
 //! * Values that are not numbers (NaN) in the input give undefined results around them.
 
 mod gpu;
+mod levels;
 mod plan;
 mod raw;
 
@@ -61,7 +68,7 @@ pub use raw::upload_bytes;
 
 /// The WGSL sources as `(name, source)`, for validation tests.
 pub fn shader_sources() -> Vec<(&'static str, &'static str)> {
-    vec![("blur", gpu::BLUR_WGSL), ("derive", gpu::DERIVE_WGSL), ("unpack", gpu::UNPACK_WGSL)]
+    vec![("blur", gpu::BLUR_WGSL), ("derive", gpu::DERIVE_WGSL), ("unpack", gpu::UNPACK_WGSL), ("enlarge", levels::ENLARGE_WGSL)]
 }
 
 #[cfg(test)]
@@ -90,6 +97,8 @@ mod tests {
         }
         // Every entry point the Rust side asks for exists, and there is no unused one.
         let mut wanted: Vec<String> = Entry::ALL.iter().map(|e| e.name().to_string()).collect();
+        // The enlargement has a pipeline of its own (`levels.rs`).
+        wanted.push("enlarge".to_string());
         found.sort();
         wanted.sort();
         assert_eq!(found, wanted);
@@ -100,7 +109,9 @@ mod tests {
     fn uniform_block_matches_rust() {
         for (name, source) in shader_sources() {
             let module = naga::front::wgsl::parse_str(source).unwrap();
-            let (block, size) = if name == "unpack" {
+            let (block, size) = if name == "enlarge" {
+                ("Params", std::mem::size_of::<levels::Params>())
+            } else if name == "unpack" {
                 ("Unpack", std::mem::size_of::<raw::UnpackUniform>())
             } else {
                 ("Params", std::mem::size_of::<gpu::Params>())

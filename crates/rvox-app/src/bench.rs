@@ -170,6 +170,7 @@ fn upload(g: &GpuContext, side: u32, bytes: u32) -> Result<String> {
 fn feature_set() -> FeatureSet {
     let f = |kind, sigma_vox| FeatureSpec { kind, sigma_vox };
     FeatureSet {
+        version: rvox_core::FEATURE_VERSION,
         neighbourhood: Neighbourhood::Volume3D,
         features: vec![
             f(FeatureKind::Smoothed, 1.0),

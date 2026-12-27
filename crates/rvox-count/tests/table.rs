@@ -262,3 +262,26 @@ fn a_person_can_mark_a_whole_count_as_checked() {
     assert_eq!(t.review_status(), ReviewStatus::NotStarted);
     let _ = std::fs::remove_dir_all(&folder);
 }
+
+#[test]
+fn shape_histograms_and_what_the_limits_take_out() {
+    let mut t = table();
+    // Sphericities 0.95, 0.95, 0.7, 0.5, 0.9, 0.9, 0.9 in bins of 0.25 from 0 to 1.
+    let bins = t.histogram(|o| o.sphericity, 0.0, 1.0, 4);
+    assert_eq!(bins.iter().map(|b| b.2).collect::<Vec<_>>(), [0, 0, 2, 5]);
+    assert_eq!((bins[2].0, bins[2].1), (0.5, 0.75));
+    // Elongations from 1 to 6: a value above the range goes into the last bin.
+    let bins = t.histogram(|o| o.elongation, 1.0, 3.0, 2);
+    assert_eq!(bins.iter().map(|b| b.2).collect::<Vec<_>>(), [6, 1]);
+    assert!(t.histogram(|o| o.elongation, 2.0, 2.0, 4).is_empty() && t.histogram(|o| o.elongation, 0.0, 1.0, 0).is_empty());
+
+    // With the start limits one object is long and thin; no object is out by sphericity
+    // alone (object 4 is taken by its elongation, object 5 by its size).
+    assert_eq!(t.out_by_shape(), (0, 1));
+    // A strict sphericity limit takes the two particles of 30 um and both near the limits.
+    t.apply_rules(&ObjectRules { min_sphericity: 0.96, max_elongation: 10.0, ..rules() });
+    let (round, long) = t.out_by_shape();
+    assert_eq!(long, 0);
+    assert!(round >= 4, "{round}");
+    assert_eq!(t.summary().particles, 0);
+}

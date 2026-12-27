@@ -1,0 +1,70 @@
+# The wipe line between the slice and the prediction: train on the built-in phantom, turn
+# "Wipe line" on, drag the round handle, and show that a press on the handle does not paint.
+# No dataset and no project are needed.
+#
+#   rvox --tour docs/dev/tours/analysis-wipe.tour --tour-out out/wipe
+
+window 1600 900
+phantom 96
+wait loaded
+tab slice
+wait settled
+section "Slice view" close
+section "Measure" close
+wait 0.5
+
+click train.paint
+drag slice.xy:0.72,0.50 slice.xy:0.77,0.50 dur=0.6
+key 2
+drag slice.xy:0.38,0.30 slice.xy:0.55,0.27 dur=0.8
+drag slice.xy:0.40,0.62 slice.xy:0.55,0.70 dur=0.8
+click text:Background
+drag slice.xy:0.05,0.06 slice.xy:0.25,0.05 dur=0.8
+drag slice.xy:0.94,0.60 slice.xy:0.94,0.92 dur=0.8
+click train.live
+wait settled
+
+click train.overlay.wipe
+wait 1
+shot wipe-01-on caption=off cursor=off
+# Painting is on: the pointer on the handle turns into the double arrow, and a drag moves
+# the line. No voxel is painted.
+move wipe.handle.xy
+wait 1
+shot wipe-02-hover caption=off
+drag wipe.handle.xy slice.xy:0.62,0.93 dur=1.0
+wait 0.5
+shot wipe-03-dragged caption=off
+# The manual picture: the slice area with the line.
+move win:0.75,0.99
+wait 0.5
+shot m09-train-wipe crop=region.slice pad=0 cursor=off
+
+# Another slice: the line stays where it is.
+wheel slice.xy:0.3,0.5 -6 dur=0.5
+wait settled
+shot wipe-04-other-slice caption=off cursor=off
+wheel slice.xy:0.3,0.5 6 dur=0.5
+
+# Each pane of the Ortho layout has its own line.
+plane ortho
+wait settled
+wait 2
+drag wipe.handle.xz slice.xz:0.3,0.9 dur=0.8
+wait 0.5
+shot wipe-05-ortho caption=off
+
+# The other planes on their own.
+plane xz
+wait settled
+shot wipe-06-xz caption=off cursor=off
+plane yz
+wait settled
+shot wipe-07-yz caption=off cursor=off
+plane xy
+wait settled
+
+# The slider still works; the uncertainty is cut in the same way.
+click train.overlay.uncertainty
+wait 1
+shot wipe-08-uncertainty caption=off cursor=off

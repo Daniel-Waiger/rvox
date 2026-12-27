@@ -28,6 +28,7 @@ use rvox_ui_slice::SlicePaint;
 mod batch;
 pub(super) mod compare;
 pub(super) mod count;
+mod export_folder;
 pub(super) mod predict3d;
 pub(super) mod project;
 pub(super) mod train;
@@ -167,9 +168,10 @@ pub(super) fn poll(app: &mut RvoxApp, ctx: &egui::Context) {
 /// What the slice viewer draws over a slice: the overlays of the screens and the brush.
 pub(super) fn slice_paint(analysis: &Analysis, slice: SliceRef) -> SlicePaint<'_> {
     let mut paint = analysis.train.paint(slice);
-    // The objects of the Count screen take a layer that the Train screen leaves free.
+    // The objects of the Count screen take a layer that the Train screen leaves free. The
+    // layer below is cut by the wipe line, which is for the prediction only.
     let objects = analysis.count.layer(slice);
-    if paint.below.is_none() {
+    if paint.below.is_none() && paint.wipe.is_none() {
         paint.below = objects;
     } else if paint.above.is_none() {
         paint.above = objects;

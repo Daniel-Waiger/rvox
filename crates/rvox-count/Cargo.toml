@@ -11,6 +11,7 @@ rvox-labels = { workspace = true }
 rvox-objects = { path = "../rvox-objects" }
 rvox-pick = { path = "../rvox-pick" }
 rvox-project = { path = "../rvox-project" }
+serde = { workspace = true }
 serde_json = { workspace = true }
 log = { workspace = true }
 

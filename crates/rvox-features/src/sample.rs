@@ -77,6 +77,7 @@ mod tests {
 
     fn all_features(neighbourhood: Neighbourhood, sigma: f32) -> FeatureSet {
         FeatureSet {
+            version: 0,
             neighbourhood,
             features: FeatureKind::ALL.iter().map(|&kind| FeatureSpec { kind, sigma_vox: sigma }).collect(),
         }

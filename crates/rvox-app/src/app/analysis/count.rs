@@ -6,6 +6,8 @@
 
 pub(super) mod job;
 mod overlay;
+mod draft;
+mod export;
 
 use super::super::{RvoxApp, Tab};
 use crate::sections;
@@ -15,19 +17,19 @@ use job::{CountInput, CountOutput, CountProgress, Outcome, PickDone, PickInput, 
 use overlay::{Item, Signature};
 use rvox_core::{
     BlockU8, CLASS_CLUMP, CLASS_DEBRIS, CLASS_ELONGATED, CLASS_PARTICLE, CancelToken, ClassifierRef, ObjectRecord,
-    ObjectState, Progress, TfLut, VoxelBox,
+    ObjectState, PixelClassifier, Progress, TfLut, VoxelBox,
 };
 use rvox_count::{
-    CountSettings, Method, OVERLAY_CLUMP, OVERLAY_FOUND, OVERLAY_PICKED, OVERLAY_REJECTED, OVERLAY_SELECTED,
-    ObjectTable, Picker,
+    CountLimits, CountSettings, Method, OVERLAY_CLUMP, OVERLAY_FOUND, OVERLAY_OUTSIDE, OVERLAY_PICKED, OVERLAY_REJECTED,
+    OVERLAY_SELECTED, ObjectTable, Picker, ShellSide,
 };
 use rvox_labels::DenseReader;
 use rvox_measure::{Axis, SliceRef};
 use rvox_pick::Ray;
 use rvox_ui_analysis::{
-    CountAction, CountState, CountView, ObjectRow, ObjectTableAction, ObjectTableState, PickAction, PickState, PickTool,
-    PickView, ReviewAction, ReviewItem, ReviewState, ReviewView, RunView, SizeBin, count_panel, object_table,
-    pick_panel, review_panel,
+    Bin, CountAction, CountState, CountView, ObjectRow, ObjectTableAction, ObjectTableState, PickAction, PickState, PickTool,
+    PickView, ReviewAction, ReviewItem, ReviewState, ReviewView, RunView, SurfaceMode, SurfaceView, count_panel,
+    object_table, pick_panel, review_panel,
 };
 use rvox_ui_help::tip;
 use rvox_ui_slice::{OverlayLayer, SLICE_TEXTURE_OPTIONS};
@@ -38,8 +40,12 @@ use std::sync::atomic::Ordering;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::Duration;
 
-/// Bars of the size histogram.
+/// Bars of the size histogram and of the shape histograms.
 const BINS: usize = 14;
+/// Right end of the elongation histogram: at least this, at most `LONG_MOST` (objects that are
+/// longer still are in the last bar).
+const LONG_LEAST: f64 = 4.0;
+const LONG_MOST: f64 = 8.0;
 /// More changed boxes than this on a label-backed result: the overlay is made anew in a thread.
 const MAX_DIRTY_BOXES: usize = 200;
 /// Opacity of the overlay colours on a slice (of 255).
@@ -65,9 +71,84 @@ struct Other {
     /// Label value of the particle class in that file.
     particle: u8,
     tiling_line: String,
-    method: Method,
+    /// What made the table; `None` = a classifier that is not saved in a project.
+    method: Option<Method>,
+    /// The trees of that classifier, to know it again when it is saved later.
+    forest: Option<Box<rvox_core::Forest>>,
     /// Read back from the project.
     stored: bool,
+    /// Not (or not only) what the project holds as a result: it belongs in the draft.
+    changed: bool,
+    /// The surface rule that the objects were really made with. It can differ from the rule
+    /// that is set now, and it is what a saved result and an export say.
+    surface: Surface,
+    /// The objects that the surface rule left out: they are drawn, not listed.
+    dropped: Vec<ObjectRecord>,
+    /// The decisions of the user by the place and size of their object, so that they survive
+    /// when the objects are made again (another surface rule).
+    decided: Decided,
+}
+
+/// A surface rule: the distance (`None` = no rule) and the side that is kept.
+type Surface = (Option<f64>, ShellSide);
+
+fn surface_of(s: &CountSettings) -> Surface {
+    (s.shell_um, if s.shell_um.is_some() { s.shell_side } else { ShellSide::Near })
+}
+
+/// The surface rule of a stored settings text ([`CountSettings::text`]).
+fn surface_in_text(text: &str) -> Surface {
+    let line = |key: &str| text.lines().find_map(|l| l.strip_prefix(key));
+    let um = line("shell_um=").and_then(|v| v.parse::<f64>().ok());
+    let away = um.is_some() && line("shell_side=") == Some("away");
+    (um, if away { ShellSide::Away } else { ShellSide::Near })
+}
+
+/// The settings that the table on the screen belongs to: those in force, with the surface rule
+/// that its objects were really made with (none for picked objects).
+fn settings_of_table(app: &RvoxApp) -> Option<CountSettings> {
+    let mut settings = app.analysis.settings?;
+    let s = &app.analysis.count;
+    (settings.shell_um, settings.shell_side) = match (s.shown, &s.other) {
+        (Shown::Other, Some(o)) => o.surface,
+        _ => (None, ShellSide::Near),
+    };
+    Some(settings)
+}
+
+/// Box and voxels of an object: the same object of the same labels has the same ones.
+type ObjectKey = ([u32; 3], [u32; 3], u64);
+/// What the user decided: state, class and count.
+type Decided = HashMap<ObjectKey, (ObjectState, String, u32)>;
+
+fn object_key(o: &ObjectRecord) -> ObjectKey {
+    (o.bbox.origin, o.bbox.size, o.voxels)
+}
+
+/// Note the decisions of a table (also the ones that were taken back since).
+fn note_decisions(decided: &mut Decided, table: &ObjectTable) {
+    for o in table.objects() {
+        if matches!(o.state, ObjectState::Accepted | ObjectState::Rejected) {
+            decided.insert(object_key(o), (o.state, o.class.clone(), o.count));
+        } else {
+            decided.remove(&object_key(o));
+        }
+    }
+}
+
+/// Give the objects of a new table the decisions that were made about them before.
+fn apply_decisions(table: &mut ObjectTable, decided: &Decided) {
+    let matches: Vec<(u32, ObjectState, String, u32)> = table
+        .objects()
+        .iter()
+        .filter_map(|o| decided.get(&object_key(o)).map(|(state, class, count)| (o.id, *state, class.clone(), *count)))
+        .collect();
+    for (id, state, class, count) in matches {
+        match state {
+            ObjectState::Accepted => table.set_class(id, &class, count),
+            _ => table.set_state(id, state),
+        };
+    }
 }
 
 impl Drop for Other {
@@ -94,13 +175,19 @@ struct CountJob {
     progress: CountProgress,
     labels: PathBuf,
     temp: bool,
-    classifier: ClassifierRef,
+    /// The stored version of the classifier; `None` = it is not saved.
+    classifier: Option<ClassifierRef>,
+    forest: Option<Box<rvox_core::Forest>>,
+    /// Only the objects are made again; the settings of before are restored when this does not
+    /// end well.
+    recount: Option<CountSettings>,
 }
 
 struct LoadJob {
     rx: Receiver<rvox_core::Result<ObjectTable>>,
     method: Method,
     labels: Option<PathBuf>,
+    surface: Surface,
 }
 
 /// The whole overlay being made in a thread.
@@ -140,7 +227,11 @@ struct Draw {
 #[derive(Default)]
 struct Lists {
     rows: Vec<ObjectRow>,
-    bins: Vec<SizeBin>,
+    bins: Vec<Bin>,
+    round: Vec<Bin>,
+    long: Vec<Bin>,
+    longest: f64,
+    out_by_shape: (u32, u32),
     queue: Vec<ReviewItem>,
 }
 
@@ -175,6 +266,12 @@ pub(in crate::app) struct Screen {
     exporting: Option<Receiver<Option<Result<PathBuf, String>>>>,
     /// There are objects or decisions that are not saved in a project.
     unsaved: bool,
+    /// Counts the changes of the work, for the autosave (`count/draft.rs`).
+    edits: u64,
+    /// The draft of the open project scan.
+    draft: draft::State,
+    /// "Export object volume".
+    volume_export: export::State,
     /// The counting settings were made here from picked objects.
     own_settings: bool,
     /// The settings text that the tables were made with.
@@ -213,7 +310,8 @@ impl Screen {
     /// objects or their colours change, whether there are objects, and whether a pick tool is
     /// on.
     pub(in crate::app) fn watch(&self) -> (u64, bool, bool) {
-        (self.draw.rev, self.table().is_some_and(|t| !t.objects().is_empty()), self.pick.tool != PickTool::Orbit)
+        let any = self.table().is_some_and(|t| !t.objects().is_empty()) || !self.dropped().is_empty();
+        (self.draw.rev, any, self.pick.tool != PickTool::Orbit)
     }
 
     /// Switch the pick tools off.
@@ -253,12 +351,21 @@ impl Screen {
         }
     }
 
-    /// The objects to draw, in the order of the table.
+    /// The objects that the surface rule left out of the table that is shown.
+    fn dropped(&self) -> &[ObjectRecord] {
+        match (self.shown, &self.other) {
+            (Shown::Other, Some(o)) => &o.dropped,
+            _ => &[],
+        }
+    }
+
+    /// The objects to draw: those of the table, then those that the surface rule left out.
     fn items(&self, dims: rvox_core::Dims, spacing: [f64; 3]) -> Vec<Item> {
         let inside = |o: &&ObjectRecord| (0..3).all(|a| o.bbox.end()[a] <= dims.as_array()[a]);
-        self.table().map_or_else(Vec::new, |t| {
-            t.objects().iter().filter(inside).map(|o| Item::new(o, self.value_of(o), spacing)).collect()
-        })
+        let listed = self.table().map_or(&[][..], ObjectTable::objects);
+        let listed = listed.iter().filter(inside).map(|o| Item::new(o, self.value_of(o), spacing));
+        let dropped = self.dropped().iter().filter(inside).map(|o| Item::new(o, OVERLAY_OUTSIDE, spacing));
+        listed.chain(dropped).collect()
     }
 
     /// The label file that the objects shown are drawn from, when there is one.
@@ -302,11 +409,12 @@ impl Screen {
         let mut lists = Lists::default();
         if let Some(t) = self.table() {
             lists.rows = t.objects().iter().map(row).collect();
-            lists.bins = t
-                .size_histogram(BINS)
-                .into_iter()
-                .map(|(lo_um, hi_um, count)| SizeBin { lo_um, hi_um, count })
-                .collect();
+            let bars = |v: Vec<(f64, f64, u32)>| v.into_iter().map(|(lo, hi, count)| Bin { lo, hi, count }).collect();
+            lists.bins = bars(t.size_histogram(BINS));
+            lists.round = bars(t.histogram(|o| o.sphericity, 0.0, 1.0, BINS));
+            lists.longest = t.objects().iter().map(|o| o.elongation).filter(|e| e.is_finite()).fold(1.0, f64::max);
+            lists.long = bars(t.histogram(|o| o.elongation, 1.0, lists.longest.ceil().clamp(LONG_LEAST, LONG_MOST), BINS));
+            lists.out_by_shape = t.out_by_shape();
             lists.queue = t.review_queue().iter().filter_map(|&id| t.get(id)).map(review_item).collect();
         }
         if self.selected.is_some_and(|id| self.table().is_none_or(|t| t.get(id).is_none())) {
@@ -326,12 +434,24 @@ impl Screen {
         }
     }
 
+    /// The user changed the work: it is not saved, and the draft is out of date.
+    fn touched(&mut self) {
+        self.unsaved = true;
+        self.edits += 1;
+        if self.shown == Shown::Other
+            && let Some(o) = &mut self.other
+        {
+            o.changed = true;
+        }
+    }
+
     /// A thread is working: the window must be drawn again to take its result.
     fn busy(&self) -> bool {
         self.picking.is_some()
             || self.counting.is_some()
             || self.loading.is_some()
             || self.exporting.is_some()
+            || self.volume_export.busy()
             || !self.queue.is_empty()
     }
 
@@ -352,6 +472,7 @@ impl Screen {
             j.cancel.cancel();
         }
         self.loading = None;
+        self.volume_export.stop();
         self.queue.clear();
         self.stroke = None;
     }
@@ -504,12 +625,12 @@ fn finish_pick(app: &mut RvoxApp, done: PickDone) {
                 app.state.info("Object picked.");
             }
         }
-        Outcome::Found(n) => {
+        Outcome::Found(n, place) => {
             if n > 0 {
                 s.history.push((None, 1));
-                app.state.info(format!("Found {} like the picked ones.", plural(n, "more object", "more objects")));
+                app.state.info(format!("Found {} like the picked ones {place}.", plural(n, "more object", "more objects")));
             } else {
-                app.state.info("No more objects like the picked ones were found.");
+                app.state.info(format!("No more objects like the picked ones were found {place}."));
             }
         }
         Outcome::Removed => s.history.push((None, 1)),
@@ -578,12 +699,14 @@ fn rebuild_picks(app: &mut RvoxApp, mut records: Vec<ObjectRecord>, keys: Vec<[u
     let s = &mut app.analysis.count;
     s.picks = table;
     s.keys = keys;
+    s.edits += 1;
     if s.picks.is_some() {
         s.show(Shown::Picks);
         s.unsaved = true;
         s.selected = selected.and_then(|k| s.keys.iter().position(|&x| x == k)).map(|i| i as u32 + 1);
-    } else if s.other.is_some() {
+    } else if let Some(changed) = s.other.as_ref().map(|o| o.changed) {
         s.show(Shown::Other);
+        s.unsaved = changed;
     } else {
         s.show(Shown::Picks);
         s.unsaved = false;
@@ -595,6 +718,27 @@ fn rebuild_picks(app: &mut RvoxApp, mut records: Vec<ObjectRecord>, keys: Vec<[u
 
 // ------------------------------------------------------------- the classifier count
 
+/// The classifier that a count uses now, and its stored version when it has one: the
+/// classifier of the training session (trained here, saved or not), else the one in use from
+/// the project. No project is needed.
+fn classifier_for_count(analysis: &super::Analysis) -> Option<(&PixelClassifier, Option<&ClassifierRef>)> {
+    let saved = analysis.classifier.as_ref();
+    match analysis.train.model().0 {
+        // The same trees as the stored version: it is that version.
+        Some(model) => match saved.filter(|(_, c)| c.forest == model.forest) {
+            Some((r, c)) => Some((c, Some(r))),
+            None => Some((model, None)),
+        },
+        None => saved.map(|(r, c)| (c, Some(r))),
+    }
+}
+
+/// The stored version with these trees, when the classifier in use is that one.
+fn saved_version_of(in_use: Option<&(ClassifierRef, PixelClassifier)>, forest: Option<&rvox_core::Forest>) -> Option<Method> {
+    let (reference, c) = in_use?;
+    (Some(&c.forest) == forest).then(|| Method::Classifier(reference.clone()))
+}
+
 fn start_count(app: &mut RvoxApp, ctx: &egui::Context) {
     if app.analysis.count.counting.is_some() || !ready(app) {
         return;
@@ -604,7 +748,7 @@ fn start_count(app: &mut RvoxApp, ctx: &egui::Context) {
         return;
     }
     let Some(volume) = app.state.volume.clone() else { return };
-    let Some((classifier_ref, classifier)) = app.analysis.classifier.clone() else {
+    let Some((classifier, classifier_ref)) = classifier_for_count(&app.analysis).map(|(c, r)| (c.clone(), r.cloned())) else {
         app.state.info("Train or load a classifier first.");
         return;
     };
@@ -632,13 +776,17 @@ fn start_count(app: &mut RvoxApp, ctx: &egui::Context) {
         .map(|t| t.diameter_um);
 
     // Where the label file goes: into the result folder of the scan, else a temporary file.
+    // Without a saved classifier, or in a read-only project, there is no result folder.
     let mut labels = None;
+    let writable = !app.analysis.read_only();
     if let Some(scan) = app.analysis.scan.clone()
+        && let Some(classifier_ref) = &classifier_ref
+        && writable
         && let Some(w) = app.analysis.workspace.as_mut()
     {
         let text = settings.map(|s| s.text()).unwrap_or_default();
         let store = w.store_mut();
-        match store.begin_result(&scan, &classifier_ref, &text).and_then(|r| store.resolve_file(&r.labels_file)) {
+        match store.begin_result(&scan, classifier_ref, &text).and_then(|r| store.resolve_file(&r.labels_file)) {
             Ok(path) => labels = Some(path),
             Err(e) => app.state.warn(format!("The classes are kept in a temporary file: {e}")),
         }
@@ -650,15 +798,23 @@ fn start_count(app: &mut RvoxApp, ctx: &egui::Context) {
         temp_folder().join(format!("labels-{}.rvseg", s.temp_runs))
     });
     let split = s.pick.split;
+    let surface = surface_choice(&s.limits);
+    let forest = Some(Box::new(classifier.forest.clone()));
     let input = CountInput {
         volume,
-        classifier,
-        compute: super::compute(app),
+        classifier: Some((classifier, super::compute(app))),
         labels: labels.clone(),
         settings,
+        surface,
         diameter_um,
         split,
     };
+    let job = CountJob { rx: channel().1, cancel: CancelToken::new(), progress: CountProgress::default(), labels, temp, classifier: classifier_ref, forest, recount: None };
+    run_job(app, ctx, job, input);
+}
+
+/// Start the thread of a count; `job` gets its channel and tokens.
+fn run_job(app: &mut RvoxApp, ctx: &egui::Context, mut job: CountJob, input: CountInput) {
     let (tx, rx) = channel();
     let cancel = CancelToken::new();
     let progress = CountProgress::default();
@@ -667,7 +823,82 @@ fn start_count(app: &mut RvoxApp, ctx: &egui::Context) {
         let _ = tx.send(job::run_count(input, &stop, &report));
         ctx.request_repaint();
     });
-    app.analysis.count.counting = Some(CountJob { rx, cancel, progress, labels, temp, classifier: classifier_ref });
+    (job.rx, job.cancel, job.progress) = (rx, cancel, progress);
+    app.analysis.count.counting = Some(job);
+}
+
+/// The surface rule that the controls show.
+fn surface_choice(limits: &CountState) -> Option<(f64, ShellSide)> {
+    match limits.surface {
+        SurfaceMode::Off => None,
+        SurfaceMode::Near => Some((limits.surface_um, ShellSide::Near)),
+        SurfaceMode::Away => Some((limits.surface_um, ShellSide::Away)),
+    }
+}
+
+/// The classifier count that is shown can be made again from its classes with other settings.
+fn can_recount(s: &Screen, settings: &CountSettings) -> bool {
+    s.shown == Shown::Other
+        && s.other.as_ref().is_some_and(|o| {
+            !matches!(o.method, Some(Method::Picks)) && o.labels.is_some() && o.particle == settings.particle_class + 1
+        })
+}
+
+/// The user changed the surface rule: keep it in the settings and make the objects of the
+/// classifier count again.
+fn change_surface(app: &mut RvoxApp, ctx: &egui::Context) {
+    let choice = surface_choice(&app.analysis.count.limits);
+    let Some(mut settings) = app.analysis.settings else { return };
+    // A count that is going was started with the rule of before: stop it.
+    let mut before = settings;
+    if let Some(job) = app.analysis.count.counting.take_if(|j| j.recount.is_some()) {
+        job.cancel.cancel();
+        before = job.recount.unwrap_or(before);
+    }
+    (settings.shell_um, settings.shell_side) = match choice {
+        Some((um, side)) => (Some(um), side),
+        None => (None, ShellSide::Near),
+    };
+    if (settings.shell_um, settings.shell_side) == (before.shell_um, before.shell_side) {
+        set_settings(app, settings, app.analysis.count.own_settings);
+        return;
+    }
+    let own = app.analysis.count.own_settings;
+    set_settings(app, settings, own);
+    keep_limits(app);
+    recount(app, ctx, before);
+}
+
+/// Make the objects of the classifier count that is shown again, from its classes, with the
+/// settings in force. `before`: the settings to restore when it does not end well.
+fn recount(app: &mut RvoxApp, ctx: &egui::Context, before: CountSettings) {
+    let Some(settings) = app.analysis.settings else { return };
+    let choice = settings.shell_um.map(|um| (um, settings.shell_side));
+    let s = &app.analysis.count;
+    if s.counting.is_some() || !can_recount(s, &settings) || !ready(app) {
+        return;
+    }
+    let Some(volume) = app.state.volume.clone() else { return };
+    let Some((Some(labels), classifier, forest)) = s.other.as_ref().map(|o| {
+        let reference = match &o.method {
+            Some(Method::Classifier(c)) => Some(c.clone()),
+            _ => None,
+        };
+        (o.labels.clone(), reference, o.forest.clone())
+    }) else {
+        return;
+    };
+    let input = CountInput {
+        volume,
+        classifier: None,
+        labels: labels.clone(),
+        settings: Some(settings),
+        surface: choice,
+        diameter_um: None,
+        split: settings.split.is_some(),
+    };
+    let job = CountJob { rx: channel().1, cancel: CancelToken::new(), progress: CountProgress::default(), labels, temp: false, classifier, forest, recount: Some(before) };
+    run_job(app, ctx, job, input);
 }
 
 /// The label file when it can be read and has the size of the loaded volume.
@@ -684,6 +915,11 @@ fn finish_count(app: &mut RvoxApp, done: CountJob, result: rvox_core::Result<Cou
             if done.temp {
                 let _ = std::fs::remove_file(&done.labels);
             }
+            // The objects shown still belong to the settings of before.
+            if let Some(before) = done.recount {
+                let own = app.analysis.count.own_settings;
+                set_settings(app, before, own);
+            }
             match e {
                 rvox_core::Error::Cancelled => app.state.info("Count stopped."),
                 e => app.state.error(format!("The count failed: {e}")),
@@ -696,18 +932,46 @@ fn finish_count(app: &mut RvoxApp, done: CountJob, result: rvox_core::Result<Cou
         set_settings(app, settings, true);
     }
     let labels = usable_labels(app, &done.labels);
-    let total = result.table.summary().total;
-    let name = format!("{} v{}", done.classifier.name, done.classifier.version);
+    let name = match &done.classifier {
+        Some(c) => format!("{} v{}", c.name, c.version),
+        None => "the classifier of this session".to_string(),
+    };
+    let mut table = result.table;
     let s = &mut app.analysis.count;
+    let (mut temp, mut decided) = (done.temp, Decided::new());
+    if done.recount.is_some()
+        && let Some(old) = &mut s.other
+    {
+        // The label file stays with the new table, and so do the decisions of the user.
+        temp = old.temp;
+        old.temp = false;
+        decided = std::mem::take(&mut old.decided);
+        note_decisions(&mut decided, &old.table);
+        apply_decisions(&mut table, &decided);
+    }
+    // A limit that was changed while the thread ran.
+    if let Some(now) = app.analysis.settings.map(|s| s.rules)
+        && now != *table.rules()
+    {
+        table.apply_rules(&now);
+    }
+    let total = table.summary().total;
+    let left_out = result.dropped.len();
     s.other = Some(Other {
-        table: result.table,
+        table,
         labels,
-        temp: done.temp,
+        temp,
         particle: settings.particle_class + 1,
         tiling_line: result.tiling_line,
-        method: Method::Classifier(done.classifier),
+        method: done.classifier.map(Method::Classifier),
+        forest: done.forest,
         stored: false,
+        changed: true,
+        surface: surface_of(&settings),
+        dropped: result.dropped,
+        decided,
     });
+    s.edits += 1;
     s.show(Shown::Other);
     s.draw.remake = true;
     s.unsaved = true;
@@ -716,7 +980,11 @@ fn finish_count(app: &mut RvoxApp, done: CountJob, result: rvox_core::Result<Cou
     let device = if used_gpu { "graphics card" } else { "processor" };
     let sizes = if settings_made { " Size limits were set from the middle object size." } else { "" };
     let noun = if total == 1 { "particle" } else { "particles" };
-    app.state.info(format!("Counted {total} {noun} with {name} on the {device}.{sizes}"));
+    if done.recount.is_some() {
+        app.state.info(format!("The surface rule leaves out {}. The count is {total} {noun}.", plural(left_out, "object", "objects")));
+    } else {
+        app.state.info(format!("Counted {total} {noun} with {name} on the {device}.{sizes}"));
+    }
     app.state.invalidate_render();
 }
 
@@ -739,6 +1007,9 @@ fn start_load(app: &mut RvoxApp, ctx: &egui::Context) {
             s.show(Shown::Picks);
         }
         s.refresh();
+    }
+    if draft::restore(app, ctx) {
+        return;
     }
     let (Some(scan), Some(w)) = (scan, app.analysis.workspace.as_ref()) else { return };
     let store = w.store();
@@ -767,13 +1038,21 @@ fn start_load(app: &mut RvoxApp, ctx: &egui::Context) {
         (Method::Classifier(classifier), store.resolve_file(&result.labels_file).ok())
     };
     let rules = app.analysis.settings.map(|s| s.rules).unwrap_or_default();
+    // The rule of the stored result, from its record of origin.
+    let surface = store
+        .resolve_file(&result.objects_file)
+        .ok()
+        .and_then(|f| std::fs::read_to_string(f.with_file_name("provenance.json")).ok())
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+        .and_then(|j| j.get("rules")?.as_str().map(surface_in_text))
+        .unwrap_or((None, ShellSide::Near));
     let (tx, rx) = channel();
     let ctx = ctx.clone();
     std::thread::spawn(move || {
         let _ = tx.send(ObjectTable::load(&folder, &rules));
         ctx.request_repaint();
     });
-    app.analysis.count.loading = Some(LoadJob { rx, method, labels });
+    app.analysis.count.loading = Some(LoadJob { rx, method, labels, surface });
 }
 
 fn finish_load(app: &mut RvoxApp, done: LoadJob, result: rvox_core::Result<ObjectTable>) {
@@ -802,8 +1081,20 @@ fn finish_load(app: &mut RvoxApp, done: LoadJob, result: rvox_core::Result<Objec
     let labels = done.labels.and_then(|p| usable_labels(app, &p));
     let particle = app.analysis.settings.map_or(1, |s| s.particle_class) + 1;
     let s = &mut app.analysis.count;
-    s.other =
-        Some(Other { table, labels, temp: false, particle, tiling_line: String::new(), method: done.method, stored: true });
+    s.other = Some(Other {
+        table,
+        labels,
+        temp: false,
+        particle,
+        tiling_line: String::new(),
+        method: Some(done.method),
+        forest: None,
+        stored: true,
+        changed: false,
+        surface: done.surface,
+        dropped: Vec::new(),
+        decided: Decided::new(),
+    });
     s.show(Shown::Other);
     s.draw.remake = true;
     s.unsaved = false;
@@ -821,10 +1112,22 @@ fn save(app: &mut RvoxApp) {
         return;
     };
     let method = match (s.shown, &s.other) {
-        (Shown::Other, Some(o)) => o.method.clone(),
+        (Shown::Other, Some(o)) => match o.method.clone().or_else(|| saved_version_of(app.analysis.classifier.as_ref(), o.forest.as_deref())) {
+            Some(method) => method,
+            None => {
+                app.state.info("Save the classifier first (Slice view tab). Then click Save result.");
+                return;
+            }
+        },
         _ => Method::Picks,
     };
-    let (Some(table), Some(settings)) = (s.table(), settings) else { return };
+    let (Some(table), Some(mut settings)) = (s.table(), settings) else { return };
+    // A result says which surface rule made its objects, also when another one is set now.
+    if s.shown == Shown::Other
+        && let Some(o) = &s.other
+    {
+        (settings.shell_um, settings.shell_side) = o.surface;
+    }
     let saved = rvox_count::save_result(w.store_mut(), &scan, &method, &settings, table).and_then(|result| {
         // The classes of a count without a result folder of their own are copied into it.
         if let Some((from, _)) = s.label_source() {
@@ -839,7 +1142,18 @@ fn save(app: &mut RvoxApp) {
     match saved {
         Ok(_) => {
             let total = s.table().map_or(0, |t| t.summary().total);
+            // The result holds the work now: the draft goes away.
             s.unsaved = false;
+            s.edits += 1;
+            if let Some(o) = &mut s.other {
+                o.changed = false;
+            }
+            // A count of a classifier that was saved after it ran now belongs to that version.
+            if s.shown == Shown::Other
+                && let Some(o) = &mut s.other
+            {
+                o.method = Some(method);
+            }
             let name = w.display_name(&scan);
             app.analysis.touch();
             let noun = if total == 1 { "particle" } else { "particles" };
@@ -861,14 +1175,15 @@ fn scan_name(app: &RvoxApp) -> String {
     }
 }
 
-fn export(app: &mut RvoxApp, ctx: &egui::Context) {
+fn export_table(app: &mut RvoxApp, ctx: &egui::Context) {
     if app.analysis.count.exporting.is_some() {
         app.state.warn("A file dialog is already open.");
         return;
     }
     let name = format!("{}_objects.csv", scan_name(app));
+    let columns = settings_of_table(app).map(|s| s.limit_columns()).unwrap_or_default();
     let Some(table) = app.analysis.count.table() else { return };
-    let text = rvox_objects::objects_to_csv(table.objects());
+    let text = rvox_objects::objects_to_csv_with(table.objects(), &columns);
     let start = app.state.settings.last_open_folder.clone();
     let (tx, rx) = channel();
     let ctx = ctx.clone();
@@ -918,7 +1233,7 @@ fn decide(app: &mut RvoxApp, action: ReviewAction) {
     let Some(table) = s.table_mut() else { return };
     if let ReviewAction::SetChecked(checked) = action {
         table.set_checked(checked);
-        s.unsaved = true;
+        s.touched();
         s.refresh();
         app.analysis.touch();
         app.state.info(if checked {
@@ -937,7 +1252,7 @@ fn decide(app: &mut RvoxApp, action: ReviewAction) {
         ReviewAction::Show(_) | ReviewAction::SetChecked(_) => false,
     };
     if done {
-        s.unsaved = true;
+        s.touched();
         // The panel moves on to the next object of the queue by itself.
         s.selected = None;
         s.refresh();
@@ -949,9 +1264,13 @@ fn decide(app: &mut RvoxApp, action: ReviewAction) {
 
 /// The loaded volume changed.
 pub(in crate::app) fn on_volume(app: &mut RvoxApp) {
+    // The work on the scan that goes away is kept as its draft first.
+    draft::flush(app);
+    let kept = draft::kept(app);
     let s = &mut app.analysis.count;
     let lost = if s.unsaved { s.table().map_or(0, |t| t.objects().len()) } else { 0 };
     s.stop_work();
+    s.draft = Default::default();
     s.picker = Picker::new();
     s.picks = None;
     s.other = None;
@@ -987,7 +1306,9 @@ pub(in crate::app) fn on_volume(app: &mut RvoxApp) {
         let range = rvox_ui_analysis::pick::BRUSH_UM_RANGE;
         s.pick.brush_um = (longest / 10.0).clamp(range.0, range.1).round();
     }
-    if lost > 0 {
+    if lost > 0 && kept {
+        app.state.info("The count of the scan of before is kept as a draft. It is not saved.");
+    } else if lost > 0 {
         app.state.warn(format!(
             "{} dropped: the loaded data changed and the count was not saved.",
             plural(lost, "counted object was", "counted objects were")
@@ -1055,6 +1376,7 @@ pub(in crate::app) fn poll(app: &mut RvoxApp, ctx: &egui::Context) {
         }
     }
     start_load(app, ctx);
+    export::poll(app, ctx);
 
     // The settings changed elsewhere (project screen, training screen).
     let rules = app.analysis.rules_text();
@@ -1073,6 +1395,7 @@ pub(in crate::app) fn poll(app: &mut RvoxApp, ctx: &egui::Context) {
             s.refresh();
         }
     }
+    draft::sync(app);
     start_pick(app, ctx);
     update_slice(app, ctx);
     // The whole overlay is taken over when the 3-D view is drawn.
@@ -1417,22 +1740,25 @@ fn pick_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
             .flatten();
         let own = app.analysis.count.own_settings;
         set_settings(app, settings, own);
+        keep_limits(app);
     }
     start_pick(app, ui.ctx());
 }
 
-/// The colours of the views, with their names.
-fn legend(ui: &mut egui::Ui) {
+/// The colours of the views, with their names. `outside`: some objects are left out by the
+/// surface rule.
+fn legend(ui: &mut egui::Ui, outside: bool) {
     let names = [
         (OVERLAY_PICKED, "picked"),
         (OVERLAY_FOUND, "found"),
         (OVERLAY_CLUMP, "clump"),
         (OVERLAY_REJECTED, "rejected"),
         (OVERLAY_SELECTED, "selected"),
+        (OVERLAY_OUTSIDE, "left out by the surface rule"),
     ];
     let colors = overlay::colors();
     let row = ui.horizontal_wrapped(|ui| {
-        for (value, name) in names {
+        for (value, name) in names.into_iter().filter(|&(v, _)| v != OVERLAY_OUTSIDE || outside) {
             let c = colors[usize::from(value - 1)];
             ui.spacing_mut().item_spacing.x = 4.0;
             let (rect, _) = ui.allocate_exact_size(egui::vec2(10.0, 10.0), egui::Sense::hover());
@@ -1449,8 +1775,9 @@ fn method_line(s: &Screen) -> String {
     match (s.shown, &s.other) {
         (Shown::Other, Some(o)) => {
             let made = match &o.method {
-                Method::Picks => "picks in the 3-D view".to_string(),
-                Method::Classifier(c) => format!("the classifier {} v{}", c.name, c.version),
+                Some(Method::Picks) => "picks in the 3-D view".to_string(),
+                Some(Method::Classifier(c)) => format!("the classifier {} v{}", c.name, c.version),
+                None => "the classifier of this session, which is not saved".to_string(),
             };
             let balls = if o.labels.is_none() { " Objects show as balls of their volume." } else { "" };
             let stored = if o.stored { "Stored result, from " } else { "Counted from " };
@@ -1460,14 +1787,69 @@ fn method_line(s: &Screen) -> String {
     }
 }
 
+/// What the surface rule part says: why it cannot be used, or what it does now.
+fn surface_view(s: &Screen, settings: Option<&CountSettings>, classes: Option<&[rvox_core::ClassDef]>) -> SurfaceView {
+    let why_not = match classes {
+        None => Some("Needs a classifier with a class for the specimen. It does not act on picked objects alone."),
+        Some(c) if job::class_indices(c).1.is_none() => {
+            Some("The classifier has no class with \"specimen\" in its name, so the program does not know where the specimen is.")
+        }
+        Some(_) => None,
+    };
+    let rule_on = settings.is_some_and(|s| s.shell_um.is_some());
+    let other_rule = s.shown == Shown::Other
+        && s.counting.is_none()
+        && s.other.as_ref().zip(settings).is_some_and(|(o, set)| o.surface != surface_of(set));
+    let note = match (&s.other, s.shown) {
+        _ if other_rule => "This count was made with another surface rule. Count again to apply the rule.".to_string(),
+        _ if !rule_on || why_not.is_some() => String::new(),
+        (_, Shown::Picks) if s.picks.is_some() => {
+            "The rule does not act on the picked objects. It acts on a count from the classifier.".to_string()
+        }
+        (Some(o), Shown::Other) if o.stored && o.dropped.is_empty() => {
+            "Stored result: the objects that the rule left out are not stored. Count again to see them.".to_string()
+        }
+        (Some(_), Shown::Other) => {
+            format!("The rule leaves out {} (red in the views).", plural(s.dropped().len(), "object", "objects"))
+        }
+        _ => "The rule acts on the next count from the classifier.".to_string(),
+    };
+    // A distance to start with: the diameter of one particle.
+    let start_um = settings.and_then(job::target_um).map_or(50.0, |d| d.round().max(1.0));
+    SurfaceView { why_not: why_not.map(str::to_string), note, start_um }
+}
+
+/// Why the count that is shown cannot be stored in a project now; `None` = it can, or there
+/// is nothing to store.
+fn save_blocked(analysis: &super::Analysis) -> Option<String> {
+    let s = &analysis.count;
+    s.table()?;
+    if analysis.workspace.is_none() || analysis.scan.is_none() {
+        return Some(
+            "Not stored: there is no project for this dataset. The count stays until you close the program or open \
+             another dataset. \"Export table...\" writes it to a file."
+                .to_string(),
+        );
+    }
+    let unsaved = s.shown == Shown::Other
+        && s.other.as_ref().is_some_and(|o| o.method.is_none() && saved_version_of(analysis.classifier.as_ref(), o.forest.as_deref()).is_none());
+    unsaved.then(|| "Not stored: the classifier is not saved. Save it on the Slice view tab, then click Save result.".to_string())
+}
+
 fn count_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
     if !check_ready(app, ui) {
         return;
     }
     if app.analysis.batch.is_running() { ui.label("\"Run on all\" is counting. This section is off until it has ended."); ui.disable(); }
     let scan = scan_name(app);
-    let has_classifier = app.analysis.classifier.is_some()
-        && (app.analysis.workspace.is_none() || app.analysis.scan.is_some());
+    let counts_with = classifier_for_count(&app.analysis).map(|(_, reference)| match reference {
+        Some(r) => format!("Counts with the classifier {} v{}.", r.name, r.version),
+        None => "Counts with the classifier of this session, which is not saved.".to_string(),
+    });
+    let has_classifier = counts_with.is_some();
+    let save_blocked = save_blocked(&app.analysis);
+    let draft_view = draft::view(app);
+    let (volume_blocked, volume_run) = (export::why_not(app).map(str::to_string), export::run_view(app));
     let s = &mut app.analysis.count;
     let table = s.table();
     let summary = table.map(|t| t.summary().clone()).unwrap_or_default();
@@ -1480,6 +1862,9 @@ fn count_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
         (Shown::Other, None) => (0, 0),
     };
     let count = table.map(|_| summary.total);
+    let classes = classifier_for_count(&app.analysis).map(|(c, _)| c.classes.clone());
+    let surface = surface_view(&app.analysis.count, app.analysis.settings.as_ref(), classes.as_deref());
+    let s = &mut app.analysis.count;
     let tiling_line = match (s.shown, &s.other) {
         (Shown::Other, Some(o)) => o.tiling_line.clone(),
         _ => String::new(),
@@ -1503,17 +1888,47 @@ fn count_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
         rejected: summary.rejected,
         to_review: summary.to_review,
         histogram: s.lists.bins.clone(),
+        sphericity: s.lists.round.clone(),
+        elongation: s.lists.long.clone(),
+        longest: s.lists.longest,
+        out_round: s.lists.out_by_shape.0,
+        out_long: s.lists.out_by_shape.1,
+        surface,
+        shape_start: {
+            let start = rvox_objects::ObjectRules::default();
+            (start.min_sphericity, start.max_elongation)
+        },
         tiling_line,
         has_classifier_result: has_classifier,
+        classifier_line: counts_with.unwrap_or_default(),
+        save_blocked,
+        draft: draft_view,
+        volume_blocked,
+        volume_run,
         run,
     };
+    // The surface controls follow the settings; a choice made before there are settings stays.
+    if let Some(settings) = &app.analysis.settings
+        && !ui.ctx().egui_wants_keyboard_input()
+        && !ui.ctx().input(|i| i.pointer.primary_down())
+    {
+        s.limits.surface = match (settings.shell_um, settings.shell_side) {
+            (None, _) => SurfaceMode::Off,
+            (Some(_), ShellSide::Near) => SurfaceMode::Near,
+            (Some(_), ShellSide::Away) => SurfaceMode::Away,
+        };
+        s.limits.surface_um = settings.shell_um.unwrap_or(s.limits.surface_um);
+    }
     // The limits follow the settings, except while one is being dragged.
     if s.limits.drag_upper.is_none()
+        && s.limits.drag_round.is_none()
+        && s.limits.drag_long.is_none()
         && let Some(settings) = &app.analysis.settings
         && !ui.ctx().egui_wants_keyboard_input()
         && !ui.ctx().input(|i| i.pointer.primary_down())
     {
         (s.limits.min_um, s.limits.max_um) = (settings.rules.min_diameter_um, settings.rules.max_diameter_um);
+        (s.limits.min_sphericity, s.limits.max_elongation) = (settings.rules.min_sphericity, settings.rules.max_elongation);
     }
     let action = count_panel(ui, &view, &mut s.limits);
     if app.state.volume.as_ref().is_some_and(|v| v.meta.decimation > 1) {
@@ -1523,32 +1938,58 @@ fn count_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
         ui.add_space(4.0);
         let line = ui.add(egui::Label::new(egui::RichText::new(method_line(s)).small()).wrap());
         tip(line, "count.method");
-        legend(ui);
+        legend(ui, !app.analysis.count.dropped().is_empty());
     }
     match action {
         Some(CountAction::SetLimits { min_um, max_um }) => {
-            if let Some(mut settings) = app.analysis.settings {
-                (settings.rules.min_diameter_um, settings.rules.max_diameter_um) = (min_um, max_um);
-                // Limits that the user set stay with the program.
-                set_settings(app, settings, false);
-                let s = &mut app.analysis.count;
-                if let Some(t) = s.table_mut() {
-                    t.apply_rules(&settings.rules);
-                    s.unsaved = true;
-                    s.refresh();
-                    app.state.invalidate_render();
-                }
-            }
+            change_rules(app, |r| (r.min_diameter_um, r.max_diameter_um) = (min_um, max_um));
         }
+        Some(CountAction::SetShape { min_sphericity, max_elongation }) => {
+            change_rules(app, |r| (r.min_sphericity, r.max_elongation) = (min_sphericity, max_elongation));
+        }
+        Some(CountAction::SetSurface) => change_surface(app, ui.ctx()),
         Some(CountAction::CountFromClassifier) => start_count(app, ui.ctx()),
         Some(CountAction::SaveResult) => save(app),
-        Some(CountAction::ExportTable) => export(app, ui.ctx()),
+        Some(CountAction::LoadDraft) => draft::load(app),
+        Some(CountAction::DiscardDraft) => draft::discard(app),
+        Some(CountAction::ExportTable) => export_table(app, ui.ctx()),
+        Some(CountAction::ExportVolume) => export::open(app),
+        Some(CountAction::CancelVolume) => export::cancel(app),
         Some(CountAction::Cancel) => {
             if let Some(j) = &app.analysis.count.counting {
                 j.cancel.cancel();
             }
         }
         None => {}
+    }
+}
+
+/// The user changed a size or shape limit: class the objects of the table again.
+fn change_rules(app: &mut RvoxApp, change: impl FnOnce(&mut rvox_objects::ObjectRules)) {
+    let Some(mut settings) = app.analysis.settings else { return };
+    change(&mut settings.rules);
+    // Limits that the user set stay with the program.
+    set_settings(app, settings, false);
+    let s = &mut app.analysis.count;
+    if let Some(t) = s.table_mut() {
+        t.apply_rules(&settings.rules);
+        s.touched();
+        s.refresh();
+        app.state.invalidate_render();
+    }
+    keep_limits(app);
+}
+
+/// Keep the limits of the project, so that they are there again when it is opened.
+fn keep_limits(app: &mut RvoxApp) {
+    let (Some(w), Some(settings)) = (app.analysis.workspace.as_ref(), app.analysis.settings) else { return };
+    let Some(target) = w.store().project().target else { return };
+    if app.analysis.read_only() {
+        return;
+    }
+    let kept = CountLimits::of(&settings, target.diameter_um).text().and_then(|t| w.store().write_count_limits(&t));
+    if let Err(e) = kept {
+        app.state.warn(format!("The limits of the count could not be kept: {e}"));
     }
 }
 
@@ -1586,15 +2027,46 @@ pub(in crate::app) fn sections(app: &mut RvoxApp, ui: &mut egui::Ui, force: Opti
     sections::section(ui, "Pick", true, force, |ui| pick_section(app, ui));
     sections::section(ui, "Count", true, force, |ui| count_section(app, ui));
     sections::section(ui, "Review", true, force, |ui| review_section(app, ui));
+    // What was changed in these sections is kept at once.
+    draft::sync(app);
+}
+
+/// Write the draft of the open scan now (a project closes).
+pub(in crate::app) fn flush_draft(app: &mut RvoxApp) {
+    draft::flush(app);
 }
 
 /// Dialogs.
-pub(in crate::app) fn windows(_app: &mut RvoxApp, _ctx: &egui::Context) {}
+pub(in crate::app) fn windows(app: &mut RvoxApp, ctx: &egui::Context) {
+    export::windows(app, ctx);
+}
 
-/// The program closes. Nothing is saved by itself; temporary files are removed.
+/// The program closes. Nothing becomes a result by itself; the draft of the open scan is
+/// written and temporary files are removed.
 pub(in crate::app) fn on_exit(app: &mut RvoxApp) {
+    draft::flush(app);
     let s = &mut app.analysis.count;
     s.stop_work();
+    export::on_exit(&mut s.volume_export);
     s.other = None;
     let _ = std::fs::remove_dir_all(temp_folder());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_surface_rule_is_read_from_a_settings_text() {
+        let mut s = CountSettings::for_object(20.0, 2.5, 1);
+        assert_eq!(surface_in_text(&s.text()), (None, ShellSide::Near));
+        s.shell_um = Some(30.0);
+        assert_eq!(surface_in_text(&s.text()), surface_of(&s));
+        s.shell_side = ShellSide::Away;
+        assert_eq!(surface_in_text(&s.text()), (Some(30.0), ShellSide::Away));
+        // Without a distance the side means nothing.
+        s.shell_um = None;
+        assert_eq!((surface_of(&s), surface_in_text(&s.text())), ((None, ShellSide::Near), (None, ShellSide::Near)));
+        assert_eq!(surface_in_text(""), (None, ShellSide::Near));
+    }
 }

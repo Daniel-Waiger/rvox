@@ -173,6 +173,8 @@ pub struct Comparison {
     pub missing: Vec<(String, String)>,
     /// Number of values that come from results that are not current.
     pub stale: u32,
+    /// Number of scans with a draft count: work that is not saved and takes no part.
+    pub drafts: u32,
 }
 
 fn why_stale(reason: StaleReason) -> String {
@@ -299,6 +301,7 @@ impl Workspace {
         }
         let points: Vec<ComparePoint> = by_group.into_iter().flatten().collect();
         let stale = points.iter().filter(|p| p.stale).count() as u32;
+        let drafts = project.datasets.iter().filter(|d| self.store().draft_count(&d.id).is_some()).count() as u32;
 
         // All values are finite (see `Metric::value`), so the statistics cannot refuse them.
         let summaries = rvox_stats::summarize(&groups).unwrap_or_default();
@@ -326,6 +329,7 @@ impl Workspace {
             dots,
             missing,
             stale,
+            drafts,
         }
     }
 }
@@ -468,6 +472,22 @@ mod tests {
             assert_eq!((p.group, p.value), (dot.group, dot.value));
         }
         assert_eq!((c.points[0].scan.as_str(), c.points[0].stale, c.points[0].reviewed), ("s01", false, false));
+    }
+
+    #[test]
+    fn drafts_take_no_part_and_are_counted() {
+        let (_d, w) = study();
+        let before = w.compare(Metric::Count, "Group", &options());
+        assert_eq!(before.drafts, 0);
+        w.store().write_draft("s01", r#"{"total":999}"#).unwrap();
+        let after = w.compare(Metric::Count, "Group", &options());
+        // The draft is told, the numbers are those of the stored results.
+        assert_eq!(after.drafts, 1);
+        assert_eq!((&after.points, &after.summaries), (&before.points, &before.summaries));
+        let rows = w.rows(None, "r");
+        let row = rows.iter().find(|r| r.id == "s01").unwrap();
+        assert_eq!((row.draft, row.summary.as_ref().map(|s| s.total)), (Some(999), Some(214)));
+        assert!(rows.iter().filter(|r| r.id != "s01").all(|r| r.draft.is_none()));
     }
 
     #[test]
