@@ -61,6 +61,8 @@ computed on the full volume as before. The definition is in `rvox-core/src/analy
 | `round(sqrt(features))` | `train.rs`, `features_tried` | Each cut looks at a few random features only, so that the trees differ. |
 | bootstrap, the same number per class | `train.rs`, `draw_samples` | Each tree learns from a random draw with repeats. About 37 % of the samples are left out of each tree. |
 | share of correct answers of trees that did not see the sample | `train.rs`, out-of-bag accuracy | An honest first estimate of the error. It is optimistic for voxels, because neighbours are near copies. A held-out scan is the real test. |
+| `best sum - second best sum > trees left * 1.002 + 0.05` | `rvox-train/src/scan/forest.wgsl` | Only for a run over a whole scan: a voxel stops when the trees that are left cannot change its class. A leaf row sums to 1 (at most 1.001). Example: after 60 of 100 trees the sums are 52 and 8; the lead of 44 is more than 40.13. |
+| raw = `round(texture value * max)` | `rvox-features-gpu/src/texture.wgsl` | The texture of the renderer gives the stored value divided by 255 or 65535. Rounding gives the stored whole number back exactly; the table of the processor then gives the float. |
 | mean of the leaf rows of all trees | `predict.rs`, the shader | Each tree gives class shares. The forest answers with their mean. |
 | `1 - (best - second best)` | `predict.rs`, uncertainty | 0 = clear answer, 1 = tie. |
 | `x <= threshold` goes left | `predict.rs`, the shader | The split rule. A value that is not a number goes right, on the CPU and on the GPU. |

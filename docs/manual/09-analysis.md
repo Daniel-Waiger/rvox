@@ -624,12 +624,23 @@ You need a classifier that is trained in this session, or a saved classifier of 
 
 1. Train a classifier. See [Train a classifier](#train).
 2. Open the **3D view** tab.
-3. In the **Prediction** section, click **Show prediction in 3D**. A progress bar shows. You can use the program during the work.
-4. Clear the check box of a class to hide its colour.
+3. In the **Prediction** section, click **Show prediction in 3D**. The picture fills with the class colours, from the front. A progress bar shows. You can use the program during the work.
+4. Wait until the box at the top left of the picture shows **Colours: prediction**.
+5. Clear the check box of a class to hide its colour.
    To see objects inside other material, turn on **Show only the checked classes** and clear the check box of the outer class.
-5. Change the clip box, or carve the volume, to look inside. The colours are cut away with the data.
+6. Change the clip box, or carve the volume, to look inside. The colours are cut away with the data.
 
 The program starts this work only when you click.
+
+**While the picture fills.** The box at the top left of the picture shows how much is done, for example **Prediction: 37 % of the scan**. A voxel without a class colour can be a voxel that has no class yet. Each class that you see is final. The program does not show a coarse preview, because the features depend on the size of the voxels: a preview would show other classes.
+
+The parts inside the clip box come first, and of these the parts near the middle of the picture. When you turn the volume or change the clip box, the order follows.
+
+![The 3D view while the prediction fills the picture](img/09/predict-filling.png)
+
+*The box at the top left shows how much of the scan has a class.*
+
+**A part of the scan.** Make the clip box smaller to look at one part of the scan. Then keep **Only inside the clip box** selected. The program classifies only the voxels in the box. This takes less time. The **Prediction** section shows which box has classes. All other voxels have no class. If you make the clip box larger later, make the prediction again.
 
 ![The same phantom with Show only the checked classes: three objects in the colour of their class](img/09/predict-only.png)
 
@@ -637,8 +648,10 @@ The program starts this work only when you click.
 
 | Control or line | Function |
 |---|---|
-| <a id="predict.run"></a>**Show prediction in 3D** | Classifies the whole loaded scan and shows the result. After the first time, the button is **Make the prediction again**. |
-| <a id="predict.cancel"></a>**Cancel** | Stops the work. |
+| <a id="predict.clip"></a>**Only inside the clip box** | Classifies only the voxels in the clip box. It is selected at the start. It is grey while the clip box has the size of the scan: the program then classifies the whole scan. |
+| <a id="predict.run"></a>**Show prediction in 3D** | Classifies the loaded scan, or the part in the clip box, and shows the result. After the first time, the button is **Make the prediction again**. |
+| <a id="predict.cancel"></a>**Cancel** | Stops the work. The voxels that have a class keep it. The section shows **Not complete** and how much is done. You cannot export this result. |
+| <a id="predict.part"></a>**Only the box ...** or **Not complete** | Shows which part of the scan has classes. This line is not there when the whole scan has classes. |
 | <a id="predict.state"></a>**Current** or **Not current** | **Not current** shows when the classifier changed after the prediction was made. Make the prediction again. |
 | <a id="predict.layer"></a>**Colours in 3D** | Selects the colours of the picture: **Prediction**, **Objects** (picked or counted objects) or **None**. |
 | <a id="predict.class"></a>Check box of a class | Shows or hides the colour of the class. |
@@ -653,6 +666,10 @@ In the modes MIP, minimum and average, the first coloured class on each line of 
 The picture has room for one set of colours. The newest action decides: a new prediction shows the prediction, and a pick or a count shows the objects. The box at the top left of the picture says which colours you see.
 
 The program classifies again only when you click. A scan that you open removes the prediction. When you close the program, the prediction is gone. Export it if you want to keep it.
+
+The work runs on the graphics card. When the computer has more than one graphics card of the same model, the program uses all of them. The line below **Current** then shows, for example, **made in 9.0 s on 2 graphics cards**. Cards of different models can round numbers differently, so the program does not mix them. Without a usable graphics card the processor does the work, which takes much longer.
+
+NOTE: [Count from the classifier result](#count) always classifies the whole scan again. It does not use a prediction of a part.
 
 NOTE: The prediction has the resolution of the loaded volume. With a decimation above 1, it is coarser than the scan.
 
@@ -694,6 +711,8 @@ prediction/
 With **NRRD files**, the folder holds `class-map.nrrd`, `mask-1_Particle.nrrd` and so on. A sign that a file name cannot have becomes `_`.
 
 The file `prediction-info.json` holds the number, name and colour of each class, the size, the voxel size, the decimation, the classifier, and whether the prediction was current. It holds no folder name and no user name.
+
+When you classified only the clip box, the files still have the size of the volume. Outside the box, each voxel is 0 in the class map and in each mask. In the class map, 0 means "not classified". The info file has the box (`classified_box`) and says that the scan is not complete (`whole_scan_classified`). You cannot export a prediction that you stopped with **Cancel**.
 
 The program writes the info file last. While the export runs, the folder has the file `EXPORT-NOT-COMPLETE.txt`. A folder with that file is not complete. An export does not write into an older folder: the next one is **prediction-2**.
 

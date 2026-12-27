@@ -50,7 +50,7 @@ pub fn run_action(app: &mut RvoxApp, ctx: &Context, cmd: &Cmd) -> Result<(), Str
             }
             app.state.open_path(p);
         }
-        Cmd::Phantom(n) => app.state.load_phantom(*n),
+        Cmd::Phantom { size, noise } => app.state.load_noisy_phantom(*size, *noise),
         Cmd::LoadOptions { step, cache } => {
             let o = &mut app.state.settings.load_options;
             if let Some(s) = step {

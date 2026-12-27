@@ -1,0 +1,110 @@
+// The class of every voxel of a tile, for a run over a whole scan: only the labels, no
+// probabilities. It gives the labels of `rvox-forest-gpu` (the reference shader) and of the
+// processor, voxel for voxel; it is faster because
+// * a node has 8 bytes and lies near its children (see `forest.rs`),
+// * a workgroup is a block of 4 x 4 x 4 neighbours, which walk down the trees alike,
+// * a voxel stops when the trees that are left cannot change its class any more.
+//
+// CHANNELS, CLASSES and TREES are written in front of this text by `forest.rs`.
+
+struct Params {
+    size: vec3<u32>,   // voxels of the tile
+    first_z: u32,      // first slice of this dispatch
+    pitch: u32,        // bytes from one row of labels to the next, a multiple of 4
+    slices: u32,       // slices of this dispatch
+    pad0: u32,
+    pad1: u32,
+}
+
+// x: feature channel in the high 8 bits, 255 = leaf. The low 24 bits: the left child (the
+// right child is the next node), for a leaf its row, or its class when y is not 0.
+// y: bits of the threshold; for a leaf 1 = all trees' weight on one class.
+@group(0) @binding(0) var<uniform> params: Params;
+@group(0) @binding(1) var<storage, read> nodes: array<vec2<u32>>;
+@group(0) @binding(2) var<storage, read> leaf_probs: array<f32>;
+@group(0) @binding(3) var<storage, read> features: array<u32>;
+@group(0) @binding(4) var<storage, read_write> labels: array<atomic<u32>>;
+
+const LEAF: u32 = 255u;
+const MAX_STEPS: u32 = 65u;
+// Trees between two looks at the lead.
+const LOOK: u32 = 4u;
+
+@compute @workgroup_size(4, 4, 4)
+fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
+    let at = vec3<u32>(gid.xy, gid.z + params.first_z);
+    if (gid.z >= params.slices || any(at >= params.size)) {
+        return;
+    }
+    let voxels = params.size.x * params.size.y * params.size.z;
+    let voxel = at.x + params.size.x * (at.y + params.size.y * at.z);
+
+    // The values of this voxel, one of each channel. A value that is not a number becomes
+    // infinite: then `value <= threshold` is false for every finite threshold, the rule for it.
+    var v: array<f32, CHANNELS>;
+    for (var c = 0u; c < CHANNELS; c++) {
+        let bits = features[c * voxels + voxel];
+        v[c] = bitcast<f32>(select(bits, 0x7f800000u, (bits & 0x7fffffffu) > 0x7f800000u));
+    }
+
+    var sum: array<f32, CLASSES>;
+    var best = 0u;
+    var t = 0u;
+    var clear = false;
+    while (t < TREES && !clear) {
+        let stop = min(t + LOOK, TREES);
+        for (; t < stop; t++) {
+            // The root of tree t is node t.
+            var node = nodes[t];
+            for (var step = 0u; step < MAX_STEPS; step++) {
+                let channel = node.x >> 24u;
+                if (channel == LEAF) {
+                    break;
+                }
+                let right = select(1u, 0u, v[channel] <= bitcast<f32>(node.y));
+                node = nodes[(node.x & 0xffffffu) + right];
+            }
+            let row = node.x & 0xffffffu;
+            if (node.y != 0u) {
+                sum[row] += 1.0;
+            } else {
+                for (var c = 0u; c < CLASSES; c++) {
+                    sum[c] += leaf_probs[row * CLASSES + c];
+                }
+            }
+        }
+        // Formula: lead = best sum - second best sum. A tree adds at most 1 (its leaf row sums
+        // to 1 with an error of at most 0.001) to one class, so the trees that are left can
+        // close a lead of at most `left * 1.002`. With a larger lead (and 0.05 for the
+        // rounding of the sums) the class cannot change. Example: 60 of 100 trees done, sums
+        // 52 and 8: the lead 44 is more than 40 * 1.002 + 0.05 = 40.13, so 40 trees are saved.
+        best = 0u;
+        var first = sum[0];
+        var second = -1.0;
+        for (var c = 1u; c < CLASSES; c++) {
+            if (sum[c] > first) {
+                second = first;
+                first = sum[c];
+                best = c;
+            } else if (sum[c] > second) {
+                second = sum[c];
+            }
+        }
+        clear = first - max(second, 0.0) > f32(TREES - t) * 1.002 + 0.05;
+    }
+    if (!clear) {
+        // Two classes are nearly equal: decide with the same division as the reference.
+        best = 0u;
+        var best_p = sum[0] / f32(TREES);
+        for (var c = 1u; c < CLASSES; c++) {
+            let p = sum[c] / f32(TREES);
+            if (p > best_p) {
+                best = c;
+                best_p = p;
+            }
+        }
+    }
+    // The buffer starts at zero; byte x of a row, lowest byte of a word first.
+    let byte = at.x + params.pitch * (at.y + params.size.y * at.z);
+    atomicOr(&labels[byte / 4u], (best + 1u) << (8u * (byte % 4u)));
+}

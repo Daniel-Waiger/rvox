@@ -31,7 +31,8 @@ fn open() -> Result<Gpu, String> {
         _ => 2,
     });
     let adapter = adapters.into_iter().next().ok_or("no adapter found")?;
-    let request = wgpu::DeviceDescriptor { required_limits: adapter.limits(), ..Default::default() };
+    let required_features = adapter.features() & wgpu::Features::TEXTURE_FORMAT_16BIT_NORM;
+    let request = wgpu::DeviceDescriptor { required_limits: adapter.limits(), required_features, ..Default::default() };
     let (device, queue) = pollster::block_on(adapter.request_device(&request)).map_err(|e| e.to_string())?;
     Ok(Gpu { adapter, device, queue })
 }
@@ -437,4 +438,69 @@ fn bad_raw_input_and_too_large_raw_tiles_are_errors() {
     let too_large = tile_input_raw(&volume, VoxelBox::new([0; 3], [side + 8; 3]), &set);
     let result = gpu.compute_raw(&too_large, w, &set);
     assert!(matches!(result, Err(Error::Gpu(_))), "{result:?}");
+}
+
+/// The 3-D texture of a volume, as the renderer makes it.
+fn texture_of(g: &Gpu, volume: &Volume) -> wgpu::TextureView {
+    let d = volume.dims();
+    let (format, bytes) = match volume.voxel_type() {
+        rvox_core::VoxelType::U8 => (wgpu::TextureFormat::R8Unorm, 1),
+        rvox_core::VoxelType::U16 => (wgpu::TextureFormat::R16Unorm, 2),
+    };
+    let size = wgpu::Extent3d { width: d.x, height: d.y, depth_or_array_layers: d.z };
+    let texture = g.device.create_texture(&wgpu::TextureDescriptor {
+        label: None,
+        size,
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D3,
+        format,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+    let layout = wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(d.x * bytes), rows_per_image: Some(d.y) };
+    g.queue.write_texture(texture.as_image_copy(), volume.as_bytes(), layout, size);
+    texture.create_view(&Default::default())
+}
+
+/// A tile that is read from the texture of the renderer has the features of a tile that the
+/// processor cuts and sends, bit for bit: 8 and 16 bit (every raw value occurs), with and
+/// without reduced copies, inside the volume and at its edges.
+#[test]
+fn a_volume_texture_gives_the_same_bits() {
+    let g = need_gpu!();
+    let gpu = features(g);
+    let dims = Dims::new(67, 61, 53);
+    // Every raw value occurs, in an order without a pattern: 40503 is odd.
+    let raw16: Vec<u16> = (0..dims.voxels()).map(|i| (i as u32).wrapping_mul(40503) as u16).collect();
+    let raw8: Vec<u8> = raw16.iter().map(|&v| (v >> 8) as u8 ^ v as u8).collect();
+    let mut volumes = vec![Volume::from_u8(dims, [1.0; 3], raw8).unwrap()];
+    if g.device.features().contains(wgpu::Features::TEXTURE_FORMAT_16BIT_NORM) {
+        volumes.push(Volume::from_u16(dims, [1.0; 3], raw16).unwrap());
+    }
+    let f = |kind, sigma_vox| FeatureSpec { kind, sigma_vox };
+    let small = vec![f(FeatureKind::Smoothed, 0.3), f(FeatureKind::HessianEigenvalues, 1.0)];
+    let large = vec![f(FeatureKind::Smoothed, 9.0), f(FeatureKind::StructureTensorEigenvalues, 1.0), f(FeatureKind::GradientMagnitude, 5.0)];
+    let window = IntensityWindow { lo: 0.1, hi: 0.95 };
+    for volume in &volumes {
+        let max = volume.voxel_type().max_value();
+        let source = gpu.texture_volume(&texture_of(g, volume), dims, max, window).unwrap();
+        for neighbourhood in [Neighbourhood::Volume3D, Neighbourhood::Slice2D] {
+            for (version, list) in [(0, &small), (0, &large), (1, &large)] {
+                let set = FeatureSet { version, neighbourhood, features: list.clone() };
+                for core in [VoxelBox::new([0, 0, 0], [20, 17, 9]), VoxelBox::new([30, 25, 20], [16, 16, 16]), VoxelBox::new([51, 45, 40], [16, 16, 13])] {
+                    let levels = rvox_features::tile_levels(volume, core, &set, window).unwrap();
+                    let want = gpu.compute_levels(&levels, window, &set).unwrap();
+                    let got = gpu.compute_texture(&source, core, &set).unwrap();
+                    assert_eq!(got.len(), want.len());
+                    for (c, (a, b)) in got.iter().zip(&want).enumerate() {
+                        assert_eq!(a.size, b.size);
+                        let differ = a.data.iter().zip(&b.data).filter(|(a, b)| a.to_bits() != b.to_bits()).count();
+                        assert_eq!(differ, 0, "max {max} {neighbourhood:?} version {version} {core:?} channel {c}");
+                    }
+                }
+            }
+        }
+    }
+    assert!(gpu.texture_volume(&texture_of(g, &volumes[0]), dims, 1000, window).is_err());
 }

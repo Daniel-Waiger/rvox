@@ -33,6 +33,10 @@ pub struct PredictionResultView {
     pub current: bool,
     /// One line: the size and where and how long it ran.
     pub summary: String,
+    /// The part of the scan that has a class, in words, when it is not the whole scan.
+    pub part: Option<String>,
+    /// The run was stopped before its end: the result cannot be exported.
+    pub unfinished: bool,
     pub classes: Vec<PredictionClassView>,
 }
 
@@ -46,6 +50,8 @@ pub struct PredictionView {
     pub result: Option<PredictionResultView>,
     /// The classification that runs, or the sending of its result to the graphics card.
     pub run: Option<RunView>,
+    /// What the clip box holds, in words, when it is smaller than the scan.
+    pub clip: Option<String>,
     /// What the 3D view draws.
     pub layer: OverlayChoice,
     /// There are picked or counted objects that the 3D view could draw.
@@ -63,11 +69,13 @@ pub struct PredictionState {
     pub opacity: f32,
     /// Draw the voxels of the checked classes only; all other voxels are left out.
     pub only_checked: bool,
+    /// Classify only the voxels inside the clip box, when it is smaller than the scan.
+    pub only_clip: bool,
 }
 
 impl Default for PredictionState {
     fn default() -> Self {
-        Self { opacity: 0.8, only_checked: false }
+        Self { opacity: 0.8, only_checked: false, only_clip: true }
     }
 }
 
@@ -91,7 +99,16 @@ pub enum PredictionAction {
 pub fn prediction_panel(ui: &mut Ui, view: &PredictionView, state: &mut PredictionState) -> Option<PredictionAction> {
     let mut action = None;
     if view.result.is_none() {
-        hint(ui, "Show the class of every voxel in the 3D view. The whole scan is classified when you click.");
+        hint(ui, "Show the class of the voxels in the 3D view. The work starts when you click, and the picture fills.");
+    }
+    let mut only = state.only_clip && view.clip.is_some();
+    ui.add_enabled_ui(view.clip.is_some() && view.run.is_none(), |ui| {
+        if tip(ui.checkbox(&mut only, "Only inside the clip box"), "predict.clip").changed() {
+            state.only_clip = only;
+        }
+    });
+    if only && let Some(clip) = &view.clip {
+        ui.add(egui::Label::new(egui::RichText::new(clip).weak().small()).wrap());
     }
     let label = if view.result.is_some() { "Make the prediction again" } else { "Show prediction in 3D" };
     let can_run = view.ready && view.run.is_none();
@@ -113,7 +130,19 @@ pub fn prediction_panel(ui: &mut Ui, view: &PredictionView, state: &mut Predicti
         });
     }
     if let Some(result) = &view.result {
-        let line = ui.horizontal_top(|ui| {
+        if view.run.is_none()
+            && let Some(part) = &result.part
+        {
+            let line = ui.horizontal_top(|ui| {
+                icon(ui, if result.unfinished { Icon::Warn } else { Icon::Dash });
+                ui.add(egui::Label::new(part).wrap());
+            });
+            tip(line.response, "predict.part");
+        }
+        // While the picture fills, only bad news shows, without a topic: tours wait for the
+        // topic to see the end.
+        let running = view.run.is_some();
+        let line = (!running || !result.current).then(|| ui.horizontal_top(|ui| {
             icon(ui, if result.current { Icon::Check } else { Icon::Warn });
             let text = if result.current {
                 "Current: made with the classifier in force."
@@ -121,8 +150,10 @@ pub fn prediction_panel(ui: &mut Ui, view: &PredictionView, state: &mut Predicti
                 "Not current: the classifier changed after this prediction was made."
             };
             ui.add(egui::Label::new(text).wrap());
-        });
-        tip(line.response, "predict.state");
+        }));
+        if let Some(line) = line.filter(|_| !running) {
+            tip(line.response, "predict.state");
+        }
         ui.add(egui::Label::new(egui::RichText::new(&result.summary).small()).wrap());
     }
 
@@ -155,7 +186,7 @@ pub fn prediction_panel(ui: &mut Ui, view: &PredictionView, state: &mut Predicti
             tip(ui.label("Opacity"), "predict.opacity");
             tip(ui.add(egui::Slider::new(&mut state.opacity, 0.05..=1.0).fixed_decimals(2)), "predict.opacity");
         });
-        if tip(ui.add_enabled(view.export.is_none() && view.run.is_none(), egui::Button::new("Export prediction...")), "predict.export").clicked() {
+        if tip(ui.add_enabled(view.export.is_none() && view.run.is_none() && !result.unfinished, egui::Button::new("Export prediction...")), "predict.export").clicked() {
             action = Some(PredictionAction::Export);
         }
     }
@@ -188,6 +219,8 @@ pub struct ExportView {
     pub step: u32,
     /// The prediction was made with the classifier in force.
     pub current: bool,
+    /// The box that was classified, in words, when it is not the whole scan.
+    pub part: Option<String>,
     pub classes: u32,
 }
 
@@ -272,6 +305,12 @@ pub fn export_dialog(ctx: &Context, view: &ExportView, state: &mut ExportState) 
                     icon(ui, Icon::Warn);
                     let text = "This prediction is not current: the classifier changed after it was made. The files say so.";
                     ui.add(egui::Label::new(text).wrap());
+                });
+            }
+            if let Some(part) = &view.part {
+                ui.horizontal_top(|ui| {
+                    icon(ui, Icon::Warn);
+                    ui.add(egui::Label::new(format!("{part} The files have the size of the volume. All other voxels are 0, not classified.")).wrap());
                 });
             }
             hint(ui, &format!("About {}. A new folder is made in the folder that you choose.", size_text(export_bytes(view.size, view.classes, state))));

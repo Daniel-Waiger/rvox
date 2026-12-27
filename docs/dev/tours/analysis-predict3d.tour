@@ -4,6 +4,8 @@
 #
 #   RVOX_PREDICTION_EXPORT=<folder> rvox --tour docs/dev/tours/analysis-predict3d.tour --tour-out out/predict3d
 #
+# The picture that fills, a stopped run and the clip-box option: analysis-predict-fill.tour.
+#
 # Manual pictures (the "m09-" shots) go to docs/manual/img/09 without that prefix.
 
 window 1600 900

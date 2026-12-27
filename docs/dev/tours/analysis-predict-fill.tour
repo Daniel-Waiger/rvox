@@ -1,0 +1,86 @@
+# The prediction fills the 3D view, a stopped run, and "Only inside the clip box", on a large
+# built-in phantom with noise (1.7 billion voxels, 1.7 GB of memory and twice that on the
+# graphics card). No dataset and no project are needed. Making the phantom takes about 1 minute.
+#
+#   rvox --tour docs/dev/tours/analysis-predict-fill.tour --tour-out out/predict-fill
+#
+# Manual pictures (the "m09-" shots) go to docs/manual/img/09 without that prefix.
+
+window 1600 900
+phantom 1200 noise=25
+wait loaded timeout=600
+tab slice
+wait settled timeout=60
+section "Slice view" close
+section "Measure" close
+wait 0.5
+
+# Paint three classes on the middle XY slice. Live update trains after the strokes.
+click train.paint
+drag slice.xy:0.72,0.50 slice.xy:0.77,0.50 dur=0.6
+key 2
+drag slice.xy:0.38,0.30 slice.xy:0.55,0.27 dur=0.8
+drag slice.xy:0.40,0.62 slice.xy:0.55,0.70 dur=0.8
+click text:Background
+drag slice.xy:0.05,0.06 slice.xy:0.25,0.05 dur=0.8
+drag slice.xy:0.94,0.60 slice.xy:0.94,0.92 dur=0.8
+click train.live
+move win:0.75,0.99
+wait 8
+shot fill-00-slice caption=off cursor=off
+
+tab 3d
+camera iso
+panels timeline=off
+section "Dataset" close
+section "Load options" close
+section "Render" close
+section "Transfer function" close
+section "Camera" close
+# The noise of the air is left out of the picture.
+intensity-window 0.2 1.0
+wait settled timeout=60
+click predict.run
+move win:0.4,0.99
+wait 0.1
+shot m09-predict-filling caption=off cursor=off
+wait 0.4
+shot fill-01 caption=off cursor=off
+wait 1.2
+shot fill-02 caption=off cursor=off
+wait target predict.state timeout=300
+wait settled timeout=60
+wait 1
+shot fill-03-done caption=off cursor=off
+
+# Stopped: what was done stays, marked as not complete, and cannot be exported.
+click predict.run
+wait 0.8
+click predict.cancel
+wait target predict.part timeout=60
+wait settled timeout=60
+move win:0.4,0.99
+wait 1
+shot fill-04-stopped caption=off cursor=off
+
+# Only the clip box.
+clip-box 0.35 0.9 0.2 0.8 0.3 0.62
+wait settled timeout=60
+move win:0.4,0.99
+wait 0.5
+shot fill-05-clip-option caption=off cursor=off
+click predict.run
+wait target predict.state timeout=300
+wait settled timeout=60
+move win:0.4,0.99
+wait 1
+shot fill-06-clip-box caption=off cursor=off
+clip-reset
+wait settled timeout=60
+wait 1
+shot fill-07-box-in-the-scan caption=off cursor=off
+click predict.export
+wait 1
+shot fill-08-export-of-a-box caption=off cursor=off
+click predict.export.close
+wait 0.5

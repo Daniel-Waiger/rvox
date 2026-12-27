@@ -107,6 +107,31 @@ numeric definitions are in `rvox-core/src/analysis.rs`. The GPU and the CPU path
 classifier must give the same classes: `rvox-forest-gpu/tests/pipeline.rs` checks this.
 `docs/dev/analysis-math.md` lists every formula.
 
+### How a prediction of a whole scan runs
+
+`rvox_train::classify_scan` (`crates/rvox-train/src/scan/`) is the one way for the 3-D
+prediction, the count from a classifier and "Run on all".
+
+- **Tiles.** Cubes of 128 voxels on the grid of the scan, cut to the wanted box, in one list.
+  With a `Focus` the tiles in the clip box and near the middle of the picture come first; the
+  window moves the focus while the run goes on.
+- **Cards.** Each graphics card has a thread with 3 tiles in flight and takes the next tile when
+  one is done. A second card takes part only when it is the same model: two models may round
+  the features differently, and the class of a voxel must not depend on the card.
+- **On the card.** Features (`rvox-features-gpu`), then the forest (`scan/forest.wgsl`), which
+  gives labels only. It packs a node into 8 bytes, works on blocks of 4 x 4 x 4 neighbours and
+  stops a voxel when the trees that are left cannot change its class. `rvox-forest-gpu` stays
+  the reference (slices, probabilities, uncertainty, forests too large for the packed form);
+  `crates/rvox-train/tests/scan.rs` checks that both give the same labels, voxel for voxel.
+- **The 3-D picture.** The card of the window reads the scan from the texture that the renderer
+  draws (`textureLoad`, rounded back to the stored whole number, then the table of the
+  processor) and copies the labels into the overlay texture. Other cards get their tiles from
+  the processor, and their labels go through it to the overlay.
+- **The file.** The labels also come back and a thread writes the label file, for the export and
+  for the way back from the counted objects. The cards do not wait for it.
+- **What stops it.** After an error of a card the others go on, and the general shader or the
+  processor does what is left. A cancelled run says that it is not complete.
+
 ## 3. Conventions (see `rvox-core/src/lib.rs`)
 
 - Voxel index `x + nx * (y + ny * z)`; z = slice index, y = image row (0 = top).

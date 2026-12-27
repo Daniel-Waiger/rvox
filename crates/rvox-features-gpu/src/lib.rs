@@ -40,6 +40,10 @@
 //! [`GpuFeatures::compute_levels_to_buffer`] from `rvox_features::tile_levels`; the other
 //! entry points refuse such a set.
 //!
+//! ## A volume that is on the card already
+//! [`GpuFeatures::compute_texture_to_buffer`] reads a tile from the 3-D texture of the renderer
+//! in place of an upload. The features are those of the other ways, bit for bit.
+//!
 //! ## Tile size
 //! All buffers of a tile must fit in the limits of the device. Cut the volume into roughly
 //! cubic cores of side `cbrt(gpu.max_core_voxels(channels, set.halo()))`. Too large a tile
@@ -58,17 +62,19 @@ mod gpu;
 mod levels;
 mod plan;
 mod raw;
+mod texture;
 
 #[cfg(test)]
 mod eigen;
 
-pub use gpu::{GpuFeatureTile, GpuFeatures};
+pub use gpu::{GpuFeatureTile, GpuFeatures, KeepBuffers};
 pub use plan::max_core_voxels_for_limits;
 pub use raw::upload_bytes;
+pub use texture::TextureVolume;
 
 /// The WGSL sources as `(name, source)`, for validation tests.
 pub fn shader_sources() -> Vec<(&'static str, &'static str)> {
-    vec![("blur", gpu::BLUR_WGSL), ("derive", gpu::DERIVE_WGSL), ("unpack", gpu::UNPACK_WGSL), ("enlarge", levels::ENLARGE_WGSL)]
+    vec![("blur", gpu::BLUR_WGSL), ("derive", gpu::DERIVE_WGSL), ("unpack", gpu::UNPACK_WGSL), ("enlarge", levels::ENLARGE_WGSL), ("texture", texture::TEXTURE_WGSL)]
 }
 
 #[cfg(test)]
@@ -99,6 +105,8 @@ mod tests {
         let mut wanted: Vec<String> = Entry::ALL.iter().map(|e| e.name().to_string()).collect();
         // The enlargement has a pipeline of its own (`levels.rs`).
         wanted.push("enlarge".to_string());
+        // So has the reading of a volume texture (`texture.rs`).
+        wanted.push("texture_input".to_string());
         found.sort();
         wanted.sort();
         assert_eq!(found, wanted);
@@ -109,7 +117,9 @@ mod tests {
     fn uniform_block_matches_rust() {
         for (name, source) in shader_sources() {
             let module = naga::front::wgsl::parse_str(source).unwrap();
-            let (block, size) = if name == "enlarge" {
+            let (block, size) = if name == "texture" {
+                ("Params", std::mem::size_of::<texture::Params>())
+            } else if name == "enlarge" {
                 ("Params", std::mem::size_of::<levels::Params>())
             } else if name == "unpack" {
                 ("Unpack", std::mem::size_of::<raw::UnpackUniform>())

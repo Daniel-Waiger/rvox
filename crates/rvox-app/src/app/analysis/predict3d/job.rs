@@ -3,10 +3,12 @@
 
 use super::super::count::job::Running;
 use super::super::train::setup::{at_voxel_size, feature_window};
+use super::super::with_all_cards;
 use rvox_core::{BlockU8, CancelToken, Dims, PixelClassifier, Progress, Result, Volume, VoxelBox};
+use std::sync::Arc;
 use rvox_labels::DenseReader;
-use rvox_train::{Compute, Predictor, VolumeRun, classify_volume};
-use std::path::{Path, PathBuf};
+use rvox_train::{Compute, Focus, Predictor, ScanRequest, ScanRun, Show, classify_scan};
+use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, sync_channel};
 
 /// Largest slab that is read at once, in voxels (one byte each). It is also the depth of the
@@ -24,26 +26,40 @@ impl Drop for LabelFile {
     }
 }
 
-/// Classify every voxel of `volume` into the label file `path`: voxel value = class number
-/// (class index + 1). The same way as the count from a classifier: [`classify_volume`], on
-/// the graphics card of `compute` when it can, else on the processor.
-pub fn classify(
-    volume: &Volume,
-    classifier: &PixelClassifier,
-    compute: &Compute,
-    path: &Path,
-    cancel: &CancelToken,
-    progress: &Progress,
-) -> Result<VolumeRun> {
+/// Everything that a run needs, owned by its thread.
+pub struct Work {
+    pub volume: Volume,
+    pub classifier: PixelClassifier,
+    pub compute: Compute,
+    /// The label file: voxel value = class number (class index + 1), 0 = not classified.
+    pub path: PathBuf,
+    /// The voxels to classify.
+    pub region: VoxelBox,
+    /// The 3-D picture that shows the classes while they are made.
+    pub show: Option<Show>,
+    /// What the user looks at: those tiles come first.
+    pub focus: Arc<Focus>,
+}
+
+/// Classify the voxels of a region into the overlay of the 3-D view and into a label file, on
+/// all graphics cards that can take part, else on the processor.
+pub fn classify(work: Work, cancel: &CancelToken, progress: &Progress) -> Result<ScanRun> {
     // "Run on all" waits while this runs: one run over a whole scan at a time.
     let _running = Running::start();
-    let voxel = volume.spacing_um().into_iter().fold(f64::INFINITY, f64::min);
-    let classifier = at_voxel_size(classifier, voxel);
-    let predictor = Predictor::new(&classifier, compute, feature_window())?;
-    if let Some(folder) = path.parent() {
+    let voxel = work.volume.spacing_um().into_iter().fold(f64::INFINITY, f64::min);
+    let classifier = at_voxel_size(&work.classifier, voxel);
+    let predictor = Predictor::new(&classifier, &with_all_cards(work.compute), feature_window())?;
+    if let Some(folder) = work.path.parent() {
         std::fs::create_dir_all(folder).map_err(|e| rvox_core::Error::io(folder, e))?;
     }
-    classify_volume(&predictor, volume, path, cancel, Some(progress))
+    let request = ScanRequest {
+        volume: &work.volume,
+        region: work.region,
+        file: Some(&work.path),
+        show: work.show.as_ref(),
+        focus: Some(&work.focus),
+    };
+    classify_scan(&predictor, request, cancel, Some(progress))
 }
 
 /// The slices `z` to `z + depth - 1` of the labels.

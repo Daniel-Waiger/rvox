@@ -262,6 +262,8 @@ pub struct Tour {
     cur_line: usize,
     cur_src: String,
     idle_frames: u32,
+    /// The script waits for a control to appear (see `repaint`).
+    calm: bool,
     // overlay
     caption: String,
     caption_top: bool,
@@ -314,6 +316,7 @@ impl Tour {
             cur_line: 0,
             cur_src: String::new(),
             idle_frames: 0,
+            calm: false,
             caption: String::new(),
             text_scale: 1.0,
             caption_top: false,
@@ -398,11 +401,23 @@ impl Tour {
             }
         } else if self.ready {
             self.slice_geom = slice_geometry(app);
+            self.calm = false;
             self.tick(app, ctx, &mut ev);
         }
         if ev.is_empty() { self.idle_frames += 1 } else { self.idle_frames = 0 }
         raw.events.extend(ev);
-        ctx.request_repaint();
+        self.repaint(ctx);
+    }
+
+    /// Ask for the next frame. A person who waits for a control to appear does not move the
+    /// mouse, and the window then draws only now and then. Drawing without a pause would hold
+    /// up background work that shares the graphics card with the window.
+    fn repaint(&self, ctx: &Context) {
+        if self.calm && self.rec.is_none() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(100));
+        } else {
+            ctx.request_repaint();
+        }
     }
 
     fn check_size(&mut self, ctx: &Context) {
@@ -619,6 +634,7 @@ impl Tour {
                 if *ok_frames >= need {
                     return Ok(Poll::Done);
                 }
+                self.calm = matches!(cond, Cond::Target(_));
                 if started.elapsed().as_secs_f32() > *timeout {
                     return Err(format!("timed out after {timeout} s waiting for {}", cond.describe()));
                 }
@@ -951,7 +967,7 @@ impl Tour {
         }
         self.request_captures(ctx);
         if !self.finished {
-            ctx.request_repaint();
+            self.repaint(ctx);
         }
     }
 

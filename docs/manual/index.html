@@ -7138,12 +7138,18 @@ In the read-only mode the project tree shows <strong>Read-only: nothing can be c
 <ol>
 <li>Train a classifier. See <a href="#train">Train a classifier</a>.</li>
 <li>Open the <strong>3D view</strong> tab.</li>
-<li>In the <strong>Prediction</strong> section, click <strong>Show prediction in 3D</strong>. A progress bar shows. You can use the program during the work.</li>
+<li>In the <strong>Prediction</strong> section, click <strong>Show prediction in 3D</strong>. The picture fills with the class colours, from the front. A progress bar shows. You can use the program during the work.</li>
+<li>Wait until the box at the top left of the picture shows <strong>Colours: prediction</strong>.</li>
 <li>Clear the check box of a class to hide its colour.
    To see objects inside other material, turn on <strong>Show only the checked classes</strong> and clear the check box of the outer class.</li>
 <li>Change the clip box, or carve the volume, to look inside. The colours are cut away with the data.</li>
 </ol>
 <p>The program starts this work only when you click.</p>
+<p><strong>While the picture fills.</strong> The box at the top left of the picture shows how much is done, for example <strong>Prediction: 37 % of the scan</strong>. A voxel without a class colour can be a voxel that has no class yet. Each class that you see is final. The program does not show a coarse preview, because the features depend on the size of the voxels: a preview would show other classes.</p>
+<p>The parts inside the clip box come first, and of these the parts near the middle of the picture. When you turn the volume or change the clip box, the order follows.</p>
+<p><img alt="The 3D view while the prediction fills the picture" src="img/09/predict-filling.png"></p>
+<p><em>The box at the top left shows how much of the scan has a class.</em></p>
+<p><strong>A part of the scan.</strong> Make the clip box smaller to look at one part of the scan. Then keep <strong>Only inside the clip box</strong> selected. The program classifies only the voxels in the box. This takes less time. The <strong>Prediction</strong> section shows which box has classes. All other voxels have no class. If you make the clip box larger later, make the prediction again.</p>
 <p><img alt="The same phantom with Show only the checked classes: three objects in the colour of their class" src="img/09/predict-only.png"></p>
 <p><em>The same prediction with </em><em>Show only the checked classes</em><em> and only the class </em><em>Particle</em><em> checked.</em></p>
 <table>
@@ -7155,12 +7161,20 @@ In the read-only mode the project tree shows <strong>Read-only: nothing can be c
 </thead>
 <tbody>
 <tr>
+<td><a id="predict.clip"></a><strong>Only inside the clip box</strong></td>
+<td>Classifies only the voxels in the clip box. It is selected at the start. It is grey while the clip box has the size of the scan: the program then classifies the whole scan.</td>
+</tr>
+<tr>
 <td><a id="predict.run"></a><strong>Show prediction in 3D</strong></td>
-<td>Classifies the whole loaded scan and shows the result. After the first time, the button is <strong>Make the prediction again</strong>.</td>
+<td>Classifies the loaded scan, or the part in the clip box, and shows the result. After the first time, the button is <strong>Make the prediction again</strong>.</td>
 </tr>
 <tr>
 <td><a id="predict.cancel"></a><strong>Cancel</strong></td>
-<td>Stops the work.</td>
+<td>Stops the work. The voxels that have a class keep it. The section shows <strong>Not complete</strong> and how much is done. You cannot export this result.</td>
+</tr>
+<tr>
+<td><a id="predict.part"></a><strong>Only the box ...</strong> or <strong>Not complete</strong></td>
+<td>Shows which part of the scan has classes. This line is not there when the whole scan has classes.</td>
 </tr>
 <tr>
 <td><a id="predict.state"></a><strong>Current</strong> or <strong>Not current</strong></td>
@@ -7192,6 +7206,8 @@ In the read-only mode the project tree shows <strong>Read-only: nothing can be c
 <p>In the modes MIP, minimum and average, the first coloured class on each line of sight gives the colour. Clear the check box of an outer class to see the colour of an inner class.</p>
 <p>The picture has room for one set of colours. The newest action decides: a new prediction shows the prediction, and a pick or a count shows the objects. The box at the top left of the picture says which colours you see.</p>
 <p>The program classifies again only when you click. A scan that you open removes the prediction. When you close the program, the prediction is gone. Export it if you want to keep it.</p>
+<p>The work runs on the graphics card. When the computer has more than one graphics card of the same model, the program uses all of them. The line below <strong>Current</strong> then shows, for example, <strong>made in 9.0 s on 2 graphics cards</strong>. Cards of different models can round numbers differently, so the program does not mix them. Without a usable graphics card the processor does the work, which takes much longer.</p>
+<p class="note"><strong>NOTE:</strong> <a href="#count">Count from the classifier result</a> always classifies the whole scan again. It does not use a prediction of a part.</p>
 <p class="note"><strong>NOTE:</strong> The prediction has the resolution of the loaded volume. With a decimation above 1, it is coarser than the scan.</p>
 <p><a id="predict.export.start"></a></p>
 <h3 id="export-the-prediction">Export the prediction</h3>
@@ -7245,6 +7261,7 @@ In the read-only mode the project tree shows <strong>Read-only: nothing can be c
 </code></pre>
 <p>With <strong>NRRD files</strong>, the folder holds <code>class-map.nrrd</code>, <code>mask-1_Particle.nrrd</code> and so on. A sign that a file name cannot have becomes <code>_</code>.</p>
 <p>The file <code>prediction-info.json</code> holds the number, name and colour of each class, the size, the voxel size, the decimation, the classifier, and whether the prediction was current. It holds no folder name and no user name.</p>
+<p>When you classified only the clip box, the files still have the size of the volume. Outside the box, each voxel is 0 in the class map and in each mask. In the class map, 0 means "not classified". The info file has the box (<code>classified_box</code>) and says that the scan is not complete (<code>whole_scan_classified</code>). You cannot export a prediction that you stopped with <strong>Cancel</strong>.</p>
 <p>The program writes the info file last. While the export runs, the folder has the file <code>EXPORT-NOT-COMPLETE.txt</code>. A folder with that file is not complete. An export does not write into an older folder: the next one is <strong>prediction-2</strong>.</p>
 <p class="note"><strong>NOTE:</strong> The files are not compressed. A large scan needs much space. The program checks the free space before it starts.</p>
 <p class="note"><strong>NOTE:</strong> The program does not export class probabilities.</p>
