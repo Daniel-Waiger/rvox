@@ -83,7 +83,7 @@ struct Made {
     region: VoxelBox,
     /// The voxels that have a class.
     coverage: Coverage,
-    /// Where it was made: "graphics card", "2 graphics cards", "processor".
+    /// Where it was made: "the graphics card", "2 graphics cards", "the processor".
     device: String,
     seconds: f32,
 }
@@ -260,6 +260,9 @@ fn start(app: &mut RvoxApp, ctx: &egui::Context) {
     app.analysis.count.orbit();
     hand_over(app, Owner::Prediction);
     let Some(g) = app.gpu.as_mut() else { return };
+    // The old overlay goes first: a card may not have room for two (one byte for each voxel).
+    g.renderer.clear_overlay();
+    let _ = g.rs.device.poll(wgpu::PollType::Poll);
     let empty = g.renderer.begin_overlay(&g.rs.device, dims).map(|()| g.renderer.overlay_texture());
     let volume_texture = g.renderer.volume_texture();
     let s = &mut app.analysis.predict;
@@ -333,8 +336,8 @@ fn finish_run(app: &mut RvoxApp, run: Run, outcome: rvox_core::Result<ScanRun>) 
         (true, false) => Coverage::Box(made.region),
     };
     made.device = match done.cards {
-        _ if !done.used_gpu => "processor".to_string(),
-        0 | 1 => "graphics card".to_string(),
+        _ if !done.used_gpu => "the processor".to_string(),
+        0 | 1 => "the graphics card".to_string(),
         n => format!("{n} graphics cards"),
     };
     made.seconds = done.seconds;

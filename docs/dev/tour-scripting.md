@@ -149,7 +149,7 @@ These change the program directly, without clicking. Use them for things not wor
 |---|---|
 | `window <w> <h>` | Window size in points (640x420 up to 7680x4320). Waits until it is reached. |
 | `open <path>` | Open a dataset folder, file or project. Follow it with `wait loaded`. |
-| `phantom <n>` | Open the built-in phantom volume (n x n x n voxels, 8 to 512). |
+| `phantom <n> [noise=<grey values>]` | Open the built-in phantom volume (n x n x n voxels, 8 to 1600; a size of 1500 needs 3.4 GB). `noise` adds noise of at most this many grey values, the same on every run. |
 | `load-options [step=<n\|auto>] [cache=on\|off]` | Decimation step and cache use for the next load. |
 | `reload` | Reload with the current load options. |
 | `tab 3d\|slice\|datasets\|compare` | Switch tab. `datasets` and `compare` need an open analysis project. |

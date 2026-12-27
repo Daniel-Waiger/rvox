@@ -99,7 +99,7 @@ pub enum PredictionAction {
 pub fn prediction_panel(ui: &mut Ui, view: &PredictionView, state: &mut PredictionState) -> Option<PredictionAction> {
     let mut action = None;
     if view.result.is_none() {
-        hint(ui, "Show the class of every voxel in the 3D view. The whole scan is classified when you click.");
+        hint(ui, "Show the class of the voxels in the 3D view. The work starts when you click, and the picture fills.");
     }
     let mut only = state.only_clip && view.clip.is_some();
     ui.add_enabled_ui(view.clip.is_some() && view.run.is_none(), |ui| {
