@@ -1,8 +1,9 @@
 //! Train a classifier: classes, the brush on the slice, features, training, the prediction overlay.
 //!
 //! One [`Session`] of `rvox-train` belongs to the loaded volume. The brush paints into its
-//! labels; after a stroke it trains in the background and then predicts the slices that are
-//! on screen. With a project scan loaded, the labels and their feature rows are kept in the
+//! labels. While "Live update" is on (off at the start, the user clicks it), it trains in the
+//! background after each stroke; "Train now" trains one time. A trained classifier colours the
+//! slices that are on screen. With a project scan loaded, the labels and their feature rows are kept in the
 //! project (`labels/<scan>.rvlbl` and `labels/<scan>.samples.json`).
 
 mod brush;
@@ -74,6 +75,11 @@ pub(in crate::app) struct Screen {
     input_rev: u64,
     /// `input_rev` of the last training that was started.
     trained_input: u64,
+    /// `input_rev` of the training that made the classifier of the session (0: not trained
+    /// here, so it is not known which labels it has seen).
+    model_input: u64,
+    /// The user stopped a run: ask for no prediction until another slice is on screen.
+    held: bool,
     labels_dirty: bool,
     samples_dirty: bool,
     unsaved_since: Instant,
@@ -119,6 +125,8 @@ impl Default for Screen {
             model_rev: 0,
             input_rev: 0,
             trained_input: 0,
+            model_input: 0,
+            held: false,
             labels_dirty: false,
             samples_dirty: false,
             unsaved_since: Instant::now(),
@@ -183,6 +191,9 @@ impl Screen {
         self.training = None;
         self.report = None;
         self.predicting = None;
+        self.training_ui.live_update = false;
+        self.model_input = 0;
+        self.held = false;
         self.failed.clear();
         self.message = None;
         self.in_use = None;
@@ -224,6 +235,10 @@ impl Screen {
 
     /// Save into `target` from now on; take the labels that are already there.
     fn retarget(&mut self, target: Option<Target>) {
+        // The work is now for another scan: the user starts live update again.
+        if self.training_ui.live_update {
+            self.set_live(false);
+        }
         let had = self.target.is_some();
         self.target = target;
         self.read_only = false;
@@ -264,6 +279,10 @@ impl Screen {
 
     /// Let the session use a classifier of the project: its classes, features and forest.
     fn apply_classifier(&mut self, classifier: &PixelClassifier) {
+        if self.training_ui.live_update {
+            self.set_live(false);
+        }
+        self.model_input = 0;
         let Some(session) = &mut self.session else { return };
         let voxel = setup::voxel_um(session.volume());
         let model = setup::at_voxel_size(classifier, voxel);
@@ -289,6 +308,7 @@ impl Screen {
     fn forget_predictions(&mut self) {
         self.model_rev += 1;
         self.predicting = None;
+        self.held = false;
         self.failed.clear();
         for pane in &mut self.panes {
             pane.stored = None;
@@ -364,24 +384,37 @@ impl Screen {
         self.training = Some(Instant::now());
         // The session drops a running prediction of the old classifier.
         self.predicting = None;
+        self.held = false;
         self.trained_input = self.input_rev;
         self.repaint();
     }
 
     fn cancel_training(&mut self) {
         let Some(session) = &mut self.session else { return };
-        // The session has no cancel call; both of these stop its running work.
-        match session.classifier().cloned() {
-            Some(c) => session.set_classifier(c),
-            None => {
-                let features = session.features().clone();
-                session.set_features(FeatureSet { neighbourhood: features.neighbourhood, features: Vec::new() });
-                session.set_features(features);
-            }
-        }
+        session.cancel();
         self.training = None;
         self.predicting = None;
         self.message = Some("Training cancelled.".into());
+    }
+
+    /// The "Live update" button. On: training is due at once when the classifier has not seen
+    /// the labels. Off: the running training and prediction are cancelled.
+    fn set_live(&mut self, on: bool) {
+        self.training_ui.live_update = on;
+        if on {
+            self.held = false;
+            if self.model_input != self.input_rev {
+                self.trained_input = self.model_input;
+            }
+        } else {
+            self.held = self.training.is_some() || self.predicting.is_some();
+            if let Some(session) = &mut self.session {
+                session.cancel();
+            }
+            self.training = None;
+            self.predicting = None;
+        }
+        self.repaint();
     }
 
     /// Train when live update is on and something that goes into a training changed.
@@ -401,6 +434,7 @@ impl Screen {
             match event {
                 SessionEvent::Trained(report) => {
                     self.training = None;
+                    self.model_input = self.trained_input;
                     self.model_rev += 1;
                     self.failed.clear();
                     self.message = None;
@@ -432,10 +466,11 @@ impl Screen {
     fn predict_next(&mut self, slices: Vec<SliceRef>, compute: impl FnOnce() -> Compute) {
         if self.on_screen.0 != slices {
             self.on_screen = (slices, Instant::now());
+            self.held = false;
         }
         let wanted = self.classifier_ui.show_prediction || self.classifier_ui.show_uncertainty;
         let Some(session) = &mut self.session else { return };
-        if !wanted || self.training.is_some() || session.classifier().is_none() {
+        if !wanted || self.held || self.training.is_some() || session.classifier().is_none() {
             return;
         }
         let model_rev = self.model_rev;
@@ -610,6 +645,7 @@ impl Screen {
             next_version,
             groups,
             message: self.message.clone(),
+            busy: self.training.is_some() || self.predicting.is_some(),
             run: self.training.filter(|t| t.elapsed() >= SHOW_RUN_AFTER).map(|_| RunView { label: "Training...".into(), fraction: None }),
             ..Default::default()
         };
@@ -882,10 +918,12 @@ fn training_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
     let next_version =
         app.analysis.workspace.as_ref().map_or(0, |w| w.store().latest_classifier(&save_name(app)).map_or(1, |c| c.version.saturating_add(1)));
     let mut view = app.analysis.train.training_view(compute.describe(), compute.is_gpu(), next_version, group_cover(app));
+    view.accent = crate::sections::color_of("Training");
     if view.message.is_none() {
         view.message = app.analysis.train.skipped_line(|id| display_name(app, id));
     }
     match training_panel(ui, &view, &mut app.analysis.train.training_ui) {
+        Some(TrainingAction::LiveUpdate(on)) => app.analysis.train.set_live(on),
         Some(TrainingAction::TrainNow) => app.analysis.train.train(),
         Some(TrainingAction::Cancel) => app.analysis.train.cancel_training(),
         // The whole scan is run by the Count section of the 3D tab.
