@@ -3,3 +3,5 @@
 /tour-out/
 *.rs.bk
 /site/_out/
+__pycache__/
+*.pyc
