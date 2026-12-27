@@ -10,6 +10,7 @@
 //! |---|---|---|---|
 //! | [`project_tree`] | [`ProjectTreeView`] | [`ProjectTreeState`] | [`ProjectAction`] |
 //! | [`scan_table`] | [`ScanTableView`] | [`ScanTableState`] | [`ScanTableAction`] |
+//! | [`groups_panel`] | [`GroupsView`] | [`GroupsState`] | [`GroupsAction`] |
 //! | [`run_all_dialog`] | [`RunAllView`] | [`RunAllState`] | [`RunAllAction`] |
 //! | [`run_all_progress`] | [`RunProgressView`] | - | [`RunProgressAction`] |
 //! | [`new_project_dialog`] | [`NewProjectView`] | [`NewProjectState`] | [`NewProjectAction`] |
@@ -32,6 +33,7 @@ pub mod common;
 pub mod compare;
 pub mod count;
 pub mod features;
+pub mod groups;
 pub mod new_project;
 pub mod pick;
 pub mod plot;
@@ -46,6 +48,7 @@ pub use common::{ResultMark, ReviewMark, RunView};
 pub use compare::{CompareAction, CompareGroupView, ComparePointView, CompareState, CompareView, compare_view};
 pub use count::{CountAction, CountState, CountView, SizeBin, count_panel};
 pub use features::{FeaturesState, SCALE_COUNT, features_panel};
+pub use groups::{FactorGroupsView, GroupRowView, GroupsAction, GroupsState, GroupsView, groups_panel};
 pub use new_project::{NewProjectAction, NewProjectState, NewProjectView, NewScanView, ResolutionRow, new_project_dialog, resolution_rows};
 pub use pick::{PickAction, PickState, PickTool, PickView, pick_panel};
 pub use project_tree::{ProjectAction, ProjectTreeState, ProjectTreeView, TreeGroupView, TreeScanView, project_tree};

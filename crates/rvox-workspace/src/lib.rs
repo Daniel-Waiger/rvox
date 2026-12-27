@@ -187,10 +187,41 @@ impl Workspace {
         Ok(())
     }
 
-    /// Rename a level; returns the number of scans changed. When `to` exists already, the two
-    /// levels become one.
+    /// Rename a level (a group); returns the number of scans changed. An error when the
+    /// factor has a level of the new name already: two groups are never joined by a rename.
+    /// The scans keep their membership; results hold no group names and stay as they are.
     pub fn rename_level(&mut self, factor: &str, from: &str, to: &str) -> Result<usize> {
+        let taken = self.store.project().factors.iter().any(|f| f.name == factor && f.levels.iter().any(|l| l == to));
+        if from != to && taken {
+            return Err(Error::invalid(format!("factor {factor:?} has the group {to:?} already")));
+        }
         self.store.rename_level(factor, from, to)
+    }
+
+    /// Rename a factor; returns the number of scans that have a group in it.
+    pub fn rename_factor(&mut self, from: &str, to: &str) -> Result<usize> {
+        self.store.rename_factor(from, to)
+    }
+
+    /// The number of scans in a level of a factor.
+    pub fn level_size(&self, factor: &str, level: &str) -> usize {
+        self.store.project().datasets.iter().filter(|d| d.levels.get(factor).is_some_and(|l| l == level)).count()
+    }
+
+    /// Remove a level. Its scans go to the level `move_to`, or have no group of this factor
+    /// afterwards when it is None. Returns the number of those scans. No scan and no result
+    /// is removed.
+    pub fn remove_level(&mut self, factor: &str, level: &str, move_to: Option<&str>) -> Result<usize> {
+        self.store.remove_level(factor, level, move_to)
+    }
+
+    /// Remove a factor with its levels; returns the number of scans that had a group in it.
+    /// The last factor of a project stays: the Compare screen groups by a factor.
+    pub fn remove_factor(&mut self, name: &str) -> Result<usize> {
+        if self.store.project().factors.len() == 1 && self.store.project().factors[0].name == name {
+            return Err(Error::invalid("the last factor of a project cannot be removed"));
+        }
+        self.store.remove_factor(name)
     }
 
     /// Hide the group names while the user labels and reviews.
@@ -312,6 +343,35 @@ mod tests {
         assert_eq!(w.store().dataset_path("a").unwrap(), new);
         w.remove_scan("b").unwrap();
         assert!(w.remove_scan("b").is_err());
+        w.save().unwrap();
+    }
+
+    #[test]
+    fn rename_and_delete_groups_keep_scans_and_results() {
+        let (_d, mut w) = workspace(&["a", "b", "c"]);
+        for (id, level) in [("a", "A"), ("b", "A"), ("c", "B")] {
+            w.set_level(id, "Group", level).unwrap();
+        }
+        crate::testutil::add_result(&mut w, "a", None, Some(&crate::testutil::summary(4)));
+        let before = w.store().project().results.clone();
+
+        // a rename never joins two groups
+        assert!(w.rename_level("Group", "A", "B").is_err());
+        assert_eq!((w.level_size("Group", "A"), w.level_size("Group", "B")), (2, 1));
+        assert_eq!(w.rename_level("Group", "A", "Control").unwrap(), 2);
+        assert_eq!(w.rename_factor("Group", "Treatment").unwrap(), 3);
+        assert_eq!(w.level_size("Treatment", "Control"), 2);
+        let c = w.compare(crate::Metric::Count, "Treatment", &crate::CompareOptions { rules_text: "r".into(), ..Default::default() });
+        assert_eq!((c.points.len(), c.stale, c.groups[0].name.as_str()), (1, 0, "Control"));
+
+        assert!(w.remove_factor("Treatment").is_err(), "the last factor stays");
+        w.add_factor("Side", &[]).unwrap();
+        assert_eq!(w.remove_level("Treatment", "Control", Some("B")).unwrap(), 2);
+        assert_eq!(w.level_size("Treatment", "B"), 3);
+        assert_eq!(w.remove_level("Treatment", "B", None).unwrap(), 3);
+        assert!(w.store().project().datasets.iter().all(|d| d.levels.is_empty()));
+        assert_eq!(w.remove_factor("Treatment").unwrap(), 0);
+        assert_eq!((w.store().project().datasets.len(), &w.store().project().results), (3, &before));
         w.save().unwrap();
     }
 

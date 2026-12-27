@@ -507,6 +507,7 @@ fn every_topic_id_of_the_panels_is_registered() {
         include_str!("compare.rs"),
         include_str!("count.rs"),
         include_str!("features.rs"),
+        include_str!("groups.rs"),
         include_str!("new_project.rs"),
         include_str!("pick.rs"),
         include_str!("project_tree.rs"),

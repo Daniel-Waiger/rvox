@@ -6342,6 +6342,7 @@ From cache:   yes
 <li>Do this for each group, then click <strong>Close</strong>.</li>
 <li>In the <strong>Datasets</strong> tab, choose the group of each scan.</li>
 </ol>
+<p>You can also rename and delete groups and factors in this window.</p>
 <table>
 <thead>
 <tr>
@@ -6380,7 +6381,89 @@ From cache:   yes
 </tr>
 </tbody>
 </table>
-<p class="note"><strong>NOTE:</strong> You cannot rename or remove a group or a factor in this version.</p>
+<h3 id="rename-a-group-or-a-factor">Rename a group or a factor</h3>
+<p class="short"><strong>In short:</strong> <strong>Rename</strong> gives a group or a factor a new name. The scans stay in their group, and the stored results stay valid.</p>
+<p><strong>Details</strong></p>
+<ol>
+<li>Click <strong>Rename</strong> in the row of the group, or click <strong>Rename factor</strong>.</li>
+<li>Type the new name. Press <code>Enter</code> or click <strong>OK</strong>.</li>
+</ol>
+<p>A result does not hold a group name. Thus a rename does not change a count and does not make a result older. A table that you exported before keeps the old name.</p>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a id="project.groups.rename-group"></a><strong>Rename</strong></td>
+<td>Changes the name of this group.</td>
+</tr>
+<tr>
+<td><a id="project.groups.rename-factor"></a><strong>Rename factor</strong></td>
+<td>Changes the name of the factor.</td>
+</tr>
+<tr>
+<td><a id="project.groups.new-name"></a>Name field</td>
+<td>The new name. Two groups of one factor cannot have the same name. Two factors cannot have the same name.</td>
+</tr>
+<tr>
+<td><a id="project.groups.rename-ok"></a><strong>OK</strong></td>
+<td>Keeps the new name.</td>
+</tr>
+<tr>
+<td><a id="project.groups.rename-cancel"></a><strong>Cancel</strong></td>
+<td>Keeps the old name. <code>Esc</code> does the same.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="delete-a-group-or-a-factor">Delete a group or a factor</h3>
+<p class="short"><strong>In short:</strong> <strong>Delete</strong> removes a group. When the group has scans, the program asks first where they go. It never deletes a scan or a result.</p>
+<p><strong>Details</strong></p>
+<p><img alt="The question before a group with scans is deleted" src="img/09/groups-delete.png"></p>
+<p><em>The group has 4 scans. You choose what happens to them.</em></p>
+<ol>
+<li>Click <strong>Delete</strong> in the row of the group.</li>
+<li>Select <strong>They have no group</strong>, or select <strong>Move them to</strong> and a group.</li>
+<li>Click <strong>Delete group</strong>.</li>
+</ol>
+<p>A group without scans goes away at once. <strong>Delete factor...</strong> removes the factor and its groups. The scans lose their group of this factor. You cannot delete the last factor of a project.</p>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a id="project.groups.delete-group"></a><strong>Delete</strong></td>
+<td>Deletes this group.</td>
+</tr>
+<tr>
+<td><a id="project.groups.delete-factor"></a><strong>Delete factor...</strong></td>
+<td>Deletes the factor.</td>
+</tr>
+<tr>
+<td><a id="project.groups.move-none"></a><strong>They have no group</strong></td>
+<td>The scans stay without a group. <strong>Compare</strong> then leaves them out and names them.</td>
+</tr>
+<tr>
+<td><a id="project.groups.move-to"></a><strong>Move them to</strong></td>
+<td>The scans go to the group that you choose.</td>
+</tr>
+<tr>
+<td><a id="project.groups.delete-yes"></a><strong>Delete group</strong> / <strong>Delete factor</strong></td>
+<td>Deletes now.</td>
+</tr>
+<tr>
+<td><a id="project.groups.delete-no"></a><strong>Keep group</strong> / <strong>Keep factor</strong></td>
+<td>Changes nothing.</td>
+</tr>
+</tbody>
+</table>
 <p><a id="tabs.datasets"></a>
 <a id="scans"></a></p>
 <h2 id="the-datasets-tab">The Datasets tab</h2>
@@ -7162,7 +7245,6 @@ From cache:   yes
 <ul>
 <li>The scans of one project must have the same grey scale. The classifier uses the stored grey values. Reconstruct all scans of a project with the same settings.</li>
 <li>There are no regions of a specimen. The column <strong>Region</strong> of the object table is empty.</li>
-<li>You cannot rename or remove a group or a factor.</li>
 <li>There is no control for the shape rules. You can set only the size limits and the split.</li>
 <li>Touching particles are split only when they have enough voxels. At 7 voxels across, the split is not reliable.</li>
 <li>The sphericity of box shapes is too high. The elongation rule finds long, thin objects.</li>

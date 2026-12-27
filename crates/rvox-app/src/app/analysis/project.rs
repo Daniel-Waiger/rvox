@@ -23,7 +23,7 @@ use rvox_count::CountSettings;
 use rvox_project::{ProjectStore, ResultStatus, SourceStatus, safe_id};
 use rvox_ui_analysis as ui_analysis;
 use rvox_ui_analysis::{
-    FactorView, LevelView, NewProjectAction, NewProjectState, NewProjectView, NewScanView, ProjectAction, ProjectTreeState,
+    FactorGroupsView, FactorView, GroupRowView, GroupsAction, GroupsState, GroupsView, LevelView, NewProjectAction, NewProjectState, NewProjectView, NewScanView, ProjectAction, ProjectTreeState,
     ProjectTreeView, ResultMark, ReviewMark, ScanRowView, ScanTableAction, ScanTableState, ScanTableView, SourceMark,
     TreeGroupView, TreeScanView,
 };
@@ -57,7 +57,7 @@ pub(in crate::app) struct Screen {
     /// Counts the new-project dialogs, so that late results of a closed one are dropped.
     new_serial: u64,
     /// The window "Groups and factors".
-    groups: Option<GroupsWindow>,
+    groups: Option<GroupsState>,
     loading_classifier: Option<ClassifierLoad>,
     /// The scan that the user opened from the tree or the table: id and source path.
     opening: Option<(String, PathBuf)>,
@@ -124,14 +124,6 @@ struct NewDialog {
     view: NewProjectView,
     /// The source path of each entry of `view.scans`.
     paths: Vec<PathBuf>,
-}
-
-#[derive(Default)]
-struct GroupsWindow {
-    /// Text of the "new level" field of each factor, by factor name.
-    level: std::collections::BTreeMap<String, String>,
-    factor_name: String,
-    factor_levels: String,
 }
 
 struct ClassifierLoad {
@@ -1013,31 +1005,34 @@ fn open_groups(app: &mut RvoxApp) {
     }
 }
 
-/// Level names typed as "A, B, C": parts between commas, without empty ones and repeats.
-fn level_list(text: &str) -> Vec<String> {
-    let mut out: Vec<String> = Vec::new();
-    for part in text.split(',').map(str::trim).filter(|p| !p.is_empty()) {
-        if !out.iter().any(|o| o == part) {
-            out.push(part.to_string());
-        }
+/// What the window "Groups and factors" shows.
+fn groups_view(w: &Workspace, group_by: &str) -> GroupsView {
+    let p = w.store().project();
+    GroupsView {
+        factors: p
+            .factors
+            .iter()
+            .map(|f| FactorGroupsView {
+                name: f.name.clone(),
+                groups: f
+                    .levels
+                    .iter()
+                    .enumerate()
+                    .map(|(i, l)| GroupRowView { name: l.clone(), color: GROUP_COLORS[i % GROUP_COLORS.len()], scans: w.level_size(&f.name, l) as u32 })
+                    .collect(),
+            })
+            .collect(),
+        group_by: group_by.to_string(),
+        blind: p.blind,
     }
-    out
-}
-
-enum GroupsDo {
-    AddLevel(String, String),
-    AddFactor(String, Vec<String>),
 }
 
 fn groups_window(app: &mut RvoxApp, ctx: &egui::Context) {
     let a = &mut app.analysis;
     let (Some(state), Some(w)) = (a.project.groups.as_mut(), a.workspace.as_ref()) else { return };
-    let factors = w.store().project().factors.clone();
-    let blind = w.store().project().blind;
-    let mut group_by = a.factor.clone();
-    let mut todo = None;
+    let view = groups_view(w, &a.factor);
+    let mut action = None;
     let mut open = true;
-    let mut close = false;
     egui::Window::new("Groups and factors")
         .open(&mut open)
         .collapsible(false)
@@ -1045,92 +1040,71 @@ fn groups_window(app: &mut RvoxApp, ctx: &egui::Context) {
         .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
         .show(ctx, |ui| {
             ui.set_width(380.0);
-            ui.label("A factor is one way to group the scans. Its levels are the groups.");
-            ui.label("Choose the group of each scan in the Datasets tab.");
-            for f in &factors {
-                ui.separator();
-                ui.strong(&f.name);
-                if f.levels.is_empty() {
-                    ui.weak("No groups yet.");
-                }
-                ui.horizontal_wrapped(|ui| {
-                    for (i, level) in f.levels.iter().enumerate() {
-                        let (r, _) = ui.allocate_exact_size(egui::vec2(11.0, 11.0), egui::Sense::hover());
-                        ui.painter().rect_filled(r, 2.0, level_color(i));
-                        ui.label(level);
-                    }
-                });
-                ui.horizontal(|ui| {
-                    let text = state.level.entry(f.name.clone()).or_default();
-                    let field = egui::TextEdit::singleline(text).hint_text("name of a new group").desired_width(220.0);
-                    let r = tip(ui.add(field), "project.groups.level-name");
-                    let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-                    let ready = !text.trim().is_empty();
-                    if tip(ui.add_enabled(ready, egui::Button::new("Add group")), "project.groups.add-level").clicked() || (enter && ready) {
-                        todo = Some(GroupsDo::AddLevel(f.name.clone(), text.trim().to_string()));
-                    }
-                });
-            }
-            ui.separator();
-            ui.strong("New factor");
-            egui::Grid::new("analysis_new_factor").num_columns(2).show(ui, |ui| {
-                ui.label("Name");
-                tip(ui.add(egui::TextEdit::singleline(&mut state.factor_name).hint_text("for example Treatment").desired_width(250.0)), "project.groups.factor-name");
-                ui.end_row();
-                ui.label("Groups");
-                tip(ui.add(egui::TextEdit::singleline(&mut state.factor_levels).hint_text("names with commas between").desired_width(250.0)), "project.groups.factor-levels");
-                ui.end_row();
-            });
-            let ready = !state.factor_name.trim().is_empty();
-            if tip(ui.add_enabled(ready, egui::Button::new("Add factor")), "project.groups.add-factor").clicked() {
-                todo = Some(GroupsDo::AddFactor(state.factor_name.trim().to_string(), level_list(&state.factor_levels)));
-            }
-            if factors.len() > 1 && !blind {
-                ui.separator();
-                ui.horizontal(|ui| {
-                    ui.label("Group the scans by");
-                    let combo = egui::ComboBox::from_id_salt("analysis_group_by").selected_text(&group_by).show_ui(ui, |ui| {
-                        for f in &factors {
-                            ui.selectable_value(&mut group_by, f.name.clone(), &f.name);
-                        }
-                    });
-                    tip(combo.response, "project.groups.group-by");
-                });
-            }
-            ui.separator();
-            close = tip(ui.button("Close"), "project.groups.close").clicked();
+            action = ui_analysis::groups_panel(ui, &view, state);
         });
-    if !open || close {
+    if !open {
         app.analysis.project.groups = None;
     }
-    if group_by != app.analysis.factor {
-        app.analysis.factor = group_by;
-        app.analysis.touch();
+    if let Some(action) = action {
+        apply_groups(app, action);
     }
-    match todo {
-        Some(GroupsDo::AddLevel(factor, level)) => {
-            if let Some(g) = app.analysis.project.groups.as_mut() {
-                g.level.remove(&factor);
-            }
-            edit(app, |w| w.add_level(&factor, &level));
+}
+
+/// Do what the window asked for. The change is saved at once.
+fn apply_groups(app: &mut RvoxApp, action: GroupsAction) {
+    match action {
+        GroupsAction::AddGroup { factor, group } => edit(app, |w| w.add_level(&factor, &group)),
+        GroupsAction::AddFactor { name, groups } => {
+            edit(app, |w| w.add_factor(&name, &groups.iter().map(String::as_str).collect::<Vec<_>>()));
         }
-        Some(GroupsDo::AddFactor(name, levels)) => {
-            if let Some(g) = app.analysis.project.groups.as_mut() {
-                g.factor_name.clear();
-                g.factor_levels.clear();
+        GroupsAction::RenameGroup { factor, from, to } => {
+            let mut scans = None;
+            edit(app, |w| w.rename_level(&factor, &from, &to).map(|n| scans = Some(n)));
+            let Some(scans) = scans else { return };
+            // A folded group of the tree stays folded under its new name.
+            if app.analysis.factor == factor && app.analysis.project.tree_state.closed.remove(&from) {
+                app.analysis.project.tree_state.closed.insert(to.clone());
             }
-            edit(app, |w| w.add_factor(&name, &levels.iter().map(String::as_str).collect::<Vec<_>>()));
+            app.state.info(format!("Group {from} is now {to} ({scans} scan(s))."));
         }
-        None => {}
+        GroupsAction::RenameFactor { from, to } => {
+            let mut done = false;
+            edit(app, |w| w.rename_factor(&from, &to).map(|_| done = true));
+            if done && app.analysis.factor == from {
+                app.analysis.factor = to;
+                app.analysis.touch();
+            }
+        }
+        GroupsAction::DeleteGroup { factor, group, move_to } => {
+            let mut scans = None;
+            edit(app, |w| w.remove_level(&factor, &group, move_to.as_deref()).map(|n| scans = Some(n)));
+            let Some(scans) = scans else { return };
+            let moved = match (&move_to, scans) {
+                (_, 0) => String::new(),
+                (Some(to), n) => format!(" {n} scan(s) moved to {to}."),
+                (None, n) => format!(" {n} scan(s) have no group now."),
+            };
+            app.state.info(format!("Group {group} deleted.{moved}"));
+        }
+        GroupsAction::DeleteFactor { factor } => {
+            edit(app, |w| w.remove_factor(&factor).map(|_| ()));
+            let factors = app.analysis.workspace.as_ref().map(|w| w.store().project().factors.clone()).unwrap_or_default();
+            if !factors.iter().any(|f| f.name == app.analysis.factor)
+                && let Some(first) = factors.first()
+            {
+                app.analysis.factor = first.name.clone();
+                app.analysis.touch();
+            }
+        }
+        GroupsAction::GroupBy(name) => {
+            app.analysis.factor = name;
+            app.analysis.touch();
+        }
+        GroupsAction::Close => app.analysis.project.groups = None,
     }
 }
 
 // ------------------------------------------------------------------ views
-
-fn level_color(i: usize) -> egui::Color32 {
-    let [r, g, b] = GROUP_COLORS[i % GROUP_COLORS.len()];
-    egui::Color32::from_rgb(r, g, b)
-}
 
 fn result_mark(status: &ResultStatus) -> ResultMark {
     match status {
@@ -1407,12 +1381,6 @@ mod tests {
         assert_eq!(loaded_voxel_um([2.5, 2.5, 5.0], 2), [5.0, 5.0, 10.0]);
         assert_eq!(loaded_voxel_um([2.5; 3], 0), [2.5; 3]);
         assert_eq!(smallest_edge([5.0, 2.5, 4.0]), 2.5);
-    }
-
-    #[test]
-    fn typed_level_names() {
-        assert_eq!(level_list(" A, B ,,A, C"), ["A", "B", "C"]);
-        assert!(level_list("  , ").is_empty());
     }
 
     #[test]

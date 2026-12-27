@@ -170,6 +170,8 @@ A **factor** is one way to group the scans, for example "Treatment". Its levels 
 3. Do this for each group, then click **Close**.
 4. In the **Datasets** tab, choose the group of each scan.
 
+You can also rename and delete groups and factors in this window.
+
 | Control | Function |
 |---|---|
 | <a id="project.groups.level-name"></a>Field below a factor | The name of a new group. |
@@ -180,7 +182,49 @@ A **factor** is one way to group the scans, for example "Treatment". Its levels 
 | <a id="project.groups.group-by"></a>**Group the scans by** | Shows only with two factors or more. It selects the factor of the project tree and of **Compare**. |
 | <a id="project.groups.close"></a>**Close** | Closes the window. |
 
-NOTE: You cannot rename or remove a group or a factor in this version.
+### Rename a group or a factor
+
+**In short:** **Rename** gives a group or a factor a new name. The scans stay in their group, and the stored results stay valid.
+
+**Details**
+
+1. Click **Rename** in the row of the group, or click **Rename factor**.
+2. Type the new name. Press `Enter` or click **OK**.
+
+A result does not hold a group name. Thus a rename does not change a count and does not make a result older. A table that you exported before keeps the old name.
+
+| Control | Function |
+|---|---|
+| <a id="project.groups.rename-group"></a>**Rename** | Changes the name of this group. |
+| <a id="project.groups.rename-factor"></a>**Rename factor** | Changes the name of the factor. |
+| <a id="project.groups.new-name"></a>Name field | The new name. Two groups of one factor cannot have the same name. Two factors cannot have the same name. |
+| <a id="project.groups.rename-ok"></a>**OK** | Keeps the new name. |
+| <a id="project.groups.rename-cancel"></a>**Cancel** | Keeps the old name. `Esc` does the same. |
+
+### Delete a group or a factor
+
+**In short:** **Delete** removes a group. When the group has scans, the program asks first where they go. It never deletes a scan or a result.
+
+**Details**
+
+![The question before a group with scans is deleted](img/09/groups-delete.png)
+
+*The group has 4 scans. You choose what happens to them.*
+
+1. Click **Delete** in the row of the group.
+2. Select **They have no group**, or select **Move them to** and a group.
+3. Click **Delete group**.
+
+A group without scans goes away at once. **Delete factor...** removes the factor and its groups. The scans lose their group of this factor. You cannot delete the last factor of a project.
+
+| Control | Function |
+|---|---|
+| <a id="project.groups.delete-group"></a>**Delete** | Deletes this group. |
+| <a id="project.groups.delete-factor"></a>**Delete factor...** | Deletes the factor. |
+| <a id="project.groups.move-none"></a>**They have no group** | The scans stay without a group. **Compare** then leaves them out and names them. |
+| <a id="project.groups.move-to"></a>**Move them to** | The scans go to the group that you choose. |
+| <a id="project.groups.delete-yes"></a>**Delete group** / **Delete factor** | Deletes now. |
+| <a id="project.groups.delete-no"></a>**Keep group** / **Keep factor** | Changes nothing. |
 
 <a id="tabs.datasets"></a>
 <a id="scans"></a>
@@ -572,7 +616,6 @@ The column **p (Holm)** corrects each p-value for the number of pairs. Use that 
 
 - The scans of one project must have the same grey scale. The classifier uses the stored grey values. Reconstruct all scans of a project with the same settings.
 - There are no regions of a specimen. The column **Region** of the object table is empty.
-- You cannot rename or remove a group or a factor.
 - There is no control for the shape rules. You can set only the size limits and the split.
 - Touching particles are split only when they have enough voxels. At 7 voxels across, the split is not reliable.
 - The sphericity of box shapes is too high. The elongation rule finds long, thin objects.
