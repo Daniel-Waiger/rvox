@@ -173,6 +173,61 @@ fn a_classifier_of_the_project_keeps_the_painted_labels() {
 }
 
 #[test]
+fn class_names_and_colours_come_back_after_a_new_start() {
+    let folder = tempfile::tempdir().unwrap();
+    let a = target(folder.path(), "scan_a");
+    let mut s = screen(Some(a.clone()));
+    // Renamed and added before anything is painted or trained, then painted.
+    s.classifier_action(ClassifierAction::RenameClass(0, "Dense".into()));
+    s.classifier_action(ClassifierAction::AddClass);
+    s.classifier_action(ClassifierAction::RecolorClass(3, [1, 2, 3]));
+    three_strokes(&mut s);
+    let classes = s.session.as_ref().unwrap().classes().to_vec();
+    let painted = s.session.as_ref().unwrap().labels().labelled();
+    // No save of the labels: the names are on the disk at once.
+    assert!(a.labels.with_file_name("classes.json").is_file() && !a.labels.is_file());
+    assert_eq!(s.save(), Ok(true));
+    assert!(s.worker.finish().is_empty());
+    drop(s);
+
+    let again = screen(Some(a.clone()));
+    let session = again.session.as_ref().unwrap();
+    assert_eq!(session.classes(), classes);
+    assert_eq!(session.labels().labelled(), painted);
+    // Another scan of the same project has the same list.
+    let other = screen(Some(target(folder.path(), "scan_b")));
+    assert_eq!(other.session.as_ref().unwrap().classes(), classes);
+
+    // A project of an older version has no list: the start classes, as before.
+    std::fs::remove_file(a.labels.with_file_name("classes.json")).unwrap();
+    let old = screen(Some(a));
+    assert_eq!(old.session.as_ref().unwrap().classes(), setup::default_classes());
+    assert_eq!(old.session.as_ref().unwrap().labels().labelled(), painted);
+}
+
+#[test]
+fn stored_class_names_go_before_those_of_the_classifier_in_use() {
+    let folder = tempfile::tempdir().unwrap();
+    let a = target(folder.path(), "scan_a");
+    let mut s = screen(Some(a.clone()));
+    three_strokes(&mut s);
+    s.set_live(true);
+    s.train_if_due();
+    wait(&mut s, |s| s.training.is_none());
+    let model = s.session.as_ref().unwrap().classifier().unwrap().clone();
+    // Renamed after the classifier was saved.
+    s.classifier_action(ClassifierAction::RenameClass(0, "Dense".into()));
+    assert_eq!(s.save(), Ok(true));
+    assert!(s.worker.finish().is_empty());
+
+    let mut again = Screen::default();
+    again.open(phantom::cube(32), IntensityWindow { lo: 0.0, hi: 1.0 }, Some(&model), Some(a));
+    let session = again.session.as_ref().unwrap();
+    assert_eq!(session.classes()[0].name, "Dense");
+    assert_eq!(session.classifier().unwrap().classes[0].name, "Dense");
+}
+
+#[test]
 fn class_buttons() {
     let mut s = screen(None);
     three_strokes(&mut s);

@@ -5,9 +5,34 @@
 use rvox_core::{CancelToken, ClassDef, FeatureSet, IntensityWindow, Volume};
 use rvox_labels::LabelVolume;
 use rvox_train::{ScanSamples, Session};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread::JoinHandle;
+
+/// The class list of a project: names and colours of the classes whose numbers the labels of
+/// the scans hold. One file for all scans, next to their label files.
+pub(super) fn classes_path(labels: &Path) -> PathBuf {
+    labels.with_file_name("classes.json")
+}
+
+/// The stored class list; `None`: there is no file (a project of an older version).
+pub(super) fn read_classes(path: &Path) -> Result<Option<Vec<ClassDef>>, String> {
+    let bytes = match std::fs::read(path) {
+        Ok(b) => b,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e.to_string()),
+    };
+    let classes: Vec<ClassDef> = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+    Ok((!classes.is_empty() && classes.len() <= 255).then_some(classes))
+}
+
+pub(super) fn write_classes(path: &Path, classes: &[ClassDef]) -> Result<(), String> {
+    let bytes = serde_json::to_vec_pretty(classes).map_err(|e| e.to_string())?;
+    if let Some(folder) = path.parent() {
+        std::fs::create_dir_all(folder).map_err(|e| e.to_string())?;
+    }
+    rvox_session::atomic_write(path, &bytes).map_err(|e| e.to_string())
+}
 
 /// Everything needed to make the samples of one scan without its session.
 pub(super) struct SampleJob {

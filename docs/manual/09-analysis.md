@@ -42,7 +42,7 @@ The project folder holds these files. Do not change them by hand.
 | `project.json` | The name, the scans, the groups and the list of classifiers and results. |
 | `project.json.bak` | The project file from before the last save. |
 | `lock`, `lock.alive-...` | Who has the project open. They are there only while a program has it open. |
-| `labels/` | The voxels that you painted, for each scan. |
+| `labels/` | The voxels that you painted, for each scan, and the names and colours of the classes. |
 | `classifiers/` | One file for each saved version of a classifier. |
 | `results/` | For each scan: the class of each voxel, the object table and a record of how they were made. |
 | `drafts/` | For each scan with work that is not saved: the [draft](#count.draft) of its count. |
@@ -412,7 +412,7 @@ NOTE: The classifier uses the grey values as they are stored. Reconstruct all sc
 7. Move to other slices and to other scans, and paint there too.
 8. Click **Save as new version**, or **Save as v2** and so on.
 
-The program saves the painted voxels in the project by itself. It does not save the classifier by itself.
+The program saves the painted voxels, the class names and the class colours in the project by itself. It does not save the classifier by itself.
 
 NOTE: A classifier can count before you save it, and without a project. To store that count in a project, save the classifier.
 
