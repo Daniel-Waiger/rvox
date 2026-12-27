@@ -220,7 +220,7 @@ impl ScanForest {
         ];
         let entries: Vec<_> = (0..).zip(resources).map(|(binding, resource)| wgpu::BindGroupEntry { binding, resource }).collect();
         let group = self.device.create_bind_group(&wgpu::BindGroupDescriptor { label: Some("rvox scan forest"), layout: &self.layout, entries: &entries });
-        for i in 0..parts.len() {
+        for (i, &first_z) in parts.iter().enumerate() {
             let mut encoder = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("rvox scan forest") });
             if i == 0 {
                 // The shader ORs the labels into words of zeros.
@@ -230,7 +230,7 @@ impl ScanForest {
                 let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("rvox scan forest"), timestamp_writes: None });
                 pass.set_pipeline(&self.pipeline);
                 pass.set_bind_group(0, &group, &[(i * stride) as u32]);
-                pass.dispatch_workgroups(size[0].div_ceil(GROUP), size[1].div_ceil(GROUP), most.min(size[2] - parts[i]).div_ceil(GROUP));
+                pass.dispatch_workgroups(size[0].div_ceil(GROUP), size[1].div_ceil(GROUP), most.min(size[2] - first_z).div_ceil(GROUP));
             }
             self.queue.submit([encoder.finish()]);
         }

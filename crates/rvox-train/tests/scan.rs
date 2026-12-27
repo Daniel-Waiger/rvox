@@ -196,7 +196,7 @@ fn even_tiles_are_filled_with_the_right_class() {
     let mut data = noisy.as_u8().unwrap().to_vec();
     // Everything from x = 120 on is 0: the tiles from x = 128 on see one value only when the
     // halo of 7 does not reach the data.
-    for row in data.chunks_exact_mut(400) {
+    for row in data.as_chunks_mut::<400>().0 {
         row[120..].fill(0);
     }
     let volume = Volume::from_u8(dims, [1.0; 3], data).unwrap();
