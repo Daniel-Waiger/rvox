@@ -371,16 +371,24 @@ NOTE: Large sizes make the work much slower.
 
 | Control or line | Function |
 |---|---|
-| <a id="train.live"></a>**Live update** | Trains again after each stroke. It is on at the start. |
-| <a id="train.now"></a>**Train now** | Shows when **Live update** is off. Trains once. |
+| <a id="train.live"></a>**Live update** | Starts and stops training. It is off at the start. See below. |
+| <a id="train.now"></a>**Train now** | Shows when **Live update** is off. Trains one time. |
 | <a id="train.trained"></a>**Trained on** | The painted voxels, the number of scans and the time. |
 | <a id="train.groups"></a>**Groups covered** | A check mark for each group that has a scan with labels in the classifier. It does not show with hidden group names. |
 | <a id="train.oob"></a>**Held-out check** | See below. |
 | <a id="train.weakest"></a>**Weakest class** | The class that is wrong most often. Paint more of it. |
 | <a id="train.device"></a>**Runs on** | The graphics card or the processor, and the time for one slice. |
-| <a id="train.cancel"></a>**Cancel** | Stops a long training. |
+| <a id="train.cancel"></a>**Cancel** | Stops a long training. **Live update** stays on. |
 | <a id="train.predict"></a>**Count this scan (3D tab)** | Goes to the **3D view** tab. There, use [Count from the classifier result](#count.from-classifier). |
 | <a id="train.save"></a>**Save as new version** | Stores the classifier as the next version. The button shows the number, for example **Save as v2**. Older versions stay. |
+
+**Live update.** When it is off, the program only stores the voxels that you paint.
+
+1. Click **Live update**. The button gets a colour and shows **Live update: on**. The program trains at once if you painted voxels.
+2. Paint. The program trains again after each stroke.
+3. Click the button again. The program stops the run that is in progress, and it starts no new run.
+
+While the program works, a spinner turns on the button. **Live update** goes off when you open a scan or a classifier. A trained classifier colours each slice that you show, also when **Live update** is off.
 
 Training needs painted voxels of two classes or more. The classifier also learns from the labelled scans of the project that are not open. When their features or classes differ, a line names them.
 
