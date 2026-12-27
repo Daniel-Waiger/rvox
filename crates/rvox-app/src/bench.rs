@@ -244,13 +244,10 @@ impl GpuTile {
         writeln!(out, "  {:<15} {:>9.1} ms   {:>8.1} million voxels/s", "forest", ms(self.forest), rate(self.forest))?;
         for (name, t, bytes) in [("label readback", self.labels, self.label_bytes), ("prob. readback", self.probs, self.prob_bytes)] {
             let mib = bytes as f64 / MIB;
-            writeln!(
-                out,
-                "  {name:<15} {:>9.1} ms   {:>8.0} MB/s   ({mib:.1} MB, {:.0} bytes per voxel)",
-                ms(t),
-                mib / t.as_secs_f64(),
-                bytes as f64 / voxels
-            )?;
+            // The label buffer is padded to whole words, so the number is rounded.
+            let each = (bytes as f64 / voxels).round();
+            let unit = if each == 1.0 { "byte" } else { "bytes" };
+            writeln!(out, "  {name:<15} {:>9.1} ms   {:>8.0} MB/s   ({mib:.1} MB, {each} {unit} per voxel)", ms(t), mib / t.as_secs_f64())?;
         }
         let all = self.features + self.forest + self.labels;
         writeln!(out, "  {:<15} {:>9.1} ms   {:>8.1} million voxels/s   (features + forest + labels)", "tile", ms(all), rate(all))
