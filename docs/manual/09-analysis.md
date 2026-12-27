@@ -1096,7 +1096,8 @@ The column **p (Holm)** corrects each p-value for the number of pairs. Use that 
 - The sphericity of box shapes is too high. The elongation rule finds long, thin objects.
 - A whole scan on the processor is very slow. Use a computer with a graphics card.
 - A count of a scan loaded with a decimation above 1 is not reliable.
-- The analysis tools were tested only with synthetic scans and a software graphics driver. They were not tested on real scans, on a real graphics card or on Windows. Speed and memory use are not measured. Check some counts by hand before you use the numbers.
+- The analysis tools were tested on Windows with graphics cards, on two reduced copies of real scans. They were not tested on 16-bit scans, on graphics cards of other makers or on integrated graphics. Speed and memory use on full-size scans are not measured.
+- The count was tested on real scans only with bright objects that are easy to see. Check some counts by hand before you use the numbers.
 - The file dialogs of the system were not tested for the analysis tools.
 
 **See also**
