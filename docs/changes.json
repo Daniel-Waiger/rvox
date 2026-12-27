@@ -1,6 +1,40 @@
 {
   "versions": [
     {
+      "version": "0.2.1",
+      "date": "2026-12-27",
+      "items": [
+        {
+          "title": "Live update starts only when you click it",
+          "text": [
+            "Training starts only when you click Live update or Train now. The button is green while it is on.",
+            "Click Live update again to stop it. A training that is in progress is cancelled."
+          ]
+        },
+        {
+          "title": "Prediction in the 3D view",
+          "text": [
+            "3D view, section Prediction: one click colours every voxel of the scan by its class.",
+            "Hide classes, show only the checked ones, set the opacity. It says when it is not current."
+          ]
+        },
+        {
+          "title": "Export the prediction and its masks",
+          "text": [
+            "Export prediction writes the class map and a 0/255 mask of each class, as TIFF slices or NRRD.",
+            "The files have the loaded resolution. An info file lists the classes and the voxel size."
+          ]
+        },
+        {
+          "title": "Speed test of the graphics card",
+          "text": [
+            "The command rvox diagnostics --benchmark measures the graphics card and the processor.",
+            "The classifier reads its labels back from the graphics card four times faster."
+          ]
+        }
+      ]
+    },
+    {
       "version": "0.2.0",
       "date": "2026-12-26",
       "items": [
