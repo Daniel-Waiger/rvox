@@ -72,7 +72,7 @@ click count.save
 wait 2
 tab slice
 wait settled
-click train.live
+section "Classifier" open
 slice xy 256
 hold shift
 wheel slice.xy:0.44,0.56 -1 dur=0.3

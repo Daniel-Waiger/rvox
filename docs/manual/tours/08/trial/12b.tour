@@ -18,13 +18,16 @@ wait 0.5
 shot groups
 click project.groups.close
 wait 0.5
-dump-targets rows.json
 click text[1]:"-"
 wait 0.5
 click text[2]:"A"
 wait 0.5
-dump-targets rows2.json
-shot group-a
+# The first "-" is now the grey-value column of the first scan.
+click text[2]:"-"
+wait 0.5
+click text[2]:"B"
+wait 0.5
+shot group-b
 tab compare
 wait 2
 shot compare

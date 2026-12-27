@@ -50,14 +50,18 @@ tab 3d
 click count.review.one
 wait 1
 shot j2
+# #52 is a sheet, #42 is a sphere, the other four are thin sheets.
 key R
-wait 0.5
+wait 1
+shot next-is-42
+key A
+wait 0.6
 key R
-wait 0.5
+wait 0.6
 key R
-wait 0.5
+wait 0.6
 key R
-wait 0.5
+wait 0.6
 key R
 wait 1
 shot j3

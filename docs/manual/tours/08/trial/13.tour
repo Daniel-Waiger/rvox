@@ -1,0 +1,27 @@
+# Trial of tutorial 13: updates, a shared project, the speed of the computer. The first program
+# holds the project (docs/dev/tours/analysis-lock-hold.tour), then this one opens it. Set
+# USERNAME=user and COMPUTERNAME=workstation for both. RVOX_ANALYSIS_PROJECT is a demo project.
+
+window 1600 900
+wait target project.lock.read-only timeout=30
+move win:0.05,0.6
+wait 1
+shot in-use
+click project.lock.read-only
+wait 1
+click region.tab.datasets
+section "Dataset" close
+section "Project" close
+move scans.run-all
+wait 1.5
+shot read-only
+click menu.project
+wait 0.5
+click menu.project.close
+wait 0.5
+click menu.help
+wait 0.5
+shot help-menu
+click menu.help.whats-new
+wait 1
+shot whats-new
