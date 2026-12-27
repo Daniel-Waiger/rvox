@@ -66,7 +66,7 @@ fn features(g: &Gpu) -> GpuFeatures {
 }
 
 fn every_kind(n: Neighbourhood, sigma: f32) -> FeatureSet {
-    FeatureSet { neighbourhood: n, features: FeatureKind::ALL.map(|kind| FeatureSpec { kind, sigma_vox: sigma }).to_vec() }
+    FeatureSet { version: 0, neighbourhood: n, features: FeatureKind::ALL.map(|kind| FeatureSpec { kind, sigma_vox: sigma }).to_vec() }
 }
 
 /// The input block of the region `core` of `volume`.
@@ -107,7 +107,7 @@ fn every_kind_alone_matches_the_cpu() {
     for n in [Neighbourhood::Slice2D, Neighbourhood::Volume3D] {
         for kind in FeatureKind::ALL {
             for sigma in [0.7, 1.6] {
-                let set = FeatureSet { neighbourhood: n, features: vec![FeatureSpec { kind, sigma_vox: sigma }] };
+                let set = FeatureSet { version: 0, neighbourhood: n, features: vec![FeatureSpec { kind, sigma_vox: sigma }] };
                 let input = block(&volume, VoxelBox::new([0; 3], [24; 3]), &set);
                 assert_same_as_cpu(&gpu, &input, &set, &format!("{kind:?} {n:?} sigma {sigma}"));
             }
@@ -255,7 +255,7 @@ fn raw_upload_gives_the_same_features_as_float_upload_and_cpu() {
         for core in [VoxelBox::new([0; 3], [13, 9, 7]), VoxelBox::new([6, 5, 2], [13, 9, 7])] {
             for n in [Neighbourhood::Slice2D, Neighbourhood::Volume3D] {
                 for kind in FeatureKind::ALL {
-                    let set = FeatureSet { neighbourhood: n, features: vec![FeatureSpec { kind, sigma_vox: 1.0 }] };
+                    let set = FeatureSet { version: 0, neighbourhood: n, features: vec![FeatureSpec { kind, sigma_vox: 1.0 }] };
                     let raw = tile_input_raw(&volume, core, &set);
                     for window in windows() {
                         let what = format!("{kind:?} {n:?} 16 bit {sixteen_bit} {core:?} {window:?}");
@@ -278,10 +278,42 @@ fn raw_upload_gives_the_same_features_as_float_upload_and_cpu() {
     eprintln!("largest difference: raw against float upload {worst_float:e}, raw against CPU {worst_cpu:e}");
 }
 
+/// Feature sets of version 1 with large scales: reduced copies, enlargement and the mix with
+/// full-size features, against the CPU, on tiles whose borders cut the blocks of the copy.
+#[test]
+fn reduced_scales_match_the_cpu() {
+    let g = need_gpu!();
+    let gpu = features(g);
+    let cancel = CancelToken::new();
+    let window = IntensityWindow::default();
+    let volume = noise_volume(Dims::new(61, 47, 35), true);
+    let mut worst = 0.0f32;
+    for n in [Neighbourhood::Volume3D, Neighbourhood::Slice2D] {
+        for sigma in [5.0, 9.0] {
+            let mut set = every_kind(n, sigma);
+            set.version = rvox_core::FEATURE_VERSION;
+            set.features.insert(2, FeatureSpec { kind: FeatureKind::Smoothed, sigma_vox: 1.0 });
+            assert!(set.is_reduced());
+            assert!(gpu.compute_raw(&tile_input_raw(&volume, VoxelBox::new([0; 3], [8; 3]), &set), window, &set).is_err());
+            for core in [VoxelBox::new([0, 0, 0], [61, 47, 35]), VoxelBox::new([13, 7, 5], [23, 19, 11]), VoxelBox::new([40, 30, 34], [21, 17, 1])] {
+                let want = rvox_features::compute_region(&volume, core, &set, window, &cancel).expect("cpu");
+                let tile = rvox_features::tile_levels(&volume, core, &set, window).expect("levels");
+                let got = gpu.compute_levels(&tile, window, &set).expect("gpu");
+                let what = format!("{n:?} sigma {sigma} core {core:?}");
+                let d = largest_difference(&got, &want, &what);
+                assert!(d <= TOLERANCE, "{what}: GPU and CPU differ by {d}");
+                worst = worst.max(d);
+            }
+        }
+    }
+    eprintln!("largest difference of reduced features, GPU against CPU: {worst:e}");
+}
+
 /// A sigma far below one voxel gives the weights 0, 1, 0: "Smoothed" then returns the block
 /// that the unpack pass made.
 fn identity_2d() -> FeatureSet {
     FeatureSet {
+        version: 0,
         neighbourhood: Neighbourhood::Slice2D,
         features: vec![FeatureSpec { kind: FeatureKind::Smoothed, sigma_vox: 0.01 }],
     }

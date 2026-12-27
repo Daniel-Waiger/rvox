@@ -936,6 +936,14 @@ fn features_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
     if features_panel(ui, &mut train.features_ui) {
         train.set_features();
     }
+    if train.session.as_ref().is_some_and(|s| old_large_scales(s.features())) {
+        rvox_ui_analysis::features::older_version_note(ui);
+    }
+}
+
+/// The set has a large scale that an older version computes on the full volume.
+fn old_large_scales(set: &FeatureSet) -> bool {
+    set.version < rvox_core::FEATURE_VERSION && set.features.iter().any(|f| f.reduction(rvox_core::FEATURE_VERSION) > 1)
 }
 
 /// Which levels of the factor in use gave labels. Hidden in a blind project.

@@ -493,7 +493,26 @@ The class names have a function in the count:
 | <a id="train.feature.texture"></a>**Texture** | How strong and how aligned the changes are. |
 | <a id="train.features-on"></a>Number on | The number of features in use. More features take longer. |
 
-NOTE: Large sizes make the work much slower.
+<a id="train.features-old"></a>
+### Large sizes
+
+**In short:** A feature with a size above 4 voxels is computed on a smaller copy of the volume. This is much faster than the full volume and uses less memory of the graphics card.
+
+**Details**
+
+The program averages blocks of 2, 4, 8 or 16 voxels on each axis, computes the feature on this copy and enlarges the result again. The values are close to the values on the full volume, but not equal.
+
+![The Features section with sizes of 16 voxels turned on](img/09/train-large.png)
+
+*On this scan the last column is 160 µm, that is 16 voxels. These features are computed on a copy of a quarter of the size on each axis.*
+
+A classifier that was saved before this rule keeps the old computation, so it gives the same classes as before. The **Features** section then says so. To use the new computation, change a feature and train again.
+
+NOTE: A classifier that uses large sizes and was saved by this version gives slightly different classes in an older RVox version.
+
+NOTE: Painted voxels of scans with different voxel sizes are not mixed for a large size when only one of the sizes is computed on a copy. The line in the **Training** section then names these scans.
+
+NOTE: Large sizes still take more time than small sizes.
 
 <a id="train.training"></a>
 ### Training section

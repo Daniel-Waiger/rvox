@@ -9,7 +9,7 @@ use rvox_core::{
 const BOTH: [Neighbourhood; 2] = [Neighbourhood::Slice2D, Neighbourhood::Volume3D];
 
 fn one(neighbourhood: Neighbourhood, kind: FeatureKind, sigma: f32) -> FeatureSet {
-    FeatureSet { neighbourhood, features: vec![FeatureSpec { kind, sigma_vox: sigma }] }
+    FeatureSet { version: 0, neighbourhood, features: vec![FeatureSpec { kind, sigma_vox: sigma }] }
 }
 
 /// An input block for `set` with a core of `core` voxels, filled with `f(x, y, z)`;
@@ -43,6 +43,7 @@ fn assert_all(block: &BlockF32, want: f32, tol: f32) {
 fn smoothed_constant_stays_and_derivatives_vanish() {
     for n in BOTH {
         let set = FeatureSet {
+            version: 0,
             neighbourhood: n,
             features: FeatureKind::ALL.iter().map(|&kind| FeatureSpec { kind, sigma_vox: 1.3 }).collect(),
         };
@@ -169,6 +170,7 @@ fn noise(dims: Dims) -> Volume {
 fn mixed_set(neighbourhood: Neighbourhood) -> FeatureSet {
     let spec = |kind, sigma_vox| FeatureSpec { kind, sigma_vox };
     FeatureSet {
+        version: 0,
         neighbourhood,
         features: vec![
             spec(FeatureKind::HessianEigenvalues, 1.6),
@@ -304,4 +306,122 @@ fn errors_and_cancel() {
     c.cancel();
     assert!(matches!(compute_features(&BlockF32::new([9, 9, 9]), &set, &c), Err(Error::Cancelled)));
     assert!(matches!(compute_region(&volume, VoxelBox::new([0; 3], [2; 3]), &set, w, &c), Err(Error::Cancelled)));
+}
+
+// ---- large scales on a reduced copy (version 1) -----------------------------------
+
+/// Every kind at a scale that is reduced, next to scales that are not.
+fn reduced_set(neighbourhood: Neighbourhood, sigma: f32) -> FeatureSet {
+    let mut features: Vec<FeatureSpec> = FeatureKind::ALL.iter().map(|&kind| FeatureSpec { kind, sigma_vox: sigma }).collect();
+    features.insert(1, FeatureSpec { kind: FeatureKind::Smoothed, sigma_vox: 1.0 });
+    features.push(FeatureSpec { kind: FeatureKind::GradientMagnitude, sigma_vox: 2.0 * sigma });
+    FeatureSet { version: rvox_core::FEATURE_VERSION, neighbourhood, features }
+}
+
+/// A smooth pattern with a little noise, 16 bit.
+fn waves(dims: Dims) -> Volume {
+    let mut state = 3u32;
+    let data = (0..dims.voxels())
+        .map(|i| {
+            let i = i as u32;
+            let (x, y, z) = (i % dims.x, i / dims.x % dims.y, i / dims.x / dims.y);
+            state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            let wave = (x as f32 * 0.11).sin() + (y as f32 * 0.07).cos() + (z as f32 * 0.09).sin();
+            (30_000.0 + 9_000.0 * wave + (state >> 24) as f32 * 8.0) as u16
+        })
+        .collect();
+    Volume::from_u16(dims, [1.0; 3], data).unwrap()
+}
+
+#[test]
+fn reduced_features_do_not_depend_on_the_tiles() {
+    let volume = waves(Dims::new(41, 36, 23));
+    let cancel = CancelToken::new();
+    let window = IntensityWindow::default();
+    for n in BOTH {
+        for sigma in [5.0, 9.0] {
+            let set = reduced_set(n, sigma);
+            assert!(set.is_reduced());
+            let whole = compute_region(&volume, VoxelBox::of_dims(volume.dims()), &set, window, &cancel).unwrap();
+            assert_eq!(whole.len(), set.channels());
+            // Odd tile sizes, so that tile borders fall inside the blocks of the copy.
+            for tile in VoxelBox::tiles(volume.dims(), [13, 7, 5]) {
+                let part = compute_region(&volume, tile, &set, window, &cancel).unwrap();
+                for (c, (p, w)) in part.iter().zip(&whole).enumerate() {
+                    for z in 0..tile.size[2] {
+                        for y in 0..tile.size[1] {
+                            for x in 0..tile.size[0] {
+                                let [ox, oy, oz] = tile.origin;
+                                let (a, b) = (p.get(x, y, z), w.get(ox + x, oy + y, oz + z));
+                                assert_eq!(a.to_bits(), b.to_bits(), "{n:?} {sigma} channel {c} tile {tile:?} at {x} {y} {z}: {a} {b}");
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn sampling_a_reduced_set_equals_the_region() {
+    let volume = waves(Dims::new(30, 28, 20));
+    let cancel = CancelToken::new();
+    let window = IntensityWindow::default();
+    let set = reduced_set(Neighbourhood::Volume3D, 8.0);
+    let whole = compute_region(&volume, VoxelBox::of_dims(volume.dims()), &set, window, &cancel).unwrap();
+    let points = [[0, 0, 0], [29, 27, 19], [7, 8, 9], [15, 3, 18], [16, 3, 18]];
+    let rows = crate::sample_features(&volume, &set, window, &points, &cancel).unwrap();
+    for (i, p) in points.iter().enumerate() {
+        for (k, block) in whole.iter().enumerate() {
+            assert_eq!(rows[i * set.channels() + k].to_bits(), block.get(p[0], p[1], p[2]).to_bits(), "{p:?} channel {k}");
+        }
+    }
+}
+
+#[test]
+fn small_scales_and_old_sets_are_computed_as_before() {
+    let volume = waves(Dims::new(24, 20, 18));
+    let cancel = CancelToken::new();
+    let window = IntensityWindow::default();
+    let region = VoxelBox::new([3, 2, 1], [10, 9, 8]);
+    let bits = |b: Vec<BlockF32>| -> Vec<Vec<u32>> { b.iter().map(|c| c.data.iter().map(|v| v.to_bits()).collect()).collect() };
+    // A new set whose scales are all small, and an old set with large ones: the plain path.
+    for set in [reduced_set(Neighbourhood::Volume3D, 2.0), FeatureSet { version: 0, ..reduced_set(Neighbourhood::Volume3D, 6.0) }] {
+        assert!(!set.is_reduced());
+        let input = crate::tile_input(&volume, region, &set, window);
+        let plain = FeatureSet { version: 0, ..set.clone() };
+        let want = compute_features(&input, &plain, &cancel).unwrap();
+        assert_eq!(bits(compute_region(&volume, region, &set, window, &cancel).unwrap()), bits(want));
+    }
+    // A reduced set is never computed as a full block.
+    let set = reduced_set(Neighbourhood::Volume3D, 8.0);
+    let block = BlockF32::new([64, 64, 64]);
+    assert!(compute_features(&block, &set, &cancel).is_err());
+}
+
+#[test]
+fn reduced_values_are_close_to_the_full_ones() {
+    // Away from the edges of the volume, where the two clamp differently.
+    let volume = waves(Dims::new(72, 72, 72));
+    let cancel = CancelToken::new();
+    let window = IntensityWindow::default();
+    let core = VoxelBox::new([30, 30, 30], [12, 12, 12]);
+    for (kind, allowed) in [
+        (FeatureKind::Smoothed, 0.02),
+        (FeatureKind::GradientMagnitude, 0.15),
+        (FeatureKind::LaplacianOfGaussian, 0.15),
+        (FeatureKind::HessianEigenvalues, 0.15),
+        (FeatureKind::StructureTensorEigenvalues, 0.25),
+    ] {
+        let full = FeatureSet { version: 0, neighbourhood: Neighbourhood::Volume3D, features: vec![FeatureSpec { kind, sigma_vox: 6.0 }] };
+        let new = FeatureSet { version: rvox_core::FEATURE_VERSION, ..full.clone() };
+        let a = compute_region(&volume, core, &full, window, &cancel).unwrap();
+        let b = compute_region(&volume, core, &new, window, &cancel).unwrap();
+        // Largest difference over all channels, relative to the largest value of the kind.
+        let largest = a.iter().flat_map(|c| c.data.iter()).fold(0.0f32, |m, v| m.max(v.abs()));
+        let worst = a.iter().zip(&b).flat_map(|(x, y)| x.data.iter().zip(&y.data)).fold(0.0f32, |m, (p, q)| m.max((p - q).abs()));
+        eprintln!("{kind:?}: reduced against full {:.1} % of the largest value", 100.0 * worst / largest);
+        assert!(worst <= allowed * largest, "{kind:?}: {worst} of {largest}");
+    }
 }

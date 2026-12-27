@@ -224,6 +224,7 @@ fn trained_classifier_file_round_trip() {
         version: 1,
         classes: ["a", "b"].map(|n| ClassDef { name: n.into(), color: [0; 3] }).to_vec(),
         features: FeatureSet {
+            version: 0,
             neighbourhood: Neighbourhood::Slice2D,
             features: [1.0, 2.0].map(|s| FeatureSpec { kind: FeatureKind::Smoothed, sigma_vox: s }).to_vec(),
         },

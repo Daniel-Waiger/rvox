@@ -29,6 +29,19 @@ Line numbers are not given because they move; search for the function name.
 | `mean +- sqrt(((a - c) / 2)^2 + b^2)` | `eigen.rs`, `eigenvalues_sym2` | The two eigenvalues of a symmetric 2 x 2 matrix. |
 | trigonometric method | `eigen.rs`, `eigenvalues_sym3` | The three eigenvalues of a symmetric 3 x 3 matrix in closed form: subtract the mean, scale, find one angle, the three values are 120 degrees apart. |
 
+## Large scales on a reduced copy (`rvox-features/src/reduced.rs`, `rvox-features-gpu/src/enlarge.wgsl`)
+
+Feature sets of version 1 only (new sets); sets stored without a version are version 0 and are
+computed on the full volume as before. The definition is in `rvox-core/src/analysis.rs`.
+
+| Formula | Where | In words |
+|---|---|---|
+| f = smallest power of 2 with sigma / f <= 4, at most 16 | `FeatureSpec::reduction` | Which features use a copy. Example: sigma 8 gives 2, sigma 16 gives 4, sigma 4 stays on the full volume. |
+| copy voxel i = mean of window(v / max) over the voxels f·i .. f·i + f (clamped) | `reduced_block` | The smaller copy. It is aligned to the volume, so tiles do not change it. |
+| sigma_r = sqrt(sigma² − (f² − 1)/12 − f²/6) / f | `reduced_sigma` | The block mean has the variance (f² − 1)/12 and the linear enlargement f²/6; the Gaussian on the copy adds the rest of sigma². |
+| gain: edge 1/f, texture 1/f², blob and ridge sigma² / (sigma_r² f²) | `gain` | Turns slopes and curvatures per copy voxel into values per full voxel, with the normalisation of the full sigma. |
+| u = (x + 0.5)/f − 0.5; value = linear between copy voxels floor(u) and floor(u) + 1 | `enlarge`, `enlarge.wgsl` | Trilinear enlargement, the same on the processor and on the card (they agree to about 3e-6 in the tests). |
+
 ## Raw tiles on the GPU (`rvox-features-gpu/src/raw.rs`, `unpack.wgsl`)
 
 | Formula | Where | In words |

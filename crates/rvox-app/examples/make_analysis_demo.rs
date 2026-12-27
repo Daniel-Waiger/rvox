@@ -163,6 +163,7 @@ fn stand_in_classifier() -> PixelClassifier {
         version: 0,
         classes: vec![class("specimen", [90, 150, 230]), class("particle", [240, 180, 60])],
         features: FeatureSet {
+            version: 0,
             features: vec![FeatureSpec { kind: FeatureKind::Smoothed, sigma_vox: 0.7 }],
             ..Default::default()
         },

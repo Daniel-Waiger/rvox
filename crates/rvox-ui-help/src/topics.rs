@@ -397,6 +397,7 @@ pub(crate) const ALL: &[Topic] = &[
     t("train.feature.ridge", "Ridge and plate", "Tells lines and sheets from round shapes at this scale."),
     t("train.feature.texture", "Texture", "How strong and how aligned the changes of the grey value are."),
     t("train.features-on", "Features in use", "More features can tell more apart, but take longer."),
+    t("train.features-old", "Large sizes", "Sizes above 4 voxels are computed on a smaller copy. Old classifiers keep their way."),
     t("train.live", "Live update", "Click to train now and after each stroke. Click again to stop."),
     t("train.now", "Train now", "Train once with the painted voxels."),
     t("train.trained", "Trained on", "Painted voxels and scans that went into the classifier."),

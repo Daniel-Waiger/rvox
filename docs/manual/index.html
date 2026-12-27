@@ -6982,7 +6982,17 @@ In the read-only mode the project tree shows <strong>Read-only: nothing can be c
 </tr>
 </tbody>
 </table>
-<p class="note"><strong>NOTE:</strong> Large sizes make the work much slower.</p>
+<p><a id="train.features-old"></a></p>
+<h3 id="large-sizes">Large sizes</h3>
+<p class="short"><strong>In short:</strong> A feature with a size above 4 voxels is computed on a smaller copy of the volume. This is much faster than the full volume and uses less memory of the graphics card.</p>
+<p><strong>Details</strong></p>
+<p>The program averages blocks of 2, 4, 8 or 16 voxels on each axis, computes the feature on this copy and enlarges the result again. The values are close to the values on the full volume, but not equal.</p>
+<p><img alt="The Features section with sizes of 16 voxels turned on" src="img/09/train-large.png"></p>
+<p><em>On this scan the last column is 160 µm, that is 16 voxels. These features are computed on a copy of a quarter of the size on each axis.</em></p>
+<p>A classifier that was saved before this rule keeps the old computation, so it gives the same classes as before. The <strong>Features</strong> section then says so. To use the new computation, change a feature and train again.</p>
+<p class="note"><strong>NOTE:</strong> A classifier that uses large sizes and was saved by this version gives slightly different classes in an older RVox version.</p>
+<p class="note"><strong>NOTE:</strong> Painted voxels of scans with different voxel sizes are not mixed for a large size when only one of the sizes is computed on a copy. The line in the <strong>Training</strong> section then names these scans.</p>
+<p class="note"><strong>NOTE:</strong> Large sizes still take more time than small sizes.</p>
 <p><a id="train.training"></a></p>
 <h3 id="training-section">Training section</h3>
 <table>

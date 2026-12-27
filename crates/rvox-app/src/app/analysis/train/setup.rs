@@ -160,6 +160,7 @@ mod tests {
     #[test]
     fn a_set_is_shown_in_the_grid_and_comes_back_the_same() {
         let set = FeatureSet {
+            version: rvox_core::FEATURE_VERSION,
             neighbourhood: Neighbourhood::Slice2D,
             features: vec![
                 FeatureSpec { kind: FeatureKind::Smoothed, sigma_vox: 1.0 },

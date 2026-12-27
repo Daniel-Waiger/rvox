@@ -196,11 +196,22 @@ impl Predictor {
         let per_voxel = self.set.channels().max(6) as u128;
         let forest_voxels = u128::from(gpu.forest.max_voxels());
         let groups = limits.max_compute_workgroups_per_dimension;
+        // With large scales on a reduced copy, the largest input block of any level counts.
+        let reduced = self.set.is_reduced();
         let fits = |t: [u32; 3]| {
             // Input block = tile plus the halo on both sides of each axis.
+            let halo = if reduced { [0, 0, 0] } else { halo };
             let input = [0, 1, 2].map(|a| u128::from(t[a]) + 2 * u128::from(halo[a]));
             let core: u128 = t.iter().map(|&v| u128::from(v)).product();
-            input.iter().product::<u128>() <= values
+            let largest = if reduced { rvox_features::largest_input(&self.set, t) } else { input.iter().product::<u128>() };
+            // The full-size level of a reduced set has its own, smaller halo.
+            let input = if reduced {
+                let full = rvox_features::levels(&self.set).iter().find(|l| l.factor == 1).map_or([0; 3], |l| l.set.halo());
+                [0, 1, 2].map(|a| u128::from(t[a]) + 2 * u128::from(full[a]))
+            } else {
+                input
+            };
+            largest <= values
                 && core * per_voxel <= values
                 && core <= forest_voxels
                 // One workgroup covers 8 x 8 voxels of one slice.
@@ -216,8 +227,13 @@ impl Predictor {
         let mut unsure: Option<BlockF32> = with_uncertainty.then(|| Block::new(region.size));
         for tile in tiles {
             cancel.check()?;
-            let raw = rvox_features::tile_input_raw(volume, tile, &self.set);
-            let features = gpu.features.compute_raw_to_buffer(&raw, self.window, &self.set)?;
+            let features = if reduced {
+                let levels = rvox_features::tile_levels(volume, tile, &self.set, self.window)?;
+                gpu.features.compute_levels_to_buffer(&levels, self.window, &self.set)?
+            } else {
+                let raw = rvox_features::tile_input_raw(volume, tile, &self.set);
+                gpu.features.compute_raw_to_buffer(&raw, self.window, &self.set)?
+            };
             let prediction = gpu.forest.predict(&features.buffer, features.voxels, features.channels)?;
             let classes = gpu.forest.read_labels(&prediction)?;
             if classes.len() != tile.voxels() {
@@ -233,11 +249,7 @@ impl Predictor {
     }
 
     fn run_cpu(&self, volume: &Volume, region: VoxelBox, cancel: &CancelToken) -> Result<Prediction> {
-        let halo = self.set.halo();
-        let fits = |t: [u32; 3]| {
-            let input: u128 = (0..3).map(|a| u128::from(t[a]) + 2 * u128::from(halo[a])).product();
-            input <= CPU_MAX_INPUT_VOXELS
-        };
+        let fits = |t: [u32; 3]| rvox_features::largest_input(&self.set, t) <= CPU_MAX_INPUT_VOXELS;
         let side = CPU_TILE_SIDE.min(self.tile_limit.unwrap_or(u32::MAX));
         let tiles = plan_tiles(region, side, fits)
             .ok_or_else(|| Error::invalid("the largest feature scale is too large, choose smaller scales"))?;
@@ -246,8 +258,7 @@ impl Predictor {
         let mut unsure: BlockF32 = Block::new(region.size);
         for tile in tiles {
             cancel.check()?;
-            let input = rvox_features::tile_input(volume, tile, &self.set, self.window);
-            let features = rvox_features::compute_features(&input, &self.set, cancel)?;
+            let features = rvox_features::compute_region(volume, tile, &self.set, self.window, cancel)?;
             let (classes, u) = rvox_forest::classify_blocks(&self.forest, &features, cancel)?;
             paste(&mut labels, region, tile, &classes.data);
             paste(&mut unsure, region, tile, &u.data);

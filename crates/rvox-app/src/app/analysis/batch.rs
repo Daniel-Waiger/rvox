@@ -870,6 +870,7 @@ mod tests {
             version: 0,
             classes: vec![class("specimen"), class("particle")],
             features: FeatureSet {
+                version: 0,
                 features: vec![FeatureSpec { kind: FeatureKind::Smoothed, sigma_vox: 0.3 }],
                 ..Default::default()
             },
