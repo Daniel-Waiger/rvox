@@ -6,7 +6,7 @@ mod synthetic;
 
 use rvox_core::{CancelToken, Dims, FEATURE_VERSION, IntensityWindow, PixelClassifier, Progress, Volume, VoxelBox};
 use rvox_labels::DenseReader;
-use rvox_render::{BackendPref, GpuContext, OverlayStyle, VolumeRenderer};
+use rvox_render::{BackendPref, GpuContext, VolumeRenderer};
 use rvox_train::{Compute, Focus, Predictor, ScanRequest, Show, classify_scan, classify_volume};
 use std::path::Path;
 
@@ -36,6 +36,20 @@ fn read_texture(g: &GpuContext, t: &wgpu::Texture, dims: Dims) -> Vec<u8> {
     g.device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
     let data = buffer.slice(..).get_mapped_range().unwrap();
     data.chunks_exact(pitch as usize).flat_map(|row| row[..dims.x as usize].to_vec()).collect()
+}
+
+/// An empty overlay like the one of the renderer, that a test can read back.
+fn overlay(g: &GpuContext, dims: Dims) -> wgpu::Texture {
+    g.device.create_texture(&wgpu::TextureDescriptor {
+        label: None,
+        size: wgpu::Extent3d { width: dims.x, height: dims.y, depth_or_array_layers: dims.z },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D3,
+        format: wgpu::TextureFormat::R8Uint,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::COPY_SRC,
+        view_formats: &[],
+    })
 }
 
 /// Sides that are not multiples of the tile (128) or of 4 or 256.
@@ -98,20 +112,20 @@ fn every_way_gives_the_classes_of_the_old_way() {
         // Into the picture, from the texture of the renderer.
         let mut r = VolumeRenderer::new(&g.device, &g.queue, wgpu::TextureFormat::Rgba8UnormSrgb).unwrap();
         r.set_volume(&g.device, &g.queue, &volume).unwrap();
-        r.set_overlay_style(&g.queue, &OverlayStyle::default());
         for (with_helper, from_texture) in [(false, true), (false, false), (true, true)] {
-            r.begin_overlay(&g.device, DIMS).unwrap();
-            let show = Show {
-                labels: r.overlay_texture().unwrap().texture().clone(),
-                volume: r.volume_texture().filter(|_| from_texture),
-            };
+            let show = Show { labels: overlay(&g, DIMS), volume: r.volume_texture().filter(|_| from_texture) };
             let compute = if with_helper { one.clone().with_helpers(vec![(helper.device.clone(), helper.queue.clone())]) } else { one.clone() };
-            let p = Predictor::new(&classifier, &compute, IntensityWindow::default()).unwrap();
+            let mut p = Predictor::new(&classifier, &compute, IntensityWindow::default()).unwrap();
+            if with_helper {
+                // Many small tiles, so that both cards get some.
+                p.set_tile_limit(40);
+            }
             let focus = Focus::new(VoxelBox::new([100, 0, 0], [20, 20, 20]), [100.0, 0.0, 0.0]);
             let request = ScanRequest { volume: &volume, region: VoxelBox::of_dims(DIMS), file: Some(&file), show: Some(&show), focus: Some(&focus) };
             let run = classify_scan(&p, request, &cancel, None).unwrap();
             let what = format!("{name}, helper {with_helper}, from texture {from_texture}: {run:?}");
             assert!(run.complete && run.used_gpu && run.even_tiles == 0, "{what}");
+            assert_eq!(run.cards, 1 + u32::from(with_helper), "{what}");
             // An 8-bit texture of a 16-bit scan cannot be used (no 16-bit textures here).
             let expect = from_texture && show.volume.is_some();
             assert_eq!(run.from_texture > 0, expect, "{what}");
