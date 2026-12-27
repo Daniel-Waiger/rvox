@@ -211,6 +211,7 @@ impl eframe::App for Demo {
                     radius: self.radius,
                     erase: self.erase,
                 }),
+                wipe: None,
             };
             let viewer = &mut self.viewers[i];
             let out = ui

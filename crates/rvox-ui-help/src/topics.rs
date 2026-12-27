@@ -383,6 +383,8 @@ pub(crate) const ALL: &[Topic] = &[
     t("train.overlay.labels", "Show labels", "Draw the voxels that you painted."),
     t("train.overlay.prediction", "Show prediction", "Draw the class that the classifier gives to each voxel."),
     t("train.overlay.uncertainty", "Show uncertainty", "Draw where the classifier is not sure. Paint there next."),
+    t("train.overlay.wipe", "Wipe line", "Cut the prediction with a line that you drag: plain scan left, prediction right."),
+    t("train.wipe.handle", "Handle of the wipe line", "Drag to move the line. Scan on the left, prediction on the right."),
     t("train.overlay.opacity", "Overlay opacity", "How strongly the overlays cover the slice."),
     t("train.undo", "Undo", "Undo the last brush stroke."),
     t("train.redo", "Redo", "Paint the undone stroke again."),

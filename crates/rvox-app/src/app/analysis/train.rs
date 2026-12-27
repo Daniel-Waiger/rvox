@@ -87,6 +87,8 @@ pub(in crate::app) struct Screen {
     /// The brush stroke in progress: its slice and its last point.
     stroke: Option<(SliceRef, [f32; 2])>,
     panes: [Pane; 3],
+    /// Place of the wipe line of each plane, as a fraction of the width of its view.
+    wipe: [f32; 3],
     serial: u64,
     /// Start of the training that runs.
     training: Option<Instant>,
@@ -134,6 +136,7 @@ impl Default for Screen {
             unsaved_since: Instant::now(),
             stroke: None,
             panes: Default::default(),
+            wipe: [0.5; 3],
             serial: 0,
             training: None,
             report: None,
@@ -172,7 +175,9 @@ impl Screen {
             .filter(|_| ui.show_prediction || ui.show_uncertainty)
             .map(|texture| OverlayLayer { texture, opacity: prediction });
         let brush = self.paint_on.then(|| Brush { radius: ui.brush_radius, erase: ui.tool == BrushTool::Eraser });
-        SlicePaint { below, above, brush }
+        // The line stays while the prediction of a new slice is on its way.
+        let wipe = (ui.wipe && (ui.show_prediction || ui.show_uncertainty)).then(|| self.wipe[axis_slot(slice.axis)]);
+        SlicePaint { below, above, brush, wipe }
     }
 
     /// The classifier of the session (trained here or loaded from the project), its number (it
@@ -1015,6 +1020,10 @@ pub(in crate::app) fn after_slice(app: &mut RvoxApp, out: &SliceViewOutput, _vol
     if out.brush_radius_delta != 0 {
         let radius = train.classifier_ui.brush_radius + out.brush_radius_delta as f32;
         train.classifier_ui.brush_radius = radius.clamp(BRUSH_RANGE.0, BRUSH_RANGE.1);
+        train.repaint();
+    }
+    if let Some(f) = out.wipe {
+        train.wipe[axis_slot(slice.axis)] = f;
         train.repaint();
     }
     train.brush_events(&out.brush_events, slice);

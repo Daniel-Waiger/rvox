@@ -437,6 +437,31 @@ CAUTION: Only a saved classifier can count. Save it before you count. Without a 
 
 *The **Uncertainty** overlay. It is strong at the borders between the classes.*
 
+<a id="train.overlay.wipe"></a>
+### Wipe line
+
+**In short:** **Wipe line** cuts the prediction with a vertical line that you drag. Left of the line is the plain slice image, right of it is the prediction.
+
+**Details**
+
+Use it to compare the prediction with the data below it, at the same place and the same zoom.
+
+![A slice image with the wipe line: the plain slice at the left, the prediction at the right](img/09/train-wipe.png)
+
+*The line has a round handle near the bottom. The painted voxels stay on both sides.*
+
+1. In the **Overlay** row of the **Classifier** section, click **Wipe line**. The program turns **Prediction** on when **Prediction** and **Uncertainty** are both off.
+2. Put the pointer on the round handle. The pointer changes into a double arrow.
+3. Drag the handle to the left or to the right. The line follows.
+
+| Control | Function |
+|---|---|
+| <a id="train.wipe.handle"></a>Round handle | Drag it to move the line. |
+
+The line works in the XY, XZ and YZ planes and in each pane of the **Ortho** layout. Each plane has its own line. The line stays at the same place of the view when you step through the slices, zoom or move the image.
+
+A press on the handle always moves the line. It does not paint, measure or move the crosshair, also while **Paint** is on. Everywhere else, also on the line itself, the brush and the tools work as usual. A stroke that starts next to the handle goes on across it.
+
 The class names have a function in the count:
 
 - The objects to count are the voxels of the class **Particle**. Without a class of that name, the program uses a class with "particle", "grain" or "object" in its name. Else it uses the second class.
