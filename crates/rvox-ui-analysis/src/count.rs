@@ -36,11 +36,35 @@ pub struct CountView {
     pub out_long: u32,
     /// The values that the program starts with: (sphericity, elongation).
     pub shape_start: (f64, f64),
+    pub surface: SurfaceView,
     /// How the scan was cut into blocks, in one line.
     pub tiling_line: String,
     /// A segmentation of the classifier exists for this scan.
     pub has_classifier_result: bool,
     pub run: Option<RunView>,
+}
+
+/// What the surface rule part shows.
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct SurfaceView {
+    /// Why the rule cannot be used now; `None` = it can.
+    pub why_not: Option<String>,
+    /// What the rule does with the count that is shown, in one line; empty = nothing to say.
+    pub note: String,
+    /// The distance that the field starts with, micrometres.
+    pub start_um: f64,
+}
+
+/// Which objects the surface rule keeps.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum SurfaceMode {
+    /// No rule: objects at any distance count.
+    #[default]
+    Off,
+    /// Only objects near the specimen.
+    Near,
+    /// Only objects away from the specimen.
+    Away,
 }
 
 /// The size and shape limits that the user sets.
@@ -59,6 +83,9 @@ pub struct CountState {
     /// The mouse drags the line of a shape histogram.
     pub drag_round: Option<bool>,
     pub drag_long: Option<bool>,
+    pub surface: SurfaceMode,
+    /// The distance of the surface rule, micrometres; 0 = not chosen yet.
+    pub surface_um: f64,
 }
 
 impl Default for CountState {
@@ -71,6 +98,8 @@ impl Default for CountState {
             max_elongation: 2.5,
             drag_round: None,
             drag_long: None,
+            surface: SurfaceMode::Off,
+            surface_um: 0.0,
         }
     }
 }
@@ -82,6 +111,8 @@ pub enum CountAction {
     SetLimits { min_um: f64, max_um: f64 },
     /// The user changed a shape limit (sent when the drag ends).
     SetShape { min_sphericity: f64, max_elongation: f64 },
+    /// The user changed the surface rule; the choice is in [`CountState`].
+    SetSurface,
     CountFromClassifier,
     SaveResult,
     ExportTable,
@@ -380,6 +411,50 @@ fn shape(ui: &mut Ui, view: &CountView, state: &mut CountState) -> Option<CountA
     action
 }
 
+/// The surface rule, folded: which objects count by their distance to the specimen.
+fn surface(ui: &mut Ui, view: &CountView, state: &mut CountState) -> Option<CountAction> {
+    let mut action = None;
+    if !(state.surface_um.is_finite() && state.surface_um > 0.0) {
+        state.surface_um = if view.surface.start_um.is_finite() { view.surface.start_um.max(0.0) } else { 0.0 };
+    }
+    let title = match state.surface {
+        _ if view.surface.why_not.is_some() => "Surface rule: off".to_string(),
+        SurfaceMode::Off => "Surface rule: off".to_string(),
+        SurfaceMode::Near => format!("Surface rule: near, {} µm", short(state.surface_um, 1)),
+        SurfaceMode::Away => format!("Surface rule: away, {} µm", short(state.surface_um, 1)),
+    };
+    let header = egui::CollapsingHeader::new(title).id_salt("count_surface").show(ui, |ui| {
+        if let Some(why) = &view.surface.why_not {
+            hint(ui, why);
+        }
+        ui.add_enabled_ui(view.surface.why_not.is_none(), |ui| {
+            let before = state.surface;
+            for (mode, text) in [
+                (SurfaceMode::Off, "All objects"),
+                (SurfaceMode::Near, "Only objects near the specimen"),
+                (SurfaceMode::Away, "Only objects away from the specimen"),
+            ] {
+                tip(ui.radio_value(&mut state.surface, mode, text), "count.surface.mode");
+            }
+            let mut changed = state.surface != before;
+            ui.horizontal_wrapped(|ui| {
+                ui.label("distance");
+                let field = egui::DragValue::new(&mut state.surface_um).range(0.0..=1e9).speed(0.5).max_decimals(1).suffix(" µm");
+                let r = tip(ui.add_enabled(state.surface != SurfaceMode::Off, field), "count.surface.distance");
+                changed |= committed(&r);
+            });
+            if changed {
+                action = Some(CountAction::SetSurface);
+            }
+        });
+        if !view.surface.note.is_empty() {
+            ui.add(egui::Label::new(egui::RichText::new(&view.surface.note).small()).wrap());
+        }
+    });
+    tip(header.header_response, "count.surface");
+    action
+}
+
 /// The count section.
 pub fn count_panel(ui: &mut Ui, view: &CountView, state: &mut CountState) -> Option<CountAction> {
     let mut action = None;
@@ -410,6 +485,10 @@ pub fn count_panel(ui: &mut Ui, view: &CountView, state: &mut CountState) -> Opt
             }
         }
         None => hint(ui, "Nothing counted yet. Pick objects, or count from the classifier result."),
+    }
+    // Also before a count: the rule then acts on the next one.
+    if let Some(a) = surface(ui, view, state) {
+        action = Some(a);
     }
     if !view.tiling_line.is_empty() {
         let line = ui.add(egui::Label::new(egui::RichText::new(&view.tiling_line).small()).wrap());

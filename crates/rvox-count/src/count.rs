@@ -1,6 +1,6 @@
 //! From a label file to counted objects.
 
-use crate::{CountSettings, ObjectTable};
+use crate::{CountSettings, ObjectTable, ShellSide};
 use rvox_core::{
     Block, BlockU8, BorderNote, CancelToken, Dims, Error, ObjectRecord, Progress, Result, Volume, VoxelBox,
 };
@@ -22,6 +22,9 @@ pub struct CountResult {
     /// One line about the block borders, for example "3 objects near block borders, 0
     /// processed again, 0 pieces of too large objects".
     pub tiling_line: String,
+    /// The objects that the shell rule left out, to show them. They are not in the table; their
+    /// ids follow those of the table.
+    pub dropped: Vec<ObjectRecord>,
 }
 
 /// From a label file (class index + 1 per voxel) to counted objects.
@@ -30,10 +33,12 @@ pub struct CountResult {
 /// rules class them; the summary counts them. With a specimen class the surface area of the
 /// specimen is measured too, and with `shell_um` also the shell rule applies:
 ///
-/// **Shell rule.** An object is kept when at least one of its voxels is within `shell_um` of
-/// a specimen voxel (voxel centre to voxel centre, so a voxel next to the specimen is one
-/// voxel size away). A kept object is kept whole; a dropped object is not listed. The rule
-/// is decided object by object after the object step, from the object's box grown by the
+/// **Shell rule.** An object is NEAR the specimen when at least one of its voxels is within
+/// `shell_um` of a specimen voxel (voxel centre to voxel centre, so a voxel next to the
+/// specimen is one voxel size away; an object inside the specimen is near). With
+/// [`ShellSide::Near`] the near objects are kept, with [`ShellSide::Away`] the others. A kept
+/// object is kept whole; a dropped object is not listed in the table but in
+/// [`CountResult::dropped`]. The rule is decided object by object after the object step, from the object's box grown by the
 /// shell width. Two things follow from that: particles that touch each other are judged by
 /// all their voxels inside the box, and a piece of a too large object is kept when any
 /// particle voxel in its box is near the specimen.
@@ -74,11 +79,15 @@ pub fn count_from_labels(
         objects_tiled(&mut mask, volume, settings.split.as_ref(), &settings.tiling, cancel, progress)?
     };
 
+    let mut dropped = Vec::new();
     if let (Some(specimen), Some(shell)) = (settings.specimen_class, settings.shell_um) {
-        let keep = near_specimen(&mut reader, spacing, settings, (specimen + 1, shell), &outcome.objects, cancel)?;
-        let mut keep = keep.into_iter();
-        outcome.objects.retain(|_| keep.next().unwrap_or(false));
-        for (o, id) in outcome.objects.iter_mut().zip(1..) {
+        let near = near_specimen(&mut reader, spacing, settings, (specimen + 1, shell), &outcome.objects, cancel)?;
+        let wanted = settings.shell_side == ShellSide::Near;
+        let all = std::mem::take(&mut outcome.objects);
+        for (o, near) in all.into_iter().zip(near) {
+            if near == wanted { outcome.objects.push(o) } else { dropped.push(o) }
+        }
+        for (o, id) in outcome.objects.iter_mut().chain(&mut dropped).zip(1..) {
             o.id = id;
         }
         // The line about the block borders speaks about the listed objects only.
@@ -91,7 +100,7 @@ pub fn count_from_labels(
     let mut table = ObjectTable::new(outcome.objects, &settings.rules, "classifier");
     table.set_surface_mm2(surface);
     cancel.check()?;
-    Ok(CountResult { table, tiling_line })
+    Ok(CountResult { table, tiling_line, dropped })
 }
 
 /// Surface area of the specimen (label value `value`) in square millimetres. The label file

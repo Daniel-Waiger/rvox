@@ -795,6 +795,7 @@ fn sync_settings(app: &mut RvoxApp) {
             if let Some(old) = old.filter(|_| same_object) {
                 new.rules = old.rules;
                 new.shell_um = old.shell_um;
+                new.shell_side = old.shell_side;
                 if same_classifier {
                     (new.particle_class, new.specimen_class) = (old.particle_class, old.specimen_class);
                 }

@@ -38,7 +38,7 @@ mod table;
 
 pub use count::{CountResult, count_from_labels};
 pub use pick::{Picker, picker_overlay};
-pub use settings::CountSettings;
+pub use settings::{CountSettings, ShellSide};
 pub use store::{Method, load_result, save_result};
 pub use table::ObjectTable;
 
@@ -52,3 +52,5 @@ pub const OVERLAY_CLUMP: u8 = 3;
 pub const OVERLAY_REJECTED: u8 = 4;
 /// The object that is selected in the table.
 pub const OVERLAY_SELECTED: u8 = 5;
+/// An object that the shell rule leaves out: it is not in the table.
+pub const OVERLAY_OUTSIDE: u8 = 6;

@@ -696,6 +696,38 @@ The number after each field says how many objects that limit takes out. The limi
 
 The limits are stored with the result. They show in **Where the numbers come from** on the **Compare** tab, and in each exported table. An exported object table has one column for each limit.
 
+<a id="count.surface"></a>
+### Surface rule
+
+**In short:** The surface rule counts only the objects near the specimen, for example to leave out debris of the mount. It can also do the opposite. It needs a classifier with a class for the specimen.
+
+**Details**
+
+![The 3D view with the objects of a classifier count: objects that the surface rule leaves out are red, and the Surface rule part of the Count section is open](img/09/count-surface.png)
+
+*The rule **Only objects near the specimen**. The object that floats away from the specimen is red: it does not count.*
+
+1. Train a classifier with a class that has "specimen" in its name. Paint the surface of the specimen too.
+2. Open **Surface rule** in the **Count** section.
+3. Select **Only objects near the specimen** or **Only objects away from the specimen**.
+4. Set the **distance**.
+5. Click **Count from the classifier result**. When a count is on the screen already, the program makes its objects again at once.
+
+| Control | Function |
+|---|---|
+| <a id="count.surface.mode"></a>**All objects** / **Only objects near the specimen** / **Only objects away from the specimen** | Selects the objects that count. **All objects** turns the rule off. |
+| <a id="count.surface.distance"></a>**distance** | The distance in micrometres. The start value is the diameter of one particle. |
+
+**What the distance means.** It is measured from the centre of a voxel of the specimen class to the centre of the nearest voxel of an object. An object is near when one of its voxels is within the distance. An object that touches the specimen, or lies inside it, is near. A distance below one voxel finds no object near.
+
+The specimen is what the classifier calls the specimen class. When the classifier gives that class to the mount too, the rule keeps the debris on the mount. Look at the prediction first.
+
+The objects that the rule leaves out are not in the object table and not in the count. In the 3D view and on the slice images they are red. The rule is stored with the result. It shows in **Where the numbers come from** and in the exported tables.
+
+The rule does not act on picked objects. It needs the classes of a count from the classifier. A stored result does not keep the objects that it left out. Count again to see them.
+
+When the program makes the objects again, it keeps your review decisions for the objects that stay the same.
+
 <a id="count.review"></a>
 ### Review section
 

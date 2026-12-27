@@ -6,7 +6,7 @@ use rvox_core::{
     RenderSettings, Result, TfLut, Volume, VoxelBox,
 };
 use crate::app::analysis::train::setup::{at_voxel_size, feature_window};
-use rvox_count::{CountResult, CountSettings, Picker, count_from_labels};
+use rvox_count::{CountResult, CountSettings, Picker, ShellSide, count_from_labels};
 use rvox_pick::{Ray, Visibility, WandOptions};
 use rvox_train::{Compute, Predictor, classify_volume};
 use std::path::PathBuf;
@@ -260,12 +260,15 @@ pub fn run_pick(input: PickInput, cancel: &CancelToken, progress: &Progress) -> 
 /// Everything the count from a classifier needs.
 pub struct CountInput {
     pub volume: Volume,
-    pub classifier: PixelClassifier,
-    pub compute: Compute,
+    /// The classifier that gives every voxel a class. `None`: the label file is there already,
+    /// only the objects are made again (for another surface rule).
+    pub classifier: Option<(PixelClassifier, Compute)>,
     /// Where the label file goes (its folder is made when missing).
     pub labels: PathBuf,
     /// The settings in force, when there are any.
     pub settings: Option<CountSettings>,
+    /// The surface rule that the user chose: distance and side. It needs a specimen class.
+    pub surface: Option<(f64, ShellSide)>,
     /// Particle size to use when there are no settings, when one is known.
     pub diameter_um: Option<f64>,
     pub split: bool,
@@ -316,18 +319,34 @@ impl Drop for Running {
 
 pub fn run_count(input: CountInput, cancel: &CancelToken, progress: &CountProgress) -> Result<CountOutput> {
     let _running = Running::start();
-    let CountInput { volume, classifier, compute, labels, settings, diameter_um, split } = input;
+    let CountInput { volume, classifier, labels, settings, surface, diameter_um, split } = input;
     let voxel = volume.spacing_um().into_iter().fold(f64::INFINITY, f64::min);
-    let classifier = at_voxel_size(&classifier, voxel);
-    let window = feature_window();
-    let predictor = Predictor::new(&classifier, &compute, window)?;
-    if let Some(folder) = labels.parent() {
-        std::fs::create_dir_all(folder).map_err(|e| rvox_core::Error::io(folder, e))?;
+    let mut used_gpu = false;
+    let mut class_list = None;
+    if let Some((classifier, compute)) = classifier {
+        let classifier = at_voxel_size(&classifier, voxel);
+        let window = feature_window();
+        let predictor = Predictor::new(&classifier, &compute, window)?;
+        if let Some(folder) = labels.parent() {
+            std::fs::create_dir_all(folder).map_err(|e| rvox_core::Error::io(folder, e))?;
+        }
+        used_gpu = classify_volume(&predictor, &volume, &labels, cancel, Some(&progress.classify))?.used_gpu;
+        class_list = Some(classifier.classes);
     }
-    let run = classify_volume(&predictor, &volume, &labels, cancel, Some(&progress.classify))?;
     progress.second.store(true, Ordering::Relaxed);
 
-    let classes = Some(classifier.classes.as_slice());
+    let classes = class_list.as_deref();
+    // The surface rule of the user goes into whatever settings are used. Without a specimen
+    // class it cannot act, and the settings then say so.
+    let ruled = |mut s: CountSettings| {
+        (s.shell_um, s.shell_side) = match surface {
+            Some((um, side)) if s.specimen_class.is_some() => (Some(um), side),
+            _ => (None, ShellSide::Near),
+        };
+        s
+    };
+    let settings = settings.map(ruled);
+    let settings_for = |volume: &Volume, d: f64, classes: Option<&[ClassDef]>, split: bool| ruled(settings_for(volume, d, classes, split));
     let (settings, result, settings_made) = match (settings, diameter_um) {
         (Some(s), _) => {
             let r = count_from_labels(&labels, &volume, &s, cancel, Some(&progress.objects))?;
@@ -355,7 +374,7 @@ pub fn run_count(input: CountInput, cancel: &CancelToken, progress: &CountProgre
             }
         }
     };
-    Ok(CountOutput { result, settings, settings_made, used_gpu: run.used_gpu })
+    Ok(CountOutput { result, settings, settings_made, used_gpu })
 }
 
 #[cfg(test)]
@@ -480,9 +499,9 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let input = CountInput {
             volume: volume.clone(),
-            classifier: bright_classifier(&volume),
-            compute: Compute::cpu(),
+            classifier: Some((bright_classifier(&volume), Compute::cpu())),
             labels: dir.path().join("sub").join("labels.rvseg"),
+            surface: Some((30.0, ShellSide::Near)),
             settings: None,
             diameter_um: None,
             split: true,
@@ -494,5 +513,21 @@ mod tests {
         // The ball, the rod and the cube.
         assert_eq!(out.result.table.objects().len(), 3, "{:?}", out.result.table.objects());
         assert_eq!(out.settings.particle_class, 1);
+        // The classifier has no specimen class: the surface rule cannot act.
+        assert_eq!(out.settings.shell_um, None);
+
+        // The objects again from the same label file, without a classifier.
+        let again = CountInput {
+            volume: volume.clone(),
+            classifier: None,
+            labels,
+            settings: Some(out.settings),
+            surface: None,
+            diameter_um: None,
+            split: true,
+        };
+        let second = run_count(again, &CancelToken::new(), &CountProgress::default()).unwrap();
+        assert_eq!(second.result.table.objects(), out.result.table.objects());
+        assert!(!second.settings_made);
     }
 }

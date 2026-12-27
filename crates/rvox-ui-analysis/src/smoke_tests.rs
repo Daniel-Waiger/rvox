@@ -431,6 +431,27 @@ fn shape_limits_unfold_and_reset() {
 }
 
 #[test]
+fn the_surface_rule_is_chosen() {
+    for width in [NARROW, WIDE] {
+        let mut state = sample::count_state();
+        let view = sample::count();
+        let mut w = Window::new(width);
+        let mut got = Vec::new();
+        {
+            let mut f = |ui: &mut Ui| got.extend(count_panel(ui, &view, &mut state));
+            w.click("count.surface", &mut f);
+            for _ in 0..8 {
+                w.settle(&mut f);
+            }
+            // The last radio button drawn is "away".
+            w.click("count.surface.mode", &mut f);
+        }
+        assert_eq!(got, [CountAction::SetSurface]);
+        assert_eq!((state.surface, state.surface_um), (SurfaceMode::Away, 30.0));
+    }
+}
+
+#[test]
 fn review_clicks_keys_and_move_on() {
     let view = sample::review_view();
     for width in [NARROW, WIDE] {

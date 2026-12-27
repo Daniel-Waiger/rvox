@@ -186,6 +186,10 @@ fn run_settings(
         None => project::default_settings(diameter_um?, voxel_um?, Some(classifier)),
     };
     (s.particle_class, s.specimen_class) = super::class_indices(&classifier.classes);
+    // Without a specimen class the surface rule cannot act; the stored settings then say so.
+    if s.specimen_class.is_none() {
+        s.shell_um = None;
+    }
     Some(s)
 }
 
@@ -233,10 +237,10 @@ fn count_one(plan: &Plan, item: &Item, cancel: &CancelToken, now: &Now) -> Resul
     let side = side_file(&labels);
     let input = CountInput {
         volume,
-        classifier: plan.classifier.clone(),
-        compute: plan.compute.clone(),
+        classifier: Some((plan.classifier.clone(), plan.compute.clone())),
         labels: side.clone(),
         settings: Some(plan.settings),
+        surface: plan.settings.shell_um.map(|um| (um, plan.settings.shell_side)),
         diameter_um: None,
         split: plan.settings.split.is_some(),
     };
