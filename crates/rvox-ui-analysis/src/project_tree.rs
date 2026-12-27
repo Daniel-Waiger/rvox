@@ -1,6 +1,6 @@
 //! The left panel of a project: its scans, grouped by level, with three status marks each.
 
-use crate::common::{AMBER, BLUE, DONE_FILL, GREY, ResultMark, ReviewMark, counted, hint, rgb};
+use crate::common::{AMBER, BLUE, DONE_FILL, GREY, ResultMark, ReviewMark, counted, hint, read_only, rgb, write_control};
 use egui::{Align2, Color32, FontId, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Ui, vec2};
 use rvox_ui_help::{tip, tip_with};
 use std::collections::BTreeSet;
@@ -197,6 +197,10 @@ pub fn project_tree(ui: &mut Ui, view: &ProjectTreeView, state: &mut ProjectTree
         format!("{scan_text} · {}", counted(named_groups as u64, "group", "groups"))
     };
     ui.label(egui::RichText::new(summary).small());
+    if read_only(ui.ctx()) {
+        let text = egui::RichText::new("Read-only: nothing can be changed.").color(AMBER);
+        tip(ui.add(egui::Label::new(text).wrap()), "project.lock.note");
+    }
     ui.add_space(4.0);
 
     if scans == 0 {
@@ -239,7 +243,7 @@ pub fn project_tree(ui: &mut Ui, view: &ProjectTreeView, state: &mut ProjectTree
     }
     ui.add_space(4.0);
     ui.horizontal_wrapped(|ui| {
-        if tip(ui.button("Add scans..."), "project.add-scans").clicked() {
+        if write_control(ui, true, egui::Button::new("Add scans..."), "project.add-scans").clicked() {
             action = Some(ProjectAction::AddScans);
         }
         if tip(ui.button("Groups..."), "project.groups").clicked() {

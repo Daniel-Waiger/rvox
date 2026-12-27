@@ -1,7 +1,7 @@
 //! The dialog that makes a new project: name, folder, scans, and the resolution calculator that
 //! says whether the scans can show the objects the user wants to count.
 
-use crate::common::{Icon, counted, finite_or, hint, icon, short, voxel_text};
+use crate::common::{Icon, counted, finite_or, hint, icon, short, voxel_text, warning_box};
 use egui::{Color32, Rect, Sense, Stroke, StrokeKind, Ui, Vec2, vec2};
 use rvox_core::{ResolutionLevel, resolution_check};
 use rvox_ui_help::tip;
@@ -33,11 +33,14 @@ pub struct NewProjectState {
     pub folder: String,
     /// Diameter of the smallest object to find, micrometres.
     pub diameter_um: f64,
+    /// Planned specimens in each group, as typed: "4, 4, 4". Only for the warning about small
+    /// groups; the project does not store it.
+    pub planned: String,
 }
 
 impl Default for NewProjectState {
     fn default() -> Self {
-        Self { name: String::new(), folder: String::new(), diameter_um: 25.0 }
+        Self { name: String::new(), folder: String::new(), diameter_um: 25.0, planned: String::new() }
     }
 }
 
@@ -192,6 +195,36 @@ pub fn size_text(bytes: u64) -> String {
     }
 }
 
+/// The planned sizes typed as "4, 4, 4" (commas, semicolons or spaces between them). Zeros
+/// and huge numbers are refused like words.
+pub fn parse_sizes(text: &str) -> Option<Vec<usize>> {
+    text.split([',', ';', ' '])
+        .filter(|p| !p.is_empty())
+        .map(|p| p.parse().ok().filter(|n| (1..=100_000).contains(n)))
+        .collect()
+}
+
+/// The optional planned group sizes and what they allow.
+fn planned_groups(ui: &mut Ui, state: &mut NewProjectState) {
+    ui.horizontal_wrapped(|ui| {
+        ui.label("Planned specimens in each group");
+        let field = egui::TextEdit::singleline(&mut state.planned).hint_text("for example 4, 4, 4").desired_width(150.0);
+        tip(ui.add(field), "project.new.sizes");
+    });
+    match parse_sizes(&state.planned) {
+        None => hint(ui, "Give one whole number for each group, with commas between them."),
+        Some(sizes) if sizes.len() < 2 => {
+            hint(ui, "Optional: give two groups or more, to see if their sizes allow p below 0.05.");
+        }
+        Some(sizes) => match rvox_stats::group_size_warning(&sizes) {
+            Some(warning) => {
+                tip(warning_box(ui, &warning), "project.groups.sizes");
+            }
+            None => hint(ui, "With these group sizes a test can give p below 0.05."),
+        },
+    }
+}
+
 /// The voxel size the calculator uses: the coarsest one of the scans, so that the verdict holds
 /// for all of them. 0 when no scan has a known voxel size. The second value says whether the
 /// scans differ.
@@ -332,6 +365,8 @@ pub fn new_project_dialog(ctx: &egui::Context, state: &mut NewProjectState, view
             ui.add_space(4.0);
             scan_list(ui, view, &mut action);
             ui.separator();
+            planned_groups(ui, state);
+            ui.separator();
             calculator(ui, state, view);
             if !view.scans.is_empty() {
                 ui.separator();
@@ -415,6 +450,15 @@ mod tests {
         let fine = disc_picture(1e9);
         assert_eq!(fine.cells, PICTURE_MAX_CELLS);
         assert_eq!(fine.coverage.len(), 48 * 48);
+    }
+
+    #[test]
+    fn planned_sizes() {
+        assert_eq!(parse_sizes(""), Some(vec![]));
+        assert_eq!(parse_sizes(" 3, 4;5 6 "), Some(vec![3, 4, 5, 6]));
+        for bad in ["a", "3, x", "0, 3", "-1", "2.5", "1000000"] {
+            assert_eq!(parse_sizes(bad), None, "{bad}");
+        }
     }
 
     #[test]

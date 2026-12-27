@@ -371,6 +371,9 @@ built-in phantom and need no project.
 Their `m09-` shots are the pictures of chapter 9 of the manual: copy them to
 `docs/manual/img/09/` without the prefix.
 
+`analysis-lock-hold.tour`, `analysis-lock.tour` and `analysis-lock-free.tour` run two programs
+on one project; the top of `analysis-lock.tour` says in which order.
+
 ### The demo project
 
 ```text

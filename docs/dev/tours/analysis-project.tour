@@ -65,15 +65,36 @@ wait target project.new.create
 wait 3
 click project.new.name
 type "study_02" rate=30
+# A made-up folder for the manual pictures: the real one (typed below) is a folder of this
+# computer.
 click project.new.folder
-type "${RVOX_TOUR_WORK}/study_02" rate=60
+type "projects/study_02" rate=60
 click project.new.diameter
 key Ctrl+A
 type "40"
 key Enter
 wait 0.5
+# Planned group sizes: three groups of 3 are too small for p below 0.05.
+click project.new.sizes
+type "3, 3, 3" rate=30
+wait 0.8
+shot new-project-small-groups
+shot m09-group-sizes crop=project.new.sizes,project.groups.sizes,text:"Planned specimens in each group" pad=14 cursor=off
+click project.new.sizes
+key Ctrl+A
+type "8, 8, 8" rate=30
+wait 0.8
+shot new-project-large-groups
+click project.new.sizes
+key Ctrl+A
+type "4, 4, 4" rate=30
+wait 0.8
 shot new-project
 shot m09-new-project crop=text:"New analysis project",project.new.name,project.new.cancel pad=14 cursor=off
+click project.new.folder
+key Ctrl+A
+type "${RVOX_TOUR_WORK}/study_02" rate=60
+wait 0.5
 click project.new.create
 wait 1
 
@@ -107,6 +128,61 @@ wait 0.3
 click text[2]:"B"
 wait 0.8
 shot datasets
+
+# Rename and delete groups and factors. Group A has 2 scans here, group B has 1.
+click project.groups
+wait 0.5
+shot groups-edit
+# Rename group A. A name that another group has is refused.
+click text[1]:"Rename"
+wait 0.5
+key Ctrl+A
+type "B"
+wait 0.8
+shot groups-name-taken
+key Ctrl+A
+type "Control"
+wait 0.5
+shot groups-rename
+key Enter
+wait 0.8
+shot groups-renamed
+# Delete group B: the program asks where its scan goes.
+click text[2]:"Delete"
+wait 0.5
+shot groups-delete-asks
+click text:"Move them to"
+wait 0.5
+shot m09-groups-delete crop=text:"Groups and factors",project.groups.close,text:"A factor is one way to group the scans. Its levels are the groups." pad=14 cursor=off
+click project.groups.delete-yes
+wait 0.8
+shot groups-deleted
+# The factor: rename it. The last factor cannot be deleted.
+click project.groups.rename-factor
+wait 0.5
+key Ctrl+A
+type "Treatment"
+key Enter
+wait 0.5
+move project.groups.delete-factor
+wait 1
+shot groups-last-factor
+# A second factor, then delete it: it has groups, so the program asks.
+click project.groups.factor-name
+type "Side"
+click project.groups.factor-levels
+type "left, right"
+click project.groups.add-factor
+wait 0.5
+click text[2]:"Delete factor..."
+wait 0.5
+shot groups-delete-factor-asks
+click project.groups.delete-yes
+wait 0.8
+shot groups-factor-deleted
+click project.groups.close
+wait 0.5
+shot groups-after
 
 # A click on a scan in the tree opens it.
 click text[1]:"specimen_05"

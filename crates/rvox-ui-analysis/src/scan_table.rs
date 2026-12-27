@@ -1,6 +1,6 @@
 //! The Datasets tab: a tool row and one table row per scan.
 
-use crate::common::{Icon, ResultMark, ReviewMark, hint, icon, mark_line, short, sideways, swatch, voxel_text};
+use crate::common::{Icon, ResultMark, ReviewMark, group_size_note, hint, icon, mark_line, read_only, short, sideways, swatch, voxel_text, warning_box, write_control, write_tip};
 use egui::{Ui, vec2};
 use rvox_core::{ResolutionCheck, ResolutionLevel};
 use rvox_ui_help::{tip, tip_with};
@@ -101,18 +101,18 @@ pub fn matches_search(row: &ScanRowView, search: &str, blind: bool) -> bool {
 fn tool_row(ui: &mut Ui, view: &ScanTableView, state: &mut ScanTableState) -> Option<ScanTableAction> {
     let mut action = None;
     ui.horizontal_wrapped(|ui| {
-        if tip(ui.button("Add scans..."), "scans.add").clicked() {
+        if write_control(ui, true, egui::Button::new("Add scans..."), "scans.add").clicked() {
             action = Some(ScanTableAction::AddScans);
         }
-        if tip(ui.button("Add factor..."), "scans.add-factor").clicked() {
+        if write_control(ui, true, egui::Button::new("Add factor..."), "scans.add-factor").clicked() {
             action = Some(ScanTableAction::AddFactor);
         }
         let label = if view.rows.is_empty() { "Run on all...".to_string() } else { format!("Run on all {}...", view.rows.len()) };
-        if tip(ui.add_enabled(!view.rows.is_empty() && !view.running, egui::Button::new(label)), "scans.run-all").clicked() {
+        if write_control(ui, !view.rows.is_empty() && !view.running, egui::Button::new(label), "scans.run-all").clicked() {
             action = Some(ScanTableAction::RunAll);
         }
         let mut blind = view.blind;
-        if tip(ui.checkbox(&mut blind, "Hide group names while I label and review"), "scans.blind").changed() {
+        if write_control(ui, true, egui::Checkbox::new(&mut blind, "Hide group names while I label and review"), "scans.blind").changed() {
             action = Some(ScanTableAction::SetBlind(blind));
         }
         tip(ui.add(egui::TextEdit::singleline(&mut state.search).hint_text("Search scans").desired_width(150.0)), "scans.search");
@@ -148,6 +148,9 @@ fn level_picker(ui: &mut Ui, factor: &FactorView, scan: &str, column: usize, now
             }
             None => ui.add_space(11.0),
         }
+        if read_only(ui.ctx()) {
+            ui.disable();
+        }
         let combo = egui::ComboBox::from_id_salt(("rvox_scan_level", scan, column))
             .selected_text(if now.is_empty() { "-" } else { now })
             .width(76.0)
@@ -161,9 +164,23 @@ fn level_picker(ui: &mut Ui, factor: &FactorView, scan: &str, column: usize, now
                     }
                 }
             });
-        tip(combo.response, "scans.level");
+        write_tip(combo.response, "scans.level");
     });
     picked
+}
+
+/// For each factor whose groups are too small for p below 0.05: the warning, from the groups
+/// that the rows are in now.
+pub fn size_notes(view: &ScanTableView) -> Vec<String> {
+    view.factors
+        .iter()
+        .enumerate()
+        .filter_map(|(i, f)| {
+            let size = |level: &str| view.rows.iter().filter(|r| r.levels.get(i).is_some_and(|l| l == level)).count();
+            let sizes: Vec<usize> = f.levels.iter().map(|l| size(&l.name)).collect();
+            group_size_note(&format!("{}:", f.name), &sizes)
+        })
+        .collect()
 }
 
 /// The table of the Datasets tab.
@@ -176,6 +193,14 @@ pub fn scan_table(ui: &mut Ui, view: &ScanTableView, state: &mut ScanTableState)
     }
     if view.blind {
         hint(ui, "Group names are hidden.");
+    } else {
+        for note in size_notes(view) {
+            ui.scope(|ui| {
+                // About as wide as the table below.
+                ui.set_max_width(ui.available_width().min(700.0));
+                tip(warning_box(ui, &note), "project.groups.sizes");
+            });
+        }
     }
     let mut rows: Vec<&ScanRowView> = view.rows.iter().filter(|r| matches_search(r, &state.search, view.blind)).collect();
     if view.blind {
@@ -238,12 +263,12 @@ pub fn scan_table(ui: &mut Ui, view: &ScanTableView, state: &mut ScanTableState)
                     };
                     icon(ui, i);
                     ui.label(words);
-                    if row.source != SourceMark::Found && tip(ui.small_button("Relink..."), "scans.relink").clicked() {
+                    if row.source != SourceMark::Found && write_control(ui, true, egui::Button::new("Relink...").small(), "scans.relink").clicked() {
                         action = Some(ScanTableAction::Relink(row.id.clone()));
                     }
                 });
                 ui.horizontal(|ui| {
-                    if state.confirm_remove.as_deref() == Some(&row.id) {
+                    if state.confirm_remove.as_deref() == Some(&row.id) && !read_only(ui.ctx()) {
                         ui.label("Remove?");
                         if tip(ui.small_button("Yes"), "scans.remove.yes").clicked() {
                             state.confirm_remove = None;
@@ -252,7 +277,7 @@ pub fn scan_table(ui: &mut Ui, view: &ScanTableView, state: &mut ScanTableState)
                         if tip(ui.small_button("No"), "scans.remove.no").clicked() {
                             state.confirm_remove = None;
                         }
-                    } else if tip(ui.small_button("Remove"), "scans.remove").clicked() {
+                    } else if write_control(ui, true, egui::Button::new("Remove").small(), "scans.remove").clicked() {
                         state.confirm_remove = Some(row.id.clone());
                     }
                 });
@@ -266,6 +291,21 @@ pub fn scan_table(ui: &mut Ui, view: &ScanTableView, state: &mut ScanTableState)
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn size_notes_follow_the_rows() {
+        let level = |name: &str| LevelView { name: name.into(), ..Default::default() };
+        let row = |l: &str| ScanRowView { levels: vec![l.into()], ..Default::default() };
+        let mut view = ScanTableView {
+            factors: vec![FactorView { name: "Group".into(), levels: vec![level("A"), level("B")] }],
+            rows: vec![row("A"), row("A"), row("A"), row("B"), row("B"), row("B"), row("")],
+            ..Default::default()
+        };
+        let notes = size_notes(&view);
+        assert!(notes.len() == 1 && notes[0].starts_with("Group: 3, 3 scans. With 3 and 3 specimens"), "{notes:?}");
+        view.rows.extend([row("A"), row("B")]);
+        assert!(size_notes(&view).is_empty());
+    }
 
     #[test]
     fn search_looks_at_names_and_shown_groups() {

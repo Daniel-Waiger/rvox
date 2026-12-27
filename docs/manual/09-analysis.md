@@ -9,6 +9,7 @@ The pictures in this chapter do not show the example dataset. They show a synthe
 - [What an analysis project is](#project)
 - [The Project menu](#menu.project)
 - [Make a project](#project.new.create)
+- [Two programs on one project](#project.lock)
 - [The project tree and the groups](#project.legend)
 - [The Datasets tab](#scans)
 - [Hide the group names](#scans.blind)
@@ -40,6 +41,7 @@ The project folder holds these files. Do not change them by hand.
 |---|---|
 | `project.json` | The name, the scans, the groups and the list of classifiers and results. |
 | `project.json.bak` | The project file from before the last save. |
+| `lock`, `lock.alive-...` | Who has the project open. They are there only while a program has it open. |
 | `labels/` | The voxels that you painted, for each scan. |
 | `classifiers/` | One file for each saved version of a classifier. |
 | `results/` | For each scan: the class of each voxel, the object table and a record of how they were made. |
@@ -85,9 +87,10 @@ A scan gets the name of its folder or file. A scan that is in the project alread
 2. Type a name in **Name**.
 3. Type a folder in **Folder**, or click **Browse...**. When the folder that you choose is not empty, RVox makes a new folder in it.
 4. Click **Add scans...** and select the scan folders. You can also add scans later.
-5. Type the diameter of the smallest object in **Smallest object to find, diameter**.
-6. Read the resolution table.
-7. Click **Create project**. The program opens the **Datasets** tab.
+5. Optional: type the planned number of specimens of each group. See [Small groups](#project.groups.sizes).
+6. Type the diameter of the smallest object in **Smallest object to find, diameter**.
+7. Read the resolution table.
+8. Click **Create project**. The program opens the **Datasets** tab.
 
 | Control | Function |
 |---|---|
@@ -95,6 +98,7 @@ A scan gets the name of its folder or file. A scan that is in the project alread
 | <a id="project.new.folder"></a>**Folder** | The folder for the project files. No scan is copied into it. |
 | <a id="project.new.browse"></a>**Browse...** | Asks for the folder. |
 | <a id="project.new.add-scans"></a>**Add scans...** | Adds scan folders. The list shows the voxel size and the size of each scan. |
+| <a id="project.new.sizes"></a>**Planned specimens in each group** | One number for each group, for example `4, 4, 4`. The project does not store it. |
 | <a id="project.new.diameter"></a>**Smallest object to find, diameter** | The diameter in micrometres. The size limits of the count come from it. The start value is 25 µm. |
 | <a id="project.new.resolution"></a>Resolution table | For each load step: the voxel size, the voxels across the object and what works. |
 | <a id="project.new.picture"></a>Three pictures | One round object as the scan sees it at the load steps 1, 2 and 4. |
@@ -129,6 +133,33 @@ Example: the smallest object is 40 µm and the voxel size is 5 µm.
 When the voxel sizes of the scans differ, the table uses the largest one. The limits of 4 and 8 voxels are a rule of thumb.
 
 CAUTION: Training and counting use the volume that is loaded. **Auto** decimation can load a large scan at a reduced size. Before you paint or count, open **Load options** and set **Decimation** to **1**. Click **Reload with these options**.
+
+<a id="project.lock"></a>
+## Two programs on one project
+
+**In short:** Only one program at a time can change a project. A second program can open it read-only.
+
+**Details**
+
+![The dialog that names the holder of a project and offers to open it read-only](img/09/lock.png)
+
+*The dialog shows what the lock holds: the user, the computer, the process and the time.*
+
+When you open a project, RVox locks it. When you close the project or the program, RVox releases the lock. When another program has the project open, the dialog **The project is in use** shows.
+
+| Control | Function |
+|---|---|
+| <a id="project.lock.read-only"></a>**Open read-only** | Opens the project to look at it. Nothing is written into the project folder. |
+| <a id="project.lock.cancel"></a>**Cancel** | Does not open the project. `Esc` does the same. |
+
+<a id="project.lock.note"></a>
+In the read-only mode the project tree shows **Read-only: nothing can be changed.** Each control that changes the project is grey, and its tooltip gives the reason. You can open scans, look at results, count, compare and export tables. You cannot paint, save, or change groups.
+
+To change the project, close it in the other program. Then open it again with **Project** > **Open project...**.
+
+**When a program crashed.** On the computer on which it ran, the next start opens the project at once. On another computer, the lock ends 1 hour after the last sign of life of the program. A program that is open gives this sign each minute.
+
+CAUTION: The lock is a file in the project folder. A program that does not use it, or a person, can still change the files. A folder that shows new files late, for example a synchronised cloud folder, can let two programs in.
 
 <a id="project.legend"></a>
 ## The project tree and the groups
@@ -172,6 +203,8 @@ A **factor** is one way to group the scans, for example "Treatment". Its levels 
 3. Do this for each group, then click **Close**.
 4. In the **Datasets** tab, choose the group of each scan.
 
+You can also rename and delete groups and factors in this window.
+
 | Control | Function |
 |---|---|
 | <a id="project.groups.level-name"></a>Field below a factor | The name of a new group. |
@@ -182,7 +215,70 @@ A **factor** is one way to group the scans, for example "Treatment". Its levels 
 | <a id="project.groups.group-by"></a>**Group the scans by** | Shows only with two factors or more. It selects the factor of the project tree and of **Compare**. |
 | <a id="project.groups.close"></a>**Close** | Closes the window. |
 
-NOTE: You cannot rename or remove a group or a factor in this version.
+### Rename a group or a factor
+
+**In short:** **Rename** gives a group or a factor a new name. The scans stay in their group, and the stored results stay valid.
+
+**Details**
+
+1. Click **Rename** in the row of the group, or click **Rename factor**.
+2. Type the new name. Press `Enter` or click **OK**.
+
+A result does not hold a group name. Thus a rename does not change a count and does not make a result older. A table that you exported before keeps the old name.
+
+| Control | Function |
+|---|---|
+| <a id="project.groups.rename-group"></a>**Rename** | Changes the name of this group. |
+| <a id="project.groups.rename-factor"></a>**Rename factor** | Changes the name of the factor. |
+| <a id="project.groups.new-name"></a>Name field | The new name. Two groups of one factor cannot have the same name. Two factors cannot have the same name. |
+| <a id="project.groups.rename-ok"></a>**OK** | Keeps the new name. |
+| <a id="project.groups.rename-cancel"></a>**Cancel** | Keeps the old name. `Esc` does the same. |
+
+### Delete a group or a factor
+
+**In short:** **Delete** removes a group. When the group has scans, the program asks first where they go. It never deletes a scan or a result.
+
+**Details**
+
+![The question before a group with scans is deleted](img/09/groups-delete.png)
+
+*The group has 4 scans. You choose what happens to them.*
+
+1. Click **Delete** in the row of the group.
+2. Select **They have no group**, or select **Move them to** and a group.
+3. Click **Delete group**.
+
+A group without scans goes away at once. **Delete factor...** removes the factor and its groups. The scans lose their group of this factor. You cannot delete the last factor of a project.
+
+| Control | Function |
+|---|---|
+| <a id="project.groups.delete-group"></a>**Delete** | Deletes this group. |
+| <a id="project.groups.delete-factor"></a>**Delete factor...** | Deletes the factor. |
+| <a id="project.groups.move-none"></a>**They have no group** | The scans stay without a group. **Compare** then leaves them out and names them. |
+| <a id="project.groups.move-to"></a>**Move them to** | The scans go to the group that you choose. |
+| <a id="project.groups.delete-yes"></a>**Delete group** / **Delete factor** | Deletes now. |
+| <a id="project.groups.delete-no"></a>**Keep group** / **Keep factor** | Changes nothing. |
+
+<a id="project.groups.sizes"></a>
+### Small groups
+
+**In short:** A rank test on small groups cannot give a small p-value. RVox says so as soon as it knows the group sizes, so that you can plan more specimens.
+
+**Details**
+
+![An amber warning about small groups under the planned group sizes](img/09/group-sizes.png)
+
+*Three planned groups of 3. No pair of them can reach an adjusted p below 0.05.*
+
+The warning shows in three places:
+
+- In the dialog **New analysis project**, for the planned sizes that you type.
+- In the window **Groups and factors**, for the scans in each group now.
+- Above the table of the **Datasets** tab, for the scans in each group now.
+
+With two groups, the limit is 0.05 or more when both have 3 specimens or fewer. With three groups or more, the program uses the adjusted p-value of the pairs. These are the notes of the [Compare](#compare) tab, from the same calculation. [The test](#compare.test) explains the limit.
+
+NOTE: **Compare** counts only the scans that have a value. A group can then be smaller than it is here.
 
 <a id="tabs.datasets"></a>
 <a id="scans"></a>
@@ -614,13 +710,14 @@ Each scan is one specimen and gives one value. Two scans of the same specimen ar
 |---|---|
 | <a id="compare.measure"></a>**Measure** | The number that is compared. See the table below. |
 | <a id="compare.group-by"></a>**Group by** | The factor whose groups the plot and the test use. |
+| <a id="compare.source"></a>**Counts** | Which counts take part. See [Picked and classifier counts](#compare.mixed). |
 | <a id="compare.reviewed"></a>**Only reviewed counts** | Leaves out the scans whose count you did not review. |
 | <a id="compare.current"></a>**Only current results** | Leaves out the results of an older classifier or other rules. |
 | <a id="compare.export"></a>**Export table...** | Writes the values, the group numbers, the test and the origin of the numbers as a CSV file. |
 | <a id="compare.stale"></a>Amber warning | Some values are older. Count those scans again before you compare. |
 | <a id="compare.plot"></a>Dot plot | One dot for each specimen. The line is the middle value (median) of the group. A click on a dot opens the scan. |
-| <a id="compare.legend"></a>Legend | Filled dot: current result. Hollow dot: older result. |
-| <a id="compare.sources"></a>**Where the numbers come from** | The classifier, the rules, the filters and the scans. Each exported table holds these lines. |
+| <a id="compare.legend"></a>Legend | Filled dot: current result. Hollow dot: older result. Diamond: picked by hand. |
+| <a id="compare.sources"></a>**Where the numbers come from** | The kind of count, the classifier, the rules, the filters and the scans. Each exported table holds these lines. |
 
 The same controls are also in the **Compare** section of the side panel.
 
@@ -632,7 +729,35 @@ The same controls are also in the **Compare** section of the side panel.
 | Share of particles in clumps | 0 to 1. |
 | Surface area (mm²) | The surface of the specimen. It needs a classifier with a specimen class. |
 
-When a classifier is in use, only its results take part. A scan that has only a picked result then shows as "no result of classifier". The list **Scans without a value** names each scan that is left out, and why.
+<a id="compare.mixed"></a>
+### Picked and classifier counts
+
+**In short:** A count that you picked by hand and a count of a classifier are two different measurements. RVox mixes them only when you choose it, and then marks each value.
+
+**Details**
+
+![The Compare tab in the mixed choice: a warning above the plot and diamonds for picked counts](img/09/compare-mixed.png)
+
+*Two scans of group C have a picked count. Their dots are diamonds, and a warning is above the plot.*
+
+| Choice in **Counts** | Which scans have a value |
+|---|---|
+| **Classifier results only** | Scans with a result of the classifier in use. Without a classifier in use: of any classifier. |
+| **Picked results only** | Scans with a saved picked count. |
+| **Classifier, else picked (mixed)** | The classifier result. For a scan without one, the picked count. |
+
+RVox starts with **Classifier results only** when a classifier is in use or a classifier result is stored. Else it starts with **Picked results only**. The list **Scans without a value** names each scan that is left out, and why.
+
+In the mixed choice:
+
+- A picked value has a diamond in the plot, and a circle stays a classifier value.
+- The column **Result** of the table says **picked by hand** or the classifier version.
+- An amber warning gives the number of values of each kind.
+- **Where the numbers come from** and the exported table name the scans with a picked count. The column `counted_by` says for each value how it was made.
+
+A classifier result that the filters leave out is not replaced by the picked count of the scan.
+
+CAUTION: In the mixed choice the test uses both kinds of value as one. A difference between the groups can then come from the way of counting. Count all scans the same way before you report a result.
 
 <a id="compare.test"></a>
 ### The test
@@ -674,7 +799,6 @@ The column **p (Holm)** corrects each p-value for the number of pairs. Use that 
 
 - The scans of one project must have the same grey scale. The classifier uses the stored grey values. Reconstruct all scans of a project with the same settings.
 - There are no regions of a specimen. The column **Region** of the object table is empty.
-- You cannot rename or remove a group or a factor.
 - There is no control for the shape rules. You can set only the size limits and the split.
 - Touching particles are split only when they have enough voxels. At 7 voxels across, the split is not reliable.
 - The sphericity of box shapes is too high. The elongation rule finds long, thin objects.

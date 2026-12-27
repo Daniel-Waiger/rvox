@@ -202,16 +202,57 @@ fn smallest_exact_p(n1: usize, n2: usize) -> f64 {
 /// The smallest Holm-adjusted p any pair can reach: the number of pairs times the smallest
 /// p of a single pair (the first step of Holm multiplies the smallest p by the number of
 /// tests), at most 1. `None` for fewer than two groups.
-fn smallest_adjusted_p(groups: &[&Group]) -> Option<f64> {
+fn smallest_adjusted_p(sizes: &[usize]) -> Option<f64> {
     let mut pairs = 0usize;
     let mut best = f64::INFINITY;
-    for (i, a) in groups.iter().enumerate() {
-        for b in &groups[i + 1..] {
+    for (i, &a) in sizes.iter().enumerate() {
+        for &b in &sizes[i + 1..] {
             pairs += 1;
-            best = best.min(smallest_exact_p(a.values.len(), b.values.len()));
+            best = best.min(smallest_exact_p(a, b));
         }
     }
     (pairs > 0).then(|| (best * pairs as f64).min(1.0))
+}
+
+/// The number of values of each group.
+fn sizes_of(groups: &[&Group]) -> Vec<usize> {
+    groups.iter().map(|g| g.values.len()).collect()
+}
+
+/// The note for two groups that are too small for an exact p below 0.05, when they are.
+fn two_group_limit(n1: usize, n2: usize) -> Option<String> {
+    let floor = smallest_exact_p(n1, n2);
+    (floor >= 0.05).then(|| {
+        format!(
+            "With {n1} and {n2} specimens the smallest possible exact p is {}: a result below 0.05 is impossible, whatever the data.",
+            number(floor, 3)
+        )
+    })
+}
+
+/// The note for three groups or more whose pairs cannot reach an adjusted p below 0.05, when
+/// that is so.
+fn pair_limit(sizes: &[usize]) -> Option<String> {
+    smallest_adjusted_p(sizes).filter(|&f| f >= 0.05).map(|floor| {
+        format!(
+            "With these group sizes no pair can reach an adjusted p below 0.05 with an exact test (lowest possible: {}). More specimens are needed.",
+            number(floor, 3)
+        )
+    })
+}
+
+/// The warning for planned group sizes (specimens in each group), before there are values:
+/// `Some` when the groups are so small that the comparison cannot give a p-value below 0.05.
+/// Groups of size 0 are left out, as the tests leave out empty groups; with fewer than two
+/// groups there is nothing to say. With two groups it is the note of [`mann_whitney`], with
+/// more it is the note of [`pairwise_notes`]: the same functions make both.
+pub fn group_size_warning(sizes: &[usize]) -> Option<String> {
+    let used: Vec<usize> = sizes.iter().copied().filter(|&n| n > 0).collect();
+    match used[..] {
+        [] | [_] => None,
+        [n1, n2] => two_group_limit(n1, n2),
+        _ => pair_limit(&used),
+    }
 }
 
 /// Notes that every test result carries.
@@ -308,7 +349,7 @@ pub fn kruskal_wallis(groups: &[Group]) -> Result<TestResult> {
     }
     if k > 2 {
         notes.push("A small p-value says that at least one group differs from another, not which one: see the pair table.".to_string());
-        if let Some(floor) = smallest_adjusted_p(&used).filter(|&f| f >= 0.05) {
+        if let Some(floor) = smallest_adjusted_p(&sizes).filter(|&f| f >= 0.05) {
             notes.push(format!(
                 "With these group sizes no single pair of groups can reach an adjusted p below 0.05 (lowest possible: {}).",
                 number(floor, 3)
@@ -455,12 +496,7 @@ fn mann_whitney_groups(first: &Group, second: &Group) -> Result<TestResult> {
             ));
         }
     }
-    if floor >= 0.05 {
-        notes.push(format!(
-            "With {n1} and {n2} specimens the smallest possible exact p is {}: a result below 0.05 is impossible, whatever the data.",
-            number(floor, 3)
-        ));
-    }
+    notes.extend(two_group_limit(n1, n2));
     notes.push(format!(
         "Effect size: +1 = every value of \"{b}\" is above \"{a}\", -1 = the reverse, 0 = no tendency. U is counted for \"{a}\".",
         a = first.name,
@@ -521,12 +557,7 @@ pub fn pairwise_notes(groups: &[Group]) -> Result<Vec<String>> {
     let pairs = used.len() * (used.len() - 1) / 2;
     let mut notes = skipped_notes(groups);
     notes.push(format!("The adjusted p-values (Holm) account for {pairs} pair(s) of groups tested together."));
-    if let Some(floor) = smallest_adjusted_p(&used).filter(|&f| f >= 0.05) {
-        notes.push(format!(
-            "With these group sizes no pair can reach an adjusted p below 0.05 with an exact test (lowest possible: {}). More specimens are needed.",
-            number(floor, 3)
-        ));
-    }
+    notes.extend(pair_limit(&sizes_of(&used)));
     let pooled: Vec<f64> = used.iter().flat_map(|g| g.values.iter().copied()).collect();
     if !rank_with_ties(&pooled).1.is_empty() {
         notes.push("Some values are equal: they share the average rank. The column kind says for each pair if its p-value is exact.".to_string());
@@ -772,6 +803,25 @@ mod tests {
         assert!(pairwise(&g[..1]).is_err());
         assert!(pairwise_notes(&g[..1]).is_err());
         assert!(pairwise(&[group("A", &[f64::NAN]), group("B", &[1.0])]).is_err());
+    }
+
+    #[test]
+    fn warning_for_planned_group_sizes_is_the_note_of_the_comparison() {
+        // 3 against 3 cannot go below 0.1; 4 against 4 can reach 2/70.
+        assert!(group_size_warning(&[3, 3]).unwrap().contains("smallest possible exact p is 0.1:"));
+        assert_eq!(group_size_warning(&[4, 4]), None);
+        // three groups of 4: 3 pairs x 2/70 = 0.0857
+        assert!(group_size_warning(&[4, 4, 4]).unwrap().contains("lowest possible: 0.0857"));
+        assert_eq!(group_size_warning(&[8, 8, 8]), None);
+        // nothing to compare, and empty groups do not count
+        for none in [&[][..], &[3], &[3, 0], &[0, 0, 0]] {
+            assert_eq!(group_size_warning(none), None, "{none:?}");
+        }
+        assert_eq!(group_size_warning(&[3, 0, 3]), group_size_warning(&[3, 3]));
+        // word for word the note that the comparison of data of these sizes gives
+        let two = [group("A", &[1.0, 2.0, 3.0]), group("B", &[4.0, 5.0, 6.0])];
+        assert!(compare(&two).unwrap().notes.contains(&group_size_warning(&[3, 3]).unwrap()));
+        assert!(pairwise_notes(&three()).unwrap().contains(&group_size_warning(&[4, 4, 4]).unwrap()));
     }
 
     #[test]

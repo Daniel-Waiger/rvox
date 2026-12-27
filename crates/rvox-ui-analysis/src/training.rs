@@ -185,7 +185,7 @@ pub fn training_panel(ui: &mut Ui, view: &TrainingView, state: &mut TrainingStat
             action = Some(TrainingAction::Predict);
         }
         let save = if view.next_version > 0 { format!("Save as v{}", view.next_version) } else { "Save as new version".to_string() };
-        if tip(ui.add_enabled(view.trained, egui::Button::new(save)), "train.save").clicked() {
+        if crate::common::write_control(ui, view.trained, egui::Button::new(save), "train.save").clicked() {
             action = Some(TrainingAction::SaveVersion);
         }
     });

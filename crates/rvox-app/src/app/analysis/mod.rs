@@ -84,6 +84,11 @@ impl Analysis {
         self.workspace.is_some()
     }
 
+    /// True when the open project is read-only: another program holds it. Nothing is written.
+    pub fn read_only(&self) -> bool {
+        self.workspace.as_ref().is_some_and(|w| w.store().is_read_only())
+    }
+
     /// Tell every screen that the project, a result or the settings changed.
     pub fn touch(&mut self) {
         self.changes = self.changes.wrapping_add(1);
@@ -139,6 +144,8 @@ pub(super) fn compute(app: &RvoxApp) -> rvox_train::Compute {
 
 /// Once per frame, before anything is drawn.
 pub(super) fn poll(app: &mut RvoxApp, ctx: &egui::Context) {
+    // Before anything is drawn: the panels keep the controls that write off.
+    rvox_ui_analysis::common::set_read_only(ctx, app.analysis.read_only());
     let generation = app.state.volume_gen();
     if generation != app.analysis.volume_gen {
         app.analysis.volume_gen = generation;

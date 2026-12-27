@@ -163,6 +163,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <a class="sec" href="#what-an-analysis-project-is">What an analysis project is</a>
 <a class="sec" href="#the-project-menu">The Project menu</a>
 <a class="sec" href="#make-a-project">Make a project</a>
+<a class="sec" href="#two-programs-on-one-project">Two programs on one project</a>
 <a class="sec" href="#the-project-tree-and-the-groups">The project tree and the groups</a>
 <a class="sec" href="#the-datasets-tab">The Datasets tab</a>
 <a class="sec" href="#hide-the-group-names">Hide the group names</a>
@@ -6110,6 +6111,7 @@ From cache:   yes
 <li><a href="#project">What an analysis project is</a></li>
 <li><a href="#menu.project">The Project menu</a></li>
 <li><a href="#project.new.create">Make a project</a></li>
+<li><a href="#project.lock">Two programs on one project</a></li>
 <li><a href="#project.legend">The project tree and the groups</a></li>
 <li><a href="#scans">The Datasets tab</a></li>
 <li><a href="#scans.blind">Hide the group names</a></li>
@@ -6148,6 +6150,10 @@ From cache:   yes
 <tr>
 <td><code>project.json.bak</code></td>
 <td>The project file from before the last save.</td>
+</tr>
+<tr>
+<td><code>lock</code>, <code>lock.alive-...</code></td>
+<td>Who has the project open. They are there only while a program has it open.</td>
 </tr>
 <tr>
 <td><code>labels/</code></td>
@@ -6217,6 +6223,7 @@ From cache:   yes
 <li>Type a name in <strong>Name</strong>.</li>
 <li>Type a folder in <strong>Folder</strong>, or click <strong>Browse...</strong>. When the folder that you choose is not empty, RVox makes a new folder in it.</li>
 <li>Click <strong>Add scans...</strong> and select the scan folders. You can also add scans later.</li>
+<li>Optional: type the planned number of specimens of each group. See <a href="#project.groups.sizes">Small groups</a>.</li>
 <li>Type the diameter of the smallest object in <strong>Smallest object to find, diameter</strong>.</li>
 <li>Read the resolution table.</li>
 <li>Click <strong>Create project</strong>. The program opens the <strong>Datasets</strong> tab.</li>
@@ -6244,6 +6251,10 @@ From cache:   yes
 <tr>
 <td><a id="project.new.add-scans"></a><strong>Add scans...</strong></td>
 <td>Adds scan folders. The list shows the voxel size and the size of each scan.</td>
+</tr>
+<tr>
+<td><a id="project.new.sizes"></a><strong>Planned specimens in each group</strong></td>
+<td>One number for each group, for example <code>4, 4, 4</code>. The project does not store it.</td>
 </tr>
 <tr>
 <td><a id="project.new.diameter"></a><strong>Smallest object to find, diameter</strong></td>
@@ -6328,6 +6339,36 @@ From cache:   yes
 </table>
 <p>When the voxel sizes of the scans differ, the table uses the largest one. The limits of 4 and 8 voxels are a rule of thumb.</p>
 <p class="caution"><strong>CAUTION:</strong> Training and counting use the volume that is loaded. <strong>Auto</strong> decimation can load a large scan at a reduced size. Before you paint or count, open <strong>Load options</strong> and set <strong>Decimation</strong> to <strong>1</strong>. Click <strong>Reload with these options</strong>.</p>
+<p><a id="project.lock"></a></p>
+<h2 id="two-programs-on-one-project">Two programs on one project</h2>
+<p class="short"><strong>In short:</strong> Only one program at a time can change a project. A second program can open it read-only.</p>
+<p><strong>Details</strong></p>
+<p><img alt="The dialog that names the holder of a project and offers to open it read-only" src="img/09/lock.png"></p>
+<p><em>The dialog shows what the lock holds: the user, the computer, the process and the time.</em></p>
+<p>When you open a project, RVox locks it. When you close the project or the program, RVox releases the lock. When another program has the project open, the dialog <strong>The project is in use</strong> shows.</p>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a id="project.lock.read-only"></a><strong>Open read-only</strong></td>
+<td>Opens the project to look at it. Nothing is written into the project folder.</td>
+</tr>
+<tr>
+<td><a id="project.lock.cancel"></a><strong>Cancel</strong></td>
+<td>Does not open the project. <code>Esc</code> does the same.</td>
+</tr>
+</tbody>
+</table>
+<p><a id="project.lock.note"></a>
+In the read-only mode the project tree shows <strong>Read-only: nothing can be changed.</strong> Each control that changes the project is grey, and its tooltip gives the reason. You can open scans, look at results, count, compare and export tables. You cannot paint, save, or change groups.</p>
+<p>To change the project, close it in the other program. Then open it again with <strong>Project</strong> &gt; <strong>Open project...</strong>.</p>
+<p><strong>When a program crashed.</strong> On the computer on which it ran, the next start opens the project at once. On another computer, the lock ends 1 hour after the last sign of life of the program. A program that is open gives this sign each minute.</p>
+<p class="caution"><strong>CAUTION:</strong> The lock is a file in the project folder. A program that does not use it, or a person, can still change the files. A folder that shows new files late, for example a synchronised cloud folder, can let two programs in.</p>
 <p><a id="project.legend"></a></p>
 <h2 id="the-project-tree-and-the-groups">The project tree and the groups</h2>
 <p class="short"><strong>In short:</strong> With a project open, a panel at the left lists the scans by group. Three marks show the state of each scan. A click on a scan opens it.</p>
@@ -6405,6 +6446,7 @@ From cache:   yes
 <li>Do this for each group, then click <strong>Close</strong>.</li>
 <li>In the <strong>Datasets</strong> tab, choose the group of each scan.</li>
 </ol>
+<p>You can also rename and delete groups and factors in this window.</p>
 <table>
 <thead>
 <tr>
@@ -6443,7 +6485,103 @@ From cache:   yes
 </tr>
 </tbody>
 </table>
-<p class="note"><strong>NOTE:</strong> You cannot rename or remove a group or a factor in this version.</p>
+<h3 id="rename-a-group-or-a-factor">Rename a group or a factor</h3>
+<p class="short"><strong>In short:</strong> <strong>Rename</strong> gives a group or a factor a new name. The scans stay in their group, and the stored results stay valid.</p>
+<p><strong>Details</strong></p>
+<ol>
+<li>Click <strong>Rename</strong> in the row of the group, or click <strong>Rename factor</strong>.</li>
+<li>Type the new name. Press <code>Enter</code> or click <strong>OK</strong>.</li>
+</ol>
+<p>A result does not hold a group name. Thus a rename does not change a count and does not make a result older. A table that you exported before keeps the old name.</p>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a id="project.groups.rename-group"></a><strong>Rename</strong></td>
+<td>Changes the name of this group.</td>
+</tr>
+<tr>
+<td><a id="project.groups.rename-factor"></a><strong>Rename factor</strong></td>
+<td>Changes the name of the factor.</td>
+</tr>
+<tr>
+<td><a id="project.groups.new-name"></a>Name field</td>
+<td>The new name. Two groups of one factor cannot have the same name. Two factors cannot have the same name.</td>
+</tr>
+<tr>
+<td><a id="project.groups.rename-ok"></a><strong>OK</strong></td>
+<td>Keeps the new name.</td>
+</tr>
+<tr>
+<td><a id="project.groups.rename-cancel"></a><strong>Cancel</strong></td>
+<td>Keeps the old name. <code>Esc</code> does the same.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="delete-a-group-or-a-factor">Delete a group or a factor</h3>
+<p class="short"><strong>In short:</strong> <strong>Delete</strong> removes a group. When the group has scans, the program asks first where they go. It never deletes a scan or a result.</p>
+<p><strong>Details</strong></p>
+<p><img alt="The question before a group with scans is deleted" src="img/09/groups-delete.png"></p>
+<p><em>The group has 4 scans. You choose what happens to them.</em></p>
+<ol>
+<li>Click <strong>Delete</strong> in the row of the group.</li>
+<li>Select <strong>They have no group</strong>, or select <strong>Move them to</strong> and a group.</li>
+<li>Click <strong>Delete group</strong>.</li>
+</ol>
+<p>A group without scans goes away at once. <strong>Delete factor...</strong> removes the factor and its groups. The scans lose their group of this factor. You cannot delete the last factor of a project.</p>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a id="project.groups.delete-group"></a><strong>Delete</strong></td>
+<td>Deletes this group.</td>
+</tr>
+<tr>
+<td><a id="project.groups.delete-factor"></a><strong>Delete factor...</strong></td>
+<td>Deletes the factor.</td>
+</tr>
+<tr>
+<td><a id="project.groups.move-none"></a><strong>They have no group</strong></td>
+<td>The scans stay without a group. <strong>Compare</strong> then leaves them out and names them.</td>
+</tr>
+<tr>
+<td><a id="project.groups.move-to"></a><strong>Move them to</strong></td>
+<td>The scans go to the group that you choose.</td>
+</tr>
+<tr>
+<td><a id="project.groups.delete-yes"></a><strong>Delete group</strong> / <strong>Delete factor</strong></td>
+<td>Deletes now.</td>
+</tr>
+<tr>
+<td><a id="project.groups.delete-no"></a><strong>Keep group</strong> / <strong>Keep factor</strong></td>
+<td>Changes nothing.</td>
+</tr>
+</tbody>
+</table>
+<p><a id="project.groups.sizes"></a></p>
+<h3 id="small-groups">Small groups</h3>
+<p class="short"><strong>In short:</strong> A rank test on small groups cannot give a small p-value. RVox says so as soon as it knows the group sizes, so that you can plan more specimens.</p>
+<p><strong>Details</strong></p>
+<p><img alt="An amber warning about small groups under the planned group sizes" src="img/09/group-sizes.png"></p>
+<p><em>Three planned groups of 3. No pair of them can reach an adjusted p below 0.05.</em></p>
+<p>The warning shows in three places:</p>
+<ul>
+<li>In the dialog <strong>New analysis project</strong>, for the planned sizes that you type.</li>
+<li>In the window <strong>Groups and factors</strong>, for the scans in each group now.</li>
+<li>Above the table of the <strong>Datasets</strong> tab, for the scans in each group now.</li>
+</ul>
+<p>With two groups, the limit is 0.05 or more when both have 3 specimens or fewer. With three groups or more, the program uses the adjusted p-value of the pairs. These are the notes of the <a href="#compare">Compare</a> tab, from the same calculation. <a href="#compare.test">The test</a> explains the limit.</p>
+<p class="note"><strong>NOTE:</strong> <strong>Compare</strong> counts only the scans that have a value. A group can then be smaller than it is here.</p>
 <p><a id="tabs.datasets"></a>
 <a id="scans"></a></p>
 <h2 id="the-datasets-tab">The Datasets tab</h2>
@@ -7240,6 +7378,10 @@ From cache:   yes
 <td>The factor whose groups the plot and the test use.</td>
 </tr>
 <tr>
+<td><a id="compare.source"></a><strong>Counts</strong></td>
+<td>Which counts take part. See <a href="#compare.mixed">Picked and classifier counts</a>.</td>
+</tr>
+<tr>
 <td><a id="compare.reviewed"></a><strong>Only reviewed counts</strong></td>
 <td>Leaves out the scans whose count you did not review.</td>
 </tr>
@@ -7261,11 +7403,11 @@ From cache:   yes
 </tr>
 <tr>
 <td><a id="compare.legend"></a>Legend</td>
-<td>Filled dot: current result. Hollow dot: older result.</td>
+<td>Filled dot: current result. Hollow dot: older result. Diamond: picked by hand.</td>
 </tr>
 <tr>
 <td><a id="compare.sources"></a><strong>Where the numbers come from</strong></td>
-<td>The classifier, the rules, the filters and the scans. Each exported table holds these lines.</td>
+<td>The kind of count, the classifier, the rules, the filters and the scans. Each exported table holds these lines.</td>
 </tr>
 </tbody>
 </table>
@@ -7300,7 +7442,44 @@ From cache:   yes
 </tr>
 </tbody>
 </table>
-<p>When a classifier is in use, only its results take part. A scan that has only a picked result then shows as "no result of classifier". The list <strong>Scans without a value</strong> names each scan that is left out, and why.</p>
+<p><a id="compare.mixed"></a></p>
+<h3 id="picked-and-classifier-counts">Picked and classifier counts</h3>
+<p class="short"><strong>In short:</strong> A count that you picked by hand and a count of a classifier are two different measurements. RVox mixes them only when you choose it, and then marks each value.</p>
+<p><strong>Details</strong></p>
+<p><img alt="The Compare tab in the mixed choice: a warning above the plot and diamonds for picked counts" src="img/09/compare-mixed.png"></p>
+<p><em>Two scans of group C have a picked count. Their dots are diamonds, and a warning is above the plot.</em></p>
+<table>
+<thead>
+<tr>
+<th>Choice in <strong>Counts</strong></th>
+<th>Which scans have a value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Classifier results only</strong></td>
+<td>Scans with a result of the classifier in use. Without a classifier in use: of any classifier.</td>
+</tr>
+<tr>
+<td><strong>Picked results only</strong></td>
+<td>Scans with a saved picked count.</td>
+</tr>
+<tr>
+<td><strong>Classifier, else picked (mixed)</strong></td>
+<td>The classifier result. For a scan without one, the picked count.</td>
+</tr>
+</tbody>
+</table>
+<p>RVox starts with <strong>Classifier results only</strong> when a classifier is in use or a classifier result is stored. Else it starts with <strong>Picked results only</strong>. The list <strong>Scans without a value</strong> names each scan that is left out, and why.</p>
+<p>In the mixed choice:</p>
+<ul>
+<li>A picked value has a diamond in the plot, and a circle stays a classifier value.</li>
+<li>The column <strong>Result</strong> of the table says <strong>picked by hand</strong> or the classifier version.</li>
+<li>An amber warning gives the number of values of each kind.</li>
+<li><strong>Where the numbers come from</strong> and the exported table name the scans with a picked count. The column <code>counted_by</code> says for each value how it was made.</li>
+</ul>
+<p>A classifier result that the filters leave out is not replaced by the picked count of the scan.</p>
+<p class="caution"><strong>CAUTION:</strong> In the mixed choice the test uses both kinds of value as one. A difference between the groups can then come from the way of counting. Count all scans the same way before you report a result.</p>
 <p><a id="compare.test"></a></p>
 <h3 id="the-test">The test</h3>
 <p class="short"><strong>In short:</strong> The test asks how often groups that do not differ would give a difference as large as yours. The answer is the p-value.</p>
@@ -7352,7 +7531,6 @@ From cache:   yes
 <ul>
 <li>The scans of one project must have the same grey scale. The classifier uses the stored grey values. Reconstruct all scans of a project with the same settings.</li>
 <li>There are no regions of a specimen. The column <strong>Region</strong> of the object table is empty.</li>
-<li>You cannot rename or remove a group or a factor.</li>
 <li>There is no control for the shape rules. You can set only the size limits and the split.</li>
 <li>Touching particles are split only when they have enough voxels. At 7 voxels across, the split is not reliable.</li>
 <li>The sphericity of box shapes is too high. The elongation rule finds long, thin objects.</li>

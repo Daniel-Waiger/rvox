@@ -431,6 +431,10 @@ pub(super) fn open(app: &mut RvoxApp) {
     if app.analysis.batch.is_running() {
         return;
     }
+    if app.analysis.read_only() {
+        app.state.info("Run on all stores results: the project is open read-only.");
+        return;
+    }
     match ready(app) {
         Ok(r) => {
             let view = dialog_view(app, &r);

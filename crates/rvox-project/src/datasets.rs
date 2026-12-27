@@ -307,6 +307,68 @@ impl ProjectStore {
         Ok(changed)
     }
 
+    /// Rename a factor and return the number of datasets that have a level of it. The
+    /// datasets keep their levels. Error for an unknown factor and for a new name that is
+    /// empty or that another factor has.
+    pub fn rename_factor(&mut self, from: &str, to: &str) -> Result<usize> {
+        let f = self.factor_index(from)?;
+        if to.trim().is_empty() {
+            return Err(Error::invalid("the new factor name is empty"));
+        }
+        if from == to {
+            return Ok(0);
+        }
+        if self.factor_index(to).is_ok() {
+            return Err(Error::invalid(format!("factor {to:?} exists already")));
+        }
+        self.project.factors[f].name = to.to_string();
+        let mut changed = 0;
+        for d in &mut self.project.datasets {
+            if let Some(level) = d.levels.remove(from) {
+                d.levels.insert(to.to_string(), level);
+                changed += 1;
+            }
+        }
+        Ok(changed)
+    }
+
+    /// Remove a level of a factor and return the number of datasets that had it. Those
+    /// datasets go to the level `move_to`, or leave the factor when it is `None`. Error for
+    /// an unknown factor or level, and when `move_to` is not another level of the factor.
+    /// Datasets, labels and results are not removed.
+    pub fn remove_level(&mut self, factor: &str, level: &str, move_to: Option<&str>) -> Result<usize> {
+        let f = self.factor_index(factor)?;
+        let levels = &self.project.factors[f].levels;
+        let Some(i) = levels.iter().position(|l| l == level) else {
+            return Err(Error::NotFound(format!("factor {factor:?} has no level {level:?}")));
+        };
+        if let Some(to) = move_to
+            && (to == level || !levels.iter().any(|l| l == to))
+        {
+            return Err(Error::invalid(format!("factor {factor:?} has no other level {to:?}")));
+        }
+        self.project.factors[f].levels.remove(i);
+        let mut changed = 0;
+        for d in &mut self.project.datasets {
+            if d.levels.get(factor).is_some_and(|l| l == level) {
+                match move_to {
+                    Some(to) => d.levels.insert(factor.to_string(), to.to_string()),
+                    None => d.levels.remove(factor),
+                };
+                changed += 1;
+            }
+        }
+        Ok(changed)
+    }
+
+    /// Remove a factor and return the number of datasets that had a level of it. Datasets,
+    /// labels and results are not removed; the datasets only lose their level of this factor.
+    pub fn remove_factor(&mut self, name: &str) -> Result<usize> {
+        let f = self.factor_index(name)?;
+        self.project.factors.remove(f);
+        Ok(self.project.datasets.iter_mut().filter_map(|d| d.levels.remove(name)).count())
+    }
+
     /// The datasets of each level of a factor, in level order (a level without datasets has
     /// an empty list). Datasets without a level come last under `""`. Empty for an unknown
     /// factor.
@@ -517,6 +579,51 @@ mod tests {
         s.set_level("a", "Group", "").unwrap();
         assert!(s.dataset("a").unwrap().levels.is_empty());
         assert!(s.validate().is_empty());
+    }
+
+    #[test]
+    fn rename_and_remove_factors_and_levels() {
+        let (_d, mut s) = project_with(&["a", "b", "c"]);
+        s.add_factor("Group", &["x", "y", "z"]).unwrap();
+        s.add_factor("Side", &["1"]).unwrap();
+        for (id, level) in [("a", "x"), ("b", "x"), ("c", "y")] {
+            s.set_level(id, "Group", level).unwrap();
+        }
+        s.set_level("a", "Side", "1").unwrap();
+        let c = s.add_classifier(&crate::testutil::classifier("k")).unwrap();
+        let r = s.begin_result("a", &c, "rules").unwrap();
+        s.commit_result(r).unwrap();
+        let results = s.project().results.clone();
+
+        assert!(s.rename_factor("Group", "Side").is_err());
+        assert!(s.rename_factor("Group", " ").is_err());
+        assert!(s.rename_factor("Nope", "q").is_err());
+        assert_eq!(s.rename_factor("Group", "Group").unwrap(), 0);
+        assert_eq!(s.rename_factor("Group", "Treatment").unwrap(), 3);
+        assert_eq!(s.dataset("a").unwrap().levels.get("Treatment").map(String::as_str), Some("x"));
+        assert_eq!(s.dataset("a").unwrap().levels.get("Side").map(String::as_str), Some("1"));
+        assert!(s.validate().is_empty());
+
+        // a level with datasets: they move, or leave the factor
+        assert!(s.remove_level("Treatment", "nope", None).is_err());
+        assert!(s.remove_level("Treatment", "x", Some("x")).is_err());
+        assert!(s.remove_level("Treatment", "x", Some("nope")).is_err());
+        assert_eq!(s.project().factors[0].levels, ["x", "y", "z"]);
+        assert_eq!(s.remove_level("Treatment", "x", Some("z")).unwrap(), 2);
+        assert_eq!(s.dataset("b").unwrap().levels.get("Treatment").map(String::as_str), Some("z"));
+        assert_eq!(s.remove_level("Treatment", "z", None).unwrap(), 2);
+        assert!(s.dataset("b").unwrap().levels.is_empty());
+        assert_eq!(s.project().factors[0].levels, ["y"]);
+
+        assert_eq!(s.remove_factor("Side").unwrap(), 1);
+        assert!(s.remove_factor("Side").is_err());
+        assert!(s.dataset("a").unwrap().levels.is_empty());
+        // no scan and no result is touched
+        assert_eq!((s.project().datasets.len(), &s.project().results), (3, &results));
+        assert_eq!(s.result_status("a", "k", "rules"), crate::ResultStatus::Current);
+        assert!(s.validate().is_empty());
+        s.save().unwrap();
+        assert_eq!(crate::ProjectStore::open(s.folder()).unwrap().project(), s.project());
     }
 
     #[test]

@@ -75,6 +75,7 @@ impl ProjectStore {
     /// [`save`](Self::save) to record it in the project. Error for an empty name, for the
     /// name [`PICKS_NAME`] and for numbers that JSON cannot hold (NaN, infinity).
     pub fn add_classifier(&mut self, classifier: &PixelClassifier) -> Result<ClassifierRef> {
+        self.writable()?;
         if classifier.name.trim().is_empty() {
             return Err(Error::invalid("the classifier name is empty"));
         }
@@ -198,6 +199,7 @@ impl ProjectStore {
         (name, version, hash): (String, u32, String),
         rules_text: &str,
     ) -> Result<ResultRef> {
+        self.writable()?;
         let relative = format!("results/{dataset_id}/{run}");
         let labels_file = PathBuf::from(format!("{relative}/labels.rvseg"));
         let objects_file = PathBuf::from(format!("{relative}/objects.csv"));
@@ -233,6 +235,7 @@ impl ProjectStore {
     /// classifier version, and is now the newest one) and write `provenance.json` next to
     /// it. Call [`save`](Self::save) afterwards.
     pub fn commit_result(&mut self, result: ResultRef) -> Result<()> {
+        self.writable()?;
         let dataset = self
             .dataset(&result.dataset_id)
             .ok_or_else(|| Error::NotFound(format!("no dataset {:?} in the project", result.dataset_id)))?;
@@ -268,6 +271,7 @@ impl ProjectStore {
 
     /// Set the review state of the newest result of a dataset.
     pub fn set_review(&mut self, dataset_id: &str, review: ReviewStatus) -> Result<()> {
+        self.writable()?;
         let result = self
             .project
             .results

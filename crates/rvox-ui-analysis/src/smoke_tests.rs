@@ -527,6 +527,8 @@ fn every_topic_id_of_the_panels_is_registered() {
         include_str!("compare.rs"),
         include_str!("count.rs"),
         include_str!("features.rs"),
+        include_str!("groups.rs"),
+        include_str!("lock.rs"),
         include_str!("new_project.rs"),
         include_str!("pick.rs"),
         include_str!("project_tree.rs"),
@@ -578,5 +580,87 @@ fn run_all_clicks() {
         let press = |view: &RunProgressView, id: &str| actions_of(width, id, &mut |ui| run_all_progress(ui, view));
         assert_eq!(press(&running, "scans.run-all.stop"), [RunProgressAction::Stop]);
         assert_eq!(press(&over, "scans.run-all.close"), [RunProgressAction::Close]);
+    }
+}
+
+// ------------------------------------------------------------------ read-only mode
+
+/// Every control that changes the project: none of them does anything in the read-only mode,
+/// and its tooltip with the reason still fits in three lines.
+#[test]
+fn a_read_only_project_keeps_every_write_control_off() {
+    let topics = [
+        "project.add-scans", "scans.add", "scans.add-factor", "scans.run-all", "scans.blind", "scans.level", "scans.relink",
+        "scans.remove", "project.groups.delete-group", "project.groups.rename-group", "project.groups.rename-factor",
+        "project.groups.delete-factor", "project.groups.level-name", "project.groups.add-level", "project.groups.factor-name",
+        "project.groups.factor-levels", "project.groups.add-factor", "train.class.color", "train.class.add",
+        "train.class.rename", "train.class.remove", "train.save", "count.save", "train.paint", "menu.project.add-scans",
+        "menu.project.add-volumes", "menu.project.blind", "project.info.diameter", "project.info.voxel", "project.info.save",
+    ];
+    let ctx = Context::default();
+    let mut out = ctx.run_ui(Default::default(), |_| {});
+    out.textures_delta.clear();
+    for id in topics {
+        let topic = rvox_ui_help::topic(id).unwrap_or_else(|| panic!("{id}"));
+        let text = format!("{}\n{}", topic.tip, crate::common::READ_ONLY_REASON);
+        let font = egui::TextStyle::Body.resolve(&ctx.global_style());
+        let galley = ctx.layer_painter(egui::LayerId::background()).layout(text.clone(), font, egui::Color32::WHITE, rvox_ui_help::TIP_WIDTH);
+        assert!(galley.rows.len() <= rvox_ui_help::MAX_TIP_LINES, "{id}: {} lines: {text}", galley.rows.len());
+    }
+
+    let mut w = Window::new(WIDE);
+    crate::common::set_read_only(&w.ctx, true);
+    let scans = sample::scans();
+    let mut state = ScanTableState::default();
+    let got = std::cell::RefCell::new(Vec::new());
+    let mut table = |ui: &mut Ui| got.borrow_mut().extend(scan_table(ui, &scans, &mut state));
+    for id in ["scans.add", "scans.add-factor", "scans.run-all", "scans.blind", "scans.level", "scans.relink", "scans.remove"] {
+        w.click(id, &mut table);
+    }
+    assert!(got.borrow().is_empty(), "{got:?}");
+    // Opening a scan changes nothing: it stays.
+    w.click("scans.open", &mut table);
+    assert!(matches!(got.borrow()[..], [ScanTableAction::Open(_)]), "{got:?}");
+
+    let mut w = Window::new(WIDE);
+    crate::common::set_read_only(&w.ctx, true);
+    let view = sample::classifier();
+    let mut state = sample::classifier_state();
+    let got = std::cell::RefCell::new(Vec::new());
+    let mut panel = |ui: &mut Ui| got.borrow_mut().extend(classifier_panel(ui, &view, &mut state));
+    for id in ["train.class.add", "train.class.rename", "train.class.remove"] {
+        w.click(id, &mut panel);
+    }
+    assert!(got.borrow().is_empty(), "{got:?}");
+    assert!(state.rename.is_none() && state.confirm_remove.is_none());
+
+    let mut w = Window::new(WIDE);
+    crate::common::set_read_only(&w.ctx, true);
+    let view = GroupsView {
+        factors: vec![FactorGroupsView { name: "F".into(), groups: vec![GroupRowView { name: "A".into(), scans: 3, ..Default::default() }] }],
+        ..Default::default()
+    };
+    let mut state = GroupsState::default();
+    state.factor_name.push_str("new");
+    let got = std::cell::RefCell::new(Vec::new());
+    let mut groups = |ui: &mut Ui| got.borrow_mut().extend(groups_panel(ui, &view, &mut state));
+    for id in ["project.groups.delete-group", "project.groups.rename-group", "project.groups.rename-factor", "project.groups.add-factor"] {
+        w.click(id, &mut groups);
+    }
+    assert!(got.borrow().is_empty(), "{got:?}");
+    assert!(rvox_ui_help::rect_of(&w.ctx, "project.groups.delete-yes").is_none(), "no question opens");
+    w.click("project.groups.close", &mut groups);
+    assert_eq!(*got.borrow(), [GroupsAction::Close]);
+}
+
+#[test]
+fn lock_dialog_clicks() {
+    let holder = LockHolderView { owner: "user".into(), host: "computer".into(), pid: 7, since: "2026-12-27T10:00:00Z".into() };
+    for view in [LockedView { project: "demo.rvoxproj".into(), holder: Some(holder), error: String::new() }, LockedView::default()] {
+        for width in [NARROW, WIDE] {
+            let click = |id: &str| actions_of(width, id, &mut |ui| locked_dialog(ui.ctx(), &view));
+            assert_eq!(click("project.lock.read-only"), [LockedAction::OpenReadOnly]);
+            assert_eq!(click("project.lock.cancel"), [LockedAction::Cancel]);
+        }
     }
 }

@@ -43,7 +43,7 @@ mod special;
 mod summary;
 mod text;
 
-pub use hypothesis::{PairResult, TestResult, compare, holm, kruskal_wallis, mann_whitney, pairwise, pairwise_notes, rank_with_ties};
+pub use hypothesis::{PairResult, TestResult, compare, group_size_warning, holm, kruskal_wallis, mann_whitney, pairwise, pairwise_notes, rank_with_ties};
 pub use plot::{Axis, DOT_STEP, Dot, dot_layout, nice_axis};
 pub use special::{chi_square_sf, erfc, gamma_q, ln_gamma, normal_sf};
 pub use summary::{Group, GroupSummary, median, per_area, quantile, summarize};

@@ -1,0 +1,66 @@
+# Two programs on one project: the second one sees who holds it and opens it read-only.
+#
+# 1. Make the demo project:
+#      cargo run -p rvox-app --example make_analysis_demo -- <scratch>/demo
+# 2. Start the first program and leave it running (it closes by itself):
+#      RVOX_ANALYSIS_PROJECT=<scratch>/demo/demo.rvoxproj \
+#        rvox --tour docs/dev/tours/analysis-lock-hold.tour --tour-out <scratch>/hold &
+# 3. A few seconds later, start this tour with the same project:
+#      RVOX_ANALYSIS_PROJECT=<scratch>/demo/demo.rvoxproj \
+#        rvox --tour docs/dev/tours/analysis-lock.tour --tour-out <scratch>/out
+#
+# The dialog shows the names of the user and of the computer. For the manual picture, set
+# USERNAME=user and COMPUTERNAME=workstation for both programs.
+# After the first program has ended, analysis-lock-free.tour shows that the project opens
+# for changes again.
+
+window 1600 900
+wait target project.lock.read-only timeout=30
+# Away from the dialog, so that no tooltip is in the pictures.
+move win:0.05,0.6
+wait 1
+shot lock-dialog caption=off cursor=off
+# Manual pictures (the "m09-" shots) go to docs/manual/img/09 without that prefix.
+shot m09-lock crop=text:"The project is in use",project.lock,project.lock.read-only,text:"Read-only: you can look at everything and export tables. Nothing is written into the project." pad=14 cursor=off
+
+click project.lock.read-only
+wait 1
+click region.tab.datasets
+section "Dataset" close
+wait 1
+shot read-only-datasets
+# A control that writes is grey and says why.
+move scans.run-all
+wait 1.5
+shot read-only-tooltip
+click project.groups
+wait 0.8
+shot read-only-groups
+click project.groups.close
+wait 0.5
+click menu.project
+wait 0.8
+shot read-only-menu
+key Esc
+
+# A scan opens and can be looked at; painting and saving are off.
+click text[1]:"specimen_01"
+wait loaded
+wait settled
+click region.tab.slice
+wait 2
+shot read-only-slice
+click region.tab.3d
+# The stored count of the scan: "Save result" is off.
+section "Render" close
+section "Transfer function" close
+section "Camera" close
+wait 2
+move count.save
+wait 1.5
+shot read-only-count
+
+click region.tab.compare
+wait target text:"Test across groups" timeout=60
+wait 1
+shot read-only-compare

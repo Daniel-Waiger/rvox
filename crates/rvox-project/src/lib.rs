@@ -13,6 +13,7 @@
 //!   project.json                     the AnalysisProject
 //!   project.json.bak                 the version before the last save
 //!   lock                             who has the project open
+//!   lock.alive-<token>               held open by that program (see `ProjectStore::lock`)
 //!   labels/<dataset id>.rvlbl        training labels (written elsewhere; path only)
 //!   classifiers/<name>-v<version>.json
 //!   results/<dataset id>/<name>-v<version>/labels.rvseg, objects.csv, provenance.json
