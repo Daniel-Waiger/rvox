@@ -414,7 +414,7 @@ Each id is also the anchor of its section in the user manual (`index.html#<id>`)
 | `count.lines` | Where the number comes from | Picked, found, estimated in clumps, rejected, and still to review. |
 | `count.histogram` | Size histogram | Drag the white lines to set the smallest and largest single particle. |
 | `count.limit.min` | Smallest particle | Objects below this diameter count as debris. |
-| `count.limit.max` | Largest particle | Objects above this diameter count as clumps. |
+| `count.limit.max` | Largest particle | Objects above this diameter are clumps. So is one with over 1.6 times the usual volume. |
 | `count.shape` | Shape limits | Two rules on the shape of an object. Click to show or hide them. |
 | `count.shape.sphericity.plot` | Sphericity histogram | Drag the white line. Objects left of it are not round enough. |
 | `count.shape.sphericity` | Sphericity at least | 1 = ball. Below this, an object of particle size is debris. Box shapes get too high a value. |

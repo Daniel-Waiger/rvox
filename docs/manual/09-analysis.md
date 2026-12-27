@@ -42,7 +42,7 @@ The project folder holds these files. Do not change them by hand.
 | `project.json` | The name, the scans, the groups and the list of classifiers and results. |
 | `project.json.bak` | The project file from before the last save. |
 | `lock`, `lock.alive-...` | Who has the project open. They are there only while a program has it open. |
-| `labels/` | The voxels that you painted, for each scan. |
+| `labels/` | The voxels that you painted, for each scan, and the names and colours of the classes. |
 | `classifiers/` | One file for each saved version of a classifier. |
 | `results/` | For each scan: the class of each voxel, the object table and a record of how they were made. |
 | `drafts/` | For each scan with work that is not saved: the [draft](#count.draft) of its count. |
@@ -412,7 +412,7 @@ NOTE: The classifier uses the grey values as they are stored. Reconstruct all sc
 7. Move to other slices and to other scans, and paint there too.
 8. Click **Save as new version**, or **Save as v2** and so on.
 
-The program saves the painted voxels in the project by itself. It does not save the classifier by itself.
+The program saves the painted voxels, the class names and the class colours in the project by itself. It does not save the classifier by itself.
 
 NOTE: A classifier can count before you save it, and without a project. To store that count in a project, save the classifier.
 
@@ -528,7 +528,9 @@ NOTE: Large sizes still take more time than small sizes.
 | <a id="train.device"></a>**Runs on** | The graphics card or the processor, and the time for one slice. |
 | <a id="train.cancel"></a>**Cancel** | Stops a long training. **Live update** stays on. |
 | <a id="train.predict"></a>**Count this scan (3D tab)** | Goes to the **3D view** tab. There, use [Count from the classifier result](#count.from-classifier). |
-| <a id="train.save"></a>**Save as new version** | Stores the classifier as the next version. The button shows the number, for example **Save as v2**. Older versions stay. |
+| <a id="train.save"></a>**Save as new version** | Stores the classifier as the next version. The button shows the number, for example **Save as v2**. Older versions stay. See the warning below. |
+
+**Strokes that are not trained.** Strokes that you paint while **Live update** is off are not in the classifier. A warning below the save button then says: **The classifier does not include the latest strokes. Turn on Live update to train it.** When you save the classifier at that time, the status bar says that the saved version does not include the latest strokes. The program does not keep this warning after you close it.
 
 **Live update.** When it is off, the program only stores the voxels that you paint.
 
@@ -785,7 +787,7 @@ While a pick tool is on, `Alt` + left drag turns the view. The right and middle 
 | <a id="count.lines"></a>**Picked by you**, **Found by the program**, **In n clumps**, **Rejected**, **To review** | Where the number comes from. |
 | <a id="count.histogram"></a>Histogram | The diameter of each object. Amber bars are in the limits for one particle. Drag the two white lines to set the limits. |
 | <a id="count.limit.min"></a>**One particle:** first field | The smallest diameter of one particle. Smaller objects are debris and do not count. |
-| <a id="count.limit.max"></a>**One particle:** second field | The largest diameter of one particle. Larger objects are clumps. |
+| <a id="count.limit.max"></a>**One particle:** second field | The largest diameter of one particle. Larger objects are clumps. An object below this limit can be a clump too: see [How the program classes an object](#count.classes). |
 | <a id="count.tiling"></a>Block line | The classifier count works in blocks. The line says how many objects are near block borders or are very large. Nothing is counted twice. |
 | <a id="count.from-classifier"></a>**Count from the classifier result** | Counts the whole scan. There are two steps: a class for each voxel, then the objects. See [Which classifier counts](#count.which). |
 | <a id="count.cancel"></a>**Cancel** | Stops the count. |
@@ -836,16 +838,19 @@ The program writes the draft after each step: a pick, a search, a decision in th
 | Project scan, classifier not saved | **Export table...**. Save the classifier, then **Save result** stores this count. |
 | No project | **Export table...**. The count stays until you close the program or open another dataset. |
 
+<a id="count.classes"></a>
 **How the program classes an object.** The size limits come from the smallest object of the project: 0.7 to 1.25 times its diameter. Without a project, they come from the middle size of the picked objects. You can change them. The [shape limits](#count.shape) start at a sphericity of 0.6 and an elongation of 2.5.
 
 | Class | The object | Counts as |
 |---|---|---|
 | particle | is in the size limits and round enough | 1 |
-| clump | is too large for one particle | its volume divided by the volume of one particle, rounded, at least 2 |
+| clump | is too large for one particle: its diameter is above the second limit, or its volume is more than 1.6 times the volume of one particle | its volume divided by the volume of one particle, rounded, at least 2 |
 | elongated | is long and thin | 0 |
 | debris | is too small, or not round enough | 0 |
 
 The volume of one particle is the middle value of the volumes of the single particles. Example: one particle has 2500 µm³. A clump of 6900 µm³ counts as 3.
+
+An object below the second size limit is a clump when its volume is above 1.6 times the volume of one particle. In the example, that is above 4000 µm³. A larger second limit does not change this.
 
 An object that you pick counts as a particle, or as a clump when it is one.
 
@@ -1091,7 +1096,8 @@ The column **p (Holm)** corrects each p-value for the number of pairs. Use that 
 - The sphericity of box shapes is too high. The elongation rule finds long, thin objects.
 - A whole scan on the processor is very slow. Use a computer with a graphics card.
 - A count of a scan loaded with a decimation above 1 is not reliable.
-- The analysis tools were tested only with synthetic scans and a software graphics driver. They were not tested on real scans, on a real graphics card or on Windows. Speed and memory use are not measured. Check some counts by hand before you use the numbers.
+- The analysis tools were tested on Windows with graphics cards, on two reduced copies of real scans. They were not tested on 16-bit scans, on graphics cards of other makers or on integrated graphics. Speed and memory use on full-size scans are not measured.
+- The count was tested on real scans only with bright objects that are easy to see. Check some counts by hand before you use the numbers.
 - The file dialogs of the system were not tested for the analysis tools.
 
 **See also**

@@ -493,6 +493,52 @@ fn a_typed_surface_distance_is_taken_when_it_is_complete() {
     assert_eq!(state.surface_um, 15.0);
 }
 
+/// Click the field `id`, type `text` one key at a time and end with Enter.
+fn type_into(state: &mut CountState, id: &str, text: &str) -> Vec<CountAction> {
+    let view = sample::count();
+    let mut w = Window::new(WIDE);
+    let mut got = Vec::new();
+    {
+        let mut f = |ui: &mut Ui| got.extend(count_panel(ui, &view, state));
+        if id.starts_with("count.shape.") {
+            w.click("count.shape", &mut f);
+            for _ in 0..8 {
+                w.settle(&mut f);
+            }
+        }
+        w.click(id, &mut f);
+        for c in text.chars() {
+            w.frame(vec![Event::Text(c.to_string())], &mut f);
+            w.frame(vec![], &mut f);
+        }
+        w.key(Key::Enter, &mut f);
+        w.settle(&mut f);
+    }
+    got
+}
+
+#[test]
+fn a_limit_typed_digit_by_digit_is_the_typed_number() {
+    for text in ["300", "250", "2000"] {
+        let value: f64 = text.parse().unwrap();
+        let mut state = sample::count_state();
+        let min_um = state.min_um;
+        let got = type_into(&mut state, "count.limit.max", text);
+        assert_eq!(got, [CountAction::SetLimits { min_um, max_um: value }], "second limit {text}");
+        assert_eq!((state.min_um, state.max_um), (min_um, value));
+
+        // The first limit: a number above the second limit takes that one along.
+        let mut state = sample::count_state();
+        let got = type_into(&mut state, "count.limit.min", text);
+        assert_eq!(got, [CountAction::SetLimits { min_um: value, max_um: value }], "first limit {text}");
+    }
+    let mut state = sample::count_state();
+    let got = type_into(&mut state, "count.shape.sphericity", "0.75");
+    assert!(matches!(got[..], [CountAction::SetShape { min_sphericity, .. }] if min_sphericity == 0.75), "{got:?}");
+    let got = type_into(&mut state, "count.shape.elongation", "12.5");
+    assert!(matches!(got[..], [CountAction::SetShape { max_elongation, .. }] if max_elongation == 12.5), "{got:?}");
+}
+
 #[test]
 fn review_clicks_keys_and_move_on() {
     let view = sample::review_view();

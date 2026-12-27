@@ -81,6 +81,10 @@ pub(in crate::app) struct Screen {
     /// `input_rev` of the training that made the classifier of the session (0: not trained
     /// here, so it is not known which labels it has seen).
     model_input: u64,
+    /// The labels folder of the project where strokes were painted that the classifier has
+    /// not been trained on. It stays when another scan is opened: the classifier that the
+    /// project has does not know them either.
+    stale: Option<PathBuf>,
     /// The user stopped a run: ask for no prediction until another slice is on screen.
     held: bool,
     labels_dirty: bool,
@@ -136,6 +140,7 @@ impl Default for Screen {
             input_rev: 0,
             trained_input: 0,
             model_input: 0,
+            stale: None,
             held: false,
             labels_dirty: false,
             samples_dirty: false,
@@ -254,7 +259,10 @@ impl Screen {
             return;
         }
         *session.labels_mut() = labels;
+        // The same strokes as before: the classifier is as old or as new as it was.
+        let stale = self.stale.clone();
         self.labels_changed();
+        self.stale = stale;
     }
 
     /// Save into `target` from now on; take the labels that are already there.
@@ -289,6 +297,8 @@ impl Screen {
             }
             _ => {}
         }
+        self.take_stored_classes();
+        let Some(session) = &mut self.session else { return };
         // Stored labels can have more classes than the list: give each a class.
         let highest = session.labels().counts().iter().rposition(|&n| n > 0).map_or(0, |i| i + 1);
         if highest > session.classes().len() {
@@ -303,6 +313,34 @@ impl Screen {
         if session.classifier().is_some() {
             // The classifier in use stays; training starts with the next stroke.
             self.trained_input = self.input_rev;
+        }
+    }
+
+    /// Take the class list of the project of the target: the names and colours of the last
+    /// change. It can be newer than those of the classifier in use.
+    fn take_stored_classes(&mut self) {
+        let (Some(session), Some(target)) = (&mut self.session, &self.target) else { return };
+        match files::read_classes(&files::classes_path(&target.labels)) {
+            Ok(Some(classes)) if classes != session.classes() => {
+                // Label number k means class k of the stored list: the labels stay as they are.
+                let labels = session.labels().clone();
+                session.set_classes(classes);
+                *session.labels_mut() = labels;
+                self.forget_predictions();
+                self.remember();
+                self.colour_rev += 1;
+            }
+            Ok(_) => {}
+            Err(e) => self.message = Some(format!("The stored class names of the project are not used: {e}")),
+        }
+    }
+
+    /// Write the class list into the project of the target, at once: it is small, and names
+    /// that are only in memory are lost when the program closes.
+    fn save_classes(&mut self) {
+        let (Some(session), Some(target), false) = (&self.session, &self.target, self.read_only || self.frozen) else { return };
+        if let Err(e) = files::write_classes(&files::classes_path(&target.labels), session.classes()) {
+            self.message = Some(format!("The class names could not be saved: {e}"));
         }
     }
 
@@ -363,11 +401,25 @@ impl Screen {
         self.labels_dirty = true;
         self.labels_rev += 1;
         self.input_rev += 1;
+        if self.session.as_ref().is_some_and(|s| s.classifier().is_some()) {
+            self.stale = Some(self.label_folder());
+        }
+    }
+
+    /// Where the labels of the open scan are kept; empty without a project.
+    fn label_folder(&self) -> PathBuf {
+        self.target.as_ref().and_then(|t| t.labels.parent()).map(PathBuf::from).unwrap_or_default()
+    }
+
+    /// Strokes were painted that the classifier of the session was not trained on.
+    fn strokes_not_trained(&self) -> bool {
+        self.session.as_ref().is_some_and(|s| s.classifier().is_some()) && self.stale.as_ref() == Some(&self.label_folder())
     }
 
     /// Classes or features changed by the user.
     fn setup_changed(&mut self) {
         self.remember();
+        self.save_classes();
         if self.session.as_ref().is_some_and(|s| !s.labels().is_empty()) {
             self.mark_unsaved();
         }
@@ -387,6 +439,9 @@ impl Screen {
             session.save_labels(&target.labels).map_err(|e| format!("The labels could not be saved: {e}"))?;
             self.labels_dirty = false;
             wrote = true;
+            // The names that belong to the class numbers in the file.
+            files::write_classes(&files::classes_path(&target.labels), session.classes())
+                .map_err(|e| format!("The class names could not be saved: {e}"))?;
         }
         if self.samples_dirty {
             self.samples_dirty = false;
@@ -465,6 +520,10 @@ impl Screen {
                 SessionEvent::Trained(report) => {
                     self.training = None;
                     self.model_input = self.trained_input;
+                    // Strokes painted while it trained are not in it.
+                    if self.trained_input == self.input_rev {
+                        self.stale = None;
+                    }
                     self.model_rev += 1;
                     self.failed.clear();
                     self.message = None;
@@ -685,6 +744,7 @@ impl Screen {
             next_version,
             groups,
             message: self.message.clone(),
+            strokes_not_trained: self.strokes_not_trained(),
             busy: self.training.is_some() || self.predicting.is_some(),
             run: self.training.filter(|t| t.elapsed() >= SHOW_RUN_AFTER).map(|_| RunView { label: "Training...".into(), fraction: None }),
             ..Default::default()
@@ -779,19 +839,29 @@ fn follow_project(app: &mut RvoxApp) {
     }
     let target = target_of(app);
     let frozen = app.analysis.read_only();
-    if target != app.analysis.train.target || frozen != app.analysis.train.frozen {
+    let moved = target != app.analysis.train.target || frozen != app.analysis.train.frozen;
+    if moved {
         // What is not saved belongs to the target of before, with its own mode.
         save_now(app);
-        app.analysis.train.frozen = frozen;
-        app.analysis.train.retarget(target);
     }
     let key = classifier_key(app);
     if key != app.analysis.train.in_use {
         if let Some((_, c)) = &app.analysis.classifier {
             app.analysis.train.apply_classifier(c);
             app.analysis.train.remember();
+            // Which strokes that one has seen is not known: no warning.
+            app.analysis.train.stale = None;
+            // The user took another classifier: its class list is that of the project now.
+            if !moved {
+                app.analysis.train.save_classes();
+            }
         }
         app.analysis.train.in_use = key;
+    }
+    // After the classifier: the stored names of the new target are newer than its names.
+    if moved {
+        app.analysis.train.frozen = frozen;
+        app.analysis.train.retarget(target);
     }
 }
 
@@ -920,7 +990,12 @@ fn classifier_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
     }
     let view = train.classifier_view();
     if let Some(action) = classifier_panel(ui, &view, &mut train.classifier_ui) {
+        // Removing a class renumbers the labels: they are written with the new list at once.
+        let renumbers = matches!(action, ClassifierAction::RemoveClass(_));
         train.classifier_action(action);
+        if renumbers {
+            save_now(app);
+        }
     }
 }
 
@@ -1011,6 +1086,15 @@ fn training_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
     }
 }
 
+/// The status line after a save, and whether it is a warning.
+fn saved_line(name: &str, version: u32, stale: bool) -> (String, bool) {
+    let mut line = format!("Classifier \"{name}\" saved as version {version}.");
+    if stale {
+        line.push_str(" It does not include the latest strokes.");
+    }
+    (line, stale)
+}
+
 /// Store the classifier of the session in the project as the next version of its name.
 fn save_version(app: &mut RvoxApp) {
     let Some(mut model) = app.analysis.train.session.as_ref().and_then(Session::classifier).cloned() else { return };
@@ -1029,7 +1113,12 @@ fn save_version(app: &mut RvoxApp) {
         }
     };
     model.version = reference.version;
-    app.state.info(format!("Classifier \"{}\" saved as version {}.", reference.name, reference.version));
+    let (line, warn) = saved_line(&reference.name, reference.version, app.analysis.train.strokes_not_trained());
+    if warn {
+        app.state.warn(line);
+    } else {
+        app.state.info(line);
+    }
     app.analysis.train.classifier_ui.name = reference.name.clone();
     app.analysis.classifier = Some((reference, model));
     // The session has this forest already.

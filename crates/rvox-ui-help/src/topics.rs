@@ -438,7 +438,7 @@ pub(crate) const ALL: &[Topic] = &[
     t("count.lines", "Where the number comes from", "Picked, found, estimated in clumps, rejected, and still to review."),
     t("count.histogram", "Size histogram", "Drag the white lines to set the smallest and largest single particle."),
     t("count.limit.min", "Smallest particle", "Objects below this diameter count as debris."),
-    t("count.limit.max", "Largest particle", "Objects above this diameter count as clumps."),
+    t("count.limit.max", "Largest particle", "Objects above this diameter are clumps. So is one with over 1.6 times the usual volume."),
     t("count.shape", "Shape limits", "Two rules on the shape of an object. Click to show or hide them."),
     t("count.shape.sphericity.plot", "Sphericity histogram", "Drag the white line. Objects left of it are not round enough."),
     t("count.shape.sphericity", "Sphericity at least", "1 = ball. Below this, an object of particle size is debris. Box shapes get too high a value."),

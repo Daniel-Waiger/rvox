@@ -47,7 +47,12 @@ pub struct TrainingView {
     pub grey_warning: Option<String>,
     /// Why the grey scales were not compared.
     pub grey_note: Option<String>,
+    /// Strokes were painted that the classifier was not trained on.
+    pub strokes_not_trained: bool,
 }
+
+/// The warning next to the save button.
+pub const NOT_TRAINED_TEXT: &str = "The classifier does not include the latest strokes. Turn on Live update to train it.";
 
 /// What the user chose.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -199,9 +204,8 @@ pub fn training_panel(ui: &mut Ui, view: &TrainingView, state: &mut TrainingStat
     {
         action = Some(TrainingAction::Cancel);
     }
-    if let Some(a) = check_part(ui, &view.check, state) {
-        action = Some(a);
-    }
+    // The buttons come before the checks: the result of a check is long and would push them
+    // out of the window.
     ui.separator();
     ui.horizontal_wrapped(|ui| {
         let ready = view.trained && view.run.is_none();
@@ -213,6 +217,13 @@ pub fn training_panel(ui: &mut Ui, view: &TrainingView, state: &mut TrainingStat
             action = Some(TrainingAction::SaveVersion);
         }
     });
+    // With live update on, the training follows each stroke by itself.
+    if view.trained && view.strokes_not_trained && !state.live_update {
+        warning_box(ui, NOT_TRAINED_TEXT);
+    }
+    if let Some(a) = check_part(ui, &view.check, state) {
+        action = Some(a);
+    }
     action
 }
 
