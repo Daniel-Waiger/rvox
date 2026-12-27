@@ -312,6 +312,15 @@ impl Session {
         }
     }
 
+    /// Stop the running training and prediction. Their results are dropped, so the classifier,
+    /// the labels and the features stay as they are.
+    pub fn cancel(&mut self) {
+        // Dropping a job cancels it and closes the channel of its result.
+        self.train_job = None;
+        self.predict_job = None;
+        self.waiting.clear();
+    }
+
     /// Classify `region` in a background thread with the newest classifier. A newer call
     /// cancels an older one. The part of `region` outside the volume is left out.
     pub fn predict(&mut self, region: VoxelBox, compute: &Compute) {

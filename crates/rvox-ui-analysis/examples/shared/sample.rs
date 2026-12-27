@@ -114,6 +114,7 @@ pub fn training() -> TrainingView {
         next_version: 4,
         run: Some(RunView { label: "Predicting specimen_03, tile 31 of 50".into(), fraction: Some(0.62) }),
         message: None,
+        ..Default::default()
     }
 }
 

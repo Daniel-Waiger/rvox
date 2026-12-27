@@ -6749,11 +6749,11 @@ From cache:   yes
 <tbody>
 <tr>
 <td><a id="train.live"></a><strong>Live update</strong></td>
-<td>Trains again after each stroke. It is on at the start.</td>
+<td>Starts and stops training. It is off at the start. See below.</td>
 </tr>
 <tr>
 <td><a id="train.now"></a><strong>Train now</strong></td>
-<td>Shows when <strong>Live update</strong> is off. Trains once.</td>
+<td>Shows when <strong>Live update</strong> is off. Trains one time.</td>
 </tr>
 <tr>
 <td><a id="train.trained"></a><strong>Trained on</strong></td>
@@ -6777,7 +6777,7 @@ From cache:   yes
 </tr>
 <tr>
 <td><a id="train.cancel"></a><strong>Cancel</strong></td>
-<td>Stops a long training.</td>
+<td>Stops a long training. <strong>Live update</strong> stays on.</td>
 </tr>
 <tr>
 <td><a id="train.predict"></a><strong>Count this scan (3D tab)</strong></td>
@@ -6789,6 +6789,13 @@ From cache:   yes
 </tr>
 </tbody>
 </table>
+<p><strong>Live update.</strong> When it is off, the program only stores the voxels that you paint.</p>
+<ol>
+<li>Click <strong>Live update</strong>. The button gets a colour and shows <strong>Live update: on</strong>. The program trains at once if you painted voxels.</li>
+<li>Paint. The program trains again after each stroke.</li>
+<li>Click the button again. The program stops the run that is in progress, and it starts no new run.</li>
+</ol>
+<p>While the program works, a spinner turns on the button. <strong>Live update</strong> goes off when you open a scan or a classifier. A trained classifier colours each slice that you show, also when <strong>Live update</strong> is off.</p>
 <p>Training needs painted voxels of two classes or more. The classifier also learns from the labelled scans of the project that are not open. When their features or classes differ, a line names them.</p>
 <p><strong>Read the held-out check with care.</strong> The classifier is a set of decision trees. Each tree learns from a part of the painted voxels and is tested on the rest. The line gives the share of right answers in these tests. It is optimistic: painted voxels next to each other are very similar, so the test voxels are almost like the training voxels. An honest test is a scan on which you painted nothing. Count it and check the result by eye.</p>
 <p><a id="count"></a></p>

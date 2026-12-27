@@ -71,6 +71,7 @@ fn strokes_on_an_xz_slice_reach_the_right_voxels() {
 #[test]
 fn three_strokes_train_and_the_slice_is_predicted() {
     let mut s = screen(None);
+    s.set_live(true);
     stroke(&mut s, 0, MIDDLE, [22.0, 16.0], [25.0, 16.0]);
     s.train_if_due();
     wait(&mut s, |s| s.training.is_none());
@@ -143,6 +144,7 @@ fn a_classifier_of_the_project_keeps_the_painted_labels() {
     let mut s = screen(None);
     three_strokes(&mut s);
     let painted = s.session.as_ref().unwrap().labels().labelled();
+    s.set_live(true);
     s.train_if_due();
     wait(&mut s, |s| s.training.is_none());
     let mut model = s.session.as_ref().unwrap().classifier().unwrap().clone();
@@ -160,9 +162,14 @@ fn a_classifier_of_the_project_keeps_the_painted_labels() {
     assert_eq!(session.classes()[0].name, "one");
     assert!(session.classifier().is_some());
     assert_eq!(fresh.classifier_ui.name, "grains");
-    // It is not trained over until something changes.
+    // Live update is off after a classifier was taken: it is not trained over.
+    assert!(!fresh.training_ui.live_update);
     fresh.train_if_due();
     assert!(fresh.training.is_none());
+    // A click trains: it is not known which labels the classifier has seen.
+    fresh.set_live(true);
+    fresh.train_if_due();
+    assert!(fresh.training.is_some());
 }
 
 #[test]
@@ -194,8 +201,84 @@ fn another_voxel_size_keeps_the_labels_and_left_out_scans_are_named() {
     assert_eq!(s.session.as_ref().unwrap().labels().labelled(), labels.labelled());
     // Rows of a scan that do not fit are named with the name that may be shown.
     s.others = vec![ScanSamples { scan: "scan_x".into(), features_key: "other".into(), classes: 3, x: Vec::new(), y: Vec::new() }];
+    s.set_live(true);
     s.train_if_due();
     wait(&mut s, |s| s.training.is_none());
     let line = s.skipped_line(|_| "Scan 07".into()).unwrap();
     assert!(line.contains("Scan 07") && !line.contains("scan_x"), "{line}");
+}
+
+#[test]
+fn nothing_trains_while_live_update_is_off() {
+    let mut s = screen(None);
+    assert!(!s.training_ui.live_update);
+    three_strokes(&mut s);
+    s.train_if_due();
+    s.predict_next(vec![MIDDLE], Compute::cpu);
+    assert!(s.training.is_none() && s.predicting.is_none());
+    assert!(!s.session.as_ref().unwrap().is_busy());
+    // Features and classes are changed: still nothing.
+    s.features_ui.on[0][2] = true;
+    s.set_features();
+    s.classifier_action(ClassifierAction::AddClass);
+    s.train_if_due();
+    assert!(s.training.is_none() && !s.session.as_ref().unwrap().is_busy());
+}
+
+#[test]
+fn a_click_starts_live_update_and_a_new_scan_ends_it() {
+    let mut s = screen(None);
+    three_strokes(&mut s);
+    s.set_live(true);
+    s.train_if_due();
+    assert!(s.training.is_some());
+    wait(&mut s, |s| s.training.is_none());
+    assert!(s.session.as_ref().unwrap().classifier().is_some());
+    // Off and on again without a new label: the classifier has seen them all.
+    s.set_live(false);
+    s.set_live(true);
+    s.train_if_due();
+    assert!(s.training.is_none());
+    // A stroke while off is seen at the next click.
+    s.set_live(false);
+    stroke(&mut s, 0, MIDDLE, [22.0, 18.0], [25.0, 18.0]);
+    s.train_if_due();
+    assert!(s.training.is_none());
+    s.set_live(true);
+    s.train_if_due();
+    assert!(s.training.is_some());
+    // Another scan: off.
+    s.open(phantom::cube(32), IntensityWindow::default(), None, None);
+    assert!(!s.training_ui.live_update && s.training.is_none());
+}
+
+#[test]
+fn a_second_click_cancels_the_run() {
+    let mut s = screen(None);
+    three_strokes(&mut s);
+    s.set_live(true);
+    s.train_if_due();
+    assert!(s.training.is_some());
+    s.set_live(false);
+    assert!(s.training.is_none() && !s.session.as_ref().unwrap().is_busy());
+    s.train_if_due();
+    s.receive();
+    assert!(s.training.is_none() && s.session.as_ref().unwrap().classifier().is_none());
+    // The labels were not seen: the next click trains.
+    s.set_live(true);
+    s.train_if_due();
+    wait(&mut s, |s| s.training.is_none());
+    assert!(s.session.as_ref().unwrap().classifier().is_some());
+
+    // A running prediction is cancelled too and is not asked for again on this slice.
+    s.predict_next(vec![MIDDLE], Compute::cpu);
+    assert!(s.predicting.is_some());
+    s.set_live(false);
+    s.predict_next(vec![MIDDLE], Compute::cpu);
+    assert!(s.predicting.is_none() && !s.session.as_ref().unwrap().is_busy());
+    assert!(s.panes[2].stored.is_none());
+    // Another slice on screen is shown with the trained classifier.
+    let other = SliceRef { axis: Axis::Z, index: 10 };
+    s.predict_next(vec![other], Compute::cpu);
+    assert!(s.predicting.is_some());
 }

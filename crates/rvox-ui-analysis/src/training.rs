@@ -2,7 +2,7 @@
 //! use it.
 
 use crate::common::{Icon, RunView, counted, field, finite_or, hint, icon, run_row, short};
-use egui::Ui;
+use egui::{Color32, Ui};
 use rvox_ui_help::tip;
 
 /// Whether the labels of a group went into the training.
@@ -33,26 +33,27 @@ pub struct TrainingView {
     pub next_version: u32,
     /// A run that is going.
     pub run: Option<RunView>,
+    /// A training or a prediction works in the background: "Live update" shows a spinner.
+    pub busy: bool,
+    /// Fill of the "Live update" button when it is on: the colour of its section
+    /// (transparent: the selection colour).
+    pub accent: Color32,
     /// A message, for example why the training failed.
     pub message: Option<String>,
 }
 
 /// What the user chose.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TrainingState {
-    /// Train again after each stroke.
+    /// Train at once and again after each stroke. Off until the user clicks the button.
     pub live_update: bool,
-}
-
-impl Default for TrainingState {
-    fn default() -> Self {
-        Self { live_update: true }
-    }
 }
 
 /// What the user asked for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TrainingAction {
+    /// The "Live update" button was clicked: on (true) or off.
+    LiveUpdate(bool),
     /// Train once (shown when Live update is off).
     TrainNow,
     /// Go to the 3D tab, where the whole open scan is run and counted.
@@ -112,20 +113,50 @@ fn report(ui: &mut Ui, view: &TrainingView) {
     }
 }
 
+/// Size of the "Live update" button. It does not change with the text or the spinner.
+const LIVE_SIZE: egui::Vec2 = egui::vec2(184.0, 28.0);
+
+/// The "Live update" toggle: a normal button when off, filled when on, with a spinner while
+/// the program works. True when it was clicked (`state` then holds the new value).
+fn live_button(ui: &mut Ui, view: &TrainingView, state: &mut TrainingState) -> bool {
+    let on = state.live_update;
+    let button = if on {
+        let fill = if view.accent == Color32::TRANSPARENT { ui.visuals().selection.bg_fill } else { view.accent };
+        egui::Button::new(egui::RichText::new("Live update: on").strong().color(Color32::WHITE))
+            .fill(fill)
+            .stroke(egui::Stroke::new(1.5, Color32::WHITE))
+    } else {
+        egui::Button::new("Live update")
+    };
+    let response = tip(ui.add_sized(LIVE_SIZE, button), "train.live");
+    if on && view.busy {
+        let side = response.rect.height() - 10.0;
+        let centre = egui::pos2(response.rect.left() + 8.0 + side / 2.0, response.rect.center().y);
+        egui::Spinner::new().color(Color32::WHITE).paint_at(ui, egui::Rect::from_center_size(centre, egui::Vec2::splat(side)));
+    }
+    if response.clicked() {
+        state.live_update = !on;
+    }
+    response.clicked()
+}
+
 /// The training section.
 pub fn training_panel(ui: &mut Ui, view: &TrainingView, state: &mut TrainingState) -> Option<TrainingAction> {
     let mut action = None;
-    ui.horizontal_wrapped(|ui| {
-        tip(ui.checkbox(&mut state.live_update, "Live update"), "train.live");
-        ui.label(egui::RichText::new("trains again after each stroke").small());
-    });
+    if live_button(ui, view, state) {
+        action = Some(TrainingAction::LiveUpdate(state.live_update));
+    }
+    let explain = if state.live_update { "Trains again after each stroke. Click to stop." } else { "Off: painting only stores labels." };
+    ui.add(egui::Label::new(egui::RichText::new(explain).small()).wrap());
     if !state.live_update && tip(ui.add_enabled(view.run.is_none(), egui::Button::new("Train now")), "train.now").clicked() {
         action = Some(TrainingAction::TrainNow);
     }
     if view.trained {
         report(ui, view);
+    } else if state.live_update {
+        hint(ui, "Not trained yet. Paint voxels of two classes or more.");
     } else {
-        hint(ui, "Not trained yet. Paint some voxels of at least two classes.");
+        hint(ui, "Not trained yet. Paint voxels of two classes or more, then click Live update.");
     }
     if !view.device.is_empty() {
         let speed = match view.slice_ms {

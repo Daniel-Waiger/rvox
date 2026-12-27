@@ -354,7 +354,7 @@ Each id is also the anchor of its section in the user manual (`index.html#<id>`)
 | `train.feature.ridge` | Ridge and plate | Tells lines and sheets from round shapes at this scale. |
 | `train.feature.texture` | Texture | How strong and how aligned the changes of the grey value are. |
 | `train.features-on` | Features in use | More features can tell more apart, but take longer. |
-| `train.live` | Live update | Train again after each brush stroke. |
+| `train.live` | Live update | Click to train now and after each stroke. Click again to stop. |
 | `train.now` | Train now | Train once with the painted voxels. |
 | `train.trained` | Trained on | Painted voxels and scans that went into the classifier. |
 | `train.groups` | Groups covered | Whether a scan of each group gave labels. |

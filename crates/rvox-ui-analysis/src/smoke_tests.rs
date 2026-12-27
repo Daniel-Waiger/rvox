@@ -319,10 +319,30 @@ fn features_and_training_clicks() {
         let mut w = Window::new(width);
         let mut got = Vec::new();
         let mut f = |ui: &mut Ui| got.extend(training_panel(ui, &view, &mut state));
-        w.click("train.live", &mut f);
+        // Off at the start: "Train now" is there. One click turns live update on, the next off.
         w.click("train.now", &mut f);
-        assert_eq!(got, [TrainingAction::TrainNow]);
+        w.click("train.live", &mut f);
+        w.click("train.live", &mut f);
+        assert_eq!(got, [TrainingAction::TrainNow, TrainingAction::LiveUpdate(true), TrainingAction::LiveUpdate(false)]);
     }
+}
+
+#[test]
+fn live_update_is_off_until_clicked() {
+    let mut state = TrainingState::default();
+    assert!(!state.live_update);
+    let view = TrainingView { busy: true, ..sample::training() };
+    let mut w = Window::new(NARROW);
+    let mut got = Vec::new();
+    let mut f = |ui: &mut Ui| got.extend(training_panel(ui, &view, &mut state));
+    w.settle(&mut f);
+    assert!(rvox_ui_help::rect_of(&w.ctx, "train.now").is_some());
+    let off = rvox_ui_help::rect_of(&w.ctx, "train.live").expect("drawn").size();
+    w.click("train.live", &mut f);
+    w.settle(&mut f);
+    // The button keeps its size when it is on, also with the spinner.
+    assert_eq!(rvox_ui_help::rect_of(&w.ctx, "train.live").expect("drawn").size(), off);
+    assert!(got == [TrainingAction::LiveUpdate(true)] && state.live_update);
 }
 
 #[test]

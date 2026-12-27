@@ -1,5 +1,6 @@
 # Train a classifier on the built-in phantom: paint three classes on the middle XY slice,
-# wait for the training and look at the prediction. No dataset and no project are needed.
+# click "Live update", wait for the training and look at the prediction. No dataset and no
+# project are needed.
 #
 #   rvox --tour docs/dev/tours/analysis-train.tour --tour-out out/train
 
@@ -24,6 +25,13 @@ drag slice.xy:0.40,0.62 slice.xy:0.55,0.70 dur=0.8
 click text:Background
 drag slice.xy:0.05,0.06 slice.xy:0.25,0.05 dur=0.8
 drag slice.xy:0.94,0.60 slice.xy:0.94,0.92 dur=0.8
+# Live update is off: the strokes are only stored.
+move win:0.75,0.99
+wait 2
+shot train-02a-live-off caption=off cursor=off
+click train.live
+wait settled
+shot train-02b-live-on caption=off cursor=off
 move text:"Weakest class"
 wait 4
 shot train-02-prediction caption=off cursor=off
@@ -62,6 +70,13 @@ shot train-07-features-training caption=off cursor=off
 move win:0.75,0.99
 wait 0.5
 shot m09-features crop=region.section.features,train.features-on pad=10 cursor=off
+
+# A second click stops live update: a stroke is only stored.
+click train.live
+key 1
+drag slice.xy:0.72,0.56 slice.xy:0.76,0.56 dur=0.4
+wait 2
+shot train-07b-live-stopped caption=off cursor=off
 
 # Save without a project says what is missing.
 click train.save
