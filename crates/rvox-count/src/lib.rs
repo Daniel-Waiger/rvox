@@ -31,12 +31,14 @@
 //! No result depends on the number of threads or on the tiling of the object step.
 
 mod count;
+mod draft;
 mod pick;
 mod settings;
 mod store;
 mod table;
 
 pub use count::{CountResult, count_from_labels};
+pub use draft::{ClassifiedDraft, CountLimits, DRAFT_VERSION, Draft, PickDraft, RegionDraft, TableDraft};
 pub use pick::{Picker, picker_overlay};
 pub use settings::{CountSettings, ShellSide};
 pub use store::{Method, load_result, save_result};

@@ -408,6 +408,10 @@ fn dialog_view(app: &RvoxApp, ready: &Ready) -> RunAllView {
     let scans = scan_states(w, &c.name, &ready.settings.text());
     let open = scans.iter().find(|s| Some(&s.id) == app.analysis.scan.as_ref());
     let mut notes = Vec::new();
+    let drafts = w.store().project().datasets.iter().filter(|d| w.store().draft_count(&d.id).is_some()).count();
+    if drafts > 0 {
+        notes.push(format!("{drafts} scan(s) have a draft count. The run does not change drafts: such a scan still shows its draft until you discard it."));
+    }
     if let Some(latest) = w.store().latest_classifier(&c.name).filter(|l| l.version > c.version) {
         notes.push(format!("Version {} of this classifier is not the newest ({}): the new results show as older.", c.version, latest.version));
     }

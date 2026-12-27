@@ -268,6 +268,7 @@ fn view_of(w: &Workspace, c: &Comparison) -> CompareView {
         dots: c.dots.clone(),
         missing: c.missing.iter().map(|(id, why)| (w.display_name(id), why.clone())).collect(),
         stale: c.stale,
+        drafts: c.drafts,
     }
 }
 
@@ -339,6 +340,9 @@ fn provenance(w: &Workspace, request: &Request, rules: &str, c: &Comparison) -> 
     lines.push(format!("Only reviewed counts: {}", yes(request.reviewed_only)));
     lines.push(format!("Only current results: {}", yes(request.current_only)));
     lines.push(format!("Scans with a value: {}, without: {}", c.points.len(), c.missing.len()));
+    if c.drafts > 0 {
+        lines.push(format!("Scans with a draft count that is not saved: {}. Drafts take no part.", c.drafts));
+    }
     lines.extend(c.missing.iter().map(|(id, why)| format!("No value for {}: {why}", w.display_name(id))));
     lines.push(format!("Program: RVox {}", env!("CARGO_PKG_VERSION")));
     lines

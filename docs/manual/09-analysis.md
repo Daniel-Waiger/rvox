@@ -45,6 +45,8 @@ The project folder holds these files. Do not change them by hand.
 | `labels/` | The voxels that you painted, for each scan. |
 | `classifiers/` | One file for each saved version of a classifier. |
 | `results/` | For each scan: the class of each voxel, the object table and a record of how they were made. |
+| `drafts/` | For each scan with work that is not saved: the [draft](#count.draft) of its count. |
+| `count-limits.json` | The limits of the count that you set in this project. |
 
 The project knows each scan by the place of its files. When you move the files of a scan, use [Relink](#scans.relink).
 
@@ -305,7 +307,8 @@ The tab shows when a project is open. Click a scan name to open the scan. Then u
 | <a id="scans.resolution"></a>**Resolution** | The voxels across the smallest object at load step 1. See [The resolution check](#resolution-check). |
 | <a id="scans.labels"></a>**Labels** | "yes" when you painted voxels on this scan. |
 | <a id="scans.result"></a>**Segmentation** | The classifier version of the stored result, and "current" or "older". |
-| <a id="scans.count"></a>**Count** | The number of particles. A clump counts as its estimated number. |
+| <a id="scans.count"></a>**Count** | The number of particles of the saved result. A clump counts as its estimated number. |
+| <a id="scans.draft"></a>**draft** and a number, in **Count** | The count of a [draft](#count.draft): work on this scan that is not saved. |
 | <a id="scans.review"></a>**Review** | "not yet", the number of objects that wait, or "reviewed". |
 | <a id="scans.source"></a>**Source** | "found", "moved" or "changed". |
 | <a id="scans.relink"></a>**Relink...** | Shows when the files are moved or changed. Point the project at the files again. |
@@ -337,7 +340,9 @@ It needs a saved classifier in use and the smallest object of the project. A sma
 
 *After a run of all scans. Each scan has a current result, and no count is reviewed.*
 
-CAUTION: A new count replaces the stored result of the scan. The review decisions of the replaced result are lost, and the new count is not reviewed. Picks that are not saved on a scan of the run are lost too.
+CAUTION: A new count replaces the stored result of the scan. The review decisions of the replaced result are lost, and the new count is not reviewed.
+
+A run does not change [drafts](#count.draft). A scan with a draft still shows the draft when you open it. Click **Discard draft** to see the new result.
 
 NOTE: The scans are loaded with your **Load options**. Set **Decimation** to **1** before the run, as for a single count.
 
@@ -658,7 +663,33 @@ While a pick tool is on, `Alt` + left drag turns the view. The right and middle 
 | <a id="count.method"></a>Method line | Says if the table comes from picks or from a classifier version. |
 | <a id="count.legend"></a>Colours | Amber: picked. Pale blue: found. Violet: clump. Grey: rejected. White: selected. |
 
-CAUTION: RVox does not save a count by itself. Click **Save result** before you open another scan or close the program. After a decision in the review, click **Save result** again.
+CAUTION: Only **Save result** makes a count a result. Compare uses results only. After a decision in the review, click **Save result** again. Without a project, the program does not keep a count at all.
+
+<a id="count.draft"></a>
+### Autosave and drafts
+
+**In short:** While you work on a scan of a project, the program keeps your count in the project as a draft. Closing the program or a crash does not lose it. A draft is not a result.
+
+**Details**
+
+![The Count section with the line about the draft and the button Discard draft, and the Datasets table with the word draft in the Count column](img/09/count-draft.png)
+
+*Above: the **Count** section of a scan with a draft. Below: the **Datasets** tab marks the scan.*
+
+The program writes the draft after each step: a pick, a search, a decision in the review, a changed limit, a finished count. A draft holds the picked objects, the decisions and the mark **I checked this count**. When you open the scan again, the draft comes back. **Undo** cannot take back the steps from before.
+
+| Control or line | Function |
+|---|---|
+| Line **Draft, not saved** | Says that the count is kept but is not a result. It gives the count of the saved result, when there is one. |
+| <a id="count.draft.discard"></a>**Discard draft** | Removes the draft after a question. The saved result of the scan shows again. |
+| <a id="count.draft.load"></a>**Load draft** | Shows when objects are on the screen and the scan has a draft too. It drops those objects and shows the draft. |
+
+**Save result** stores the count and removes the draft. **Compare**, **Run on all** and the marks of the scan never use a draft as a result.
+
+- A draft belongs to the scan as it was loaded. When you load the scan with another decimation, the draft is kept and not shown. New work on that load is then not kept.
+- In a [read-only](#project.lock) project the program writes no draft. It can show one that is there.
+- A count of a classifier that you did not save is kept too. You can export its table. To store it, count again with a saved classifier.
+- The limits that you set are kept for the whole project, not for each scan.
 
 <a id="count.which"></a>
 **Which classifier counts.** The count uses the classifier of this session: the one that you trained on the **Slice view** tab, also when it is not saved. Without one, it uses the classifier in use from the project. The line under the button says which one counts.
@@ -796,6 +827,9 @@ Each scan is one specimen and gives one value. Two scans of the same specimen ar
 | <a id="compare.sources"></a>**Where the numbers come from** | The kind of count, the classifier, the rules, the filters and the scans. Each exported table holds these lines. |
 
 The same controls are also in the **Compare** section of the side panel.
+
+<a id="compare.drafts"></a>
+**Drafts.** When a scan has a [draft](#count.draft), an amber line above the plot says how many scans have one. The plot and the test use saved results only. An exported table says the same.
 
 | Measure | Meaning |
 |---|---|

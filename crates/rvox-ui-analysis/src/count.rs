@@ -37,6 +37,8 @@ pub struct CountView {
     /// The values that the program starts with: (sphericity, elongation).
     pub shape_start: (f64, f64),
     pub surface: SurfaceView,
+    /// The draft of the open project scan; `None` = nothing to say.
+    pub draft: Option<DraftView>,
     /// How the scan was cut into blocks, in one line.
     pub tiling_line: String,
     /// There is a classifier that can count this scan.
@@ -46,6 +48,16 @@ pub struct CountView {
     /// Why the count cannot be stored in a project; `None` = it can.
     pub save_blocked: Option<String>,
     pub run: Option<RunView>,
+}
+
+/// The line about the draft of a scan, and what can be done with it.
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct DraftView {
+    pub line: String,
+    /// "Load draft" is offered.
+    pub load: bool,
+    /// "Discard draft" is offered.
+    pub discard: bool,
 }
 
 /// What the surface rule part shows.
@@ -90,6 +102,8 @@ pub struct CountState {
     pub surface: SurfaceMode,
     /// The distance of the surface rule, micrometres; 0 = not chosen yet.
     pub surface_um: f64,
+    /// "Discard draft" waits for a second click.
+    pub confirm_discard: bool,
 }
 
 impl Default for CountState {
@@ -104,6 +118,7 @@ impl Default for CountState {
             drag_long: None,
             surface: SurfaceMode::Off,
             surface_um: 0.0,
+            confirm_discard: false,
         }
     }
 }
@@ -117,6 +132,9 @@ pub enum CountAction {
     SetShape { min_sphericity: f64, max_elongation: f64 },
     /// The user changed the surface rule; the choice is in [`CountState`].
     SetSurface,
+    /// Put the draft of the scan on the screen in place of the objects there.
+    LoadDraft,
+    DiscardDraft,
     CountFromClassifier,
     SaveResult,
     ExportTable,
@@ -459,6 +477,34 @@ fn surface(ui: &mut Ui, view: &CountView, state: &mut CountState) -> Option<Coun
     action
 }
 
+/// The line about the draft of the scan, with its buttons.
+fn draft(ui: &mut Ui, view: &DraftView, state: &mut CountState) -> Option<CountAction> {
+    let mut action = None;
+    let line = ui.add(egui::Label::new(egui::RichText::new(&view.line).color(AMBER).small()).wrap());
+    tip(line, "count.draft");
+    if !view.discard {
+        state.confirm_discard = false;
+    }
+    ui.horizontal_wrapped(|ui| {
+        if view.load && tip(ui.button("Load draft"), "count.draft.load").clicked() {
+            action = Some(CountAction::LoadDraft);
+        }
+        if view.discard && state.confirm_discard {
+            ui.label("Discard the draft?");
+            if tip(ui.button("Yes"), "count.draft.discard").clicked() {
+                state.confirm_discard = false;
+                action = Some(CountAction::DiscardDraft);
+            }
+            if tip(ui.button("No"), "count.draft.discard").clicked() {
+                state.confirm_discard = false;
+            }
+        } else if view.discard && tip(ui.button("Discard draft"), "count.draft.discard").clicked() {
+            state.confirm_discard = true;
+        }
+    });
+    action
+}
+
 /// The count section.
 pub fn count_panel(ui: &mut Ui, view: &CountView, state: &mut CountState) -> Option<CountAction> {
     let mut action = None;
@@ -466,6 +512,11 @@ pub fn count_panel(ui: &mut Ui, view: &CountView, state: &mut CountState) -> Opt
     if view.scan.is_empty() {
         hint(ui, "Open a scan to count its objects.");
         return None;
+    }
+    if let Some(d) = &view.draft
+        && let Some(a) = draft(ui, d, state)
+    {
+        action = Some(a);
     }
     match view.count {
         Some(n) => {

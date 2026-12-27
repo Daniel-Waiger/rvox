@@ -135,6 +135,27 @@ impl ObjectTable {
         Self { objects, rules: *rules, next_id, summary }
     }
 
+    /// A table from rows that were classed before: they are taken as they are (the rules do
+    /// not run), `rules` are used for later changes. Error when an id is 0 or used twice.
+    pub fn restore(
+        objects: Vec<ObjectRecord>,
+        rules: &ObjectRules,
+        method: &str,
+        single_volume_um3: Option<f64>,
+        surface_mm2: Option<f64>,
+        checked: bool,
+    ) -> Result<Self> {
+        let mut objects = objects;
+        objects.sort_by_key(|o| o.id);
+        if objects.first().is_some_and(|o| o.id == 0) || objects.windows(2).any(|w| w[0].id == w[1].id) {
+            return Err(Error::invalid("an object id is 0 or used twice"));
+        }
+        let mut summary = summarize(&objects, method.to_string(), single_volume_um3, surface_mm2);
+        summary.checked = checked;
+        let next_id = objects.last().map_or(1, |o| o.id.saturating_add(1));
+        Ok(Self { objects, rules: *rules, next_id, summary })
+    }
+
     /// All objects, sorted by id.
     pub fn objects(&self) -> &[ObjectRecord] {
         &self.objects

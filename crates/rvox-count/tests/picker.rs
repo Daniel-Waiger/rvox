@@ -207,3 +207,26 @@ fn a_search_of_what_is_visible_leaves_the_clipped_part() {
     assert_eq!(some, 4, "{found:?}");
     assert!(kept.iter().all(|r| r.centroid_vox()[0] < 40.0));
 }
+
+#[test]
+fn a_draft_holds_the_picks_and_the_decisions() {
+    let v = volume();
+    let cancel = CancelToken::new();
+    let mut p = Picker::new();
+    p.click(&v, &to_ball(0), &vis(), &wand(), &cancel).unwrap().unwrap();
+    p.find_similar(&v, VoxelBox::of_dims(v.dims()), &wand(), 0.5, &cancel, None).unwrap();
+    let records = p.to_objects(&v, &cancel).unwrap();
+    let mut table = ObjectTable::new(records, &ObjectRules::default(), "picks");
+    assert!(table.set_state(2, ObjectState::Rejected));
+    table.set_checked(true);
+
+    let text = serde_json::to_string(&rvox_count::PickDraft::of(&p, &table)).unwrap();
+    let back: rvox_count::PickDraft = serde_json::from_str(&text).unwrap();
+    let restored = back.picker(v.dims()).unwrap();
+    assert_eq!((restored.picked(), restored.found()), (p.picked(), p.found()));
+    assert_eq!(restored.to_objects(&v, &cancel).unwrap(), p.to_objects(&v, &cancel).unwrap());
+    let again = back.table.table(&ObjectRules::default(), "picks").unwrap();
+    assert_eq!((again.objects(), again.summary()), (table.objects(), table.summary()));
+    // A scan of another size cannot take these regions.
+    assert!(back.picker(Dims::new(8, 8, 8)).is_err());
+}

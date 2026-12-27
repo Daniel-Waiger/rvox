@@ -6,6 +6,7 @@
 
 pub(super) mod job;
 mod overlay;
+mod draft;
 
 use super::super::{RvoxApp, Tab};
 use crate::sections;
@@ -18,7 +19,7 @@ use rvox_core::{
     ObjectState, PixelClassifier, Progress, TfLut, VoxelBox,
 };
 use rvox_count::{
-    CountSettings, Method, OVERLAY_CLUMP, OVERLAY_FOUND, OVERLAY_OUTSIDE, OVERLAY_PICKED, OVERLAY_REJECTED,
+    CountLimits, CountSettings, Method, OVERLAY_CLUMP, OVERLAY_FOUND, OVERLAY_OUTSIDE, OVERLAY_PICKED, OVERLAY_REJECTED,
     OVERLAY_SELECTED, ObjectTable, Picker, ShellSide,
 };
 use rvox_labels::DenseReader;
@@ -75,6 +76,8 @@ struct Other {
     forest: Option<Box<rvox_core::Forest>>,
     /// Read back from the project.
     stored: bool,
+    /// Not (or not only) what the project holds as a result: it belongs in the draft.
+    changed: bool,
     /// The objects that the surface rule left out: they are drawn, not listed.
     dropped: Vec<ObjectRecord>,
     /// The decisions of the user by the place and size of their object, so that they survive
@@ -230,6 +233,10 @@ pub(in crate::app) struct Screen {
     exporting: Option<Receiver<Option<Result<PathBuf, String>>>>,
     /// There are objects or decisions that are not saved in a project.
     unsaved: bool,
+    /// Counts the changes of the work, for the autosave (`count/draft.rs`).
+    edits: u64,
+    /// The draft of the open project scan.
+    draft: draft::State,
     /// The counting settings were made here from picked objects.
     own_settings: bool,
     /// The settings text that the tables were made with.
@@ -389,6 +396,17 @@ impl Screen {
             self.shown = shown;
             self.selected = None;
             self.draw.remake = true;
+        }
+    }
+
+    /// The user changed the work: it is not saved, and the draft is out of date.
+    fn touched(&mut self) {
+        self.unsaved = true;
+        self.edits += 1;
+        if self.shown == Shown::Other
+            && let Some(o) = &mut self.other
+        {
+            o.changed = true;
         }
     }
 
@@ -644,12 +662,14 @@ fn rebuild_picks(app: &mut RvoxApp, mut records: Vec<ObjectRecord>, keys: Vec<[u
     let s = &mut app.analysis.count;
     s.picks = table;
     s.keys = keys;
+    s.edits += 1;
     if s.picks.is_some() {
         s.show(Shown::Picks);
         s.unsaved = true;
         s.selected = selected.and_then(|k| s.keys.iter().position(|&x| x == k)).map(|i| i as u32 + 1);
-    } else if s.other.is_some() {
+    } else if let Some(changed) = s.other.as_ref().map(|o| o.changed) {
         s.show(Shown::Other);
+        s.unsaved = changed;
     } else {
         s.show(Shown::Picks);
         s.unsaved = false;
@@ -808,6 +828,7 @@ fn change_surface(app: &mut RvoxApp, ctx: &egui::Context) {
     }
     let own = app.analysis.count.own_settings;
     set_settings(app, settings, own);
+    keep_limits(app);
     recount(app, ctx, before);
 }
 
@@ -908,9 +929,11 @@ fn finish_count(app: &mut RvoxApp, done: CountJob, result: rvox_core::Result<Cou
         method: done.classifier.map(Method::Classifier),
         forest: done.forest,
         stored: false,
+        changed: true,
         dropped: result.dropped,
         decided,
     });
+    s.edits += 1;
     s.show(Shown::Other);
     s.draw.remake = true;
     s.unsaved = true;
@@ -946,6 +969,9 @@ fn start_load(app: &mut RvoxApp, ctx: &egui::Context) {
             s.show(Shown::Picks);
         }
         s.refresh();
+    }
+    if draft::restore(app, ctx) {
+        return;
     }
     let (Some(scan), Some(w)) = (scan, app.analysis.workspace.as_ref()) else { return };
     let store = w.store();
@@ -1018,6 +1044,7 @@ fn finish_load(app: &mut RvoxApp, done: LoadJob, result: rvox_core::Result<Objec
         method: Some(done.method),
         forest: None,
         stored: true,
+        changed: false,
         dropped: Vec::new(),
         decided: Decided::new(),
     });
@@ -1062,7 +1089,12 @@ fn save(app: &mut RvoxApp) {
     match saved {
         Ok(_) => {
             let total = s.table().map_or(0, |t| t.summary().total);
+            // The result holds the work now: the draft goes away.
             s.unsaved = false;
+            s.edits += 1;
+            if let Some(o) = &mut s.other {
+                o.changed = false;
+            }
             // A count of a classifier that was saved after it ran now belongs to that version.
             if s.shown == Shown::Other
                 && let Some(o) = &mut s.other
@@ -1155,7 +1187,7 @@ fn decide(app: &mut RvoxApp, action: ReviewAction) {
     let Some(table) = s.table_mut() else { return };
     if let ReviewAction::SetChecked(checked) = action {
         table.set_checked(checked);
-        s.unsaved = true;
+        s.touched();
         s.refresh();
         app.analysis.touch();
         app.state.info(if checked {
@@ -1174,7 +1206,7 @@ fn decide(app: &mut RvoxApp, action: ReviewAction) {
         ReviewAction::Show(_) | ReviewAction::SetChecked(_) => false,
     };
     if done {
-        s.unsaved = true;
+        s.touched();
         // The panel moves on to the next object of the queue by itself.
         s.selected = None;
         s.refresh();
@@ -1186,9 +1218,13 @@ fn decide(app: &mut RvoxApp, action: ReviewAction) {
 
 /// The loaded volume changed.
 pub(in crate::app) fn on_volume(app: &mut RvoxApp) {
+    // The work on the scan that goes away is kept as its draft first.
+    draft::flush(app);
+    let kept = draft::kept(app);
     let s = &mut app.analysis.count;
     let lost = if s.unsaved { s.table().map_or(0, |t| t.objects().len()) } else { 0 };
     s.stop_work();
+    s.draft = Default::default();
     s.picker = Picker::new();
     s.picks = None;
     s.other = None;
@@ -1224,7 +1260,9 @@ pub(in crate::app) fn on_volume(app: &mut RvoxApp) {
         let range = rvox_ui_analysis::pick::BRUSH_UM_RANGE;
         s.pick.brush_um = (longest / 10.0).clamp(range.0, range.1).round();
     }
-    if lost > 0 {
+    if lost > 0 && kept {
+        app.state.info("The count of the scan of before is kept as a draft. It is not saved.");
+    } else if lost > 0 {
         app.state.warn(format!(
             "{} dropped: the loaded data changed and the count was not saved.",
             plural(lost, "counted object was", "counted objects were")
@@ -1310,6 +1348,7 @@ pub(in crate::app) fn poll(app: &mut RvoxApp, ctx: &egui::Context) {
             s.refresh();
         }
     }
+    draft::sync(app);
     start_pick(app, ctx);
     update_slice(app, ctx);
     // The whole overlay is taken over when the 3-D view is drawn.
@@ -1654,6 +1693,7 @@ fn pick_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
             .flatten();
         let own = app.analysis.count.own_settings;
         set_settings(app, settings, own);
+        keep_limits(app);
     }
     start_pick(app, ui.ctx());
 }
@@ -1757,6 +1797,7 @@ fn count_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
     });
     let has_classifier = counts_with.is_some();
     let save_blocked = save_blocked(&app.analysis);
+    let draft_view = draft::view(app);
     let s = &mut app.analysis.count;
     let table = s.table();
     let summary = table.map(|t| t.summary().clone()).unwrap_or_default();
@@ -1808,6 +1849,7 @@ fn count_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
         has_classifier_result: has_classifier,
         classifier_line: counts_with.unwrap_or_default(),
         save_blocked,
+        draft: draft_view,
         run,
     };
     // The surface controls follow the settings; a choice made before there are settings stays.
@@ -1853,6 +1895,8 @@ fn count_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
         Some(CountAction::SetSurface) => change_surface(app, ui.ctx()),
         Some(CountAction::CountFromClassifier) => start_count(app, ui.ctx()),
         Some(CountAction::SaveResult) => save(app),
+        Some(CountAction::LoadDraft) => draft::load(app),
+        Some(CountAction::DiscardDraft) => draft::discard(app),
         Some(CountAction::ExportTable) => export(app, ui.ctx()),
         Some(CountAction::Cancel) => {
             if let Some(j) = &app.analysis.count.counting {
@@ -1872,9 +1916,23 @@ fn change_rules(app: &mut RvoxApp, change: impl FnOnce(&mut rvox_objects::Object
     let s = &mut app.analysis.count;
     if let Some(t) = s.table_mut() {
         t.apply_rules(&settings.rules);
-        s.unsaved = true;
+        s.touched();
         s.refresh();
         app.state.invalidate_render();
+    }
+    keep_limits(app);
+}
+
+/// Keep the limits of the project, so that they are there again when it is opened.
+fn keep_limits(app: &mut RvoxApp) {
+    let (Some(w), Some(settings)) = (app.analysis.workspace.as_ref(), app.analysis.settings) else { return };
+    let Some(target) = w.store().project().target else { return };
+    if app.analysis.read_only() {
+        return;
+    }
+    let kept = CountLimits::of(&settings, target.diameter_um).text().and_then(|t| w.store().write_count_limits(&t));
+    if let Err(e) = kept {
+        app.state.warn(format!("The limits of the count could not be kept: {e}"));
     }
 }
 
@@ -1912,13 +1970,22 @@ pub(in crate::app) fn sections(app: &mut RvoxApp, ui: &mut egui::Ui, force: Opti
     sections::section(ui, "Pick", true, force, |ui| pick_section(app, ui));
     sections::section(ui, "Count", true, force, |ui| count_section(app, ui));
     sections::section(ui, "Review", true, force, |ui| review_section(app, ui));
+    // What was changed in these sections is kept at once.
+    draft::sync(app);
+}
+
+/// Write the draft of the open scan now (a project closes).
+pub(in crate::app) fn flush_draft(app: &mut RvoxApp) {
+    draft::flush(app);
 }
 
 /// Dialogs.
 pub(in crate::app) fn windows(_app: &mut RvoxApp, _ctx: &egui::Context) {}
 
-/// The program closes. Nothing is saved by itself; temporary files are removed.
+/// The program closes. Nothing becomes a result by itself; the draft of the open scan is
+/// written and temporary files are removed.
 pub(in crate::app) fn on_exit(app: &mut RvoxApp) {
+    draft::flush(app);
     let s = &mut app.analysis.count;
     s.stop_work();
     s.other = None;

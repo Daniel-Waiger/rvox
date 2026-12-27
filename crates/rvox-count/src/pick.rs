@@ -52,6 +52,11 @@ impl Picker {
         Self::default()
     }
 
+    /// A picker that holds these regions (from a draft). There is nothing to undo.
+    pub fn from_regions(picked: Vec<Region>, found: Vec<Region>) -> Self {
+        Self { picked, found, history: Vec::new() }
+    }
+
     /// The regions that the user picked, in the order picked.
     pub fn picked(&self) -> &[Region] {
         &self.picked

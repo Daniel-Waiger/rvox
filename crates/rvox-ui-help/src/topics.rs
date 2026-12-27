@@ -339,6 +339,7 @@ pub(crate) const ALL: &[Topic] = &[
     t("project.groups.group-by", "Group the scans by", "The factor whose groups the project tree shows."),
     t("project.groups.close", "Close", "Close this window."),
     // --------------------------------------------------------------- datasets
+    t("scans.draft", "Draft count", "A count of this scan that is not saved. Compare does not use it."),
     t("scans", "Datasets tab", "One row for each scan of the project, with its state and its count."),
     t("scans.add", "Add scans", "Add scan folders to the project."),
     t("scans.add-factor", "Add factor", "Add another way to group the scans, with its groups."),
@@ -435,6 +436,9 @@ pub(crate) const ALL: &[Topic] = &[
     t("count.surface", "Surface rule", "Count objects by their distance to the specimen. Click to show or hide."),
     t("count.surface.mode", "Which objects count", "Near: leaves out what floats away from the specimen. Away: leaves out what lies on it."),
     t("count.surface.distance", "Distance", "From the voxels of the specimen class to the nearest voxel of an object."),
+    t("count.draft", "Draft", "A count that is not saved is kept in the project as a draft. Only \"Save result\" makes it a result."),
+    t("count.draft.load", "Load draft", "Put the draft of this scan on the screen. It replaces the objects that are there."),
+    t("count.draft.discard", "Discard draft", "Remove the draft of this scan. The saved result stays."),
     t("count.tiling", "Block borders", "The count runs in blocks. This line says how many objects the borders affect."),
     t("count.cancel", "Cancel", "Stop the count."),
     t("count.from-classifier", "Count from the classifier result", "Give every voxel a class, then make objects from the particle class. No saved classifier or project is needed."),
@@ -482,6 +486,7 @@ pub(crate) const ALL: &[Topic] = &[
     t("compare.test", "Test across groups", "A rank test. The notes say how far you can trust it."),
     t("compare.pairs", "Pairs of groups", "Each pair on its own. Holm corrects for the number of pairs."),
     t("compare.scan", "Scan", "Open this scan."),
+    t("compare.drafts", "Draft counts", "Some scans have a count that is not saved. Only saved results are compared."),
     t("compare.sources", "Where the numbers come from", "The classifier, the rules and the scans behind the numbers. Exports carry these lines."),
     // ------------------------------------------------- diagnostics, log, help
     t("diagnostics", "Diagnostics", "A report about your graphics card, system and settings. Send it with a support request."),

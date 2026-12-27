@@ -35,7 +35,7 @@ pub fn tree() -> ProjectTreeView {
             level: format!("Group {}", LEVELS[g]),
             color: COLORS[g],
             scans: (g * 4..g * 4 + 4)
-                .map(|i| TreeScanView { id: format!("s{i}"), name: name(i), has_labels: matches!(i, 0 | 2 | 4 | 8), result: result(i), review: review(i) })
+                .map(|i| TreeScanView { id: format!("s{i}"), name: name(i), has_labels: matches!(i, 0 | 2 | 4 | 8), result: result(i), review: review(i), draft: i == 2 })
                 .collect(),
         })
         .collect();
@@ -60,6 +60,7 @@ pub fn scans() -> ScanTableView {
             result: result(i),
             result_note: if i >= 8 { "v2".into() } else { "v3".into() },
             count: Some(COUNTS[i]),
+            draft: (i == 2).then(|| COUNTS[i] + 3),
             review: review(i),
             source: if i == 9 { SourceMark::Moved } else { SourceMark::Found },
         })
@@ -149,6 +150,7 @@ pub fn count() -> CountView {
         has_classifier_result: true,
         classifier_line: "Counts with the classifier demo v2.".into(),
         save_blocked: None,
+        draft: Some(DraftView { line: "Draft, not saved.".into(), load: false, discard: true }),
         run: None,
     }
 }
@@ -221,6 +223,7 @@ pub fn comparison() -> CompareView {
     let axis = nice_axis(8.0, 243.0, 5, true);
     let dots = dot_layout(&groups, (axis.max - axis.min) * 0.04);
     CompareView {
+        drafts: 1,
         measures: vec!["Particles".into(), "Particles per mm²".into(), "Mean particle diameter".into()],
         factors: vec!["Group".into()],
         sources: vec!["Classifier results only".into(), "Picked results only".into(), "Classifier, else picked (mixed)".into()],

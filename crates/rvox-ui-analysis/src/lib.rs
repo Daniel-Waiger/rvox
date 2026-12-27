@@ -51,7 +51,7 @@ pub mod training;
 pub use classifier::{BrushTool, ClassView, ClassifierAction, ClassifierState, ClassifierView, PaintIn, classifier_panel};
 pub use common::{ResultMark, ReviewMark, RunView};
 pub use compare::{CompareAction, CompareGroupView, ComparePointView, CompareState, CompareView, compare_view};
-pub use count::{Bin, CountAction, CountState, CountView, SurfaceMode, SurfaceView, count_panel};
+pub use count::{Bin, CountAction, CountState, CountView, DraftView, SurfaceMode, SurfaceView, count_panel};
 pub use features::{FeaturesState, SCALE_COUNT, features_panel};
 pub use groups::{FactorGroupsView, GroupRowView, GroupsAction, GroupsState, GroupsView, groups_panel};
 pub use lock::{LockHolderView, LockedAction, LockedView, locked_dialog};
