@@ -35,7 +35,8 @@ pub struct GpuForest {
 pub struct GpuPrediction {
     /// `f32`, usage `STORAGE | COPY_SRC`, index = `class * voxels + voxel`.
     pub probs: wgpu::Buffer,
-    /// `u32` per voxel, usage `STORAGE | COPY_SRC`: class index + 1.
+    /// One byte per voxel, usage `STORAGE | COPY_SRC`: class index + 1. The size is rounded
+    /// up to a multiple of 4; a shader reads byte `v % 4` (lowest first) of word `v / 4`.
     pub labels: wgpu::Buffer,
     pub voxels: u32,
     pub classes: u32,
@@ -155,7 +156,8 @@ impl GpuForest {
         // 4 bytes. Example: 3 channels of 1000 voxels are 12000 bytes.
         let feature_bytes = channels as u64 * voxels as u64 * 4;
         let prob_bytes = self.num_classes as u64 * voxels as u64 * 4;
-        let label_bytes = voxels as u64 * 4;
+        // One byte per voxel; bindings and copies need a multiple of 4 bytes.
+        let label_bytes = u64::from(voxels).next_multiple_of(wgpu::COPY_BUFFER_ALIGNMENT);
         if !features.usage().contains(wgpu::BufferUsages::STORAGE) {
             return Err(Error::Gpu("the feature buffer does not have the STORAGE usage".into()));
         }
@@ -269,9 +271,7 @@ impl GpuForest {
         let size = check_blocks(features, self.num_features)?;
         let mut data = Vec::with_capacity(features[0].data.len());
         self.for_each_piece(features, |piece| {
-            let labels: Vec<u32> = self.read_back(&piece.labels, piece.voxels as usize)?;
-            // At most MAX_CLASSES, so every label fits in a byte.
-            data.extend(labels.iter().map(|&l| l as u8));
+            data.extend(self.read_labels(&piece)?);
             Ok(())
         })?;
         Ok(BlockU8 { size, data })
@@ -281,9 +281,11 @@ impl GpuForest {
     /// [`predict`](Self::predict) when the features came from a GPU buffer: only one byte per
     /// voxel then crosses back to the CPU.
     pub fn read_labels(&self, prediction: &GpuPrediction) -> Result<Vec<u8>> {
-        let labels: Vec<u32> = self.read_back(&prediction.labels, prediction.voxels as usize)?;
-        // At most MAX_CLASSES, so every label fits in a byte.
-        Ok(labels.iter().map(|&l| l as u8).collect())
+        let voxels = prediction.voxels as usize;
+        // A copy takes whole words: read the padding too, then drop it.
+        let mut labels: Vec<u8> = self.read_back(&prediction.labels, voxels.next_multiple_of(4))?;
+        labels.truncate(voxels);
+        Ok(labels)
     }
 
     /// Copy the probabilities of a prediction to the CPU: index = class * voxels + voxel.
@@ -318,7 +320,7 @@ impl GpuForest {
 
     /// Copy the first `len` values of a GPU buffer to the CPU. Blocks until they are there.
     fn read_back<T: Pod>(&self, source: &wgpu::Buffer, len: usize) -> Result<Vec<T>> {
-        // Formula: bytes = number of values * bytes of one value (4 for f32 and u32).
+        // Formula: bytes = number of values * bytes of one value (4 for f32, 1 for a label).
         let bytes = (len * size_of::<T>()) as u64;
         let (staging, submission) = scoped(&self.device, "could not copy the result", || {
             let usage = wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ;

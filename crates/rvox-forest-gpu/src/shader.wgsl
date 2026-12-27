@@ -34,7 +34,9 @@ struct Params {
 // f32 values, read as raw bits so that NaN can be recognised reliably.
 @group(0) @binding(4) var<storage, read> features: array<u32>;
 @group(0) @binding(5) var<storage, read_write> probs: array<f32>;
-@group(0) @binding(6) var<storage, read_write> labels: array<u32>;
+// One byte per voxel, four voxels in each word. The invocations of one word run at the same
+// time, so each one sets its byte with an atomic OR into the word, which starts at zero.
+@group(0) @binding(6) var<storage, read_write> labels: array<atomic<u32>>;
 
 @compute @workgroup_size(64)
 fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
@@ -98,5 +100,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             best_p = p;
         }
     }
-    labels[voxel] = best + 1u;
+    // Formula: voxel v is byte v % 4 (lowest first) of word v / 4. Example: voxel 6 is byte 2
+    // of word 1, so label 3 is OR-ed in as 3 << 16. At most 32 classes, so it fits in a byte.
+    atomicOr(&labels[voxel / 4u], (best + 1u) << (8u * (voxel % 4u)));
 }

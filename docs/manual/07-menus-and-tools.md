@@ -241,6 +241,51 @@ Notes:
 
 Send the report when the 3D view is black or very slow, when the program names no GPU, or when the program stops. The report holds the path of your user folder. You can remove it before you send the report.
 
+<a id="speed-test"></a>
+### Speed test
+
+**In short:** `rvox diagnostics --benchmark` measures how fast your graphics card and your processor do the heavy work.
+
+**Details**
+
+Type the command in a command window. It prints the diagnostics report and then the speed test. The test makes its own data in the memory, so it needs no dataset and writes no files. It takes less than a minute. Add `--backend vulkan` or `--backend dx12` to compare the two graphics APIs. A step that your graphics card cannot do says "not possible" and gives the reason.
+
+Sample output (your numbers will be different):
+
+```text
+Benchmark (synthetic data, less than a minute)
+----------------------------------------------
+Adapter:          NVIDIA RTX A6000 (Vulkan)
+
+Volume upload to the graphics card
+  8-bit           512 x 512 x 512, 128 MB:    5553 MB/s (23 ms)
+  16-bit          512 x 512 x 512, 256 MB:    6010 MB/s (43 ms)
+
+Test classifier: 100 trees, 4754 nodes, 3 classes, 4 features (the features of a new session)
+
+Classification on the graphics card, tile 128 x 128 x 128 (median of 5)
+  features              2.7 ms      770.7 million voxels/s
+  forest               41.2 ms       51.0 million voxels/s
+  label readback        2.0 ms       1015 MB/s   (2.0 MB, 1 byte per voxel)
+  prob. readback       18.9 ms       1269 MB/s   (24.0 MB, 12 bytes per voxel)
+  tile                 45.8 ms       45.7 million voxels/s   (features + forest + labels)
+
+Classification on the processor, tile 96 x 96 x 96, 40 threads
+  features             33.9 ms       26.1 million voxels/s
+  forest               75.0 ms       11.8 million voxels/s
+  both                108.8 ms        8.1 million voxels/s
+
+Benchmark time: 2 s
+```
+
+| Line | Meaning |
+|---|---|
+| Volume upload | How fast a volume goes to the graphics card. This counts when you open a dataset. |
+| features, forest | The two steps of the classifier, for one tile (a block of the volume). |
+| label readback | How fast the class of each voxel comes back to the computer. |
+| prob. readback | How fast the class probabilities come back. The program reads them for the uncertainty of small regions. |
+| tile | The time for one tile, without the probabilities. More million voxels/s is faster. |
+
 <a id="log"></a>
 ### Log window
 
@@ -451,7 +496,7 @@ The mouse controls of the 3D view are in [3D view](02-3d-view.md#viewport). `Ctr
 | `render` | Loads PATH, renders one picture and saves it to `--out` (`.png`, `.tif`, `.jpg` or `.bmp`). Default size 1280x960. | `rvox render D:\scan --out view.png --size 1920x1080 --mode mip --preset Bone --view iso` |
 | `turntable` | Loads PATH and renders a turntable movie to `--out` (`.mp4` or `.avi`). `--seconds` is the time of one full turn (default 6). `--fps` is the frame rate (default 30). Default size 1280x720. | `rvox turntable D:\scan --out spin.mp4 --seconds 6 --fps 30 --preset Bone` |
 | `info` | Prints facts about the dataset at PATH and the load. | `rvox info D:\scan` |
-| `diagnostics` | Prints the diagnostics report. | `rvox diagnostics` |
+| `diagnostics` | Prints the diagnostics report. `--benchmark` also measures the speed of the graphics card and the processor (see [Speed test](#speed-test)). `--backend auto\|vulkan\|dx12` chooses the graphics API. | `rvox diagnostics --benchmark` |
 | `demo` | Renders the built-in test volume. It needs no data. | `rvox demo --out demo.png` |
 | `play` | Plays the MP4 movie in the web browser. `--no-open` only writes the player page and prints its path. | `rvox play spin.mp4` |
 | `update check` | Says if a newer version exists, and what it brings. It installs nothing. | `rvox update check` |

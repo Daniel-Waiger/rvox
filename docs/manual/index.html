@@ -3566,7 +3566,7 @@ Without the check box, the region grows over the four sides of each pixel. On no
 <p><em>Tolerance 12 in both pictures. Off: 4698 voxels, perimeter 30.58 mm. On: 7204 voxels, perimeter 53.94 mm. The region reaches the second lobe.</em></p>
 <h4 id="the-wand-on-noisy-data">The wand on noisy data</h4>
 <p>Noise is a problem for the wand. Without <strong>Smoothing</strong>, the wand compares each pixel with the value of the seed pixel. If the noise is as big as the difference between the structure and its surroundings, the region has holes (pixels that are outside the range). The result also depends on the noise in the one seed pixel.</p>
-<p>In the example data, the noise (standard deviation) of a dense structure is about 6.6 grey values. The difference to the tissue around it is about 12 grey values. <strong>Tolerance</strong> 14 without <strong>Smoothing</strong> gives a ragged region with a perimeter of 354.3 mm. The status bar then shows the hint "The outline is ragged: increase Smoothing". The hint shows when <strong>Smoothing</strong> is 0 and the region has many holes or a very long outline.</p>
+<p>In the example data, the noise (standard deviation) of a dense structure is about 6.6 grey values. The difference to the material around it is about 12 grey values. <strong>Tolerance</strong> 14 without <strong>Smoothing</strong> gives a ragged region with a perimeter of 354.3 mm. The status bar then shows the hint "The outline is ragged: increase Smoothing". The hint shows when <strong>Smoothing</strong> is 0 and the region has many holes or a very long outline.</p>
 <p>The solution is <strong>Smoothing</strong>. Set it to 3 px, and click the same seed again (see the first picture of <a href="#measure.smoothing">Smoothing</a>). The region is one shape, and its perimeter is 15.54 mm.</p>
 <p><img alt="Magic wand with Smoothing 3 and polygon on the same dense structure" src="img/06/noise.png"></p>
 <p><em>Left: wand, </em><em>Tolerance</em><em> 14, </em><em>Smoothing</em><em> 3. The region has 87 236 voxels, an area of 4.377 mm² and a perimeter of 15.54 mm. Right: a polygon with 14 corners around the same structure. The area is 5.129 mm² and the perimeter is 8.388 mm.</em></p>
@@ -4440,6 +4440,66 @@ Notes:
 </tbody>
 </table>
 <p>Send the report when the 3D view is black or very slow, when the program names no GPU, or when the program stops. The report holds the path of your user folder. You can remove it before you send the report.</p>
+<p><a id="speed-test"></a></p>
+<h3 id="speed-test-2">Speed test</h3>
+<p class="short"><strong>In short:</strong> <code>rvox diagnostics --benchmark</code> measures how fast your graphics card and your processor do the heavy work.</p>
+<p><strong>Details</strong></p>
+<p>Type the command in a command window. It prints the diagnostics report and then the speed test. The test makes its own data in the memory, so it needs no dataset and writes no files. It takes less than a minute. Add <code>--backend vulkan</code> or <code>--backend dx12</code> to compare the two graphics APIs. A step that your graphics card cannot do says "not possible" and gives the reason.</p>
+<p>Sample output (your numbers will be different):</p>
+<pre><code class="language-text">Benchmark (synthetic data, less than a minute)
+----------------------------------------------
+Adapter:          NVIDIA RTX A6000 (Vulkan)
+
+Volume upload to the graphics card
+  8-bit           512 x 512 x 512, 128 MB:    5553 MB/s (23 ms)
+  16-bit          512 x 512 x 512, 256 MB:    6010 MB/s (43 ms)
+
+Test classifier: 100 trees, 4754 nodes, 3 classes, 4 features (the features of a new session)
+
+Classification on the graphics card, tile 128 x 128 x 128 (median of 5)
+  features              2.7 ms      770.7 million voxels/s
+  forest               41.2 ms       51.0 million voxels/s
+  label readback        2.0 ms       1015 MB/s   (2.0 MB, 1 byte per voxel)
+  prob. readback       18.9 ms       1269 MB/s   (24.0 MB, 12 bytes per voxel)
+  tile                 45.8 ms       45.7 million voxels/s   (features + forest + labels)
+
+Classification on the processor, tile 96 x 96 x 96, 40 threads
+  features             33.9 ms       26.1 million voxels/s
+  forest               75.0 ms       11.8 million voxels/s
+  both                108.8 ms        8.1 million voxels/s
+
+Benchmark time: 2 s
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Line</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Volume upload</td>
+<td>How fast a volume goes to the graphics card. This counts when you open a dataset.</td>
+</tr>
+<tr>
+<td>features, forest</td>
+<td>The two steps of the classifier, for one tile (a block of the volume).</td>
+</tr>
+<tr>
+<td>label readback</td>
+<td>How fast the class of each voxel comes back to the computer.</td>
+</tr>
+<tr>
+<td>prob. readback</td>
+<td>How fast the class probabilities come back. The program reads them for the uncertainty of small regions.</td>
+</tr>
+<tr>
+<td>tile</td>
+<td>The time for one tile, without the probabilities. More million voxels/s is faster.</td>
+</tr>
+</tbody>
+</table>
 <p><a id="log"></a></p>
 <h3 id="log-window">Log window</h3>
 <p class="short"><strong>In short:</strong> The <strong>Log</strong> window shows the latest lines of the log file. Use it to see what the program did.</p>
@@ -4748,8 +4808,8 @@ Notes:
 </tr>
 <tr>
 <td><code>diagnostics</code></td>
-<td>Prints the diagnostics report.</td>
-<td><code>rvox diagnostics</code></td>
+<td>Prints the diagnostics report. <code>--benchmark</code> also measures the speed of the graphics card and the processor (see <a href="#speed-test">Speed test</a>). <code>--backend auto\|vulkan\|dx12</code> chooses the graphics API.</td>
+<td><code>rvox diagnostics --benchmark</code></td>
 </tr>
 <tr>
 <td><code>demo</code></td>

@@ -30,7 +30,7 @@ fn stroke(s: &mut Screen, class: usize, slice: SliceRef, from: [f32; 2], to: [f3
     s.brush_events(&[BrushEvent::Begin(p(from)), BrushEvent::Move(steps), BrushEvent::End], slice);
 }
 
-/// One stroke in the dense ball, one on the body, one in the air.
+/// One stroke in the dense ball, one on the specimen, one in the air.
 fn three_strokes(s: &mut Screen) {
     stroke(s, 0, MIDDLE, [22.0, 16.0], [25.0, 16.0]);
     stroke(s, 1, MIDDLE, [12.0, 9.0], [19.0, 9.0]);
@@ -85,7 +85,7 @@ fn three_strokes_train_and_the_slice_is_predicted() {
     wait(&mut s, |s| s.predicting.is_none());
     let stored = s.panes[2].stored.as_ref().expect("a prediction of the XY plane");
     let at = |x: usize, y: usize| stored.prediction.labels.data[y * 32 + x];
-    assert_eq!((at(23, 16), at(12, 20), at(30, 30)), (1, 2, 3), "ball, body, air");
+    assert_eq!((at(23, 16), at(12, 20), at(30, 30)), (1, 2, 3), "ball, specimen, air");
     let view = s.training_view("CPU".into(), false, 0, Vec::new());
     assert!(view.trained && view.voxels > 30 && view.scans == 1 && view.oob_accuracy.is_some());
     assert!(view.slice_ms.is_some());

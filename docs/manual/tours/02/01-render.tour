@@ -1,4 +1,4 @@
-# Chapter 2: the Render section. Every pair differs in ONE setting. Example data: the embryo scan.
+# Chapter 2: the Render section. Every pair differs in ONE setting. Example data: the example scan.
 # Base state: Hot metal preset, composite, linear, quality 1, lighting on, iso camera, Fit.
 window 1600 900
 open ${RVOX_EXAMPLE_DATA}

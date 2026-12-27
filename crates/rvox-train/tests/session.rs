@@ -51,7 +51,7 @@ fn the_report_counts_and_names() {
 
 #[test]
 fn rows_of_a_second_scan_and_skipped_scans() {
-    // The first scan has air only, the second gives body and dense.
+    // The first scan has air only, the second gives specimen and dense.
     let mut second = session();
     paint(&mut second, &[1, 2]);
     let mut stored = second.samples(&CancelToken::new()).unwrap();

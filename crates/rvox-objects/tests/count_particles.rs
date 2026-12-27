@@ -2,7 +2,7 @@
 //! paint a few training labels, train the classifier, classify every voxel, split touching
 //! objects, measure them, apply the rules, count.
 //!
-//! The specimen: a large dim ball (the body) with 12 small bright balls on its surface
+//! The specimen: a large dim ball (the carrier) with 12 small bright balls on its surface
 //! (single particles), 3 more bright balls that touch each other (a clump) and 2 thin bright
 //! rods (long thin objects, which must not be counted). The right count is 15.
 
@@ -99,7 +99,7 @@ fn fifteen_particles_are_counted() {
     let volume = specimen();
     let (singles, clump) = particle_centres();
 
-    // 1. A few brush strokes: label 1 = air, 2 = body, 3 = particle.
+    // 1. A few brush strokes: label 1 = air, 2 = carrier, 3 = particle.
     let mut labels = LabelVolume::new(volume.dims());
     let f = |p: [f64; 3]| [p[0] as f32, p[1] as f32, p[2] as f32];
     for corner in [[5.0, 5.0, 5.0], [66.0, 66.0, 6.0], [6.0, 66.0, 66.0], [66.0, 6.0, 40.0]] {

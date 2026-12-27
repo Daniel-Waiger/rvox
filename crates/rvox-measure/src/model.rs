@@ -241,8 +241,8 @@ impl MeasureList {
     /// Set the label of measurement `id`. Labels are SHARED: several
     /// measurements with the same label belong to one structure.
     /// The text is cleaned ([`clean_label`]); when a label that differs only
-    /// in case already exists, its spelling is used, so "Left Femur" joins
-    /// "left femur". An empty label removes it. False when there is no such id.
+    /// in case already exists, its spelling is used, so "Left Fibre" joins
+    /// "left fibre". An empty label removes it. False when there is no such id.
     pub fn set_label(&mut self, id: u32, label: &str) -> bool {
         let Some(pos) = self.items.iter().position(|m| m.id == id) else { return false };
         self.items[pos].label.clear();
@@ -467,31 +467,31 @@ mod tests {
             l.push(dummy(0));
         }
         // Same structure on three measurements, typed with different case / spaces.
-        l.set_label(1, "Left femur");
-        l.set_label(2, "  left FEMUR ");
-        l.set_label(3, "tibia");
-        l.set_label(4, "left femur");
-        assert_eq!(l.get(2).unwrap().label, "Left femur", "joins the existing spelling");
-        assert_eq!(l.labels(), ["Left femur", "tibia"]);
-        assert_eq!(l.ids_with_label("LEFT FEMUR"), [1, 2, 4]);
-        assert_eq!((l.label_color("left femur"), l.label_color("tibia"), l.label_color(""), l.label_color("nope")), (Some(0), Some(1), None, None));
+        l.set_label(1, "Left fibre");
+        l.set_label(2, "  left FIBRE ");
+        l.set_label(3, "pore");
+        l.set_label(4, "left fibre");
+        assert_eq!(l.get(2).unwrap().label, "Left fibre", "joins the existing spelling");
+        assert_eq!(l.labels(), ["Left fibre", "pore"]);
+        assert_eq!(l.ids_with_label("LEFT FIBRE"), [1, 2, 4]);
+        assert_eq!((l.label_color("left fibre"), l.label_color("pore"), l.label_color(""), l.label_color("nope")), (Some(0), Some(1), None, None));
         // Colours are stable while a label is in use and slots are reused afterwards.
         l.set_label(3, "");
-        assert_eq!(l.labels(), ["Left femur"]);
-        l.set_label(5, "patella");
-        assert_eq!((l.label_color("Left femur"), l.label_color("patella")), (Some(0), Some(1)));
+        assert_eq!(l.labels(), ["Left fibre"]);
+        l.set_label(5, "crack");
+        assert_eq!((l.label_color("Left fibre"), l.label_color("crack")), (Some(0), Some(1)));
         // A label used once can change its spelling by retyping it.
-        l.set_label(5, "Patella");
-        assert_eq!(l.get(5).unwrap().label, "Patella");
+        l.set_label(5, "Crack");
+        assert_eq!(l.get(5).unwrap().label, "Crack");
         // Pushing an already labelled measurement registers the label.
         let mut m = dummy(0);
-        m.label = "PATELLA".into();
+        m.label = "CRACK".into();
         let id = l.push(m);
-        assert_eq!(l.get(id).unwrap().label, "Patella");
+        assert_eq!(l.get(id).unwrap().label, "Crack");
         // Removing the last member forgets the label.
         l.remove(5);
         l.remove(id);
-        assert_eq!(l.labels(), ["Left femur"]);
+        assert_eq!(l.labels(), ["Left fibre"]);
     }
 
     #[test]
@@ -500,35 +500,35 @@ mod tests {
         for _ in 0..7 {
             l.push(dummy(0));
         }
-        for (id, name) in [(1, "femur"), (2, "femur"), (3, "fem"), (4, "tibia"), (5, "Tibia L"), (6, "tibia")] {
+        for (id, name) in [(1, "fibre"), (2, "fibre"), (3, "fib"), (4, "pore"), (5, "Pore L"), (6, "pore")] {
             l.set_label(id, name);
         }
-        assert_eq!(l.labels(), ["femur", "fem", "tibia", "Tibia L"]);
-        let femur_colour = l.label_color("femur");
+        assert_eq!(l.labels(), ["fibre", "fib", "pore", "Pore L"]);
+        let fibre_colour = l.label_color("fibre");
         // Rename a whole group; case-only change keeps the group together.
-        assert_eq!(l.rename_label("femur", "Femur"), 2);
-        assert_eq!(l.ids_with_label("femur"), [1, 2]);
-        assert_eq!(l.get(1).unwrap().label, "Femur");
-        assert_eq!(l.rename_label("Femur", "Femur"), 0, "no-op");
+        assert_eq!(l.rename_label("fibre", "Fibre"), 2);
+        assert_eq!(l.ids_with_label("fibre"), [1, 2]);
+        assert_eq!(l.get(1).unwrap().label, "Fibre");
+        assert_eq!(l.rename_label("Fibre", "Fibre"), 0, "no-op");
         assert_eq!(l.rename_label("unknown", "x"), 0);
         // Renaming onto an existing label merges into it (target spelling wins).
-        assert_eq!(l.rename_label("fem", "FEMUR"), 1);
-        assert_eq!(l.ids_with_label("Femur"), [1, 2, 3]);
-        assert_eq!(l.get(3).unwrap().label, "Femur");
+        assert_eq!(l.rename_label("fib", "FIBRE"), 1);
+        assert_eq!(l.ids_with_label("Fibre"), [1, 2, 3]);
+        assert_eq!(l.get(3).unwrap().label, "Fibre");
         // Explicit merge of several labels; the target keeps its colour.
-        let tibia_colour = l.label_color("tibia");
-        assert_eq!(l.merge_labels(&["Tibia L", "tibia", "missing"], "tibia"), 1);
-        assert_eq!(l.ids_with_label("tibia"), [4, 5, 6]);
-        assert_eq!(l.label_color("tibia"), tibia_colour);
+        let pore_colour = l.label_color("pore");
+        assert_eq!(l.merge_labels(&["Pore L", "pore", "missing"], "pore"), 1);
+        assert_eq!(l.ids_with_label("pore"), [4, 5, 6]);
+        assert_eq!(l.label_color("pore"), pore_colour);
         assert_eq!(l.labels().len(), 2);
         // Merging into a brand-new name creates it once.
-        assert_eq!(l.merge_labels(&["Femur", "tibia"], "leg"), 6);
-        assert_eq!(l.labels(), ["leg"]);
-        assert_eq!(l.ids_with_label("leg").len(), 6);
+        assert_eq!(l.merge_labels(&["Fibre", "pore"], "phase"), 6);
+        assert_eq!(l.labels(), ["phase"]);
+        assert_eq!(l.ids_with_label("phase").len(), 6);
         assert!(l.get(7).unwrap().label.is_empty(), "unlabelled measurements are untouched");
-        let _ = femur_colour;
+        let _ = fibre_colour;
         // Renaming to nothing removes the label.
-        assert_eq!(l.rename_label("leg", "  "), 6);
+        assert_eq!(l.rename_label("phase", "  "), 6);
         assert!(l.labels().is_empty());
         assert_eq!(l.merge_labels(&["a"], ""), 0);
     }

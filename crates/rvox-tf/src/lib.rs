@@ -384,7 +384,7 @@ pub fn presets() -> Vec<TransferFunction> {
     let mut v = vec![
         mapped("Greyscale", &ramp, ColorMap::Grey),
         mapped("Inverted", &[(0.0, 1.0), (1.0, 0.0)], ColorMap::Inverted),
-        // Ivory dense material, transparent soft tissue.
+        // Ivory dense material, transparent soft material.
         mapped("Bone", &[(0.0, 0.0), (0.30, 0.0), (0.50, 0.55), (0.75, 0.95), (1.0, 1.0)], ColorMap::Ivory),
         rgb(
             "Soft tissue",

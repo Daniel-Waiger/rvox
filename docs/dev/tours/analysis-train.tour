@@ -17,7 +17,7 @@ shot train-01-sections caption=off cursor=off
 click train.paint
 # Class 1 inside the dense ball.
 drag slice.xy:0.72,0.50 slice.xy:0.77,0.50 dur=0.6
-# Class 2 on the body (the key over the image chooses the class).
+# Class 2 on the specimen (the key over the image chooses the class).
 key 2
 drag slice.xy:0.38,0.30 slice.xy:0.55,0.27 dur=0.8
 drag slice.xy:0.40,0.62 slice.xy:0.55,0.70 dur=0.8

@@ -474,19 +474,19 @@ fn labels_are_exported_and_escaped() {
     let a = list.push(measure(&v, slice, &line, &MeasureOptions::default()).unwrap());
     let b = list.push(measure(&v, slice, &line, &MeasureOptions::default()).unwrap());
     assert!(list.get(a).unwrap().label.is_empty(), "new measurements start unlabelled");
-    list.set_label(a, "femur, \"left\"");
+    list.set_label(a, "fibre, \"left\"");
     list.set_label(b, "plain name");
     let frame = VoxelFrame::from_volume(&v);
     let csv = to_csv(&list, &frame);
     let rows: Vec<&str> = csv.lines().collect();
     assert!(rows[0].starts_with("id,label,type,"), "{}", rows[0]);
-    assert!(rows[1].starts_with("1,\"femur, \"\"left\"\"\",Line,"), "{}", rows[1]);
+    assert!(rows[1].starts_with("1,\"fibre, \"\"left\"\"\",Line,"), "{}", rows[1]);
     assert!(rows[2].starts_with("2,plain name,Line,"), "{}", rows[2]);
     assert_eq!(rows[2].split(',').count(), 32);
     let tsv = to_tsv(&list, &frame);
     let r: Vec<&str> = tsv.lines().nth(1).unwrap().split('\t').collect();
     assert_eq!(r.len(), 32);
-    assert_eq!(r[1], "femur, \"left\"");
+    assert_eq!(r[1], "fibre, \"left\"");
 }
 
 /// A noisy disc (about 180) on a noisy background (about 80), 8-bit, noise +-70: the two

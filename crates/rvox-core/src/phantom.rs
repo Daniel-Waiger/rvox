@@ -5,9 +5,9 @@
 //!
 //! | Feature                    | Where                               | Value |
 //! |----------------------------|-------------------------------------|-------|
-//! | air                        | outside the body sphere             | 0     |
-//! | body                       | sphere, centre 0.5, radius 0.40     | 60    |
-//! | skin shell                 | radius 0.40..0.43                   | 140   |
+//! | air                        | outside the large sphere            | 0     |
+//! | large sphere               | sphere, centre 0.5, radius 0.40     | 60    |
+//! | outer shell                | radius 0.40..0.43                   | 140   |
 //! | dense ball (+X marker)     | centre (0.74, 0.50, 0.50), r 0.09   | 250   |
 //! | rod along Y (+Y marker)    | axis u=0.32, w=0.36, v 0.2..0.8, r 0.035 | 200 |
 //! | cube (+Z marker)           | centre (0.50, 0.50, 0.76), half 0.06 | 180  |

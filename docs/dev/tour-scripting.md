@@ -128,7 +128,7 @@ the distance; `dur=` sets it) and then rest briefly, like a person would.
 | `key <combo> [count=n]` | Press a key: `Enter`, `Esc`, `Backspace`, `Delete`, `Tab`, `Space`, `Up`/`Down`/`Left`/`Right`, `PageUp`, `PageDown`, `F`, `1`, `F5`, ... with modifiers: `Ctrl+2`, `Shift+F`, `Alt+X`. | `key PageDown count=5` |
 | `hold shift\|ctrl\|alt\|l` | Keep a modifier or the L key down (Shift-drag carves the 3-D volume, L-drag moves the light). | `hold shift` |
 | `release [shift\|ctrl\|alt\|l\|all]` | Let it go. | `release shift` |
-| `type "text" [rate=n]` | Type text into the focused field, `rate` characters per second (default 14). Click the field first. | `type "Left lung"` |
+| `type "text" [rate=n]` | Type text into the focused field, `rate` characters per second (default 14). Click the field first. | `type "Left region"` |
 
 ### Waits
 
@@ -241,7 +241,7 @@ click menu.help.whats-new
 Put `dump-targets targets.json` after the screen you want to describe (after the `wait settled`):
 
 ```text
-open D:/scans/mouse
+open D:/scans/sample
 wait loaded
 click region.tab.slice
 wait settled
@@ -328,7 +328,7 @@ first to the second picture.
 
 ## Worked example
 
-`docs/dev/tours/demo-embryo.tour` (real scan) and `docs/dev/tours/demo-phantom.tour` (no dataset needed).
+`docs/dev/tours/demo-scan.tour` (real scan) and `docs/dev/tours/demo-phantom.tour` (no dataset needed).
 A short one, a "carving" tutorial with before / after pictures:
 
 ```text

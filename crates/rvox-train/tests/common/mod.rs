@@ -1,7 +1,7 @@
 //! Shared parts of the tests: a painted phantom, waiting for a session, a software GPU.
 //!
-//! The phantom values are mapped to three classes like this: 0 = class 0 "air"; 60 (body)
-//! and 140 (shell) = class 1 "body"; 180, 200 and 250 (cube, rod, ball) = class 2 "dense".
+//! The phantom values are mapped to three classes like this: 0 = class 0 "air"; 60 (sphere)
+//! and 140 (shell) = class 1 "specimen"; 180, 200 and 250 (cube, rod, ball) = class 2 "dense".
 #![allow(dead_code)]
 
 use rvox_core::{
@@ -22,7 +22,7 @@ pub fn class_of(value: u32) -> u8 {
 }
 
 pub fn classes() -> Vec<ClassDef> {
-    ["air", "body", "dense"].iter().map(|n| ClassDef { name: n.to_string(), color: [10, 20, 30] }).collect()
+    ["air", "specimen", "dense"].iter().map(|n| ClassDef { name: n.to_string(), color: [10, 20, 30] }).collect()
 }
 
 pub fn features() -> FeatureSet {

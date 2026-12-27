@@ -58,34 +58,34 @@ fn vol(ms: Vec<Measurement>, sp: [f64; 3]) -> LabelSummary {
 
 #[test]
 fn mixed_list_sums_and_order() {
-    let mut a1 = area(Axis::Z, 3, 100.0, "liver");
+    let mut a1 = area(Axis::Z, 3, 100.0, "grain");
     a1.mean = Some(10.0);
     a1.pixels = Some(100);
-    let mut a2 = area(Axis::Z, 4, 300.0, "Liver");
+    let mut a2 = area(Axis::Z, 4, 300.0, "Grain");
     a2.mean = Some(50.0);
     a2.pixels = Some(300);
     let l = list_of(vec![
-        line(5.0, "femur"),
+        line(5.0, "fibre"),
         a1,
         line(7.0, ""),
-        line(2.0, "femur"),
+        line(2.0, "fibre"),
         a2,
         area(Axis::Z, 9, 40.0, ""),
-        line(1.5, "femur"),
+        line(1.5, "fibre"),
     ]);
     let s = summarize(&l, &frame([1.0; 3]));
     assert_eq!(s.len(), 3);
-    assert_eq!((s[0].label.as_str(), s[1].label.as_str(), s[2].label.as_str()), ("femur", "liver", ""));
+    assert_eq!((s[0].label.as_str(), s[1].label.as_str(), s[2].label.as_str()), ("fibre", "grain", ""));
     assert_eq!(s[0].ids, [1, 4, 7]);
     assert_eq!(s[1].ids, [2, 5]);
     assert_eq!(s[2].ids, [3, 6]);
     assert_eq!((s[0].color, s[1].color, s[2].color), (Some(0), Some(1), None));
-    // femur: lines only
+    // fibre: lines only
     near(s[0].total_length_um.unwrap(), 8.5, 1e-12);
     assert!(s[0].total_area_um2.is_none() && s[0].mean.is_none() && s[0].volume_um3.is_none());
     assert_eq!(s[0].pixels, 0);
     assert_eq!(s[0].volume_slices, 0);
-    // liver: areas only, perimeters ignored, pixel weighted mean (10*100 + 50*300)/400 = 40
+    // grain: areas only, perimeters ignored, pixel weighted mean (10*100 + 50*300)/400 = 40
     assert!(s[1].total_length_um.is_none());
     near(s[1].total_area_um2.unwrap(), 400.0, 1e-12);
     assert_eq!(s[1].pixels, 400);

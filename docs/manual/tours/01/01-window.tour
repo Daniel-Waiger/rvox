@@ -1,5 +1,5 @@
 # Chapter 1: the window at a glance, the welcome screen, an error message, tabs, status bar, tooltip.
-# Run with make.sh. Example data: the embryo scan in the cache.
+# Run with make.sh. Example data: the example scan in the cache.
 window 1600 900
 wait 1
 shot welcome crop=region.viewport pad=0 caption=off cursor=off
