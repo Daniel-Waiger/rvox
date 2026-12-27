@@ -55,7 +55,7 @@ mod rows;
 #[cfg(test)]
 mod testutil;
 
-pub use compare::{CompareOptions, ComparePoint, Comparison, Metric, comparison_csv};
+pub use compare::{CompareOptions, ComparePoint, Comparison, CountSource, Metric, comparison_csv, mixed_note};
 pub use rows::{ScanRow, TreeGroup};
 
 use rvox_core::{Error, Result, TargetObject};

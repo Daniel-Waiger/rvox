@@ -205,6 +205,7 @@ pub fn comparison() -> CompareView {
                 stale,
                 reviewed: i < 3,
                 note: if stale { "v2".into() } else { "v3".into() },
+                picked: false,
             }
         })
         .collect();
@@ -213,6 +214,7 @@ pub fn comparison() -> CompareView {
     CompareView {
         measures: vec!["Particles".into(), "Particles per mm²".into(), "Mean particle diameter".into()],
         factors: vec!["Group".into()],
+        sources: vec!["Classifier results only".into(), "Picked results only".into(), "Classifier, else picked (mixed)".into()],
         value_label: "Particles per specimen".into(),
         groups: (0..3).map(|g| CompareGroupView { name: format!("Group {}", LEVELS[g]), color: COLORS[g] }).collect(),
         points,

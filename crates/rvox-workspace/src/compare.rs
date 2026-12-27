@@ -1,9 +1,13 @@
 //! The comparison of the groups of one factor: one number per scan.
+//!
+//! A count that the user picked by hand and a count of a classifier are two different
+//! measurements. [`CountSource`] says which of them take part, and every value says how it
+//! was made, so that the two are never mixed unseen.
 
 use crate::Workspace;
 use crate::rows::StatusCache;
-use rvox_core::{ResultSummary, ReviewStatus};
-use rvox_project::{ResultStatus, StaleReason};
+use rvox_core::{ResultRef, ResultSummary, ReviewStatus};
+use rvox_project::{PICKS_NAME, ResultStatus, StaleReason};
 use rvox_stats::{Axis, Dot, Group, GroupSummary, PairResult, TestResult};
 use std::fmt::Write as _;
 
@@ -73,6 +77,32 @@ impl Metric {
     }
 }
 
+/// Which kind of count takes part in a comparison.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CountSource {
+    /// Only results of a classifier.
+    Classifier,
+    /// Only objects that the user picked by hand.
+    Picked,
+    /// The result of the classifier; for a scan without one, the picked result. The values
+    /// then are of two kinds: [`Comparison::kinds`] counts them.
+    #[default]
+    PreferClassifier,
+}
+
+impl CountSource {
+    pub const ALL: [CountSource; 3] = [CountSource::Classifier, CountSource::Picked, CountSource::PreferClassifier];
+
+    /// The name for the menu and for the origin of the numbers.
+    pub fn label(self) -> &'static str {
+        match self {
+            CountSource::Classifier => "Classifier results only",
+            CountSource::Picked => "Picked results only",
+            CountSource::PreferClassifier => "Classifier, else picked (mixed)",
+        }
+    }
+}
+
 /// Which results take part in a comparison.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct CompareOptions {
@@ -80,8 +110,11 @@ pub struct CompareOptions {
     pub reviewed_only: bool,
     /// Only results that are current.
     pub current_only: bool,
-    /// Only results of this classifier (None: the newest result of each scan).
+    /// The classifier whose results count as classifier results (None: the newest result of
+    /// any classifier of each scan). It says nothing about picked results.
     pub classifier: Option<String>,
+    /// Which kind of count takes part.
+    pub source: CountSource,
     /// The object rules in force.
     pub rules_text: String,
 }
@@ -97,6 +130,22 @@ pub struct ComparePoint {
     /// The result is not current.
     pub stale: bool,
     pub reviewed: bool,
+    /// The classifier of the result; [`PICKS_NAME`] for objects picked by hand.
+    pub method: String,
+    /// The classifier version; 0 for picked objects.
+    pub version: u32,
+}
+
+impl ComparePoint {
+    /// The user picked the objects of this value by hand.
+    pub fn picked(&self) -> bool {
+        self.method == PICKS_NAME
+    }
+
+    /// How the value was made, in words: "picked by hand" or "classifier demo v1".
+    pub fn counted_by(&self) -> String {
+        if self.picked() { "picked by hand".to_string() } else { format!("classifier {} v{}", self.method, self.version) }
+    }
 }
 
 /// Everything of the comparison screen.
@@ -136,7 +185,50 @@ fn why_stale(reason: StaleReason) -> String {
     }
 }
 
+impl Comparison {
+    /// The values that were picked by hand and the values that a classifier made.
+    pub fn kinds(&self) -> (usize, usize) {
+        let picked = self.points.iter().filter(|p| p.picked()).count();
+        (picked, self.points.len() - picked)
+    }
+}
+
+/// The text that says that a comparison holds both kinds of count.
+pub fn mixed_note(picked: usize, classified: usize) -> String {
+    format!("Mixed counts: {picked} value(s) were picked by hand and {classified} made by a classifier. These are two different measurements.")
+}
+
 impl Workspace {
+    /// The source that a comparison starts with: classifier results when there is a
+    /// classifier (one in use, or a stored result of one), else picked results.
+    pub fn default_source(&self, classifier_in_use: bool) -> CountSource {
+        let classified = self.store().project().results.iter().any(|r| r.classifier_name != PICKS_NAME);
+        if classifier_in_use || classified { CountSource::Classifier } else { CountSource::Picked }
+    }
+
+    /// The result of a scan that takes part in a comparison, or why there is none. A result
+    /// that takes part but cannot be used (not reviewed, old, unreadable) is not replaced by
+    /// one of the other kind.
+    fn compared_result(&self, scan: &str, opts: &CompareOptions) -> Result<&ResultRef, String> {
+        let of_scan = || self.store().project().results.iter().rev().filter(|r| r.dataset_id == scan);
+        let classifier = opts.classifier.as_deref();
+        let classified = of_scan().find(|r| r.classifier_name != PICKS_NAME && classifier.is_none_or(|c| r.classifier_name == c));
+        let picked = of_scan().find(|r| r.classifier_name == PICKS_NAME);
+        let found = match opts.source {
+            CountSource::Classifier => classified,
+            CountSource::Picked => picked,
+            CountSource::PreferClassifier => classified.or(picked),
+        };
+        found.ok_or_else(|| match (opts.source, classifier) {
+            (CountSource::Classifier, Some(c)) if picked.is_some() => format!("no result of classifier \"{c}\", only a picked count"),
+            (CountSource::Classifier, Some(c)) => format!("no result of classifier \"{c}\""),
+            (CountSource::Classifier, None) if picked.is_some() => "no classifier result, only a picked count".to_string(),
+            (CountSource::Picked, _) if of_scan().next().is_some() => "no picked count, only a classifier result".to_string(),
+            (CountSource::PreferClassifier, Some(c)) => format!("no result of classifier \"{c}\" and no picked count"),
+            _ => "no result".to_string(),
+        })
+    }
+
     /// The value of one scan, or why it has none.
     fn value_of(
         &self,
@@ -144,14 +236,8 @@ impl Workspace {
         metric: Metric,
         opts: &CompareOptions,
         cache: &mut StatusCache,
-    ) -> Result<(f64, bool, bool), String> {
-        let classifier = opts.classifier.as_deref();
-        let Some(result) = self.shown_result(scan, classifier) else {
-            return Err(match classifier {
-                Some(c) => format!("no result of classifier \"{c}\""),
-                None => "no result".to_string(),
-            });
-        };
+    ) -> Result<ComparePoint, String> {
+        let result = self.compared_result(scan, opts)?;
         let reviewed = result.review == ReviewStatus::Reviewed;
         if opts.reviewed_only && !reviewed {
             return Err("the review is not finished".to_string());
@@ -167,7 +253,16 @@ impl Workspace {
         }
         let summary = self.summary_of_result(result).ok_or("the result files cannot be read")?;
         let value = metric.value(&summary).ok_or_else(|| metric.why_none().to_string())?;
-        Ok((value, status != ResultStatus::Current, reviewed))
+        Ok(ComparePoint {
+            scan: scan.to_string(),
+            display: scan.to_string(),
+            group: 0,
+            value,
+            stale: status != ResultStatus::Current,
+            reviewed,
+            method: result.classifier_name.clone(),
+            version: result.classifier_version,
+        })
     }
 
     /// The comparison of the groups of `factor` for one measure, one value per scan.
@@ -191,13 +286,10 @@ impl Workspace {
                 continue;
             };
             match self.value_of(&d.id, metric, opts, &mut cache) {
-                Ok((value, stale, reviewed)) => by_group[group].push(ComparePoint {
-                    scan: d.id.clone(),
+                Ok(point) => by_group[group].push(ComparePoint {
                     display: names.get(&d.id).unwrap_or(&d.id).clone(),
                     group,
-                    value,
-                    stale,
-                    reviewed,
+                    ..point
                 }),
                 Err(why) => missing.push((d.id.clone(), why)),
             }
@@ -259,15 +351,25 @@ fn comment(out: &mut String, text: &str) {
     let _ = writeln!(out, "# {text}");
 }
 
-/// The comparison as CSV text: one row per scan with a value (`scan` is the scan id), an empty
+/// The comparison as CSV text: one row per scan with a value (`scan` is the scan id, the last
+/// column how the value was made), an empty
 /// line, one row per group, and then the test, its notes, the pairs and the scans without a
 /// value as lines that start with `#`.
 pub fn comparison_csv(c: &Comparison) -> String {
     let yes = |b: bool| if b { "yes" } else { "no" };
-    let mut out = String::from("scan,group,value,reviewed,current\n");
+    let mut out = String::from("scan,group,value,reviewed,current,counted_by\n");
     for p in &c.points {
         let group = c.groups.get(p.group).map_or("", |g| g.name.as_str());
-        let _ = writeln!(out, "{},{},{},{},{}", field(&p.scan), field(group), number(p.value), yes(p.reviewed), yes(!p.stale));
+        let _ = writeln!(
+            out,
+            "{},{},{},{},{},{}",
+            field(&p.scan),
+            field(group),
+            number(p.value),
+            yes(p.reviewed),
+            yes(!p.stale),
+            field(&p.counted_by())
+        );
     }
     out.push_str("\ngroup,n,median,q1,q3,min,max\n");
     for s in &c.summaries {
@@ -275,6 +377,9 @@ pub fn comparison_csv(c: &Comparison) -> String {
         let _ = writeln!(out, "{},{},{}", field(&s.name), s.n, values.join(","));
     }
     comment(&mut out, &format!("Value: {}. One value per specimen.", c.value_label));
+    if let (picked @ 1.., classified @ 1..) = c.kinds() {
+        comment(&mut out, &mixed_note(picked, classified));
+    }
     match &c.test {
         Some(t) => {
             let (statistic, effect) =
@@ -406,8 +511,9 @@ mod tests {
         assert!(why(&c).contains(&"b: the review is not finished".to_string()));
         assert!(c.test.is_none());
 
-        let c = w.compare(Metric::Count, "Group", &CompareOptions { classifier: Some("c".into()), ..options() });
-        assert!(why(&c).contains(&"b: no result of classifier \"c\"".to_string()));
+        let classified = CompareOptions { classifier: Some("c".into()), source: CountSource::Classifier, ..options() };
+        let c = w.compare(Metric::Count, "Group", &classified);
+        assert!(why(&c).contains(&"b: no result of classifier \"c\", only a picked count".to_string()));
         let c = w.compare(Metric::CountPerMm2, "Group", &options());
         assert!(why(&c).contains(&"a: the result has no surface area of the specimen".to_string()));
         let c = w.compare(Metric::Count, "Nope", &options());
@@ -437,6 +543,57 @@ mod tests {
     }
 
     #[test]
+    fn picked_and_classifier_counts_are_not_mixed_unseen() {
+        let (_d, mut w) = workspace(&["a", "b", "c", "d", "e"]);
+        for (id, level) in [("a", "A"), ("b", "A"), ("c", "B"), ("d", "B"), ("e", "B")] {
+            w.set_level(id, "Group", level).unwrap();
+        }
+        assert_eq!((w.default_source(false), w.default_source(true)), (CountSource::Picked, CountSource::Classifier));
+        let v1 = classifier(&mut w, "c");
+        let other = classifier(&mut w, "other");
+        add_result(&mut w, "a", Some(&v1), Some(&summary(10)));
+        add_result(&mut w, "b", None, Some(&summary(12)));
+        add_result(&mut w, "c", Some(&v1), Some(&summary(3)));
+        add_result(&mut w, "c", None, Some(&summary(4)));
+        add_result(&mut w, "d", Some(&other), Some(&summary(9)));
+        assert_eq!(w.default_source(false), CountSource::Classifier);
+
+        let why = |c: &Comparison| c.missing.iter().map(|(s, w)| format!("{s}: {w}")).collect::<Vec<_>>();
+        let values = |c: &Comparison| c.points.iter().map(|p| (p.scan.clone(), p.value, p.counted_by())).collect::<Vec<_>>();
+        let v = |s: &str, x: f64, by: &str| (s.to_string(), x, by.to_string());
+        let with = |source| CompareOptions { classifier: Some("c".into()), source, ..options() };
+
+        let c = w.compare(Metric::Count, "Group", &with(CountSource::Classifier));
+        assert_eq!(values(&c), [v("a", 10.0, "classifier c v1"), v("c", 3.0, "classifier c v1")]);
+        assert_eq!(c.kinds(), (0, 2));
+        assert_eq!(why(&c), ["b: no result of classifier \"c\", only a picked count", "d: no result of classifier \"c\"", "e: no result of classifier \"c\""]);
+        assert!(!comparison_csv(&c).contains("Mixed"));
+
+        let c = w.compare(Metric::Count, "Group", &with(CountSource::Picked));
+        assert_eq!(values(&c), [v("b", 12.0, "picked by hand"), v("c", 4.0, "picked by hand")]);
+        assert_eq!(why(&c), ["a: no picked count, only a classifier result", "d: no picked count, only a classifier result", "e: no result"]);
+
+        let c = w.compare(Metric::Count, "Group", &with(CountSource::PreferClassifier));
+        assert_eq!(values(&c), [v("a", 10.0, "classifier c v1"), v("b", 12.0, "picked by hand"), v("c", 3.0, "classifier c v1")]);
+        assert_eq!(c.kinds(), (1, 2));
+        assert_eq!(why(&c), ["d: no result of classifier \"c\" and no picked count", "e: no result of classifier \"c\" and no picked count"]);
+        let text = comparison_csv(&c);
+        assert!(text.starts_with("scan,group,value,reviewed,current,counted_by\na,A,10,no,yes,classifier c v1\nb,A,12,no,yes,picked by hand\n"), "{text}");
+        assert!(text.contains("# Mixed counts: 1 value(s) were picked by hand and 2 made by a classifier."), "{text}");
+
+        // without a classifier in use, the newest result of any classifier is a classifier result
+        let any = CompareOptions { source: CountSource::Classifier, ..options() };
+        let c = w.compare(Metric::Count, "Group", &any);
+        assert_eq!(c.points.len(), 3);
+        assert_eq!(why(&c), ["b: no classifier result, only a picked count", "e: no result"]);
+
+        // a classifier result that is left out is not replaced by the picked one
+        let c = w.compare(Metric::Count, "Group", &CompareOptions { reviewed_only: true, ..with(CountSource::PreferClassifier) });
+        assert!(c.points.is_empty());
+        assert!(why(&c).contains(&"c: the review is not finished".to_string()));
+    }
+
+    #[test]
     fn sizes_need_the_voxel_size() {
         let (dir, mut w) = workspace(&["a"]);
         let plain = dir.path().join("plain");
@@ -460,8 +617,8 @@ mod tests {
         w.set_level("s12", "Group", "").unwrap();
         let text = comparison_csv(&w.compare(Metric::Count, "Group", &options()));
         let lines: Vec<&str> = text.lines().collect();
-        assert_eq!(lines[0], "scan,group,value,reviewed,current");
-        assert_eq!(lines[1], "s01,\"A, first\",214,no,yes");
+        assert_eq!(lines[0], "scan,group,value,reviewed,current,counted_by");
+        assert_eq!(lines[1], "s01,\"A, first\",214,no,yes,picked by hand");
         assert_eq!(lines[12], "");
         assert_eq!(lines[13], "group,n,median,q1,q3,min,max");
         assert_eq!(lines[14], "\"A, first\",4,207.5,197.75,221.25,188,243");

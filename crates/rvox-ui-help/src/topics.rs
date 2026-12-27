@@ -446,6 +446,8 @@ pub(crate) const ALL: &[Topic] = &[
     t("compare", "Compare tab", "Compare the groups. One specimen gives one value."),
     t("compare.measure", "Measure", "The number that is compared, one for each specimen."),
     t("compare.group-by", "Group by", "The factor whose groups the plot and the test use."),
+    t("compare.source", "Counts", "Which counts take part: of a classifier, picked by hand, or both, marked."),
+    t("compare.mixed", "Mixed counts", "Picked and classifier counts are different measurements. Diamonds are picked."),
     t("compare.reviewed", "Only reviewed counts", "Leave out the scans whose count you did not check."),
     t("compare.current", "Only current results", "Leave out results of an older classifier or other rules."),
     t("compare.export", "Export table", "Save the values and the test as a CSV file."),

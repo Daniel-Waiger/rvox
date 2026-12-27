@@ -1,0 +1,44 @@
+# The Compare tab with picked and classifier counts.
+#
+# 1. Make the demo project with --picks (the two scans without a classifier result then have a
+#    picked count):
+#      cargo run -p rvox-app --example make_analysis_demo -- <scratch>/demo --picks
+# 2. Run this tour with the project opened at start:
+#      RVOX_ANALYSIS_PROJECT=<scratch>/demo/demo.rvoxproj \
+#        rvox --tour docs/dev/tours/analysis-compare-counts.tour --tour-out <scratch>/out
+#
+# Expected: at the start "Classifier results only" with 4, 4 and 2 dots and two scans named as
+# left out; in the mixed choice 4 dots in group C, two of them diamonds, and a warning; with
+# picked results only 2 diamonds.
+
+window 1600 900
+tab compare
+wait target text:"Test across groups" timeout=120
+section "Dataset" close
+wait 1
+shot counts-classifier caption=off cursor=off
+
+# The choice in the side panel. ("text[1]" is the entry of the side panel.)
+click text:"Classifier, else picked (mixed)"
+wait 3
+shot counts-mixed caption=off cursor=off
+# Manual pictures (the "m09-" shots) go to docs/manual/img/09 without that prefix.
+move win:0.75,0.99
+wait 0.5
+shot m09-compare-mixed cursor=off
+
+# The table says how each value was made.
+wheel region.compare -40 dur=0.8
+wait 1
+shot counts-mixed-table caption=off cursor=off
+wheel region.compare 40 dur=0.8
+wait 1
+
+click text:"Picked results only"
+wait 3
+shot counts-picked caption=off cursor=off
+
+# The same choice in the tool row of the tab.
+click compare.source
+wait 0.5
+shot counts-menu caption=off cursor=off

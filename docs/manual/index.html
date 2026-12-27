@@ -7188,6 +7188,10 @@ In the read-only mode the project tree shows <strong>Read-only: nothing can be c
 <td>The factor whose groups the plot and the test use.</td>
 </tr>
 <tr>
+<td><a id="compare.source"></a><strong>Counts</strong></td>
+<td>Which counts take part. See <a href="#compare.mixed">Picked and classifier counts</a>.</td>
+</tr>
+<tr>
 <td><a id="compare.reviewed"></a><strong>Only reviewed counts</strong></td>
 <td>Leaves out the scans whose count you did not review.</td>
 </tr>
@@ -7209,11 +7213,11 @@ In the read-only mode the project tree shows <strong>Read-only: nothing can be c
 </tr>
 <tr>
 <td><a id="compare.legend"></a>Legend</td>
-<td>Filled dot: current result. Hollow dot: older result.</td>
+<td>Filled dot: current result. Hollow dot: older result. Diamond: picked by hand.</td>
 </tr>
 <tr>
 <td><a id="compare.sources"></a><strong>Where the numbers come from</strong></td>
-<td>The classifier, the rules, the filters and the scans. Each exported table holds these lines.</td>
+<td>The kind of count, the classifier, the rules, the filters and the scans. Each exported table holds these lines.</td>
 </tr>
 </tbody>
 </table>
@@ -7248,7 +7252,44 @@ In the read-only mode the project tree shows <strong>Read-only: nothing can be c
 </tr>
 </tbody>
 </table>
-<p>When a classifier is in use, only its results take part. A scan that has only a picked result then shows as "no result of classifier". The list <strong>Scans without a value</strong> names each scan that is left out, and why.</p>
+<p><a id="compare.mixed"></a></p>
+<h3 id="picked-and-classifier-counts">Picked and classifier counts</h3>
+<p class="short"><strong>In short:</strong> A count that you picked by hand and a count of a classifier are two different measurements. RVox mixes them only when you choose it, and then marks each value.</p>
+<p><strong>Details</strong></p>
+<p><img alt="The Compare tab in the mixed choice: a warning above the plot and diamonds for picked counts" src="img/09/compare-mixed.png"></p>
+<p><em>Two scans of group C have a picked count. Their dots are diamonds, and a warning is above the plot.</em></p>
+<table>
+<thead>
+<tr>
+<th>Choice in <strong>Counts</strong></th>
+<th>Which scans have a value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Classifier results only</strong></td>
+<td>Scans with a result of the classifier in use. Without a classifier in use: of any classifier.</td>
+</tr>
+<tr>
+<td><strong>Picked results only</strong></td>
+<td>Scans with a saved picked count.</td>
+</tr>
+<tr>
+<td><strong>Classifier, else picked (mixed)</strong></td>
+<td>The classifier result. For a scan without one, the picked count.</td>
+</tr>
+</tbody>
+</table>
+<p>RVox starts with <strong>Classifier results only</strong> when a classifier is in use or a classifier result is stored. Else it starts with <strong>Picked results only</strong>. The list <strong>Scans without a value</strong> names each scan that is left out, and why.</p>
+<p>In the mixed choice:</p>
+<ul>
+<li>A picked value has a diamond in the plot, and a circle stays a classifier value.</li>
+<li>The column <strong>Result</strong> of the table says <strong>picked by hand</strong> or the classifier version.</li>
+<li>An amber warning gives the number of values of each kind.</li>
+<li><strong>Where the numbers come from</strong> and the exported table name the scans with a picked count. The column <code>counted_by</code> says for each value how it was made.</li>
+</ul>
+<p>A classifier result that the filters leave out is not replaced by the picked count of the scan.</p>
+<p class="caution"><strong>CAUTION:</strong> In the mixed choice the test uses both kinds of value as one. A difference between the groups can then come from the way of counting. Count all scans the same way before you report a result.</p>
 <p><a id="compare.test"></a></p>
 <h3 id="the-test">The test</h3>
 <p class="short"><strong>In short:</strong> The test asks how often groups that do not differ would give a difference as large as yours. The answer is the p-value.</p>

@@ -9,6 +9,8 @@
 #
 # Expected: groups A, B, C with 4, 4 and 2 dots, medians near 12, 6 and 2, one hollow dot in
 # group B, and the two scans of group C without a result named as missing.
+#
+# analysis-compare-counts.tour shows the choice of picked and classifier counts.
 
 # No phantom is loaded: the Compare tab needs no volume. (A loaded volume that is not a scan of
 # the project changes the counting settings, and every result would then show as older.) Without

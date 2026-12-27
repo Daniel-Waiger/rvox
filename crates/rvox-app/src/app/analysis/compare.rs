@@ -5,6 +5,10 @@
 //! it runs in a thread: it starts when the tab is shown and again when the project, the
 //! measure, the factor or a filter changed. The old numbers stay on screen until then.
 //!
+//! A count that was picked by hand and a count of a classifier are two different
+//! measurements. "Counts" says which of them take part ([`CountSource`]); in the mixed
+//! choice every dot, row and exported line says how its value was made.
+//!
 //! For tours: `RVOX_COMPARE_DEMO=<folder>` opens that project when none is open
 //! (`<folder>` can be the output folder of the example `make_analysis_demo`).
 
@@ -12,7 +16,7 @@ use super::super::RvoxApp;
 use crate::sections;
 use rvox_ui_analysis::{CompareAction, CompareGroupView, ComparePointView, CompareState, CompareView, compare_view};
 use rvox_ui_help::tip;
-use rvox_workspace::{CompareOptions, Comparison, Metric, ScanRow, Workspace, comparison_csv};
+use rvox_workspace::{CompareOptions, Comparison, CountSource, Metric, Workspace, comparison_csv};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
@@ -40,6 +44,10 @@ const NO_PROJECT: &str = "Open or create a project to compare groups.";
 pub(in crate::app) struct Screen {
     /// The measure and the filters that the user chose. The factor follows `Analysis::factor`.
     state: CompareState,
+    /// Which counts take part, when the user chose it; else [`Workspace::default_source`].
+    source: Option<CountSource>,
+    /// The project that `source` was chosen for.
+    source_of: PathBuf,
     /// What the running or finished computation was asked for.
     asked: Option<Request>,
     running: Option<Receiver<Result<Computed, String>>>,
@@ -57,6 +65,7 @@ struct Request {
     changes: u64,
     metric: Metric,
     factor: String,
+    source: CountSource,
     reviewed_only: bool,
     current_only: bool,
     /// Name and version of the classifier in use.
@@ -142,11 +151,13 @@ fn refresh(app: &mut RvoxApp, ctx: &egui::Context) {
         analysis.compare.shown = None;
         return;
     };
+    let source = effective_source(&mut analysis.compare, w, analysis.classifier.is_some());
     let request = Request {
         folder: w.store().folder().to_path_buf(),
         changes: analysis.changes,
         metric: Metric::ALL[analysis.compare.state.measure.min(Metric::ALL.len() - 1)],
         factor: effective_factor(&analysis.factor, &factor_names(w)),
+        source,
         reviewed_only: analysis.compare.state.reviewed_only,
         current_only: analysis.compare.state.current_only,
         classifier: analysis.classifier.as_ref().map(|(r, _)| (r.name.clone(), r.version)),
@@ -172,6 +183,19 @@ fn refresh(app: &mut RvoxApp, ctx: &egui::Context) {
     });
 }
 
+/// The counts that take part: the user's choice for this project, else the start value.
+fn effective_source(screen: &mut Screen, w: &Workspace, classifier_in_use: bool) -> CountSource {
+    if screen.source_of != w.store().folder() {
+        screen.source_of = w.store().folder().to_path_buf();
+        screen.source = None;
+    }
+    screen.source.unwrap_or_else(|| w.default_source(classifier_in_use))
+}
+
+fn source_index(source: CountSource) -> usize {
+    CountSource::ALL.iter().position(|&s| s == source).unwrap_or(0)
+}
+
 /// The rules text of the newest result (of `classifier`, when given), from its
 /// `provenance.json`. Used when no counting settings are open.
 fn newest_rules(w: &Workspace, classifier: Option<&str>) -> Option<String> {
@@ -186,32 +210,31 @@ fn newest_rules(w: &Workspace, classifier: Option<&str>) -> Option<String> {
 /// The comparison and everything that is shown with it.
 fn compute(w: &Workspace, request: &Request) -> Computed {
     let classifier = request.classifier.as_ref().map(|(name, _)| name.as_str());
-    let rules = request.rules.clone().or_else(|| newest_rules(w, classifier)).unwrap_or_default();
+    // Without counting settings the rules of the newest result of the compared kind hold.
+    let of_kind = if request.source == CountSource::Picked { Some("picks") } else { classifier };
+    let rules = request.rules.clone().or_else(|| newest_rules(w, of_kind)).unwrap_or_default();
     let options = CompareOptions {
+        source: request.source,
         reviewed_only: request.reviewed_only,
         current_only: request.current_only,
         classifier: classifier.map(str::to_string),
         rules_text: rules.clone(),
     };
     let comparison = w.compare(request.metric, &request.factor, &options);
-    let rows = w.rows(classifier, &rules);
-    let provenance = provenance(w, request, &rules, &comparison, &rows);
-    let view = view_of(w, &comparison, &rows);
+    let provenance = provenance(w, request, &rules, &comparison);
+    let view = view_of(w, &comparison);
     Computed { view, comparison, provenance }
 }
 
-/// "demo v1", or "picks" for objects that the user picked.
-fn classifier_label(name: &str, version: u32) -> String {
-    if version == 0 { name.to_string() } else { format!("{name} v{version}") }
+/// "demo v1", or "picked by hand".
+fn made_by(name: &str, version: u32) -> String {
+    if version == 0 { "picked by hand".to_string() } else { format!("{name} v{version}") }
 }
 
 /// The comparison as the plain view struct of the UI piece.
-fn view_of(w: &Workspace, c: &Comparison, rows: &[ScanRow]) -> CompareView {
-    let made_by: BTreeMap<&str, String> = rows
-        .iter()
-        .filter_map(|r| r.classifier.as_ref().map(|(n, v)| (r.id.as_str(), classifier_label(n, *v))))
-        .collect();
+fn view_of(w: &Workspace, c: &Comparison) -> CompareView {
     CompareView {
+        sources: CountSource::ALL.iter().map(|s| s.label().to_string()).collect(),
         measures: Metric::ALL.iter().map(|m| m.label().to_string()).collect(),
         factors: factor_names(w),
         value_label: c.value_label.clone(),
@@ -233,7 +256,8 @@ fn view_of(w: &Workspace, c: &Comparison, rows: &[ScanRow]) -> CompareView {
                 value: p.value,
                 stale: p.stale,
                 reviewed: p.reviewed,
-                note: made_by.get(p.scan.as_str()).cloned().unwrap_or_default(),
+                note: made_by(&p.method, p.version),
+                picked: p.picked(),
             })
             .collect(),
         summaries: c.summaries.clone(),
@@ -279,20 +303,26 @@ fn rule_lines(text: &str) -> Vec<String> {
     lines
 }
 
-/// "Where the numbers come from": classifier, rules, filters, scans and program.
-fn provenance(w: &Workspace, request: &Request, rules: &str, c: &Comparison, rows: &[ScanRow]) -> Vec<String> {
-    let mut lines = vec![match &request.classifier {
-        Some((name, version)) => format!("Classifier in use: {}", classifier_label(name, *version)),
-        None => "Classifier in use: none loaded, the newest result of each scan counts".to_string(),
-    }];
+/// "Where the numbers come from": kind of count, classifier, rules, filters, scans and
+/// program.
+fn provenance(w: &Workspace, request: &Request, rules: &str, c: &Comparison) -> Vec<String> {
+    let mut lines = vec![format!("Counts: {}", request.source.label())];
+    lines.push(match &request.classifier {
+        Some((name, version)) => format!("Classifier in use: {}", made_by(name, *version)),
+        None => "Classifier in use: none loaded, the newest classifier result of each scan is meant".to_string(),
+    });
     let mut used: BTreeMap<String, usize> = BTreeMap::new();
     for p in &c.points {
-        if let Some((name, version)) = rows.iter().find(|r| r.id == p.scan).and_then(|r| r.classifier.as_ref()) {
-            *used.entry(classifier_label(name, *version)).or_default() += 1;
-        }
+        *used.entry(made_by(&p.method, p.version)).or_default() += 1;
     }
     for (label, n) in used {
         lines.push(format!("Values made by: {label} ({n} {})", if n == 1 { "scan" } else { "scans" }));
+    }
+    let (picked, classified) = c.kinds();
+    if picked > 0 && classified > 0 {
+        lines.push(rvox_workspace::mixed_note(picked, classified));
+        let names: Vec<String> = c.points.iter().filter(|p| p.picked()).map(|p| w.display_name(&p.scan)).collect();
+        lines.push(format!("Picked by hand: {}", names.join(", ")));
     }
     if request.rules.is_none() && !rules.is_empty() {
         lines.push("No counting settings are open: the rules of the newest result are used".to_string());
@@ -376,6 +406,14 @@ fn apply(app: &mut RvoxApp, ctx: &egui::Context, action: Option<CompareAction>) 
     match action {
         None => return,
         Some(CompareAction::Changed) => {
+            // A choice of the counts holds until another project is open.
+            let screen = &mut app.analysis.compare;
+            if let Some(w) = &app.analysis.workspace {
+                let now = effective_source(screen, w, app.analysis.classifier.is_some());
+                if screen.state.source != source_index(now) {
+                    screen.source = CountSource::ALL.get(screen.state.source).copied();
+                }
+            }
             // The factor is shared with the project tree.
             let screen = &app.analysis.compare;
             let chosen = app.analysis.workspace.as_ref().and_then(|w| factor_names(w).get(screen.state.factor).cloned());
@@ -398,6 +436,9 @@ fn follow_factor(app: &mut RvoxApp) {
     let factors = factor_names(w);
     let now = effective_factor(&app.analysis.factor, &factors);
     app.analysis.compare.state.factor = factors.iter().position(|f| *f == now).unwrap_or(0);
+    let in_use = app.analysis.classifier.is_some();
+    let source = effective_source(&mut app.analysis.compare, w, in_use);
+    app.analysis.compare.state.source = source_index(source);
 }
 
 /// The central area of the Compare tab.
@@ -449,6 +490,14 @@ fn choices(ui: &mut egui::Ui, factors: &[String], blind: bool, state: &mut Compa
         }
     });
     tip(measures.response, "compare.measure");
+    ui.add_space(4.0);
+    ui.label("Counts");
+    let sources = ui.vertical(|ui| {
+        for (i, source) in CountSource::ALL.iter().enumerate() {
+            changed |= ui.selectable_value(&mut state.source, i, source.label()).changed();
+        }
+    });
+    tip(sources.response, "compare.source");
     ui.add_space(4.0);
     ui.horizontal(|ui| {
         ui.label("Group by");
@@ -575,6 +624,7 @@ mod tests {
             changes: 0,
             metric: Metric::Count,
             factor: "Group".to_string(),
+            source: w.default_source(false),
             reviewed_only: false,
             current_only: false,
             classifier: None,
@@ -591,9 +641,13 @@ mod tests {
         assert_eq!(v.factors, ["Group"]);
         assert_eq!(v.groups.iter().map(|g| (g.name.as_str(), g.color)).collect::<Vec<_>>(), [("A", GROUP_COLORS[0]), ("B", GROUP_COLORS[1])]);
         let points: Vec<_> = v.points.iter().map(|p| (p.name.as_str(), p.group, p.value, p.stale, p.note.as_str())).collect();
-        assert_eq!(points, [("a", 0, 5.0, false, "picks"), ("b", 0, 7.0, false, "picks"), ("c", 1, 2.0, false, "picks")]);
+        let by = "picked by hand";
+        assert_eq!(points, [("a", 0, 5.0, false, by), ("b", 0, 7.0, false, by), ("c", 1, 2.0, false, by)]);
+        assert!(v.points.iter().all(|p| p.picked));
+        assert_eq!(v.sources.len(), 3);
         assert_eq!(v.missing, [("d".to_string(), "no result".to_string())]);
-        assert!(c.provenance.iter().any(|l| l == "Values made by: picks (3 scans)"), "{:?}", c.provenance);
+        assert_eq!(c.provenance[0], "Counts: Picked results only");
+        assert!(c.provenance.iter().any(|l| l == "Values made by: picked by hand (3 scans)"), "{:?}", c.provenance);
         assert!(c.provenance.iter().any(|l| l.starts_with("Size rule: one particle is 14 to 25 ")), "{:?}", c.provenance);
         assert!(c.provenance.iter().any(|l| l == "Scans with a value: 3, without: 1"));
     }
@@ -613,12 +667,55 @@ mod tests {
         let (_d, w) = study();
         let c = compute(&w, &request(&w, Some(settings().text())));
         let text = export_text(&c);
-        assert!(text.starts_with("scan,group,value,reviewed,current\na,A,5,"), "{text}");
+        assert!(text.starts_with("scan,group,value,reviewed,current,counted_by\na,A,5,"), "{text}");
         let end = text.split_once("# Where the numbers come from:\n").unwrap().1;
         assert_eq!(end.lines().count(), c.provenance.len());
         assert!(end.lines().all(|l| l.starts_with("# ")));
         assert!(end.contains(concat!("# Program: RVox ", env!("CARGO_PKG_VERSION"))));
         assert!(end.contains("# No value for d: no result"));
+    }
+
+    #[test]
+    fn a_mixed_comparison_says_so_in_every_place() {
+        let (_d, mut w) = study();
+        // Scan d, without a picked count, gets a classifier result.
+        let classifier = w
+            .store_mut()
+            .add_classifier(&rvox_core::PixelClassifier {
+                name: "k".into(),
+                version: 0,
+                classes: vec![rvox_core::ClassDef { name: "a".into(), color: [0; 3] }],
+                features: Default::default(),
+                forest: rvox_core::Forest { num_classes: 1, num_features: 1, tree_roots: vec![], nodes: vec![], leaf_probs: vec![] },
+                trained_voxel_um: 2.5,
+                training: Default::default(),
+            })
+            .unwrap();
+        let table = ObjectTable::new(objects(3), &settings().rules, "k");
+        let id = w.store().project().datasets[3].id.clone();
+        save_result(w.store_mut(), &id, &Method::Classifier(classifier), &settings(), &table).unwrap();
+        w.save().unwrap();
+
+        let mixed = Request { source: CountSource::PreferClassifier, ..request(&w, Some(settings().text())) };
+        let c = compute(&w, &mixed);
+        assert_eq!(c.view.points.iter().map(|p| (p.name.as_str(), p.picked)).collect::<Vec<_>>(), [("a", true), ("b", true), ("c", true), ("d", false)]);
+        assert_eq!(c.view.points[3].note, "k v1");
+        let text = export_text(&c);
+        for line in [
+            "a,A,5,no,yes,picked by hand\n",
+            "d,B,3,no,yes,classifier k v1\n",
+            "# Counts: Classifier, else picked (mixed)\n",
+            "# Mixed counts: 3 value(s) were picked by hand and 1 made by a classifier.",
+            "# Picked by hand: a, b, c\n",
+        ] {
+            assert!(text.contains(line), "{line:?} not in\n{text}");
+        }
+        // The start value with a classifier result: classifier only, and the others are named.
+        let c = compute(&w, &request(&w, Some(settings().text())));
+        assert_eq!(c.view.points.len(), 1);
+        assert_eq!(c.view.missing.len(), 3);
+        assert!(c.view.missing.iter().all(|(_, why)| why == "no classifier result, only a picked count"), "{:?}", c.view.missing);
+        assert!(!export_text(&c).contains("Mixed counts"));
     }
 
     #[test]

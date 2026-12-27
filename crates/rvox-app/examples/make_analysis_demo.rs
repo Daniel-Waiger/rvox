@@ -3,6 +3,7 @@
 //! ```sh
 //! cargo run -p rvox-app --example make_analysis_demo -- <folder>            # all results current
 //! cargo run -p rvox-app --example make_analysis_demo -- <folder> --older    # one result is "not current"
+//! cargo run -p rvox-app --example make_analysis_demo -- <folder> --picks    # picked counts too
 //! ```
 //!
 //! It writes into `<folder>` (which must not hold a demo already):
@@ -17,6 +18,8 @@
 //!   (`CountSettings::for_object(35.0, 5.0, 1)` with specimen class 0). The last 2 scans have
 //!   no result. The first 5 results are marked as reviewed. With `--older`, the result of
 //!   the 7th scan is made with another size rule, so it shows as "not current".
+//! * with `--picks`, the 2 scans without a classifier result have a count that stands for one
+//!   picked by hand (the same engine, stored as picked objects).
 //!
 //! Open the project in the program with `RVOX_ANALYSIS_PROJECT=<folder>/demo.rvoxproj rvox`.
 //! The numbers are the same on every run.
@@ -172,18 +175,33 @@ fn settings(diameter_um: f64) -> CountSettings {
     CountSettings { specimen_class: Some(0), ..CountSettings::for_object(diameter_um, VOXEL_UM, 1) }
 }
 
+/// Store a count of one scan as picked objects. The count comes from the same engine as the
+/// classifier results; only the way it is stored differs.
+fn save_picked(w: &mut Workspace, folder: &Path, id: &str, data: Vec<u8>, cancel: &CancelToken) -> anyhow::Result<u32> {
+    let settings = settings(DIAMETER_UM);
+    let labels = folder.join("picked.rvseg");
+    write_labels(&labels, &data)?;
+    let volume = Volume::from_u8(Dims::new(N, N, N), [VOXEL_UM; 3], data)?;
+    let counted = count_from_labels(&labels, &volume, &settings, cancel, None)?;
+    std::fs::remove_file(&labels).context("remove the labels of a picked count")?;
+    save_result(w.store_mut(), id, &Method::Picks, &settings, &counted.table)?;
+    Ok(counted.table.summary().total)
+}
+
 fn main() -> anyhow::Result<()> {
     let mut folder = None;
     let mut older = false;
+    let mut picks = false;
     for arg in std::env::args_os().skip(1) {
         match arg.to_str() {
             Some("--older") => older = true,
+            Some("--picks") => picks = true,
             Some(a) if a.starts_with('-') => bail!("unknown option {a}"),
             _ if folder.is_none() => folder = Some(PathBuf::from(arg)),
             _ => bail!("give one folder"),
         }
     }
-    let Some(folder) = folder else { bail!("usage: make_analysis_demo <folder> [--older]") };
+    let Some(folder) = folder else { bail!("usage: make_analysis_demo <folder> [--older] [--picks]") };
     let project = folder.join("demo.rvoxproj");
     let scans = folder.join("scans");
     if project.exists() || scans.exists() {
@@ -210,6 +228,11 @@ fn main() -> anyhow::Result<()> {
         let id = w.add_scan(&source)?;
         w.set_level(&id, "Group", level)?;
         if i >= WITH_RESULT {
+            if picks {
+                let total = save_picked(&mut w, &folder, &id, data, &cancel)?;
+                println!("{id:<12} {level:<6} {balls:>5} {total:>8}            -  picked by hand");
+                continue;
+            }
             println!("{id:<12} {level:<6} {balls:>5}        -            -  none");
             continue;
         }

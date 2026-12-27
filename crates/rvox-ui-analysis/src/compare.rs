@@ -1,6 +1,6 @@
 //! The Compare tab: one dot per specimen, the test across the groups, the pairs and the scans.
 
-use crate::common::{AMBER, Icon, hint, icon, mark_line, rgb, short, sideways, swatch};
+use crate::common::{AMBER, Icon, hint, icon, mark_line, rgb, short, sideways, swatch, warning_box};
 use crate::plot::{PlotGeometry, hit_dot};
 use egui::{Align2, Color32, FontId, Pos2, Rect, Sense, Stroke, Ui, vec2};
 use rvox_stats::{Axis, Dot, GroupSummary, PairResult, TestResult};
@@ -30,6 +30,9 @@ pub struct ComparePointView {
     pub reviewed: bool,
     /// For example the classifier of the result, "v3".
     pub note: String,
+    /// The user picked the objects of this value by hand: another measurement than a count
+    /// of a classifier. Its dot is a diamond.
+    pub picked: bool,
 }
 
 /// What the program knows.
@@ -39,6 +42,8 @@ pub struct CompareView {
     pub measures: Vec<String>,
     /// Names of the factors to group by.
     pub factors: Vec<String>,
+    /// Names of the choices of which counts take part.
+    pub sources: Vec<String>,
     /// What the value axis shows, for example "Particles per specimen".
     pub value_label: String,
     pub groups: Vec<CompareGroupView>,
@@ -60,6 +65,7 @@ impl Default for CompareView {
         Self {
             measures: Vec::new(),
             factors: Vec::new(),
+            sources: Vec::new(),
             value_label: String::new(),
             groups: Vec::new(),
             points: Vec::new(),
@@ -82,6 +88,8 @@ pub struct CompareState {
     pub measure: usize,
     /// Index into [`CompareView::factors`].
     pub factor: usize,
+    /// Index into [`CompareView::sources`].
+    pub source: usize,
     pub reviewed_only: bool,
     pub current_only: bool,
 }
@@ -155,14 +163,14 @@ fn tool_row(ui: &mut Ui, view: &CompareView, state: &mut CompareState) -> Option
         let a = if own_line { ui.horizontal(&mut measure).inner } else { measure(ui) };
         let mut factor = |ui: &mut Ui| picker(ui, "Group by", "rvox_compare_factor", &view.factors, &mut state.factor, "compare.group-by");
         let b = if own_line { ui.horizontal(&mut factor).inner } else { factor(ui) };
-        a || b
+        let mut source = |ui: &mut Ui| picker(ui, "Counts", "rvox_compare_source", &view.sources, &mut state.source, "compare.source");
+        let c = if own_line { ui.horizontal(&mut source).inner } else { source(ui) };
+        a || b || c
     };
-    let narrow = ui.available_width() < 640.0;
-    let mut changed = narrow && pickers(ui, state, true);
+    // The three pickers take one line when it is wide enough; the filters take the next.
+    let narrow = ui.available_width() < 720.0;
+    let mut changed = if narrow { pickers(ui, state, true) } else { ui.horizontal(|ui| pickers(ui, state, false)).inner };
     ui.horizontal_wrapped(|ui| {
-        if !narrow {
-            changed |= pickers(ui, state, false);
-        }
         changed |= tip(ui.checkbox(&mut state.reviewed_only, "Only reviewed counts"), "compare.reviewed").changed();
         changed |= tip(ui.checkbox(&mut state.current_only, "Only current results"), "compare.current").changed();
         if changed {
@@ -198,6 +206,39 @@ fn warning(ui: &mut Ui, view: &CompareView) {
         })
         .response;
     tip(r, "compare.stale");
+}
+
+/// How many of the values were picked by hand, and how many a classifier made.
+fn kinds(view: &CompareView) -> (usize, usize) {
+    let picked = view.points.iter().filter(|p| p.picked).count();
+    (picked, view.points.len() - picked)
+}
+
+/// The warning when the values are of both kinds.
+fn mixed_warning(ui: &mut Ui, view: &CompareView) {
+    let (picked, classified) = kinds(view);
+    if picked == 0 || classified == 0 {
+        return;
+    }
+    let text = format!(
+        "Mixed counts: {picked} of {} values were picked by hand (diamonds), {classified} were made by a classifier (circles). These are two different measurements, and the test below uses both.",
+        view.points.len()
+    );
+    tip(warning_box(ui, &text), "compare.mixed");
+}
+
+/// A dot of the plot or of the legend: a circle for a classifier count, a diamond for a
+/// picked one; filled when the result is current, else only its outline.
+fn mark(p: &egui::Painter, at: Pos2, radius: f32, color: Color32, back: Color32, picked: bool, stale: bool) {
+    let (fill, line) = if stale { (back, Stroke::new(2.0, color)) } else { (color, Stroke::new(1.0, back)) };
+    if picked {
+        // As wide as the circle is large, so that both can be hit the same way.
+        let r = radius * 1.25 - if stale { 1.0 } else { 0.0 };
+        let points = vec![at + vec2(0.0, -r), at + vec2(r, 0.0), at + vec2(0.0, r), at + vec2(-r, 0.0)];
+        p.add(egui::Shape::convex_polygon(points, fill, line));
+    } else {
+        p.circle(at, if stale { radius - 1.0 } else { radius }, fill, line);
+    }
 }
 
 /// Width of the plot area and the labels around it.
@@ -262,11 +303,9 @@ fn dot_plot(ui: &mut Ui, view: &CompareView, max_width: f32) -> Option<CompareAc
         let at = Pos2::new(g.x(dot.group, dot.x_offset), g.y(dot.value));
         let point = point_of_dot(&view.points, dot);
         let color = rgb(group.color);
-        if point.is_some_and(|i| view.points[i].stale) {
-            p.circle(at, radius - 1.0, back, Stroke::new(2.0, color));
-        } else {
-            p.circle(at, radius, color, Stroke::new(1.0, back));
-        }
+        let picked = point.is_some_and(|i| view.points[i].picked);
+        let stale = point.is_some_and(|i| view.points[i].stale);
+        mark(&p, at, radius, color, back, picked, stale);
         centres.push(at);
         of_dot.push(point);
     }
@@ -284,17 +323,26 @@ fn dot_plot(ui: &mut Ui, view: &CompareView, max_width: f32) -> Option<CompareAc
     action
 }
 
-fn legend(ui: &mut Ui) {
+fn legend(ui: &mut Ui, view: &CompareView) {
+    let picked = kinds(view).0 > 0;
     let r = ui.horizontal_wrapped(|ui| {
         let ink = ui.visuals().strong_text_color();
         let weak = Color32::from_gray(156);
-        for (kind, text) in [(0, "current result"), (1, "not current"), (2, "group median")] {
+        let entries = [(0, "current result"), (1, "not current"), (2, "group median"), (3, "picked by hand")];
+        for (kind, text) in entries.into_iter().take(if picked { 4 } else { 3 }) {
             let (rect, _) = ui.allocate_exact_size(vec2(14.0, 12.0), Sense::hover());
             match kind {
-                0 => ui.painter().circle_filled(rect.center(), 4.5, weak),
-                1 => ui.painter().circle(rect.center(), 3.5, Color32::TRANSPARENT, Stroke::new(2.0, weak)),
-                _ => ui.painter().line_segment([rect.left_center(), rect.right_center()], Stroke::new(2.0, ink)),
-            };
+                0 => {
+                    ui.painter().circle_filled(rect.center(), 4.5, weak);
+                }
+                1 => {
+                    ui.painter().circle(rect.center(), 3.5, Color32::TRANSPARENT, Stroke::new(2.0, weak));
+                }
+                2 => {
+                    ui.painter().line_segment([rect.left_center(), rect.right_center()], Stroke::new(2.0, ink));
+                }
+                _ => mark(ui.painter(), rect.center(), 4.5, weak, Color32::TRANSPARENT, true, false),
+            }
             ui.label(egui::RichText::new(text).small());
             ui.add_space(6.0);
         }
@@ -410,6 +458,7 @@ pub fn compare_view(ui: &mut Ui, view: &CompareView, state: &mut CompareState) -
         hint(ui, text);
     } else {
         warning(ui, view);
+        mixed_warning(ui, view);
         ui.add_space(4.0);
         let full = ui.available_width();
         let plot_action = if full >= 860.0 {
@@ -417,7 +466,7 @@ pub fn compare_view(ui: &mut Ui, view: &CompareView, state: &mut CompareState) -
             ui.horizontal_top(|ui| {
                 ui.vertical(|ui| {
                     a = dot_plot(ui, view, full - 320.0);
-                    legend(ui);
+                    legend(ui, view);
                 });
                 ui.add_space(12.0);
                 ui.vertical(|ui| {
@@ -428,7 +477,7 @@ pub fn compare_view(ui: &mut Ui, view: &CompareView, state: &mut CompareState) -
             a
         } else {
             let a = dot_plot(ui, view, full);
-            legend(ui);
+            legend(ui, view);
             ui.separator();
             test_box(ui, view);
             a
