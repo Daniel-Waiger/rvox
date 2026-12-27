@@ -1,4 +1,4 @@
-//! The prediction of the whole scan in the 3D view.
+//! The prediction of the whole scan in the 3D view, and its export.
 //!
 //! The classifier of the training screen (trained in this session or loaded from a project)
 //! gives every voxel a class, on a click and in a thread. The classes go to the overlay of the
@@ -6,8 +6,13 @@
 //!
 //! * `predict3d/state.rs` - the rules: which overlay, which classes, current or not.
 //! * `predict3d/job.rs` - the work in threads: classification, reading the result in slabs.
+//! * `predict3d/export.rs` - the class map and the masks as files.
 //! * this file - the state of the screen and the hooks of `app.rs`.
+//!
+//! `RVOX_PREDICTION_EXPORT=<folder>`: export into this folder without the folder dialog of the
+//! system (for tours; a normal start does not need it).
 
+mod export;
 mod job;
 mod state;
 
@@ -15,13 +20,14 @@ use super::super::{RvoxApp, Tab};
 use super::count;
 use crate::sections;
 use egui::Color32;
+use export::{ExportSpec, Exported};
 use job::{LabelFile, Slab};
 use rvox_core::{CancelToken, ClassDef, Dims, Progress, VoxelBox};
 use rvox_render::OverlayStyle;
 use rvox_train::VolumeRun;
 use rvox_ui_analysis::{
-    OverlayChoice, PredictionAction, PredictionClassView, PredictionResultView, PredictionState, PredictionView, RunView,
-    prediction_panel,
+    ExportAction, ExportState, ExportView, OverlayChoice, PredictionAction, PredictionClassView, PredictionResultView,
+    PredictionState, PredictionView, RunView, export_dialog, prediction_panel, size_text,
 };
 use state::{Chooser, Visibility, classes_to_show, is_current};
 use std::path::PathBuf;
@@ -73,6 +79,14 @@ struct Upload {
     longest: Duration,
 }
 
+struct ExportJob {
+    rx: Receiver<rvox_core::Result<Exported>>,
+    cancel: CancelToken,
+    progress: Progress,
+    thread: Option<JoinHandle<()>>,
+    started: Instant,
+}
+
 /// What the overlay of the renderer holds.
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
 enum Owner {
@@ -85,6 +99,8 @@ enum Owner {
 #[derive(Default)]
 pub(in crate::app) struct Screen {
     ui: PredictionState,
+    export_ui: ExportState,
+    export_open: bool,
     visibility: Visibility,
     chooser: Chooser,
     run: Option<Run>,
@@ -97,6 +113,9 @@ pub(in crate::app) struct Screen {
     failed: bool,
     /// The style that was set last, to draw again only when it changes.
     style: Option<OverlayStyle>,
+    export: Option<ExportJob>,
+    /// The folder dialog of the export.
+    folder: Option<Receiver<Option<PathBuf>>>,
     message: Option<String>,
     /// Number of temporary label files made.
     runs: u32,
@@ -122,6 +141,8 @@ impl Screen {
         self.on_gpu = false;
         self.failed = false;
         self.result = None;
+        self.export_open = false;
+        self.folder = None;
         self.message = None;
     }
 }
@@ -130,7 +151,8 @@ fn temp_folder() -> PathBuf {
     std::env::temp_dir().join(format!("rvox-predict-{}", std::process::id()))
 }
 
-/// The loaded volume changed: the prediction was of the one before.
+/// The loaded volume changed: the prediction was of the one before. A running export goes on;
+/// it has everything that it needs.
 pub(super) fn on_volume(app: &mut RvoxApp) {
     let s = &mut app.analysis.predict;
     s.drop_result();
@@ -235,6 +257,44 @@ pub(super) fn poll(app: &mut RvoxApp, ctx: &egui::Context) {
         }
     }
 
+    if let Some(rx) = &app.analysis.predict.folder {
+        match rx.try_recv() {
+            Ok(folder) => {
+                app.analysis.predict.folder = None;
+                if let Some(folder) = folder {
+                    start_export(app, ctx, folder);
+                }
+            }
+            Err(TryRecvError::Empty) => ctx.request_repaint_after(Duration::from_millis(100)),
+            Err(TryRecvError::Disconnected) => app.analysis.predict.folder = None,
+        }
+    }
+
+    if let Some(job) = &app.analysis.predict.export {
+        let outcome = match job.rx.try_recv() {
+            Ok(o) => Some(o),
+            Err(TryRecvError::Empty) => None,
+            Err(TryRecvError::Disconnected) => Some(Err(rvox_core::Error::other("the export stopped with an internal error"))),
+        };
+        if let Some(outcome) = outcome {
+            let seconds = job.started.elapsed().as_secs_f32();
+            app.analysis.predict.export = None;
+            match outcome {
+                Ok(done) => {
+                    log::info!("prediction exported: {} files, {} bytes, {seconds:.1} s", done.files, done.bytes);
+                    app.state.info(format!(
+                        "Prediction exported to {} ({} files, {}).",
+                        done.folder.display(),
+                        done.files,
+                        size_text(done.bytes)
+                    ));
+                }
+                Err(rvox_core::Error::Cancelled) => app.state.info("Export stopped. Its unfinished folder was deleted."),
+                Err(e) => app.state.error(format!("The prediction was not exported: {e}")),
+            }
+        }
+    }
+
     let (rev, objects, pick_tool) = app.analysis.count.watch();
     app.analysis.predict.chooser.watch(rev, objects, pick_tool);
     // Progress bars move, and the labels go to the card a part in each frame.
@@ -242,7 +302,7 @@ pub(super) fn poll(app: &mut RvoxApp, ctx: &egui::Context) {
     let sending = app.tab == Tab::View3d && s.layer() == OverlayChoice::Prediction && !s.on_gpu && !s.failed;
     if sending {
         ctx.request_repaint();
-    } else if s.run.is_some() {
+    } else if s.run.is_some() || s.export.is_some() {
         ctx.request_repaint_after(Duration::from_millis(50));
     }
 }
@@ -400,6 +460,7 @@ fn view(app: &RvoxApp) -> PredictionView {
             fraction: Some(up.next_z as f32 / m.dims.z.max(1) as f32),
         })
     };
+    let export = s.export.as_ref().map(|j| RunView { label: "Writing the files".into(), fraction: Some(j.progress.fraction()) });
     PredictionView {
         ready: why.is_none(),
         why_not: why.map(str::to_string),
@@ -407,6 +468,7 @@ fn view(app: &RvoxApp) -> PredictionView {
         run,
         layer: s.layer(),
         has_objects: app.analysis.count.watch().1,
+        export,
         message: s.message.clone(),
     }
 }
@@ -448,8 +510,84 @@ pub(in crate::app) fn section(app: &mut RvoxApp, ui: &mut egui::Ui, force: Optio
                     app.analysis.predict.visibility.set(&class.name, shown);
                 }
             }
+            PredictionAction::Export => app.analysis.predict.export_open = true,
+            PredictionAction::CancelExport => {
+                if let Some(job) = &app.analysis.predict.export {
+                    job.cancel.cancel();
+                }
+            }
         }
     });
+}
+
+/// The export window.
+pub(super) fn windows(app: &mut RvoxApp, ctx: &egui::Context) {
+    if !app.analysis.predict.export_open {
+        return;
+    }
+    let current = current(app);
+    let Some(m) = &app.analysis.predict.result else {
+        app.analysis.predict.export_open = false;
+        return;
+    };
+    let view = ExportView { size: m.dims.as_array(), voxel_um: m.spacing_um, step: m.step, current, classes: m.classes.len() as u32 };
+    match export_dialog(ctx, &view, &mut app.analysis.predict.export_ui) {
+        Some(ExportAction::Close) => app.analysis.predict.export_open = false,
+        Some(ExportAction::Export) => {
+            app.analysis.predict.export_open = false;
+            choose_folder(app, ctx);
+        }
+        None => {}
+    }
+}
+
+/// Ask for the folder of the export, in a thread.
+fn choose_folder(app: &mut RvoxApp, ctx: &egui::Context) {
+    if let Some(folder) = std::env::var_os("RVOX_PREDICTION_EXPORT").filter(|v| !v.is_empty()) {
+        start_export(app, ctx, PathBuf::from(folder));
+        return;
+    }
+    let (tx, rx) = channel();
+    let ctx = ctx.clone();
+    std::thread::spawn(move || {
+        let dialog = rfd::FileDialog::new().set_title("Choose a folder for the exported prediction");
+        let _ = tx.send(dialog.pick_folder());
+        ctx.request_repaint();
+    });
+    app.analysis.predict.folder = Some(rx);
+}
+
+fn start_export(app: &mut RvoxApp, ctx: &egui::Context, folder: PathBuf) {
+    if app.analysis.predict.export.is_some() {
+        app.state.warn("An export of a prediction is already running.");
+        return;
+    }
+    let current = current(app);
+    let classes = shown_classes(app);
+    let s = &mut app.analysis.predict;
+    let Some(made) = s.result.clone() else { return };
+    let spec = ExportSpec {
+        labels: made.file.0.clone(),
+        folder,
+        what: s.export_ui.clone(),
+        dims: made.dims,
+        spacing_um: made.spacing_um,
+        step: made.step,
+        classes,
+        classifier: made.classifier.clone(),
+        current,
+    };
+    let (tx, rx) = channel();
+    let cancel = CancelToken::new();
+    let progress = Progress::default();
+    let (stop, report, ctx) = (cancel.clone(), progress.clone(), ctx.clone());
+    let thread = std::thread::spawn(move || {
+        // The label file stays until the export has read it, also when a new scan is opened.
+        let _file = made.file;
+        let _ = tx.send(export::export(&spec, &stop, &report));
+        ctx.request_repaint();
+    });
+    s.export = Some(ExportJob { rx, cancel, progress, thread: Some(thread), started: Instant::now() });
 }
 
 /// What the colours in the 3-D picture mean, when they are those of the prediction, and which
@@ -512,9 +650,16 @@ pub(in crate::app) fn paint_viewport(app: &RvoxApp, painter: &egui::Painter, rec
     }
 }
 
-/// The program closes: stop the work and delete the temporary files.
+/// The program closes: stop the work, delete the unfinished export and the temporary files.
 pub(super) fn on_exit(app: &mut RvoxApp) {
     let s = &mut app.analysis.predict;
+    if let Some(job) = &mut s.export {
+        job.cancel.cancel();
+        if let Some(t) = job.thread.take() {
+            let _ = t.join();
+        }
+    }
+    s.export = None;
     let run = s.run.as_mut().and_then(|r| {
         r.cancel.cancel();
         r.thread.take()

@@ -1,7 +1,8 @@
-//! The prediction of the whole scan in the 3D view: the section of the side panel.
+//! The prediction of the whole scan in the 3D view: the section of the side panel and the window
+//! of the export.
 
 use crate::common::{Icon, RunView, hint, icon, run_row, swatch};
-use egui::Ui;
+use egui::{Context, Ui};
 use rvox_ui_help::tip;
 
 /// Which colours the 3D view draws over the volume. There is room for one of them at a time.
@@ -49,6 +50,8 @@ pub struct PredictionView {
     pub layer: OverlayChoice,
     /// There are picked or counted objects that the 3D view could draw.
     pub has_objects: bool,
+    /// The export that runs.
+    pub export: Option<RunView>,
     /// A message, for example why the last run failed.
     pub message: Option<String>,
 }
@@ -79,6 +82,9 @@ pub enum PredictionAction {
     Choose(OverlayChoice),
     /// Show or hide the colour of the class with this index.
     SetShown(usize, bool),
+    /// Open the export window.
+    Export,
+    CancelExport,
 }
 
 /// The section "Prediction" of the 3D view.
@@ -149,6 +155,157 @@ pub fn prediction_panel(ui: &mut Ui, view: &PredictionView, state: &mut Predicti
             tip(ui.label("Opacity"), "predict.opacity");
             tip(ui.add(egui::Slider::new(&mut state.opacity, 0.05..=1.0).fixed_decimals(2)), "predict.opacity");
         });
+        if tip(ui.add_enabled(view.export.is_none() && view.run.is_none(), egui::Button::new("Export prediction...")), "predict.export").clicked() {
+            action = Some(PredictionAction::Export);
+        }
+    }
+    if let Some(run) = &view.export
+        && run_row(ui, run, "predict.export.cancel")
+    {
+        action = Some(PredictionAction::CancelExport);
     }
     action
+}
+
+/// The file format of an export.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum ExportFormat {
+    /// One 8-bit TIFF file for each XY slice.
+    #[default]
+    TiffSlices,
+    /// One NRRD file for the class map and for each mask.
+    Nrrd,
+}
+
+/// What the export window shows.
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct ExportView {
+    /// Size of the loaded volume in voxels.
+    pub size: [u32; 3],
+    /// Voxel size of the loaded volume in micrometres.
+    pub voxel_um: [f64; 3],
+    /// The loaded volume has every `step`-th voxel of the stored scan (1 = all).
+    pub step: u32,
+    /// The prediction was made with the classifier in force.
+    pub current: bool,
+    pub classes: u32,
+}
+
+/// What the user chose in the export window.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ExportState {
+    pub class_map: bool,
+    pub masks: bool,
+    pub format: ExportFormat,
+}
+
+impl Default for ExportState {
+    fn default() -> Self {
+        Self { class_map: true, masks: true, format: ExportFormat::TiffSlices }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ExportAction {
+    /// Choose the folder and write the files.
+    Export,
+    Close,
+}
+
+/// About how many bytes the chosen files take: one byte for each voxel and each volume that is
+/// written (the class map, and one mask for each class). The files are not compressed.
+///
+/// Formula: `bytes = voxels * (class map + masks * classes)`. Example: 1000 x 1000 x 400 voxels
+/// with the class map and the masks of 3 classes are 400 MB * 4 = 1.6 GB.
+pub fn export_bytes(size: [u32; 3], classes: u32, state: &ExportState) -> u64 {
+    let voxels = size.iter().map(|&s| u64::from(s)).product::<u64>();
+    let volumes = u64::from(state.class_map) + u64::from(state.masks) * u64::from(classes);
+    voxels.saturating_mul(volumes)
+}
+
+/// A number of bytes in words: "1.6 GB", "35 MB".
+pub fn size_text(bytes: u64) -> String {
+    let mb = bytes as f64 / 1e6;
+    if mb >= 1000.0 { format!("{:.1} GB", mb / 1000.0) } else { format!("{:.0} MB", mb.max(1.0)) }
+}
+
+/// The window "Export prediction".
+pub fn export_dialog(ctx: &Context, view: &ExportView, state: &mut ExportState) -> Option<ExportAction> {
+    let mut action = None;
+    let mut open = true;
+    egui::Window::new("Export prediction")
+        .open(&mut open)
+        .collapsible(false)
+        .resizable(false)
+        .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+        .show(ctx, |ui| {
+            ui.set_width((ctx.content_rect().width() - 40.0).clamp(200.0, 420.0));
+            tip(ui.checkbox(&mut state.class_map, "Class map: one volume with the class number of each voxel"), "predict.export.map");
+            tip(ui.checkbox(&mut state.masks, "Masks: one black and white volume (0 and 255) for each class"), "predict.export.masks");
+            ui.add_space(4.0);
+            ui.horizontal_wrapped(|ui| {
+                tip(ui.label("Format"), "predict.export.format");
+                tip(ui.radio_value(&mut state.format, ExportFormat::TiffSlices, "TIFF slices"), "predict.export.format");
+                tip(ui.radio_value(&mut state.format, ExportFormat::Nrrd, "NRRD files"), "predict.export.format");
+            });
+            ui.add_space(4.0);
+            let [x, y, z] = view.size;
+            let [vx, vy, vz] = view.voxel_um;
+            let voxel = if (vx - vy).abs() < 1e-6 && (vx - vz).abs() < 1e-6 {
+                format!("{vx:.2} µm")
+            } else {
+                format!("{vx:.2} x {vy:.2} x {vz:.2} µm")
+            };
+            hint(ui, &format!("The files have the size of the loaded volume: {x} x {y} x {z} voxels of {voxel}."));
+            if view.step > 1 {
+                ui.horizontal_top(|ui| {
+                    icon(ui, Icon::Warn);
+                    let text = format!(
+                        "The scan is loaded at reduced resolution (every voxel number {} on each axis). The export has this resolution, not that of the scan.",
+                        view.step
+                    );
+                    ui.add(egui::Label::new(text).wrap());
+                });
+            }
+            if !view.current {
+                ui.horizontal_top(|ui| {
+                    icon(ui, Icon::Warn);
+                    let text = "This prediction is not current: the classifier changed after it was made. The files say so.";
+                    ui.add(egui::Label::new(text).wrap());
+                });
+            }
+            hint(ui, &format!("About {}. A new folder is made in the folder that you choose.", size_text(export_bytes(view.size, view.classes, state))));
+            ui.separator();
+            ui.horizontal(|ui| {
+                let some = state.class_map || state.masks;
+                if tip(ui.add_enabled(some, egui::Button::new("Choose folder and export...")), "predict.export.start").clicked() {
+                    action = Some(ExportAction::Export);
+                }
+                if tip(ui.button("Close"), "predict.export.close").clicked() {
+                    action = Some(ExportAction::Close);
+                }
+            });
+        });
+    if !open {
+        action = Some(ExportAction::Close);
+    }
+    action
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn export_sizes() {
+        let mut s = ExportState::default();
+        assert_eq!(export_bytes([1000, 1000, 400], 3, &s), 1_600_000_000);
+        s.masks = false;
+        assert_eq!(export_bytes([1000, 1000, 400], 3, &s), 400_000_000);
+        s.class_map = false;
+        assert_eq!(export_bytes([1000, 1000, 400], 3, &s), 0);
+        assert_eq!(size_text(1_600_000_000), "1.6 GB");
+        assert_eq!(size_text(35_400_000), "35 MB");
+        assert_eq!(size_text(12), "1 MB");
+    }
 }

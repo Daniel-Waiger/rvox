@@ -167,6 +167,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <a class="sec" href="#the-datasets-tab">The Datasets tab</a>
 <a class="sec" href="#hide-the-group-names">Hide the group names</a>
 <a class="sec" href="#train-a-classifier">Train a classifier</a>
+<a class="sec" href="#show-the-prediction-in-3d">Show the prediction in 3D</a>
 <a class="sec" href="#count-objects">Count objects</a>
 <a class="sec" href="#compare-groups">Compare groups</a>
 <a class="sec" href="#limits-3">Limits</a>
@@ -6053,6 +6054,8 @@ From cache:   yes
 <li><a href="#scans">The Datasets tab</a></li>
 <li><a href="#scans.blind">Hide the group names</a></li>
 <li><a href="#train">Train a classifier</a></li>
+<li><a href="#predict">Show the prediction in 3D</a></li>
+<li><a href="#predict.export.start">Export the prediction</a></li>
 <li><a href="#count">Count objects</a></li>
 <li><a href="#count.review">Review a count</a></li>
 <li><a href="#compare">Compare groups</a></li>
@@ -6791,6 +6794,126 @@ From cache:   yes
 </table>
 <p>Training needs painted voxels of two classes or more. The classifier also learns from the labelled scans of the project that are not open. When their features or classes differ, a line names them.</p>
 <p><strong>Read the held-out check with care.</strong> The classifier is a set of decision trees. Each tree learns from a part of the painted voxels and is tested on the rest. The line gives the share of right answers in these tests. It is optimistic: painted voxels next to each other are very similar, so the test voxels are almost like the training voxels. An honest test is a scan on which you painted nothing. Count it and check the result by eye.</p>
+<p><a id="predict"></a></p>
+<h2 id="show-the-prediction-in-3d">Show the prediction in 3D</h2>
+<p class="short"><strong>In short:</strong> The classifier can give a class to each voxel of the whole scan. The <strong>3D view</strong> tab then shows the classes in their colours. You can export the classes and a mask of each class. The section <strong>Prediction</strong> is below the <strong>Camera</strong> section.</p>
+<p><strong>Details</strong></p>
+<p><img alt="The 3D view with the classes of the prediction in their colours, and the section Prediction" src="img/09/predict-3d.png"></p>
+<p><em>The built-in phantom, cut in half by the clip box. The classes of the prediction are in their colours. A box at the top left of the picture names them.</em></p>
+<p>You need a classifier that is trained in this session, or a saved classifier of the project. You do not need a project. You do not need to save the classifier.</p>
+<ol>
+<li>Train a classifier. See <a href="#train">Train a classifier</a>.</li>
+<li>Open the <strong>3D view</strong> tab.</li>
+<li>In the <strong>Prediction</strong> section, click <strong>Show prediction in 3D</strong>. A progress bar shows. You can use the program during the work.</li>
+<li>Clear the check box of a class to hide its colour.
+   To see objects inside other material, turn on <strong>Show only the checked classes</strong> and clear the check box of the outer class.</li>
+<li>Change the clip box, or carve the volume, to look inside. The colours are cut away with the data.</li>
+</ol>
+<p>The program starts this work only when you click.</p>
+<p><img alt="The same phantom with Show only the checked classes: three objects in the colour of their class" src="img/09/predict-only.png"></p>
+<p><em>The same prediction with </em><em>Show only the checked classes</em><em> and only the class </em><em>Particle</em><em> checked.</em></p>
+<table>
+<thead>
+<tr>
+<th>Control or line</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a id="predict.run"></a><strong>Show prediction in 3D</strong></td>
+<td>Classifies the whole loaded scan and shows the result. After the first time, the button is <strong>Make the prediction again</strong>.</td>
+</tr>
+<tr>
+<td><a id="predict.cancel"></a><strong>Cancel</strong></td>
+<td>Stops the work.</td>
+</tr>
+<tr>
+<td><a id="predict.state"></a><strong>Current</strong> or <strong>Not current</strong></td>
+<td><strong>Not current</strong> shows when the classifier changed after the prediction was made. Make the prediction again.</td>
+</tr>
+<tr>
+<td><a id="predict.layer"></a><strong>Colours in 3D</strong></td>
+<td>Selects the colours of the picture: <strong>Prediction</strong>, <strong>Objects</strong> (picked or counted objects) or <strong>None</strong>.</td>
+</tr>
+<tr>
+<td><a id="predict.class"></a>Check box of a class</td>
+<td>Shows or hides the colour of the class.</td>
+</tr>
+<tr>
+<td><a id="predict.only"></a><strong>Show only the checked classes</strong></td>
+<td>Leaves out all voxels that are not in a checked class. Use it to see objects inside other material.</td>
+</tr>
+<tr>
+<td><a id="predict.opacity"></a><strong>Opacity</strong></td>
+<td>How strongly the colours cover the volume.</td>
+</tr>
+<tr>
+<td><a id="predict.export"></a><strong>Export prediction...</strong></td>
+<td>Opens the window <a href="#predict.export.start">Export the prediction</a>.</td>
+</tr>
+</tbody>
+</table>
+<p>The colours are those of the classes on the <strong>Slice view</strong> tab. A class with "background" or the word "air" in its name is not checked at the start. A class that is not checked has no colour. Its voxels still show as the transfer function gives them. <strong>Show only the checked classes</strong> removes these voxels from the picture.</p>
+<p>In the modes MIP, minimum and average, the first coloured class on each line of sight gives the colour. Clear the check box of an outer class to see the colour of an inner class.</p>
+<p>The picture has room for one set of colours. The newest action decides: a new prediction shows the prediction, and a pick or a count shows the objects. The box at the top left of the picture says which colours you see.</p>
+<p>The program classifies again only when you click. A scan that you open removes the prediction. When you close the program, the prediction is gone. Export it if you want to keep it.</p>
+<p class="note"><strong>NOTE:</strong> The prediction has the resolution of the loaded volume. With a decimation above 1, it is coarser than the scan.</p>
+<p><a id="predict.export.start"></a></p>
+<h3 id="export-the-prediction">Export the prediction</h3>
+<p class="short"><strong>In short:</strong> <strong>Export prediction...</strong> writes a class map and one mask for each class. The files have the size of the loaded volume.</p>
+<p><strong>Details</strong></p>
+<ol>
+<li>Click <strong>Export prediction...</strong> in the <strong>Prediction</strong> section.</li>
+<li>Select <strong>Class map</strong>, <strong>Masks</strong> or both.</li>
+<li>Select the <strong>Format</strong>.</li>
+<li>Read the size of the files.</li>
+<li>Click <strong>Choose folder and export...</strong> and select a folder. The program makes a new folder <strong>prediction</strong> in it.</li>
+</ol>
+<p><img alt="The window Export prediction" src="img/09/predict-export.png"></p>
+<p><em>The export window.</em></p>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a id="predict.export.map"></a><strong>Class map</strong></td>
+<td>One volume. Each voxel holds the number of its class: 1 for the first class, 2 for the second class. These are the number keys of the classes.</td>
+</tr>
+<tr>
+<td><a id="predict.export.masks"></a><strong>Masks</strong></td>
+<td>One volume for each class. A voxel is 255 when it has the class, else 0.</td>
+</tr>
+<tr>
+<td><a id="predict.export.format"></a><strong>Format</strong></td>
+<td><strong>TIFF slices</strong>: one 8-bit file for each XY slice. <strong>NRRD files</strong>: one file for each volume.</td>
+</tr>
+<tr>
+<td><a id="predict.export.close"></a><strong>Close</strong></td>
+<td>Closes the window. No file is written.</td>
+</tr>
+<tr>
+<td><a id="predict.export.cancel"></a><strong>Cancel</strong></td>
+<td>In the <strong>Prediction</strong> section, during an export. Stops the export and deletes its unfinished folder.</td>
+</tr>
+</tbody>
+</table>
+<p>With <strong>TIFF slices</strong>, the folder holds these files. The slices have the numbers of the program, from 0.</p>
+<pre><code class="language-text">prediction/
+  class-map/slice_0000.tif, slice_0001.tif, ...
+  masks/1_Particle/slice_0000.tif, ...
+  masks/2_Specimen/slice_0000.tif, ...
+  prediction-info.json
+</code></pre>
+<p>With <strong>NRRD files</strong>, the folder holds <code>class-map.nrrd</code>, <code>mask-1_Particle.nrrd</code> and so on. A sign that a file name cannot have becomes <code>_</code>.</p>
+<p>The file <code>prediction-info.json</code> holds the number, name and colour of each class, the size, the voxel size, the decimation, the classifier, and whether the prediction was current. It holds no folder name and no user name.</p>
+<p>The program writes the info file last. While the export runs, the folder has the file <code>EXPORT-NOT-COMPLETE.txt</code>. A folder with that file is not complete. An export does not write into an older folder: the next one is <strong>prediction-2</strong>.</p>
+<p class="note"><strong>NOTE:</strong> The files are not compressed. A large scan needs much space. The program checks the free space before it starts.</p>
+<p class="note"><strong>NOTE:</strong> The program does not export class probabilities.</p>
 <p><a id="count"></a></p>
 <h2 id="count-objects">Count objects</h2>
 <p class="short"><strong>In short:</strong> Count the particles of the open scan on the <strong>3D view</strong> tab. Pick them with the mouse, or count them from the classifier result. The sections <strong>Pick</strong>, <strong>Count</strong> and <strong>Review</strong> are below the <strong>Camera</strong> section.</p>

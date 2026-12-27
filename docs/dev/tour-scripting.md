@@ -392,6 +392,7 @@ start does not need them.
 | `RVOX_ANALYSIS_PROJECT` | Open this project folder at start. When it does not exist, it is made there, with a smallest object of 100 um. `.rvoxproj` is added to the name when it is missing. |
 | `RVOX_ANALYSIS_ADD_SCAN` | Add these scans to that project when they are not in it. Separate several paths as in `PATH` (`:` or, on Windows, `;`). The dialog **New analysis project** also starts with these scans. |
 | `RVOX_COMPARE_DEMO` | Open this project when none is open. The value can be the project folder or the folder that the demo tool wrote. |
+| `RVOX_PREDICTION_EXPORT` | **Export prediction** writes into this folder, which must exist, without the folder dialog. |
 
 `analysis-project.tour` also uses `RVOX_TOUR_WORK`: the folder of the demo project. It makes a
 second project in it. The project side panel shows the full path of the project folder, so keep

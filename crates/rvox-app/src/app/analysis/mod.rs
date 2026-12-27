@@ -175,6 +175,7 @@ pub(super) fn windows(app: &mut RvoxApp, ctx: &egui::Context) {
     project::windows(app, ctx);
     train::windows(app, ctx);
     count::windows(app, ctx);
+    predict3d::windows(app, ctx);
     compare::windows(app, ctx);
 }
 

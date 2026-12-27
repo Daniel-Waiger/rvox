@@ -1,7 +1,8 @@
-# The prediction of the whole scan in the 3D view, on the built-in phantom.
-# No dataset and no project are needed.
+# The prediction of the whole scan in the 3D view, and its export, on the built-in phantom.
+# No dataset and no project are needed. RVOX_PREDICTION_EXPORT is the folder that the export
+# writes into (in place of the folder dialog); it must exist.
 #
-#   rvox --tour docs/dev/tours/analysis-predict3d.tour --tour-out out/predict3d
+#   RVOX_PREDICTION_EXPORT=<folder> rvox --tour docs/dev/tours/analysis-predict3d.tour --tour-out out/predict3d
 #
 # Manual pictures (the "m09-" shots) go to docs/manual/img/09 without that prefix.
 
@@ -45,6 +46,12 @@ wait settled timeout=60
 move win:0.4,0.99
 wait 1
 shot p3d-02-prediction caption=off cursor=off
+# The export window, for the manual.
+click predict.export
+wait 1
+shot m09-predict-export crop=predict.export.map,predict.export.masks,predict.export.start,predict.export.close pad=75 cursor=off caption=off
+click predict.export.close
+wait 0.5
 
 # The specimen colour goes: the particle class is seen inside. (The first "Specimen" is the
 # one in the legend of the picture, the second the check box of the panel.)
@@ -136,6 +143,16 @@ tab 3d
 wait settled timeout=60
 wait 1
 shot p3d-12-not-current caption=off cursor=off
+
+# Export. The folder comes from RVOX_PREDICTION_EXPORT.
+click predict.export
+wait 1
+move win:0.4,0.99
+wait 0.5
+shot p3d-13-export-window caption=off cursor=off
+click predict.export.start
+wait 3
+shot p3d-14-exported caption=off cursor=off
 
 # Make it again: it is current again.
 click predict.run

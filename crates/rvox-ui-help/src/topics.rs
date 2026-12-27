@@ -426,7 +426,7 @@ pub(crate) const ALL: &[Topic] = &[
     t("count.table.row", "Object", "Show this object in the views."),
     t("count.table.sort", "Sort", "Sort the table by this column. Click again to turn the order."),
     // ----------------------------------------------- prediction in the 3D view
-    t("predict", "Prediction section", "Show the class of every voxel in the 3-D view."),
+    t("predict", "Prediction section", "Show the class of every voxel in the 3-D view, and export it."),
     t("predict.run", "Show prediction in 3D", "Classify the whole scan and colour the 3-D view by class. It runs only on a click."),
     t("predict.cancel", "Cancel", "Stop the classification."),
     t("predict.state", "Current or not", "\"Not current\": the classifier changed after this prediction was made."),
@@ -434,6 +434,13 @@ pub(crate) const ALL: &[Topic] = &[
     t("predict.class", "Show this class", "Draw the colour of this class. Turn it off to see what is behind it."),
     t("predict.only", "Only the checked classes", "Leave out all voxels of the other classes, so that you see inside."),
     t("predict.opacity", "Opacity", "How strongly the class colours cover the volume."),
+    t("predict.export", "Export prediction", "Write the class map and a mask of each class to files."),
+    t("predict.export.map", "Class map", "One volume. Each voxel holds the number of its class."),
+    t("predict.export.masks", "Masks", "One volume for each class: 255 in the class, 0 elsewhere."),
+    t("predict.export.format", "Format", "TIFF: one file for each slice. NRRD: one file for each volume."),
+    t("predict.export.start", "Choose folder and export", "Choose a folder. The program writes a new folder into it."),
+    t("predict.export.close", "Close", "Close the window without an export."),
+    t("predict.export.cancel", "Cancel export", "Stop the export and delete its unfinished folder."),
     // ---------------------------------------------------------- compare groups
     t("compare", "Compare tab", "Compare the groups. One specimen gives one value."),
     t("compare.measure", "Measure", "The number that is compared, one for each specimen."),

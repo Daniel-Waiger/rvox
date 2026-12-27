@@ -14,6 +14,7 @@ The pictures in this chapter do not show the example dataset. They show a synthe
 - [Hide the group names](#scans.blind)
 - [Train a classifier](#train)
 - [Show the prediction in 3D](#predict)
+- [Export the prediction](#predict.export.start)
 - [Count objects](#count)
 - [Review a count](#count.review)
 - [Compare groups](#compare)
@@ -390,13 +391,13 @@ Training needs painted voxels of two classes or more. The classifier also learns
 <a id="predict"></a>
 ## Show the prediction in 3D
 
-**In short:** The classifier can give a class to each voxel of the whole scan. The **3D view** tab then shows the classes in their colours. The section **Prediction** is below the **Camera** section.
+**In short:** The classifier can give a class to each voxel of the whole scan. The **3D view** tab then shows the classes in their colours. You can export the classes and a mask of each class. The section **Prediction** is below the **Camera** section.
 
 **Details**
 
 ![The 3D view with the classes of the prediction in their colours, and the section Prediction](img/09/predict-3d.png)
 
-*The built-in phantom with the prediction. A box at the top left of the picture names the colours.*
+*The built-in phantom, cut in half by the clip box. The classes of the prediction are in their colours. A box at the top left of the picture names them.*
 
 You need a classifier that is trained in this session, or a saved classifier of the project. You do not need a project. You do not need to save the classifier.
 
@@ -409,6 +410,10 @@ You need a classifier that is trained in this session, or a saved classifier of 
 
 The program starts this work only when you click.
 
+![The same phantom with Show only the checked classes: three objects in the colour of their class](img/09/predict-only.png)
+
+*The same prediction with **Show only the checked classes** and only the class **Particle** checked.*
+
 | Control or line | Function |
 |---|---|
 | <a id="predict.run"></a>**Show prediction in 3D** | Classifies the whole loaded scan and shows the result. After the first time, the button is **Make the prediction again**. |
@@ -418,6 +423,7 @@ The program starts this work only when you click.
 | <a id="predict.class"></a>Check box of a class | Shows or hides the colour of the class. |
 | <a id="predict.only"></a>**Show only the checked classes** | Leaves out all voxels that are not in a checked class. Use it to see objects inside other material. |
 | <a id="predict.opacity"></a>**Opacity** | How strongly the colours cover the volume. |
+| <a id="predict.export"></a>**Export prediction...** | Opens the window [Export the prediction](#predict.export.start). |
 
 The colours are those of the classes on the **Slice view** tab. A class with "background" or the word "air" in its name is not checked at the start. A class that is not checked has no colour. Its voxels still show as the transfer function gives them. **Show only the checked classes** removes these voxels from the picture.
 
@@ -425,9 +431,54 @@ In the modes MIP, minimum and average, the first coloured class on each line of 
 
 The picture has room for one set of colours. The newest action decides: a new prediction shows the prediction, and a pick or a count shows the objects. The box at the top left of the picture says which colours you see.
 
-The program classifies again only when you click. A scan that you open removes the prediction. When you close the program, the prediction is gone.
+The program classifies again only when you click. A scan that you open removes the prediction. When you close the program, the prediction is gone. Export it if you want to keep it.
 
 NOTE: The prediction has the resolution of the loaded volume. With a decimation above 1, it is coarser than the scan.
+
+<a id="predict.export.start"></a>
+### Export the prediction
+
+**In short:** **Export prediction...** writes a class map and one mask for each class. The files have the size of the loaded volume.
+
+**Details**
+
+1. Click **Export prediction...** in the **Prediction** section.
+2. Select **Class map**, **Masks** or both.
+3. Select the **Format**.
+4. Read the size of the files.
+5. Click **Choose folder and export...** and select a folder. The program makes a new folder **prediction** in it.
+
+![The window Export prediction](img/09/predict-export.png)
+
+*The export window.*
+
+| Control | Function |
+|---|---|
+| <a id="predict.export.map"></a>**Class map** | One volume. Each voxel holds the number of its class: 1 for the first class, 2 for the second class. These are the number keys of the classes. |
+| <a id="predict.export.masks"></a>**Masks** | One volume for each class. A voxel is 255 when it has the class, else 0. |
+| <a id="predict.export.format"></a>**Format** | **TIFF slices**: one 8-bit file for each XY slice. **NRRD files**: one file for each volume. |
+| <a id="predict.export.close"></a>**Close** | Closes the window. No file is written. |
+| <a id="predict.export.cancel"></a>**Cancel** | In the **Prediction** section, during an export. Stops the export and deletes its unfinished folder. |
+
+With **TIFF slices**, the folder holds these files. The slices have the numbers of the program, from 0.
+
+```text
+prediction/
+  class-map/slice_0000.tif, slice_0001.tif, ...
+  masks/1_Particle/slice_0000.tif, ...
+  masks/2_Specimen/slice_0000.tif, ...
+  prediction-info.json
+```
+
+With **NRRD files**, the folder holds `class-map.nrrd`, `mask-1_Particle.nrrd` and so on. A sign that a file name cannot have becomes `_`.
+
+The file `prediction-info.json` holds the number, name and colour of each class, the size, the voxel size, the decimation, the classifier, and whether the prediction was current. It holds no folder name and no user name.
+
+The program writes the info file last. While the export runs, the folder has the file `EXPORT-NOT-COMPLETE.txt`. A folder with that file is not complete. An export does not write into an older folder: the next one is **prediction-2**.
+
+NOTE: The files are not compressed. A large scan needs much space. The program checks the free space before it starts.
+
+NOTE: The program does not export class probabilities.
 
 <a id="count"></a>
 ## Count objects
