@@ -140,12 +140,12 @@ impl GpuFeatures {
         let output = self.levels_output(core, set)?;
         for level in levels(set) {
             if level.factor == 1 {
-                self.copy_level(&input(core, level.set.halo(), [1; 3], &level.set)?, &level, &output)?;
+                self.copy_level(input(core, level.set.halo(), [1; 3], &level.set)?, &level, &output)?;
             } else {
                 let factor = factors(&level.set, level.factor);
                 let inner = reduced_core_of(volume.dims, core, factor);
                 let part = input(inner, level.set.halo(), factor, &level.set)?;
-                self.enlarge_level(core, &level, factor, inner, reduced_dims_of(volume.dims, factor), &part, &output)?;
+                self.enlarge_level(core, &level, factor, inner, reduced_dims_of(volume.dims, factor), part, &output)?;
             }
         }
         Ok(output)

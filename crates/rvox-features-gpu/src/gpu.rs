@@ -7,6 +7,8 @@ use crate::raw::{UnpackParams, raw_bytes, split_words, upload_bytes};
 use bytemuck::{Pod, Zeroable};
 use rvox_core::{BlockF32, Error, FeatureSet, IntensityWindow, Result, gaussian_radius};
 use rvox_features::RawBlock;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 pub(crate) const BLUR_WGSL: &str = include_str!("blur.wgsl");
@@ -66,6 +68,54 @@ pub(crate) fn check_device_limits(l: &wgpu::Limits) -> Result<()> {
     }
 }
 
+/// Large buffers of finished tiles, for the next tile. Making a buffer of 100 MB takes
+/// milliseconds: the driver finds the memory and wgpu fills it with zeros. The shaders write
+/// every value that they read later, so old contents do not matter; and a buffer can serve the
+/// next tile while the card still works on this one, because the card does its work in order.
+#[derive(Default)]
+struct Scratch {
+    /// Number of [`KeepBuffers`] that live.
+    users: AtomicUsize,
+    free: Mutex<Vec<wgpu::Buffer>>,
+}
+
+impl Scratch {
+    fn take(&self, size: u64, usage: wgpu::BufferUsages) -> Option<wgpu::Buffer> {
+        let mut free = self.free.lock().ok()?;
+        let i = free.iter().position(|b| b.size() == size && b.usage() == usage)?;
+        Some(free.swap_remove(i))
+    }
+
+    fn give(&self, buffer: wgpu::Buffer) {
+        if self.users.load(Ordering::Relaxed) > 0
+            && let Ok(mut free) = self.free.lock()
+        {
+            // More than one tile needs at once are left-overs of tiles of another size.
+            if free.len() >= MAX_FREE {
+                free.remove(0);
+            }
+            free.push(buffer);
+        }
+    }
+}
+
+/// Most buffers that wait for the next tile. A tile with three levels needs 5 for each level.
+const MAX_FREE: usize = 24;
+
+/// While this value lives, [`GpuFeatures`] keeps the buffers of a tile for the next one. The
+/// memory is given back when it is dropped.
+pub struct KeepBuffers<'a>(&'a Scratch);
+
+impl Drop for KeepBuffers<'_> {
+    fn drop(&mut self) {
+        if self.0.users.fetch_sub(1, Ordering::Relaxed) == 1
+            && let Ok(mut free) = self.0.free.lock()
+        {
+            free.clear();
+        }
+    }
+}
+
 /// Computes image features with compute shaders. Build it once and reuse it for all tiles.
 pub struct GpuFeatures {
     device: wgpu::Device,
@@ -77,6 +127,7 @@ pub struct GpuFeatures {
     enlarge: Enlarge,
     /// Reads tiles from a volume texture.
     texture_read: TextureRead,
+    scratch: Scratch,
 }
 
 /// Feature channels of one tile that stay on the GPU.
@@ -193,7 +244,19 @@ impl GpuFeatures {
         if let Some(e) = pollster::block_on(scope.pop()) {
             return Err(Error::Gpu(format!("could not build the feature shaders: {e}")));
         }
-        Ok(Self { device: device.clone(), queue: queue.clone(), layout, pipelines, enlarge, texture_read })
+        Ok(Self { device: device.clone(), queue: queue.clone(), layout, pipelines, enlarge, texture_read, scratch: Scratch::default() })
+    }
+
+    /// Keep the buffers of a tile for the next one, for a run over many tiles of one size. Give
+    /// the features of each tile back with [`recycle`](Self::recycle).
+    pub fn keep_buffers(&self) -> KeepBuffers<'_> {
+        self.scratch.users.fetch_add(1, Ordering::Relaxed);
+        KeepBuffers(&self.scratch)
+    }
+
+    /// The features of a tile are not needed any more: all work that reads them is submitted.
+    pub fn recycle(&self, tile: GpuFeatureTile) {
+        self.scratch.give(tile.buffer);
     }
 
     pub(crate) fn device(&self) -> &wgpu::Device {
@@ -292,6 +355,11 @@ impl GpuFeatures {
         max_core_voxels_for_limits(l.max_buffer_size, l.max_storage_buffer_binding_size, channels, halo)
     }
 
+    /// A large buffer whose first contents do not matter, a used one when there is one.
+    pub(crate) fn work_buffer(&self, label: &str, size: u64, usage: wgpu::BufferUsages) -> wgpu::Buffer {
+        self.scratch.take(size, usage).unwrap_or_else(|| self.buffer(label, size, usage))
+    }
+
     pub(crate) fn buffer(&self, label: &str, size: u64, usage: wgpu::BufferUsages) -> wgpu::Buffer {
         self.device.create_buffer(&wgpu::BufferDescriptor { label: Some(label), size, usage, mapped_at_creation: false })
     }
@@ -344,7 +412,7 @@ impl GpuFeatures {
     /// Create the buffers, record all passes and submit them. Returns the output buffer.
     fn record(&self, source: Source, plan: &Plan) -> Result<wgpu::Buffer> {
         use wgpu::BufferUsages as U;
-        let work = |label, slot| self.buffer(label, plan.slot_bytes(slot), U::STORAGE);
+        let work = |label, slot| self.work_buffer(label, plan.slot_bytes(slot), U::STORAGE);
         let mut weights: Vec<(u32, wgpu::Buffer)> = Vec::new();
         for pass in plan.passes.iter().filter(|p| p.entry == Entry::Blur) {
             let key = pass.sigma.to_bits();
@@ -356,7 +424,7 @@ impl GpuFeatures {
         let input = match &source {
             Source::Float(values) => self.filled_buffer("rvox feature input", bytemuck::cast_slice(values), U::STORAGE),
             // Filled on the card by the first pass below.
-            Source::Raw(..) | Source::Texture(..) => self.buffer("rvox feature input", plan.slot_bytes(Slot::Input), U::STORAGE),
+            Source::Raw(..) | Source::Texture(..) => self.work_buffer("rvox feature input", plan.slot_bytes(Slot::Input), U::STORAGE),
         };
         let buffers = Buffers {
             input,
@@ -364,7 +432,7 @@ impl GpuFeatures {
             b: work("rvox work b", Slot::B),
             c: plan.uses(Slot::C).then(|| work("rvox work c", Slot::C)),
             tensor: plan.uses(Slot::Tensor).then(|| work("rvox tensor", Slot::Tensor)),
-            output: self.buffer("rvox features", plan.slot_bytes(Slot::Output), U::STORAGE | U::COPY_SRC),
+            output: self.work_buffer("rvox features", plan.slot_bytes(Slot::Output), U::STORAGE | U::COPY_SRC),
             weights,
             no_weights: self.buffer("rvox no weights", 4, U::STORAGE),
         };
@@ -403,7 +471,11 @@ impl GpuFeatures {
             }
             self.queue.submit([encoder.finish()]);
         }
-        Ok(buffers.output)
+        let Buffers { input, a, b, c, tensor, output, .. } = buffers;
+        for used in [Some(input), Some(a), Some(b), c, tensor].into_iter().flatten() {
+            self.scratch.give(used);
+        }
+        Ok(output)
     }
 
     /// Copy the feature buffer of a tile to the CPU, one block per channel.

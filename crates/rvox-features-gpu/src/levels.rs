@@ -78,11 +78,11 @@ impl GpuFeatures {
     pub fn compute_levels_to_buffer(&self, tile: &TileLevels, window: IntensityWindow, set: &FeatureSet) -> Result<GpuFeatureTile> {
         let output = self.levels_output(tile.core, set)?;
         if let Some((level, raw)) = &tile.full {
-            self.copy_level(&self.compute_raw_to_buffer(raw, window, &level.set)?, level, &output)?;
+            self.copy_level(self.compute_raw_to_buffer(raw, window, &level.set)?, level, &output)?;
         }
         for r in &tile.reduced {
             let part = self.compute_to_buffer(&r.input, &r.level.set)?;
-            self.enlarge_level(tile.core, &r.level, r.factor, r.core, r.copy, &part, &output)?;
+            self.enlarge_level(tile.core, &r.level, r.factor, r.core, r.copy, part, &output)?;
         }
         Ok(output)
     }
@@ -100,12 +100,12 @@ impl GpuFeatures {
             return Err(Error::Gpu(format!("the features of a tile need {bytes} bytes, more than the graphics card binds")));
         }
         use wgpu::BufferUsages as U;
-        let buffer = self.buffer("rvox features levels", bytes, U::STORAGE | U::COPY_SRC | U::COPY_DST);
+        let buffer = self.work_buffer("rvox features levels", bytes, U::STORAGE | U::COPY_SRC | U::COPY_DST);
         Ok(GpuFeatureTile { buffer, size: core.size, voxels: voxels as u32, channels: channels as u32 })
     }
 
     /// Copy the channels of the level on the full volume to their places in `output`.
-    pub(crate) fn copy_level(&self, part: &GpuFeatureTile, level: &Level, output: &GpuFeatureTile) -> Result<()> {
+    pub(crate) fn copy_level(&self, part: GpuFeatureTile, level: &Level, output: &GpuFeatureTile) -> Result<()> {
         if part.voxels != output.voxels {
             return Err(Error::Gpu(format!("the full-size part has {} voxels, the tile {}", part.voxels, output.voxels)));
         }
@@ -115,6 +115,7 @@ impl GpuFeatures {
             encoder.copy_buffer_to_buffer(&part.buffer, from as u64 * one, &output.buffer, to as u64 * one, one);
         }
         self.queue().submit([encoder.finish()]);
+        self.recycle(part);
         Ok(())
     }
 
@@ -128,7 +129,7 @@ impl GpuFeatures {
         factor: [u32; 3],
         inner: VoxelBox,
         copy: [u32; 3],
-        part: &GpuFeatureTile,
+        part: GpuFeatureTile,
         output: &GpuFeatureTile,
     ) -> Result<()> {
         if part.size != inner.size {
@@ -173,6 +174,7 @@ impl GpuFeatures {
         if let Some(e) = pollster::block_on(scope.pop()) {
             return Err(Error::Gpu(format!("the enlargement of reduced features failed: {e}")));
         }
+        self.recycle(part);
         Ok(())
     }
 

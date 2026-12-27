@@ -67,7 +67,7 @@ mod texture;
 #[cfg(test)]
 mod eigen;
 
-pub use gpu::{GpuFeatureTile, GpuFeatures};
+pub use gpu::{GpuFeatureTile, GpuFeatures, KeepBuffers};
 pub use plan::max_core_voxels_for_limits;
 pub use raw::upload_bytes;
 pub use texture::TextureVolume;

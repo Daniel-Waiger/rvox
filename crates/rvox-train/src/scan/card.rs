@@ -71,6 +71,8 @@ impl<'a> Card<'a> {
     /// Do tiles until there are none left. After an error the tiles in work are given back.
     pub(super) fn run(&mut self) -> Result<()> {
         let mut any = false;
+        let features = self.parts.features.clone();
+        let _keep = features.keep_buffers();
         let end = self.work(&mut any);
         for f in self.flights.drain(..) {
             self.shared.give_back(f.tile);
@@ -153,6 +155,7 @@ impl<'a> Card<'a> {
             encoder.copy_buffer_to_buffer(&labels, 0, staging, 0, bytes);
         }
         queue.submit([encoder.finish()]);
+        features.recycle(values);
         let state = Arc::new(AtomicU8::new(WORKING));
         let note = state.clone();
         match &staging {
