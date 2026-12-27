@@ -66,6 +66,18 @@ impl CountSettings {
         )
     }
 
+    /// The limits as columns of an exported object table (name, value), so that a table
+    /// says by itself which limits made its classes.
+    pub fn limit_columns(&self) -> Vec<(&'static str, String)> {
+        let number = |v: f64| if v.is_finite() { v.to_string() } else { "none".to_string() };
+        vec![
+            ("limit_min_diameter_um", number(self.rules.min_diameter_um)),
+            ("limit_max_diameter_um", number(self.rules.max_diameter_um)),
+            ("limit_min_sphericity", number(self.rules.min_sphericity)),
+            ("limit_max_elongation", number(self.rules.max_elongation)),
+        ]
+    }
+
     /// Refuse settings that cannot give a sensible count.
     pub(crate) fn check(&self) -> Result<()> {
         // Class index c is stored as c + 1 in a label file, so 255 has no label value.
@@ -113,6 +125,20 @@ mod tests {
         let shell = CountSettings { specimen_class: Some(0), shell_um: Some(30.0), ..a };
         assert!(shell.text().contains("specimen_class=0\nshell_um=30\n"));
         assert_ne!(shell.text(), a.text());
+    }
+
+    #[test]
+    fn the_limits_are_columns_of_a_table() {
+        let mut s = CountSettings::for_object(20.0, 2.5, 1);
+        s.rules.max_diameter_um = f64::INFINITY;
+        let text: Vec<String> = s.limit_columns().iter().map(|(n, v)| format!("{n}={v}")).collect();
+        assert_eq!(
+            text,
+            ["limit_min_diameter_um=14", "limit_max_diameter_um=none", "limit_min_sphericity=0.6", "limit_max_elongation=2.5"]
+        );
+        // The stored text of the settings holds the shape limits too.
+        s.rules.min_sphericity = 0.75;
+        assert!(s.text().contains("min_sphericity=0.75") && s.text().contains("max_elongation=2.5"), "{}", s.text());
     }
 
     #[test]

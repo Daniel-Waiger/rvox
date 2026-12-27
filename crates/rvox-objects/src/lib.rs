@@ -83,7 +83,7 @@ mod split;
 mod tiled;
 
 pub use components::{Connectivity, label_components};
-pub use csv::{load_objects_csv, objects_from_csv, objects_to_csv, save_objects_csv};
+pub use csv::{load_objects_csv, objects_from_csv, objects_to_csv, objects_to_csv_with, save_objects_csv};
 pub use distance::{distance_transform, keep_near};
 pub use measure::measure_objects;
 pub use rules::{ObjectRules, RulesOutcome, apply_rules, rules_text};

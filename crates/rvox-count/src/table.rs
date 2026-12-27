@@ -245,6 +245,44 @@ impl ObjectTable {
         queue.into_iter().map(|o| o.id).collect()
     }
 
+    /// Counts of one measure of every object (also the ones that do not count) in `bins`
+    /// equal steps from `lo` to `hi`: (lower edge, upper edge, number). A value below `lo` or
+    /// above `hi` goes into the first or the last bin, so that no object is hidden. Empty
+    /// when there is no bin, no object or no usable range.
+    pub fn histogram(&self, measure: impl Fn(&ObjectRecord) -> f64, lo: f64, hi: f64, bins: usize) -> Vec<(f64, f64, u32)> {
+        let width = hi - lo;
+        if bins == 0 || self.objects.is_empty() || !(width.is_finite() && width > 0.0) {
+            return Vec::new();
+        }
+        // Step = width of the range / number of bins. A value v belongs to bin
+        // floor((v - lo) / step). Example: range 0 to 1, 10 bins: 0.62 is in bin 6 (0.6 to 0.7).
+        let step = width / bins as f64;
+        let mut out: Vec<(f64, f64, u32)> =
+            (0..bins).map(|i| (lo + i as f64 * step, lo + (i + 1) as f64 * step, 0)).collect();
+        for v in self.objects.iter().map(measure).filter(|v| v.is_finite()) {
+            out[(((v - lo) / step).max(0.0) as usize).min(bins - 1)].2 += 1;
+        }
+        out
+    }
+
+    /// The objects that a shape limit takes out of the count: (by sphericity, by elongation).
+    /// Objects that the user picked or decided about are not among them.
+    pub fn out_by_shape(&self) -> (u32, u32) {
+        let rules = &self.rules;
+        let mut out = (0, 0);
+        for o in &self.objects {
+            if matches!(o.state, ObjectState::Accepted | ObjectState::Rejected | ObjectState::Picked) {
+                continue;
+            }
+            if o.class == CLASS_ELONGATED {
+                out.1 += 1;
+            } else if o.class == CLASS_DEBRIS && o.equiv_diameter_um >= rules.min_diameter_um && o.sphericity < rules.min_sphericity {
+                out.0 += 1;
+            }
+        }
+        out
+    }
+
     /// Counts of equivalent diameters of every object (also the ones that do not count) in
     /// `bins` equal steps from 0 to the largest diameter: (lower edge, upper edge, number).
     /// Empty when there is no bin or no object with a positive diameter.

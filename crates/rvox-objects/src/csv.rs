@@ -60,7 +60,21 @@ fn text_field(s: &str) -> String {
 /// Header plus one row per object. Numbers use `.` as the decimal point and are written with
 /// as many digits as needed to read back exactly.
 pub fn objects_to_csv(objects: &[ObjectRecord]) -> String {
+    objects_to_csv_with(objects, &[])
+}
+
+/// [`objects_to_csv`] with more columns at the end that hold the same value in every row,
+/// for example the limits that made the classes. `columns` are (name, value). Such a table is
+/// for other programs: [`objects_from_csv`] does not read it.
+pub fn objects_to_csv_with(objects: &[ObjectRecord], columns: &[(&str, String)]) -> String {
     let mut out = HEADER.join(",");
+    let mut tail = String::new();
+    for (name, value) in columns {
+        out.push(',');
+        out.push_str(&text_field(name));
+        tail.push(',');
+        tail.push_str(&text_field(value));
+    }
     out.push('\n');
     for o in objects {
         let state = STATES.iter().find(|s| s.0 == o.state).map_or("found", |s| s.1);
@@ -69,7 +83,7 @@ pub fn objects_to_csv(objects: &[ObjectRecord]) -> String {
         // Writing to a String cannot fail.
         let _ = writeln!(
             out,
-            "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
+            "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}{tail}",
             o.id,
             text_field(&o.class),
             state,

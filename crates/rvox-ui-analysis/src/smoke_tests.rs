@@ -135,7 +135,7 @@ fn bad_values_are_repaired() {
     let mut classifier = ClassifierState { active: 99, brush_radius: f32::NAN, opacity: 7.0, rename: Some((12, "x".into())), confirm_remove: Some(40), ..Default::default() };
     let mut features = FeaturesState { voxel_um: f64::NAN, scales_vox: [f64::NAN; SCALE_COUNT], ..Default::default() };
     let mut pick = PickState { brush_um: f64::INFINITY, tolerance: u32::MAX, ..Default::default() };
-    let mut count = CountState { min_um: f64::NAN, max_um: f64::NAN, drag_upper: Some(true) };
+    let mut count = CountState { min_um: f64::NAN, max_um: f64::NAN, drag_upper: Some(true), min_sphericity: f64::NAN, max_elongation: f64::NAN, ..Default::default() };
     let mut new = NewProjectState { diameter_um: f64::NAN, ..Default::default() };
     let mut review = ReviewState { selected: Some(999), place: usize::MAX, n: 0 };
     let mut compare = CompareState { measure: 50, factor: 50, ..Default::default() };
@@ -145,7 +145,7 @@ fn bad_values_are_repaired() {
     bad.points[1].group = 77;
     bad.dots.push(rvox_stats::Dot { group: 9, index: 9, x_offset: f64::NAN, value: f64::NAN });
     let mut hist = sample::count();
-    hist.histogram = vec![SizeBin { lo_um: f64::NAN, hi_um: f64::INFINITY, count: u32::MAX }];
+    hist.histogram = vec![Bin { lo: f64::NAN, hi: f64::INFINITY, count: u32::MAX }];
     let training = TrainingView { trained: true, seconds: f32::NAN, oob_accuracy: Some(f32::NAN), slice_ms: Some(f32::INFINITY), run: Some(RunView { label: String::new(), fraction: Some(f32::NAN) }), ..Default::default() };
     w.settle(&mut |ui| {
         classifier_panel(ui, &sample::classifier(), &mut classifier);
@@ -407,6 +407,26 @@ fn count_clicks_and_limit_drag() {
         w.settle(&mut f);
         assert_eq!(got.len(), 1, "{got:?}");
         assert!(matches!(got[0], CountAction::SetLimits { min_um, max_um } if min_um == 26.0 && (max_um - 62.0).abs() < 0.5), "{got:?}");
+    }
+}
+
+#[test]
+fn shape_limits_unfold_and_reset() {
+    for width in [NARROW, WIDE] {
+        let mut state = CountState { min_sphericity: 0.8, max_elongation: 2.0, ..sample::count_state() };
+        let view = sample::count();
+        let mut w = Window::new(width);
+        let mut got = Vec::new();
+        let mut f = |ui: &mut Ui| got.extend(count_panel(ui, &view, &mut state));
+        w.settle(&mut f);
+        // The section is folded at the start: its controls are not there.
+        assert!(rvox_ui_help::rect_of(&w.ctx, "count.shape.reset").is_none());
+        w.click("count.shape", &mut f);
+        for _ in 0..8 {
+            w.settle(&mut f);
+        }
+        w.click("count.shape.reset", &mut f);
+        assert_eq!(got, [CountAction::SetShape { min_sphericity: 0.6, max_elongation: 2.5 }]);
     }
 }
 

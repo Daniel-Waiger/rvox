@@ -25,8 +25,8 @@ use rvox_labels::DenseReader;
 use rvox_measure::{Axis, SliceRef};
 use rvox_pick::Ray;
 use rvox_ui_analysis::{
-    CountAction, CountState, CountView, ObjectRow, ObjectTableAction, ObjectTableState, PickAction, PickState, PickTool,
-    PickView, ReviewAction, ReviewItem, ReviewState, ReviewView, RunView, SizeBin, count_panel, object_table,
+    Bin, CountAction, CountState, CountView, ObjectRow, ObjectTableAction, ObjectTableState, PickAction, PickState, PickTool,
+    PickView, ReviewAction, ReviewItem, ReviewState, ReviewView, RunView, count_panel, object_table,
     pick_panel, review_panel,
 };
 use rvox_ui_help::tip;
@@ -38,8 +38,12 @@ use std::sync::atomic::Ordering;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::Duration;
 
-/// Bars of the size histogram.
+/// Bars of the size histogram and of the shape histograms.
 const BINS: usize = 14;
+/// Right end of the elongation histogram: at least this, at most `LONG_MOST` (objects that are
+/// longer still are in the last bar).
+const LONG_LEAST: f64 = 4.0;
+const LONG_MOST: f64 = 8.0;
 /// More changed boxes than this on a label-backed result: the overlay is made anew in a thread.
 const MAX_DIRTY_BOXES: usize = 200;
 /// Opacity of the overlay colours on a slice (of 255).
@@ -140,7 +144,10 @@ struct Draw {
 #[derive(Default)]
 struct Lists {
     rows: Vec<ObjectRow>,
-    bins: Vec<SizeBin>,
+    bins: Vec<Bin>,
+    round: Vec<Bin>,
+    long: Vec<Bin>,
+    out_by_shape: (u32, u32),
     queue: Vec<ReviewItem>,
 }
 
@@ -302,11 +309,12 @@ impl Screen {
         let mut lists = Lists::default();
         if let Some(t) = self.table() {
             lists.rows = t.objects().iter().map(row).collect();
-            lists.bins = t
-                .size_histogram(BINS)
-                .into_iter()
-                .map(|(lo_um, hi_um, count)| SizeBin { lo_um, hi_um, count })
-                .collect();
+            let bars = |v: Vec<(f64, f64, u32)>| v.into_iter().map(|(lo, hi, count)| Bin { lo, hi, count }).collect();
+            lists.bins = bars(t.size_histogram(BINS));
+            lists.round = bars(t.histogram(|o| o.sphericity, 0.0, 1.0, BINS));
+            let longest = t.objects().iter().map(|o| o.elongation).filter(|e| e.is_finite()).fold(1.0, f64::max);
+            lists.long = bars(t.histogram(|o| o.elongation, 1.0, longest.ceil().clamp(LONG_LEAST, LONG_MOST), BINS));
+            lists.out_by_shape = t.out_by_shape();
             lists.queue = t.review_queue().iter().filter_map(|&id| t.get(id)).map(review_item).collect();
         }
         if self.selected.is_some_and(|id| self.table().is_none_or(|t| t.get(id).is_none())) {
@@ -867,8 +875,9 @@ fn export(app: &mut RvoxApp, ctx: &egui::Context) {
         return;
     }
     let name = format!("{}_objects.csv", scan_name(app));
+    let columns = app.analysis.settings.map(|s| s.limit_columns()).unwrap_or_default();
     let Some(table) = app.analysis.count.table() else { return };
-    let text = rvox_objects::objects_to_csv(table.objects());
+    let text = rvox_objects::objects_to_csv_with(table.objects(), &columns);
     let start = app.state.settings.last_open_folder.clone();
     let (tx, rx) = channel();
     let ctx = ctx.clone();
@@ -1503,17 +1512,28 @@ fn count_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
         rejected: summary.rejected,
         to_review: summary.to_review,
         histogram: s.lists.bins.clone(),
+        sphericity: s.lists.round.clone(),
+        elongation: s.lists.long.clone(),
+        out_round: s.lists.out_by_shape.0,
+        out_long: s.lists.out_by_shape.1,
+        shape_start: {
+            let start = rvox_objects::ObjectRules::default();
+            (start.min_sphericity, start.max_elongation)
+        },
         tiling_line,
         has_classifier_result: has_classifier,
         run,
     };
     // The limits follow the settings, except while one is being dragged.
     if s.limits.drag_upper.is_none()
+        && s.limits.drag_round.is_none()
+        && s.limits.drag_long.is_none()
         && let Some(settings) = &app.analysis.settings
         && !ui.ctx().egui_wants_keyboard_input()
         && !ui.ctx().input(|i| i.pointer.primary_down())
     {
         (s.limits.min_um, s.limits.max_um) = (settings.rules.min_diameter_um, settings.rules.max_diameter_um);
+        (s.limits.min_sphericity, s.limits.max_elongation) = (settings.rules.min_sphericity, settings.rules.max_elongation);
     }
     let action = count_panel(ui, &view, &mut s.limits);
     if app.state.volume.as_ref().is_some_and(|v| v.meta.decimation > 1) {
@@ -1527,18 +1547,10 @@ fn count_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
     }
     match action {
         Some(CountAction::SetLimits { min_um, max_um }) => {
-            if let Some(mut settings) = app.analysis.settings {
-                (settings.rules.min_diameter_um, settings.rules.max_diameter_um) = (min_um, max_um);
-                // Limits that the user set stay with the program.
-                set_settings(app, settings, false);
-                let s = &mut app.analysis.count;
-                if let Some(t) = s.table_mut() {
-                    t.apply_rules(&settings.rules);
-                    s.unsaved = true;
-                    s.refresh();
-                    app.state.invalidate_render();
-                }
-            }
+            change_rules(app, |r| (r.min_diameter_um, r.max_diameter_um) = (min_um, max_um));
+        }
+        Some(CountAction::SetShape { min_sphericity, max_elongation }) => {
+            change_rules(app, |r| (r.min_sphericity, r.max_elongation) = (min_sphericity, max_elongation));
         }
         Some(CountAction::CountFromClassifier) => start_count(app, ui.ctx()),
         Some(CountAction::SaveResult) => save(app),
@@ -1549,6 +1561,21 @@ fn count_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
             }
         }
         None => {}
+    }
+}
+
+/// The user changed a size or shape limit: class the objects of the table again.
+fn change_rules(app: &mut RvoxApp, change: impl FnOnce(&mut rvox_objects::ObjectRules)) {
+    let Some(mut settings) = app.analysis.settings else { return };
+    change(&mut settings.rules);
+    // Limits that the user set stay with the program.
+    set_settings(app, settings, false);
+    let s = &mut app.analysis.count;
+    if let Some(t) = s.table_mut() {
+        t.apply_rules(&settings.rules);
+        s.unsaved = true;
+        s.refresh();
+        app.state.invalidate_render();
     }
 }
 

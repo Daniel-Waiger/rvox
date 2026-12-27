@@ -654,7 +654,7 @@ While a pick tool is on, `Alt` + left drag turns the view. The right and middle 
 
 CAUTION: RVox does not save a count by itself. Click **Save result** before you open another scan or close the program. After a decision in the review, click **Save result** again.
 
-**How the program classes an object.** The size limits come from the smallest object of the project: 0.7 to 1.25 times its diameter. Without a project, they come from the middle size of the picked objects. You can change them.
+**How the program classes an object.** The size limits come from the smallest object of the project: 0.7 to 1.25 times its diameter. Without a project, they come from the middle size of the picked objects. You can change them. The [shape limits](#count.shape) start at a sphericity of 0.6 and an elongation of 2.5.
 
 | Class | The object | Counts as |
 |---|---|---|
@@ -666,6 +666,35 @@ CAUTION: RVox does not save a count by itself. Click **Save result** before you 
 The volume of one particle is the middle value of the volumes of the single particles. Example: one particle has 2500 µm³. A clump of 6900 µm³ counts as 3.
 
 An object that you pick counts as a particle, or as a clump when it is one.
+
+<a id="count.shape"></a>
+### Shape limits
+
+**In short:** Two limits on the shape decide which objects are not a single particle. Click **Shape limits** in the **Count** section to see them and to change them.
+
+**Details**
+
+![The Shape limits part of the Count section: a histogram of sphericity and one of elongation, each with a white limit line](img/09/count-shape.png)
+
+*The two shape limits. Amber bars are inside the limit. Grey bars are objects that the limit takes out.*
+
+The heading shows both limits also when the part is closed, because they always act.
+
+| Control | Function |
+|---|---|
+| <a id="count.shape.sphericity.plot"></a>Sphericity histogram | One bar for each range of sphericity. Drag the white line to set the limit. |
+| <a id="count.shape.sphericity"></a>**sphericity at least** | An object of particle size with a lower sphericity counts as debris. 0 turns the limit off. |
+| <a id="count.shape.elongation.plot"></a>Elongation histogram | One bar for each range of elongation. The last bar also holds longer objects. Drag the white line to set the limit. |
+| <a id="count.shape.elongation"></a>**elongation at most** | An object with a higher elongation is long and thin. It does not count. |
+| <a id="count.shape.reset"></a>**Use the start values** | Sets 0.6 and 2.5 again. |
+
+**Sphericity** compares the surface of an object with the surface of a ball of the same volume. A ball has 1. The program finds the surface from the faces of the voxels. This estimate is rough. Box shapes get too high a value: a rod of 3 x 3 x 30 voxels gets 0.80. Small objects of a few voxels also get uncertain values. Thus do not use this limit to tell boxes or rods from balls.
+
+**Elongation** is the longest axis of an object divided by its shortest axis. A ball has 1. Long, thin objects such as fibres have large values, so this limit finds rods.
+
+The number after each field says how many objects that limit takes out. The limits act on the objects that the program found. An object that you picked stays a particle or a clump. An object that you accepted or rejected keeps your decision.
+
+The limits are stored with the result. They show in **Where the numbers come from** on the **Compare** tab, and in each exported table. An exported object table has one column for each limit.
 
 <a id="count.review"></a>
 ### Review section
@@ -799,7 +828,7 @@ The column **p (Holm)** corrects each p-value for the number of pairs. Use that 
 
 - The scans of one project must have the same grey scale. The classifier uses the stored grey values. Reconstruct all scans of a project with the same settings.
 - There are no regions of a specimen. The column **Region** of the object table is empty.
-- There is no control for the shape rules. You can set only the size limits and the split.
+- The shape limits use two simple measures. They cannot tell every shape apart.
 - Touching particles are split only when they have enough voxels. At 7 voxels across, the split is not reliable.
 - The sphericity of box shapes is too high. The elongation rule finds long, thin objects.
 - A whole scan on the processor is very slow. Use a computer with a graphics card.
