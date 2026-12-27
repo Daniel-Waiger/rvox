@@ -115,13 +115,8 @@ fn open_demo(app: &mut RvoxApp) {
     if !folder.join("project.json").is_file() {
         folder.push("demo.rvoxproj");
     }
-    match Workspace::open(&folder) {
-        Ok(w) => {
-            app.analysis.workspace = Some(w);
-            app.analysis.touch();
-        }
-        Err(e) => app.state.error(format!("RVOX_COMPARE_DEMO: {e}")),
-    }
+    // As any other way to open a project: with the lock.
+    super::project::open_project_folder(app, &folder);
 }
 
 /// The factor that groups the scans: the shared one, or the first of the project when the
@@ -171,7 +166,7 @@ fn refresh(app: &mut RvoxApp, ctx: &egui::Context) {
     let ctx = ctx.clone();
     // The thread reads the project from disk: every screen saves it right after a change.
     std::thread::spawn(move || {
-        let done = Workspace::open(&request.folder).map(|w| compute(&w, &request)).map_err(|e| e.to_string());
+        let done = Workspace::open_read_only(&request.folder).map(|w| compute(&w, &request)).map_err(|e| e.to_string());
         let _ = tx.send(done);
         ctx.request_repaint();
     });

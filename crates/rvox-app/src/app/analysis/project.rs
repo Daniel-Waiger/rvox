@@ -5,6 +5,12 @@
 //! loaded (`Analysis::scan`), the voxel size of that scan on the loaded volume, the counting
 //! settings (`Analysis::settings`) and the stored classifier in use.
 //!
+//! ## The lock
+//! A project that is opened is locked (`rvox_project`), so that two programs on one shared
+//! folder cannot change it at the same time. When another program holds it, a dialog offers
+//! to open it read-only. The lock is released when the project is closed and when the program
+//! ends; a program that crashed does not block its own computer.
+//!
 //! ## Environment variables (for tours and tests; a normal start does not need them)
 //! * `RVOX_ANALYSIS_PROJECT=<folder>`: open this project folder at start. When it does not
 //!   exist it is made there, with the folder name as its name and a smallest object of
@@ -22,8 +28,9 @@ use rvox_core::{AnalysisProject, ClassifierRef, PixelClassifier, ReviewStatus};
 use rvox_count::CountSettings;
 use rvox_project::{ProjectStore, ResultStatus, SourceStatus, safe_id};
 use rvox_ui_analysis as ui_analysis;
+use rvox_ui_analysis::common::write_control;
 use rvox_ui_analysis::{
-    FactorGroupsView, FactorView, GroupRowView, GroupsAction, GroupsState, GroupsView, LevelView, NewProjectAction, NewProjectState, NewProjectView, NewScanView, ProjectAction, ProjectTreeState,
+    FactorGroupsView, FactorView, GroupRowView, GroupsAction, GroupsState, GroupsView, LevelView, LockHolderView, LockedAction, LockedView, NewProjectAction, NewProjectState, NewProjectView, NewScanView, ProjectAction, ProjectTreeState,
     ProjectTreeView, ResultMark, ReviewMark, ScanRowView, ScanTableAction, ScanTableState, ScanTableView, SourceMark,
     TreeGroupView, TreeScanView,
 };
@@ -38,6 +45,11 @@ use std::time::Duration;
 const NO_LEVEL_COLOR: [u8; 3] = [110, 110, 110];
 /// Smallest object of a project that the environment variable makes, micrometres.
 const ENV_DIAMETER_UM: f64 = 100.0;
+
+/// A lock of another computer that nobody refreshed for this long is taken over.
+const LOCK_STALE_HOURS: f64 = 1.0;
+/// How often the program says that it still has the project open.
+const LOCK_HEARTBEAT: Duration = Duration::from_secs(60);
 
 const NO_PROJECT: &str = "No project is open. Use Project > New project... or Project > Open project... first.";
 
@@ -58,6 +70,9 @@ pub(in crate::app) struct Screen {
     new_serial: u64,
     /// The window "Groups and factors".
     groups: Option<GroupsState>,
+    /// A project that another program holds, while the dialog asks what to do: its folder
+    /// and what the dialog shows.
+    locked: Option<(PathBuf, LockedView)>,
     loading_classifier: Option<ClassifierLoad>,
     /// The scan that the user opened from the tree or the table: id and source path.
     opening: Option<(String, PathBuf)>,
@@ -199,17 +214,17 @@ pub(in crate::app) fn menu(app: &mut RvoxApp, ui: &mut egui::Ui) {
         ui.close();
     }
     ui.separator();
-    if tip(ui.add_enabled(has, egui::Button::new("Add scans...")), "menu.project.add-scans").clicked() {
+    if write_control(ui, has, egui::Button::new("Add scans..."), "menu.project.add-scans").clicked() {
         pick(app, &ctx, PickFor::AddScans);
         ui.close();
     }
-    if tip(ui.add_enabled(has, egui::Button::new("Add volume files...")), "menu.project.add-volumes").clicked() {
+    if write_control(ui, has, egui::Button::new("Add volume files..."), "menu.project.add-volumes").clicked() {
         pick(app, &ctx, PickFor::AddVolumes);
         ui.close();
     }
     ui.separator();
     let mut blind = app.analysis.workspace.as_ref().is_some_and(|w| w.store().project().blind);
-    if tip(ui.add_enabled(has, egui::Checkbox::new(&mut blind, "Hide group names")), "menu.project.blind").changed() {
+    if write_control(ui, has, egui::Checkbox::new(&mut blind, "Hide group names"), "menu.project.blind").changed() {
         set_blind(app, blind);
         ui.close();
     }
@@ -280,6 +295,7 @@ pub(in crate::app) fn side(app: &mut RvoxApp, ui: &mut egui::Ui, force: Option<b
 pub(in crate::app) fn windows(app: &mut RvoxApp, ctx: &egui::Context) {
     new_dialog_window(app, ctx);
     groups_window(app, ctx);
+    locked_window(app, ctx);
     super::batch::windows(app, ctx);
 }
 
@@ -287,6 +303,7 @@ pub(in crate::app) fn windows(app: &mut RvoxApp, ctx: &egui::Context) {
 pub(in crate::app) fn on_exit(app: &mut RvoxApp) {
     super::batch::on_exit(app);
     save_if_unsaved(app);
+    release_lock(app);
 }
 
 // ------------------------------------------------------------------ project life
@@ -302,16 +319,27 @@ fn has_unsaved_changes(w: &Workspace) -> bool {
 
 fn save_if_unsaved(app: &mut RvoxApp) {
     let Some(w) = app.analysis.workspace.as_mut() else { return };
-    if has_unsaved_changes(w)
+    if !w.store().is_read_only()
+        && has_unsaved_changes(w)
         && let Err(e) = w.save()
     {
         app.state.error(format!("Could not save the project: {e}"));
     }
 }
 
-/// Forget everything that belongs to the open project.
+fn release_lock(app: &mut RvoxApp) {
+    if let Some(w) = app.analysis.workspace.as_mut()
+        && let Err(e) = w.store_mut().unlock()
+    {
+        log::warn!("cannot release the project lock: {e}");
+    }
+}
+
+/// Forget everything that belongs to the open project. Its lock is released.
 fn drop_project(app: &mut RvoxApp) {
     save_if_unsaved(app);
+    // Painted labels of the open scan go into the project while it is still locked.
+    super::train::flush(app);
     let a = &mut app.analysis;
     a.workspace = None;
     a.scan = None;
@@ -343,8 +371,38 @@ fn close_project(app: &mut RvoxApp) {
     }
 }
 
-/// Make `w` the open project.
-fn install_project(app: &mut RvoxApp, w: Workspace) {
+/// The name that goes into the lock, so that others see who has a project open.
+fn user_name() -> String {
+    ["USERNAME", "USER"].iter().filter_map(|k| std::env::var(k).ok()).find(|n| !n.trim().is_empty()).unwrap_or_else(|| "unknown user".into())
+}
+
+/// What the dialog says about a project that could not be locked.
+fn locked_view(folder: &Path, error: &str) -> LockedView {
+    LockedView {
+        project: folder.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned()),
+        holder: ProjectStore::lock_info(folder).map(|i| LockHolderView { owner: i.owner, host: i.host, pid: i.pid, since: i.since }),
+        error: error.to_string(),
+    }
+}
+
+/// Lock `w` and make it the open project; a read-only `w` takes no lock. `message` is said
+/// when it is installed. False when the lock was not taken: the dialog then asks what to do,
+/// and the project of before stays.
+fn install_project(app: &mut RvoxApp, mut w: Workspace, message: Option<String>) -> bool {
+    let folder = w.store().folder().to_path_buf();
+    // The same project again (for example to change one that is open read-only, or one that
+    // another program wrote): our own lock must be gone first.
+    if app.analysis.workspace.as_ref().is_some_and(|now| same_place(now.store().folder(), &folder)) {
+        drop_project(app);
+    }
+    if !w.store().is_read_only() {
+        if let Err(e) = w.store_mut().lock(&user_name(), LOCK_STALE_HOURS) {
+            app.analysis.project.locked = Some((folder.clone(), locked_view(&folder, &e.to_string())));
+            return false;
+        }
+        w.store_mut().start_heartbeat(LOCK_HEARTBEAT);
+    }
+    app.analysis.project.locked = None;
     drop_project(app);
     let factors = &w.store().project().factors;
     if !factors.iter().any(|f| f.name == app.analysis.factor)
@@ -355,22 +413,46 @@ fn install_project(app: &mut RvoxApp, w: Workspace) {
     let warnings = w.store().warnings().join("  ");
     app.analysis.workspace = Some(w);
     app.analysis.touch();
+    if let Some(message) = message {
+        app.state.info(message);
+    }
     match_loaded_scan(app);
     sync_settings(app);
     load_newest_classifier(app);
     if !warnings.is_empty() {
         app.state.warn(format!("Project warnings: {warnings}"));
     }
+    true
 }
 
-fn open_project_folder(app: &mut RvoxApp, folder: &Path) {
+/// The dialog of a project that another program holds.
+fn locked_window(app: &mut RvoxApp, ctx: &egui::Context) {
+    let Some((folder, view)) = &app.analysis.project.locked else { return };
+    match ui_analysis::locked_dialog(ctx, view) {
+        Some(LockedAction::OpenReadOnly) => {
+            let folder = folder.clone();
+            app.analysis.project.locked = None;
+            match Workspace::open_read_only(&folder) {
+                Ok(w) => {
+                    let name = w.store().project().name.clone();
+                    install_project(app, w, Some(format!("Project {name} opened read-only: nothing can be changed.")));
+                }
+                Err(e) => app.state.error(format!("Could not open the project {}: {e}", folder.display())),
+            }
+        }
+        Some(LockedAction::Cancel) => app.analysis.project.locked = None,
+        None => {}
+    }
+}
+
+/// Open a project folder: locked for this program, or the dialog when another one holds it.
+pub(super) fn open_project_folder(app: &mut RvoxApp, folder: &Path) {
     // The current project is saved first, also when the same folder is opened again.
     save_if_unsaved(app);
     match Workspace::open(folder) {
         Ok(w) => {
             let name = w.store().project().name.clone();
-            app.state.info(format!("Project {name} opened."));
-            install_project(app, w);
+            install_project(app, w, Some(format!("Project {name} opened.")));
         }
         Err(e) => app.state.error(format!("Could not open the project {}: {e}", folder.display())),
     }
@@ -389,7 +471,9 @@ fn start_from_environment(app: &mut RvoxApp) {
         None => {
             let name = folder.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "project".into());
             match Workspace::create(&folder, &name, Some(ENV_DIAMETER_UM)) {
-                Ok(w) => install_project(app, w),
+                Ok(w) => {
+                    install_project(app, w, None);
+                }
                 Err(e) => app.state.error(format!("Could not make the project {}: {e}", folder.display())),
             }
         }
@@ -533,8 +617,21 @@ fn open_scan(app: &mut RvoxApp, id: &str) {
     }
 }
 
+/// Say so and give true when the project is read-only. The controls that change a project are
+/// off then; this is for the ways that are not a control.
+fn refused_read_only(app: &mut RvoxApp) -> bool {
+    let refused = app.analysis.read_only();
+    if refused {
+        app.state.warn("The project is open read-only: nothing was changed.");
+    }
+    refused
+}
+
 /// Change the project, save it at once and tell the screens.
 fn edit(app: &mut RvoxApp, change: impl FnOnce(&mut Workspace) -> rvox_core::Result<()>) {
+    if refused_read_only(app) {
+        return;
+    }
     let Some(w) = app.analysis.workspace.as_mut() else { return };
     let result = change(w).map_err(|e| e.to_string()).and_then(|()| w.save().map_err(|e| format!("Could not save the project: {e}")));
     app.analysis.touch();
@@ -544,6 +641,9 @@ fn edit(app: &mut RvoxApp, change: impl FnOnce(&mut Workspace) -> rvox_core::Res
 }
 
 fn set_blind(app: &mut RvoxApp, blind: bool) {
+    if refused_read_only(app) {
+        return;
+    }
     edit(app, |w| {
         w.set_blind(blind);
         Ok(())
@@ -555,6 +655,9 @@ fn set_blind(app: &mut RvoxApp, blind: bool) {
 
 /// Add scans to the open project and save it.
 fn add_scans(app: &mut RvoxApp, paths: &[PathBuf]) {
+    if refused_read_only(app) {
+        return;
+    }
     let Some(w) = app.analysis.workspace.as_mut() else { return };
     let warnings_before = w.store().warnings().len();
     let (mut added, mut there, mut errors) = (0, 0, Vec::new());
@@ -591,6 +694,9 @@ fn add_scans(app: &mut RvoxApp, paths: &[PathBuf]) {
 }
 
 fn remove_scan(app: &mut RvoxApp, id: &str) {
+    if refused_read_only(app) {
+        return;
+    }
     if app.analysis.scan.as_deref() == Some(id) {
         app.analysis.scan = None;
     }
@@ -599,6 +705,9 @@ fn remove_scan(app: &mut RvoxApp, id: &str) {
 }
 
 fn relink(app: &mut RvoxApp, id: &str, to: &Path) {
+    if refused_read_only(app) {
+        return;
+    }
     let Some(w) = app.analysis.workspace.as_mut() else { return };
     let name = w.display_name(id);
     let status = w.relink_scan(id, to);
@@ -711,7 +820,7 @@ fn start_classifier_load(app: &mut RvoxApp, name: String, version: u32, asked: b
     let at = folder.clone();
     std::thread::spawn(move || {
         let load = || -> rvox_core::Result<(ClassifierRef, PixelClassifier)> {
-            let store = ProjectStore::open(&at)?;
+            let store = ProjectStore::open_read_only(&at)?;
             let model = store.load_classifier(&name, version)?;
             let entry = store.project().classifiers.iter().find(|c| c.name == name && c.version == version);
             let entry = entry.cloned().ok_or_else(|| rvox_core::Error::NotFound(format!("no classifier {name:?} version {version}")))?;
@@ -986,9 +1095,8 @@ fn create_project(app: &mut RvoxApp) {
     match Workspace::create(&folder, &name, Some(diameter)) {
         Ok(w) => {
             app.analysis.project.new = None;
-            app.state.info(format!("Project {name} made in {}.", w.store().folder().display()));
-            install_project(app, w);
-            if !paths.is_empty() {
+            let message = format!("Project {name} made in {}.", w.store().folder().display());
+            if install_project(app, w, Some(message)) && !paths.is_empty() {
                 add_scans(app, &paths);
             }
             app.set_tab(Tab::Datasets);
@@ -1248,8 +1356,8 @@ fn project_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
         ui.label("Smallest object");
         let edit_value = &mut app.analysis.project.diameter_edit;
         let mut value = edit_value.unwrap_or(target);
-        let r = ui.add(egui::DragValue::new(&mut value).range(0.0..=1e7).speed(0.5).max_decimals(2).suffix(" µm"));
-        let r = tip(r, "project.info.diameter");
+        let field = egui::DragValue::new(&mut value).range(0.0..=1e7).speed(0.5).max_decimals(2).suffix(" µm");
+        let r = write_control(ui, true, field, "project.info.diameter");
         if r.changed() {
             *edit_value = Some(value);
         }
@@ -1266,8 +1374,8 @@ fn project_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
             let edit_value = &mut app.analysis.project.voxel_edit;
             let shown = if *known { *voxel } else { 0.0 };
             let mut value = edit_value.as_ref().filter(|(i, _)| i == id).map_or(shown, |(_, v)| *v);
-            let r = ui.add(egui::DragValue::new(&mut value).range(0.0..=1e6).speed(0.05).max_decimals(4).suffix(" µm"));
-            let r = tip(r, "project.info.voxel");
+            let field = egui::DragValue::new(&mut value).range(0.0..=1e6).speed(0.05).max_decimals(4).suffix(" µm");
+            let r = write_control(ui, true, field, "project.info.voxel");
             if r.changed() {
                 *edit_value = Some((id.clone(), value));
             }
@@ -1286,7 +1394,7 @@ fn project_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
     let (mut open_other, mut save) = (false, false);
     ui.horizontal(|ui| {
         open_other = tip(ui.button("Open..."), "project.info.open").clicked();
-        save = tip(ui.button("Save"), "project.info.save").clicked();
+        save = write_control(ui, true, egui::Button::new("Save"), "project.info.save").clicked();
     });
 
     if let Some(d) = set_diameter.filter(|d| *d != target) {

@@ -4,7 +4,7 @@
 //! A delete that would take the group away from scans asks first. Scans and results are never
 //! deleted here; the program only changes which group a scan is in.
 
-use crate::common::{group_size_note, hint, rgb, warning_box};
+use crate::common::{group_size_note, hint, read_only, rgb, warning_box, write_control};
 use egui::{Key, Ui, vec2};
 use rvox_ui_help::tip;
 use std::collections::BTreeMap;
@@ -208,7 +208,7 @@ fn factor_block(ui: &mut Ui, view: &GroupsView, factor: &FactorGroupsView, state
     let name = factor.name.clone();
     let last = view.factors.len() <= 1;
     // What the user does with this factor or with one of its groups.
-    let mut edit = state.edit.take();
+    let mut edit = state.edit.take().filter(|_| !read_only(ui.ctx()));
     match &mut edit {
         Some(Edit::RenameFactor { factor: f, text }) if *f == name => {
             let others = view.factors.iter().map(|f| f.name.as_str());
@@ -226,7 +226,7 @@ fn factor_block(ui: &mut Ui, view: &GroupsView, factor: &FactorGroupsView, state
             ui.horizontal(|ui| {
                 ui.add(egui::Label::new(egui::RichText::new(&factor.name).strong()).truncate());
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let delete = tip(ui.add_enabled(!last, egui::Button::new("Delete factor...").small()), "project.groups.delete-factor");
+                    let delete = write_control(ui, !last, egui::Button::new("Delete factor...").small(), "project.groups.delete-factor");
                     if delete.clicked() {
                         if factor.groups.is_empty() {
                             *action = Some(GroupsAction::DeleteFactor { factor: name.clone() });
@@ -234,7 +234,7 @@ fn factor_block(ui: &mut Ui, view: &GroupsView, factor: &FactorGroupsView, state
                             edit = Some(Edit::DeleteFactor { factor: name.clone() });
                         }
                     }
-                    if tip(ui.add(egui::Button::new("Rename factor").small()), "project.groups.rename-factor").clicked() {
+                    if write_control(ui, true, egui::Button::new("Rename factor").small(), "project.groups.rename-factor").clicked() {
                         edit = Some(Edit::RenameFactor { factor: name.clone(), text: name.clone() });
                     }
                 });
@@ -275,7 +275,7 @@ fn factor_block(ui: &mut Ui, view: &GroupsView, factor: &FactorGroupsView, state
                     ui.add(egui::Label::new(&group.name).truncate());
                     ui.weak(if group.scans == 1 { "1 scan".to_string() } else { format!("{} scans", group.scans) });
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if tip(ui.add(egui::Button::new("Delete").small()), "project.groups.delete-group").clicked() {
+                        if write_control(ui, true, egui::Button::new("Delete").small(), "project.groups.delete-group").clicked() {
                             // A group without scans loses nothing: no question.
                             if group.scans == 0 {
                                 *action = Some(GroupsAction::DeleteGroup { factor: name.clone(), group: group.name.clone(), move_to: None });
@@ -283,7 +283,7 @@ fn factor_block(ui: &mut Ui, view: &GroupsView, factor: &FactorGroupsView, state
                                 edit = Some(Edit::DeleteGroup { factor: name.clone(), group: group.name.clone(), move_to: None });
                             }
                         }
-                        if tip(ui.add(egui::Button::new("Rename").small()), "project.groups.rename-group").clicked() {
+                        if write_control(ui, true, egui::Button::new("Rename").small(), "project.groups.rename-group").clicked() {
                             edit = Some(Edit::RenameGroup { factor: name.clone(), group: group.name.clone(), text: group.name.clone() });
                         }
                     });
@@ -312,11 +312,11 @@ fn factor_block(ui: &mut Ui, view: &GroupsView, factor: &FactorGroupsView, state
     ui.horizontal(|ui| {
         let text = state.new_group.entry(name.clone()).or_default();
         let field = egui::TextEdit::singleline(text).hint_text("name of a new group").desired_width(220.0);
-        let r = tip(ui.add(field), "project.groups.level-name");
+        let r = write_control(ui, true, field, "project.groups.level-name");
         let enter = r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
         let group = text.trim().to_string();
         let ready = !group.is_empty() && !factor.groups.iter().any(|g| g.name == group);
-        if tip(ui.add_enabled(ready, egui::Button::new("Add group")), "project.groups.add-level").clicked() || (enter && ready) {
+        if write_control(ui, ready, egui::Button::new("Add group"), "project.groups.add-level").clicked() || (enter && ready) {
             text.clear();
             *action = Some(GroupsAction::AddGroup { factor: name.clone(), group });
         }
@@ -340,15 +340,15 @@ pub fn groups_panel(ui: &mut Ui, view: &GroupsView, state: &mut GroupsState) -> 
     ui.strong("New factor");
     egui::Grid::new("analysis_new_factor").num_columns(2).show(ui, |ui| {
         ui.label("Name");
-        tip(ui.add(egui::TextEdit::singleline(&mut state.factor_name).hint_text("for example Treatment").desired_width(250.0)), "project.groups.factor-name");
+        write_control(ui, true, egui::TextEdit::singleline(&mut state.factor_name).hint_text("for example Treatment").desired_width(250.0), "project.groups.factor-name");
         ui.end_row();
         ui.label("Groups");
-        tip(ui.add(egui::TextEdit::singleline(&mut state.factor_groups).hint_text("names with commas between").desired_width(250.0)), "project.groups.factor-levels");
+        write_control(ui, true, egui::TextEdit::singleline(&mut state.factor_groups).hint_text("names with commas between").desired_width(250.0), "project.groups.factor-levels");
         ui.end_row();
     });
     let name = state.factor_name.trim().to_string();
     let ready = !name.is_empty() && !view.factors.iter().any(|f| f.name == name);
-    if tip(ui.add_enabled(ready, egui::Button::new("Add factor")), "project.groups.add-factor").clicked() {
+    if write_control(ui, ready, egui::Button::new("Add factor"), "project.groups.add-factor").clicked() {
         action = Some(GroupsAction::AddFactor { name, groups: name_list(&state.factor_groups) });
         state.factor_name.clear();
         state.factor_groups.clear();

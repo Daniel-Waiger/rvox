@@ -43,7 +43,8 @@
 //!
 //! ## Saving and speed
 //! The editing functions change the project in memory only; call [`Workspace::save`]. The
-//! lock is not taken here: call `store_mut().lock(..)` before changing a shared project.
+//! lock is not taken here: call `store_mut().lock(..)` before changing a shared project, or
+//! open it with [`Workspace::open_read_only`], which can write nothing.
 //! [`Workspace::rows`], [`Workspace::tree`] and [`Workspace::compare`] read files of the
 //! project (rows and tree also look at the data of every scan): call them when something
 //! changed, not in every frame.
@@ -98,6 +99,11 @@ impl Workspace {
     /// Open a project folder. See `store().warnings()` afterwards.
     pub fn open(folder: &Path) -> Result<Self> {
         Ok(Self { store: ProjectStore::open(folder)? })
+    }
+
+    /// Open a project folder to look at it only: nothing can be written.
+    pub fn open_read_only(folder: &Path) -> Result<Self> {
+        Ok(Self { store: ProjectStore::open_read_only(folder)? })
     }
 
     pub fn store(&self) -> &ProjectStore {

@@ -21,6 +21,12 @@ pub struct ProjectStore {
     pub(crate) warnings: Vec<String>,
     /// Set while this store holds the lock.
     pub(crate) lock_token: Option<String>,
+    /// The marker of the lock, held open while the program runs.
+    pub(crate) alive: Option<std::fs::File>,
+    /// Keeps the lock young.
+    pub(crate) heartbeat: Option<crate::lock::Heartbeat>,
+    /// Opened with [`ProjectStore::open_read_only`]: nothing is written.
+    pub(crate) read_only: bool,
     /// Hash of `project.json` as this store last read or wrote it.
     seen: Option<String>,
     /// Rules text of results begun and not yet replaced, for `provenance.json`.
@@ -117,7 +123,17 @@ fn make_subfolders(folder: &Path) -> Result<()> {
 
 impl ProjectStore {
     fn new(folder: PathBuf, project: AnalysisProject) -> Self {
-        Self { folder, project, warnings: Vec::new(), lock_token: None, seen: None, rules: BTreeMap::new() }
+        Self {
+            folder,
+            project,
+            warnings: Vec::new(),
+            lock_token: None,
+            alive: None,
+            heartbeat: None,
+            read_only: false,
+            seen: None,
+            rules: BTreeMap::new(),
+        }
     }
 
     /// Make a new project folder and write its `project.json`. `.rvoxproj` is added to the
@@ -161,12 +177,22 @@ impl ProjectStore {
     ///
     /// Opening does not take the lock; call [`lock`](Self::lock) before changing anything.
     pub fn open(folder: &Path) -> Result<Self> {
+        Self::open_as(folder, false)
+    }
+
+    /// Like [`open`](Self::open), for a program that only looks: every call that writes fails
+    /// with "the project is open read-only", no lock is taken and no folder is made.
+    pub fn open_read_only(folder: &Path) -> Result<Self> {
+        Self::open_as(folder, true)
+    }
+
+    fn open_as(folder: &Path, read_only: bool) -> Result<Self> {
         let folder = absolute(folder)?;
         let main = folder.join(PROJECT_FILE);
         let problem = match read_optional(&main)? {
             Some(bytes) => match parse_bytes(&bytes) {
                 Ok(project) => {
-                    let mut store = Self::opened(folder, project, None);
+                    let mut store = Self::opened(folder, project, None, read_only);
                     store.seen = Some(hash_bytes(&bytes));
                     return Ok(store);
                 }
@@ -184,7 +210,7 @@ impl ProjectStore {
             Some(bytes) => match parse_bytes(&bytes) {
                 Ok(project) => {
                     let warning = format!("{what}; opened the previous version from {BACKUP_FILE}. Recent changes may be lost.");
-                    Ok(Self::opened(folder, project, Some(warning)))
+                    Ok(Self::opened(folder, project, Some(warning), read_only))
                 }
                 Err(Rejected::Refused(e)) => Err(e),
                 Err(Rejected::Damaged(msg)) => Err(Error::invalid(format!("{what} and {BACKUP_FILE} is damaged too ({msg})"))),
@@ -194,13 +220,14 @@ impl ProjectStore {
         }
     }
 
-    fn opened(folder: PathBuf, project: AnalysisProject, warning: Option<String>) -> Self {
+    fn opened(folder: PathBuf, project: AnalysisProject, warning: Option<String>, read_only: bool) -> Self {
         // A missing subfolder (for example dropped by a copy tool) is made again. A
         // read-only project can still be opened.
-        if let Err(e) = make_subfolders(&folder) {
+        if !read_only && let Err(e) = make_subfolders(&folder) {
             log::warn!("{e}");
         }
         let mut store = Self::new(folder, project);
+        store.read_only = read_only;
         if let Some(w) = warning {
             store.warn(w);
         }
@@ -208,6 +235,20 @@ impl ProjectStore {
             store.warn(p);
         }
         store
+    }
+
+    /// True for a store of [`open_read_only`](Self::open_read_only).
+    pub fn is_read_only(&self) -> bool {
+        self.read_only
+    }
+
+    /// Error when this store must not write: it is read-only, or another one holds the lock
+    /// that it took.
+    pub(crate) fn writable(&self) -> Result<()> {
+        if self.read_only {
+            return Err(Error::other("the project is open read-only: nothing is written"));
+        }
+        self.check_lock_kept()
     }
 
     pub(crate) fn warn(&mut self, message: String) {
@@ -257,7 +298,7 @@ impl ProjectStore {
     /// when another program took over the lock of this store, or when the file on disk is
     /// of a newer format.
     pub fn save(&mut self) -> Result<()> {
-        self.check_lock_kept()?;
+        self.writable()?;
         let problems = self.validate();
         if !problems.is_empty() {
             return Err(Error::invalid(format!("the project cannot be saved: {}", problems.join("; "))));

@@ -1,0 +1,13 @@
+# The first of the two programs of the lock test (see analysis-lock.tour): it opens a project
+# and holds it for a while. Nothing is changed in it.
+#
+#   RVOX_ANALYSIS_PROJECT=<scratch>/demo/demo.rvoxproj \
+#     rvox --tour docs/dev/tours/analysis-lock-hold.tour --tour-out <scratch>/hold
+
+window 1600 900
+wait 2
+click region.tab.datasets
+wait 1
+shot lock-holder caption=off cursor=off
+# Stay open while the second program runs.
+wait 150

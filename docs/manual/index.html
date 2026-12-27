@@ -163,6 +163,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <a class="sec" href="#what-an-analysis-project-is">What an analysis project is</a>
 <a class="sec" href="#the-project-menu">The Project menu</a>
 <a class="sec" href="#make-a-project">Make a project</a>
+<a class="sec" href="#two-programs-on-one-project">Two programs on one project</a>
 <a class="sec" href="#the-project-tree-and-the-groups">The project tree and the groups</a>
 <a class="sec" href="#the-datasets-tab">The Datasets tab</a>
 <a class="sec" href="#hide-the-group-names">Hide the group names</a>
@@ -6049,6 +6050,7 @@ From cache:   yes
 <li><a href="#project">What an analysis project is</a></li>
 <li><a href="#menu.project">The Project menu</a></li>
 <li><a href="#project.new.create">Make a project</a></li>
+<li><a href="#project.lock">Two programs on one project</a></li>
 <li><a href="#project.legend">The project tree and the groups</a></li>
 <li><a href="#scans">The Datasets tab</a></li>
 <li><a href="#scans.blind">Hide the group names</a></li>
@@ -6085,6 +6087,10 @@ From cache:   yes
 <tr>
 <td><code>project.json.bak</code></td>
 <td>The project file from before the last save.</td>
+</tr>
+<tr>
+<td><code>lock</code>, <code>lock.alive-...</code></td>
+<td>Who has the project open. They are there only while a program has it open.</td>
 </tr>
 <tr>
 <td><code>labels/</code></td>
@@ -6270,6 +6276,36 @@ From cache:   yes
 </table>
 <p>When the voxel sizes of the scans differ, the table uses the largest one. The limits of 4 and 8 voxels are a rule of thumb.</p>
 <p class="caution"><strong>CAUTION:</strong> Training and counting use the volume that is loaded. <strong>Auto</strong> decimation can load a large scan at a reduced size. Before you paint or count, open <strong>Load options</strong> and set <strong>Decimation</strong> to <strong>1</strong>. Click <strong>Reload with these options</strong>.</p>
+<p><a id="project.lock"></a></p>
+<h2 id="two-programs-on-one-project">Two programs on one project</h2>
+<p class="short"><strong>In short:</strong> Only one program at a time can change a project. A second program can open it read-only.</p>
+<p><strong>Details</strong></p>
+<p><img alt="The dialog that names the holder of a project and offers to open it read-only" src="img/09/lock.png"></p>
+<p><em>The dialog shows what the lock holds: the user, the computer, the process and the time.</em></p>
+<p>When you open a project, RVox locks it. When you close the project or the program, RVox releases the lock. When another program has the project open, the dialog <strong>The project is in use</strong> shows.</p>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a id="project.lock.read-only"></a><strong>Open read-only</strong></td>
+<td>Opens the project to look at it. Nothing is written into the project folder.</td>
+</tr>
+<tr>
+<td><a id="project.lock.cancel"></a><strong>Cancel</strong></td>
+<td>Does not open the project. <code>Esc</code> does the same.</td>
+</tr>
+</tbody>
+</table>
+<p><a id="project.lock.note"></a>
+In the read-only mode the project tree shows <strong>Read-only: nothing can be changed.</strong> Each control that changes the project is grey, and its tooltip gives the reason. You can open scans, look at results, count, compare and export tables. You cannot paint, save, or change groups.</p>
+<p>To change the project, close it in the other program. Then open it again with <strong>Project</strong> &gt; <strong>Open project...</strong>.</p>
+<p><strong>When a program crashed.</strong> On the computer on which it ran, the next start opens the project at once. On another computer, the lock ends 1 hour after the last sign of life of the program. A program that is open gives this sign each minute.</p>
+<p class="caution"><strong>CAUTION:</strong> The lock is a file in the project folder. A program that does not use it, or a person, can still change the files. A folder that shows new files late, for example a synchronised cloud folder, can let two programs in.</p>
 <p><a id="project.legend"></a></p>
 <h2 id="the-project-tree-and-the-groups">The project tree and the groups</h2>
 <p class="short"><strong>In short:</strong> With a project open, a panel at the left lists the scans by group. Three marks show the state of each scan. A click on a scan opens it.</p>

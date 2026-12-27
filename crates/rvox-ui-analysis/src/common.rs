@@ -1,7 +1,7 @@
 //! Small pieces shared by the panels: status marks, colour swatches, number formats.
 
 use egui::{Color32, Pos2, Rect, Response, Sense, Shape, Stroke, Ui, Vec2, vec2};
-use rvox_ui_help::tip;
+use rvox_ui_help::{tip, tip_with};
 
 /// Good / done.
 pub const GREEN: Color32 = Color32::from_rgb(0x53, 0xc5, 0x56);
@@ -204,6 +204,38 @@ pub(crate) fn run_row(ui: &mut Ui, run: &RunView, cancel_topic: &str) -> bool {
         tip(ui.button("Cancel"), cancel_topic).clicked()
     })
     .inner
+}
+
+/// The line under the tooltip of a control that is off because of the read-only mode.
+pub const READ_ONLY_REASON: &str = "Off: the project is open read-only.";
+
+fn read_only_id() -> egui::Id {
+    egui::Id::unique("rvox_analysis_read_only")
+}
+
+/// Say whether the open project is read-only. The program calls this once per frame; the
+/// panels then keep every control that changes the project off.
+pub fn set_read_only(ctx: &egui::Context, on: bool) {
+    ctx.data_mut(|d| d.insert_temp(read_only_id(), on));
+}
+
+/// The open project is read-only.
+pub fn read_only(ctx: &egui::Context) -> bool {
+    ctx.data(|d| d.get_temp(read_only_id())).unwrap_or(false)
+}
+
+/// [`tip`] for a control that changes the project: in the read-only mode the tooltip also
+/// says why the control is off.
+pub fn write_tip(response: Response, topic: &str) -> Response {
+    let reason = if read_only(&response.ctx) { READ_ONLY_REASON } else { "" };
+    tip_with(response, topic, reason)
+}
+
+/// Add a control that changes the project: it is off when `enabled` is false, and when the
+/// project is read-only (with the reason in its tooltip).
+pub fn write_control(ui: &mut Ui, enabled: bool, widget: impl egui::Widget, topic: &str) -> Response {
+    let on = enabled && !read_only(ui.ctx());
+    write_tip(ui.add_enabled(on, widget), topic)
 }
 
 /// An amber box with a warning sign around a text that the user should not miss.

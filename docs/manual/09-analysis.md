@@ -9,6 +9,7 @@ The pictures in this chapter do not show the example dataset. They show a synthe
 - [What an analysis project is](#project)
 - [The Project menu](#menu.project)
 - [Make a project](#project.new.create)
+- [Two programs on one project](#project.lock)
 - [The project tree and the groups](#project.legend)
 - [The Datasets tab](#scans)
 - [Hide the group names](#scans.blind)
@@ -38,6 +39,7 @@ The project folder holds these files. Do not change them by hand.
 |---|---|
 | `project.json` | The name, the scans, the groups and the list of classifiers and results. |
 | `project.json.bak` | The project file from before the last save. |
+| `lock`, `lock.alive-...` | Who has the project open. They are there only while a program has it open. |
 | `labels/` | The voxels that you painted, for each scan. |
 | `classifiers/` | One file for each saved version of a classifier. |
 | `results/` | For each scan: the class of each voxel, the object table and a record of how they were made. |
@@ -129,6 +131,33 @@ Example: the smallest object is 40 µm and the voxel size is 5 µm.
 When the voxel sizes of the scans differ, the table uses the largest one. The limits of 4 and 8 voxels are a rule of thumb.
 
 CAUTION: Training and counting use the volume that is loaded. **Auto** decimation can load a large scan at a reduced size. Before you paint or count, open **Load options** and set **Decimation** to **1**. Click **Reload with these options**.
+
+<a id="project.lock"></a>
+## Two programs on one project
+
+**In short:** Only one program at a time can change a project. A second program can open it read-only.
+
+**Details**
+
+![The dialog that names the holder of a project and offers to open it read-only](img/09/lock.png)
+
+*The dialog shows what the lock holds: the user, the computer, the process and the time.*
+
+When you open a project, RVox locks it. When you close the project or the program, RVox releases the lock. When another program has the project open, the dialog **The project is in use** shows.
+
+| Control | Function |
+|---|---|
+| <a id="project.lock.read-only"></a>**Open read-only** | Opens the project to look at it. Nothing is written into the project folder. |
+| <a id="project.lock.cancel"></a>**Cancel** | Does not open the project. `Esc` does the same. |
+
+<a id="project.lock.note"></a>
+In the read-only mode the project tree shows **Read-only: nothing can be changed.** Each control that changes the project is grey, and its tooltip gives the reason. You can open scans, look at results, count, compare and export tables. You cannot paint, save, or change groups.
+
+To change the project, close it in the other program. Then open it again with **Project** > **Open project...**.
+
+**When a program crashed.** On the computer on which it ran, the next start opens the project at once. On another computer, the lock ends 1 hour after the last sign of life of the program. A program that is open gives this sign each minute.
+
+CAUTION: The lock is a file in the project folder. A program that does not use it, or a person, can still change the files. A folder that shows new files late, for example a synchronised cloud folder, can let two programs in.
 
 <a id="project.legend"></a>
 ## The project tree and the groups

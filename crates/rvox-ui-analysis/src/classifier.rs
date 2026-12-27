@@ -1,6 +1,6 @@
 //! The classifier panel: name, classes, brush tools, overlays, undo.
 
-use crate::common::{counted, finite_or, hint};
+use crate::common::{counted, finite_or, hint, read_only, write_control, write_tip};
 use egui::{Key, Ui, vec2};
 use rvox_ui_help::tip;
 
@@ -110,7 +110,8 @@ fn class_row(ui: &mut Ui, i: usize, class: &ClassView, state: &mut ClassifierSta
             ui.label(egui::RichText::new(key).weak().small());
         });
         let mut color = class.color;
-        if tip(ui.color_edit_button_srgb(&mut color), "train.class.color").changed() && color != class.color {
+        let picker = ui.add_enabled_ui(!read_only(ui.ctx()), |ui| ui.color_edit_button_srgb(&mut color)).inner;
+        if write_tip(picker, "train.class.color").changed() && color != class.color {
             *action = Some(ClassifierAction::RecolorClass(i, color));
         }
         if let Some((editing, text)) = &mut state.rename
@@ -156,15 +157,15 @@ fn class_list(ui: &mut Ui, view: &ClassifierView, state: &mut ClassifierState, a
     }
     let active = view.classes.get(state.active);
     ui.horizontal_wrapped(|ui| {
-        if tip(ui.button("Add class..."), "train.class.add").clicked() {
+        if write_control(ui, true, egui::Button::new("Add class..."), "train.class.add").clicked() {
             *action = Some(ClassifierAction::AddClass);
         }
-        if tip(ui.add_enabled(active.is_some(), egui::Button::new("Rename")), "train.class.rename").clicked()
+        if write_control(ui, active.is_some(), egui::Button::new("Rename"), "train.class.rename").clicked()
             && let Some(c) = active
         {
             state.rename = Some((state.active, c.name.clone()));
         }
-        if tip(ui.add_enabled(active.is_some(), egui::Button::new("Remove")), "train.class.remove").clicked() {
+        if write_control(ui, active.is_some(), egui::Button::new("Remove"), "train.class.remove").clicked() {
             state.confirm_remove = Some(state.active);
         }
     });

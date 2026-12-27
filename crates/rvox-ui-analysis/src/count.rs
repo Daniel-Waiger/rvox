@@ -293,7 +293,7 @@ pub fn count_panel(ui: &mut Ui, view: &CountView, state: &mut CountState) -> Opt
         hint(ui, "No classifier result for this scan yet. Train or load a classifier first. Save a trained one to count with it.");
     }
     ui.horizontal_wrapped(|ui| {
-        if tip(ui.add_enabled(idle && view.count.is_some(), egui::Button::new("Save result")), "count.save").clicked() {
+        if crate::common::write_control(ui, idle && view.count.is_some(), egui::Button::new("Save result"), "count.save").clicked() {
             action = Some(CountAction::SaveResult);
         }
         if tip(ui.add_enabled(view.count.is_some(), egui::Button::new("Export table...")), "count.export").clicked() {

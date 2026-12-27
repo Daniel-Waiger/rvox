@@ -1,6 +1,6 @@
 //! The Datasets tab: a tool row and one table row per scan.
 
-use crate::common::{Icon, ResultMark, ReviewMark, group_size_note, hint, icon, mark_line, short, sideways, swatch, voxel_text, warning_box};
+use crate::common::{Icon, ResultMark, ReviewMark, group_size_note, hint, icon, mark_line, read_only, short, sideways, swatch, voxel_text, warning_box, write_control, write_tip};
 use egui::{Ui, vec2};
 use rvox_core::{ResolutionCheck, ResolutionLevel};
 use rvox_ui_help::{tip, tip_with};
@@ -101,18 +101,18 @@ pub fn matches_search(row: &ScanRowView, search: &str, blind: bool) -> bool {
 fn tool_row(ui: &mut Ui, view: &ScanTableView, state: &mut ScanTableState) -> Option<ScanTableAction> {
     let mut action = None;
     ui.horizontal_wrapped(|ui| {
-        if tip(ui.button("Add scans..."), "scans.add").clicked() {
+        if write_control(ui, true, egui::Button::new("Add scans..."), "scans.add").clicked() {
             action = Some(ScanTableAction::AddScans);
         }
-        if tip(ui.button("Add factor..."), "scans.add-factor").clicked() {
+        if write_control(ui, true, egui::Button::new("Add factor..."), "scans.add-factor").clicked() {
             action = Some(ScanTableAction::AddFactor);
         }
         let label = if view.rows.is_empty() { "Run on all...".to_string() } else { format!("Run on all {}...", view.rows.len()) };
-        if tip(ui.add_enabled(!view.rows.is_empty() && !view.running, egui::Button::new(label)), "scans.run-all").clicked() {
+        if write_control(ui, !view.rows.is_empty() && !view.running, egui::Button::new(label), "scans.run-all").clicked() {
             action = Some(ScanTableAction::RunAll);
         }
         let mut blind = view.blind;
-        if tip(ui.checkbox(&mut blind, "Hide group names while I label and review"), "scans.blind").changed() {
+        if write_control(ui, true, egui::Checkbox::new(&mut blind, "Hide group names while I label and review"), "scans.blind").changed() {
             action = Some(ScanTableAction::SetBlind(blind));
         }
         tip(ui.add(egui::TextEdit::singleline(&mut state.search).hint_text("Search scans").desired_width(150.0)), "scans.search");
@@ -148,6 +148,9 @@ fn level_picker(ui: &mut Ui, factor: &FactorView, scan: &str, column: usize, now
             }
             None => ui.add_space(11.0),
         }
+        if read_only(ui.ctx()) {
+            ui.disable();
+        }
         let combo = egui::ComboBox::from_id_salt(("rvox_scan_level", scan, column))
             .selected_text(if now.is_empty() { "-" } else { now })
             .width(76.0)
@@ -161,7 +164,7 @@ fn level_picker(ui: &mut Ui, factor: &FactorView, scan: &str, column: usize, now
                     }
                 }
             });
-        tip(combo.response, "scans.level");
+        write_tip(combo.response, "scans.level");
     });
     picked
 }
@@ -260,12 +263,12 @@ pub fn scan_table(ui: &mut Ui, view: &ScanTableView, state: &mut ScanTableState)
                     };
                     icon(ui, i);
                     ui.label(words);
-                    if row.source != SourceMark::Found && tip(ui.small_button("Relink..."), "scans.relink").clicked() {
+                    if row.source != SourceMark::Found && write_control(ui, true, egui::Button::new("Relink...").small(), "scans.relink").clicked() {
                         action = Some(ScanTableAction::Relink(row.id.clone()));
                     }
                 });
                 ui.horizontal(|ui| {
-                    if state.confirm_remove.as_deref() == Some(&row.id) {
+                    if state.confirm_remove.as_deref() == Some(&row.id) && !read_only(ui.ctx()) {
                         ui.label("Remove?");
                         if tip(ui.small_button("Yes"), "scans.remove.yes").clicked() {
                             state.confirm_remove = None;
@@ -274,7 +277,7 @@ pub fn scan_table(ui: &mut Ui, view: &ScanTableView, state: &mut ScanTableState)
                         if tip(ui.small_button("No"), "scans.remove.no").clicked() {
                             state.confirm_remove = None;
                         }
-                    } else if tip(ui.small_button("Remove"), "scans.remove").clicked() {
+                    } else if write_control(ui, true, egui::Button::new("Remove").small(), "scans.remove").clicked() {
                         state.confirm_remove = Some(row.id.clone());
                     }
                 });

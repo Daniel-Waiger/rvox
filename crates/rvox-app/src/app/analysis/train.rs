@@ -21,7 +21,6 @@ use rvox_ui_analysis::{
     BrushTool, ClassView, ClassifierAction, ClassifierState, ClassifierView, FeaturesState, GroupCoverView, PaintIn, RunView, TrainingAction, TrainingState, TrainingView,
     classifier_panel, features_panel, training_panel,
 };
-use rvox_ui_help::tip;
 use rvox_ui_slice::{Brush, BrushEvent, OverlayLayer, SlicePaint, SliceViewOutput};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -58,6 +57,8 @@ pub(in crate::app) struct Screen {
     target: Option<Target>,
     /// The labels file of the scan could not be used: it is never written over.
     read_only: bool,
+    /// The project of the target is open read-only: nothing of it is written.
+    frozen: bool,
     classifier_ui: ClassifierState,
     features_ui: FeaturesState,
     training_ui: TrainingState,
@@ -108,6 +109,7 @@ impl Default for Screen {
             session: None,
             target: None,
             read_only: false,
+            frozen: false,
             classifier_ui: ClassifierState { name: setup::DEFAULT_NAME.into(), ..Default::default() },
             features_ui: setup::default_features_state(1.0),
             training_ui: TrainingState::default(),
@@ -327,7 +329,7 @@ impl Screen {
 
     /// Write what is not saved. True when a labels file was written.
     fn save(&mut self) -> Result<bool, String> {
-        let (Some(session), Some(target), false) = (&self.session, &self.target, self.read_only) else { return Ok(false) };
+        let (Some(session), Some(target), false) = (&self.session, &self.target, self.read_only || self.frozen) else { return Ok(false) };
         let mut wrote = false;
         if self.labels_dirty {
             if let Some(folder) = target.labels.parent() {
@@ -655,6 +657,11 @@ fn save_now(app: &mut RvoxApp) {
     }
 }
 
+/// Save the painted labels of the open scan now, before its project is closed.
+pub(super) fn flush(app: &mut RvoxApp) {
+    save_now(app);
+}
+
 /// The loaded volume changed.
 pub(in crate::app) fn on_volume(app: &mut RvoxApp) {
     save_now(app);
@@ -670,6 +677,7 @@ fn start_session(app: &mut RvoxApp) {
     let Some(volume) = app.state.volume.clone() else { return };
     let window = setup::feature_window();
     let target = target_of(app);
+    app.analysis.train.frozen = app.analysis.read_only();
     let in_use = classifier_key(app);
     let classifier = app.analysis.classifier.as_ref().map(|(_, c)| c);
     app.analysis.train.open(volume, window, classifier, target);
@@ -696,8 +704,11 @@ fn follow_project(app: &mut RvoxApp) {
         return;
     }
     let target = target_of(app);
-    if target != app.analysis.train.target {
+    let frozen = app.analysis.read_only();
+    if target != app.analysis.train.target || frozen != app.analysis.train.frozen {
+        // What is not saved belongs to the target of before, with its own mode.
         save_now(app);
+        app.analysis.train.frozen = frozen;
         app.analysis.train.retarget(target);
     }
     let key = classifier_key(app);
@@ -812,16 +823,21 @@ fn classifier_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
         ui.weak(text);
         return;
     }
+    let frozen = app.analysis.read_only();
     let saved = if app.analysis.workspace.is_none() {
         Some("No project is open: labels and classifier are not saved.")
+    } else if frozen {
+        Some("The project is open read-only: you cannot paint, and nothing is saved.")
     } else if app.analysis.train.target.is_none() {
         Some("This data is not a scan of the project: its labels are not saved.")
     } else {
         None
     };
     let train = &mut app.analysis.train;
+    // Painted voxels would be lost: the brush stays off.
+    train.paint_on &= !frozen;
     ui.horizontal_wrapped(|ui| {
-        tip(ui.checkbox(&mut train.paint_on, "Paint"), "train.paint");
+        rvox_ui_analysis::common::write_control(ui, true, egui::Checkbox::new(&mut train.paint_on, "Paint"), "train.paint");
         ui.label(egui::RichText::new(if train.paint_on { "drag on the slice with the left button" } else { "off: the measuring tools work" }).small());
     });
     if let Some(text) = saved {
