@@ -1,6 +1,6 @@
 //! The Datasets tab: a tool row and one table row per scan.
 
-use crate::common::{Icon, ResultMark, ReviewMark, hint, icon, mark_line, short, sideways, swatch, voxel_text};
+use crate::common::{Icon, ResultMark, ReviewMark, group_size_note, hint, icon, mark_line, short, sideways, swatch, voxel_text, warning_box};
 use egui::{Ui, vec2};
 use rvox_core::{ResolutionCheck, ResolutionLevel};
 use rvox_ui_help::{tip, tip_with};
@@ -166,6 +166,20 @@ fn level_picker(ui: &mut Ui, factor: &FactorView, scan: &str, column: usize, now
     picked
 }
 
+/// For each factor whose groups are too small for p below 0.05: the warning, from the groups
+/// that the rows are in now.
+pub fn size_notes(view: &ScanTableView) -> Vec<String> {
+    view.factors
+        .iter()
+        .enumerate()
+        .filter_map(|(i, f)| {
+            let size = |level: &str| view.rows.iter().filter(|r| r.levels.get(i).is_some_and(|l| l == level)).count();
+            let sizes: Vec<usize> = f.levels.iter().map(|l| size(&l.name)).collect();
+            group_size_note(&format!("{}:", f.name), &sizes)
+        })
+        .collect()
+}
+
 /// The table of the Datasets tab.
 pub fn scan_table(ui: &mut Ui, view: &ScanTableView, state: &mut ScanTableState) -> Option<ScanTableAction> {
     let mut action = tool_row(ui, view, state);
@@ -176,6 +190,14 @@ pub fn scan_table(ui: &mut Ui, view: &ScanTableView, state: &mut ScanTableState)
     }
     if view.blind {
         hint(ui, "Group names are hidden.");
+    } else {
+        for note in size_notes(view) {
+            ui.scope(|ui| {
+                // About as wide as the table below.
+                ui.set_max_width(ui.available_width().min(700.0));
+                tip(warning_box(ui, &note), "project.groups.sizes");
+            });
+        }
     }
     let mut rows: Vec<&ScanRowView> = view.rows.iter().filter(|r| matches_search(r, &state.search, view.blind)).collect();
     if view.blind {
@@ -266,6 +288,21 @@ pub fn scan_table(ui: &mut Ui, view: &ScanTableView, state: &mut ScanTableState)
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn size_notes_follow_the_rows() {
+        let level = |name: &str| LevelView { name: name.into(), ..Default::default() };
+        let row = |l: &str| ScanRowView { levels: vec![l.into()], ..Default::default() };
+        let mut view = ScanTableView {
+            factors: vec![FactorView { name: "Group".into(), levels: vec![level("A"), level("B")] }],
+            rows: vec![row("A"), row("A"), row("A"), row("B"), row("B"), row("B"), row("")],
+            ..Default::default()
+        };
+        let notes = size_notes(&view);
+        assert!(notes.len() == 1 && notes[0].starts_with("Group: 3, 3 scans. With 3 and 3 specimens"), "{notes:?}");
+        view.rows.extend([row("A"), row("B")]);
+        assert!(size_notes(&view).is_empty());
+    }
 
     #[test]
     fn search_looks_at_names_and_shown_groups() {

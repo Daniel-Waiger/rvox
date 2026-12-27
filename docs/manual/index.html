@@ -6154,6 +6154,7 @@ From cache:   yes
 <li>Type a name in <strong>Name</strong>.</li>
 <li>Type a folder in <strong>Folder</strong>, or click <strong>Browse...</strong>. When the folder that you choose is not empty, RVox makes a new folder in it.</li>
 <li>Click <strong>Add scans...</strong> and select the scan folders. You can also add scans later.</li>
+<li>Optional: type the planned number of specimens of each group. See <a href="#project.groups.sizes">Small groups</a>.</li>
 <li>Type the diameter of the smallest object in <strong>Smallest object to find, diameter</strong>.</li>
 <li>Read the resolution table.</li>
 <li>Click <strong>Create project</strong>. The program opens the <strong>Datasets</strong> tab.</li>
@@ -6181,6 +6182,10 @@ From cache:   yes
 <tr>
 <td><a id="project.new.add-scans"></a><strong>Add scans...</strong></td>
 <td>Adds scan folders. The list shows the voxel size and the size of each scan.</td>
+</tr>
+<tr>
+<td><a id="project.new.sizes"></a><strong>Planned specimens in each group</strong></td>
+<td>One number for each group, for example <code>4, 4, 4</code>. The project does not store it.</td>
 </tr>
 <tr>
 <td><a id="project.new.diameter"></a><strong>Smallest object to find, diameter</strong></td>
@@ -6464,6 +6469,20 @@ From cache:   yes
 </tr>
 </tbody>
 </table>
+<p><a id="project.groups.sizes"></a></p>
+<h3 id="small-groups">Small groups</h3>
+<p class="short"><strong>In short:</strong> A rank test on small groups cannot give a small p-value. RVox says so as soon as it knows the group sizes, so that you can plan more specimens.</p>
+<p><strong>Details</strong></p>
+<p><img alt="An amber warning about small groups under the planned group sizes" src="img/09/group-sizes.png"></p>
+<p><em>Three planned groups of 3. No pair of them can reach an adjusted p below 0.05.</em></p>
+<p>The warning shows in three places:</p>
+<ul>
+<li>In the dialog <strong>New analysis project</strong>, for the planned sizes that you type.</li>
+<li>In the window <strong>Groups and factors</strong>, for the scans in each group now.</li>
+<li>Above the table of the <strong>Datasets</strong> tab, for the scans in each group now.</li>
+</ul>
+<p>With two groups, the limit is 0.05 or more when both have 3 specimens or fewer. With three groups or more, the program uses the adjusted p-value of the pairs. These are the notes of the <a href="#compare">Compare</a> tab, from the same calculation. <a href="#compare.test">The test</a> explains the limit.</p>
+<p class="note"><strong>NOTE:</strong> <strong>Compare</strong> counts only the scans that have a value. A group can then be smaller than it is here.</p>
 <p><a id="tabs.datasets"></a>
 <a id="scans"></a></p>
 <h2 id="the-datasets-tab">The Datasets tab</h2>

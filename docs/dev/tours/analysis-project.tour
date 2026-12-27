@@ -65,15 +65,36 @@ wait target project.new.create
 wait 3
 click project.new.name
 type "study_02" rate=30
+# A made-up folder for the manual pictures: the real one (typed below) is a folder of this
+# computer.
 click project.new.folder
-type "${RVOX_TOUR_WORK}/study_02" rate=60
+type "projects/study_02" rate=60
 click project.new.diameter
 key Ctrl+A
 type "40"
 key Enter
 wait 0.5
+# Planned group sizes: three groups of 3 are too small for p below 0.05.
+click project.new.sizes
+type "3, 3, 3" rate=30
+wait 0.8
+shot new-project-small-groups
+shot m09-group-sizes crop=project.new.sizes,project.groups.sizes,text:"Planned specimens in each group" pad=14 cursor=off
+click project.new.sizes
+key Ctrl+A
+type "8, 8, 8" rate=30
+wait 0.8
+shot new-project-large-groups
+click project.new.sizes
+key Ctrl+A
+type "4, 4, 4" rate=30
+wait 0.8
 shot new-project
 shot m09-new-project crop=text:"New analysis project",project.new.name,project.new.cancel pad=14 cursor=off
+click project.new.folder
+key Ctrl+A
+type "${RVOX_TOUR_WORK}/study_02" rate=60
+wait 0.5
 click project.new.create
 wait 1
 

@@ -75,7 +75,7 @@ pub fn new_project() -> NewProjectView {
 }
 
 pub fn new_project_state() -> NewProjectState {
-    NewProjectState { name: "study_01".into(), folder: "projects/study_01.rvoxproj".into(), diameter_um: 25.0 }
+    NewProjectState { name: "study_01".into(), folder: "projects/study_01.rvoxproj".into(), diameter_um: 25.0, planned: "3, 3".into() }
 }
 
 pub fn classifier() -> ClassifierView {

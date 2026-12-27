@@ -206,6 +206,32 @@ pub(crate) fn run_row(ui: &mut Ui, run: &RunView, cancel_topic: &str) -> bool {
     .inner
 }
 
+/// An amber box with a warning sign around a text that the user should not miss.
+pub(crate) fn warning_box(ui: &mut Ui, text: &str) -> Response {
+    egui::Frame::new()
+        .fill(Color32::from_rgb(58, 46, 18))
+        .stroke(Stroke::new(1.0, AMBER))
+        .corner_radius(3.0)
+        .inner_margin(6.0)
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal_top(|ui| {
+                icon(ui, Icon::Warn);
+                ui.add(egui::Label::new(egui::RichText::new(text).color(Color32::from_gray(235))).wrap());
+            });
+        })
+        .response
+}
+
+/// The warning for groups of these sizes (scans in each group), when they are too small for a
+/// p-value below 0.05: the sizes, then the note of the Compare tab (the same function of
+/// `rvox-stats` makes it). `before` starts the line, for example "Now:".
+pub fn group_size_note(before: &str, sizes: &[usize]) -> Option<String> {
+    let warning = rvox_stats::group_size_warning(sizes)?;
+    let list: Vec<String> = sizes.iter().filter(|&&n| n > 0).map(ToString::to_string).collect();
+    Some(format!("{before} {} scans. {warning}", list.join(", ")))
+}
+
 /// Height kept free under a table for the scroll bar, which egui draws over the content.
 const SCROLL_ROOM: f32 = 10.0;
 
@@ -277,6 +303,14 @@ mod tests {
         assert_eq!(counted(1, "scan", "scans"), "1 scan");
         assert_eq!(counted(0, "scan", "scans"), "0 scans");
         assert_eq!(counted(17730, "voxel", "voxels"), "17\u{a0}730 voxels");
+    }
+
+    #[test]
+    fn small_groups_give_a_note() {
+        let note = group_size_note("Now:", &[3, 0, 3]).unwrap();
+        assert!(note.starts_with("Now: 3, 3 scans. With 3 and 3 specimens the smallest possible exact p is 0.1:"), "{note}");
+        assert_eq!(group_size_note("Now:", &[4, 4]), None);
+        assert_eq!(group_size_note("Now:", &[2]), None);
     }
 
     #[test]

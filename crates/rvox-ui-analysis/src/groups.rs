@@ -4,7 +4,7 @@
 //! A delete that would take the group away from scans asks first. Scans and results are never
 //! deleted here; the program only changes which group a scan is in.
 
-use crate::common::{hint, rgb};
+use crate::common::{group_size_note, hint, rgb, warning_box};
 use egui::{Key, Ui, vec2};
 use rvox_ui_help::tip;
 use std::collections::BTreeMap;
@@ -305,6 +305,10 @@ fn factor_block(ui: &mut Ui, view: &GroupsView, factor: &FactorGroupsView, state
         }
     }
     state.edit = edit;
+    let sizes: Vec<usize> = factor.groups.iter().map(|g| g.scans as usize).collect();
+    if let Some(note) = group_size_note("Now:", &sizes) {
+        tip(warning_box(ui, &note), "project.groups.sizes");
+    }
     ui.horizontal(|ui| {
         let text = state.new_group.entry(name.clone()).or_default();
         let field = egui::TextEdit::singleline(text).hint_text("name of a new group").desired_width(220.0);

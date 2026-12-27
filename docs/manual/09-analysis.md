@@ -83,9 +83,10 @@ A scan gets the name of its folder or file. A scan that is in the project alread
 2. Type a name in **Name**.
 3. Type a folder in **Folder**, or click **Browse...**. When the folder that you choose is not empty, RVox makes a new folder in it.
 4. Click **Add scans...** and select the scan folders. You can also add scans later.
-5. Type the diameter of the smallest object in **Smallest object to find, diameter**.
-6. Read the resolution table.
-7. Click **Create project**. The program opens the **Datasets** tab.
+5. Optional: type the planned number of specimens of each group. See [Small groups](#project.groups.sizes).
+6. Type the diameter of the smallest object in **Smallest object to find, diameter**.
+7. Read the resolution table.
+8. Click **Create project**. The program opens the **Datasets** tab.
 
 | Control | Function |
 |---|---|
@@ -93,6 +94,7 @@ A scan gets the name of its folder or file. A scan that is in the project alread
 | <a id="project.new.folder"></a>**Folder** | The folder for the project files. No scan is copied into it. |
 | <a id="project.new.browse"></a>**Browse...** | Asks for the folder. |
 | <a id="project.new.add-scans"></a>**Add scans...** | Adds scan folders. The list shows the voxel size and the size of each scan. |
+| <a id="project.new.sizes"></a>**Planned specimens in each group** | One number for each group, for example `4, 4, 4`. The project does not store it. |
 | <a id="project.new.diameter"></a>**Smallest object to find, diameter** | The diameter in micrometres. The size limits of the count come from it. The start value is 25 µm. |
 | <a id="project.new.resolution"></a>Resolution table | For each load step: the voxel size, the voxels across the object and what works. |
 | <a id="project.new.picture"></a>Three pictures | One round object as the scan sees it at the load steps 1, 2 and 4. |
@@ -225,6 +227,27 @@ A group without scans goes away at once. **Delete factor...** removes the factor
 | <a id="project.groups.move-to"></a>**Move them to** | The scans go to the group that you choose. |
 | <a id="project.groups.delete-yes"></a>**Delete group** / **Delete factor** | Deletes now. |
 | <a id="project.groups.delete-no"></a>**Keep group** / **Keep factor** | Changes nothing. |
+
+<a id="project.groups.sizes"></a>
+### Small groups
+
+**In short:** A rank test on small groups cannot give a small p-value. RVox says so as soon as it knows the group sizes, so that you can plan more specimens.
+
+**Details**
+
+![An amber warning about small groups under the planned group sizes](img/09/group-sizes.png)
+
+*Three planned groups of 3. No pair of them can reach an adjusted p below 0.05.*
+
+The warning shows in three places:
+
+- In the dialog **New analysis project**, for the planned sizes that you type.
+- In the window **Groups and factors**, for the scans in each group now.
+- Above the table of the **Datasets** tab, for the scans in each group now.
+
+With two groups, the limit is 0.05 or more when both have 3 specimens or fewer. With three groups or more, the program uses the adjusted p-value of the pairs. These are the notes of the [Compare](#compare) tab, from the same calculation. [The test](#compare.test) explains the limit.
+
+NOTE: **Compare** counts only the scans that have a value. A group can then be smaller than it is here.
 
 <a id="tabs.datasets"></a>
 <a id="scans"></a>

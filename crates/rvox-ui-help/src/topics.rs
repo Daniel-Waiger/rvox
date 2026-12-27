@@ -300,6 +300,7 @@ pub(crate) const ALL: &[Topic] = &[
     t("project.new.folder", "Project folder", "The folder for the labels, classifiers and results. No scan is copied."),
     t("project.new.browse", "Browse for a folder", "Choose the project folder."),
     t("project.new.add-scans", "Add scans to the new project", "Add scan folders to the new project."),
+    t("project.new.sizes", "Planned group sizes", "How many specimens you plan in each group, for example 4, 4, 4. It is not stored."),
     t("project.new.diameter", "Smallest object", "Diameter of the smallest object that you want to find."),
     t("project.new.resolution", "Resolution table", "Voxels across the smallest object at each load step, and what works."),
     t("project.new.picture", "Sampled object", "One round object as the scan sees it at this load step."),
@@ -330,6 +331,7 @@ pub(crate) const ALL: &[Topic] = &[
     t("project.groups.move-to", "Move them to", "The scans go to another group of this factor."),
     t("project.groups.delete-yes", "Delete", "Delete now. No scan and no result is deleted."),
     t("project.groups.delete-no", "Keep", "Change nothing."),
+    t("project.groups.sizes", "Small groups", "Small groups limit the p-value, however large the difference is. Plan more specimens."),
     t("project.groups.group-by", "Group the scans by", "The factor whose groups the project tree shows."),
     t("project.groups.close", "Close", "Close this window."),
     // --------------------------------------------------------------- datasets
