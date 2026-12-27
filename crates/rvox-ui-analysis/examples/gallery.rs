@@ -148,7 +148,7 @@ fn show_scene(ui: &mut Ui, scene: &str, s: &mut States) {
                 });
                 column(ui, SIDE, "Training, live update off", |ui| {
                     let view = TrainingView { run: None, message: Some("Training failed: only one class has painted voxels.".into()), ..sample::training() };
-                    training_panel(ui, &view, &mut TrainingState { live_update: false });
+                    training_panel(ui, &view, &mut TrainingState::default());
                 });
                 column(ui, SIDE, "Training, empty", |ui| {
                     training_panel(ui, &Default::default(), &mut Default::default());

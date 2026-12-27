@@ -7,6 +7,7 @@
 //! project (`labels/<scan>.rvlbl` and `labels/<scan>.samples.json`).
 
 mod brush;
+mod check;
 mod files;
 mod overlay;
 pub(super) mod setup;
@@ -105,6 +106,8 @@ pub(in crate::app) struct Screen {
     /// What `others` was read for: project scan and change counter.
     others_for: Option<(Option<Target>, u64)>,
     others_generation: u64,
+    /// Scores on held-out strokes and on another scan.
+    checks: check::Checks,
     worker: Worker,
     /// Why the last training or prediction failed, or what was left out.
     message: Option<String>,
@@ -148,6 +151,7 @@ impl Default for Screen {
             others: Vec::new(),
             others_for: None,
             others_generation: 0,
+            checks: Default::default(),
             worker: Worker::default(),
             message: None,
             ctx: None,
@@ -206,6 +210,8 @@ impl Screen {
         self.report = None;
         self.predicting = None;
         self.training_ui.live_update = false;
+        self.training_ui.score_scan = None;
+        self.checks = Default::default();
         self.model_input = 0;
         self.held = false;
         self.failed.clear();
@@ -256,7 +262,12 @@ impl Screen {
         let had = self.target.is_some();
         self.target = target;
         self.read_only = false;
+        self.forget_checks();
         let Some(session) = &mut self.session else { return };
+        if let Some(t) = &self.target {
+            // Its rows are those of this scan of the project from now on.
+            session.set_scan(&t.scan);
+        }
         match &self.target {
             Some(t) if t.labels.is_file() => {
                 if let Err(e) = session.load_labels(&t.labels) {
@@ -444,6 +455,7 @@ impl Screen {
     /// Take what the session finished.
     fn receive(&mut self) {
         let Some(session) = &mut self.session else { return };
+        let mut checked = Vec::new();
         for event in session.poll() {
             match event {
                 SessionEvent::Trained(report) => {
@@ -472,6 +484,14 @@ impl Screen {
                     }
                     self.message = Some(text);
                 }
+                SessionEvent::Checked(report) => checked.push(Ok(*report)),
+                SessionEvent::CheckFailed(text) => checked.push(Err(text)),
+            }
+        }
+        for c in checked {
+            match c {
+                Ok(report) => self.checked(report),
+                Err(text) => self.check_failed(text),
             }
         }
     }
@@ -587,6 +607,7 @@ impl Screen {
                 session.set_classes(classes);
                 self.classifier_ui.active = self.classifier_ui.active.min(session.classes().len().saturating_sub(1));
                 self.forget_predictions();
+                self.forget_checks();
                 self.training = None;
                 self.report = None;
                 self.setup_changed();
@@ -615,6 +636,7 @@ impl Screen {
         }
         session.set_features(set);
         self.forget_predictions();
+        self.forget_checks();
         self.training = None;
         self.report = None;
         self.message = None;
@@ -947,6 +969,7 @@ fn training_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
         app.analysis.workspace.as_ref().map_or(0, |w| w.store().latest_classifier(&save_name(app)).map_or(1, |c| c.version.saturating_add(1)));
     let mut view = app.analysis.train.training_view(compute.describe(), compute.is_gpu(), next_version, group_cover(app));
     view.accent = crate::sections::color_of("Training");
+    view.check = app.analysis.train.check_view(|id| display_name(app, id));
     if view.message.is_none() {
         view.message = app.analysis.train.skipped_line(|id| display_name(app, id));
     }
@@ -960,6 +983,15 @@ fn training_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
             app.state.info("To run the whole scan, use \"Count from the classifier result\" in the Count section.");
         }
         Some(TrainingAction::SaveVersion) => save_version(app),
+        Some(TrainingAction::CheckStrokes) => app.analysis.train.start_stroke_check(),
+        Some(TrainingAction::ScoreScan) => {
+            let scan = app.analysis.train.training_ui.score_scan.clone();
+            let labels = scan.as_ref().zip(app.analysis.workspace.as_ref()).map(|(s, w)| w.store().labels_path(s));
+            if let (Some(scan), Some(labels)) = (scan, labels) {
+                app.analysis.train.start_scan_check(&scan, labels);
+            }
+        }
+        Some(TrainingAction::CancelCheck) => app.analysis.train.cancel_check(),
         None => {}
     }
 }

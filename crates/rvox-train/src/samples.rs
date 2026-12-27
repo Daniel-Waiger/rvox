@@ -50,6 +50,17 @@ impl ScanSamples {
         self.y.is_empty()
     }
 
+    /// Number of rows of each class.
+    pub fn samples_per_class(&self) -> Vec<u64> {
+        let mut out = vec![0u64; self.classes];
+        for &c in &self.y {
+            if let Some(n) = out.get_mut(usize::from(c)) {
+                *n += 1;
+            }
+        }
+        out
+    }
+
     /// Values per row, when the lengths, the classes and the values are sound.
     pub(crate) fn check(&self) -> Result<usize> {
         let bad = |what: &str| Error::invalid(format!("samples of scan {}: {what}", self.scan));
@@ -103,7 +114,7 @@ impl ScanSamples {
     }
 }
 
-fn write_then_rename(path: &Path, bytes: &[u8]) -> Result<()> {
+pub(crate) fn write_then_rename(path: &Path, bytes: &[u8]) -> Result<()> {
     static COUNTER: AtomicU64 = AtomicU64::new(0);
     let mut name = path
         .file_name()

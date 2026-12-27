@@ -1,6 +1,7 @@
 //! The training panel: what the classifier was trained on, how good it looks, and the buttons to
 //! use it.
 
+use crate::check::{CheckView, check_part};
 use crate::common::{Icon, RunView, counted, field, finite_or, hint, icon, run_row, short};
 use egui::{Color32, Ui};
 use rvox_ui_help::tip;
@@ -40,6 +41,8 @@ pub struct TrainingView {
     pub accent: Color32,
     /// A message, for example why the training failed.
     pub message: Option<String>,
+    /// The honest checks: held-out strokes and another scan.
+    pub check: CheckView,
 }
 
 /// What the user chose.
@@ -47,6 +50,8 @@ pub struct TrainingView {
 pub struct TrainingState {
     /// Train at once and again after each stroke. Off until the user clicks the button.
     pub live_update: bool,
+    /// Id of the scan that "Score on this scan" scores.
+    pub score_scan: Option<String>,
 }
 
 /// What the user asked for.
@@ -62,6 +67,12 @@ pub enum TrainingAction {
     SaveVersion,
     /// Stop the run.
     Cancel,
+    /// Score on held-out strokes of this scan.
+    CheckStrokes,
+    /// Score on the painted voxels of the scan in [`TrainingState::score_scan`].
+    ScoreScan,
+    /// Stop the running check.
+    CancelCheck,
 }
 
 /// The share of right answers as words: 0.9634 gives "96 %", that is `share * 100`, rounded.
@@ -107,7 +118,7 @@ fn report(ui: &mut Ui, view: &TrainingView) {
         Some(a) => format!("{} right on labelled voxels that each tree did not see", percent(a)),
         None => "not known".into(),
     };
-    tip(field(ui, "Held-out check", check), "train.oob");
+    tip(field(ui, "Out-of-bag check", check), "train.oob");
     if let Some(w) = &view.weakest_class {
         tip(field(ui, "Weakest class", w.as_str()), "train.weakest");
     }
@@ -179,6 +190,10 @@ pub fn training_panel(ui: &mut Ui, view: &TrainingView, state: &mut TrainingStat
     {
         action = Some(TrainingAction::Cancel);
     }
+    if let Some(a) = check_part(ui, &view.check, state) {
+        action = Some(a);
+    }
+    ui.separator();
     ui.horizontal_wrapped(|ui| {
         let ready = view.trained && view.run.is_none();
         if tip(ui.add_enabled(ready, egui::Button::new("Count this scan (3D tab)")), "train.predict").clicked() {

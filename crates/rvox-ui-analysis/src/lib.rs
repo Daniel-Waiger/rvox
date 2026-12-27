@@ -32,6 +32,7 @@
 //!
 //! The help topics of the controls are registered in `rvox-ui-help/src/topics.rs`.
 
+pub mod check;
 pub mod classifier;
 pub mod common;
 pub mod compare;
@@ -50,6 +51,7 @@ pub mod run_all;
 pub mod scan_table;
 pub mod training;
 
+pub use check::{CheckClassView, CheckResultView, CheckScanView, CheckView};
 pub use classifier::{BrushTool, ClassView, ClassifierAction, ClassifierState, ClassifierView, PaintIn, classifier_panel};
 pub use common::{ResultMark, ReviewMark, RunView};
 pub use compare::{CompareAction, CompareGroupView, ComparePointView, CompareState, CompareView, compare_view};

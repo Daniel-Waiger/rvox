@@ -164,6 +164,17 @@ Line numbers are not given because they move; search for the function name.
 | colour = grey + u × (yellow − grey) | `train/overlay.rs` | The uncertainty picture: the more unsure a voxel, the more yellow. |
 | third coordinate = slice number + 0.5 | `train/brush.rs`, `voxel_point` | A brush stroke on a slice lies in the middle of the slice, because voxel i covers the range i to i + 1. |
 
+## Honest checks (`rvox-train/src/check.rs`)
+
+| Formula | Where | In words |
+|---|---|---|
+| stroke = connected voxels of one class (26 neighbours) | `stroke_groups` | The label volume does not keep the mouse strokes. Painted voxels that touch are near copies of each other, so they are left out together. Union-find over all painted voxels, not only the sample. |
+| K = min(5, most strokes of one class); each class's strokes, largest first, to the fold with the fewest voxels of that class | `plan_folds` | Each fold leaves out its strokes and trains on the rest (and on the stored rows of other scans). A class with 2 or more strokes is in every training. A class with one stroke is never left out, and is reported as not tested. |
+| recall_k = c[k][k] / sum of row k | `Confusion::recall` | Of the tested voxels of class k, the share that got class k. c[t][a] = voxels of class t that got the answer a. |
+| precision_k = c[k][k] / sum of column k | `Confusion::precision` | Of the voxels that got class k, the share that really is of class k. Not shown when only one class was tested: then nothing could be wrong. |
+| score on another scan | `session.rs`, `score_scan` | The forest classifies the stored feature rows of the painted voxels of that scan. When the classifier was trained on that scan, a second forest is trained on the other training scans first, so the scan is new to it. |
+| warning: a tested class with fewer than 3 strokes or fewer than 100 voxels | `FEW_STROKES`, `FEW_VOXELS` | Too little for a sure number. The warning is a rule of thumb. |
+
 ## Count and compare (`rvox-count/src`, `rvox-workspace/src`, `rvox-ui-analysis/src`)
 
 | Formula | Where | In words |
