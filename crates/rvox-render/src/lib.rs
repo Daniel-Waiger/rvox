@@ -54,7 +54,7 @@
 //! let labels = vec![0u8; dims.voxels()]; // the volume layout, x fastest
 //! r.set_overlay(&gpu.device, &gpu.queue, dims, &labels)?;
 //! // Label 1 red, label 2 green.
-//! let style = OverlayStyle { colors: vec![[255, 0, 0, 255], [0, 255, 0, 255]], opacity: 0.8, enabled: true };
+//! let style = OverlayStyle { colors: vec![[255, 0, 0, 255], [0, 255, 0, 255]], opacity: 0.8, enabled: true, labelled_only: false };
 //! r.set_overlay_style(&gpu.queue, &style);
 //! // While the user picks objects: send only the box that changed.
 //! r.update_overlay(&gpu.queue, VoxelBox::new([4, 4, 4], [2, 2, 2]), &[1; 8])?;

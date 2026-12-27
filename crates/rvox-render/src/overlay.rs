@@ -23,11 +23,14 @@ pub struct OverlayStyle {
     pub opacity: f32,
     /// False hides the overlay and keeps it in the GPU memory.
     pub enabled: bool,
+    /// True: draw only the voxels whose label is drawn. All other voxels (label 0, and labels
+    /// without a colour) are left out of the picture, as if they were air.
+    pub labelled_only: bool,
 }
 
 impl Default for OverlayStyle {
     fn default() -> Self {
-        Self { colors: Vec::new(), opacity: 1.0, enabled: true }
+        Self { colors: Vec::new(), opacity: 1.0, enabled: true, labelled_only: false }
     }
 }
 
@@ -116,6 +119,28 @@ fn label_texture(device: &wgpu::Device, dims: [u32; 3], usage: wgpu::TextureUsag
     })
 }
 
+/// An overlay texture must have a voxel on each axis and fit into a 3-D texture of the card.
+fn check_size(device: &wgpu::Device, dims: Dims) -> Result<()> {
+    let limit = device.limits().max_texture_dimension_3d;
+    if dims.voxels() == 0 || dims.max_dim() > limit {
+        return Err(Error::Gpu(format!(
+            "cannot make an overlay of {}x{}x{} voxels: this GPU supports 1 to {limit} voxels per axis",
+            dims.x, dims.y, dims.z
+        )));
+    }
+    Ok(())
+}
+
+fn texture_error(dims: Dims, e: wgpu::Error) -> Error {
+    Error::Gpu(format!(
+        "could not make the overlay texture of {}x{}x{} voxels ({} MB): {e}",
+        dims.x,
+        dims.y,
+        dims.z,
+        dims.voxels() >> 20
+    ))
+}
+
 /// The overlay part of the renderer.
 pub(crate) struct Overlay {
     labels: Option<Labels>,
@@ -127,6 +152,7 @@ pub(crate) struct Overlay {
     table: ColorTable,
     opacity: f32,
     enabled: bool,
+    labelled_only: bool,
 }
 
 impl Overlay {
@@ -151,6 +177,7 @@ impl Overlay {
             table: [[0; 4]; TABLE_LEN],
             opacity: 1.0,
             enabled: true,
+            labelled_only: false,
         }
     }
 
@@ -173,9 +200,14 @@ impl Overlay {
     }
 
     /// True when a picture has to show the overlay: there are labels, they are switched on, and
-    /// at least one of them can be seen.
+    /// at least one of them can be seen, or the voxels without a drawn label are left out.
     pub(crate) fn visible(&self) -> bool {
-        self.labels.is_some() && self.enabled && self.opacity > 0.0 && self.table.iter().any(|c| c[3] > 0)
+        let coloured = self.opacity > 0.0 && self.table.iter().any(|c| c[3] > 0);
+        self.labels.is_some() && self.enabled && (coloured || self.labelled_only)
+    }
+
+    pub(crate) fn labelled_only(&self) -> bool {
+        self.labelled_only
     }
 
     pub(crate) fn opacity(&self) -> f32 {
@@ -191,22 +223,7 @@ impl Overlay {
     /// group must then be made again). After an error there are no labels or the old ones.
     pub(crate) fn set_labels(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, dims: Dims, data: &[u8]) -> Result<bool> {
         let all = box_upload(dims, VoxelBox::of_dims(dims), data.len())?;
-        let limit = device.limits().max_texture_dimension_3d;
-        if dims.voxels() == 0 || dims.max_dim() > limit {
-            return Err(Error::Gpu(format!(
-                "cannot make an overlay of {}x{}x{} voxels: this GPU supports 1 to {limit} voxels per axis",
-                dims.x, dims.y, dims.z
-            )));
-        }
-        let failed = |e: wgpu::Error| {
-            Error::Gpu(format!(
-                "could not make the overlay texture of {}x{}x{} voxels ({} MB): {e}",
-                dims.x,
-                dims.y,
-                dims.z,
-                dims.voxels() >> 20
-            ))
-        };
+        check_size(device, dims)?;
         let oom = device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
         let val = device.push_error_scope(wgpu::ErrorFilter::Validation);
         // A texture of the right size is used again: no new memory, no new bind group.
@@ -224,13 +241,32 @@ impl Overlay {
             if !new {
                 self.labels = None; // partly written
             }
-            return Err(failed(e));
+            return Err(texture_error(dims, e));
         }
         if new {
             let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
             self.labels = Some(Labels { texture, view, dims });
         }
         Ok(new)
+    }
+
+    /// Make a label texture of `dims` with no labels in it (all 0), to be filled box by box.
+    /// Nothing is sent: wgpu clears a new texture on the graphics card. After an error the old
+    /// labels stay.
+    pub(crate) fn make_empty(&mut self, device: &wgpu::Device, dims: Dims) -> Result<()> {
+        check_size(device, dims)?;
+        let oom = device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
+        let val = device.push_error_scope(wgpu::ErrorFilter::Validation);
+        let usage = wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST;
+        let texture = label_texture(device, dims.as_array(), usage);
+        let e_val = pollster::block_on(val.pop());
+        let e_oom = pollster::block_on(oom.pop());
+        if let Some(e) = e_oom.or(e_val) {
+            return Err(texture_error(dims, e));
+        }
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        self.labels = Some(Labels { texture, view, dims });
+        Ok(())
     }
 
     /// Replace the labels of one box.
@@ -247,6 +283,7 @@ impl Overlay {
 
     pub(crate) fn set_style(&mut self, queue: &wgpu::Queue, style: &OverlayStyle) {
         self.enabled = style.enabled;
+        self.labelled_only = style.labelled_only;
         self.opacity = if style.opacity.is_finite() { style.opacity.clamp(0.0, 1.0) } else { 0.0 };
         let table = color_table(&style.colors);
         if table == self.table {

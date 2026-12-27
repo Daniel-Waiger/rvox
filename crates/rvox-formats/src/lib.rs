@@ -45,6 +45,8 @@
 //! * [`write_mhd`]: `.mhd` + sibling `<stem>.raw`, returns the raw path.
 //! * [`write_tiff_stack`]: `prefix0000.tif` ... uncompressed grey, parallel.
 //! * [`write_bmp_stack`]: `prefix0000.bmp`, 8-bit paletted grey (8-bit volumes only).
+//! * [`write_tiff_gray8`], [`create_nrrd_u8`]: one 8-bit picture, or an NRRD file that the
+//!   caller fills slice by slice, for volumes that are not in memory as a whole.
 //!
 //! The stack writers take `cancel` and `progress` (bytes) and return the
 //! written paths in slice order.
@@ -56,7 +58,7 @@ mod nrrd;
 mod raw;
 mod tiffio;
 
-pub use export::{write_bmp_stack, write_mhd, write_nrrd, write_raw, write_tiff_stack};
+pub use export::{create_nrrd_u8, write_bmp_stack, write_mhd, write_nrrd, write_raw, write_tiff_gray8, write_tiff_stack};
 pub use mhd::read_mhd;
 pub use nrrd::read_nrrd;
 pub use raw::{RawSpec, guess_raw_spec, read_raw};

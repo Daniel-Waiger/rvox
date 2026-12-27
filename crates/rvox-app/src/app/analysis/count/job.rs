@@ -298,10 +298,11 @@ pub fn count_running() -> bool {
 }
 
 /// Counts one running count, also when it ends with an error or a panic.
-struct Running;
+pub struct Running;
 
 impl Running {
-    fn start() -> Self {
+    /// A guard that counts one run over a whole scan until it is dropped.
+    pub fn start() -> Self {
         RUNNING.fetch_add(1, Ordering::SeqCst);
         Self
     }

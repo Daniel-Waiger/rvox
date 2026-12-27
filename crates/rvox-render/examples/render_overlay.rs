@@ -51,7 +51,7 @@ fn main() -> rvox_core::Result<()> {
     r.set_lut(&gpu.device, &gpu.queue, &lut());
     r.set_overlay(&gpu.device, &gpu.queue, vol.dims(), &labels)?;
     let mut style =
-        OverlayStyle { colors: vec![[255, 40, 40, 255], [40, 220, 60, 255], [60, 120, 255, 255]], opacity: 0.8, enabled: true };
+        OverlayStyle { colors: vec![[255, 40, 40, 255], [40, 220, 60, 255], [60, 120, 255, 255]], opacity: 0.8, enabled: true, labelled_only: false };
 
     let base = RenderSettings {
         background: Background { top: [0.22, 0.25, 0.32], bottom: [0.04, 0.04, 0.06] },

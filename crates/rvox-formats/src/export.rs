@@ -2,7 +2,7 @@
 
 use crate::raw::RawSpec;
 use rayon::prelude::*;
-use rvox_core::{CancelToken, Error, Progress, Result, Volume, VoxelType};
+use rvox_core::{CancelToken, Dims, Error, Progress, Result, Volume, VoxelType};
 use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
@@ -30,20 +30,37 @@ pub fn write_raw(path: &Path, v: &Volume) -> Result<RawSpec> {
     Ok(raw_spec(v))
 }
 
-/// Write an attached, raw, little-endian NRRD with spacings in micrometres.
-pub fn write_nrrd(path: &Path, v: &Volume) -> Result<()> {
-    let d = v.dims();
-    let s = v.spacing_um();
-    let ty = if v.voxel_type() == VoxelType::U8 { "uint8" } else { "uint16" };
-    let hdr = format!(
+fn nrrd_header(ty: &str, d: Dims, s: [f64; 3]) -> String {
+    format!(
         "NRRD0004\n# written by RVox\ntype: {ty}\ndimension: 3\nspace dimension: 3\nsizes: {} {} {}\n\
          space directions: ({},0,0) (0,{},0) (0,0,{})\nspace units: \"microns\" \"microns\" \"microns\"\n\
          endian: little\nencoding: raw\n\n",
         d.x, d.y, d.z, s[0], s[1], s[2]
-    );
+    )
+}
+
+/// Write an attached, raw, little-endian NRRD with spacings in micrometres.
+pub fn write_nrrd(path: &Path, v: &Volume) -> Result<()> {
+    let ty = if v.voxel_type() == VoxelType::U8 { "uint8" } else { "uint16" };
     let mut f = create(path)?;
-    f.write_all(hdr.as_bytes()).map_err(|e| Error::io(path, e))?;
+    f.write_all(nrrd_header(ty, v.dims(), v.spacing_um()).as_bytes()).map_err(|e| Error::io(path, e))?;
     write_all(&mut f, path, v.as_bytes())
+}
+
+/// Start an 8-bit NRRD file whose voxels the caller appends, `dims.voxels()` bytes in the order
+/// x, then y, then z: for a volume that is not in memory as a whole.
+pub fn create_nrrd_u8(path: &Path, dims: Dims, spacing_um: [f64; 3]) -> Result<File> {
+    let mut f = create(path)?;
+    f.write_all(nrrd_header("uint8", dims, spacing_um).as_bytes()).map_err(|e| Error::io(path, e))?;
+    Ok(f)
+}
+
+/// Write one uncompressed 8-bit grey TIFF picture, `width * height` bytes row by row.
+pub fn write_tiff_gray8(path: &Path, width: u32, height: u32, pixels: &[u8]) -> Result<()> {
+    let w = BufWriter::new(create(path)?);
+    let terr = |e: tiff::TiffError| Error::other(format!("writing {}: {e}", path.display()));
+    let mut enc = TiffEncoder::new(w).map_err(terr)?;
+    enc.write_image::<colortype::Gray8>(width, height, pixels).map_err(terr)
 }
 
 /// Write a MetaImage `.mhd` header plus `<stem>.raw` next to it (spacing in

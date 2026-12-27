@@ -173,6 +173,13 @@ impl Screen {
         SlicePaint { below, above, brush }
     }
 
+    /// The classifier of the session (trained here or loaded from the project), its number (it
+    /// changes with every new classifier) and the classes of the session with their colours.
+    pub(in crate::app) fn model(&self) -> (Option<&PixelClassifier>, u64, &[ClassDef]) {
+        let session = self.session.as_ref();
+        (session.and_then(Session::classifier), self.model_rev, session.map_or(&[][..], Session::classes))
+    }
+
     fn repaint(&self) {
         if let Some(ctx) = &self.ctx {
             ctx.request_repaint();

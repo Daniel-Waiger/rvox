@@ -1,0 +1,165 @@
+# The prediction of the whole scan in the 3D view, and its export, on the built-in phantom.
+# No dataset and no project are needed. RVOX_PREDICTION_EXPORT is the folder that the export
+# writes into (in place of the folder dialog); it must exist.
+#
+#   RVOX_PREDICTION_EXPORT=<folder> rvox --tour docs/dev/tours/analysis-predict3d.tour --tour-out out/predict3d
+#
+# Manual pictures (the "m09-" shots) go to docs/manual/img/09 without that prefix.
+
+window 1600 900
+phantom 96
+wait loaded
+tab slice
+wait settled
+section "Slice view" close
+section "Measure" close
+wait 0.5
+
+# Paint three classes on the middle XY slice. Live update trains after the strokes.
+click train.paint
+drag slice.xy:0.72,0.50 slice.xy:0.77,0.50 dur=0.6
+key 2
+drag slice.xy:0.38,0.30 slice.xy:0.55,0.27 dur=0.8
+drag slice.xy:0.40,0.62 slice.xy:0.55,0.70 dur=0.8
+click text:Background
+drag slice.xy:0.05,0.06 slice.xy:0.25,0.05 dur=0.8
+drag slice.xy:0.94,0.60 slice.xy:0.94,0.92 dur=0.8
+move win:0.75,0.99
+wait 4
+shot p3d-00-slice caption=off cursor=off
+
+tab 3d
+camera iso
+panels timeline=off
+section "Dataset" close
+section "Load options" close
+section "Render" close
+section "Transfer function" close
+section "Camera" close
+wait settled
+# Before the click the 3D view shows the data only.
+shot p3d-01-before caption=off cursor=off
+
+click predict.run
+wait target predict.state timeout=300
+wait settled timeout=60
+move win:0.4,0.99
+wait 1
+shot p3d-02-prediction caption=off cursor=off
+# The export window, for the manual.
+click predict.export
+wait 1
+shot m09-predict-export crop=predict.export.map,predict.export.masks,predict.export.start,predict.export.close pad=75 cursor=off caption=off
+click predict.export.close
+wait 0.5
+
+# The specimen colour goes: the particle class is seen inside. (The first "Specimen" is the
+# one in the legend of the picture, the second the check box of the panel.)
+click text[2]:"Specimen"
+wait settled timeout=60
+move win:0.4,0.99
+wait 1
+shot p3d-03-specimen-hidden caption=off cursor=off
+# Only the checked classes: everything else is left out, the particle class stands free.
+click predict.only
+wait settled timeout=60
+move win:0.4,0.99
+wait 1
+shot p3d-03b-only-particles caption=off cursor=off
+shot m09-predict-only cursor=off caption=off
+click predict.only
+click text:"Specimen"
+wait 0.5
+
+click predict.opacity@0.2,0.5
+wait settled timeout=60
+move win:0.4,0.99
+wait 1
+shot p3d-04-opacity caption=off cursor=off
+click predict.opacity@0.51,0.5
+wait 0.5
+
+# A carved box: the colours are cut away with the data.
+clip-box 0 1 0 1 0 0.5
+camera iso
+wait settled timeout=60
+move win:0.4,0.99
+wait 1
+shot p3d-05-carved caption=off cursor=off
+shot m09-predict-3d cursor=off caption=off
+clip-box 0 1 0 1 0.3 1
+orbit 25 -20
+wait settled timeout=60
+shot p3d-06-carved-other-side caption=off cursor=off
+clip-reset
+camera iso
+wait settled timeout=60
+
+# Surface view and maximum intensity.
+render-mode iso
+intensity-window 0.3 1.0
+wait settled timeout=60
+shot p3d-07-isosurface caption=off cursor=off
+render-mode mip
+wait settled timeout=60
+shot p3d-08-mip caption=off cursor=off
+render-mode composite
+intensity-window auto
+wait settled timeout=60
+
+# No colours, and back.
+click text:"None"
+wait settled timeout=60
+move win:0.4,0.99
+wait 0.5
+shot p3d-09-none caption=off cursor=off
+# (The first "Prediction" is the title of the section.)
+click text[2]:"Prediction"
+wait settled timeout=60
+
+# A pick shows the counted objects in place of the prediction.
+click count.pick.wand
+click region.viewport@0.5,0.55
+wait 3
+wait settled timeout=60
+move win:0.4,0.99
+wait 1
+shot p3d-10-objects caption=off cursor=off
+# The user goes back to the prediction.
+wheel region.panel.side 30 dur=0.5
+click text[2]:"Prediction"
+wait settled timeout=60
+move win:0.4,0.99
+wait 1
+shot p3d-11-back caption=off cursor=off
+
+# Another stroke trains the classifier again: the prediction is then not current.
+tab slice
+wait settled
+drag slice.xy:0.20,0.80 slice.xy:0.30,0.90 dur=0.8
+move win:0.75,0.99
+wait 4
+tab 3d
+wait settled timeout=60
+wait 1
+shot p3d-12-not-current caption=off cursor=off
+
+# Export. The folder comes from RVOX_PREDICTION_EXPORT.
+click predict.export
+wait 1
+move win:0.4,0.99
+wait 0.5
+shot p3d-13-export-window caption=off cursor=off
+click predict.export.start
+wait 3
+shot p3d-14-exported caption=off cursor=off
+
+# Make it again: it is current again.
+click predict.run
+wait 1
+wait target predict.state timeout=300
+wait 3
+wait settled timeout=60
+move win:0.4,0.99
+wait 1
+shot p3d-15-current-again caption=off cursor=off

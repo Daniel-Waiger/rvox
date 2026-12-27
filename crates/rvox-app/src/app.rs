@@ -1256,6 +1256,7 @@ impl RvoxApp {
                         self.state.request_view(r);
                     }
                 });
+                analysis::predict3d::section(self, ui, force);
                 analysis::count::sections(self, ui, force);
             });
         });
@@ -1490,7 +1491,7 @@ impl RvoxApp {
                 ctx.request_repaint_after(crate::state::INTERACT_IDLE + Duration::from_millis(20));
             }
 
-            analysis::count::sync_overlay(self);
+            analysis::predict3d::sync_overlay(self);
             self.render_viewport(full);
 
             let painter = ui.painter_at(rect);
@@ -1503,6 +1504,7 @@ impl RvoxApp {
             }
             self.paint_overlays(&painter, rect, vp);
             analysis::count::paint_viewport(self, &painter, rect, vp);
+            analysis::predict3d::paint_viewport(self, &painter, rect);
             self.paint_welcome(ui, rect);
             if ctx.input(|i| !i.raw.hovered_files.is_empty()) {
                 painter.rect_filled(rect, 0.0, Color32::from_black_alpha(160));

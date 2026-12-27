@@ -7,7 +7,7 @@
 use egui::{Color32, CursorIcon, Frame, Margin, Pos2, Rect, Sense, Shape, Stroke, Ui, Vec2, epaint::CornerRadiusF32};
 
 /// Section name -> header colour (dim, matte, distinguishable also for colour-blind users).
-pub const PALETTE: [(&str, Color32); 19] = [
+pub const PALETTE: [(&str, Color32); 20] = [
     ("Dataset", Color32::from_rgb(56, 78, 132)),          // slate blue
     ("Load options", Color32::from_rgb(50, 112, 104)),    // teal grey
     ("Render", Color32::from_rgb(76, 110, 64)),           // moss green
@@ -17,6 +17,7 @@ pub const PALETTE: [(&str, Color32); 19] = [
     ("Flight recorder", Color32::from_rgb(150, 70, 100)), // dusty rose
     ("Slice view", Color32::from_rgb(118, 90, 52)),       // amber brown (Slice tab only)
     ("Measure", Color32::from_rgb(76, 102, 52)),          // olive sage (Slice tab only)
+    ("Prediction", Color32::from_rgb(72, 80, 32)),        // dark olive (3D tab)
     // The analysis screens. The three of the 3D tab are darker: the hues between the seven
     // other sections of that tab are close, so lightness helps to tell them apart.
     ("Pick", Color32::from_rgb(70, 43, 102)),             // dark violet (3D tab)
@@ -33,7 +34,7 @@ pub const PALETTE: [(&str, Color32); 19] = [
 
 /// Sections that are on screen at the same time. Colours only have to be told apart within a group.
 pub const GROUPS: [&[&str]; 4] = [
-    &["Dataset", "Load options", "Render", "Transfer function", "Clipping", "Camera", "Flight recorder", "Pick", "Count", "Review"], // 3D view tab
+    &["Dataset", "Load options", "Render", "Transfer function", "Clipping", "Camera", "Flight recorder", "Prediction", "Pick", "Count", "Review"], // 3D view tab
     &["Dataset", "Slice view", "Measure", "Classifier", "Features", "Training"], // Slice view tab
     &["Dataset", "Project", "Classifiers"],                                     // Datasets tab
     &["Dataset", "Compare", "Where the numbers come from"],                     // Compare tab
@@ -78,6 +79,7 @@ pub fn topic_of(title: &str) -> &'static str {
         "Flight recorder" => "flight",
         "Slice view" => "slice",
         "Measure" => "measure",
+        "Prediction" => "predict",
         "Pick" => "count.pick",
         "Count" => "count.result",
         "Review" => "count.review",
@@ -205,8 +207,8 @@ mod tests {
         assert_eq!(
             names,
             [
-                "Dataset", "Load options", "Render", "Transfer function", "Clipping", "Camera", "Flight recorder", "Slice view", "Measure", "Pick", "Count",
-                "Review", "Classifier", "Features", "Training", "Project", "Classifiers", "Compare", "Where the numbers come from"
+                "Dataset", "Load options", "Render", "Transfer function", "Clipping", "Camera", "Flight recorder", "Slice view", "Measure", "Prediction",
+                "Pick", "Count", "Review", "Classifier", "Features", "Training", "Project", "Classifiers", "Compare", "Where the numbers come from"
             ]
         );
         for g in GROUPS {
