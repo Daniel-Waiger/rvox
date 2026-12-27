@@ -408,7 +408,7 @@ NOTE: The classifier uses the grey values as they are stored. Reconstruct all sc
 
 The program saves the painted voxels in the project by itself. It does not save the classifier by itself.
 
-CAUTION: Only a saved classifier can count. Save it before you count. Without a project, you cannot save it.
+NOTE: A classifier can count before you save it, and without a project. To store that count in a project, save the classifier.
 
 <a id="train.classifier"></a>
 ### Classifier section
@@ -598,7 +598,7 @@ NOTE: The program does not export class probabilities.
 There are two ways to count:
 
 - **Pick**: click some particles, then let the program find the others. This needs no classifier and no project.
-- **Classifier**: the program gives a class to each voxel of the scan and makes objects from the particle class. This needs a saved classifier.
+- **Classifier**: the program gives a class to each voxel of the scan and makes objects from the particle class. This needs a trained classifier.
 
 <a id="count.pick"></a>
 ### Pick section
@@ -651,14 +651,23 @@ While a pick tool is on, `Alt` + left drag turns the view. The right and middle 
 | <a id="count.limit.min"></a>**One particle:** first field | The smallest diameter of one particle. Smaller objects are debris and do not count. |
 | <a id="count.limit.max"></a>**One particle:** second field | The largest diameter of one particle. Larger objects are clumps. |
 | <a id="count.tiling"></a>Block line | The classifier count works in blocks. The line says how many objects are near block borders or are very large. Nothing is counted twice. |
-| <a id="count.from-classifier"></a>**Count from the classifier result** | Counts the whole scan with the classifier in use. There are two steps: a class for each voxel, then the objects. |
+| <a id="count.from-classifier"></a>**Count from the classifier result** | Counts the whole scan. There are two steps: a class for each voxel, then the objects. See [Which classifier counts](#count.which). |
 | <a id="count.cancel"></a>**Cancel** | Stops the count. |
-| <a id="count.save"></a>**Save result** | Stores the objects and the count in the project. It needs a project scan. |
+| <a id="count.save"></a>**Save result** | Stores the objects and the count in the project. It needs a project scan. The button is grey when the count cannot be stored, and a line says why. |
 | <a id="count.export"></a>**Export table...** | Writes the object table as a CSV file. |
 | <a id="count.method"></a>Method line | Says if the table comes from picks or from a classifier version. |
 | <a id="count.legend"></a>Colours | Amber: picked. Pale blue: found. Violet: clump. Grey: rejected. White: selected. |
 
 CAUTION: RVox does not save a count by itself. Click **Save result** before you open another scan or close the program. After a decision in the review, click **Save result** again.
+
+<a id="count.which"></a>
+**Which classifier counts.** The count uses the classifier of this session: the one that you trained on the **Slice view** tab, also when it is not saved. Without one, it uses the classifier in use from the project. The line under the button says which one counts.
+
+| Situation | What you can do with the count |
+|---|---|
+| Project scan and saved classifier | **Save result** and **Export table...**. |
+| Project scan, classifier not saved | **Export table...**. Save the classifier, then **Save result** stores this count. |
+| No project | **Export table...**. The count stays until you close the program or open another dataset. |
 
 **How the program classes an object.** The size limits come from the smallest object of the project: 0.7 to 1.25 times its diameter. Without a project, they come from the middle size of the picked objects. You can change them. The [shape limits](#count.shape) start at a sphericity of 0.6 and an elongation of 2.5.
 

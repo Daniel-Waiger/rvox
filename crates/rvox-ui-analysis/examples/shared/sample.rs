@@ -147,6 +147,8 @@ pub fn count() -> CountView {
         surface: SurfaceView { why_not: None, note: "The rule leaves out 3 objects (red in the views).".into(), start_um: 30.0 },
         tiling_line: "8 blocks with overlap; 14 objects near a border, none in pieces.".into(),
         has_classifier_result: true,
+        classifier_line: "Counts with the classifier demo v2.".into(),
+        save_blocked: None,
         run: None,
     }
 }

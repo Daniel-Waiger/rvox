@@ -413,8 +413,8 @@ Each id is also the anchor of its section in the user manual (`index.html#<id>`)
 | `count.surface.distance` | Distance | From the voxels of the specimen class to the nearest voxel of an object. |
 | `count.tiling` | Block borders | The count runs in blocks. This line says how many objects the borders affect. |
 | `count.cancel` | Cancel | Stop the count. |
-| `count.from-classifier` | Count from the classifier result | Give every voxel a class, then make objects from the particle class. |
-| `count.save` | Save result | Store the objects and the count in the project. |
+| `count.from-classifier` | Count from the classifier result | Give every voxel a class, then make objects from the particle class. No saved classifier or project is needed. |
+| `count.save` | Save result | Store the objects and the count in the project. It needs a project and a saved classifier or picks. |
 | `count.export` | Export table | Save the object table as a CSV file. |
 | `count.method` | Method | Where the objects of this table come from. |
 | `count.legend` | Colours | The colours of the objects in the 3-D view and on the slices. |

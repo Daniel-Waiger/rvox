@@ -39,8 +39,12 @@ pub struct CountView {
     pub surface: SurfaceView,
     /// How the scan was cut into blocks, in one line.
     pub tiling_line: String,
-    /// A segmentation of the classifier exists for this scan.
+    /// There is a classifier that can count this scan.
     pub has_classifier_result: bool,
+    /// Which classifier counts, in one line; empty = none.
+    pub classifier_line: String,
+    /// Why the count cannot be stored in a project; `None` = it can.
+    pub save_blocked: Option<String>,
     pub run: Option<RunView>,
 }
 
@@ -506,16 +510,22 @@ pub fn count_panel(ui: &mut Ui, view: &CountView, state: &mut CountState) -> Opt
         action = Some(CountAction::CountFromClassifier);
     }
     if !view.has_classifier_result {
-        hint(ui, "No classifier result for this scan yet. Train or load a classifier first. Save a trained one to count with it.");
+        hint(ui, "No classifier yet. Train one on the Slice view tab, or open a project that has one.");
+    } else if !view.classifier_line.is_empty() {
+        ui.add(egui::Label::new(egui::RichText::new(&view.classifier_line).small()).wrap());
     }
     ui.horizontal_wrapped(|ui| {
-        if crate::common::write_control(ui, idle && view.count.is_some(), egui::Button::new("Save result"), "count.save").clicked() {
+        let can_save = idle && view.count.is_some() && view.save_blocked.is_none();
+        if crate::common::write_control(ui, can_save, egui::Button::new("Save result"), "count.save").clicked() {
             action = Some(CountAction::SaveResult);
         }
         if tip(ui.add_enabled(view.count.is_some(), egui::Button::new("Export table...")), "count.export").clicked() {
             action = Some(CountAction::ExportTable);
         }
     });
+    if let Some(why) = &view.save_blocked {
+        ui.add(egui::Label::new(egui::RichText::new(why).small()).wrap());
+    }
     action
 }
 

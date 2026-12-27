@@ -15,7 +15,7 @@ use job::{CountInput, CountOutput, CountProgress, Outcome, PickDone, PickInput, 
 use overlay::{Item, Signature};
 use rvox_core::{
     BlockU8, CLASS_CLUMP, CLASS_DEBRIS, CLASS_ELONGATED, CLASS_PARTICLE, CancelToken, ClassifierRef, ObjectRecord,
-    ObjectState, Progress, TfLut, VoxelBox,
+    ObjectState, PixelClassifier, Progress, TfLut, VoxelBox,
 };
 use rvox_count::{
     CountSettings, Method, OVERLAY_CLUMP, OVERLAY_FOUND, OVERLAY_OUTSIDE, OVERLAY_PICKED, OVERLAY_REJECTED,
@@ -69,7 +69,10 @@ struct Other {
     /// Label value of the particle class in that file.
     particle: u8,
     tiling_line: String,
-    method: Method,
+    /// What made the table; `None` = a classifier that is not saved in a project.
+    method: Option<Method>,
+    /// The trees of that classifier, to know it again when it is saved later.
+    forest: Option<Box<rvox_core::Forest>>,
     /// Read back from the project.
     stored: bool,
     /// The objects that the surface rule left out: they are drawn, not listed.
@@ -138,7 +141,9 @@ struct CountJob {
     progress: CountProgress,
     labels: PathBuf,
     temp: bool,
-    classifier: ClassifierRef,
+    /// The stored version of the classifier; `None` = it is not saved.
+    classifier: Option<ClassifierRef>,
+    forest: Option<Box<rvox_core::Forest>>,
     /// Only the objects are made again; the settings of before are restored when this does not
     /// end well.
     recount: Option<CountSettings>,
@@ -656,6 +661,27 @@ fn rebuild_picks(app: &mut RvoxApp, mut records: Vec<ObjectRecord>, keys: Vec<[u
 
 // ------------------------------------------------------------- the classifier count
 
+/// The classifier that a count uses now, and its stored version when it has one: the
+/// classifier of the training session (trained here, saved or not), else the one in use from
+/// the project. No project is needed.
+fn classifier_for_count(analysis: &super::Analysis) -> Option<(&PixelClassifier, Option<&ClassifierRef>)> {
+    let saved = analysis.classifier.as_ref();
+    match analysis.train.model().0 {
+        // The same trees as the stored version: it is that version.
+        Some(model) => match saved.filter(|(_, c)| c.forest == model.forest) {
+            Some((r, c)) => Some((c, Some(r))),
+            None => Some((model, None)),
+        },
+        None => saved.map(|(r, c)| (c, Some(r))),
+    }
+}
+
+/// The stored version with these trees, when the classifier in use is that one.
+fn saved_version_of(in_use: Option<&(ClassifierRef, PixelClassifier)>, forest: Option<&rvox_core::Forest>) -> Option<Method> {
+    let (reference, c) = in_use?;
+    (Some(&c.forest) == forest).then(|| Method::Classifier(reference.clone()))
+}
+
 fn start_count(app: &mut RvoxApp, ctx: &egui::Context) {
     if app.analysis.count.counting.is_some() || !ready(app) {
         return;
@@ -665,7 +691,7 @@ fn start_count(app: &mut RvoxApp, ctx: &egui::Context) {
         return;
     }
     let Some(volume) = app.state.volume.clone() else { return };
-    let Some((classifier_ref, classifier)) = app.analysis.classifier.clone() else {
+    let Some((classifier, classifier_ref)) = classifier_for_count(&app.analysis).map(|(c, r)| (c.clone(), r.cloned())) else {
         app.state.info("Train or load a classifier first.");
         return;
     };
@@ -693,13 +719,17 @@ fn start_count(app: &mut RvoxApp, ctx: &egui::Context) {
         .map(|t| t.diameter_um);
 
     // Where the label file goes: into the result folder of the scan, else a temporary file.
+    // Without a saved classifier, or in a read-only project, there is no result folder.
     let mut labels = None;
+    let writable = !app.analysis.read_only();
     if let Some(scan) = app.analysis.scan.clone()
+        && let Some(classifier_ref) = &classifier_ref
+        && writable
         && let Some(w) = app.analysis.workspace.as_mut()
     {
         let text = settings.map(|s| s.text()).unwrap_or_default();
         let store = w.store_mut();
-        match store.begin_result(&scan, &classifier_ref, &text).and_then(|r| store.resolve_file(&r.labels_file)) {
+        match store.begin_result(&scan, classifier_ref, &text).and_then(|r| store.resolve_file(&r.labels_file)) {
             Ok(path) => labels = Some(path),
             Err(e) => app.state.warn(format!("The classes are kept in a temporary file: {e}")),
         }
@@ -712,6 +742,7 @@ fn start_count(app: &mut RvoxApp, ctx: &egui::Context) {
     });
     let split = s.pick.split;
     let surface = surface_choice(&s.limits);
+    let forest = Some(Box::new(classifier.forest.clone()));
     let input = CountInput {
         volume,
         classifier: Some((classifier, super::compute(app))),
@@ -721,7 +752,7 @@ fn start_count(app: &mut RvoxApp, ctx: &egui::Context) {
         diameter_um,
         split,
     };
-    let job = CountJob { rx: channel().1, cancel: CancelToken::new(), progress: CountProgress::default(), labels, temp, classifier: classifier_ref, recount: None };
+    let job = CountJob { rx: channel().1, cancel: CancelToken::new(), progress: CountProgress::default(), labels, temp, classifier: classifier_ref, forest, recount: None };
     run_job(app, ctx, job, input);
 }
 
@@ -752,7 +783,7 @@ fn surface_choice(limits: &CountState) -> Option<(f64, ShellSide)> {
 fn can_recount(s: &Screen, settings: &CountSettings) -> bool {
     s.shown == Shown::Other
         && s.other.as_ref().is_some_and(|o| {
-            matches!(o.method, Method::Classifier(_)) && o.labels.is_some() && o.particle == settings.particle_class + 1
+            !matches!(o.method, Some(Method::Picks)) && o.labels.is_some() && o.particle == settings.particle_class + 1
         })
 }
 
@@ -790,7 +821,13 @@ fn recount(app: &mut RvoxApp, ctx: &egui::Context, before: CountSettings) {
         return;
     }
     let Some(volume) = app.state.volume.clone() else { return };
-    let Some((Some(labels), Method::Classifier(classifier))) = s.other.as_ref().map(|o| (o.labels.clone(), o.method.clone())) else {
+    let Some((Some(labels), classifier, forest)) = s.other.as_ref().map(|o| {
+        let reference = match &o.method {
+            Some(Method::Classifier(c)) => Some(c.clone()),
+            _ => None,
+        };
+        (o.labels.clone(), reference, o.forest.clone())
+    }) else {
         return;
     };
     let input = CountInput {
@@ -802,7 +839,7 @@ fn recount(app: &mut RvoxApp, ctx: &egui::Context, before: CountSettings) {
         diameter_um: None,
         split: settings.split.is_some(),
     };
-    let job = CountJob { rx: channel().1, cancel: CancelToken::new(), progress: CountProgress::default(), labels, temp: false, classifier, recount: Some(before) };
+    let job = CountJob { rx: channel().1, cancel: CancelToken::new(), progress: CountProgress::default(), labels, temp: false, classifier, forest, recount: Some(before) };
     run_job(app, ctx, job, input);
 }
 
@@ -837,7 +874,10 @@ fn finish_count(app: &mut RvoxApp, done: CountJob, result: rvox_core::Result<Cou
         set_settings(app, settings, true);
     }
     let labels = usable_labels(app, &done.labels);
-    let name = format!("{} v{}", done.classifier.name, done.classifier.version);
+    let name = match &done.classifier {
+        Some(c) => format!("{} v{}", c.name, c.version),
+        None => "the classifier of this session".to_string(),
+    };
     let mut table = result.table;
     let s = &mut app.analysis.count;
     let (mut temp, mut decided) = (done.temp, Decided::new());
@@ -865,7 +905,8 @@ fn finish_count(app: &mut RvoxApp, done: CountJob, result: rvox_core::Result<Cou
         temp,
         particle: settings.particle_class + 1,
         tiling_line: result.tiling_line,
-        method: Method::Classifier(done.classifier),
+        method: done.classifier.map(Method::Classifier),
+        forest: done.forest,
         stored: false,
         dropped: result.dropped,
         decided,
@@ -974,7 +1015,8 @@ fn finish_load(app: &mut RvoxApp, done: LoadJob, result: rvox_core::Result<Objec
         temp: false,
         particle,
         tiling_line: String::new(),
-        method: done.method,
+        method: Some(done.method),
+        forest: None,
         stored: true,
         dropped: Vec::new(),
         decided: Decided::new(),
@@ -996,7 +1038,13 @@ fn save(app: &mut RvoxApp) {
         return;
     };
     let method = match (s.shown, &s.other) {
-        (Shown::Other, Some(o)) => o.method.clone(),
+        (Shown::Other, Some(o)) => match o.method.clone().or_else(|| saved_version_of(app.analysis.classifier.as_ref(), o.forest.as_deref())) {
+            Some(method) => method,
+            None => {
+                app.state.info("Save the classifier first (Slice view tab). Then click Save result.");
+                return;
+            }
+        },
         _ => Method::Picks,
     };
     let (Some(table), Some(settings)) = (s.table(), settings) else { return };
@@ -1015,6 +1063,12 @@ fn save(app: &mut RvoxApp) {
         Ok(_) => {
             let total = s.table().map_or(0, |t| t.summary().total);
             s.unsaved = false;
+            // A count of a classifier that was saved after it ran now belongs to that version.
+            if s.shown == Shown::Other
+                && let Some(o) = &mut s.other
+            {
+                o.method = Some(method);
+            }
             let name = w.display_name(&scan);
             app.analysis.touch();
             let noun = if total == 1 { "particle" } else { "particles" };
@@ -1634,8 +1688,9 @@ fn method_line(s: &Screen) -> String {
     match (s.shown, &s.other) {
         (Shown::Other, Some(o)) => {
             let made = match &o.method {
-                Method::Picks => "picks in the 3-D view".to_string(),
-                Method::Classifier(c) => format!("the classifier {} v{}", c.name, c.version),
+                Some(Method::Picks) => "picks in the 3-D view".to_string(),
+                Some(Method::Classifier(c)) => format!("the classifier {} v{}", c.name, c.version),
+                None => "the classifier of this session, which is not saved".to_string(),
             };
             let balls = if o.labels.is_none() { " Objects show as balls of their volume." } else { "" };
             let stored = if o.stored { "Stored result, from " } else { "Counted from " };
@@ -1673,14 +1728,35 @@ fn surface_view(s: &Screen, settings: Option<&CountSettings>, classes: Option<&[
     SurfaceView { why_not: why_not.map(str::to_string), note, start_um }
 }
 
+/// Why the count that is shown cannot be stored in a project now; `None` = it can, or there
+/// is nothing to store.
+fn save_blocked(analysis: &super::Analysis) -> Option<String> {
+    let s = &analysis.count;
+    s.table()?;
+    if analysis.workspace.is_none() || analysis.scan.is_none() {
+        return Some(
+            "Not stored: there is no project for this dataset. The count stays until you close the program or open \
+             another dataset. \"Export table...\" writes it to a file."
+                .to_string(),
+        );
+    }
+    let unsaved = s.shown == Shown::Other
+        && s.other.as_ref().is_some_and(|o| o.method.is_none() && saved_version_of(analysis.classifier.as_ref(), o.forest.as_deref()).is_none());
+    unsaved.then(|| "Not stored: the classifier is not saved. Save it on the Slice view tab, then click Save result.".to_string())
+}
+
 fn count_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
     if !check_ready(app, ui) {
         return;
     }
     if app.analysis.batch.is_running() { ui.label("\"Run on all\" is counting. This section is off until it has ended."); ui.disable(); }
     let scan = scan_name(app);
-    let has_classifier = app.analysis.classifier.is_some()
-        && (app.analysis.workspace.is_none() || app.analysis.scan.is_some());
+    let counts_with = classifier_for_count(&app.analysis).map(|(_, reference)| match reference {
+        Some(r) => format!("Counts with the classifier {} v{}.", r.name, r.version),
+        None => "Counts with the classifier of this session, which is not saved.".to_string(),
+    });
+    let has_classifier = counts_with.is_some();
+    let save_blocked = save_blocked(&app.analysis);
     let s = &mut app.analysis.count;
     let table = s.table();
     let summary = table.map(|t| t.summary().clone()).unwrap_or_default();
@@ -1693,7 +1769,9 @@ fn count_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
         (Shown::Other, None) => (0, 0),
     };
     let count = table.map(|_| summary.total);
-    let surface = surface_view(s, app.analysis.settings.as_ref(), app.analysis.classifier.as_ref().map(|(_, c)| c.classes.as_slice()));
+    let classes = classifier_for_count(&app.analysis).map(|(c, _)| c.classes.clone());
+    let surface = surface_view(&app.analysis.count, app.analysis.settings.as_ref(), classes.as_deref());
+    let s = &mut app.analysis.count;
     let tiling_line = match (s.shown, &s.other) {
         (Shown::Other, Some(o)) => o.tiling_line.clone(),
         _ => String::new(),
@@ -1728,6 +1806,8 @@ fn count_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
         },
         tiling_line,
         has_classifier_result: has_classifier,
+        classifier_line: counts_with.unwrap_or_default(),
+        save_blocked,
         run,
     };
     // The surface controls follow the settings; a choice made before there are settings stays.
