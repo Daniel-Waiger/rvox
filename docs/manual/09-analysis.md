@@ -787,7 +787,7 @@ While a pick tool is on, `Alt` + left drag turns the view. The right and middle 
 | <a id="count.lines"></a>**Picked by you**, **Found by the program**, **In n clumps**, **Rejected**, **To review** | Where the number comes from. |
 | <a id="count.histogram"></a>Histogram | The diameter of each object. Amber bars are in the limits for one particle. Drag the two white lines to set the limits. |
 | <a id="count.limit.min"></a>**One particle:** first field | The smallest diameter of one particle. Smaller objects are debris and do not count. |
-| <a id="count.limit.max"></a>**One particle:** second field | The largest diameter of one particle. Larger objects are clumps. |
+| <a id="count.limit.max"></a>**One particle:** second field | The largest diameter of one particle. Larger objects are clumps. An object below this limit can be a clump too: see [How the program classes an object](#count.classes). |
 | <a id="count.tiling"></a>Block line | The classifier count works in blocks. The line says how many objects are near block borders or are very large. Nothing is counted twice. |
 | <a id="count.from-classifier"></a>**Count from the classifier result** | Counts the whole scan. There are two steps: a class for each voxel, then the objects. See [Which classifier counts](#count.which). |
 | <a id="count.cancel"></a>**Cancel** | Stops the count. |
@@ -838,16 +838,19 @@ The program writes the draft after each step: a pick, a search, a decision in th
 | Project scan, classifier not saved | **Export table...**. Save the classifier, then **Save result** stores this count. |
 | No project | **Export table...**. The count stays until you close the program or open another dataset. |
 
+<a id="count.classes"></a>
 **How the program classes an object.** The size limits come from the smallest object of the project: 0.7 to 1.25 times its diameter. Without a project, they come from the middle size of the picked objects. You can change them. The [shape limits](#count.shape) start at a sphericity of 0.6 and an elongation of 2.5.
 
 | Class | The object | Counts as |
 |---|---|---|
 | particle | is in the size limits and round enough | 1 |
-| clump | is too large for one particle | its volume divided by the volume of one particle, rounded, at least 2 |
+| clump | is too large for one particle: its diameter is above the second limit, or its volume is more than 1.6 times the volume of one particle | its volume divided by the volume of one particle, rounded, at least 2 |
 | elongated | is long and thin | 0 |
 | debris | is too small, or not round enough | 0 |
 
 The volume of one particle is the middle value of the volumes of the single particles. Example: one particle has 2500 µm³. A clump of 6900 µm³ counts as 3.
+
+An object below the second size limit is a clump when its volume is above 1.6 times the volume of one particle. In the example, that is above 4000 µm³. A larger second limit does not change this.
 
 An object that you pick counts as a particle, or as a clump when it is one.
 
