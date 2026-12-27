@@ -1,6 +1,61 @@
 {
   "versions": [
     {
+      "version": "0.3.0",
+      "date": "2026-12-28",
+      "items": [
+        {
+          "title": "Prediction in 3D is more than 10 times faster",
+          "text": [
+            "A scan of 3.6 billion voxels took 4 minutes. Now it takes 10 s on two graphics cards, 21 s on one.",
+            "Counting and Run on all use the same faster way."
+          ]
+        },
+        {
+          "title": "The 3D view fills while the scan is classified",
+          "text": [
+            "The part that you look at comes first. The picture shows how much is done.",
+            "Cancel keeps what is done and marks it as not complete. Only inside the clip box does one part."
+          ]
+        },
+        {
+          "title": "Check a classifier honestly",
+          "text": [
+            "Check held-out strokes tests whole strokes that the classifier did not learn from.",
+            "Score on this scan tests it on another scan. Wipe line compares the scan and the prediction."
+          ]
+        },
+        {
+          "title": "Grey-scale check between scans",
+          "text": [
+            "The Datasets tab shows when the grey scale of a scan differs from the scans of the classifier.",
+            "It is a warning only. It changes no values."
+          ]
+        },
+        {
+          "title": "More control of a count",
+          "text": [
+            "Set shape limits and a surface rule. Pick and find only what you can see in the 3D view.",
+            "Count without a project. Export the objects as a volume. A count is kept as a draft."
+          ]
+        },
+        {
+          "title": "Groups, project lock and counts in Compare",
+          "text": [
+            "Rename and delete groups. A project that is open on another computer opens read-only.",
+            "Compare can use picked counts or classifier counts. It warns when the groups are too small."
+          ]
+        },
+        {
+          "title": "Corrections",
+          "text": [
+            "A number typed into a size limit is stored as typed. Class names stay without a saved classifier.",
+            "A warning shows when the saved classifier does not include the latest strokes."
+          ]
+        }
+      ]
+    },
+    {
       "version": "0.2.1",
       "date": "2026-12-27",
       "items": [
