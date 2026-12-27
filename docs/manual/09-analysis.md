@@ -646,7 +646,7 @@ While a pick tool is on, `Alt` + left drag turns the view. The right and middle 
 
 ![The Count section with the size histogram, and the Review section with the object table](img/09/count-panel.png)
 
-*The **Count** and **Review** sections. The program found 4 more objects. The shape rules reject them, so the count stays 3.*
+*The **Count** and **Review** sections after a search of the whole scan. The program found 4 more objects, which this view does not show. The shape rules reject them, so the count stays 3.*
 
 | Control or line | Function |
 |---|---|
@@ -675,7 +675,7 @@ CAUTION: Only **Save result** makes a count a result. Compare uses results only.
 
 ![The Count section with the line about the draft and the button Discard draft, and the Datasets table with the word draft in the Count column](img/09/count-draft.png)
 
-*Above: the **Count** section of a scan with a draft. Below: the **Datasets** tab marks the scan.*
+*Left: the **Count** section of a scan with a draft. Right: the **Datasets** tab marks the scan.*
 
 The program writes the draft after each step: a pick, a search, a decision in the review, a changed limit, a finished count. A draft holds the picked objects, the decisions and the mark **I checked this count**. When you open the scan again, the draft comes back. **Undo** cannot take back the steps from before.
 
@@ -694,6 +694,10 @@ The program writes the draft after each step: a pick, a search, a decision in th
 
 <a id="count.which"></a>
 **Which classifier counts.** The count uses the classifier of this session: the one that you trained on the **Slice view** tab, also when it is not saved. Without one, it uses the classifier in use from the project. The line under the button says which one counts.
+
+![The Count section after a count with a classifier that is not saved: a line names the classifier, Save result is grey and a line says why](img/09/count-unsaved.png)
+
+*A count without a project. **Save result** is grey, and the line below says why.*
 
 | Situation | What you can do with the count |
 |---|---|

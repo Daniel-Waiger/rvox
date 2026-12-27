@@ -98,6 +98,16 @@ Line numbers are not given because they move; search for the function name.
 | `|value - seed| <= tolerance`, or `value >= seed - tolerance` | `region.rs`, `grow_region` | Which neighbours join the selection. |
 | `-sigma^2 * (sum of curvatures)`, `sigma = r / sqrt(3)` | `find.rs` | Blob response for "find all like these". It is strongest in the middle of a bright ball of radius `r`. |
 
+## Limits, the search and the object volume (`rvox-count`, `rvox-pick`, `rvox-app`)
+
+| Formula | Where | In words |
+|---|---|---|
+| bin = floor((v - lo) / step), step = (hi - lo) / bins | `rvox-count/src/table.rs`, `histogram` | The histograms of sphericity and elongation. A value outside the range goes into the first or last bar. |
+| keep = (near == side), near = one voxel of the object within the distance of a specimen voxel | `rvox-count/src/count.rs`, `count_from_labels` | The surface rule: keep the near objects, or the others. |
+| centre of voxel `i` = `(i + 0.5) / n` | `rvox-pick/src/view.rs`, `voxel_visible` | Is a found object inside the clip box and in front of the cutting plane? |
+| voxels `floor(min * n)` up to `ceil(max * n)` | `rvox-app/src/app/analysis/count/job.rs`, `search_box` | The part of the volume that "Find all like these" looks through. |
+| bytes = voxels × bits / 8 | `rvox-ui-analysis/src/objects_export.rs` | The size of the object volume: 16 bits, or 32 when an id is above 65535. |
+
 ## Project (`rvox-project/src`)
 
 | Formula | Where | In words |

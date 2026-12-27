@@ -1,0 +1,129 @@
+# The count of project scans: the surface rule, "Find all like these" with a clip box, and the
+# autosave of the count.
+#
+# 1. Make a demo project with loose balls:
+#      cargo run -p rvox-app --example make_analysis_demo -- <scratch>/demo --debris
+# 2. Run this tour with the project opened at start. It writes drafts into the project: make a
+#    new demo before the next run.
+#      RVOX_ANALYSIS_PROJECT=<scratch>/demo/demo.rvoxproj \
+#        rvox --tour docs/dev/tours/analysis-count-project.tour --tour-out <scratch>/out
+# 3. analysis-count-draft.tour then shows that the drafts are there after a new start.
+#
+# Manual pictures (the "m09-" shots) go to docs/manual/img/09 without that prefix.
+
+window 1400 900
+
+tab datasets
+wait target text:"in use" timeout=120
+section "Dataset" close
+wait 0.5
+click text[1]:"specimen_01"
+wait loaded
+wait settled
+panels timeline=off
+tab 3d
+section "Dataset" close
+section "Load options" close
+section "Render" close
+section "Transfer function" close
+section "Camera" close
+section "Prediction" close
+section "Pick" close
+camera iso
+wait settled
+wait 1
+shot cp-stored caption=off cursor=off
+
+# The surface rule: near the specimen, 15 um. The loose balls turn red.
+click count.surface
+wait 1
+click text:"Only objects near the specimen"
+wait 3
+click count.surface.distance
+key Ctrl+A
+type "15"
+key Enter
+wait 4
+wait settled timeout=60
+move win:0.4,0.99
+wait 1
+shot cp-surface-near caption=off cursor=off
+shot m09-count-surface crop=region.viewport,region.panel.side pad=0 cursor=off caption=off
+
+# The other way: only what is away from the specimen.
+click text:"Only objects away from the specimen"
+wait 4
+wait settled timeout=60
+move win:0.4,0.99
+wait 1
+shot cp-surface-away caption=off cursor=off
+click text:"Only objects near the specimen"
+wait 4
+wait settled timeout=60
+click count.surface
+wait 1
+move win:0.4,0.99
+wait 0.5
+shot cp-draft-line caption=off cursor=off
+shot m09-count-draft crop=region.panel.side pad=0 cursor=off caption=off
+
+# The Datasets tab marks the scan, and Compare says that a draft takes no part.
+tab datasets
+wait 2
+shot cp-datasets caption=off cursor=off
+shot m09-count-draft-table crop=region.datasets pad=0 cursor=off caption=off
+tab compare
+wait 4
+shot cp-compare caption=off cursor=off
+
+# Another scan: pick one object, clip half of the volume, find the others.
+tab datasets
+click text[1]:"specimen_02"
+wait loaded
+wait settled
+tab 3d
+section "Pick" open
+section "Count" close
+section "Review" close
+render-mode iso
+intensity-window 0.55 1.0
+camera front
+wait settled
+shot cp-02-front caption=off cursor=off
+click count.pick.spray
+drag region.viewport@0.30,0.30 region.viewport@0.36,0.70 dur=1
+wait 3
+wait settled timeout=60
+shot cp-02-picked caption=off cursor=off
+clip-box 0 0.55 0 1 0 1
+click count.pick.find
+wait 3
+wait settled timeout=60
+move win:0.4,0.99
+wait 1
+shot cp-02-found-clip caption=off cursor=off
+shot m09-count-find-clip crop=region.viewport,region.status,region.panel.side pad=0 cursor=off caption=off
+click count.pick.undo
+wait 2
+click count.pick.visible
+click count.pick.find
+wait 3
+wait settled timeout=60
+move win:0.4,0.99
+wait 1
+shot cp-02-found-all caption=off cursor=off
+click count.pick.visible
+clip-reset
+wait settled
+
+# Back to the first scan: its draft is there again.
+tab datasets
+click text[1]:"specimen_01"
+wait loaded
+wait settled
+tab 3d
+section "Count" open
+section "Pick" close
+wait 2
+wait settled
+shot cp-01-again caption=off cursor=off
