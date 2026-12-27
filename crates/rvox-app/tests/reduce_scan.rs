@@ -4,7 +4,7 @@
 #[allow(dead_code)]
 mod reduce_scan;
 
-use reduce_scan::{parse, reduce, run};
+use reduce_scan::{add_spheres, parse, reduce, run};
 use rvox_core::{CancelToken, Decimation, Dims, LoadOptions, Progress, Volume};
 use rvox_loader::{LoadSource, load_blocking};
 
@@ -63,6 +63,32 @@ fn averages_crops_and_stretches() {
     // 16-bit scans become 8-bit.
     let v = Volume::from_u16(Dims::new(2, 1, 1), [1.0; 3], vec![0, 65535]).unwrap();
     assert_eq!(reduce(&v, 1, None, None).unwrap().as_u8().unwrap(), &[0, 255]);
+}
+
+#[test]
+fn test_spheres_have_a_known_number() {
+    // A specimen: a dim ball in air.
+    let d = Dims::new(96, 96, 96);
+    let mut data = vec![5u8; d.voxels()];
+    for (i, v) in data.iter_mut().enumerate() {
+        let p = [i % 96, i / 96 % 96, i / 9216].map(|a| a as f64 - 47.5);
+        if p.iter().map(|a| a * a).sum::<f64>() < 900.0 {
+            *v = 90;
+        }
+    }
+    let v = Volume::from_u8(d, [10.0; 3], data).unwrap();
+    let (out, centres) = add_spheres(&v, 12, 100.0, 220.0).unwrap();
+    assert_eq!(centres.len(), 12);
+    let dist = |a: [f64; 3], b: [f64; 3]| (0..3).map(|i| (a[i] - b[i]).powi(2)).sum::<f64>().sqrt();
+    let touching = (1..12).flat_map(|i| (0..i).map(move |j| (i, j))).filter(|&(i, j)| dist(centres[i], centres[j]) < 10.0).count();
+    assert_eq!(touching, 2, "spheres 6 and 12 touch the one before");
+    for c in &centres {
+        assert!(out.get(c[0] as u32, c[1] as u32, c[2] as u32) > 190);
+        let from_middle = dist(*c, [47.5; 3]);
+        assert!((29.0..36.0).contains(&from_middle), "on the surface, not at {from_middle}");
+    }
+    assert_eq!(add_spheres(&v, 12, 100.0, 220.0).unwrap().0.as_bytes(), out.as_bytes(), "the same on every run");
+    assert!(add_spheres(&v, 1, 900.0, 220.0).is_err());
 }
 
 #[test]
