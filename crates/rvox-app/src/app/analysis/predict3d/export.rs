@@ -47,6 +47,8 @@ pub struct ExportSpec {
     pub classifier: Option<(String, u32)>,
     /// The prediction was made with the classifier in force.
     pub current: bool,
+    /// The box of voxels that have a class; all others are 0. `None`: every voxel has one.
+    pub region: Option<VoxelBox>,
 }
 
 /// What an export wrote.
@@ -144,8 +146,16 @@ fn info(spec: &ExportSpec) -> serde_json::Value {
         "resolution": "The size and the voxel size are those of the volume as it was loaded. With a decimation step above 1, one voxel here stands for that many voxels of the stored scan on each axis.",
         "slice_numbering": "TIFF files are XY slices numbered from 0, as in the program.",
         "class_map": class_map,
-        "class_map_values": "the class number of the voxel",
-        "mask_values": "255 = the voxel has the class, 0 = it has not",
+        "class_map_values": match spec.region {
+            None => "the class number of the voxel",
+            Some(_) => "the class number of the voxel; 0 = not classified, the voxel is outside classified_box",
+        },
+        "mask_values": match spec.region {
+            None => "255 = the voxel has the class, 0 = it has not",
+            Some(_) => "255 = the voxel has the class, 0 = it has not or it was not classified (outside classified_box)",
+        },
+        "whole_scan_classified": spec.region.is_none(),
+        "classified_box": spec.region.map(|b| serde_json::json!({ "first_voxel_xyz": b.origin, "size_voxels_xyz": b.size })),
         "classes": classes,
     })
 }

@@ -1,6 +1,6 @@
 //! The ray-marching volume renderer.
 
-use crate::overlay::{Overlay, OverlayStyle};
+use crate::overlay::{Overlay, OverlayStyle, OverlayTexture};
 use rvox_core::{
     CameraState, Dims, Error, Frame, LightSpace, Lighting, Projection, RenderMode, RenderSettings, Result, Sampling, TfLut, Volume,
     VoxelBox, VoxelType,
@@ -93,6 +93,8 @@ struct VolumeGpu {
     view: wgpu::TextureView,
     dims: [u32; 3],
     world_size: glam::Vec3,
+    /// Largest raw value of the texture; `None` when it holds reduced values.
+    raw_max: Option<u32>,
 }
 
 struct Headless {
@@ -383,6 +385,27 @@ impl VolumeRenderer {
         Ok(())
     }
 
+    /// The label texture of the overlay, for work on the graphics card that writes labels into it.
+    pub fn overlay_texture(&self) -> Option<OverlayTexture> {
+        self.overlay.labels().cloned()
+    }
+
+    /// Show an overlay again that [`overlay_texture`](Self::overlay_texture) gave.
+    pub fn use_overlay(&mut self, device: &wgpu::Device, overlay: OverlayTexture) -> Result<()> {
+        let size = overlay.texture().size();
+        self.ready_for_overlay(device, Dims::new(size.width, size.height, size.depth_or_array_layers))?;
+        self.overlay.use_labels(overlay);
+        self.bind_group = None;
+        Ok(())
+    }
+
+    /// The volume as it is on the graphics card, with its largest raw value: 255 (`R8Unorm`) or
+    /// 65535 (`R16Unorm`). `None` without a volume, and when a 16-bit scan was reduced to 8 bit
+    /// for the card: the texture then does not hold the values of the scan.
+    pub fn volume_texture(&self) -> Option<(wgpu::TextureView, u32)> {
+        self.volume.as_ref().and_then(|v| Some((v.view.clone(), v.raw_max?)))
+    }
+
     /// Check that an overlay of `dims` voxels fits the volume, and make the overlay pipelines.
     fn ready_for_overlay(&mut self, device: &wgpu::Device, dims: Dims) -> Result<()> {
         let Some(v) = &self.volume else {
@@ -567,8 +590,9 @@ impl VolumeRenderer {
             return Ok(false);
         }
         let view = up.texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let raw_max = (!up.convert).then(|| up.volume.voxel_type().max_value());
         self.volume =
-            Some(VolumeGpu { _texture: up.texture.clone(), view, dims: [d.x, d.y, d.z], world_size: up.volume.world_size() });
+            Some(VolumeGpu { _texture: up.texture.clone(), view, dims: [d.x, d.y, d.z], world_size: up.volume.world_size(), raw_max });
         self.overlay.keep_only(d);
         self.bind_group = None;
         Ok(true)

@@ -1,6 +1,7 @@
 //! The wgpu side: pipelines, buffers, running the passes and reading results back.
 
 use crate::levels::Enlarge;
+use crate::texture::{TextureBlock, TextureRead};
 use crate::plan::{Entry, Pass, Plan, Slot, dispatch_counts, gaussian_kernel, max_core_voxels_for_limits, plan_for_block};
 use crate::raw::{UnpackParams, raw_bytes, split_words, upload_bytes};
 use bytemuck::{Pod, Zeroable};
@@ -74,6 +75,8 @@ pub struct GpuFeatures {
     pipelines: Vec<wgpu::ComputePipeline>,
     /// The enlargement of features of a reduced copy.
     enlarge: Enlarge,
+    /// Reads tiles from a volume texture.
+    texture_read: TextureRead,
 }
 
 /// Feature channels of one tile that stay on the GPU.
@@ -91,11 +94,13 @@ pub struct GpuFeatureTile {
 }
 
 /// The tile as it is uploaded.
-enum Source<'a> {
+pub(crate) enum Source<'a> {
     /// A normalised float block, written straight into the input buffer.
     Float(&'a [f32]),
     /// The raw bytes of a tile; the unpack pass fills the input buffer from them.
     Raw(&'a [u8], UnpackParams),
+    /// A volume on the card; the texture pass fills the input buffer from it.
+    Texture(TextureBlock<'a>),
 }
 
 /// Does a block of this size hold exactly `values` values, at least one?
@@ -184,10 +189,11 @@ impl GpuFeatures {
             })
             .collect();
         let enlarge = Enlarge::new(device);
+        let texture_read = TextureRead::new(device);
         if let Some(e) = pollster::block_on(scope.pop()) {
             return Err(Error::Gpu(format!("could not build the feature shaders: {e}")));
         }
-        Ok(Self { device: device.clone(), queue: queue.clone(), layout, pipelines, enlarge })
+        Ok(Self { device: device.clone(), queue: queue.clone(), layout, pipelines, enlarge, texture_read })
     }
 
     pub(crate) fn device(&self) -> &wgpu::Device {
@@ -196,6 +202,10 @@ impl GpuFeatures {
 
     pub(crate) fn queue(&self) -> &wgpu::Queue {
         &self.queue
+    }
+
+    pub(crate) fn texture_read(&self) -> &TextureRead {
+        &self.texture_read
     }
 
     pub(crate) fn enlarge(&self) -> &Enlarge {
@@ -249,7 +259,7 @@ impl GpuFeatures {
     }
 
     /// Check the limits, run all passes of `plan` on the uploaded tile and catch GPU errors.
-    fn run(&self, source: Source, plan: &Plan) -> Result<GpuFeatureTile> {
+    pub(crate) fn run(&self, source: Source, plan: &Plan) -> Result<GpuFeatureTile> {
         let limits = self.device.limits();
         plan.check_limits(limits.max_buffer_size, limits.max_storage_buffer_binding_size, limits.max_compute_workgroups_per_dimension)?;
 
@@ -345,8 +355,8 @@ impl GpuFeatures {
         }
         let input = match &source {
             Source::Float(values) => self.filled_buffer("rvox feature input", bytemuck::cast_slice(values), U::STORAGE),
-            // Filled on the card by the unpack pass below.
-            Source::Raw(..) => self.buffer("rvox feature input", plan.slot_bytes(Slot::Input), U::STORAGE),
+            // Filled on the card by the first pass below.
+            Source::Raw(..) | Source::Texture(..) => self.buffer("rvox feature input", plan.slot_bytes(Slot::Input), U::STORAGE),
         };
         let buffers = Buffers {
             input,
@@ -359,8 +369,10 @@ impl GpuFeatures {
             no_weights: self.buffer("rvox no weights", 4, U::STORAGE),
         };
 
-        if let Source::Raw(bytes, params) = &source {
-            self.unpack(bytes, params, &buffers)?;
+        match &source {
+            Source::Float(_) => {}
+            Source::Raw(bytes, params) => self.unpack(bytes, params, &buffers)?,
+            Source::Texture(block) => self.read_texture(block, &buffers.input),
         }
 
         for chunk in plan.passes.chunks(PASSES_PER_SUBMIT) {

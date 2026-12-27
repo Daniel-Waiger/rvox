@@ -96,6 +96,6 @@ mod context;
 mod overlay;
 mod renderer;
 
-pub use context::{BackendPref, GpuContext, adapter_score, device_descriptor, list_adapters};
-pub use overlay::OverlayStyle;
+pub use context::{BackendPref, GpuContext, adapter_score, device_descriptor, list_adapters, same_model_cards};
+pub use overlay::{OverlayStyle, OverlayTexture};
 pub use renderer::{MAX_RAY_STEPS, VolumeRenderer, VolumeUpload};

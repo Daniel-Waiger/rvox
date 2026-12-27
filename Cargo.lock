@@ -2700,6 +2700,7 @@ dependencies = [
 name = "rvox-train"
 version = "0.2.1"
 dependencies = [
+ "bytemuck",
  "log",
  "pollster",
  "rvox-core",

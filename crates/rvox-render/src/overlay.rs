@@ -100,10 +100,20 @@ fn write_box(queue: &wgpu::Queue, texture: &wgpu::Texture, b: BoxUpload, labels:
     }
 }
 
-struct Labels {
+/// The label texture of an overlay. A copy of this value keeps the texture alive, so that a
+/// thread can go on filling it while the renderer shows another overlay.
+#[derive(Clone, Debug)]
+pub struct OverlayTexture {
     texture: wgpu::Texture,
     view: wgpu::TextureView,
     dims: Dims,
+}
+
+impl OverlayTexture {
+    /// `R8Uint`, one label per voxel, with the usage `COPY_DST`.
+    pub fn texture(&self) -> &wgpu::Texture {
+        &self.texture
+    }
 }
 
 fn label_texture(device: &wgpu::Device, dims: [u32; 3], usage: wgpu::TextureUsages) -> wgpu::Texture {
@@ -143,7 +153,7 @@ fn texture_error(dims: Dims, e: wgpu::Error) -> Error {
 
 /// The overlay part of the renderer.
 pub(crate) struct Overlay {
-    labels: Option<Labels>,
+    labels: Option<OverlayTexture>,
     /// 1x1x1 texture with label 0, bound while there is no overlay.
     empty_view: wgpu::TextureView,
     table_texture: wgpu::Texture,
@@ -192,6 +202,14 @@ impl Overlay {
             self.labels = None;
         }
         drop
+    }
+
+    pub(crate) fn labels(&self) -> Option<&OverlayTexture> {
+        self.labels.as_ref()
+    }
+
+    pub(crate) fn use_labels(&mut self, labels: OverlayTexture) {
+        self.labels = Some(labels);
     }
 
     /// Forget the labels and free their texture.
@@ -245,7 +263,7 @@ impl Overlay {
         }
         if new {
             let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-            self.labels = Some(Labels { texture, view, dims });
+            self.labels = Some(OverlayTexture { texture, view, dims });
         }
         Ok(new)
     }
@@ -265,7 +283,7 @@ impl Overlay {
             return Err(texture_error(dims, e));
         }
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-        self.labels = Some(Labels { texture, view, dims });
+        self.labels = Some(OverlayTexture { texture, view, dims });
         Ok(())
     }
 

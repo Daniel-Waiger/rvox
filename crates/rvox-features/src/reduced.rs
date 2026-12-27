@@ -10,7 +10,7 @@
 use crate::block::{RawBlock, tile_input_raw};
 use crate::compute::check_set;
 use rayon::prelude::*;
-use rvox_core::{Block, BlockF32, FeatureKind, FeatureSet, FeatureSpec, IntensityWindow, Result, Volume, VoxelBox};
+use rvox_core::{Block, BlockF32, Dims, FeatureKind, FeatureSet, FeatureSpec, IntensityWindow, Result, Volume, VoxelBox};
 
 /// The features of a set that are computed with one reduction factor.
 #[derive(Clone, Debug, PartialEq)]
@@ -92,7 +92,12 @@ pub fn factors(set: &FeatureSet, factor: u32) -> [u32; 3] {
 
 /// Voxels of the reduced copy on each axis: `ceil(n / f)`.
 pub fn reduced_dims(volume: &Volume, factor: [u32; 3]) -> [u32; 3] {
-    let d = volume.dims().as_array();
+    reduced_dims_of(volume.dims(), factor)
+}
+
+/// [`reduced_dims`] for a volume of this size.
+pub fn reduced_dims_of(dims: Dims, factor: [u32; 3]) -> [u32; 3] {
+    let d = dims.as_array();
     [0, 1, 2].map(|a| d[a].div_ceil(factor[a]).max(1))
 }
 
@@ -102,7 +107,12 @@ pub fn reduced_dims(volume: &Volume, factor: [u32; 3]) -> [u32; 3] {
 /// the value is read from `floor(u)` and `floor(u) + 1`, kept inside the copy. Example, f = 4:
 /// the voxels 10 to 17 lie at 2.125 to 3.875 of the copy, so the box is 2 to 4.
 pub fn reduced_core(volume: &Volume, core: VoxelBox, factor: [u32; 3]) -> VoxelBox {
-    let dims = reduced_dims(volume, factor);
+    reduced_core_of(volume.dims(), core, factor)
+}
+
+/// [`reduced_core`] for a volume of this size.
+pub fn reduced_core_of(dims: Dims, core: VoxelBox, factor: [u32; 3]) -> VoxelBox {
+    let dims = reduced_dims_of(dims, factor);
     let mut origin = [0u32; 3];
     let mut size = [0u32; 3];
     for a in 0..3 {
@@ -291,7 +301,7 @@ pub(crate) fn block_of(core: VoxelBox) -> BlockF32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rvox_core::{Dims, FEATURE_VERSION, Neighbourhood};
+    use rvox_core::{FEATURE_VERSION, Neighbourhood};
 
     fn spec(kind: FeatureKind, sigma_vox: f32) -> FeatureSpec {
         FeatureSpec { kind, sigma_vox }

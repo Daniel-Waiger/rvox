@@ -1,6 +1,6 @@
 //! Where the time of a whole-scan prediction goes, stage by stage, one tile at a time.
 //!
-//! `cargo run --release -p rvox-train --example profile_tiles -- 1008 1008 439 [heavy] [u16] [side=128] [noise=20]`
+//! `cargo run --release -p rvox-train --example profile_tiles -- 1008 1008 439 [heavy] [u16] [version=1] [side=128] [noise=20] [wrong=5] [samples=20000]`
 
 mod common;
 
@@ -19,7 +19,7 @@ fn main() {
     let has = |key: &str| args.iter().any(|a| a == key);
     let d = Dims::new(numbers[0], numbers[1], numbers[2]);
     let (side, noise) = (value("side=", 128), value("noise=", 20) as i32);
-    let set = common::features(has("heavy"));
+    let set = common::features(has("heavy"), value("version=", 1));
     let volume = common::scan(d, noise, has("u16"));
     let classifier = common::classifier(&set, noise, value("samples=", 20000), value("wrong=", 5));
     let g = GpuContext::new_headless(BackendPref::Auto).unwrap();
@@ -49,10 +49,12 @@ fn main() {
                 t[i] += last.elapsed();
                 last = Instant::now();
             };
-            let raw = rvox_features::tile_input_raw(&volume, tile, &set);
+            // The levels of a set without a reduced copy are the raw tile only.
+            let input = rvox_features::tile_levels(&volume, tile, &set, IntensityWindow::default()).unwrap();
             lap(0);
-            computed += raw.voxels();
-            let f = features.compute_raw_to_buffer(&raw, IntensityWindow::default(), &set).unwrap();
+            computed += input.full.as_ref().map_or(0, |(_, raw)| raw.voxels());
+            computed += input.reduced.iter().map(|r| r.input.data.len()).sum::<usize>();
+            let f = features.compute_levels_to_buffer(&input, IntensityWindow::default(), &set).unwrap();
             lap(1);
             wait();
             lap(2);
@@ -65,7 +67,7 @@ fn main() {
             let block = Block { size: tile.size, data: labels };
             writer.write_tile(tile, &block).unwrap();
             lap(6);
-            drop((raw, f, p, block));
+            drop((input, f, p, block));
             lap(7);
         }
         writer.finish().unwrap();

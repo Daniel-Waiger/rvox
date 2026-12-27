@@ -365,7 +365,7 @@ pub fn run_count(input: CountInput, cancel: &CancelToken, progress: &CountProgre
     if let Some((classifier, compute)) = classifier {
         let classifier = at_voxel_size(&classifier, voxel);
         let window = feature_window();
-        let predictor = Predictor::new(&classifier, &compute, window)?;
+        let predictor = Predictor::new(&classifier, &crate::app::analysis::with_all_cards(compute), window)?;
         if let Some(folder) = labels.parent() {
             std::fs::create_dir_all(folder).map_err(|e| rvox_core::Error::io(folder, e))?;
         }

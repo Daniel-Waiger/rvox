@@ -143,6 +143,27 @@ pub(super) fn compute(app: &RvoxApp) -> rvox_train::Compute {
     }
 }
 
+/// The same, and all other graphics cards of the same model, for a run over a whole scan. The
+/// other cards are opened at the first call, which takes a moment: call this in the thread of
+/// the run. `RVOX_ONE_CARD` (any value) keeps to the card of the window, for measurements.
+pub(super) fn with_all_cards(compute: rvox_train::Compute) -> rvox_train::Compute {
+    type Card = (wgpu::Device, wgpu::Queue);
+    static OTHERS: std::sync::Mutex<Vec<(String, Vec<Card>)>> = std::sync::Mutex::new(Vec::new());
+    let Some(info) = compute.adapter_info() else { return compute };
+    if std::env::var_os("RVOX_ONE_CARD").is_some() {
+        return compute;
+    }
+    let key = format!("{:?} {}", info.backend, info.device_pci_bus_id);
+    let Ok(mut known) = OTHERS.lock() else { return compute };
+    if let Some((_, cards)) = known.iter().find(|(k, _)| *k == key) {
+        return compute.with_helpers(cards.clone());
+    }
+    let cards = rvox_render::same_model_cards(&info);
+    log::info!("{} more graphics card(s) of the model {} for runs over a whole scan", cards.len(), info.name);
+    known.push((key, cards.clone()));
+    compute.with_helpers(cards)
+}
+
 /// Once per frame, before anything is drawn.
 pub(super) fn poll(app: &mut RvoxApp, ctx: &egui::Context) {
     // Before anything is drawn: the panels keep the controls that write off.

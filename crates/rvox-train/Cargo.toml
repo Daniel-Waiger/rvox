@@ -13,11 +13,12 @@ rvox-forest = { workspace = true }
 rvox-forest-gpu = { path = "../rvox-forest-gpu" }
 rvox-labels = { workspace = true }
 wgpu = { workspace = true }
+bytemuck = { workspace = true }
+pollster = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 log = { workspace = true }
 
 [dev-dependencies]
-pollster = { workspace = true }
 tempfile = { workspace = true }
 rvox-render = { workspace = true }

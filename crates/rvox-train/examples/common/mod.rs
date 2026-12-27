@@ -59,8 +59,9 @@ pub fn scan(d: Dims, noise: i32, sixteen: bool) -> Volume {
     }
 }
 
-/// The features of a new session (halo 7), or a heavy set (halo 25, 22 channels).
-pub fn features(heavy: bool) -> FeatureSet {
+/// The features of a new session (4 channels, halo 7), or a heavy set (21 channels, scales up
+/// to 8 voxels). `version`: 0 = every scale on the full volume, 1 = large ones on a copy.
+pub fn features(heavy: bool, version: u32) -> FeatureSet {
     use FeatureKind::*;
     let f = |kind, sigma_vox| FeatureSpec { kind, sigma_vox };
     let features = if heavy {
@@ -73,7 +74,7 @@ pub fn features(heavy: bool) -> FeatureSet {
     } else {
         vec![f(Smoothed, 1.0), f(Smoothed, 2.0), f(GradientMagnitude, 1.0), f(LaplacianOfGaussian, 2.0)]
     };
-    FeatureSet { neighbourhood: Neighbourhood::Volume3D, features }
+    FeatureSet { version, neighbourhood: Neighbourhood::Volume3D, features }
 }
 
 /// A classifier of 100 trees trained on `samples` voxels of a small scan of the same kind.

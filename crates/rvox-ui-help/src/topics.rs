@@ -474,8 +474,10 @@ pub(crate) const ALL: &[Topic] = &[
     t("count.table.sort", "Sort", "Sort the table by this column. Click again to turn the order."),
     // ----------------------------------------------- prediction in the 3D view
     t("predict", "Prediction section", "Show the class of every voxel in the 3-D view, and export it."),
-    t("predict.run", "Show prediction in 3D", "Classify the whole scan and colour the 3-D view by class. It runs only on a click."),
-    t("predict.cancel", "Cancel", "Stop the classification."),
+    t("predict.run", "Show prediction in 3D", "Give each voxel a class and colour the 3-D view. The picture fills from the front."),
+    t("predict.clip", "Only inside the clip box", "Classify only the voxels that the clip box holds. This is faster. All other voxels get no class."),
+    t("predict.cancel", "Cancel", "Stop the work. The voxels that have a class keep it, but you cannot export them."),
+    t("predict.part", "Part of the scan", "Only this part has classes. The other voxels were not classified."),
     t("predict.state", "Current or not", "\"Not current\": the classifier changed after this prediction was made."),
     t("predict.layer", "Colours in 3D", "Draw the classes of the prediction, the counted objects, or no colours."),
     t("predict.class", "Show this class", "Draw the colour of this class. Turn it off to see what is behind it."),
