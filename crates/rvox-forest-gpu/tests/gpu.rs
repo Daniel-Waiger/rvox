@@ -266,6 +266,19 @@ fn small_device_limits() {
     assert!(matches!(GpuForest::new(&device, &queue, &big), Err(Error::Gpu(_))));
 }
 
+#[test]
+fn labels_of_sizes_that_are_no_multiple_of_four() {
+    let (device, queue) = need_gpu!();
+    let f = random_forest(13, 5, 3, 8, 5);
+    let g = GpuForest::new(device, queue, &f).unwrap();
+    for n in [1, 2, 3, 4, 5, 63, 65, 1001] {
+        // `compare` also checks that there is exactly one label per voxel, in its place.
+        let x = blocks(14, [n, 1, 1], 3, usize::MAX);
+        compare(&g, &f, &x, usize::MAX);
+        assert_eq!(g.classify_blocks(&x).unwrap().data.len(), n as usize);
+    }
+}
+
 fn storage(device: &wgpu::Device, size: u64) -> wgpu::Buffer {
     device.create_buffer(&wgpu::BufferDescriptor {
         label: None,
@@ -306,7 +319,8 @@ fn predict_with_a_callers_buffer() {
     let probs: Vec<f32> = read(gpu, &out.probs).into_iter().map(f32::from_bits).collect();
     // Voxel 0 = (0.2, 0.1), voxel 1 = (0.9, 0.8); index = class * 2 + voxel.
     assert_eq!(probs, [0.75, 0.0, 0.25, 0.0, 0.0, 1.0]);
-    assert_eq!(read(gpu, &out.labels), [1, 3]);
+    // Labels 1 and 3 are the two lowest bytes of the one word.
+    assert_eq!(read(gpu, &out.labels), [0x0301]);
 }
 
 #[test]
