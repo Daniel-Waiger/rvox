@@ -90,7 +90,7 @@ fn set(g: &GpuContext, r: &mut VolumeRenderer, v: &Volume, labels: &[u8], colors
 }
 
 fn style(g: &GpuContext, r: &mut VolumeRenderer, colors: &[[u8; 4]], opacity: f32, enabled: bool) {
-    r.set_overlay_style(&g.queue, &OverlayStyle { colors: colors.to_vec(), opacity, enabled });
+    r.set_overlay_style(&g.queue, &OverlayStyle { colors: colors.to_vec(), opacity, enabled, labelled_only: false });
 }
 
 /// Mean colour of the 7 x 7 pixels around `at`.
@@ -503,4 +503,60 @@ fn errors_and_the_life_of_the_overlay() {
     // Rendering after all of this works.
     style(g, &mut r, &[RED], 1.0, true);
     render(g, &mut r, &settings(RenderMode::Composite));
+}
+
+#[test]
+fn an_empty_overlay_filled_in_slabs_is_like_setting_the_whole_overlay() {
+    let g = need_gpu!();
+    let dims = Dims::new(48, 40, 32);
+    let v = phantom::generate(dims, [10.0; 3]);
+    let labels = only(&marks(&v), 2);
+    let colors = [RED, GREEN, BLUE];
+    let mut whole = renderer(g, &v);
+    set(g, &mut whole, &v, &labels, &colors, 0.9);
+    let mut parts = renderer(g, &v);
+    parts.begin_overlay(&g.device, dims).expect("empty overlay");
+    style(g, &mut parts, &colors, 0.9, true);
+    // Before anything is sent, the picture is the one without labels.
+    let empty = render(g, &mut parts, &settings(RenderMode::Mip));
+    parts.clear_overlay();
+    assert_eq!(render(g, &mut parts, &settings(RenderMode::Mip)).rgba, empty.rgba);
+    parts.begin_overlay(&g.device, dims).expect("empty overlay");
+    for z in (0..dims.z).step_by(5) {
+        let at = VoxelBox::new([0, 0, z], [dims.x, dims.y, 5.min(dims.z - z)]);
+        parts.update_overlay(&g.queue, at, &cut(dims, &labels, at)).expect("update");
+    }
+    for mode in ALL_MODES {
+        let s = settings(mode);
+        assert_eq!(render(g, &mut parts, &s).rgba, render(g, &mut whole, &s).rgba, "{mode:?}");
+    }
+    assert!(parts.begin_overlay(&g.device, Dims::new(48, 40, 31)).is_err(), "another size than the volume");
+}
+
+#[test]
+fn labelled_only_leaves_out_every_other_voxel() {
+    let g = need_gpu!();
+    let v = phantom::cube(48);
+    let labels = only(&marks(&v), 2);
+    let colors = [RED, GREEN, BLUE];
+    let mut r = renderer(g, &v);
+    set(g, &mut r, &v, &labels, &colors, 0.9);
+    let only_labelled = |r: &mut VolumeRenderer, colors: &[[u8; 4]]| {
+        r.set_overlay_style(&g.queue, &OverlayStyle { colors: colors.to_vec(), opacity: 0.9, enabled: true, labelled_only: true });
+    };
+    for mode in ALL_MODES {
+        let s = settings(mode);
+        style(g, &mut r, &colors, 0.9, true);
+        let all = render(g, &mut r, &s);
+        only_labelled(&mut r, &colors);
+        let few = render(g, &mut r, &s);
+        let count = |f: &Frame| f.rgba.as_chunks::<4>().0.iter().filter(|p| !is_background(**p)).count();
+        // The average of a line is that of its labelled voxels alone, so it can cover the
+        // same pixels as before.
+        assert!(count(&few) < count(&all) || (mode == RenderMode::Average && count(&few) == count(&all)), "{mode:?}: {} of {}", count(&few), count(&all));
+        assert!(count(&few) > 0, "{mode:?}: the labelled object stays");
+        // No label has a colour: nothing is left of the data.
+        only_labelled(&mut r, &[]);
+        assert_eq!(count(&render(g, &mut r, &s)), 0, "{mode:?}");
+    }
 }

@@ -364,6 +364,27 @@ impl VolumeRenderer {
     /// The call sends all bytes before it returns (in slabs, like the volume). While only some
     /// voxels change, [`update_overlay`](Self::update_overlay) is much cheaper.
     pub fn set_overlay(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, dims: Dims, labels: &[u8]) -> Result<()> {
+        self.ready_for_overlay(device, dims)?;
+        let result = self.overlay.set_labels(device, queue, dims, labels);
+        // A new texture, or no texture after an error, needs a new bind group.
+        if !matches!(result, Ok(false)) {
+            self.bind_group = None;
+        }
+        result.map(|_| ())
+    }
+
+    /// Make an overlay without any label, for a caller that sends the labels box by box with
+    /// [`update_overlay`](Self::update_overlay), so that no frame has to send the whole volume.
+    /// `dims` must be the size of the volume that is set. Nothing is sent by this call.
+    pub fn begin_overlay(&mut self, device: &wgpu::Device, dims: Dims) -> Result<()> {
+        self.ready_for_overlay(device, dims)?;
+        self.overlay.make_empty(device, dims)?;
+        self.bind_group = None;
+        Ok(())
+    }
+
+    /// Check that an overlay of `dims` voxels fits the volume, and make the overlay pipelines.
+    fn ready_for_overlay(&mut self, device: &wgpu::Device, dims: Dims) -> Result<()> {
         let Some(v) = &self.volume else {
             return Err(Error::invalid("an overlay needs a volume; set the volume first"));
         };
@@ -383,12 +404,7 @@ impl VolumeRenderer {
             self.pipelines.retain(|(_, overlay, _)| !overlay);
             return Err(gpu_err("could not create the overlay pipeline", e));
         }
-        let result = self.overlay.set_labels(device, queue, dims, labels);
-        // A new texture, or no texture after an error, needs a new bind group.
-        if !matches!(result, Ok(false)) {
-            self.bind_group = None;
-        }
-        result.map(|_| ())
+        Ok(())
     }
 
     /// Replace the labels of one box of the overlay. `labels` has one byte per voxel of the box
@@ -644,7 +660,7 @@ impl VolumeRenderer {
                 (s.sampling == Sampling::Linear) as u32,
                 (s.clip_plane.enabled as u32) | ((has_vol as u32) << 1),
             ],
-            ov: [self.overlay.opacity(), 0.0, 0.0, 0.0],
+            ov: [self.overlay.opacity(), if self.overlay.labelled_only() { 1.0 } else { 0.0 }, 0.0, 0.0],
         }
     }
 

@@ -21,7 +21,7 @@ struct U {
     p1: vec4<f32>,        // win_lo, win_inv_range, lut_len, max_steps
     p2: vec4<u32>,        // mode, jitter, lighting, srgb_target
     p3: vec4<u32>,        // width, height, linear_sampling, flags (1 plane, 2 has volume)
-    ov: vec4<f32>,        // x = overlay opacity
+    ov: vec4<f32>,        // x = overlay opacity, y = 1: leave out voxels without a drawn label
 };
 
 @group(0) @binding(0) var<uniform> u: U;
@@ -173,6 +173,11 @@ fn kept(p: vec3<f32>) -> bool {
     return dot(u.plane.xyz, (p - vec3<f32>(0.5)) * u.world_size.xyz) <= u.plane.w;
 }
 
+// With "labelled only" (u.ov.y = 1) a voxel whose label is not drawn is left out of the picture.
+fn left_out(p: vec3<f32>) -> bool {
+    return u.ov.y > 0.5 && label_color(p).a == 0.0;
+}
+
 // Label colour of an isosurface at the hit point p. The surface lies between voxel centres, so p
 // can be in the unlabelled voxel just outside a labelled object. Then look one voxel inwards:
 //   q = p + normalize(g) / dims
@@ -297,6 +302,7 @@ fn trace(o: vec3<f32>, d: vec3<f32>, bg: vec3<f32>, pix: vec2<u32>) -> vec3<f32>
                 let s = u.ov.x * label.a;
                 rgb = mix(rgb, label.rgb, s);
                 a = mix(a, max(a, OVERLAY_MIN_ALPHA), s);
+                if u.ov.y > 0.5 && label.a == 0.0 { a = 0.0; }
             }
             if a > 0.002 {
                 let ac = 1.0 - pow(max(1.0 - a, 1e-6), ratio);
@@ -315,6 +321,9 @@ fn trace(o: vec3<f32>, d: vec3<f32>, bg: vec3<f32>, pix: vec2<u32>) -> vec3<f32>
         for (var i = 0; i < max_steps; i++) {
             if t >= t1 { break; }
             let p = o_uvw + d_uvw * t;
+            if OVERLAY {
+                if left_out(p) { t += dt; continue; }
+            }
             let v = sample_raw(p);
             if OVERLAY {
                 if mark.a == 0.0 { mark = label_color(p); }
@@ -334,6 +343,9 @@ fn trace(o: vec3<f32>, d: vec3<f32>, bg: vec3<f32>, pix: vec2<u32>) -> vec3<f32>
         for (var i = 0; i < max_steps; i++) {
             if t >= t1 { break; }
             let p = o_uvw + d_uvw * t;
+            if OVERLAY {
+                if left_out(p) { t += dt; continue; }
+            }
             sum += sample_raw(p);
             if OVERLAY {
                 if mark.a == 0.0 { mark = label_color(p); }
@@ -348,10 +360,20 @@ fn trace(o: vec3<f32>, d: vec3<f32>, bg: vec3<f32>, pix: vec2<u32>) -> vec3<f32>
         for (var i = 0; i < max_steps; i++) {
             if t >= t1 { break; }
             let v = sample_win(o_uvw + d_uvw * t);
-            if v >= iso {
+            var hit = v >= iso;
+            if OVERLAY {
+                if hit && u.ov.y > 0.5 { hit = surface_label(o_uvw + d_uvw * t).a > 0.0; }
+            }
+            if hit {
                 var lo = max(t - dt, t0);
                 var hi = t;
-                if i > 0 {
+                // No refinement when the step before is above the level too: then the surface
+                // is where the drawn labels begin, inside voxels that are left out.
+                var refine = i > 0;
+                if OVERLAY {
+                    if refine && u.ov.y > 0.5 { refine = sample_win(o_uvw + d_uvw * lo) < iso; }
+                }
+                if refine {
                     for (var k = 0; k < 6; k++) {
                         let m = 0.5 * (lo + hi);
                         if sample_win(o_uvw + d_uvw * m) >= iso { hi = m; } else { lo = m; }
