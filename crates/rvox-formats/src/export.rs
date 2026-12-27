@@ -50,8 +50,22 @@ pub fn write_nrrd(path: &Path, v: &Volume) -> Result<()> {
 /// Start an 8-bit NRRD file whose voxels the caller appends, `dims.voxels()` bytes in the order
 /// x, then y, then z: for a volume that is not in memory as a whole.
 pub fn create_nrrd_u8(path: &Path, dims: Dims, spacing_um: [f64; 3]) -> Result<File> {
+    create_nrrd_of("uint8", path, dims, spacing_um)
+}
+
+/// [`create_nrrd_u8`] for 16-bit voxels: the caller appends them little-endian.
+pub fn create_nrrd_u16(path: &Path, dims: Dims, spacing_um: [f64; 3]) -> Result<File> {
+    create_nrrd_of("uint16", path, dims, spacing_um)
+}
+
+/// [`create_nrrd_u8`] for 32-bit voxels: the caller appends them little-endian.
+pub fn create_nrrd_u32(path: &Path, dims: Dims, spacing_um: [f64; 3]) -> Result<File> {
+    create_nrrd_of("uint32", path, dims, spacing_um)
+}
+
+fn create_nrrd_of(ty: &str, path: &Path, dims: Dims, spacing_um: [f64; 3]) -> Result<File> {
     let mut f = create(path)?;
-    f.write_all(nrrd_header("uint8", dims, spacing_um).as_bytes()).map_err(|e| Error::io(path, e))?;
+    f.write_all(nrrd_header(ty, dims, spacing_um).as_bytes()).map_err(|e| Error::io(path, e))?;
     Ok(f)
 }
 
@@ -61,6 +75,22 @@ pub fn write_tiff_gray8(path: &Path, width: u32, height: u32, pixels: &[u8]) -> 
     let terr = |e: tiff::TiffError| Error::other(format!("writing {}: {e}", path.display()));
     let mut enc = TiffEncoder::new(w).map_err(terr)?;
     enc.write_image::<colortype::Gray8>(width, height, pixels).map_err(terr)
+}
+
+/// Write one uncompressed 16-bit grey TIFF picture.
+pub fn write_tiff_gray16(path: &Path, width: u32, height: u32, pixels: &[u16]) -> Result<()> {
+    let w = BufWriter::new(create(path)?);
+    let terr = |e: tiff::TiffError| Error::other(format!("writing {}: {e}", path.display()));
+    let mut enc = TiffEncoder::new(w).map_err(terr)?;
+    enc.write_image::<colortype::Gray16>(width, height, pixels).map_err(terr)
+}
+
+/// Write one uncompressed 32-bit unsigned grey TIFF picture.
+pub fn write_tiff_gray32(path: &Path, width: u32, height: u32, pixels: &[u32]) -> Result<()> {
+    let w = BufWriter::new(create(path)?);
+    let terr = |e: tiff::TiffError| Error::other(format!("writing {}: {e}", path.display()));
+    let mut enc = TiffEncoder::new(w).map_err(terr)?;
+    enc.write_image::<colortype::Gray32>(width, height, pixels).map_err(terr)
 }
 
 /// Write a MetaImage `.mhd` header plus `<stem>.raw` next to it (spacing in

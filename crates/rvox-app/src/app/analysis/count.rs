@@ -7,6 +7,7 @@
 pub(super) mod job;
 mod overlay;
 mod draft;
+mod export;
 
 use super::super::{RvoxApp, Tab};
 use crate::sections;
@@ -237,6 +238,8 @@ pub(in crate::app) struct Screen {
     edits: u64,
     /// The draft of the open project scan.
     draft: draft::State,
+    /// "Export object volume".
+    volume_export: export::State,
     /// The counting settings were made here from picked objects.
     own_settings: bool,
     /// The settings text that the tables were made with.
@@ -416,6 +419,7 @@ impl Screen {
             || self.counting.is_some()
             || self.loading.is_some()
             || self.exporting.is_some()
+            || self.volume_export.busy()
             || !self.queue.is_empty()
     }
 
@@ -436,6 +440,7 @@ impl Screen {
             j.cancel.cancel();
         }
         self.loading = None;
+        self.volume_export.stop();
         self.queue.clear();
         self.stroke = None;
     }
@@ -1122,7 +1127,7 @@ fn scan_name(app: &RvoxApp) -> String {
     }
 }
 
-fn export(app: &mut RvoxApp, ctx: &egui::Context) {
+fn export_table(app: &mut RvoxApp, ctx: &egui::Context) {
     if app.analysis.count.exporting.is_some() {
         app.state.warn("A file dialog is already open.");
         return;
@@ -1330,6 +1335,7 @@ pub(in crate::app) fn poll(app: &mut RvoxApp, ctx: &egui::Context) {
         }
     }
     start_load(app, ctx);
+    export::poll(app, ctx);
 
     // The settings changed elsewhere (project screen, training screen).
     let rules = app.analysis.rules_text();
@@ -1798,6 +1804,7 @@ fn count_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
     let has_classifier = counts_with.is_some();
     let save_blocked = save_blocked(&app.analysis);
     let draft_view = draft::view(app);
+    let (volume_blocked, volume_run) = (export::why_not(app).map(str::to_string), export::run_view(app));
     let s = &mut app.analysis.count;
     let table = s.table();
     let summary = table.map(|t| t.summary().clone()).unwrap_or_default();
@@ -1850,6 +1857,8 @@ fn count_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
         classifier_line: counts_with.unwrap_or_default(),
         save_blocked,
         draft: draft_view,
+        volume_blocked,
+        volume_run,
         run,
     };
     // The surface controls follow the settings; a choice made before there are settings stays.
@@ -1897,7 +1906,9 @@ fn count_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
         Some(CountAction::SaveResult) => save(app),
         Some(CountAction::LoadDraft) => draft::load(app),
         Some(CountAction::DiscardDraft) => draft::discard(app),
-        Some(CountAction::ExportTable) => export(app, ui.ctx()),
+        Some(CountAction::ExportTable) => export_table(app, ui.ctx()),
+        Some(CountAction::ExportVolume) => export::open(app),
+        Some(CountAction::CancelVolume) => export::cancel(app),
         Some(CountAction::Cancel) => {
             if let Some(j) = &app.analysis.count.counting {
                 j.cancel.cancel();
@@ -1980,7 +1991,9 @@ pub(in crate::app) fn flush_draft(app: &mut RvoxApp) {
 }
 
 /// Dialogs.
-pub(in crate::app) fn windows(_app: &mut RvoxApp, _ctx: &egui::Context) {}
+pub(in crate::app) fn windows(app: &mut RvoxApp, ctx: &egui::Context) {
+    export::windows(app, ctx);
+}
 
 /// The program closes. Nothing becomes a result by itself; the draft of the open scan is
 /// written and temporary files are removed.
@@ -1988,6 +2001,7 @@ pub(in crate::app) fn on_exit(app: &mut RvoxApp) {
     draft::flush(app);
     let s = &mut app.analysis.count;
     s.stop_work();
+    export::on_exit(&mut s.volume_export);
     s.other = None;
     let _ = std::fs::remove_dir_all(temp_folder());
 }

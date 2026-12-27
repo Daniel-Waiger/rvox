@@ -1,12 +1,13 @@
 //! From a label file to counted objects.
 
 use crate::{CountSettings, ObjectTable, ShellSide};
+use rvox_pick::Region;
 use rvox_core::{
     Block, BlockU8, BorderNote, CancelToken, Dims, Error, ObjectRecord, Progress, Result, Volume, VoxelBox,
 };
 use rvox_labels::DenseReader;
-use rvox_objects::{Connectivity, FnMask, keep_near, label_components, objects_tiled, tiling_summary};
-use std::collections::BTreeMap;
+use rvox_objects::{Connectivity, FnMask, Runs, keep_near, label_components, objects_tiled, objects_tiled_runs, tiling_summary};
+use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 
 /// Objects whose boxes start in the same cube of this edge are tested for the shell rule
@@ -101,6 +102,78 @@ pub fn count_from_labels(
     table.set_surface_mm2(surface);
     cancel.check()?;
     Ok(CountResult { table, tiling_line, dropped })
+}
+
+/// The voxels of the objects of a table that was counted from `labels`, for an id volume:
+/// entry `i` belongs to `objects[i]`. The object step runs again with `settings` (class, split
+/// and tiling must be those of the count; the surface rule does not matter, its objects are not
+/// in the table). Error when an object of the table is not found again: the table then belongs
+/// to other classes or settings. `progress` counts the blocks.
+pub fn object_voxels(
+    labels: &Path,
+    volume: &Volume,
+    settings: &CountSettings,
+    objects: &[ObjectRecord],
+    cancel: &CancelToken,
+    progress: Option<&Progress>,
+) -> Result<Vec<Runs>> {
+    settings.check()?;
+    let mut reader = DenseReader::<u8>::open(labels)?;
+    let dims = volume.dims();
+    if reader.dims() != dims {
+        return Err(Error::invalid(format!("{}: the labels have the size {:?}, the scan {dims:?}", labels.display(), reader.dims())));
+    }
+    let particle = settings.particle_class + 1;
+    let (outcome, mut runs) = {
+        let mut mask = FnMask::new(dims, |b: VoxelBox| {
+            let mut block = reader.read_box(b)?;
+            block.data.iter_mut().for_each(|v| *v = u8::from(*v == particle));
+            Ok(block)
+        });
+        objects_tiled_runs(&mut mask, volume, settings.split.as_ref(), &settings.tiling, cancel, progress)?
+    };
+    // An object is the same when its box, its number of voxels and its centre are.
+    let mut found: HashMap<([u32; 3], [u32; 3], u64), Vec<usize>> = HashMap::new();
+    for (i, o) in outcome.objects.iter().enumerate() {
+        found.entry((o.bbox.origin, o.bbox.size, o.voxels)).or_default().push(i);
+    }
+    objects
+        .iter()
+        .map(|o| {
+            let same_centre = |&i: &usize| {
+                let c = outcome.objects[i].centroid_vox;
+                (0..3).all(|a| (c[a] - o.centroid_vox[a]).abs() < 1e-6)
+            };
+            let list = found.get_mut(&(o.bbox.origin, o.bbox.size, o.voxels));
+            let i = list.and_then(|l| l.iter().position(same_centre).map(|at| l.swap_remove(at)));
+            i.map(|i| std::mem::take(&mut runs[i])).ok_or_else(|| {
+                Error::invalid("the objects of this count do not fit its classes and settings any more: count again")
+            })
+        })
+        .collect()
+}
+
+/// The voxels of a picked or found region, as runs in volume voxels.
+pub fn region_runs(region: &Region) -> Runs {
+    let [nx, ny, _] = region.mask.size.map(|s| (s as usize).max(1));
+    let [ox, oy, oz] = region.bbox.origin;
+    let mut runs = Runs::new();
+    for (row, line) in region.mask.data.chunks(nx).enumerate() {
+        let (y, z) = (oy + (row % ny) as u32, oz + (row / ny) as u32);
+        let mut x = 0;
+        while x < line.len() {
+            if line[x] == 0 {
+                x += 1;
+                continue;
+            }
+            let from = x;
+            while x < line.len() && line[x] != 0 {
+                x += 1;
+            }
+            runs.push([z, y, ox + from as u32, ox + x as u32]);
+        }
+    }
+    runs
 }
 
 /// Surface area of the specimen (label value `value`) in square millimetres. The label file

@@ -379,6 +379,9 @@ fn count_clicks_and_limit_drag() {
         assert_eq!(click(&view, &mut state, "count.from-classifier"), [CountAction::CountFromClassifier]);
         assert_eq!(click(&view, &mut state, "count.save"), [CountAction::SaveResult]);
         assert_eq!(click(&view, &mut state, "count.export"), [CountAction::ExportTable]);
+        assert_eq!(click(&view, &mut state, "count.export.volume"), [CountAction::ExportVolume]);
+        let blocked = CountView { volume_blocked: Some("No".into()), ..view.clone() };
+        assert_eq!(click(&blocked, &mut state, "count.export.volume"), []);
         let busy = CountView { run: Some(RunView::default()), ..view.clone() };
         assert_eq!(click(&busy, &mut state, "count.cancel"), [CountAction::Cancel]);
         assert_eq!(click(&busy, &mut state, "count.save"), []);
@@ -448,6 +451,21 @@ fn the_surface_rule_is_chosen() {
         }
         assert_eq!(got, [CountAction::SetSurface]);
         assert_eq!((state.surface, state.surface_um), (SurfaceMode::Away, 30.0));
+    }
+}
+
+#[test]
+fn the_object_volume_window_exports_and_closes() {
+    let view = ObjectsExportView { size: [100, 100, 50], voxel_um: [2.5; 3], step: 2, objects: 12, bits: 16 };
+    for width in [NARROW, WIDE] {
+        for (id, want) in [("count.export.volume.start", ObjectsExportAction::Export), ("count.export.volume.close", ObjectsExportAction::Close)] {
+            let mut state = ObjectsExportState::default();
+            let mut w = Window::new(width);
+            let mut got = Vec::new();
+            let mut f = |ui: &mut Ui| got.extend(objects_export_dialog(ui.ctx(), &view, &mut state));
+            w.click(id, &mut f);
+            assert_eq!(got, [want]);
+        }
     }
 }
 

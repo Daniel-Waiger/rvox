@@ -37,7 +37,8 @@ mod settings;
 mod store;
 mod table;
 
-pub use count::{CountResult, count_from_labels};
+pub use count::{CountResult, count_from_labels, object_voxels, region_runs};
+pub use rvox_objects::Runs;
 pub use draft::{ClassifiedDraft, CountLimits, DRAFT_VERSION, Draft, PickDraft, RegionDraft, TableDraft};
 pub use pick::{Picker, picker_overlay};
 pub use settings::{CountSettings, ShellSide};

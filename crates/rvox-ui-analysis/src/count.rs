@@ -37,6 +37,10 @@ pub struct CountView {
     /// The values that the program starts with: (sphericity, elongation).
     pub shape_start: (f64, f64),
     pub surface: SurfaceView,
+    /// Why the objects cannot be written as a volume; `None` = they can.
+    pub volume_blocked: Option<String>,
+    /// An export of the object volume that is going.
+    pub volume_run: Option<RunView>,
     /// The draft of the open project scan; `None` = nothing to say.
     pub draft: Option<DraftView>,
     /// How the scan was cut into blocks, in one line.
@@ -138,6 +142,9 @@ pub enum CountAction {
     CountFromClassifier,
     SaveResult,
     ExportTable,
+    /// Open the window that writes a volume with the object ids.
+    ExportVolume,
+    CancelVolume,
     Cancel,
 }
 
@@ -573,7 +580,19 @@ pub fn count_panel(ui: &mut Ui, view: &CountView, state: &mut CountState) -> Opt
         if tip(ui.add_enabled(view.count.is_some(), egui::Button::new("Export table...")), "count.export").clicked() {
             action = Some(CountAction::ExportTable);
         }
+        let volume = idle && view.count.is_some() && view.volume_blocked.is_none() && view.volume_run.is_none();
+        if tip(ui.add_enabled(volume, egui::Button::new("Export object volume...")), "count.export.volume").clicked() {
+            action = Some(CountAction::ExportVolume);
+        }
     });
+    if let Some(run) = &view.volume_run
+        && run_row(ui, run, "count.export.volume.cancel")
+    {
+        action = Some(CountAction::CancelVolume);
+    }
+    if let Some(why) = view.volume_blocked.as_ref().filter(|_| view.count.is_some()) {
+        ui.add(egui::Label::new(egui::RichText::new(why).small()).wrap());
+    }
     if let Some(why) = &view.save_blocked {
         ui.add(egui::Label::new(egui::RichText::new(why).small()).wrap());
     }

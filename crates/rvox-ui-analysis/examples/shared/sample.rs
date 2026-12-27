@@ -150,6 +150,8 @@ pub fn count() -> CountView {
         has_classifier_result: true,
         classifier_line: "Counts with the classifier demo v2.".into(),
         save_blocked: None,
+        volume_blocked: None,
+        volume_run: None,
         draft: Some(DraftView { line: "Draft, not saved.".into(), load: false, discard: true }),
         run: None,
     }

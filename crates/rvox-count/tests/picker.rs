@@ -230,3 +230,20 @@ fn a_draft_holds_the_picks_and_the_decisions() {
     // A scan of another size cannot take these regions.
     assert!(back.picker(Dims::new(8, 8, 8)).is_err());
 }
+
+#[test]
+fn the_runs_of_a_region_are_its_voxels() {
+    let v = volume();
+    let mut p = Picker::new();
+    p.click(&v, &to_ball(0), &vis(), &wand(), &CancelToken::new()).unwrap().unwrap();
+    let region = &p.picked()[0];
+    let runs = rvox_count::region_runs(region);
+    let mut n = 0;
+    for &[z, y, from, to] in &runs {
+        for x in from..to {
+            assert!(region.contains([x, y, z]));
+            n += 1;
+        }
+    }
+    assert_eq!(n, region.voxels);
+}

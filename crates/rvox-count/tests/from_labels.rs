@@ -4,7 +4,7 @@ mod common;
 
 use common::{SPECIMEN_R, VOXEL_UM, scene_labels, scene_volume, settings, write_labels};
 use rvox_core::{BorderNote, CancelToken, Error, ObjectRecord, Progress, Volume};
-use rvox_count::{CountResult, CountSettings, ShellSide, count_from_labels};
+use rvox_count::{CountResult, CountSettings, ShellSide, count_from_labels, object_voxels};
 use rvox_objects::TilingOptions;
 use std::path::PathBuf;
 
@@ -102,6 +102,25 @@ fn the_shell_rule_the_other_way_keeps_what_is_far() {
     let first = near.table.objects().len() as u32 + 1;
     assert_eq!(near.dropped.iter().map(|o| o.id).collect::<Vec<_>>(), [first, first + 1]);
     assert!(all.dropped.is_empty());
+}
+
+#[test]
+fn the_voxels_of_the_counted_objects_are_found_again() {
+    let scene = scene();
+    for settings in [settings(None), settings(Some(5.0))] {
+        let out = count(&scene, &settings);
+        let objects = out.table.objects();
+        let cancel = CancelToken::new();
+        let runs = object_voxels(&scene.labels, &scene.volume, &settings, objects, &cancel, None).unwrap();
+        assert_eq!(runs.len(), objects.len());
+        for (o, runs) in objects.iter().zip(&runs) {
+            let n: u64 = runs.iter().map(|r| u64::from(r[3] - r[2])).sum();
+            assert_eq!(n, o.voxels, "{o:?}");
+        }
+        // Other settings give other objects: the table is not matched by guess.
+        let unsplit = CountSettings { split: None, ..settings };
+        assert!(object_voxels(&scene.labels, &scene.volume, &unsplit, objects, &cancel, None).is_err());
+    }
 }
 
 #[test]

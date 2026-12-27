@@ -659,7 +659,8 @@ While a pick tool is on, `Alt` + left drag turns the view. The right and middle 
 | <a id="count.from-classifier"></a>**Count from the classifier result** | Counts the whole scan. There are two steps: a class for each voxel, then the objects. See [Which classifier counts](#count.which). |
 | <a id="count.cancel"></a>**Cancel** | Stops the count. |
 | <a id="count.save"></a>**Save result** | Stores the objects and the count in the project. It needs a project scan. The button is grey when the count cannot be stored, and a line says why. |
-| <a id="count.export"></a>**Export table...** | Writes the object table as a CSV file. |
+| <a id="count.export"></a>**Export table...** | Writes the object table as a CSV file. The last columns hold the limits of the count. |
+| <a id="count.export.volume"></a>**Export object volume...** | Writes a volume with the id of the object in each voxel. See [Export the object volume](#count.objects-volume). |
 | <a id="count.method"></a>Method line | Says if the table comes from picks or from a classifier version. |
 | <a id="count.legend"></a>Colours | Amber: picked. Pale blue: found. Violet: clump. Grey: rejected. White: selected. |
 
@@ -773,6 +774,43 @@ The objects that the rule leaves out are not in the object table and not in the 
 The rule does not act on picked objects. It needs the classes of a count from the classifier. A stored result does not keep the objects that it left out. Count again to see them.
 
 When the program makes the objects again, it keeps your review decisions for the objects that stay the same.
+
+<a id="count.objects-volume"></a>
+### Export the object volume
+
+**In short:** **Export object volume...** writes a volume in which each voxel holds the id of its object, and 0 where there is no object. A table gives the measurements of each id. Use it to show or measure the objects in another program.
+
+**Details**
+
+![The window Export object volume](img/09/count-export-volume.png)
+
+*The window says the size of the files and their bits.*
+
+1. Count or pick the objects.
+2. Click **Export object volume...** in the **Count** section.
+3. Select the **Format**.
+4. Read the size of the files.
+5. Click **Choose folder and export...** and select a folder. The program makes a new folder **objects-volume** in it.
+
+| Control | Function |
+|---|---|
+| <a id="count.export.volume.format"></a>**Format** | **TIFF slices**: one file for each XY slice. **NRRD file**: one file for the volume. |
+| <a id="count.export.volume.start"></a>**Choose folder and export...** | Asks for the folder and writes the files. |
+| <a id="count.export.volume.close"></a>**Close** | Closes the window. No file is written. |
+| <a id="count.export.volume.cancel"></a>**Cancel** | In the **Count** section, during an export. Stops it and deletes its unfinished folder. |
+
+```text
+objects-volume/
+  id-map/slice_0000.tif, slice_0001.tif, ...   (or id-map.nrrd)
+  objects.csv
+  objects-info.json
+```
+
+The voxels have 16 bits when the largest id is 65535 or less, else 32 bits. The window and the info file say which. The column **id** of `objects.csv` is the value in the volume. Rejected objects, debris and long, thin objects have their voxels too: the columns **class** and **state** say what counts. Objects that the [surface rule](#count.surface) leaves out are not in the table and not in the volume.
+
+The files have the size of the loaded volume. With a decimation above 1, they are coarser than the scan. The info file holds the size, the voxel size, the decimation, what made the count and the limits. It holds no folder name and no user name.
+
+The voxels of a classifier count are made again from the classes of the count, so the export takes about as long as the object step of a count. A stored picked result keeps no voxels: pick the objects again to export them. The program writes the info file last. A folder with the file `EXPORT-NOT-COMPLETE.txt` is not complete.
 
 <a id="count.review"></a>
 ### Review section
@@ -913,7 +951,6 @@ The column **p (Holm)** corrects each p-value for the number of pairs. Use that 
 - Touching particles are split only when they have enough voxels. At 7 voxels across, the split is not reliable.
 - The sphericity of box shapes is too high. The elongation rule finds long, thin objects.
 - A whole scan on the processor is very slow. Use a computer with a graphics card.
-- The object table is saved as numbers. RVox does not export a volume that gives each object its own number.
 - A count of a scan loaded with a decimation above 1 is not reliable.
 - The analysis tools were tested only with synthetic scans and a software graphics driver. They were not tested on real scans, on a real graphics card or on Windows. Speed and memory use are not measured. Check some counts by hand before you use the numbers.
 - The file dialogs of the system were not tested for the analysis tools.
