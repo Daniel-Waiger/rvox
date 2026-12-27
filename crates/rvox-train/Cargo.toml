@@ -20,3 +20,4 @@ log = { workspace = true }
 [dev-dependencies]
 pollster = { workspace = true }
 tempfile = { workspace = true }
+rvox-render = { workspace = true }

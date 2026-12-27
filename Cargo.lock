@@ -2707,6 +2707,7 @@ dependencies = [
  "rvox-forest",
  "rvox-forest-gpu",
  "rvox-labels",
+ "rvox-render",
  "serde",
  "serde_json",
  "tempfile",
