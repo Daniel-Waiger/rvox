@@ -28,6 +28,7 @@ use rvox_ui_slice::SlicePaint;
 mod batch;
 pub(super) mod compare;
 pub(super) mod count;
+mod export_folder;
 pub(super) mod predict3d;
 pub(super) mod project;
 pub(super) mod train;
@@ -142,6 +143,27 @@ pub(super) fn compute(app: &RvoxApp) -> rvox_train::Compute {
     }
 }
 
+/// The same, and all other graphics cards of the same model, for a run over a whole scan. The
+/// other cards are opened at the first call, which takes a moment: call this in the thread of
+/// the run. `RVOX_ONE_CARD` (any value) keeps to the card of the window, for measurements.
+pub(super) fn with_all_cards(compute: rvox_train::Compute) -> rvox_train::Compute {
+    type Card = (wgpu::Device, wgpu::Queue);
+    static OTHERS: std::sync::Mutex<Vec<(String, Vec<Card>)>> = std::sync::Mutex::new(Vec::new());
+    let Some(info) = compute.adapter_info() else { return compute };
+    if std::env::var_os("RVOX_ONE_CARD").is_some() {
+        return compute;
+    }
+    let key = format!("{:?} {}", info.backend, info.device_pci_bus_id);
+    let Ok(mut known) = OTHERS.lock() else { return compute };
+    if let Some((_, cards)) = known.iter().find(|(k, _)| *k == key) {
+        return compute.with_helpers(cards.clone());
+    }
+    let cards = rvox_render::same_model_cards(&info);
+    log::info!("{} more graphics card(s) of the model {} for runs over a whole scan", cards.len(), info.name);
+    known.push((key, cards.clone()));
+    compute.with_helpers(cards)
+}
+
 /// Once per frame, before anything is drawn.
 pub(super) fn poll(app: &mut RvoxApp, ctx: &egui::Context) {
     // Before anything is drawn: the panels keep the controls that write off.
@@ -167,9 +189,10 @@ pub(super) fn poll(app: &mut RvoxApp, ctx: &egui::Context) {
 /// What the slice viewer draws over a slice: the overlays of the screens and the brush.
 pub(super) fn slice_paint(analysis: &Analysis, slice: SliceRef) -> SlicePaint<'_> {
     let mut paint = analysis.train.paint(slice);
-    // The objects of the Count screen take a layer that the Train screen leaves free.
+    // The objects of the Count screen take a layer that the Train screen leaves free. The
+    // layer below is cut by the wipe line, which is for the prediction only.
     let objects = analysis.count.layer(slice);
-    if paint.below.is_none() {
+    if paint.below.is_none() && paint.wipe.is_none() {
         paint.below = objects;
     } else if paint.above.is_none() {
         paint.above = objects;

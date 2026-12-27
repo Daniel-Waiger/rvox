@@ -58,7 +58,7 @@ mod view;
 
 pub use find::{Candidate, FindOptions, find_similar};
 pub use region::{MAX_SMOOTH, Region, WandOptions, grow_region, spray};
-pub use view::{PickHit, Ray, Visibility, brush_points, pick, pick_peak, surface_voxels};
+pub use view::{PickHit, Ray, Visibility, brush_points, pick, pick_peak, surface_voxels, voxel_visible};
 
 #[cfg(test)]
 pub(crate) mod testutil {

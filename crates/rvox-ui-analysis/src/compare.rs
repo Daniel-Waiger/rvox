@@ -58,6 +58,8 @@ pub struct CompareView {
     pub missing: Vec<(String, String)>,
     /// Number of values from results that are not current.
     pub stale: u32,
+    /// Number of scans with a draft count, which takes no part.
+    pub drafts: u32,
 }
 
 impl Default for CompareView {
@@ -77,6 +79,7 @@ impl Default for CompareView {
             dots: Vec::new(),
             missing: Vec::new(),
             stale: 0,
+            drafts: 0,
         }
     }
 }
@@ -206,6 +209,19 @@ fn warning(ui: &mut Ui, view: &CompareView) {
         })
         .response;
     tip(r, "compare.stale");
+}
+
+/// The note about counts that are not saved.
+fn drafts_note(ui: &mut Ui, view: &CompareView) {
+    if view.drafts == 0 {
+        return;
+    }
+    let text = if view.drafts == 1 {
+        "1 scan has a draft count that is not saved. Compare does not use it.".to_string()
+    } else {
+        format!("{} scans have a draft count that is not saved. Compare does not use them.", view.drafts)
+    };
+    tip(warning_box(ui, &text), "compare.drafts");
 }
 
 /// How many of the values were picked by hand, and how many a classifier made.
@@ -459,6 +475,7 @@ pub fn compare_view(ui: &mut Ui, view: &CompareView, state: &mut CompareState) -
     } else {
         warning(ui, view);
         mixed_warning(ui, view);
+        drafts_note(ui, view);
         ui.add_space(4.0);
         let full = ui.available_width();
         let plot_action = if full >= 860.0 {

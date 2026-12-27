@@ -1,16 +1,17 @@
 //! `rvox diagnostics --benchmark`: how fast the selected graphics card and the processor do
 //! the heavy work. All data are synthetic. Every step calls the library that the program
 //! itself uses (`rvox-render`, `rvox-features-gpu`, `rvox-forest-gpu`, `rvox-features`,
-//! `rvox-forest`), so the numbers are those of the program.
+//! `rvox-forest`, `rvox-train`), so the numbers are those of the program.
 
 use rvox_core::{
-    CancelToken, Dims, Error, FeatureKind, FeatureSet, FeatureSpec, Forest, IntensityWindow, Neighbourhood, Result, Volume,
+    CancelToken, ClassDef, Dims, Error, FeatureKind, FeatureSet, FeatureSpec, Forest, IntensityWindow, Neighbourhood, PixelClassifier, Result, Volume,
     VoxelBox,
 };
 use rvox_features_gpu::GpuFeatures;
 use rvox_forest::{TrainOptions, TrainingSet};
 use rvox_forest_gpu::GpuForest;
 use rvox_render::{BackendPref, GpuContext, VolumeRenderer};
+use rvox_train::{Compute, Predictor, ScanRequest, classify_scan};
 use std::io::Write;
 use std::time::{Duration, Instant};
 
@@ -21,6 +22,8 @@ pub struct Sizes {
     pub upload_side: u32,
     /// Largest side of the tile for features and forest on the graphics card.
     pub gpu_tile: u32,
+    /// Side of the volume of the run over a whole scan.
+    pub scan_side: u32,
     /// Side of the tile on the processor.
     pub cpu_tile: u32,
     /// Labelled voxels the test classifier learns from.
@@ -29,9 +32,9 @@ pub struct Sizes {
 
 impl Sizes {
     /// The sizes of the command. `gpu_tile` is the tile of a run over a whole scan.
-    pub const NORMAL: Sizes = Sizes { upload_side: 512, gpu_tile: 128, cpu_tile: 96, samples: 6000 };
+    pub const NORMAL: Sizes = Sizes { upload_side: 512, gpu_tile: 128, scan_side: 384, cpu_tile: 96, samples: 6000 };
     /// For a software adapter, which is many times slower.
-    pub const SOFTWARE: Sizes = Sizes { upload_side: 256, gpu_tile: 64, cpu_tile: 48, samples: 3000 };
+    pub const SOFTWARE: Sizes = Sizes { upload_side: 256, gpu_tile: 64, scan_side: 96, cpu_tile: 48, samples: 3000 };
 }
 
 /// Measured repetitions of a step on the graphics card (after one run that is not counted).
@@ -93,6 +96,17 @@ pub fn run(backend: BackendPref, sizes: Option<Sizes>, out: &mut dyn Write) -> s
         match gpu_tile(g, &set, &forest, sizes.gpu_tile) {
             Ok(t) => t.write(out)?,
             Err(e) => writeln!(out, "\nClassification on the graphics card: not possible: {e}")?,
+        }
+        out.flush()?;
+        match whole_scan(g, &set, &forest, sizes.scan_side) {
+            Ok(lines) => {
+                let n = sizes.scan_side;
+                writeln!(out, "\nRun over a whole scan, {n} x {n} x {n} (the way of the 3D prediction and the count, median of {RUNS})")?;
+                for line in lines {
+                    writeln!(out, "  {line}")?;
+                }
+            }
+            Err(e) => writeln!(out, "\nRun over a whole scan: not possible: {e}")?,
         }
         out.flush()?;
     }
@@ -170,6 +184,7 @@ fn upload(g: &GpuContext, side: u32, bytes: u32) -> Result<String> {
 fn feature_set() -> FeatureSet {
     let f = |kind, sigma_vox| FeatureSpec { kind, sigma_vox };
     FeatureSet {
+        version: rvox_core::FEATURE_VERSION,
         neighbourhood: Neighbourhood::Volume3D,
         features: vec![
             f(FeatureKind::Smoothed, 1.0),
@@ -303,6 +318,50 @@ fn gpu_tile(g: &GpuContext, set: &FeatureSet, forest: &Forest, largest: u32) -> 
     Ok(GpuTile { side, features, forest, labels, label_bytes, probs, prob_bytes })
 }
 
+/// A run over a whole scan with several tiles in flight, on one card and, when there are more
+/// of the same model, on all. The labels come back to the processor and are not stored.
+fn whole_scan(g: &GpuContext, set: &FeatureSet, forest: &Forest, side: u32) -> Result<Vec<String>> {
+    let volume = test_volume(side)?;
+    let classifier = PixelClassifier {
+        name: "benchmark".into(),
+        version: 1,
+        classes: (1..=CLASSES).map(|c| ClassDef { name: format!("Class {c}"), color: [0; 3] }).collect(),
+        features: set.clone(),
+        forest: forest.clone(),
+        trained_voxel_um: 1.0,
+        training: Default::default(),
+    };
+    let one = Compute::gpu(&g.device, &g.queue);
+    let mut ways = vec![one.clone()];
+    let others = rvox_render::same_model_cards(&g.adapter_info);
+    if !others.is_empty() {
+        ways.push(one.with_helpers(others));
+    }
+    let voxels = volume.dims().voxels() as f64;
+    let mut lines = Vec::new();
+    for compute in ways {
+        let p = Predictor::new(&classifier, &compute, IntensityWindow::default())?;
+        let request = ScanRequest { volume: &volume, region: VoxelBox::of_dims(volume.dims()), file: None, show: None, focus: None };
+        let mut times = Vec::new();
+        let mut cards = 0;
+        for run in 0..=RUNS {
+            let start = Instant::now();
+            let done = classify_scan(&p, request, &CancelToken::new(), None)?;
+            if !done.used_gpu {
+                return Err(Error::Gpu("the processor had to take over".into()));
+            }
+            if run > 0 {
+                times.push(start.elapsed());
+                cards = cards.max(done.cards);
+            }
+        }
+        let t = median(times);
+        let name = if cards > 1 { format!("{cards} cards") } else { "1 card".to_string() };
+        lines.push(format!("{name:<15} {:>9.1} ms   {:>8.1} million voxels/s", ms(t), voxels / t.as_secs_f64() / 1e6));
+    }
+    Ok(lines)
+}
+
 /// Features and forest of one tile on the processor: `(features, forest)`.
 fn cpu_tile(set: &FeatureSet, forest: &Forest, side: u32, cancel: &CancelToken) -> Result<(Duration, Duration)> {
     let halo = set.halo();
@@ -323,14 +382,14 @@ mod tests {
 
     #[test]
     fn small_benchmark_runs_every_step() {
-        let sizes = Sizes { upload_side: 32, gpu_tile: 32, cpu_tile: 24, samples: 300 };
+        let sizes = Sizes { upload_side: 32, gpu_tile: 32, scan_side: 40, cpu_tile: 24, samples: 300 };
         let mut out = Vec::new();
         run(BackendPref::Auto, Some(sizes), &mut out).unwrap();
         let text = String::from_utf8(out).unwrap();
         // Without a graphics card the processor part still runs.
         assert!(text.contains("Classification on the processor, tile 24 x 24 x 24"), "{text}");
         if !text.contains("Graphics card:    not possible") {
-            assert!(text.contains("32 x 32 x 32") && text.contains("label readback"), "{text}");
+            assert!(text.contains("32 x 32 x 32") && text.contains("label readback") && text.contains("1 card "), "{text}");
             assert!(!text.contains("not possible"), "{text}");
         }
     }

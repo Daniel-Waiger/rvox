@@ -11,8 +11,13 @@
 //! * [`Predictor`]: a classifier ready to run on a region, on the graphics card when
 //!   possible, else on the processor. Both give the same classes.
 //! * [`classify_volume`]: the whole scan, tile by tile, into a label file.
+//! * [`classify_scan`]: the same or a box of it, also straight into the 3-D picture.
 //! * [`ScanSamples`]: the labelled voxels of one scan as feature rows, stored in the
 //!   project so that other scans can be trained with them.
+//! * [`Score`]: honest scores of a classifier, on held-out strokes of the open scan
+//!   ([`Session::check_strokes`]) or on the painted voxels of another scan
+//!   ([`Session::score_scan`]).
+//! * [`GreyProfile`]: the grey levels of a scan, to notice scans with another grey scale.
 //!
 //! ```no_run
 //! # fn demo(volume: rvox_core::Volume) -> rvox_core::Result<()> {
@@ -39,14 +44,20 @@
 //! # Ok(()) }
 //! ```
 
+mod check;
 mod compute;
+mod grey;
 mod predictor;
 mod run;
 mod samples;
+mod scan;
 mod session;
 
+pub use check::{Confusion, FEW_STROKES, FEW_VOXELS, MAX_FOLDS, Score, plan_folds, stroke_groups};
 pub use compute::Compute;
+pub use grey::{GREY_LIMIT, GreyDifference, GreyProfile, grey_difference, grey_profile};
 pub use predictor::{Prediction, Predictor};
-pub use run::{VolumeRun, classify_volume};
+pub use run::classify_volume;
+pub use scan::{Focus, ScanRequest, ScanRun, Show, classify_scan};
 pub use samples::{ScanSamples, feature_set_um, features_key};
-pub use session::{Session, SessionEvent, TrainReport};
+pub use session::{CheckKind, CheckReport, Retrain, ScanCheck, Session, SessionEvent, TrainReport};

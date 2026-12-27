@@ -75,7 +75,7 @@ fn tokenize(line: &str) -> PResult<Vec<String>> {
 
 /// Every `name=` option of every command. A word with another `=` in it is plain text.
 const OPTION_NAMES: &[&str] = &[
-    "dur", "button", "count", "rate", "timeout", "step", "cache", "wand-tolerance", "wand-smoothing", "eight-connected", "side", "timeline", "bbox", "axes", "scale-bar", "sub", "wait", "crop", "pad", "cursor", "caption", "fps", "quality", "pos",
+    "dur", "button", "count", "rate", "timeout", "step", "cache", "wand-tolerance", "wand-smoothing", "eight-connected", "side", "timeline", "bbox", "axes", "scale-bar", "sub", "wait", "crop", "pad", "cursor", "caption", "fps", "quality", "noise", "pos",
 ];
 
 /// Positional words and `key=value` options of one command line.
@@ -457,7 +457,8 @@ pub enum Cmd {
     // state actions
     WindowSize { w: u32, h: u32 },
     Open(PathBuf),
-    Phantom(u32),
+    /// `noise`: grey values that are added or taken away at most.
+    Phantom { size: u32, noise: u8 },
     LoadOptions { step: Option<Option<u32>>, cache: Option<bool> },
     Reload,
     Tab(TabName),
@@ -640,10 +641,11 @@ fn parse_line(tokens: &[String]) -> PResult<Cmd> {
         "open" => Cmd::Open(PathBuf::from(a.word("path of the dataset")?)),
         "phantom" => {
             let n = uint(&a.word("size")?, "phantom size")?;
-            if !(8..=512).contains(&n) {
-                return Err("phantom size must be between 8 and 512".into());
+            if !(8..=1600).contains(&n) {
+                return Err("phantom size must be between 8 and 1600".into());
             }
-            Cmd::Phantom(n)
+            let noise = a.opt_num("noise")?.map_or(0, |v| v.clamp(0.0, 127.0) as u8);
+            Cmd::Phantom { size: n, noise }
         }
         "load-options" => {
             let step = match a.opt("step") {
@@ -1026,7 +1028,8 @@ mod tests {
         assert_eq!(one("pause"), Cmd::Pause(1.0));
         assert_eq!(one("window 1280 720"), Cmd::WindowSize { w: 1280, h: 720 });
         assert_eq!(one("open D:/data/scan"), Cmd::Open("D:/data/scan".into()));
-        assert_eq!(one("phantom 128"), Cmd::Phantom(128));
+        assert_eq!(one("phantom 128"), Cmd::Phantom { size: 128, noise: 0 });
+        assert_eq!(one("phantom 1500 noise=20"), Cmd::Phantom { size: 1500, noise: 20 });
         assert_eq!(one("load-options step=2 cache=off"), Cmd::LoadOptions { step: Some(Some(2)), cache: Some(false) });
         assert_eq!(one("load-options step=auto"), Cmd::LoadOptions { step: Some(None), cache: None });
         assert_eq!(one("tab slice"), Cmd::Tab(TabName::Slice));

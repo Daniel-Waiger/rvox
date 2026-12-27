@@ -1,12 +1,13 @@
 //! From a label file to counted objects.
 
-use crate::{CountSettings, ObjectTable};
+use crate::{CountSettings, ObjectTable, ShellSide};
+use rvox_pick::Region;
 use rvox_core::{
     Block, BlockU8, BorderNote, CancelToken, Dims, Error, ObjectRecord, Progress, Result, Volume, VoxelBox,
 };
 use rvox_labels::DenseReader;
-use rvox_objects::{Connectivity, FnMask, keep_near, label_components, objects_tiled, tiling_summary};
-use std::collections::BTreeMap;
+use rvox_objects::{Connectivity, FnMask, Runs, keep_near, label_components, objects_tiled, objects_tiled_runs, tiling_summary};
+use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 
 /// Objects whose boxes start in the same cube of this edge are tested for the shell rule
@@ -22,6 +23,9 @@ pub struct CountResult {
     /// One line about the block borders, for example "3 objects near block borders, 0
     /// processed again, 0 pieces of too large objects".
     pub tiling_line: String,
+    /// The objects that the shell rule left out, to show them. They are not in the table; their
+    /// ids follow those of the table.
+    pub dropped: Vec<ObjectRecord>,
 }
 
 /// From a label file (class index + 1 per voxel) to counted objects.
@@ -30,10 +34,12 @@ pub struct CountResult {
 /// rules class them; the summary counts them. With a specimen class the surface area of the
 /// specimen is measured too, and with `shell_um` also the shell rule applies:
 ///
-/// **Shell rule.** An object is kept when at least one of its voxels is within `shell_um` of
-/// a specimen voxel (voxel centre to voxel centre, so a voxel next to the specimen is one
-/// voxel size away). A kept object is kept whole; a dropped object is not listed. The rule
-/// is decided object by object after the object step, from the object's box grown by the
+/// **Shell rule.** An object is NEAR the specimen when at least one of its voxels is within
+/// `shell_um` of a specimen voxel (voxel centre to voxel centre, so a voxel next to the
+/// specimen is one voxel size away; an object inside the specimen is near). With
+/// [`ShellSide::Near`] the near objects are kept, with [`ShellSide::Away`] the others. A kept
+/// object is kept whole; a dropped object is not listed in the table but in
+/// [`CountResult::dropped`]. The rule is decided object by object after the object step, from the object's box grown by the
 /// shell width. Two things follow from that: particles that touch each other are judged by
 /// all their voxels inside the box, and a piece of a too large object is kept when any
 /// particle voxel in its box is near the specimen.
@@ -74,11 +80,15 @@ pub fn count_from_labels(
         objects_tiled(&mut mask, volume, settings.split.as_ref(), &settings.tiling, cancel, progress)?
     };
 
+    let mut dropped = Vec::new();
     if let (Some(specimen), Some(shell)) = (settings.specimen_class, settings.shell_um) {
-        let keep = near_specimen(&mut reader, spacing, settings, (specimen + 1, shell), &outcome.objects, cancel)?;
-        let mut keep = keep.into_iter();
-        outcome.objects.retain(|_| keep.next().unwrap_or(false));
-        for (o, id) in outcome.objects.iter_mut().zip(1..) {
+        let near = near_specimen(&mut reader, spacing, settings, (specimen + 1, shell), &outcome.objects, cancel)?;
+        let wanted = settings.shell_side == ShellSide::Near;
+        let all = std::mem::take(&mut outcome.objects);
+        for (o, near) in all.into_iter().zip(near) {
+            if near == wanted { outcome.objects.push(o) } else { dropped.push(o) }
+        }
+        for (o, id) in outcome.objects.iter_mut().chain(&mut dropped).zip(1..) {
             o.id = id;
         }
         // The line about the block borders speaks about the listed objects only.
@@ -91,7 +101,79 @@ pub fn count_from_labels(
     let mut table = ObjectTable::new(outcome.objects, &settings.rules, "classifier");
     table.set_surface_mm2(surface);
     cancel.check()?;
-    Ok(CountResult { table, tiling_line })
+    Ok(CountResult { table, tiling_line, dropped })
+}
+
+/// The voxels of the objects of a table that was counted from `labels`, for an id volume:
+/// entry `i` belongs to `objects[i]`. The object step runs again with `settings` (class, split
+/// and tiling must be those of the count; the surface rule does not matter, its objects are not
+/// in the table). Error when an object of the table is not found again: the table then belongs
+/// to other classes or settings. `progress` counts the blocks.
+pub fn object_voxels(
+    labels: &Path,
+    volume: &Volume,
+    settings: &CountSettings,
+    objects: &[ObjectRecord],
+    cancel: &CancelToken,
+    progress: Option<&Progress>,
+) -> Result<Vec<Runs>> {
+    settings.check()?;
+    let mut reader = DenseReader::<u8>::open(labels)?;
+    let dims = volume.dims();
+    if reader.dims() != dims {
+        return Err(Error::invalid(format!("{}: the labels have the size {:?}, the scan {dims:?}", labels.display(), reader.dims())));
+    }
+    let particle = settings.particle_class + 1;
+    let (outcome, mut runs) = {
+        let mut mask = FnMask::new(dims, |b: VoxelBox| {
+            let mut block = reader.read_box(b)?;
+            block.data.iter_mut().for_each(|v| *v = u8::from(*v == particle));
+            Ok(block)
+        });
+        objects_tiled_runs(&mut mask, volume, settings.split.as_ref(), &settings.tiling, cancel, progress)?
+    };
+    // An object is the same when its box, its number of voxels and its centre are.
+    let mut found: HashMap<([u32; 3], [u32; 3], u64), Vec<usize>> = HashMap::new();
+    for (i, o) in outcome.objects.iter().enumerate() {
+        found.entry((o.bbox.origin, o.bbox.size, o.voxels)).or_default().push(i);
+    }
+    objects
+        .iter()
+        .map(|o| {
+            let same_centre = |&i: &usize| {
+                let c = outcome.objects[i].centroid_vox;
+                (0..3).all(|a| (c[a] - o.centroid_vox[a]).abs() < 1e-6)
+            };
+            let list = found.get_mut(&(o.bbox.origin, o.bbox.size, o.voxels));
+            let i = list.and_then(|l| l.iter().position(same_centre).map(|at| l.swap_remove(at)));
+            i.map(|i| std::mem::take(&mut runs[i])).ok_or_else(|| {
+                Error::invalid("the objects of this count do not fit its classes and settings any more: count again")
+            })
+        })
+        .collect()
+}
+
+/// The voxels of a picked or found region, as runs in volume voxels.
+pub fn region_runs(region: &Region) -> Runs {
+    let [nx, ny, _] = region.mask.size.map(|s| (s as usize).max(1));
+    let [ox, oy, oz] = region.bbox.origin;
+    let mut runs = Runs::new();
+    for (row, line) in region.mask.data.chunks(nx).enumerate() {
+        let (y, z) = (oy + (row % ny) as u32, oz + (row / ny) as u32);
+        let mut x = 0;
+        while x < line.len() {
+            if line[x] == 0 {
+                x += 1;
+                continue;
+            }
+            let from = x;
+            while x < line.len() && line[x] != 0 {
+                x += 1;
+            }
+            runs.push([z, y, ox + from as u32, ox + x as u32]);
+        }
+    }
+    runs
 }
 
 /// Surface area of the specimen (label value `value`) in square millimetres. The label file

@@ -101,6 +101,42 @@ pub fn device_descriptor(adapter: &wgpu::Adapter) -> wgpu::DeviceDescriptor<'sta
     }
 }
 
+/// Open the other graphics cards of this computer that are of the same model as `main`, for work
+/// that is shared between cards. Blocks for a moment for each card. Empty when there are none, or
+/// when the system does not tell two cards apart.
+///
+/// Two names of one card must not count as two cards: only adapters of the same interface
+/// (Vulkan or DirectX 12) with another place on the PCI bus are taken.
+pub fn same_model_cards(main: &wgpu::AdapterInfo) -> Vec<(wgpu::Device, wgpu::Queue)> {
+    if main.device_type != wgpu::DeviceType::DiscreteGpu || main.device_pci_bus_id.is_empty() {
+        return Vec::new();
+    }
+    let pref = match main.backend {
+        wgpu::Backend::Vulkan => BackendPref::Vulkan,
+        wgpu::Backend::Dx12 => BackendPref::Dx12,
+        _ => return Vec::new(),
+    };
+    let instance = new_instance(pref);
+    let mut places = vec![main.device_pci_bus_id.clone()];
+    let mut cards = Vec::new();
+    for adapter in pollster::block_on(instance.enumerate_adapters(pref.backends())) {
+        let info = adapter.get_info();
+        let same = (info.vendor, info.device, &info.name, &info.driver_info) == (main.vendor, main.device, &main.name, &main.driver_info);
+        if !same || info.device_pci_bus_id.is_empty() || places.contains(&info.device_pci_bus_id) {
+            continue;
+        }
+        match pollster::block_on(adapter.request_device(&device_descriptor(&adapter))) {
+            Ok((device, queue)) => {
+                device.on_uncaptured_error(std::sync::Arc::new(|e: wgpu::Error| log::error!("wgpu error (second card): {e}")));
+                places.push(info.device_pci_bus_id);
+                cards.push((device, queue));
+            }
+            Err(e) => log::warn!("a second {} cannot be used: {e}", info.name),
+        }
+    }
+    cards
+}
+
 impl GpuContext {
     /// Create a headless context on the best adapter for `pref`. Blocks.
     pub fn new_headless(pref: BackendPref) -> Result<Self> {

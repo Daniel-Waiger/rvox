@@ -1,6 +1,6 @@
 //! Feature rows of labelled voxels, their file, and the feature settings.
 
-use rvox_core::{Error, FeatureKind, FeatureSet, FeatureSpec, Neighbourhood, Result};
+use rvox_core::{Error, FEATURE_VERSION, FeatureKind, FeatureSet, FeatureSpec, Neighbourhood, Result};
 use serde::{Deserialize, Serialize};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -48,6 +48,17 @@ impl ScanSamples {
     /// True when there is no row.
     pub fn is_empty(&self) -> bool {
         self.y.is_empty()
+    }
+
+    /// Number of rows of each class.
+    pub fn samples_per_class(&self) -> Vec<u64> {
+        let mut out = vec![0u64; self.classes];
+        for &c in &self.y {
+            if let Some(n) = out.get_mut(usize::from(c)) {
+                *n += 1;
+            }
+        }
+        out
     }
 
     /// Values per row, when the lengths, the classes and the values are sound.
@@ -103,7 +114,7 @@ impl ScanSamples {
     }
 }
 
-fn write_then_rename(path: &Path, bytes: &[u8]) -> Result<()> {
+pub(crate) fn write_then_rename(path: &Path, bytes: &[u8]) -> Result<()> {
     static COUNTER: AtomicU64 = AtomicU64::new(0);
     let mut name = path
         .file_name()
@@ -147,6 +158,11 @@ pub fn features_key(set: &FeatureSet, voxel_um: f64) -> String {
             FeatureKind::StructureTensorEigenvalues => "texture",
         };
         key.push_str(&format!(";{kind}@{}um", three_digits(f.sigma_vox as f64 * voxel_um)));
+        // A scale on a reduced copy gives other values: its rows do not mix with full ones.
+        let factor = f.reduction(set.version);
+        if factor > 1 {
+            key.push_str(&format!("/{factor}"));
+        }
     }
     key
 }
@@ -185,5 +201,5 @@ pub fn feature_set_um(kinds_and_sigmas_um: &[(FeatureKind, f64)], voxel_um: f64,
             }
         }
     }
-    FeatureSet { neighbourhood: n, features }
+    FeatureSet { version: FEATURE_VERSION, neighbourhood: n, features }
 }

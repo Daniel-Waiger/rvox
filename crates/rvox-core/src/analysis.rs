@@ -43,6 +43,24 @@
 //!   the eigenvalues largest first.
 //! * The halo a feature needs is [`FeatureSpec::halo`].
 //!
+//! ## Large scales on a reduced copy ([`FeatureSet::version`] 1 and later)
+//! A feature with `sigma > 4` voxels is computed on a smaller copy of the volume and then
+//! enlarged again. With version 0 (every set that was stored before this rule) nothing is
+//! reduced: an old classifier keeps the values it was trained on.
+//! * Factor `f` = [`FeatureSpec::reduction`]: the smallest power of 2 with `sigma / f <= 4`,
+//!   at most 16. It applies to x, y and z (x and y only in 2-D).
+//! * Reduced copy: voxel `i` of an axis is the mean of the input values (after the window)
+//!   of the voxels `f*i .. f*i + f` of that axis, a voxel past the volume taking the value
+//!   of the last one. The copy has `ceil(n / f)` voxels per axis and clamps to its edge.
+//! * The feature is computed on the copy, with the same definitions and
+//!   `sigma_r = sqrt(sigma^2 - (f^2 - 1) / 12 - f^2 / 6) / f` in place of `sigma` (the block
+//!   mean and the enlargement smooth a little themselves; this keeps the total width).
+//! * Units are those of the full copy: gradient values are divided by `f`, structure-tensor
+//!   values by `f^2`, and LoG and Hessian values use `sigma^2`, not `sigma_r^2`, per full
+//!   voxel: they are multiplied by `sigma^2 / (sigma_r^2 f^2)`.
+//! * Enlargement: at full voxel `x` the copy is read at `u = (x + 0.5) / f - 0.5`, linear
+//!   between the two nearest copy voxels on each axis.
+//!
 //! ## Forest definition
 //! A [`Forest`] is a list of binary decision trees stored in one node array. At a split
 //! node go to `left` when `x[feature] <= threshold`, else to `right`. A leaf has
@@ -269,6 +287,13 @@ pub fn gaussian_radius(sigma_vox: f32) -> u32 {
     (3.0 * sigma_vox.max(0.0)).ceil() as u32
 }
 
+/// The feature definitions of new feature sets (see "Large scales on a reduced copy").
+pub const FEATURE_VERSION: u32 = 1;
+/// Largest scale in voxels that is computed on the full copy (version 1 and later).
+pub const REDUCE_ABOVE_SIGMA: f32 = 4.0;
+/// Largest reduction factor.
+pub const MAX_REDUCTION: u32 = 16;
+
 /// One feature at one scale. `sigma_vox` is in voxels of the analysed volume.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct FeatureSpec {
@@ -277,6 +302,18 @@ pub struct FeatureSpec {
 }
 
 impl FeatureSpec {
+    /// The factor of the reduced copy that this feature is computed on in a set of this
+    /// version: 1 = the full copy. A sigma that is not a positive number gives 1.
+    pub fn reduction(&self, version: u32) -> u32 {
+        let mut f = 1;
+        if version >= 1 && self.sigma_vox.is_finite() {
+            while f < MAX_REDUCTION && self.sigma_vox / f as f32 > REDUCE_ABOVE_SIGMA {
+                f *= 2;
+            }
+        }
+        f
+    }
+
     /// Derivative scale of the structure tensor: `max(sigma / 2, 0.5)`.
     pub fn inner_sigma(&self) -> f32 {
         (self.sigma_vox * 0.5).max(0.5)
@@ -303,6 +340,10 @@ impl FeatureSpec {
 pub struct FeatureSet {
     pub neighbourhood: Neighbourhood,
     pub features: Vec<FeatureSpec>,
+    /// Which definitions compute the values: 0 = every scale on the full volume (sets stored
+    /// without this field), [`FEATURE_VERSION`] = large scales on a reduced copy.
+    #[serde(default)]
+    pub version: u32,
 }
 
 impl FeatureSet {
@@ -310,7 +351,13 @@ impl FeatureSet {
     pub fn channels(&self) -> usize {
         self.features.iter().map(|f| f.kind.channels(self.neighbourhood)).sum()
     }
+    /// True when a feature of the set is computed on a reduced copy.
+    pub fn is_reduced(&self) -> bool {
+        self.features.iter().any(|f| f.reduction(self.version) > 1)
+    }
+
     /// Halo in voxels per axis (x, y, z). The z halo is 0 for [`Neighbourhood::Slice2D`].
+    /// For features on a reduced copy it is the reach on the full volume if they were not.
     pub fn halo(&self) -> [u32; 3] {
         let h = self.features.iter().map(|f| f.halo()).max().unwrap_or(0);
         match self.neighbourhood {
@@ -704,6 +751,7 @@ mod tests {
     #[test]
     fn feature_channels_and_halo() {
         let set = FeatureSet {
+            version: 0,
             neighbourhood: Neighbourhood::Volume3D,
             features: vec![
                 FeatureSpec { kind: FeatureKind::Smoothed, sigma_vox: 1.0 },
@@ -714,7 +762,7 @@ mod tests {
         assert_eq!(set.channels(), 1 + 3 + 3);
         // structure tensor: ceil(3 * 1.0) + 1 + ceil(3 * 2.0) = 10
         assert_eq!(set.halo(), [10, 10, 10]);
-        let flat = FeatureSet { neighbourhood: Neighbourhood::Slice2D, ..set };
+        let flat = FeatureSet { version: 0, neighbourhood: Neighbourhood::Slice2D, ..set };
         assert_eq!(flat.channels(), 1 + 2 + 2);
         assert_eq!(flat.halo(), [10, 10, 0]);
         // A sigma that is not usable must not overflow.

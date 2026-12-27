@@ -169,6 +169,10 @@ impl ProjectStore {
         let i = self.dataset_index(id)?;
         self.project.datasets.remove(i);
         self.project.results.retain(|r| r.dataset_id != id);
+        // A draft is work in progress on a scan of the project: it goes with the scan.
+        if let Err(e) = self.remove_draft(id) {
+            self.warn(format!("the draft of dataset {id:?} was not removed: {e}"));
+        }
         if self.has_labels(id) {
             let message = format!("removed dataset {id:?}; its labels were kept: {}", self.labels_path(id).display());
             self.warn(message);

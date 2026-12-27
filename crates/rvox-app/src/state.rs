@@ -397,7 +397,35 @@ impl AppState {
 
     /// Show the built-in phantom as if it had been loaded (debug / tests).
     pub fn load_phantom(&mut self, n: u32) {
-        let v = rvox_core::phantom::cube(n.clamp(8, 512));
+        self.load_noisy_phantom(n.min(512), 0);
+    }
+
+    /// The phantom with noise of at most `noise` grey values up and down, the same on every run
+    /// (for tours: a scan without noise is no test of a classifier). Up to 1600 voxels per axis.
+    pub fn load_noisy_phantom(&mut self, n: u32, noise: u8) {
+        let mut v = rvox_core::phantom::cube(n.clamp(8, 1600));
+        if noise > 0 {
+            let mut data = v.as_u8().unwrap_or_default().to_vec();
+            let (span, slice) = (u64::from(noise) * 2 + 1, v.dims().slice_len());
+            std::thread::scope(|scope| {
+                let threads = std::thread::available_parallelism().map_or(4, |t| t.get());
+                let part = v.dims().z.div_ceil(threads as u32).max(1) as usize * slice;
+                for (t, voxels) in data.chunks_mut(part).enumerate() {
+                    scope.spawn(move || {
+                        for (i, value) in voxels.iter_mut().enumerate() {
+                            // A number that looks random, from the place of the voxel.
+                            let mut h = ((t * part + i) as u64 + 1).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+                            h = (h ^ (h >> 31)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+                            let step = ((h >> 33) % span) as i16 - i16::from(noise);
+                            *value = (i16::from(*value) + step).clamp(0, 255) as u8;
+                        }
+                    });
+                }
+            });
+            if let Ok(noisy) = rvox_core::Volume::from_u8(v.dims(), v.spacing_um(), data) {
+                v = noisy.with_meta(v.meta.clone());
+            }
+        }
         let h = rvox_proc::histogram(&v);
         self.dataset_path = None;
         self.install_volume(v, h, false);

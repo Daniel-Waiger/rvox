@@ -1,13 +1,14 @@
 //! A classifier that is ready to run on regions of a volume.
 
 use crate::compute::Compute;
+use crate::scan::CardForest;
 use rvox_core::{
     Block, BlockF32, BlockU8, CancelToken, Dims, Error, FeatureSet, Forest, IntensityWindow, PixelClassifier, Result,
     Volume, VoxelBox,
 };
 use rvox_features_gpu::GpuFeatures;
 use rvox_forest_gpu::GpuForest;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Largest tile side on the processor. Small tiles make a cancel quick.
@@ -40,6 +41,7 @@ pub struct Prediction {
 /// The graphics card part of a predictor.
 struct GpuParts {
     device: wgpu::Device,
+    queue: wgpu::Queue,
     features: Arc<GpuFeatures>,
     forest: GpuForest,
 }
@@ -50,6 +52,10 @@ pub struct Predictor {
     set: FeatureSet,
     window: IntensityWindow,
     gpu: Option<GpuParts>,
+    /// More cards for a run over a whole scan.
+    helpers: Vec<(wgpu::Device, wgpu::Queue)>,
+    /// What a run over a whole scan needs on each card, made when it is first asked for.
+    cards: OnceLock<Vec<CardForest>>,
     /// Set after the first log line about a fallback, so that it is written once.
     warned: AtomicBool,
     tile_limit: Option<u32>,
@@ -95,6 +101,8 @@ impl Predictor {
             set: set.clone(),
             window,
             gpu: None,
+            helpers: compute.helpers.clone(),
+            cards: OnceLock::new(),
             warned: AtomicBool::new(false),
             tile_limit: None,
         };
@@ -108,7 +116,7 @@ impl Predictor {
                         None => Arc::new(GpuFeatures::new(device, queue)?),
                     };
                     let forest = GpuForest::new(device, queue, forest)?;
-                    Ok::<_, Error>(GpuParts { device: device.clone(), features, forest })
+                    Ok::<_, Error>(GpuParts { device: device.clone(), queue: queue.clone(), features, forest })
                 })();
                 match parts {
                     Ok(parts) => p.gpu = Some(parts),
@@ -137,8 +145,56 @@ impl Predictor {
 
     /// Side of the tiles of a run over the whole volume.
     pub(crate) fn run_side(&self) -> u32 {
-        let side = if self.gpu.is_some() { GPU_RUN_SIDE } else { CPU_TILE_SIDE };
-        side.min(self.tile_limit.unwrap_or(u32::MAX))
+        let limit = self.tile_limit.unwrap_or(u32::MAX);
+        let Some(gpu) = &self.gpu else { return CPU_TILE_SIDE.min(limit) };
+        let mut side = GPU_RUN_SIDE.min(limit);
+        while side > 16 && !self.fits(gpu, [side; 3]) {
+            side = side.div_ceil(2);
+        }
+        side
+    }
+
+    /// The graphics cards of a run over a whole scan, the first one is that of the window.
+    /// Empty: without a card, or when the classifier does not fit the fast shader. The parts
+    /// are made at the first call.
+    pub(crate) fn cards(&self) -> &[CardForest] {
+        self.cards.get_or_init(|| {
+            let Some(main) = &self.gpu else { return Vec::new() };
+            let first = match CardForest::new(&main.device, &main.queue, main.features.clone(), &self.forest) {
+                Ok(Some(c)) => c,
+                Ok(None) => {
+                    log::info!("the classifier is too large for the fast shader, the general one is used");
+                    return Vec::new();
+                }
+                Err(e) => {
+                    log::warn!("the fast shader cannot be used, the general one is used: {e}");
+                    return Vec::new();
+                }
+            };
+            let mut cards = vec![first];
+            for (device, queue) in &self.helpers {
+                let made = GpuFeatures::new(device, queue).and_then(|f| CardForest::new(device, queue, Arc::new(f), &self.forest));
+                match made {
+                    Ok(Some(c)) => cards.push(c),
+                    Ok(None) => {}
+                    Err(e) => log::warn!("a second graphics card cannot be used: {e}"),
+                }
+            }
+            cards
+        })
+    }
+
+    /// The queue of the first card.
+    pub(crate) fn main_queue(&self) -> Option<&wgpu::Queue> {
+        self.gpu.as_ref().map(|g| &g.queue)
+    }
+
+    pub(crate) fn features(&self) -> &FeatureSet {
+        &self.set
+    }
+
+    pub(crate) fn window(&self) -> IntensityWindow {
+        self.window
     }
 
     /// As [`classify`](Self::classify). `gpu_uncertainty`: also read the probabilities back
@@ -177,14 +233,8 @@ impl Predictor {
         }
     }
 
-    fn run_gpu(
-        &self,
-        gpu: &GpuParts,
-        volume: &Volume,
-        region: VoxelBox,
-        cancel: &CancelToken,
-        with_uncertainty: bool,
-    ) -> Result<Prediction> {
+    /// A tile of this size (without its halo) fits the buffers of the card.
+    fn fits(&self, gpu: &GpuParts, t: [u32; 3]) -> bool {
         let limits = gpu.device.limits();
         let halo = self.set.halo();
         // Every buffer holds 4-byte numbers: the largest number of values in one buffer is
@@ -196,18 +246,39 @@ impl Predictor {
         let per_voxel = self.set.channels().max(6) as u128;
         let forest_voxels = u128::from(gpu.forest.max_voxels());
         let groups = limits.max_compute_workgroups_per_dimension;
-        let fits = |t: [u32; 3]| {
-            // Input block = tile plus the halo on both sides of each axis.
-            let input = [0, 1, 2].map(|a| u128::from(t[a]) + 2 * u128::from(halo[a]));
-            let core: u128 = t.iter().map(|&v| u128::from(v)).product();
-            input.iter().product::<u128>() <= values
-                && core * per_voxel <= values
-                && core <= forest_voxels
-                // One workgroup covers 8 x 8 voxels of one slice.
-                && input[0].div_ceil(8) <= groups.into()
-                && input[1].div_ceil(8) <= groups.into()
-                && input[2] <= groups.into()
+        // With large scales on a reduced copy, the largest input block of any level counts.
+        let reduced = self.set.is_reduced();
+        // Input block = tile plus the halo on both sides of each axis.
+        let halo = if reduced { [0, 0, 0] } else { halo };
+        let input = [0, 1, 2].map(|a| u128::from(t[a]) + 2 * u128::from(halo[a]));
+        let core: u128 = t.iter().map(|&v| u128::from(v)).product();
+        let largest = if reduced { rvox_features::largest_input(&self.set, t) } else { input.iter().product::<u128>() };
+        // The full-size level of a reduced set has its own, smaller halo.
+        let input = if reduced {
+            let full = rvox_features::levels(&self.set).iter().find(|l| l.factor == 1).map_or([0; 3], |l| l.set.halo());
+            [0, 1, 2].map(|a| u128::from(t[a]) + 2 * u128::from(full[a]))
+        } else {
+            input
         };
+        largest <= values
+            && core * per_voxel <= values
+            && core <= forest_voxels
+            // One workgroup covers 8 x 8 voxels of one slice.
+            && input[0].div_ceil(8) <= groups.into()
+            && input[1].div_ceil(8) <= groups.into()
+            && input[2] <= groups.into()
+    }
+
+    fn run_gpu(
+        &self,
+        gpu: &GpuParts,
+        volume: &Volume,
+        region: VoxelBox,
+        cancel: &CancelToken,
+        with_uncertainty: bool,
+    ) -> Result<Prediction> {
+        let fits = |t: [u32; 3]| self.fits(gpu, t);
+        let reduced = self.set.is_reduced();
         let side = GPU_TILE_SIDE.min(self.tile_limit.unwrap_or(u32::MAX));
         let tiles = plan_tiles(region, side, fits)
             .ok_or_else(|| Error::Gpu("the buffer limits of this device are too small for one tile".into()))?;
@@ -216,8 +287,13 @@ impl Predictor {
         let mut unsure: Option<BlockF32> = with_uncertainty.then(|| Block::new(region.size));
         for tile in tiles {
             cancel.check()?;
-            let raw = rvox_features::tile_input_raw(volume, tile, &self.set);
-            let features = gpu.features.compute_raw_to_buffer(&raw, self.window, &self.set)?;
+            let features = if reduced {
+                let levels = rvox_features::tile_levels(volume, tile, &self.set, self.window)?;
+                gpu.features.compute_levels_to_buffer(&levels, self.window, &self.set)?
+            } else {
+                let raw = rvox_features::tile_input_raw(volume, tile, &self.set);
+                gpu.features.compute_raw_to_buffer(&raw, self.window, &self.set)?
+            };
             let prediction = gpu.forest.predict(&features.buffer, features.voxels, features.channels)?;
             let classes = gpu.forest.read_labels(&prediction)?;
             if classes.len() != tile.voxels() {
@@ -233,11 +309,7 @@ impl Predictor {
     }
 
     fn run_cpu(&self, volume: &Volume, region: VoxelBox, cancel: &CancelToken) -> Result<Prediction> {
-        let halo = self.set.halo();
-        let fits = |t: [u32; 3]| {
-            let input: u128 = (0..3).map(|a| u128::from(t[a]) + 2 * u128::from(halo[a])).product();
-            input <= CPU_MAX_INPUT_VOXELS
-        };
+        let fits = |t: [u32; 3]| rvox_features::largest_input(&self.set, t) <= CPU_MAX_INPUT_VOXELS;
         let side = CPU_TILE_SIDE.min(self.tile_limit.unwrap_or(u32::MAX));
         let tiles = plan_tiles(region, side, fits)
             .ok_or_else(|| Error::invalid("the largest feature scale is too large, choose smaller scales"))?;
@@ -246,8 +318,7 @@ impl Predictor {
         let mut unsure: BlockF32 = Block::new(region.size);
         for tile in tiles {
             cancel.check()?;
-            let input = rvox_features::tile_input(volume, tile, &self.set, self.window);
-            let features = rvox_features::compute_features(&input, &self.set, cancel)?;
+            let features = rvox_features::compute_region(volume, tile, &self.set, self.window, cancel)?;
             let (classes, u) = rvox_forest::classify_blocks(&self.forest, &features, cancel)?;
             paste(&mut labels, region, tile, &classes.data);
             paste(&mut unsure, region, tile, &u.data);

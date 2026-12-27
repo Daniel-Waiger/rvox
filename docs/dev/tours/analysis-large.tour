@@ -1,0 +1,42 @@
+# Large feature sizes (computed on a reduced copy): turn on the sizes of 16 voxels, train on
+# the built-in phantom and look at the prediction. No dataset and no project are needed.
+#
+#   rvox --tour docs/dev/tours/analysis-large.tour --tour-out out/large
+
+window 1600 900
+phantom 128
+wait loaded
+tab slice
+wait settled
+section "Slice view" close
+section "Measure" close
+wait 0.5
+
+click train.paint
+drag slice.xy:0.72,0.50 slice.xy:0.77,0.50 dur=0.6
+key 2
+drag slice.xy:0.38,0.30 slice.xy:0.55,0.27 dur=0.8
+drag slice.xy:0.40,0.62 slice.xy:0.55,0.70 dur=0.8
+click text:Background
+drag slice.xy:0.05,0.06 slice.xy:0.25,0.05 dur=0.8
+drag slice.xy:0.94,0.60 slice.xy:0.94,0.92 dur=0.8
+
+# The id of a row of the grid points at its last box: the size of 16 voxels.
+section "Classifier" close
+section "Features" open
+wait 0.5
+click train.feature.smoothed
+click train.feature.blob
+wait 0.5
+shot large-01-features caption=off cursor=off
+move win:0.75,0.99
+wait 0.5
+shot m09-features-large crop=region.section.features,train.features-on pad=10 cursor=off
+click train.live
+wait settled
+wait 2
+shot large-02-trained caption=off cursor=off
+click train.check.strokes
+wait target train.check.confusion timeout=300
+wait 1
+shot large-03-check caption=off cursor=off

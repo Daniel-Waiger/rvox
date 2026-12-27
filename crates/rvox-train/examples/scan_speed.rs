@@ -1,0 +1,58 @@
+//! Speed of a run over a whole scan, in the ways that the program uses.
+//!
+//! `cargo run --release -p rvox-train --example scan_speed -- 1008 1008 439 [heavy] [u16]
+//! [version=1] [noise=60] [wrong=5] [samples=20000] [runs=3] [side=128] [ways=...]`
+//!
+//! `ways` is a list of: `file` (one card, tiles from the processor, to a file), `file2` (all
+//! cards), `picture` (one card, from the volume texture into the overlay), `picture2` (all
+//! cards), `both2` (all cards, picture and file: the 3-D view of the program).
+
+mod common;
+
+use rvox_core::{CancelToken, Dims, IntensityWindow, VoxelBox};
+use rvox_render::{BackendPref, GpuContext, VolumeRenderer, same_model_cards};
+use rvox_train::{Compute, Focus, Predictor, ScanRequest, Show, classify_scan};
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let numbers: Vec<u32> = args.iter().filter_map(|a| a.parse().ok()).collect();
+    let text = |key: &str| args.iter().find_map(|a| a.strip_prefix(key));
+    let value = |key: &str, or: u32| text(key).and_then(|v| v.parse().ok()).unwrap_or(or);
+    let has = |key: &str| args.iter().any(|a| a == key);
+    let d = Dims::new(numbers[0], numbers[1], numbers[2]);
+    let noise = value("noise=", 60) as i32;
+    let set = common::features(has("heavy"), value("version=", 1));
+    let volume = common::scan(d, noise, has("u16"));
+    let classifier = common::classifier(&set, noise, value("samples=", 20000), value("wrong=", 5));
+    let g = GpuContext::new_headless(BackendPref::Auto).unwrap();
+    let one = Compute::gpu(&g.device, &g.queue);
+    let all = one.clone().with_helpers(same_model_cards(&g.adapter_info));
+    println!("{}x{}x{} on {} ({:?}), {} channels, {} nodes", d.x, d.y, d.z, g.adapter_info.name, g.adapter_info.backend, set.channels(), classifier.forest.nodes.len());
+    let folder = std::env::temp_dir().join("rvox-scan-speed");
+    std::fs::create_dir_all(&folder).unwrap();
+    let file = folder.join("labels.rvseg");
+    let mut renderer = VolumeRenderer::new(&g.device, &g.queue, wgpu::TextureFormat::Rgba8UnormSrgb).unwrap();
+    for way in text("ways=").unwrap_or("file,file2,picture,picture2,both2").split(',') {
+        let shows = !way.starts_with("file");
+        if shows && !renderer.has_volume() {
+            renderer.set_volume(&g.device, &g.queue, &volume).unwrap();
+        }
+        let mut p = Predictor::new(&classifier, if way.ends_with('2') { &all } else { &one }, IntensityWindow::default()).unwrap();
+        p.set_tile_limit(value("side=", 128));
+        for run in 0..value("runs=", 3) {
+            let show = shows.then(|| {
+                renderer.begin_overlay(&g.device, d).unwrap();
+                Show { labels: renderer.overlay_texture().unwrap().texture().clone(), volume: renderer.volume_texture() }
+            });
+            let whole = VoxelBox::of_dims(d);
+            let focus = Focus::new(whole, [d.x as f32 / 2.0, d.y as f32 / 2.0, d.z as f32]);
+            let request = ScanRequest { volume: &volume, region: whole, file: (!way.starts_with("picture")).then_some(&file), show: show.as_ref(), focus: shows.then_some(&focus) };
+            let r = classify_scan(&p, request, &CancelToken::new(), None).unwrap();
+            println!(
+                "{way:<9} run {run}: {:>6.2} s, {:>6.1} Mvoxel/s, first tile {:.3} s, {} cards, {} of {} tiles from the texture",
+                r.seconds, d.voxels() as f64 / f64::from(r.seconds) / 1e6, r.first_seconds, r.cards, r.from_texture, r.tiles
+            );
+        }
+    }
+    let _ = std::fs::remove_dir_all(&folder);
+}

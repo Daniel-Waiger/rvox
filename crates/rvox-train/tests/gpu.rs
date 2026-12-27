@@ -117,5 +117,11 @@ fn a_device_that_is_too_small_falls_back() {
             assert!(!got.used_gpu, "{bytes} bytes");
             assert_eq!(got.labels, want.labels);
         }
+        // A run over the whole scan: the card gives its tiles back, the processor does them.
+        let dir = tempfile::tempdir().unwrap();
+        let out = dir.path().join("labels.rvseg");
+        let run = classify_volume(&p, s.volume(), &out, &cancel, None).unwrap();
+        assert!(run.complete && !run.used_gpu && run.cards == 0, "{bytes} bytes: {run:?}");
+        assert_eq!(DenseReader::<u8>::open(&out).unwrap().read_box(region).unwrap(), want.labels);
     }
 }

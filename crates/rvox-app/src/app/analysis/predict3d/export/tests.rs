@@ -1,9 +1,9 @@
 //! A prediction of the built-in phantom goes to files and comes back.
 
-use super::super::job::classify;
+use super::super::job::{Work, classify};
 use super::*;
 use rvox_core::{FeatureKind, IntensityWindow, Neighbourhood, Volume, phantom};
-use rvox_train::{Compute, Session, feature_set_um};
+use rvox_train::{Compute, Focus, Session, feature_set_um};
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -14,6 +14,11 @@ fn class(name: &str, color: [u8; 3]) -> ClassDef {
 
 /// A classifier of three classes that was trained on the phantom, and its label file.
 fn predicted(volume: &Volume, folder: &Path) -> (PathBuf, Vec<ClassDef>) {
+    predicted_in(volume, folder, VoxelBox::of_dims(volume.dims()))
+}
+
+/// The same, only the voxels of a box.
+fn predicted_in(volume: &Volume, folder: &Path, region: VoxelBox) -> (PathBuf, Vec<ClassDef>) {
     let classes = vec![class("Particle", [255, 214, 64]), class("Body / rest?", [48, 140, 255]), class("Background", [150, 40, 130])];
     let voxel = volume.spacing_um()[0];
     let set = feature_set_um(&[(FeatureKind::Smoothed, voxel)], voxel, Neighbourhood::Volume3D);
@@ -33,8 +38,17 @@ fn predicted(volume: &Volume, folder: &Path) -> (PathBuf, Vec<ClassDef>) {
     }
     let classifier = session.classifier().expect("trained").clone();
     let labels = folder.join("labels.rvseg");
-    let run = classify(volume, &classifier, &Compute::cpu(), &labels, &CancelToken::new(), &Progress::default()).unwrap();
-    assert!(!run.used_gpu);
+    let work = Work {
+        volume: volume.clone(),
+        classifier,
+        compute: Compute::cpu(),
+        path: labels.clone(),
+        region,
+        show: None,
+        focus: Arc::new(Focus::new(region, [0.0; 3])),
+    };
+    let run = classify(work, &CancelToken::new(), &Progress::default()).unwrap();
+    assert!(!run.used_gpu && run.complete);
     (labels, classes)
 }
 
@@ -49,6 +63,7 @@ fn spec(volume: &Volume, labels: PathBuf, classes: Vec<ClassDef>, folder: PathBu
         classes,
         classifier: Some(("demo".into(), 2)),
         current: true,
+        region: None,
     }
 }
 
@@ -117,6 +132,42 @@ fn an_export_reads_back_as_the_prediction() {
     assert!(info.contains("\"prediction_current\": false"));
 }
 
+/// A prediction of the clip box only: the files have the size of the volume, 0 outside the box
+/// in the class map and in every mask, and the info file says so.
+#[test]
+fn an_export_of_a_box_says_what_is_not_classified() {
+    let volume = phantom::cube(24);
+    let d = volume.dims();
+    let dir = tempfile::tempdir().unwrap();
+    let region = VoxelBox::new([3, 0, 5], [10, 24, 7]);
+    let (labels, classes) = predicted_in(&volume, dir.path(), region);
+    let whole = predicted(&volume, &{
+        let f = dir.path().join("whole");
+        std::fs::create_dir(&f).unwrap();
+        f
+    });
+    let all = DenseReader::<u8>::open(&whole.0).unwrap().read_box(VoxelBox::of_dims(d)).unwrap().data;
+    let spec = ExportSpec { region: Some(region), ..spec(&volume, labels, classes, dir.path().to_path_buf(), ExportFormat::TiffSlices) };
+    let done = export(&spec, &CancelToken::new(), &Progress::default()).unwrap();
+    let map = read_stack(&done.folder.join("class-map"), d);
+    let masks: Vec<Vec<u8>> =
+        spec.classes.iter().enumerate().map(|(i, c)| read_stack(&done.folder.join("masks").join(safe_name(i + 1, &c.name)), d)).collect();
+    for z in 0..d.z {
+        for y in 0..d.y {
+            for x in 0..d.x {
+                let i = d.index(x, y, z);
+                let inside = !region.intersect(&VoxelBox::new([x, y, z], [1; 3])).is_empty();
+                assert_eq!(map[i], if inside { all[i] } else { 0 });
+                assert_eq!(masks.iter().filter(|m| m[i] == 255).count(), usize::from(inside));
+            }
+        }
+    }
+    let info: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(done.folder.join(INFO_FILE)).unwrap()).unwrap();
+    assert_eq!(info["whole_scan_classified"], false);
+    assert_eq!(info["classified_box"]["first_voxel_xyz"], serde_json::json!([3, 0, 5]));
+    assert!(info["class_map_values"].as_str().unwrap().contains("0 = not classified"));
+}
+
 #[test]
 fn a_cancelled_or_failed_export_leaves_no_folder() {
     let work = tempfile::tempdir().unwrap();
@@ -169,7 +220,7 @@ fn a_cancelled_or_failed_export_leaves_no_folder() {
     assert!(empty());
 
     // The folder of a running export is marked, and goes away when it is not kept.
-    let unfinished = Unfinished::create(out.path()).unwrap();
+    let unfinished = Unfinished::create(out.path(), FOLDER).unwrap();
     assert!(unfinished.path().join(MARKER_FILE).exists());
     drop(unfinished);
     assert!(empty());

@@ -13,19 +13,19 @@
 //! While the export runs the folder has the file `EXPORT-NOT-COMPLETE.txt`. A cancelled or
 //! failed export deletes its folder.
 
+use super::super::export_folder::{Unfinished, check_space, free_bytes};
+#[cfg(test)]
+use super::super::export_folder::MARKER_FILE;
 use rvox_core::{CancelToken, ClassDef, Dims, Error, Progress, Result, VoxelBox};
 use rvox_labels::DenseReader;
-use rvox_ui_analysis::{ExportFormat, ExportState, export_bytes, size_text};
+use rvox_ui_analysis::{ExportFormat, ExportState, export_bytes};
 use std::fs::File;
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 /// The folder that an export makes; "-2", "-3" and so on when it is taken.
 const FOLDER: &str = "prediction";
 pub const INFO_FILE: &str = "prediction-info.json";
-pub const MARKER_FILE: &str = "EXPORT-NOT-COMPLETE.txt";
-/// Free space that must stay on the disk after the export, in bytes.
-const SPARE_BYTES: u64 = 100 << 20;
 /// Slices of one slab that is read at once (at most this many voxels).
 const SLAB_VOXELS: usize = 1 << 27;
 
@@ -47,6 +47,8 @@ pub struct ExportSpec {
     pub classifier: Option<(String, u32)>,
     /// The prediction was made with the classifier in force.
     pub current: bool,
+    /// The box of voxels that have a class; all others are 0. `None`: every voxel has one.
+    pub region: Option<VoxelBox>,
 }
 
 /// What an export wrote.
@@ -68,84 +70,6 @@ pub fn safe_name(number: usize, class: &str) -> String {
         .map(|c| if c.is_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
         .collect();
     if clean.is_empty() { number.to_string() } else { format!("{number}_{clean}") }
-}
-
-/// Bytes that the user can still write into `folder`; `None` when the system does not say.
-#[cfg(windows)]
-pub fn free_bytes(folder: &Path) -> Option<u64> {
-    use std::os::windows::ffi::OsStrExt;
-    #[link(name = "kernel32")]
-    unsafe extern "system" {
-        fn GetDiskFreeSpaceExW(directory: *const u16, free_to_caller: *mut u64, total: *mut u64, free: *mut u64) -> i32;
-    }
-    let wide: Vec<u16> = folder.as_os_str().encode_wide().chain(Some(0)).collect();
-    let mut available = 0u64;
-    // SAFETY: `wide` ends with a zero and lives through the call. The function writes one u64
-    // to `available`; the two other results are not asked for (null is allowed for them).
-    let ok = unsafe { GetDiskFreeSpaceExW(wide.as_ptr(), &mut available, std::ptr::null_mut(), std::ptr::null_mut()) };
-    (ok != 0).then_some(available)
-}
-
-#[cfg(not(windows))]
-pub fn free_bytes(_folder: &Path) -> Option<u64> {
-    None
-}
-
-/// Refuse an export that does not fit on the disk. `free`: see [`free_bytes`].
-fn check_space(need: u64, free: Option<u64>) -> Result<()> {
-    match free {
-        Some(free) if free < need.saturating_add(SPARE_BYTES) => Err(Error::other(format!(
-            "there is not enough free space on the disk: the export needs about {}, {} is free",
-            size_text(need),
-            size_text(free)
-        ))),
-        _ => Ok(()),
-    }
-}
-
-/// The folder of a running export. It is deleted unless [`Unfinished::keep`] is called.
-struct Unfinished(Option<PathBuf>);
-
-impl Unfinished {
-    /// Make a new folder in `parent` and mark it as not complete.
-    fn create(parent: &Path) -> Result<Self> {
-        for n in 1..1000 {
-            let path = parent.join(if n == 1 { FOLDER.to_string() } else { format!("{FOLDER}-{n}") });
-            match std::fs::create_dir(&path) {
-                Ok(()) => {
-                    let folder = Self(Some(path.clone()));
-                    let marker = path.join(MARKER_FILE);
-                    std::fs::write(&marker, "The export did not end. The files in this folder are not complete.\n")
-                        .map_err(|e| Error::io(&marker, e))?;
-                    return Ok(folder);
-                }
-                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
-                Err(e) => return Err(Error::io(&path, e)),
-            }
-        }
-        Err(Error::other("the chosen folder has too many folders of earlier exports"))
-    }
-
-    fn path(&self) -> PathBuf {
-        self.0.clone().unwrap_or_default()
-    }
-
-    fn keep(mut self) -> Result<PathBuf> {
-        let path = self.path();
-        let marker = path.join(MARKER_FILE);
-        std::fs::remove_file(&marker).map_err(|e| Error::io(&marker, e))?;
-        self.0 = None;
-        Ok(path)
-    }
-}
-
-impl Drop for Unfinished {
-    fn drop(&mut self) {
-        // Only a folder that this export made itself.
-        if let Some(path) = &self.0 {
-            let _ = std::fs::remove_dir_all(path);
-        }
-    }
 }
 
 /// One volume that is written: all voxels of the class map, or the mask of one class.
@@ -222,8 +146,16 @@ fn info(spec: &ExportSpec) -> serde_json::Value {
         "resolution": "The size and the voxel size are those of the volume as it was loaded. With a decimation step above 1, one voxel here stands for that many voxels of the stored scan on each axis.",
         "slice_numbering": "TIFF files are XY slices numbered from 0, as in the program.",
         "class_map": class_map,
-        "class_map_values": "the class number of the voxel",
-        "mask_values": "255 = the voxel has the class, 0 = it has not",
+        "class_map_values": match spec.region {
+            None => "the class number of the voxel",
+            Some(_) => "the class number of the voxel; 0 = not classified, the voxel is outside classified_box",
+        },
+        "mask_values": match spec.region {
+            None => "255 = the voxel has the class, 0 = it has not",
+            Some(_) => "255 = the voxel has the class, 0 = it has not or it was not classified (outside classified_box)",
+        },
+        "whole_scan_classified": spec.region.is_none(),
+        "classified_box": spec.region.map(|b| serde_json::json!({ "first_voxel_xyz": b.origin, "size_voxels_xyz": b.size })),
         "classes": classes,
     })
 }
@@ -244,7 +176,7 @@ pub fn export(spec: &ExportSpec, cancel: &CancelToken, progress: &Progress) -> R
     progress.set_done(0);
     progress.set_total(need);
 
-    let unfinished = Unfinished::create(&spec.folder)?;
+    let unfinished = Unfinished::create(&spec.folder, FOLDER)?;
     let root = unfinished.path();
     let folder = |path: PathBuf| std::fs::create_dir_all(&path).map_err(|e| Error::io(&path, e)).map(|()| Target::Slices(path));
     let volume = |path: PathBuf| {

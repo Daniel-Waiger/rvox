@@ -2475,6 +2475,7 @@ dependencies = [
  "rvox-objects",
  "rvox-pick",
  "rvox-project",
+ "serde",
  "serde_json",
  "tempfile",
 ]
@@ -2699,6 +2700,7 @@ dependencies = [
 name = "rvox-train"
 version = "0.2.1"
 dependencies = [
+ "bytemuck",
  "log",
  "pollster",
  "rvox-core",
@@ -2707,6 +2709,7 @@ dependencies = [
  "rvox-forest",
  "rvox-forest-gpu",
  "rvox-labels",
+ "rvox-render",
  "serde",
  "serde_json",
  "tempfile",

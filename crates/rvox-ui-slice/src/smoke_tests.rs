@@ -969,16 +969,18 @@ struct Painting {
     above: Option<(egui::TextureHandle, f32)>,
     events: Vec<BrushEvent>,
     radius_delta: i32,
+    wipe: Option<f32>,
 }
 
 impl Painting {
     fn with_brush(radius: f32) -> Self {
-        Self { brush: Some(Brush { radius, erase: false }), below: None, above: None, events: vec![], radius_delta: 0 }
+        Self { brush: Some(Brush { radius, erase: false }), below: None, above: None, events: vec![], radius_delta: 0, wipe: None }
     }
 
     fn run(&mut self, f: &mut Fixture, events: Vec<Event>) -> SliceViewOutput {
         let Fixture { h, viewer, tex, list, tool, slice, count, selected, px, extras, finished, picks, .. } = f;
         let layer = |l: &Option<(egui::TextureHandle, f32)>| l.clone();
+        let wipe = self.wipe;
         let (below, above) = (layer(&self.below), layer(&self.above));
         let brush = self.brush;
         let mut out = SliceViewOutput::default();
@@ -998,6 +1000,7 @@ impl Painting {
                 below: below.as_ref().map(|(t, o)| OverlayLayer { texture: t, opacity: *o }),
                 above: above.as_ref().map(|(t, o)| OverlayLayer { texture: t, opacity: *o }),
                 brush,
+                wipe,
             };
             out = viewer.show_painted(ui, input, extras.clone(), paint);
         });
@@ -1302,6 +1305,7 @@ fn overlays_are_drawn_in_fitted_and_zoomed_views() {
                     below: p.below.as_ref().map(|(t, o)| OverlayLayer { texture: t, opacity: *o }),
                     above: p.above.as_ref().map(|(t, o)| OverlayLayer { texture: t, opacity: *o }),
                     brush: p.brush,
+                    wipe: p.wipe,
                 };
                 viewer.show_painted(ui, input, SliceViewExtras::default(), paint);
             }
@@ -1330,4 +1334,68 @@ fn overlays_are_drawn_in_fitted_and_zoomed_views() {
     p.below = Some((load(&f, "other", 100, 60), 1.0));
     let other = p.below.as_ref().unwrap().0.id();
     assert!(drawn(&mut f, &mut p, other).is_empty());
+}
+
+// ---- wipe line -------------------------------------------------------------------
+
+/// The centre of the handle of the wipe line. The view of the fixtures is the whole window.
+fn handle_at(f: &Fixture, wipe: f32) -> Pos2 {
+    let rect = f.viewer.last_rect_for_tests().expect("shown");
+    crate::wipe_geometry(rect, wipe).1
+}
+
+#[test]
+fn the_wipe_handle_moves_the_line_and_never_paints() {
+    let (mut f, mut p) = brush_fixture(10.0);
+    p.wipe = Some(0.5);
+    p.run(&mut f, vec![]);
+    let handle = handle_at(&f, 0.5);
+    let to = pos2(handle.x + 100.0, handle.y - 30.0);
+    p.run(&mut f, vec![Event::PointerMoved(handle)]);
+    let o = p.run(&mut f, vec![press(handle, true)]);
+    assert!(o.brush_events.is_empty(), "a press on the handle is no stroke");
+    let o = p.run(&mut f, vec![Event::PointerMoved(to)]);
+    let rect = f.viewer.last_rect_for_tests().unwrap();
+    let want = (to.x - rect.left()) / rect.width();
+    assert!(o.wipe.is_some_and(|w| (w - want).abs() < 1e-3), "{:?} {want}", o.wipe);
+    p.wipe = o.wipe;
+    p.run(&mut f, vec![press(to, false)]);
+    assert!(p.events.is_empty());
+    // After the release the line does not follow the pointer.
+    assert_eq!(p.run(&mut f, vec![Event::PointerMoved(handle)]).wipe, None);
+}
+
+#[test]
+fn painting_works_beside_the_handle_and_a_stroke_crosses_it() {
+    let (mut f, mut p) = brush_fixture(5.0);
+    p.wipe = Some(0.5);
+    p.run(&mut f, vec![]);
+    let handle = handle_at(&f, 0.5);
+    // On the line, away from the handle: a stroke, and the line stays.
+    let start = pos2(handle.x, handle.y - 100.0);
+    p.drag(&mut f, &[start, pos2(handle.x + 20.0, start.y)]);
+    assert!(matches!(p.events.first(), Some(BrushEvent::Begin(_))), "{:?}", p.events);
+    p.events.clear();
+    // A stroke that starts elsewhere goes on across the handle.
+    let beside = pos2(handle.x - 60.0, handle.y);
+    p.drag(&mut f, &[beside, handle, pos2(handle.x + 60.0, handle.y)]);
+    assert_eq!(p.events.iter().filter(|e| matches!(e, BrushEvent::Begin(_))).count(), 1);
+    assert!(p.events.iter().any(|e| matches!(e, BrushEvent::Move(_))));
+}
+
+#[test]
+fn without_a_brush_the_handle_still_wins_over_the_tools() {
+    let (mut f, mut p) = brush_fixture(5.0);
+    p.brush = None;
+    p.wipe = Some(0.5);
+    f.tool = Tool::Line;
+    p.run(&mut f, vec![]);
+    let handle = handle_at(&f, 0.5);
+    p.drag(&mut f, &[handle, pos2(handle.x + 80.0, handle.y - 50.0)]);
+    assert!(f.finished.is_empty(), "no line was drawn: {:?}", f.finished);
+    f.tool = Tool::Pointer;
+    p.run(&mut f, vec![]);
+    let again = handle_at(&f, 0.5);
+    p.drag(&mut f, &[again, pos2(handle.x + 40.0, handle.y)]);
+    assert!(f.picks.is_empty(), "the crosshair did not move");
 }

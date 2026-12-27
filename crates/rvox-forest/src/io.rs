@@ -88,6 +88,7 @@ mod tests {
             version: 3,
             classes: ["a", "b"].map(|n| ClassDef { name: n.into(), color: [1, 2, 3] }).to_vec(),
             features: FeatureSet {
+                version: 0,
                 neighbourhood: Neighbourhood::Volume3D,
                 features: vec![FeatureSpec { kind: FeatureKind::Smoothed, sigma_vox: 1.6 }],
             },

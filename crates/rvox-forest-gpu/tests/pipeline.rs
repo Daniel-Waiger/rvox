@@ -35,6 +35,7 @@ fn gpu_and_cpu_classify_a_tile_the_same() {
     let d = volume.dims();
     for neighbourhood in [Neighbourhood::Volume3D, Neighbourhood::Slice2D] {
         let set = FeatureSet {
+            version: 0,
             neighbourhood,
             features: vec![
                 FeatureSpec { kind: FeatureKind::Smoothed, sigma_vox: 1.0 },
