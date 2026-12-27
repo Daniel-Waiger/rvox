@@ -79,7 +79,7 @@ fn the_volume_holds_the_ids_of_the_table() {
     let bytes = std::fs::read(nrrd.folder.join("id-map.nrrd")).unwrap();
     let body = &bytes[bytes.len() - 2 * DIMS.voxels()..];
     assert!(String::from_utf8_lossy(&bytes[..bytes.len() - body.len()]).contains("type: uint16"));
-    let again: Vec<u32> = body.chunks_exact(2).map(|b| u32::from(u16::from_le_bytes([b[0], b[1]]))).collect();
+    let again: Vec<u32> = body.as_chunks::<2>().0.iter().map(|&b| u32::from(u16::from_le_bytes(b))).collect();
     assert_eq!(again, ids);
 
     // A cancelled export leaves nothing.
