@@ -116,6 +116,13 @@ pub fn features_panel(ui: &mut Ui, state: &mut FeaturesState) -> bool {
     changed
 }
 
+/// The line under the grid for a classifier whose large sizes are computed the older way.
+pub fn older_version_note(ui: &mut Ui) {
+    let text = "Made with an older version: large sizes are computed on the full volume, which is slower. \
+                Change a feature to use the new way, then train again.";
+    tip(ui.add(egui::Label::new(egui::RichText::new(text).weak().small()).wrap()), "train.features-old");
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

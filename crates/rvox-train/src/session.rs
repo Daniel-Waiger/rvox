@@ -1,10 +1,12 @@
 //! One open scan of the training screen.
 
+use crate::check::{self, OwnRows, Score, stroke_groups};
 use crate::compute::Compute;
 use crate::predictor::{Prediction, Predictor};
 use crate::samples::{ScanSamples, features_key};
 use rvox_core::{
-    CancelToken, ClassDef, Error, FeatureSet, IntensityWindow, PixelClassifier, Result, TrainingInfo, Volume, VoxelBox,
+    CancelToken, ClassDef, Error, FeatureSet, IntensityWindow, PixelClassifier, Progress, Result, TrainingInfo, Volume,
+    VoxelBox,
 };
 use rvox_features_gpu::GpuFeatures;
 use rvox_forest::{TrainOptions, TrainingSet};
@@ -43,6 +45,52 @@ pub enum SessionEvent {
     TrainFailed(String),
     Predicted { region: VoxelBox, prediction: Prediction },
     PredictFailed(String),
+    /// A score of [`Session::check_strokes`] or [`Session::score_scan`] is ready.
+    Checked(Box<CheckReport>),
+    CheckFailed(String),
+}
+
+/// What a score was made from.
+#[derive(Clone, Debug, PartialEq)]
+pub enum CheckKind {
+    /// Whole strokes of the open scan were left out of the training.
+    Strokes,
+    /// The painted voxels of another scan.
+    Scan {
+        id: String,
+        /// `None`: the classifier was applied as it is, it was not trained on this scan.
+        /// `Some`: it was, so a classifier was trained again without it, on these scans.
+        trained_again_on: Option<Vec<String>>,
+        /// The stored rows of the scan do not fit its painted voxels any more.
+        rows_are_old: bool,
+    },
+}
+
+/// A score and its origin.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CheckReport {
+    pub kind: CheckKind,
+    pub score: Score,
+    /// Scans whose rows were not used in a training (other features or classes).
+    pub skipped_scans: Vec<String>,
+}
+
+/// The painted voxels of another scan, to score the classifier on them.
+pub struct ScanCheck {
+    /// The stored rows of that scan.
+    pub target: ScanSamples,
+    /// The label file of that scan, for the number of its strokes.
+    pub labels: std::path::PathBuf,
+    /// The classifier of the session saw the scan: train again without it.
+    pub retrain: Option<Retrain>,
+}
+
+/// The training of a classifier that leaves one scan out.
+pub struct Retrain {
+    /// The painted voxels of the open scan take part.
+    pub own: bool,
+    /// Stored rows of the other scans that take part (not of the scan that is scored).
+    pub others: Vec<ScanSamples>,
 }
 
 /// A running background job. Dropping it cancels it.
@@ -55,6 +103,11 @@ impl<T> Drop for Job<T> {
     fn drop(&mut self) {
         self.cancel.cancel();
     }
+}
+
+/// Rows fit a classifier with these features, classes and channels.
+fn rows_fit(rows: &ScanSamples, key: &str, classes: usize, channels: usize) -> bool {
+    rows.features_key == key && rows.classes == classes && rows.check().is_ok_and(|n| n == channels || rows.is_empty())
 }
 
 /// What the training thread sends back.
@@ -94,6 +147,8 @@ pub struct Session {
     classifier_version: u64,
     train_job: Option<Job<Trained>>,
     predict_job: Option<Job<Predicted>>,
+    check_job: Option<Job<std::result::Result<CheckReport, String>>>,
+    check_progress: Progress,
     /// Events that are ready at once.
     waiting: Vec<SessionEvent>,
     predictors: Arc<Mutex<PredictorCache>>,
@@ -121,6 +176,8 @@ impl Session {
             classifier_version: 0,
             train_job: None,
             predict_job: None,
+            check_job: None,
+            check_progress: Progress::default(),
             waiting: Vec::new(),
             predictors: Arc::default(),
         }
@@ -128,6 +185,14 @@ impl Session {
 
     pub fn scan(&self) -> &str {
         &self.scan
+    }
+
+    /// The open volume is this scan of a project from now on (its rows carry this id).
+    pub fn set_scan(&mut self, scan: &str) {
+        if self.scan != scan {
+            self.scan = scan.to_string();
+            self.version += 1;
+        }
     }
 
     pub fn volume(&self) -> &Volume {
@@ -149,6 +214,9 @@ impl Session {
         }
         let places = new_places(&self.classes, &classes);
         let moved = places.iter().enumerate().any(|(old, &new)| new != Some(old));
+        if moved || classes.len() != self.classes.len() {
+            self.check_job = None;
+        }
         if moved {
             self.move_labels(&places);
             self.forget_classifier();
@@ -312,13 +380,200 @@ impl Session {
         }
     }
 
+    /// Start a score on held-out strokes in a background thread: the painted areas of this
+    /// scan are split into groups of strokes; each group in turn is left out of a training
+    /// (on the rest and on `others`) and classified. A newer check replaces an older one.
+    /// Training and prediction go on. The result is [`SessionEvent::Checked`].
+    pub fn check_strokes(&mut self, others: Vec<ScanSamples>, opts: TrainOptions) {
+        self.check_job = None;
+        let source = self.row_source();
+        let version = self.version;
+        let known = self.rows.as_ref().filter(|r| r.0 == version).map(|r| r.1.clone());
+        // The same choice of voxels as a training; rows kept from one are in this order.
+        let points = self.points();
+        let labels = self.labels.clone();
+        let progress = Progress::default();
+        self.check_progress = progress.clone();
+        self.start_check(move |cancel| {
+            if source.features.channels() == 0 {
+                return Err("Turn on at least one feature.".to_string());
+            }
+            let rows = match known {
+                Some(rows) => rows,
+                None => source.rows(&points, cancel).map_err(check_failed)?,
+            };
+            // Strokes are found on all painted voxels, not only on the sample: a sample of a
+            // large stroke would fall apart into several.
+            let voxels: Vec<([u32; 3], u8)> =
+                labels.labelled().into_iter().filter(|&(_, c)| usize::from(c) < source.classes).collect();
+            cancel.check().map_err(check_failed)?;
+            let groups = stroke_groups(&voxels);
+            let of: std::collections::HashMap<[u32; 3], u32> = voxels.iter().zip(&groups).map(|(v, &g)| (v.0, g)).collect();
+            // Numbers from 0 again, over the strokes that the sample holds.
+            let mut number = std::collections::HashMap::new();
+            let stroke_of_row: Vec<u32> = points
+                .iter()
+                .map(|p| {
+                    let next = number.len() as u32;
+                    *number.entry(of.get(&p.0).copied().unwrap_or(u32::MAX)).or_insert(next)
+                })
+                .collect();
+            if stroke_of_row.len() != rows.len() {
+                return Err("The painted voxels changed during the check. Start it again.".to_string());
+            }
+            let channels = source.features.channels();
+            let key = features_key(&source.features, smallest_voxel_um(&source.volume));
+            let mut used = Vec::new();
+            let mut skipped_scans = Vec::new();
+            for other in others.iter().filter(|o| o.scan != source.scan) {
+                if rows_fit(other, &key, source.classes, channels) {
+                    used.push(other);
+                } else {
+                    skipped_scans.push(other.scan.clone());
+                }
+            }
+            let own = OwnRows { samples: &rows, stroke_of_row: &stroke_of_row };
+            let score = check::held_out(own, &used, source.classes, channels, &opts, cancel, &progress).map_err(check_failed)?;
+            Ok(CheckReport { kind: CheckKind::Strokes, score, skipped_scans })
+        });
+    }
+
+    /// Score the classifier of this session on the painted voxels of another scan, in a
+    /// background thread. When the classifier was trained on that scan, `job.retrain` says
+    /// what to train a new one on, without that scan.
+    pub fn score_scan(&mut self, job: ScanCheck, opts: TrainOptions) {
+        self.check_job = None;
+        let source = self.row_source();
+        let Some(classifier) = self.classifier.clone() else {
+            self.waiting.push(SessionEvent::CheckFailed("Train a classifier first.".into()));
+            return;
+        };
+        let version = self.version;
+        let known = self.rows.as_ref().filter(|r| r.0 == version).map(|r| r.1.clone());
+        let points = if job.retrain.as_ref().is_some_and(|r| r.own) && known.is_none() { self.points() } else { Vec::new() };
+        self.check_progress = Progress::default();
+        self.start_check(move |cancel| {
+            let started = Instant::now();
+            let ScanCheck { target, labels, retrain } = job;
+            let channels = source.features.channels();
+            let key = features_key(&source.features, smallest_voxel_um(&source.volume));
+            let classes = classifier.classes.len();
+            if !rows_fit(&target, &key, classes, channels) || target.is_empty() {
+                return Err("The stored samples of that scan have other features or classes. Open the scan, save, and try again.".to_string());
+            }
+            // The strokes of the scan, for the line under the score. Without the label file
+            // the number is not known.
+            let painted = LabelVolume::load(&labels).ok().map(|l| l.labelled());
+            let mut strokes = vec![0u32; classes];
+            let mut rows_are_old = false;
+            if let Some(voxels) = &painted {
+                let groups = stroke_groups(voxels);
+                let mut seen = std::collections::BTreeSet::new();
+                for (v, g) in voxels.iter().zip(groups) {
+                    if seen.insert(g)
+                        && let Some(n) = strokes.get_mut(usize::from(v.1))
+                    {
+                        *n += 1;
+                    }
+                }
+                for (k, n) in target.samples_per_class().into_iter().enumerate().take(classes) {
+                    let painted = voxels.iter().filter(|v| usize::from(v.1) == k).count().min(MAX_PER_CLASS);
+                    rows_are_old |= painted as u64 != n;
+                }
+            }
+            let mut skipped_scans = Vec::new();
+            let (forest, trained_again_on) = match retrain {
+                None => (classifier.forest.clone(), None),
+                Some(plan) => {
+                    let mut x = Vec::new();
+                    let mut y = Vec::new();
+                    let mut scans = Vec::new();
+                    if plan.own {
+                        let own = match known {
+                            Some(rows) => rows,
+                            None => source.rows(&points, cancel).map_err(check_failed)?,
+                        };
+                        if !own.is_empty() {
+                            scans.push(own.scan.clone());
+                        }
+                        x = own.x;
+                        y = own.y;
+                    }
+                    for other in plan.others.iter().filter(|o| o.scan != target.scan && !(plan.own && o.scan == source.scan)) {
+                        if !rows_fit(other, &key, classes, channels) {
+                            skipped_scans.push(other.scan.clone());
+                        } else if !other.is_empty() {
+                            x.extend_from_slice(&other.x);
+                            y.extend_from_slice(&other.y);
+                            scans.push(other.scan.clone());
+                        }
+                    }
+                    if scans.is_empty() {
+                        return Err("The classifier was trained on this scan only: there is nothing to train a second one on.".to_string());
+                    }
+                    let set = TrainingSet { num_features: channels, num_classes: classes, x, y };
+                    let trained = rvox_forest::train(&set, &opts, cancel).map_err(check_failed)?;
+                    (trained.forest, Some(scans))
+                }
+            };
+            let confusion = check::score_rows(&forest, &target, cancel).map_err(check_failed)?;
+            if painted.is_none() {
+                strokes.clear();
+            }
+            let score = Score { confusion, strokes, untested: Vec::new(), folds: 0, seconds: started.elapsed().as_secs_f32() };
+            Ok(CheckReport {
+                kind: CheckKind::Scan { id: target.scan.clone(), trained_again_on, rows_are_old },
+                score,
+                skipped_scans,
+            })
+        });
+    }
+
+    fn start_check(&mut self, work: impl FnOnce(&CancelToken) -> std::result::Result<CheckReport, String> + Send + 'static) {
+        let cancel = CancelToken::new();
+        let stop = cancel.clone();
+        let (send, result) = channel();
+        let spawned = std::thread::Builder::new().name("rvox-check".into()).spawn(move || {
+            let _ = send.send(work(&stop));
+        });
+        match spawned {
+            Ok(_) => self.check_job = Some(Job { cancel, result }),
+            Err(e) => self.waiting.push(SessionEvent::CheckFailed(format!("The check could not start: {e}"))),
+        }
+    }
+
+    /// Stop a running check; its result is dropped.
+    pub fn cancel_check(&mut self) {
+        self.check_job = None;
+    }
+
+    /// Share of the running check that is done (`None`: no check runs or the share is not known).
+    pub fn check_progress(&self) -> Option<f32> {
+        self.check_job.as_ref().filter(|_| self.check_progress.total() > 0).map(|_| self.check_progress.fraction())
+    }
+
+    /// True while a check runs.
+    pub fn is_checking(&self) -> bool {
+        self.check_job.is_some()
+    }
+
+    fn row_source(&self) -> RowSource {
+        RowSource {
+            scan: self.scan.clone(),
+            volume: self.volume.clone(),
+            features: self.features.clone(),
+            window: self.window,
+            classes: self.classes.len(),
+        }
+    }
+
     /// Stop the running training and prediction. Their results are dropped, so the classifier,
-    /// the labels and the features stay as they are.
+    /// the labels and the features stay as they are. A check goes on.
     pub fn cancel(&mut self) {
         // Dropping a job cancels it and closes the channel of its result.
         self.train_job = None;
         self.predict_job = None;
-        self.waiting.clear();
+        self.waiting.retain(|e| matches!(e, SessionEvent::CheckFailed(_)));
     }
 
     /// Classify `region` in a background thread with the newest classifier. A newer call
@@ -408,12 +663,28 @@ impl Session {
                 }
             }
         }
+        if let Some(job) = &self.check_job {
+            match job.result.try_recv() {
+                Ok(done) => {
+                    self.check_job = None;
+                    events.push(match done {
+                        Ok(report) => SessionEvent::Checked(Box::new(report)),
+                        Err(text) => SessionEvent::CheckFailed(text),
+                    });
+                }
+                Err(TryRecvError::Empty) => {}
+                Err(TryRecvError::Disconnected) => {
+                    self.check_job = None;
+                    events.push(SessionEvent::CheckFailed("The check stopped because of an internal error.".into()));
+                }
+            }
+        }
         events
     }
 
     /// True while there is work or an event that [`poll`](Self::poll) has not given yet.
     pub fn is_busy(&self) -> bool {
-        self.train_job.is_some() || self.predict_job.is_some() || !self.waiting.is_empty()
+        self.train_job.is_some() || self.predict_job.is_some() || self.check_job.is_some() || !self.waiting.is_empty()
     }
 
     /// The newest classifier; name "" and version 0 until stored in the project.
@@ -433,6 +704,7 @@ impl Session {
         self.classifier_version += 1;
         self.train_job = None;
         self.predict_job = None;
+        self.check_job = None;
     }
 }
 
@@ -485,6 +757,14 @@ impl RowSource {
 
 fn failed(e: Error) -> String {
     format!("Training failed: {e}")
+}
+
+fn check_failed(e: Error) -> String {
+    match e {
+        // The words of the check itself.
+        Error::Invalid(text) => text,
+        e => format!("The check failed: {e}"),
+    }
 }
 
 /// Join the rows, train the forest and describe the result.

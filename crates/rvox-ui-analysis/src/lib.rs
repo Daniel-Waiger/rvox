@@ -32,6 +32,7 @@
 //!
 //! The help topics of the controls are registered in `rvox-ui-help/src/topics.rs`.
 
+pub mod check;
 pub mod classifier;
 pub mod common;
 pub mod compare;
@@ -50,6 +51,7 @@ pub mod run_all;
 pub mod scan_table;
 pub mod training;
 
+pub use check::{CheckClassView, CheckResultView, CheckScanView, CheckView};
 pub use classifier::{BrushTool, ClassView, ClassifierAction, ClassifierState, ClassifierView, PaintIn, classifier_panel};
 pub use common::{ResultMark, ReviewMark, RunView};
 pub use compare::{CompareAction, CompareGroupView, ComparePointView, CompareState, CompareView, compare_view};
@@ -69,7 +71,7 @@ pub use prediction::{
 pub use project_tree::{ProjectAction, ProjectTreeState, ProjectTreeView, TreeGroupView, TreeScanView, project_tree};
 pub use review::{ObjectColumn, ObjectRow, ObjectTableAction, ObjectTableState, ReviewAction, ReviewItem, ReviewState, ReviewView, object_table, review_panel, sort_rows};
 pub use run_all::{RunAllAction, RunAllState, RunAllView, RunProgressAction, RunProgressView, run_all_dialog, run_all_progress};
-pub use scan_table::{FactorView, LevelView, ScanRowView, ScanTableAction, ScanTableState, ScanTableView, SourceMark, scan_table};
+pub use scan_table::{FactorView, GreyMark, LevelView, ScanRowView, ScanTableAction, ScanTableState, ScanTableView, SourceMark, scan_table};
 pub use training::{GroupCoverView, TrainingAction, TrainingState, TrainingView, training_panel};
 
 // The smoke tests share the sample data of the gallery, which names this crate.

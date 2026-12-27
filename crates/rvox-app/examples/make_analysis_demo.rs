@@ -5,6 +5,7 @@
 //! cargo run -p rvox-app --example make_analysis_demo -- <folder> --older    # one result is "not current"
 //! cargo run -p rvox-app --example make_analysis_demo -- <folder> --picks    # picked counts too
 //! cargo run -p rvox-app --example make_analysis_demo -- <folder> --debris   # loose balls too
+//! cargo run -p rvox-app --example make_analysis_demo -- <folder> --grey     # one other grey scale
 //! ```
 //!
 //! It writes into `<folder>` (which must not hold a demo already):
@@ -23,6 +24,8 @@
 //!   picked by hand (the same engine, stored as picked objects).
 //! * with `--debris`, each scan also has 3 balls of the particle size that float away from the
 //!   specimen, to try the surface rule of the count. The stored results count them.
+//! * with `--grey`, the last scan has all its grey values times 1.3, as a scan that was
+//!   reconstructed with other settings, to try the grey-scale check.
 //!
 //! Open the project in the program with `RVOX_ANALYSIS_PROJECT=<folder>/demo.rvoxproj rvox`.
 //! The numbers are the same on every run.
@@ -160,6 +163,7 @@ fn stand_in_classifier() -> PixelClassifier {
         version: 0,
         classes: vec![class("specimen", [90, 150, 230]), class("particle", [240, 180, 60])],
         features: FeatureSet {
+            version: 0,
             features: vec![FeatureSpec { kind: FeatureKind::Smoothed, sigma_vox: 0.7 }],
             ..Default::default()
         },
@@ -199,17 +203,19 @@ fn main() -> anyhow::Result<()> {
     let mut older = false;
     let mut picks = false;
     let mut debris = false;
+    let mut grey = false;
     for arg in std::env::args_os().skip(1) {
         match arg.to_str() {
             Some("--older") => older = true,
             Some("--picks") => picks = true,
             Some("--debris") => debris = true,
+            Some("--grey") => grey = true,
             Some(a) if a.starts_with('-') => bail!("unknown option {a}"),
             _ if folder.is_none() => folder = Some(PathBuf::from(arg)),
             _ => bail!("give one folder"),
         }
     }
-    let Some(folder) = folder else { bail!("usage: make_analysis_demo <folder> [--older] [--picks] [--debris]") };
+    let Some(folder) = folder else { bail!("usage: make_analysis_demo <folder> [--older] [--picks] [--debris] [--grey]") };
     let project = folder.join("demo.rvoxproj");
     let scans = folder.join("scans");
     if project.exists() || scans.exists() {
@@ -230,7 +236,10 @@ fn main() -> anyhow::Result<()> {
         // 2 x spread). Example: usual 6 and spread 1 give 5, 6 or 7.
         let balls = usual - spread + (rng.next() % u64::from(2 * spread + 1)) as u32;
         let centres = particle_centres(balls, &mut rng);
-        let data = scan_voxels(&centres, if debris { &DEBRIS[..] } else { &[] }, &mut rng);
+        let mut data = scan_voxels(&centres, if debris { &DEBRIS[..] } else { &[] }, &mut rng);
+        if grey && i + 1 == GROUPS.len() * PER_GROUP {
+            data.iter_mut().for_each(|v| *v = (f64::from(*v) * 1.3).round().min(255.0) as u8);
+        }
         let source = scans.join(format!("specimen_{:02}", i + 1));
         write_scan(&source, &data)?;
         let id = w.add_scan(&source)?;

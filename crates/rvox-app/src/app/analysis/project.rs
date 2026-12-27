@@ -23,6 +23,7 @@
 use super::super::{RvoxApp, Tab};
 // A group has the same colour in the tree, in the table and in the plot of the comparison.
 use super::compare::GROUP_COLORS;
+use super::train::grey;
 use crate::sections;
 use rvox_core::{AnalysisProject, ClassifierRef, PixelClassifier, ReviewStatus};
 use rvox_count::CountSettings;
@@ -31,7 +32,7 @@ use rvox_ui_analysis as ui_analysis;
 use rvox_ui_analysis::common::write_control;
 use rvox_ui_analysis::{
     FactorGroupsView, FactorView, GroupRowView, GroupsAction, GroupsState, GroupsView, LevelView, LockHolderView, LockedAction, LockedView, NewProjectAction, NewProjectState, NewProjectView, NewScanView, ProjectAction, ProjectTreeState,
-    ProjectTreeView, ResultMark, ReviewMark, ScanRowView, ScanTableAction, ScanTableState, ScanTableView, SourceMark,
+    GreyMark, ProjectTreeView, ResultMark, ReviewMark, ScanRowView, ScanTableAction, ScanTableState, ScanTableView, SourceMark,
     TreeGroupView, TreeScanView,
 };
 use rvox_ui_help::{tip, tip_with};
@@ -1262,7 +1263,40 @@ fn table_row(row: &ScanRow, factors: &[FactorView], voxel_known: bool) -> ScanRo
             SourceStatus::Missing => SourceMark::Moved,
             SourceStatus::Changed => SourceMark::Changed,
         },
+        grey: GreyMark::NotChecked,
     }
+}
+
+/// The grey-scale state of the scans `ids`. They are compared with the scans that the
+/// classifier in use learned from (`trained_on`); without such a scan with stored levels, with
+/// all checked scans of the project.
+fn grey_marks(w: &Workspace, ids: &[String], trained_on: &[String]) -> Vec<GreyMark> {
+    let mine: Vec<Option<rvox_train::GreyProfile>> = ids.iter().map(|id| grey::load(w, id)).collect();
+    // The reference scans with their levels: the training scans that are checked, else all.
+    let mut references: Vec<(&str, rvox_train::GreyProfile)> =
+        trained_on.iter().filter_map(|id| grey::load(w, id).map(|p| (id.as_str(), p))).collect();
+    if references.is_empty() {
+        references = ids.iter().zip(&mine).filter_map(|(id, p)| p.map(|p| (id.as_str(), p))).collect();
+    }
+    let levels: Vec<rvox_train::GreyProfile> = references.iter().map(|r| r.1).collect();
+    ids.iter()
+        .zip(&mine)
+        .map(|(id, p)| {
+            let Some(p) = p else { return GreyMark::NotChecked };
+            // The only reference is the scan itself.
+            if references.iter().all(|r| r.0 == id) {
+                return GreyMark::Alone;
+            }
+            match rvox_train::grey_difference(p, &levels) {
+                None => GreyMark::Alone,
+                Some(d) if d.differs() => {
+                    let short = if d.shift > rvox_train::GREY_LIMIT { grey::percent(d.shift) } else { "log window".into() };
+                    GreyMark::Differs { short, words: grey::words(&d) }
+                }
+                Some(d) => GreyMark::Same(grey::percent(d.shift)),
+            }
+        })
+        .collect()
 }
 
 /// Read the tree and the table from the project when something changed. This looks at the
@@ -1322,7 +1356,14 @@ fn refresh(app: &mut RvoxApp) {
     } else {
         rows.sort_by_key(|r| project.datasets.iter().position(|d| d.id == r.id));
     }
-    let rows = rows.into_iter().map(|r| ScanRowView { result: mark(r), ..table_row(r, &factors, w.voxel_size_known(&r.id)) }).collect();
+    let ids: Vec<String> = rows.iter().map(|r| r.id.clone()).collect();
+    let trained_on = app.analysis.classifier.as_ref().map_or(&[][..], |(_, c)| c.training.datasets.as_slice());
+    let greys = grey_marks(w, &ids, trained_on);
+    let rows = rows
+        .into_iter()
+        .zip(greys)
+        .map(|(r, grey)| ScanRowView { result: mark(r), grey, ..table_row(r, &factors, w.voxel_size_known(&r.id)) })
+        .collect();
     let table = ScanTableView { factors, rows, blind: project.blind, running: app.analysis.batch.is_running() };
     app.analysis.project.views = Some(Views { changes, tree, table });
 }

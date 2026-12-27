@@ -12,6 +12,7 @@
 use super::super::RvoxApp;
 use super::count::job::{self, CountInput, CountProgress};
 use super::project;
+use super::train::grey;
 use rvox_cache::Cache;
 use rvox_core::{CancelToken, ClassifierRef, Decimation, LoadOptions, PixelClassifier, Progress, ReviewStatus};
 use rvox_count::{CountSettings, Method, ObjectTable};
@@ -80,6 +81,8 @@ struct Counted {
     table: ObjectTable,
     /// The load step: 1 is full resolution.
     step: u32,
+    /// The grey levels of the scan (None: a region of interest).
+    grey: Option<rvox_train::GreyProfile>,
 }
 
 /// The scan in work, for the progress bar.
@@ -106,6 +109,8 @@ struct Tally {
     reduced: Vec<(String, u32)>,
     /// The user stopped the run.
     stopped: bool,
+    /// Scan id and words of the scans whose grey scale is not the one of the training scans.
+    grey: Vec<(String, String)>,
 }
 
 impl Tally {
@@ -117,6 +122,9 @@ impl Tally {
     /// The line about the end of a run, with the names that `name` gives for the scan ids.
     fn summary(&self, name: &dyn Fn(&str) -> String) -> String {
         let mut text = format!("Counted {}.", self.counted_of_total());
+        if !self.grey.is_empty() {
+            text.push_str(&format!(" {} with other grey values than the training scans.", self.grey.len()));
+        }
         if !self.failed.is_empty() {
             let names: Vec<String> = self.failed.iter().map(|(id, _)| name(id)).collect();
             text.push_str(&format!(" {} failed: {}.", self.failed.len(), names.join(", ")));
@@ -140,7 +148,8 @@ impl Tally {
             }
         });
         let reduced = self.reduced.iter().map(|(id, step)| format!("{}: counted at load step {step}, so at reduced resolution.", name(id)));
-        failed.chain(reduced).collect()
+        let grey = self.grey.iter().map(|(id, words)| format!("{}: {words}. Check its count.", name(id)));
+        failed.chain(reduced).chain(grey).collect()
     }
 }
 
@@ -193,6 +202,47 @@ fn run_settings(
     Some(s)
 }
 
+/// The scans whose grey levels differ from the references, with words for each.
+fn grey_lines(scans: &[(String, rvox_train::GreyProfile)], references: &[rvox_train::GreyProfile]) -> Vec<(String, String)> {
+    scans
+        .iter()
+        .filter_map(|(id, profile)| {
+            let d = rvox_train::grey_difference(profile, references).filter(|d| d.differs())?;
+            let how = if d.shift > rvox_train::GREY_LIMIT {
+                format!("its grey values differ from the training scans by {} of their contrast", grey::percent(d.shift))
+            } else {
+                "its scanner log gives another grey window than the training scans".to_string()
+            };
+            Some((id.clone(), how))
+        })
+        .collect()
+}
+
+/// The lines of the confirm window about the grey scales: (name, stored levels) of each scan.
+fn grey_notes(scans: &[(String, Option<rvox_train::GreyProfile>)], references: &[rvox_train::GreyProfile]) -> Vec<String> {
+    let mut notes = Vec::new();
+    if references.is_empty() {
+        return notes;
+    }
+    let differing: Vec<&str> = scans
+        .iter()
+        .filter(|(_, p)| p.is_some_and(|p| rvox_train::grey_difference(&p, references).is_some_and(|d| d.differs())))
+        .map(|(name, _)| name.as_str())
+        .collect();
+    if !differing.is_empty() {
+        notes.push(format!(
+            "Grey values unlike those of the training scans: {}. Their counts can be wrong.",
+            differing.join(", ")
+        ));
+    }
+    let unknown = scans.iter().filter(|(_, p)| p.is_none()).count();
+    if unknown > 0 {
+        let (s, have) = if unknown == 1 { ("scan", "has") } else { ("scans", "have") };
+        notes.push(format!("{unknown} {s} {have} not been checked for grey values yet: the run checks each one."));
+    }
+    notes
+}
+
 // ------------------------------------------------------------------ the thread
 
 /// Why a scan gave no table.
@@ -226,6 +276,7 @@ fn count_one(plan: &Plan, item: &Item, cancel: &CancelToken, now: &Now) -> Resul
     let loaded = rvox_loader::load_blocking(&source, &plan.load, plan.cache.as_deref(), cancel, &now.load, &mut |_, _| {})
         .map_err(|e| stop(cancel, "the scan cannot be loaded", e))?;
     now.loaded.store(true, Ordering::Relaxed);
+    let grey = grey::of_volume(&loaded.volume, &loaded.histogram);
     let mut volume = loaded.volume;
     // The voxel size of the project, as the window sets it on an open scan.
     if let Some(voxel) = item.voxel_um {
@@ -245,7 +296,7 @@ fn count_one(plan: &Plan, item: &Item, cancel: &CancelToken, now: &Now) -> Resul
         split: plan.settings.split.is_some(),
     };
     match job::run_count(input, cancel, &now.count) {
-        Ok(out) => Ok(Counted { labels: side, table: out.result.table, step }),
+        Ok(out) => Ok(Counted { labels: side, table: out.result.table, step, grey }),
         Err(e) => {
             let _ = std::fs::remove_file(&side);
             Err(stop(cancel, "the count failed", e))
@@ -331,6 +382,10 @@ struct Run {
     /// The scan that the table marks as running.
     marked: Option<usize>,
     tally: Tally,
+    /// The scans that the classifier learned from, to compare the grey values with.
+    datasets: Vec<String>,
+    /// Scan id and grey levels of the counted scans.
+    greys: Vec<(String, rvox_train::GreyProfile)>,
 }
 
 impl Run {
@@ -421,6 +476,11 @@ fn dialog_view(app: &RvoxApp, ready: &Ready) -> RunAllView {
     if let Decimation::Fixed(step @ 2..) = app.state.settings.load_options.decimation {
         notes.push(format!("Load options are set to step {step}: the scans are counted at reduced resolution."));
     }
+    let references = grey::references(w, &ready.model.training.datasets);
+    notes.extend(grey_notes(
+        &scans.iter().map(|s| (w.display_name(&s.id), grey::load(w, &s.id))).collect::<Vec<_>>(),
+        &references,
+    ));
     let count = |f: &dyn Fn(&ScanState) -> bool| scans.iter().filter(|s| f(s)).count() as u32;
     RunAllView {
         classifier: format!("{} v{}", c.name, c.version),
@@ -503,6 +563,7 @@ fn start(app: &mut RvoxApp, ctx: &egui::Context, only_without_current: bool) {
     let cache = if load.use_cache { app.state.ensure_cache() } else { None };
     let compute = super::compute(app);
     let text = r.settings.text();
+    let datasets = r.model.training.datasets.clone();
     let Some(w) = app.analysis.workspace.as_mut() else { return };
     let chosen = choose(&scan_states(w, &r.classifier.name, &text), only_without_current);
     if chosen.is_empty() {
@@ -551,6 +612,8 @@ fn start(app: &mut RvoxApp, ctx: &egui::Context, only_without_current: bool) {
         thread: Some(thread),
         marked: None,
         tally: Tally { total, ..Default::default() },
+        datasets,
+        greys: Vec::new(),
     });
     app.analysis.touch();
     app.state.info(format!("Run on all: counting {total} {} with {name} ...", if total == 1 { "scan" } else { "scans" }));
@@ -564,7 +627,14 @@ fn take(app: &mut RvoxApp, (index, result): Report) -> bool {
     let stored = result.and_then(|counted| {
         // A scan without a label path fails before it is counted.
         let labels = labels.ok_or_else(|| Failure::new("the result folder cannot be made", ""))?;
-        store(w, &scan, &labels, &run.classifier, &run.settings, &counted).map(|()| counted.step)
+        let stored = store(w, &scan, &labels, &run.classifier, &run.settings, &counted).map(|()| counted.step);
+        if let Some(profile) = counted.grey {
+            if let Err(e) = grey::keep(w, &scan, profile) {
+                log::warn!("Run on all: {e}");
+            }
+            run.greys.push((scan.clone(), profile));
+        }
+        stored
     });
     match stored {
         Ok(step) => {
@@ -658,8 +728,10 @@ fn finish(app: &mut RvoxApp) {
     tally.stopped = run.cancel.is_cancelled() && tally.counted + tally.failed.len() < tally.total;
     app.analysis.touch();
     let Some(w) = app.analysis.workspace.as_ref() else { return };
+    // Compared at the end: then every counted scan of the classifier has its levels stored.
+    tally.grey = grey_lines(&run.greys, &grey::references(w, &run.datasets));
     let text = tally.summary(&|id| w.display_name(id));
-    if tally.counted < tally.total && !tally.stopped {
+    if (tally.counted < tally.total && !tally.stopped) || !tally.grey.is_empty() {
         app.state.warn(text);
     } else {
         app.state.info(text);
@@ -749,6 +821,26 @@ mod tests {
     }
 
     #[test]
+    fn grey_scales_are_named_before_and_after_a_run() {
+        let level = |high| rvox_train::GreyProfile { low: 0.1, high, window: None };
+        let references = [level(0.5)];
+        let scans = [("a".to_string(), Some(level(0.51))), ("b".to_string(), Some(level(0.7))), ("c".to_string(), None)];
+        let notes = grey_notes(&scans, &references);
+        assert_eq!(notes.len(), 2, "{notes:?}");
+        assert!(notes[0].starts_with("Grey values unlike those of the training scans: b."), "{notes:?}");
+        assert!(notes[1].starts_with("1 scan has not been checked"), "{notes:?}");
+        assert!(grey_notes(&scans, &[]).is_empty());
+
+        let counted = [("a".to_string(), level(0.51)), ("b".to_string(), level(0.7))];
+        let lines = grey_lines(&counted, &references);
+        assert_eq!(lines, [("b".to_string(), "its grey values differ from the training scans by 50 % of their contrast".to_string())]);
+        let tally = Tally { total: 2, counted: 2, grey: lines, ..Default::default() };
+        let upper = |id: &str| id.to_uppercase();
+        assert_eq!(tally.summary(&upper), "Counted 2 of 2 scans. 1 with other grey values than the training scans.");
+        assert!(tally.lines(&upper, true)[0].starts_with("B: its grey values differ"), "{:?}", tally.lines(&upper, true));
+    }
+
+    #[test]
     fn end_messages() {
         let name = |id: &str| id.to_uppercase();
         let mut t = Tally { total: 12, counted: 12, ..Default::default() };
@@ -778,6 +870,7 @@ mod tests {
             version: 0,
             classes: vec![class("specimen"), class("particle")],
             features: FeatureSet {
+                version: 0,
                 features: vec![FeatureSpec { kind: FeatureKind::Smoothed, sigma_vox: 0.3 }],
                 ..Default::default()
             },

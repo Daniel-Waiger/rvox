@@ -6671,6 +6671,10 @@ In the read-only mode the project tree shows <strong>Read-only: nothing can be c
 <td>"found", "moved" or "changed".</td>
 </tr>
 <tr>
+<td><a id="scans.grey"></a><strong>Grey values</strong></td>
+<td>The <a href="#train.grey">grey-scale check</a>: "same" or "differs", with the move of the levels. "not checked" until you open the scan or run it.</td>
+</tr>
+<tr>
 <td><a id="scans.relink"></a><strong>Relink...</strong></td>
 <td>Shows when the files are moved or changed. Point the project at the files again.</td>
 </tr>
@@ -6803,7 +6807,7 @@ In the read-only mode the project tree shows <strong>Read-only: nothing can be c
 <p><strong>Details</strong></p>
 <p><img alt="The Slice view tab after training: painted strokes and the prediction on a slice, with the sections Classifier and Training" src="img/09/train.png"></p>
 <p><em>Three classes after some strokes. The strong colours are painted voxels. The light colours are the prediction.</em></p>
-<p class="note"><strong>NOTE:</strong> The classifier uses the grey values as they are stored. Reconstruct all scans of a project with the same settings, so that one material has the same grey value in each scan.</p>
+<p class="note"><strong>NOTE:</strong> The classifier uses the grey values as they are stored. Reconstruct all scans of a project with the same settings, so that one material has the same grey value in each scan. The program <a href="#train.grey">checks the grey scales</a> and warns you.</p>
 <ol>
 <li>Open a scan of the project.</li>
 <li>In the <strong>Classifier</strong> section, turn on <strong>Paint</strong>.</li>
@@ -6898,6 +6902,34 @@ In the read-only mode the project tree shows <strong>Read-only: nothing can be c
 </table>
 <p><img alt="The uncertainty overlay on a slice image" src="img/09/train-uncertainty.png"></p>
 <p><em>The </em><em>Uncertainty</em><em> overlay. It is strong at the borders between the classes.</em></p>
+<p><a id="train.overlay.wipe"></a></p>
+<h3 id="wipe-line">Wipe line</h3>
+<p class="short"><strong>In short:</strong> <strong>Wipe line</strong> cuts the prediction with a vertical line that you drag. Left of the line is the plain slice image, right of it is the prediction.</p>
+<p><strong>Details</strong></p>
+<p>Use it to compare the prediction with the data below it, at the same place and the same zoom.</p>
+<p><img alt="A slice image with the wipe line: the plain slice at the left, the prediction at the right" src="img/09/train-wipe.png"></p>
+<p><em>The line has a round handle near the bottom. The painted voxels stay on both sides.</em></p>
+<ol>
+<li>In the <strong>Overlay</strong> row of the <strong>Classifier</strong> section, click <strong>Wipe line</strong>. The program turns <strong>Prediction</strong> on when <strong>Prediction</strong> and <strong>Uncertainty</strong> are both off.</li>
+<li>Put the pointer on the round handle. The pointer changes into a double arrow.</li>
+<li>Drag the handle to the left or to the right. The line follows.</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a id="train.wipe.handle"></a>Round handle</td>
+<td>Drag it to move the line.</td>
+</tr>
+</tbody>
+</table>
+<p>The line works in the XY, XZ and YZ planes and in each pane of the <strong>Ortho</strong> layout. Each plane has its own line. The line stays at the same place of the view when you step through the slices, zoom or move the image.</p>
+<p>A press on the handle always moves the line. It does not paint, measure or move the crosshair, also while <strong>Paint</strong> is on. Everywhere else, also on the line itself, the brush and the tools work as usual. A stroke that starts next to the handle goes on across it.</p>
 <p>The class names have a function in the count:</p>
 <ul>
 <li>The objects to count are the voxels of the class <strong>Particle</strong>. Without a class of that name, the program uses a class with "particle", "grain" or "object" in its name. Else it uses the second class.</li>
@@ -6950,7 +6982,17 @@ In the read-only mode the project tree shows <strong>Read-only: nothing can be c
 </tr>
 </tbody>
 </table>
-<p class="note"><strong>NOTE:</strong> Large sizes make the work much slower.</p>
+<p><a id="train.features-old"></a></p>
+<h3 id="large-sizes">Large sizes</h3>
+<p class="short"><strong>In short:</strong> A feature with a size above 4 voxels is computed on a smaller copy of the volume. This is much faster than the full volume and uses less memory of the graphics card.</p>
+<p><strong>Details</strong></p>
+<p>The program averages blocks of 2, 4, 8 or 16 voxels on each axis, computes the feature on this copy and enlarges the result again. The values are close to the values on the full volume, but not equal.</p>
+<p><img alt="The Features section with sizes of 16 voxels turned on" src="img/09/train-large.png"></p>
+<p><em>On this scan the last column is 160 µm, that is 16 voxels. These features are computed on a copy of a quarter of the size on each axis.</em></p>
+<p>A classifier that was saved before this rule keeps the old computation, so it gives the same classes as before. The <strong>Features</strong> section then says so. To use the new computation, change a feature and train again.</p>
+<p class="note"><strong>NOTE:</strong> A classifier that uses large sizes and was saved by this version gives slightly different classes in an older RVox version.</p>
+<p class="note"><strong>NOTE:</strong> Painted voxels of scans with different voxel sizes are not mixed for a large size when only one of the sizes is computed on a copy. The line in the <strong>Training</strong> section then names these scans.</p>
+<p class="note"><strong>NOTE:</strong> Large sizes still take more time than small sizes.</p>
 <p><a id="train.training"></a></p>
 <h3 id="training-section">Training section</h3>
 <table>
@@ -6978,7 +7020,7 @@ In the read-only mode the project tree shows <strong>Read-only: nothing can be c
 <td>A check mark for each group that has a scan with labels in the classifier. It does not show with hidden group names.</td>
 </tr>
 <tr>
-<td><a id="train.oob"></a><strong>Held-out check</strong></td>
+<td><a id="train.oob"></a><strong>Out-of-bag check</strong></td>
 <td>See below.</td>
 </tr>
 <tr>
@@ -7011,7 +7053,81 @@ In the read-only mode the project tree shows <strong>Read-only: nothing can be c
 </ol>
 <p>While the program works, a spinner turns on the button. <strong>Live update</strong> goes off when you open a scan or a classifier. A trained classifier colours each slice that you show, also when <strong>Live update</strong> is off.</p>
 <p>Training needs painted voxels of two classes or more. The classifier also learns from the labelled scans of the project that are not open. When their features or classes differ, a line names them.</p>
-<p><strong>Read the held-out check with care.</strong> The classifier is a set of decision trees. Each tree learns from a part of the painted voxels and is tested on the rest. The line gives the share of right answers in these tests. It is optimistic: painted voxels next to each other are very similar, so the test voxels are almost like the training voxels. An honest test is a scan on which you painted nothing. Count it and check the result by eye.</p>
+<p><strong>Read the out-of-bag check with care.</strong> The classifier is a set of decision trees. Each tree learns from a part of the painted voxels and is tested on the rest. The line gives the share of right answers in these tests. It reads too high: painted voxels next to each other are very similar, so the test voxels are almost like the training voxels. For a more honest number, use the <a href="#train.check">Honest check</a>.</p>
+<p><a id="train.check"></a></p>
+<h3 id="honest-check">Honest check</h3>
+<p class="short"><strong>In short:</strong> The check leaves whole painted areas, or a whole scan, out of the training and then classifies them. The number that it shows is closer to what the classifier does on new data.</p>
+<p><strong>Details</strong></p>
+<p><img alt="The Honest check with the scores of held-out strokes: a line with the share of right answers, the number of voxels and strokes, a table by class and a table of answers" src="img/09/train-check.png"></p>
+<p><em>The score on held-out strokes, with the numbers of each class below it.</em></p>
+<p>A <strong>stroke</strong> here is a group of painted voxels of one class that touch each other. Two brush strokes that touch count as one, because their voxels are almost the same.</p>
+<ol>
+<li>Paint two or more separate strokes of each class. Three or more are better.</li>
+<li>In the <strong>Training</strong> section, click <strong>Check held-out strokes</strong>. A progress bar shows. You can use the program during the check.</li>
+<li>Read the line with the share of right answers, and the number of voxels and strokes below it.</li>
+</ol>
+<p>The program makes up to 5 trainings. Each one leaves out some strokes and then classifies them. So each stroke is tested one time. A class with one stroke cannot be tested; a warning names it.</p>
+<p>With a project, you can also score the classifier on another scan:</p>
+<ol>
+<li>Paint some voxels on the other scan and wait until the program saved them (or close and open the scan).</li>
+<li>Open a different scan.</li>
+<li>Choose the other scan in the list next to <strong>Score on this scan</strong>, then click <strong>Score on this scan</strong>.</li>
+</ol>
+<p>When the classifier learned from the chosen scan, the program first trains a second classifier without it. The line says which scans this second one learned from. The check uses the stored feature values of the painted voxels of that scan.</p>
+<table>
+<thead>
+<tr>
+<th>Control or line</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a id="train.check.strokes"></a><strong>Check held-out strokes</strong></td>
+<td>Scores on held-out strokes of the open scan. It needs painted voxels of two classes or more.</td>
+</tr>
+<tr>
+<td><a id="train.check.scan"></a>List of scans</td>
+<td>The other scans of the project that have painted voxels.</td>
+</tr>
+<tr>
+<td><a id="train.check.score"></a><strong>Score on this scan</strong></td>
+<td>Scores on the painted voxels of the chosen scan. It needs a trained classifier.</td>
+</tr>
+<tr>
+<td><a id="train.check.cancel"></a><strong>Cancel</strong></td>
+<td>Stops the check.</td>
+</tr>
+<tr>
+<td><a id="train.check.table"></a>Table of classes</td>
+<td><strong>Voxels</strong> and <strong>Strokes</strong> that were tested. <strong>Recall</strong>: of the voxels painted as the class, the share that got the class. <strong>Precision</strong>: of the voxels that got the class, the share that was painted as it.</td>
+</tr>
+<tr>
+<td><a id="train.check.confusion"></a>Table of answers</td>
+<td>Each row is a painted class. Each column is the answer. The bold numbers are right answers.</td>
+</tr>
+</tbody>
+</table>
+<p>A warning shows when a number rests on little: a class with fewer than 3 strokes or fewer than 100 voxels. "Out of date" shows when you painted, or changed the features or the classifier, after the check.</p>
+<p class="note"><strong>NOTE:</strong> The check still uses voxels that you chose. It does not tell how good the classifier is where you painted nothing. Look at the prediction on such places.</p>
+<p><a id="train.grey"></a></p>
+<h3 id="grey-scale-check">Grey-scale check</h3>
+<p class="short"><strong>In short:</strong> The program compares the grey scale of the open scan with the scans that the classifier learned from. When they differ, an amber warning shows with the numbers. The program changes no grey value.</p>
+<p><strong>Details</strong></p>
+<p><img alt="An amber warning about other grey values in the Training section" src="img/09/train-grey.png"></p>
+<p><em>The open scan has higher grey values than the scans that the classifier learned from.</em></p>
+<p>For each scan of a project, the program takes two levels from the grey values of the whole volume: the typical value of the darker part (the background, for example air) and of the brighter part (the material). It keeps them in the project when you open the scan or when <strong>Run on all</strong> counts it. It warns when one level moved by more than 10 % of the contrast between the two.</p>
+<p>When the log file of the scanner gives the grey window of the reconstruction, the program compares it too. Two different windows always give a warning.</p>
+<p>The warning shows:</p>
+<ul>
+<li>in the <strong>Training</strong> section,</li>
+<li>in the <strong>Prediction</strong> section of the <strong>3D view</strong> tab,</li>
+<li>in the status bar, also when a count starts,</li>
+<li>in the window <strong>Run on all scans</strong> and in its list after the run,</li>
+<li>in the column <a href="#scans.grey">Grey values</a> of the <strong>Datasets</strong> tab.</li>
+</ul>
+<p>When it warns, check that the scans were reconstructed with the same settings. When the settings differ, reconstruct them again. A count on a scan with another grey scale can be wrong.</p>
+<p class="note"><strong>NOTE:</strong> A warning is not proof. A specimen with denser material also moves the material level.</p>
 <p><a id="predict"></a></p>
 <h2 id="show-the-prediction-in-3d">Show the prediction in 3D</h2>
 <p class="short"><strong>In short:</strong> The classifier can give a class to each voxel of the whole scan. The <strong>3D view</strong> tab then shows the classes in their colours. You can export the classes and a mask of each class. The section <strong>Prediction</strong> is below the <strong>Camera</strong> section.</p>
@@ -7739,7 +7855,7 @@ In the read-only mode the project tree shows <strong>Read-only: nothing can be c
 <p><a id="limits-09"></a></p>
 <h2 id="limits-3">Limits</h2>
 <ul>
-<li>The scans of one project must have the same grey scale. The classifier uses the stored grey values. Reconstruct all scans of a project with the same settings.</li>
+<li>The scans of one project must have the same grey scale. The classifier uses the stored grey values. Reconstruct all scans of a project with the same settings. The program <a href="#train.grey">warns</a> when they differ, but it does not correct them.</li>
 <li>There are no regions of a specimen. The column <strong>Region</strong> of the object table is empty.</li>
 <li>The shape limits use two simple measures. They cannot tell every shape apart.</li>
 <li>Touching particles are split only when they have enough voxels. At 7 voxels across, the split is not reliable.</li>

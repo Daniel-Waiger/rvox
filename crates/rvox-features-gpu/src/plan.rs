@@ -212,6 +212,11 @@ pub(crate) fn check_set(set: &FeatureSet) -> Result<()> {
     if set.features.is_empty() {
         return Err(Error::invalid("the feature set is empty"));
     }
+    // A plan computes every feature on the block that it gets: never do that for a set
+    // that wants a reduced copy.
+    if set.is_reduced() {
+        return Err(Error::invalid("this feature set uses a reduced copy of the volume: compute it in levels"));
+    }
     for f in &set.features {
         if !(f.sigma_vox.is_finite() && f.sigma_vox > 0.0 && f.sigma_vox <= MAX_SIGMA) {
             return Err(Error::invalid(format!(
@@ -385,7 +390,7 @@ mod tests {
     use rvox_core::FeatureSpec;
 
     fn set(n: Neighbourhood, features: &[(FeatureKind, f32)]) -> FeatureSet {
-        FeatureSet { neighbourhood: n, features: features.iter().map(|&(kind, sigma_vox)| FeatureSpec { kind, sigma_vox }).collect() }
+        FeatureSet { version: 0, neighbourhood: n, features: features.iter().map(|&(kind, sigma_vox)| FeatureSpec { kind, sigma_vox }).collect() }
     }
 
     /// Input size that leaves a core of `core` voxels.

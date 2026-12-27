@@ -280,6 +280,7 @@ fn keys_and_scales() {
     // The key is in physical size: the same scales in micrometres give the same key for
     // scans with different voxel sizes.
     let coarse = rvox_core::FeatureSet {
+        version: 0,
         neighbourhood: set.neighbourhood,
         features: set.features.iter().map(|f| rvox_core::FeatureSpec { kind: f.kind, sigma_vox: f.sigma_vox / 2.0 }).collect(),
     };

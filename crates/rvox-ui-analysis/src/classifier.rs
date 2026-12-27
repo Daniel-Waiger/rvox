@@ -55,6 +55,8 @@ pub struct ClassifierState {
     pub show_labels: bool,
     pub show_prediction: bool,
     pub show_uncertainty: bool,
+    /// A line on the slice: the plain scan left of it, the prediction right of it.
+    pub wipe: bool,
     /// Opacity of the overlays, 0 to 1.
     pub opacity: f32,
     /// A class name that is being typed: class index and text.
@@ -74,6 +76,7 @@ impl Default for ClassifierState {
             show_labels: true,
             show_prediction: true,
             show_uncertainty: false,
+            wipe: false,
             opacity: 0.5,
             rename: None,
             confirm_remove: None,
@@ -237,6 +240,14 @@ pub fn classifier_panel(ui: &mut Ui, view: &ClassifierView, state: &mut Classifi
         tip(ui.toggle_value(&mut state.show_labels, "Labels"), "train.overlay.labels");
         tip(ui.toggle_value(&mut state.show_prediction, "Prediction"), "train.overlay.prediction");
         tip(ui.toggle_value(&mut state.show_uncertainty, "Uncertainty"), "train.overlay.uncertainty");
+        if tip(ui.toggle_value(&mut state.wipe, "Wipe line"), "train.overlay.wipe").clicked()
+            && state.wipe
+            && !state.show_prediction
+            && !state.show_uncertainty
+        {
+            // The line cuts the prediction: show it.
+            state.show_prediction = true;
+        }
     });
     tip(ui.add(egui::Slider::new(&mut state.opacity, 0.0..=1.0).max_decimals(2).text("overlay opacity")), "train.overlay.opacity");
     ui.horizontal(|ui| {

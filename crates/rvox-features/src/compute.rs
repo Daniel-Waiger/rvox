@@ -3,6 +3,7 @@
 use crate::block::tile_input;
 use crate::eigen::{eigenvalues_sym2, eigenvalues_sym3};
 use crate::filter::{Field, smooth};
+use crate::reduced::{block_of, enlarge, levels, reduced_input};
 use rayon::prelude::*;
 use rvox_core::{
     BlockF32, CancelToken, Error, FeatureKind, FeatureSet, FeatureSpec, IntensityWindow, Result, Volume, VoxelBox,
@@ -179,6 +180,10 @@ fn structure_tensor(
 /// length that `input.size` says. A set without features gives no blocks.
 pub fn compute_features(input: &BlockF32, set: &FeatureSet, cancel: &CancelToken) -> Result<Vec<BlockF32>> {
     check_set(set)?;
+    // Such a set needs the volume ([`compute_region`]): never compute it the old way.
+    if set.is_reduced() {
+        return Err(Error::invalid("this feature set uses a reduced copy of the volume: compute it from the volume"));
+    }
     cancel.check()?;
     let [nx, ny, nz] = input.size.map(|s| s as usize);
     if nx.checked_mul(ny).and_then(|n| n.checked_mul(nz)) != Some(input.data.len()) {
@@ -260,10 +265,11 @@ pub fn compute_features(input: &BlockF32, set: &FeatureSet, cancel: &CancelToken
     Ok(out)
 }
 
-/// tile_input + compute_features for one region of a volume.
+/// The features of one region of a volume: tile_input + compute_features, and for large
+/// scales of a set of version 1 the features on a reduced copy (see [`crate::reduced`]).
 ///
-/// The region should lie inside the volume; voxels past it repeat the edge voxels. An
-/// empty region is an error.
+/// The region should lie inside the volume; voxels past it repeat the edge voxels (with a
+/// reduced copy the enlargement keeps to the edge of the copy). An empty region is an error.
 pub fn compute_region(
     volume: &Volume,
     region: VoxelBox,
@@ -276,9 +282,36 @@ pub fn compute_region(
     if region.is_empty() {
         return Err(Error::invalid(format!("region {region:?} is empty")));
     }
-    let input = tile_input(volume, region, set, window);
-    if input.data.is_empty() {
-        return Err(Error::invalid(format!("region {region:?} is too large for the memory")));
+    let too_large = || Error::invalid(format!("region {region:?} is too large for the memory"));
+    if !set.is_reduced() {
+        let plain = FeatureSet { version: 0, ..set.clone() };
+        let input = tile_input(volume, region, &plain, window);
+        if input.data.is_empty() {
+            return Err(too_large());
+        }
+        return compute_features(&input, &plain, cancel);
     }
-    compute_features(&input, set, cancel)
+    let mut out: Vec<BlockF32> = (0..set.channels()).map(|_| block_of(region)).collect();
+    for level in levels(set) {
+        cancel.check()?;
+        if level.factor == 1 {
+            let input = tile_input(volume, region, &level.set, window);
+            if input.data.is_empty() {
+                return Err(too_large());
+            }
+            for (channel, block) in level.channels.iter().zip(compute_features(&input, &level.set, cancel)?) {
+                out[*channel] = block;
+            }
+        } else {
+            let r = reduced_input(volume, region, level, window);
+            if r.input.data.is_empty() {
+                return Err(too_large());
+            }
+            let blocks = compute_features(&r.input, &r.level.set, cancel)?;
+            for ((&channel, &gain), block) in r.level.channels.iter().zip(&r.level.gain).zip(&blocks) {
+                enlarge(block, r.core, r.copy, region, r.factor, gain, &mut out[channel]);
+            }
+        }
+    }
+    Ok(out)
 }

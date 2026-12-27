@@ -1,0 +1,126 @@
+# The honest checks and the grey-scale check, on the demo project: train on specimen_01,
+# check held-out strokes, save, paint specimen_03 and score it, open specimen_12 (another grey
+# scale) and look at the warning and the Datasets tab.
+#
+# 1. Make the demo project with one scan of another grey scale:
+#      cargo run -p rvox-app --example make_analysis_demo -- <scratch>/demo --grey
+# 2. Run this tour with the project opened at start. It writes into the project (painted
+#    voxels, a classifier): make a new demo before the next run of the tour.
+#      RVOX_ANALYSIS_PROJECT=<scratch>/demo/demo.rvoxproj \
+#        rvox --tour docs/dev/tours/analysis-checks.tour --tour-out <scratch>/out
+
+window 1600 900
+
+tab datasets
+wait target text:"in use" timeout=120
+section "Dataset" close
+click text[1]:"specimen_01"
+wait loaded
+wait settled
+panels timeline=off
+tab slice
+section "Slice view" close
+section "Measure" close
+wait settled
+
+# The classes of the demo classifier are "specimen" (1) and "particle" (2); add one for air.
+click train.paint
+# A small brush: the particles are 7 voxels across.
+hold shift
+wheel slice.xy:0.5,0.5 -3 dur=0.3
+release shift
+click text:specimen
+drag slice.xy:0.38,0.42 slice.xy:0.60,0.42 dur=0.5
+drag slice.xy:0.38,0.53 slice.xy:0.60,0.53 dur=0.5
+drag slice.xy:0.40,0.65 slice.xy:0.56,0.65 dur=0.5
+key 2
+drag slice.xy:0.61,0.79 slice.xy:0.63,0.79 dur=0.3
+drag slice.xy:0.34,0.23 slice.xy:0.35,0.23 dur=0.3
+drag slice.xy:0.24,0.67 slice.xy:0.245,0.67 dur=0.3
+click train.class.add
+drag slice.xy:0.05,0.05 slice.xy:0.30,0.05 dur=0.5
+drag slice.xy:0.70,0.05 slice.xy:0.95,0.05 dur=0.5
+drag slice.xy:0.05,0.95 slice.xy:0.30,0.95 dur=0.5
+
+section "Features" close
+click train.live
+wait settled
+section "Classifier" close
+click train.check.strokes
+wait target train.check.confusion timeout=300
+wait 1
+shot checks-01-strokes caption=off cursor=off
+shot m09-train-check crop=region.section.training,train.check.confusion pad=6 cursor=off
+click train.save
+wait 1
+
+# A second scan: paint it, then score the classifier of specimen_01 on it.
+tab datasets
+click text[1]:"specimen_03"
+wait loaded
+wait settled
+tab slice
+section "Classifier" open
+# "Paint" stays on when another scan is opened.
+click text:specimen
+drag slice.xy:0.40,0.45 slice.xy:0.58,0.45 dur=0.5
+drag slice.xy:0.40,0.60 slice.xy:0.58,0.60 dur=0.5
+key 2
+drag slice.xy:0.72,0.28 slice.xy:0.73,0.28 dur=0.3
+drag slice.xy:0.42,0.20 slice.xy:0.43,0.20 dur=0.3
+drag slice.xy:0.23,0.35 slice.xy:0.232,0.35 dur=0.3
+key 3
+drag slice.xy:0.05,0.05 slice.xy:0.30,0.05 dur=0.5
+drag slice.xy:0.05,0.95 slice.xy:0.30,0.95 dur=0.5
+wait 1
+
+tab datasets
+click text[1]:"specimen_01"
+wait loaded
+wait settled
+tab slice
+section "Classifier" close
+wait target train.check.scan timeout=60
+shot checks-02a-before-score caption=off cursor=off
+click train.check.scan
+wait 0.5
+# The first "specimen_03" is the row of the project tree; the second one is in the list.
+click text[2]:specimen_03
+click train.check.score
+wait target train.check.confusion timeout=300
+wait 1
+shot checks-02-scan caption=off cursor=off
+shot m09-train-score crop=region.section.training,train.check.confusion pad=6 cursor=off
+
+# The scan with another grey scale.
+tab datasets
+click text[1]:"specimen_12"
+wait loaded
+wait settled
+tab slice
+wait 1
+shot checks-03-grey caption=off cursor=off
+shot m09-train-grey crop=region.section.training,train.grey,train.save pad=6 cursor=off
+tab 3d
+wait settled
+section "Load options" close
+section "Render" close
+section "Transfer function" close
+section "Camera" close
+section "Prediction" open
+wait 1
+shot checks-04-grey-3d caption=off cursor=off
+tab datasets
+wait 1
+shot checks-05-datasets caption=off cursor=off
+click scans.run-all
+wait target scans.run-all.run
+wait 0.5
+shot checks-06-runall caption=off cursor=off
+click scans.run-all.run
+wait target scans.run-all.close timeout=600
+wait 1
+shot checks-07-runall-done caption=off cursor=off
+click scans.run-all.close
+wait 1
+shot m09-datasets-grey crop=region.datasets pad=0 cursor=off

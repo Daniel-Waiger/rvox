@@ -1,5 +1,6 @@
 //! The wgpu side: pipelines, buffers, running the passes and reading results back.
 
+use crate::levels::Enlarge;
 use crate::plan::{Entry, Pass, Plan, Slot, dispatch_counts, gaussian_kernel, max_core_voxels_for_limits, plan_for_block};
 use crate::raw::{UnpackParams, raw_bytes, split_words, upload_bytes};
 use bytemuck::{Pod, Zeroable};
@@ -71,6 +72,8 @@ pub struct GpuFeatures {
     layout: wgpu::BindGroupLayout,
     /// One pipeline per entry point, in the order of `Entry::ALL`.
     pipelines: Vec<wgpu::ComputePipeline>,
+    /// The enlargement of features of a reduced copy.
+    enlarge: Enlarge,
 }
 
 /// Feature channels of one tile that stay on the GPU.
@@ -180,10 +183,23 @@ impl GpuFeatures {
                 })
             })
             .collect();
+        let enlarge = Enlarge::new(device);
         if let Some(e) = pollster::block_on(scope.pop()) {
             return Err(Error::Gpu(format!("could not build the feature shaders: {e}")));
         }
-        Ok(Self { device: device.clone(), queue: queue.clone(), layout, pipelines })
+        Ok(Self { device: device.clone(), queue: queue.clone(), layout, pipelines, enlarge })
+    }
+
+    pub(crate) fn device(&self) -> &wgpu::Device {
+        &self.device
+    }
+
+    pub(crate) fn queue(&self) -> &wgpu::Queue {
+        &self.queue
+    }
+
+    pub(crate) fn enlarge(&self) -> &Enlarge {
+        &self.enlarge
     }
 
     /// Same contract as `rvox_features::compute_features`: `input` = core + `set.halo()` on
@@ -266,11 +282,11 @@ impl GpuFeatures {
         max_core_voxels_for_limits(l.max_buffer_size, l.max_storage_buffer_binding_size, channels, halo)
     }
 
-    fn buffer(&self, label: &str, size: u64, usage: wgpu::BufferUsages) -> wgpu::Buffer {
+    pub(crate) fn buffer(&self, label: &str, size: u64, usage: wgpu::BufferUsages) -> wgpu::Buffer {
         self.device.create_buffer(&wgpu::BufferDescriptor { label: Some(label), size, usage, mapped_at_creation: false })
     }
 
-    fn filled_buffer(&self, label: &str, bytes: &[u8], usage: wgpu::BufferUsages) -> wgpu::Buffer {
+    pub(crate) fn filled_buffer(&self, label: &str, bytes: &[u8], usage: wgpu::BufferUsages) -> wgpu::Buffer {
         let b = self.buffer(label, bytes.len() as u64, usage | wgpu::BufferUsages::COPY_DST);
         self.queue.write_buffer(&b, 0, bytes);
         b
@@ -379,7 +395,7 @@ impl GpuFeatures {
     }
 
     /// Copy the feature buffer of a tile to the CPU, one block per channel.
-    fn read_back(&self, tile: &GpuFeatureTile) -> Result<Vec<BlockF32>> {
+    pub(crate) fn read_back(&self, tile: &GpuFeatureTile) -> Result<Vec<BlockF32>> {
         let voxels = tile.voxels as usize;
         let bytes = voxels as u64 * tile.channels as u64 * 4;
 
@@ -435,6 +451,7 @@ mod tests {
     #[test]
     fn params_of_the_passes() {
         let set = FeatureSet {
+            version: 0,
             neighbourhood: Neighbourhood::Volume3D,
             features: vec![FeatureSpec { kind: FeatureKind::LaplacianOfGaussian, sigma_vox: 2.0 }],
         };

@@ -29,6 +29,19 @@ Line numbers are not given because they move; search for the function name.
 | `mean +- sqrt(((a - c) / 2)^2 + b^2)` | `eigen.rs`, `eigenvalues_sym2` | The two eigenvalues of a symmetric 2 x 2 matrix. |
 | trigonometric method | `eigen.rs`, `eigenvalues_sym3` | The three eigenvalues of a symmetric 3 x 3 matrix in closed form: subtract the mean, scale, find one angle, the three values are 120 degrees apart. |
 
+## Large scales on a reduced copy (`rvox-features/src/reduced.rs`, `rvox-features-gpu/src/enlarge.wgsl`)
+
+Feature sets of version 1 only (new sets); sets stored without a version are version 0 and are
+computed on the full volume as before. The definition is in `rvox-core/src/analysis.rs`.
+
+| Formula | Where | In words |
+|---|---|---|
+| f = smallest power of 2 with sigma / f <= 4, at most 16 | `FeatureSpec::reduction` | Which features use a copy. Example: sigma 8 gives 2, sigma 16 gives 4, sigma 4 stays on the full volume. |
+| copy voxel i = mean of window(v / max) over the voxels f·i .. f·i + f (clamped) | `reduced_block` | The smaller copy. It is aligned to the volume, so tiles do not change it. |
+| sigma_r = sqrt(sigma² − (f² − 1)/12 − f²/6) / f | `reduced_sigma` | The block mean has the variance (f² − 1)/12 and the linear enlargement f²/6; the Gaussian on the copy adds the rest of sigma². |
+| gain: edge 1/f, texture 1/f², blob and ridge sigma² / (sigma_r² f²) | `gain` | Turns slopes and curvatures per copy voxel into values per full voxel, with the normalisation of the full sigma. |
+| u = (x + 0.5)/f − 0.5; value = linear between copy voxels floor(u) and floor(u) + 1 | `enlarge`, `enlarge.wgsl` | Trilinear enlargement, the same on the processor and on the card (they agree to about 3e-6 in the tests). |
+
 ## Raw tiles on the GPU (`rvox-features-gpu/src/raw.rs`, `unpack.wgsl`)
 
 | Formula | Where | In words |
@@ -163,6 +176,35 @@ Line numbers are not given because they move; search for the function name.
 | uncertainty = 1 − (p1 − p2) | `rvox-train/src/predictor.rs` | p1 and p2 are the two highest class probabilities of a voxel. 0 = sure, 1 = the two best classes are equal. |
 | colour = grey + u × (yellow − grey) | `train/overlay.rs` | The uncertainty picture: the more unsure a voxel, the more yellow. |
 | third coordinate = slice number + 0.5 | `train/brush.rs`, `voxel_point` | A brush stroke on a slice lies in the middle of the slice, because voxel i covers the range i to i + 1. |
+
+## Honest checks (`rvox-train/src/check.rs`)
+
+| Formula | Where | In words |
+|---|---|---|
+| stroke = connected voxels of one class (26 neighbours) | `stroke_groups` | The label volume does not keep the mouse strokes. Painted voxels that touch are near copies of each other, so they are left out together. Union-find over all painted voxels, not only the sample. |
+| K = min(5, most strokes of one class); each class's strokes, largest first, to the fold with the fewest voxels of that class | `plan_folds` | Each fold leaves out its strokes and trains on the rest (and on the stored rows of other scans). A class with 2 or more strokes is in every training. A class with one stroke is never left out, and is reported as not tested. |
+| recall_k = c[k][k] / sum of row k | `Confusion::recall` | Of the tested voxels of class k, the share that got class k. c[t][a] = voxels of class t that got the answer a. |
+| precision_k = c[k][k] / sum of column k | `Confusion::precision` | Of the voxels that got class k, the share that really is of class k. Not shown when only one class was tested: then nothing could be wrong. |
+| score on another scan | `session.rs`, `score_scan` | The forest classifies the stored feature rows of the painted voxels of that scan. When the classifier was trained on that scan, a second forest is trained on the other training scans first, so the scan is new to it. |
+| warning: a tested class with fewer than 3 strokes or fewer than 100 voxels | `FEW_STROKES`, `FEW_VOXELS` | Too little for a sure number. The warning is a rule of thumb. |
+
+## Grey-scale check (`rvox-train/src/grey.rs`)
+
+The classifier uses stored grey values, so scans need the same grey scale. The check measures and
+warns; it changes no value.
+
+| Formula | Where | In words |
+|---|---|---|
+| Otsu cut t = argmax w0 w1 (m0 - m1)² | `otsu` | The grey histogram of the whole volume is cut into a darker and a brighter part; w is the number of voxels and m the mean bin of each part. |
+| low = median of the darker part, high = median of the brighter part | `grey_profile` | With air around a specimen: the typical grey of the air and of the bulk. A median does not move when a part gets larger or smaller, and a few very bright voxels do not move it. |
+| shift = max(\|low - low_ref\|, \|high - high_ref\|) / max(high_ref - low_ref, 0.05) | `grey_difference` | The larger move of the two levels, as a share of the contrast of the reference scans (the median over the scans that the classifier learned from). Above 0.10: warning. Example: references 0.10 and 0.50, scan 0.11 and 0.60: 0.10 / 0.40 = 0.25. |
+| grey window of the log differs by more than 0.5 % of the window | `same_window` | "Minimum / Maximum for CS to Image Conversion" of the scanner log. Another window is another grey scale, whatever the specimen is. |
+
+Why not percentiles of the whole volume (for example 0.1 % and 99.9 %): they move with the share of
+material in the volume, and a window fitted to them lost small bright objects (see
+`feature_window`). Limits of the check: a specimen whose material itself is denser moves the bulk
+level too, and a volume without background gives two parts of the material. Both warn although the
+grey scale may be the same.
 
 ## Count and compare (`rvox-count/src`, `rvox-workspace/src`, `rvox-ui-analysis/src`)
 

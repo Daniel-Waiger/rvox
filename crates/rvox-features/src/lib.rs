@@ -30,6 +30,10 @@
 //! Channel order: the features in the order of the [`FeatureSet`](rvox_core::FeatureSet)
 //! list; inside one feature the eigenvalues, largest first.
 //!
+//! A set of version 1 computes scales above 4 voxels on a reduced copy of the volume
+//! ([`reduced`]): use [`compute_region`] (or [`tile_levels`] for the graphics card) for it;
+//! [`compute_features`] takes a full-volume block only and refuses such a set.
+//!
 //! ## Limits
 //! A sigma must be finite, greater than 0 and at most [`MAX_SIGMA`] voxels. Values that
 //! are not numbers (NaN) in a hand-made input block spread to the results around them.
@@ -40,6 +44,7 @@
 //!
 //! let volume = rvox_core::phantom::cube(16);
 //! let set = FeatureSet {
+//!     version: rvox_core::FEATURE_VERSION,
 //!     neighbourhood: Neighbourhood::Volume3D,
 //!     features: vec![FeatureSpec { kind: FeatureKind::Smoothed, sigma_vox: 1.0 }],
 //! };
@@ -54,6 +59,7 @@ mod block;
 mod compute;
 mod eigen;
 mod filter;
+pub mod reduced;
 mod sample;
 #[cfg(test)]
 mod tests;
@@ -62,4 +68,5 @@ pub use block::{RawBlock, extract_block, extract_raw_block, normalise, tile_inpu
 pub use compute::{MAX_SIGMA, compute_features, compute_region};
 pub use eigen::{eigenvalues_sym2, eigenvalues_sym3};
 pub use filter::gaussian_kernel;
+pub use reduced::{Level, ReducedInput, TileLevels, largest_input, levels, tile_levels};
 pub use sample::sample_features;

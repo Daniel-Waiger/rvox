@@ -3,7 +3,7 @@
 use crate::brush::{Brush, BrushEvent, brush_outline, clamp_brush_point, stroke_points, wheel_steps};
 use crate::format::{format_length_um, plane_name};
 use crate::logic::*;
-use crate::overlay::{SlicePaint, opacity_tint};
+use crate::overlay::{SlicePaint, WIPE_GRAB_RADIUS, opacity_tint, paint_wipe, wipe_fraction_at, wipe_fraction_ok, wipe_geometry};
 use egui::{Align2, Color32, CursorIcon, Event, FontId, Key, MouseWheelUnit, Painter, Pos2, Rect, Sense, Shape, Stroke, Ui, Vec2, pos2, vec2};
 use rvox_measure::{Draft, Kind, MeasureList, Measurement, SlicePoint, SliceRef, Tool};
 
@@ -112,6 +112,9 @@ pub struct SliceViewOutput {
     pub brush_radius_delta: i32,
     /// Brush only: number key 1 to 9 pressed while the pointer is over the image.
     pub class_key: Option<u8>,
+    /// Wipe line only ([`SlicePaint::wipe`]): the user dragged the handle to this fraction
+    /// of the view. The application keeps it and passes it again.
+    pub wipe: Option<f32>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -144,6 +147,8 @@ pub struct SliceViewer {
     pick_drag: bool,
     /// The last reported point of the brush stroke in progress.
     stroke: Option<SlicePoint>,
+    /// The handle of the wipe line is being dragged.
+    wipe_drag: bool,
     /// Shift + wheel movement not yet turned into radius steps (lines, points).
     radius_lines: f32,
     radius_points: f32,
@@ -200,6 +205,11 @@ impl SliceViewer {
         let (xf, r) = (self.xf?, self.last_rect?);
         let s = xf.point_to_screen(p);
         Some(pos2(r.min.x + s[0], r.min.y + s[1]))
+    }
+
+    #[cfg(test)]
+    pub(crate) fn last_rect_for_tests(&self) -> Option<Rect> {
+        self.last_rect
     }
 
     /// Current zoom: screen pixels per slice pixel along the finer axis.
@@ -297,6 +307,11 @@ impl SliceViewer {
         let pointer = ui.input(|i| i.pointer.latest_pos());
         let hovered = resp.hovered();
 
+        // ---- wipe line ----------------------------------------------------
+        // The handle wins over every tool: a press on it drags the line and never starts a
+        // stroke, a shape or a selection. A stroke that began elsewhere goes on across it.
+        let (wipe, over_handle) = self.wipe_input(ui, &resp, rect, input.slice, paint.wipe, &mut out);
+
         // ---- navigation -------------------------------------------------
         if hovered {
             let z = ui.input(|i| i.zoom_delta());
@@ -326,7 +341,8 @@ impl SliceViewer {
                 xf = c;
             }
         }
-        if brush.is_none() && input.tool == Tool::Pointer && resp.double_clicked_by(egui::PointerButton::Primary) {
+        let on_handle = self.wipe_drag || (over_handle && self.stroke.is_none() && !self.drawing);
+        if brush.is_none() && !on_handle && input.tool == Tool::Pointer && resp.double_clicked_by(egui::PointerButton::Primary) {
             xf = fit;
             if !self.fitted {
                 out.view_changed = true;
@@ -413,10 +429,13 @@ impl SliceViewer {
         if hovered && (brush.is_some() || input.tool != Tool::Pointer) {
             ui.ctx().set_cursor_icon(CursorIcon::Crosshair);
         }
+        if on_handle {
+            ui.ctx().set_cursor_icon(CursorIcon::ResizeHorizontal);
+        }
 
         // ---- brush -----------------------------------------------------
         if let Some(brush) = brush {
-            self.brush_input(ui, &resp, rect, &xf, img, brush, &mut out);
+            self.brush_input(ui, &resp, rect, &xf, img, brush, wipe.map(|f| wipe_geometry(rect, f).1), &mut out);
             let over_image = (hovered || self.stroke.is_some()) && hover_slice.is_some();
             if over_image && !ui.ctx().egui_wants_keyboard_input() {
                 out.class_key = ui.input(|i| class_key(&i.events));
@@ -445,8 +464,8 @@ impl SliceViewer {
 
         let to_pt = |p: Pos2, xf: &Xform| clamp_point(to_slice(p, xf), img);
         let (pressed, down, released) = ui.input(|i| (i.pointer.primary_pressed(), i.pointer.primary_down(), i.pointer.primary_released()));
-        // `None` while a brush is active: no tool runs.
-        match brush.is_none().then_some(input.tool) {
+        // `None` while a brush is active or the wipe line has the button: no tool runs.
+        match (brush.is_none() && !self.wipe_drag).then_some(input.tool) {
             None => {}
             Some(Tool::Line | Tool::Freehand) => {
                 if pressed && hovered && !self.drawing
@@ -562,11 +581,21 @@ impl SliceViewer {
             let whole = Rect::from_min_max(Pos2::ZERO, pos2(1.0, 1.0));
             painter.image(tex.id(), img_rect, whole, Color32::WHITE);
             // Same rectangle as the slice: overlay pixels lie exactly on slice pixels.
-            for layer in [paint.below, paint.above].into_iter().flatten() {
+            for (layer, is_below) in [(paint.below, true), (paint.above, false)] {
+                let Some(layer) = layer else { continue };
                 if layer.texture.resolution() == [img[0] as usize, img[1] as usize]
                     && let Some(tint) = opacity_tint(layer.opacity)
                 {
-                    painter.image(layer.texture.id(), img_rect, whole, tint);
+                    match wipe.filter(|_| is_below) {
+                        // Right of the wipe line only.
+                        Some(f) => {
+                            let right = Rect::from_min_max(pos2(wipe_geometry(rect, f).0, rect.top()), rect.max);
+                            painter.with_clip_rect(right.intersect(painter.clip_rect())).image(layer.texture.id(), img_rect, whole, tint);
+                        }
+                        None => {
+                            painter.image(layer.texture.id(), img_rect, whole, tint);
+                        }
+                    }
                 }
             }
             painter.rect_stroke(img_rect, 0.0, Stroke::new(1.0, Color32::from_gray(90)), egui::StrokeKind::Outside);
@@ -612,21 +641,65 @@ impl SliceViewer {
             stroke_path(&painter, pts, false, Color32::WHITE, 2.0);
             tag(&painter, pos2(x0, y + 3.0), Align2::LEFT_TOP, &label, Color32::WHITE);
         }
-        // The brush outline, on top of everything: where the next dab goes.
-        if let Some(b) = brush {
+        if let Some(f) = wipe {
+            paint_wipe(&painter, rect, f, on_handle);
+        }
+        // The brush outline, on top of everything: where the next dab goes. Not on the
+        // handle of the wipe line, where a press moves the line.
+        if let Some(b) = brush.filter(|_| !on_handle) {
             let at = self.stroke.or_else(|| hover_slice.filter(|_| hovered).map(|p| clamp_brush_point(p, img)));
             if let Some(at) = at {
                 let pts = brush_outline(&xf, at, b.radius).into_iter().map(|q| pos2(origin.x + q[0], origin.y + q[1])).collect();
                 stroke_path(&painter, pts, true, if b.erase { ERASER_COLOR } else { BRUSH_COLOR }, 1.2);
             }
         }
+        if !ui.input(|i| i.pointer.primary_down()) {
+            self.wipe_drag = false;
+        }
         out
+    }
+
+    /// Take the drag of the wipe line. Gives the place of the line for this frame (`None`:
+    /// no line) and whether the pointer is on its handle.
+    fn wipe_input(&mut self, ui: &mut Ui, resp: &egui::Response, rect: Rect, slice: SliceRef, wipe: Option<f32>, out: &mut SliceViewOutput) -> (Option<f32>, bool) {
+        let Some(mut f) = wipe.map(wipe_fraction_ok) else {
+            self.wipe_drag = false;
+            return (None, false);
+        };
+        let (_, centre) = wipe_geometry(rect, f);
+        // A widget of its own for the tooltip. It senses the pointer only: the presses are
+        // read from the events below, like those of the brush.
+        let area = Rect::from_center_size(centre, Vec2::splat(2.0 * WIPE_GRAB_RADIUS));
+        let handle = ui.interact(area, resp.id.with("wipe"), Sense::hover());
+        let ours = handle.hovered() || resp.hovered() || resp.is_pointer_button_down_on() || resp.clicked();
+        let (events, pointer) = ui.input(|i| (i.events.clone(), i.pointer.latest_pos()));
+        for e in &events {
+            if let Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed: true, .. } = *e
+                && ours
+                && self.stroke.is_none()
+                && pos.distance(centre) <= WIPE_GRAB_RADIUS
+            {
+                self.wipe_drag = true;
+            }
+        }
+        if self.wipe_drag
+            && let Some(p) = pointer
+        {
+            f = wipe_fraction_at(rect, p.x);
+            out.wipe = Some(f);
+        }
+        let now = wipe_geometry(rect, f).1;
+        let over = ours && pointer.is_some_and(|p| p.distance(now) <= WIPE_GRAB_RADIUS);
+        rvox_ui_help::tip(handle, "train.wipe.handle");
+        // The handle of each plane under a name of its own, for the tour scripts.
+        rvox_ui_help::record_rect(ui.ctx(), &format!("wipe.handle.{}", plane_name(slice.axis).to_ascii_lowercase()), area);
+        (Some(f), over)
     }
 
     /// Turn this frame's pointer events into brush events. The events are read one by one,
     /// so no point of a fast movement is lost and a quick click is not missed.
     #[allow(clippy::too_many_arguments)]
-    fn brush_input(&mut self, ui: &Ui, resp: &egui::Response, rect: Rect, xf: &Xform, img: [u32; 2], brush: Brush, out: &mut SliceViewOutput) {
+    fn brush_input(&mut self, ui: &Ui, resp: &egui::Response, rect: Rect, xf: &Xform, img: [u32; 2], brush: Brush, handle: Option<Pos2>, out: &mut SliceViewOutput) {
         let slice_of = |p: Pos2| xf.to_slice(p.x - rect.min.x, p.y - rect.min.y);
         // The press is ours: nothing lies over the view there.
         let ours = resp.hovered() || resp.is_pointer_button_down_on() || resp.clicked();
@@ -637,7 +710,8 @@ impl SliceViewer {
                     self.end_stroke(out); // a release that never arrived
                     let p = slice_of(pos);
                     let on_image = p[0] >= 0.0 && p[1] >= 0.0 && p[0] <= img[0] as f32 && p[1] <= img[1] as f32;
-                    if ours && rect.contains(pos) && on_image {
+                    let on_wipe = handle.is_some_and(|c| pos.distance(c) <= WIPE_GRAB_RADIUS);
+                    if ours && rect.contains(pos) && on_image && !on_wipe {
                         let p = clamp_brush_point(p, img);
                         self.stroke = Some(p);
                         out.brush_events.push(BrushEvent::Begin(p));

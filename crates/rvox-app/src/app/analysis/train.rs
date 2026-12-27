@@ -7,7 +7,9 @@
 //! project (`labels/<scan>.rvlbl` and `labels/<scan>.samples.json`).
 
 mod brush;
+mod check;
 mod files;
+pub(super) mod grey;
 mod overlay;
 pub(super) mod setup;
 
@@ -87,6 +89,8 @@ pub(in crate::app) struct Screen {
     /// The brush stroke in progress: its slice and its last point.
     stroke: Option<(SliceRef, [f32; 2])>,
     panes: [Pane; 3],
+    /// Place of the wipe line of each plane, as a fraction of the width of its view.
+    wipe: [f32; 3],
     serial: u64,
     /// Start of the training that runs.
     training: Option<Instant>,
@@ -103,6 +107,10 @@ pub(in crate::app) struct Screen {
     /// What `others` was read for: project scan and change counter.
     others_for: Option<(Option<Target>, u64)>,
     others_generation: u64,
+    /// Scores on held-out strokes and on another scan.
+    checks: check::Checks,
+    /// Whether the open scan has the grey scale of the training scans.
+    pub(super) grey: grey::Grey,
     worker: Worker,
     /// Why the last training or prediction failed, or what was left out.
     message: Option<String>,
@@ -134,6 +142,7 @@ impl Default for Screen {
             unsaved_since: Instant::now(),
             stroke: None,
             panes: Default::default(),
+            wipe: [0.5; 3],
             serial: 0,
             training: None,
             report: None,
@@ -145,6 +154,8 @@ impl Default for Screen {
             others: Vec::new(),
             others_for: None,
             others_generation: 0,
+            checks: Default::default(),
+            grey: Default::default(),
             worker: Worker::default(),
             message: None,
             ctx: None,
@@ -172,7 +183,9 @@ impl Screen {
             .filter(|_| ui.show_prediction || ui.show_uncertainty)
             .map(|texture| OverlayLayer { texture, opacity: prediction });
         let brush = self.paint_on.then(|| Brush { radius: ui.brush_radius, erase: ui.tool == BrushTool::Eraser });
-        SlicePaint { below, above, brush }
+        // The line stays while the prediction of a new slice is on its way.
+        let wipe = (ui.wipe && (ui.show_prediction || ui.show_uncertainty)).then(|| self.wipe[axis_slot(slice.axis)]);
+        SlicePaint { below, above, brush, wipe }
     }
 
     /// The classifier of the session (trained here or loaded from the project), its number (it
@@ -201,6 +214,8 @@ impl Screen {
         self.report = None;
         self.predicting = None;
         self.training_ui.live_update = false;
+        self.training_ui.score_scan = None;
+        self.checks = Default::default();
         self.model_input = 0;
         self.held = false;
         self.failed.clear();
@@ -251,7 +266,12 @@ impl Screen {
         let had = self.target.is_some();
         self.target = target;
         self.read_only = false;
+        self.forget_checks();
         let Some(session) = &mut self.session else { return };
+        if let Some(t) = &self.target {
+            // Its rows are those of this scan of the project from now on.
+            session.set_scan(&t.scan);
+        }
         match &self.target {
             Some(t) if t.labels.is_file() => {
                 if let Err(e) = session.load_labels(&t.labels) {
@@ -439,6 +459,7 @@ impl Screen {
     /// Take what the session finished.
     fn receive(&mut self) {
         let Some(session) = &mut self.session else { return };
+        let mut checked = Vec::new();
         for event in session.poll() {
             match event {
                 SessionEvent::Trained(report) => {
@@ -467,6 +488,14 @@ impl Screen {
                     }
                     self.message = Some(text);
                 }
+                SessionEvent::Checked(report) => checked.push(Ok(*report)),
+                SessionEvent::CheckFailed(text) => checked.push(Err(text)),
+            }
+        }
+        for c in checked {
+            match c {
+                Ok(report) => self.checked(report),
+                Err(text) => self.check_failed(text),
             }
         }
     }
@@ -582,6 +611,7 @@ impl Screen {
                 session.set_classes(classes);
                 self.classifier_ui.active = self.classifier_ui.active.min(session.classes().len().saturating_sub(1));
                 self.forget_predictions();
+                self.forget_checks();
                 self.training = None;
                 self.report = None;
                 self.setup_changed();
@@ -610,6 +640,7 @@ impl Screen {
         }
         session.set_features(set);
         self.forget_predictions();
+        self.forget_checks();
         self.training = None;
         self.report = None;
         self.message = None;
@@ -822,6 +853,7 @@ pub(in crate::app) fn poll(app: &mut RvoxApp, ctx: &egui::Context) {
     follow_project(app);
     other_scans(app);
     app.analysis.train.receive();
+    grey::poll(app);
     app.analysis.train.train_if_due();
     if app.tab == Tab::Slice {
         let slices = if app.slice.is_ortho() { ORTHO_PANES.map(|a| app.slice.slice_of(a)).to_vec() } else { vec![app.slice.slice_ref()] };
@@ -904,6 +936,14 @@ fn features_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
     if features_panel(ui, &mut train.features_ui) {
         train.set_features();
     }
+    if train.session.as_ref().is_some_and(|s| old_large_scales(s.features())) {
+        rvox_ui_analysis::features::older_version_note(ui);
+    }
+}
+
+/// The set has a large scale that an older version computes on the full volume.
+fn old_large_scales(set: &FeatureSet) -> bool {
+    set.version < rvox_core::FEATURE_VERSION && set.features.iter().any(|f| f.reduction(rvox_core::FEATURE_VERSION) > 1)
 }
 
 /// Which levels of the factor in use gave labels. Hidden in a blind project.
@@ -942,6 +982,9 @@ fn training_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
         app.analysis.workspace.as_ref().map_or(0, |w| w.store().latest_classifier(&save_name(app)).map_or(1, |c| c.version.saturating_add(1)));
     let mut view = app.analysis.train.training_view(compute.describe(), compute.is_gpu(), next_version, group_cover(app));
     view.accent = crate::sections::color_of("Training");
+    view.check = app.analysis.train.check_view(|id| display_name(app, id));
+    view.grey_warning = app.analysis.train.grey.warning.clone();
+    view.grey_note = app.analysis.train.grey.note.clone();
     if view.message.is_none() {
         view.message = app.analysis.train.skipped_line(|id| display_name(app, id));
     }
@@ -955,6 +998,15 @@ fn training_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
             app.state.info("To run the whole scan, use \"Count from the classifier result\" in the Count section.");
         }
         Some(TrainingAction::SaveVersion) => save_version(app),
+        Some(TrainingAction::CheckStrokes) => app.analysis.train.start_stroke_check(),
+        Some(TrainingAction::ScoreScan) => {
+            let scan = app.analysis.train.training_ui.score_scan.clone();
+            let labels = scan.as_ref().zip(app.analysis.workspace.as_ref()).map(|(s, w)| w.store().labels_path(s));
+            if let (Some(scan), Some(labels)) = (scan, labels) {
+                app.analysis.train.start_scan_check(&scan, labels);
+            }
+        }
+        Some(TrainingAction::CancelCheck) => app.analysis.train.cancel_check(),
         None => {}
     }
 }
@@ -1015,6 +1067,10 @@ pub(in crate::app) fn after_slice(app: &mut RvoxApp, out: &SliceViewOutput, _vol
     if out.brush_radius_delta != 0 {
         let radius = train.classifier_ui.brush_radius + out.brush_radius_delta as f32;
         train.classifier_ui.brush_radius = radius.clamp(BRUSH_RANGE.0, BRUSH_RANGE.1);
+        train.repaint();
+    }
+    if let Some(f) = out.wipe {
+        train.wipe[axis_slot(slice.axis)] = f;
         train.repaint();
     }
     train.brush_events(&out.brush_events, slice);

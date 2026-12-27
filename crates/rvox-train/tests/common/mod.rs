@@ -27,6 +27,7 @@ pub fn classes() -> Vec<ClassDef> {
 
 pub fn features() -> FeatureSet {
     FeatureSet {
+        version: 0,
         neighbourhood: Neighbourhood::Volume3D,
         features: vec![
             FeatureSpec { kind: FeatureKind::Smoothed, sigma_vox: 0.3 },

@@ -286,6 +286,7 @@ mod tests {
         let v = small_u8();
         let w = IntensityWindow::default();
         let mut set = FeatureSet {
+            version: 0,
             neighbourhood: Neighbourhood::Volume3D,
             features: vec![FeatureSpec { kind: FeatureKind::GradientMagnitude, sigma_vox: 1.0 }],
         };
@@ -326,6 +327,7 @@ mod tests {
 
     fn one_feature(neighbourhood: Neighbourhood) -> FeatureSet {
         FeatureSet {
+            version: 0,
             neighbourhood,
             features: vec![FeatureSpec { kind: FeatureKind::GradientMagnitude, sigma_vox: 1.0 }],
         }

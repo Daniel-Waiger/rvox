@@ -63,6 +63,11 @@ pub fn scans() -> ScanTableView {
             draft: (i == 2).then(|| COUNTS[i] + 3),
             review: review(i),
             source: if i == 9 { SourceMark::Moved } else { SourceMark::Found },
+            grey: match i {
+                9 => GreyMark::NotChecked,
+                10 => GreyMark::Differs { short: "35 %".into(), words: "Grey values differ.".into() },
+                _ => GreyMark::Same("2 %".into()),
+            },
         })
         .collect();
     ScanTableView { factors, rows, blind: false, running: false }
