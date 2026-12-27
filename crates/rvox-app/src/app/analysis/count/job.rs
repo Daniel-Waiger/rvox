@@ -2,7 +2,7 @@
 //! count from a classifier. No egui and no GPU handles of the window here, so it can be tested.
 
 use rvox_core::{
-    CancelToken, ClassDef, ClipBox, ClipPlane, ObjectRecord, PixelClassifier, Progress, RenderMode,
+    CancelToken, ClassDef, ClipBox, ClipPlane, Dims, ObjectRecord, PixelClassifier, Progress, RenderMode,
     RenderSettings, Result, TfLut, Volume, VoxelBox,
 };
 use crate::app::analysis::train::setup::{at_voxel_size, feature_window};
@@ -30,6 +30,8 @@ pub struct Sight {
     lut: Option<Arc<TfLut>>,
     clip_box: ClipBox,
     clip_plane: Option<ClipPlane>,
+    /// "Pick and find only what I can see".
+    visible_only: bool,
 }
 
 impl Sight {
@@ -38,7 +40,7 @@ impl Sight {
     pub fn new(render: &RenderSettings, lut: &Arc<TfLut>, visible_only: bool) -> Self {
         let [lo, hi] = render.window;
         if !visible_only {
-            return Self { window: [lo, hi], lut: None, clip_box: ClipBox::default(), clip_plane: None };
+            return Self { window: [lo, hi], lut: None, clip_box: ClipBox::default(), clip_plane: None, visible_only };
         }
         let (window, lut) = match render.mode {
             RenderMode::Composite => ([lo, hi], Some(lut.clone())),
@@ -53,6 +55,40 @@ impl Sight {
             lut,
             clip_box: render.clip_box,
             clip_plane: render.clip_plane.enabled.then_some(render.clip_plane),
+            visible_only,
+        }
+    }
+
+    /// The part of the volume that "Find all like these" looks through: the clip box when only
+    /// what can be seen counts, else everything.
+    pub fn search_box(&self, dims: Dims) -> VoxelBox {
+        let all = VoxelBox::of_dims(dims);
+        if !self.visible_only {
+            return all;
+        }
+        let clip = self.clip_box.normalized();
+        let n = dims.as_array();
+        // Voxel range of the box = from floor(min * n) up to ceil(max * n). Example: the box
+        // from 0.25 to 0.6 of 100 voxels holds the voxels 25 to 59. The small amount keeps the
+        // rounding of the numbers (0.6 x 100 = 60.000004) from adding a voxel.
+        let origin: [u32; 3] =
+            std::array::from_fn(|a| (clip.min[a] * n[a] as f32 + 1e-3).floor().clamp(0.0, n[a] as f32) as u32);
+        let end: [u32; 3] =
+            std::array::from_fn(|a| (clip.max[a] * n[a] as f32 - 1e-3).ceil().clamp(0.0, n[a] as f32) as u32);
+        VoxelBox::new(origin, std::array::from_fn(|a| end[a].saturating_sub(origin[a])))
+    }
+
+    /// Where "Find all like these" looks, in words for the status line.
+    pub fn region_words(&self) -> &'static str {
+        if !self.visible_only {
+            return "in the whole scan, also in hidden parts";
+        }
+        let boxed = self.clip_box.normalized() != ClipBox::default();
+        match (boxed, self.clip_plane.is_some()) {
+            (true, true) => "inside the clip box and in front of the cutting plane",
+            (true, false) => "inside the clip box",
+            (false, true) => "in front of the cutting plane",
+            (false, false) => "in the whole scan (nothing is clipped away)",
         }
     }
 
@@ -150,7 +186,8 @@ pub enum Outcome {
     Nothing,
     Undone,
     Cleared,
-    Found(usize),
+    /// The number of objects that the search found, and where it looked.
+    Found(usize, &'static str),
     Cancelled,
     Failed(String),
 }
@@ -230,8 +267,10 @@ pub fn run_pick(input: PickInput, cancel: &CancelToken, progress: &Progress) -> 
                 Outcome::Cleared
             }
             PickOp::FindSimilar => {
-                let search = VoxelBox::of_dims(volume.dims());
-                Outcome::Found(picker.find_similar(&volume, search, &wand, MIN_SCORE, cancel, Some(progress))?)
+                let search = sight.search_box(volume.dims());
+                let seen = sight.visible_only.then_some(&vis);
+                let found = picker.find_similar_visible(&volume, search, seen, &wand, MIN_SCORE, cancel, Some(progress))?;
+                Outcome::Found(found, sight.region_words())
             }
         })
     })();
@@ -405,6 +444,24 @@ mod tests {
         assert!((sight.window[0] - 0.65).abs() < 1e-6);
         // Without "only what I see" the iso level does not count.
         assert_eq!(Sight::new(&render, &lut(), false).window, [0.3, 1.0]);
+    }
+
+    #[test]
+    fn the_search_follows_what_can_be_seen() {
+        let mut render = RenderSettings::default();
+        let dims = Dims::new(100, 40, 10);
+        let all = VoxelBox::of_dims(dims);
+        let sight = Sight::new(&render, &lut(), true);
+        assert_eq!((sight.search_box(dims), sight.region_words()), (all, "in the whole scan (nothing is clipped away)"));
+        render.clip_box = ClipBox { min: Vec3::new(0.25, 0.0, 0.0), max: Vec3::new(0.6, 1.0, 1.0) };
+        let sight = Sight::new(&render, &lut(), true);
+        assert_eq!(sight.search_box(dims), VoxelBox::new([25, 0, 0], [35, 40, 10]));
+        assert_eq!(sight.region_words(), "inside the clip box");
+        render.clip_plane.enabled = true;
+        assert_eq!(Sight::new(&render, &lut(), true).region_words(), "inside the clip box and in front of the cutting plane");
+        // With the option off, the clipping does not count.
+        let sight = Sight::new(&render, &lut(), false);
+        assert_eq!((sight.search_box(dims), sight.region_words()), (all, "in the whole scan, also in hidden parts"));
     }
 
     #[test]

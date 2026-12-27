@@ -565,12 +565,12 @@ fn finish_pick(app: &mut RvoxApp, done: PickDone) {
                 app.state.info("Object picked.");
             }
         }
-        Outcome::Found(n) => {
+        Outcome::Found(n, place) => {
             if n > 0 {
                 s.history.push((None, 1));
-                app.state.info(format!("Found {} like the picked ones.", plural(n, "more object", "more objects")));
+                app.state.info(format!("Found {} like the picked ones {place}.", plural(n, "more object", "more objects")));
             } else {
-                app.state.info("No more objects like the picked ones were found.");
+                app.state.info(format!("No more objects like the picked ones were found {place}."));
             }
         }
         Outcome::Removed => s.history.push((None, 1)),

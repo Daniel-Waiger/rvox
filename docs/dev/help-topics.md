@@ -389,10 +389,10 @@ Each id is also the anchor of its section in the user manual (`index.html#<id>`)
 | `count.pick.erase` | Erase | Click a picked or found object to take it away. |
 | `count.pick.brush` | Brush width | Width of the spray brush in micrometres. |
 | `count.pick.tolerance` | Tolerance | How far a grey value can be from the clicked one and still join. |
-| `count.pick.visible` | Pick only what I can see | Pick only what the clipping and the opacity show. |
+| `count.pick.visible` | Pick and find only what I can see | Wand, spray and "Find all like these" use only what the clipping and the opacity show. |
 | `count.pick.split` | Split touching particles | Cut objects apart where they touch. |
 | `count.pick.brighter` | Brighter voxels join | Voxels brighter than the clicked one join, however bright they are. |
-| `count.pick.find` | Find all like these | Search the scan for objects like the ones that you picked. |
+| `count.pick.find` | Find all like these | Search for objects like the ones that you picked, in the part of the scan that you can see. |
 | `count.pick.undo` | Undo | Undo the last click, stroke or search. |
 | `count.pick.clear` | Clear | Remove all picked and found objects. |
 | `count.pick.cancel` | Cancel | Stop the search. |

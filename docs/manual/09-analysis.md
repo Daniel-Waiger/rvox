@@ -618,15 +618,21 @@ There are two ways to count:
 | <a id="count.pick.erase"></a>**Erase** | A click takes a picked or found object away. |
 | <a id="count.pick.brush"></a>**brush width** | The width of the spray brush in micrometres. |
 | <a id="count.pick.tolerance"></a>**tolerance** | How far a grey value can be from the clicked one and still join. |
-| <a id="count.pick.visible"></a>**Pick only what I can see** | A pick uses only what the clipping and the opacity show. |
+| <a id="count.pick.visible"></a>**Pick and find only what I can see** | The wand, the spray and **Find all like these** use only what the clip box, the cutting plane and the opacity show. It is on at the start. |
 | <a id="count.pick.split"></a>**Split touching particles** | Cuts objects apart where they touch. |
 | <a id="count.pick.brighter"></a>**Brighter voxels join** | Voxels brighter than the clicked one join, however bright they are. |
-| <a id="count.pick.find"></a>**Find all like these** | Searches the whole scan for objects like the picked ones. It also looks in parts that you clipped away. |
+| <a id="count.pick.find"></a>**Find all like these** | Searches for objects like the picked ones. It looks only at what you can see, see below. |
 | <a id="count.pick.undo"></a>**Undo** | Takes back the last click, stroke, search or erase. |
 | <a id="count.pick.clear"></a>**Clear** | Removes all picked and found objects. The program asks first. |
 | <a id="count.pick.cancel"></a>**Cancel** | Stops a search. |
 
 While a pick tool is on, `Alt` + left drag turns the view. The right and middle buttons move it. `Shift` still carves and `L` still moves the light.
+
+**Where the search looks.** With **Pick and find only what I can see** on, **Find all like these** takes an object only when its centre is visible: inside the clip box, in front of the cutting plane, and shown by the transfer function. An object that is taken is taken whole, also when a part of it is clipped. Turn the option off to search the whole scan. The status line says how many objects the program found and where it looked.
+
+![The status line after Find all like these with a clip box, and the 3D view with the found objects in the clipped part only](img/09/count-find-clip.png)
+
+*The volume is clipped. The program found objects only in the part that is visible.*
 
 <a id="count.result"></a>
 ### Count section

@@ -179,3 +179,31 @@ fn a_region_that_runs_into_the_specimen_is_not_sprayed() {
     cancel.cancel();
     assert!(p.click(&v, &to_ball(1), &all, &small, &cancel).is_err());
 }
+
+#[test]
+fn a_search_of_what_is_visible_leaves_the_clipped_part() {
+    use rvox_core::{ClipBox, glam::Vec3};
+    let v = volume();
+    let cancel = CancelToken::new();
+    let whole = VoxelBox::of_dims(v.dims());
+    let search = |clip: ClipBox| {
+        // Ball 0 lies at the low x side: it stays visible.
+        let mut p = Picker::new();
+        p.click(&v, &to_ball(0), &vis(), &wand(), &cancel).unwrap().unwrap();
+        let vis = Visibility { window: [0.3, 1.0], clip_box: clip, ..Visibility::default() };
+        let n = p.find_similar_visible(&v, whole, Some(&vis), &wand(), 0.5, &cancel, None).unwrap();
+        (n, p.found().to_vec())
+    };
+    // Nothing clipped: the same as the plain search.
+    let (all, found) = search(ClipBox::default());
+    let mut plain = Picker::new();
+    plain.click(&v, &to_ball(0), &vis(), &wand(), &cancel).unwrap().unwrap();
+    assert_eq!(all, 5);
+    assert_eq!(all, plain.find_similar(&v, whole, &wand(), 0.5, &cancel, None).unwrap());
+    // Half of the volume clipped away along x: only objects whose centre is left are found.
+    // The box ends at voxel 40 of 64 along x: only the ball at x = 51 is outside.
+    let part = ClipBox { min: Vec3::ZERO, max: Vec3::new(40.0 / 64.0, 1.0, 1.0) };
+    let (some, kept) = search(part);
+    assert_eq!(some, 4, "{found:?}");
+    assert!(kept.iter().all(|r| r.centroid_vox()[0] < 40.0));
+}
