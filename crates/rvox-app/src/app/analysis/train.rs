@@ -9,6 +9,7 @@
 mod brush;
 mod check;
 mod files;
+pub(super) mod grey;
 mod overlay;
 pub(super) mod setup;
 
@@ -108,6 +109,8 @@ pub(in crate::app) struct Screen {
     others_generation: u64,
     /// Scores on held-out strokes and on another scan.
     checks: check::Checks,
+    /// Whether the open scan has the grey scale of the training scans.
+    pub(super) grey: grey::Grey,
     worker: Worker,
     /// Why the last training or prediction failed, or what was left out.
     message: Option<String>,
@@ -152,6 +155,7 @@ impl Default for Screen {
             others_for: None,
             others_generation: 0,
             checks: Default::default(),
+            grey: Default::default(),
             worker: Worker::default(),
             message: None,
             ctx: None,
@@ -849,6 +853,7 @@ pub(in crate::app) fn poll(app: &mut RvoxApp, ctx: &egui::Context) {
     follow_project(app);
     other_scans(app);
     app.analysis.train.receive();
+    grey::poll(app);
     app.analysis.train.train_if_due();
     if app.tab == Tab::Slice {
         let slices = if app.slice.is_ortho() { ORTHO_PANES.map(|a| app.slice.slice_of(a)).to_vec() } else { vec![app.slice.slice_ref()] };
@@ -970,6 +975,8 @@ fn training_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
     let mut view = app.analysis.train.training_view(compute.describe(), compute.is_gpu(), next_version, group_cover(app));
     view.accent = crate::sections::color_of("Training");
     view.check = app.analysis.train.check_view(|id| display_name(app, id));
+    view.grey_warning = app.analysis.train.grey.warning.clone();
+    view.grey_note = app.analysis.train.grey.note.clone();
     if view.message.is_none() {
         view.message = app.analysis.train.skipped_line(|id| display_name(app, id));
     }

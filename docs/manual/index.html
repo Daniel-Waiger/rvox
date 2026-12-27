@@ -6671,6 +6671,10 @@ In the read-only mode the project tree shows <strong>Read-only: nothing can be c
 <td>"found", "moved" or "changed".</td>
 </tr>
 <tr>
+<td><a id="scans.grey"></a><strong>Grey values</strong></td>
+<td>The <a href="#train.grey">grey-scale check</a>: "same" or "differs", with the move of the levels. "not checked" until you open the scan or run it.</td>
+</tr>
+<tr>
 <td><a id="scans.relink"></a><strong>Relink...</strong></td>
 <td>Shows when the files are moved or changed. Point the project at the files again.</td>
 </tr>
@@ -6803,7 +6807,7 @@ In the read-only mode the project tree shows <strong>Read-only: nothing can be c
 <p><strong>Details</strong></p>
 <p><img alt="The Slice view tab after training: painted strokes and the prediction on a slice, with the sections Classifier and Training" src="img/09/train.png"></p>
 <p><em>Three classes after some strokes. The strong colours are painted voxels. The light colours are the prediction.</em></p>
-<p class="note"><strong>NOTE:</strong> The classifier uses the grey values as they are stored. Reconstruct all scans of a project with the same settings, so that one material has the same grey value in each scan.</p>
+<p class="note"><strong>NOTE:</strong> The classifier uses the grey values as they are stored. Reconstruct all scans of a project with the same settings, so that one material has the same grey value in each scan. The program <a href="#train.grey">checks the grey scales</a> and warns you.</p>
 <ol>
 <li>Open a scan of the project.</li>
 <li>In the <strong>Classifier</strong> section, turn on <strong>Paint</strong>.</li>
@@ -7096,6 +7100,24 @@ In the read-only mode the project tree shows <strong>Read-only: nothing can be c
 </table>
 <p>A warning shows when a number rests on little: a class with fewer than 3 strokes or fewer than 100 voxels. "Out of date" shows when you painted, or changed the features or the classifier, after the check.</p>
 <p class="note"><strong>NOTE:</strong> The check still uses voxels that you chose. It does not tell how good the classifier is where you painted nothing. Look at the prediction on such places.</p>
+<p><a id="train.grey"></a></p>
+<h3 id="grey-scale-check">Grey-scale check</h3>
+<p class="short"><strong>In short:</strong> The program compares the grey scale of the open scan with the scans that the classifier learned from. When they differ, an amber warning shows with the numbers. The program changes no grey value.</p>
+<p><strong>Details</strong></p>
+<p><img alt="An amber warning about other grey values in the Training section" src="img/09/train-grey.png"></p>
+<p><em>The open scan has higher grey values than the scans that the classifier learned from.</em></p>
+<p>For each scan of a project, the program takes two levels from the grey values of the whole volume: the typical value of the darker part (the background, for example air) and of the brighter part (the material). It keeps them in the project when you open the scan or when <strong>Run on all</strong> counts it. It warns when one level moved by more than 10 % of the contrast between the two.</p>
+<p>When the log file of the scanner gives the grey window of the reconstruction, the program compares it too. Two different windows always give a warning.</p>
+<p>The warning shows:</p>
+<ul>
+<li>in the <strong>Training</strong> section,</li>
+<li>in the <strong>Prediction</strong> section of the <strong>3D view</strong> tab,</li>
+<li>in the status bar, also when a count starts,</li>
+<li>in the window <strong>Run on all scans</strong> and in its list after the run,</li>
+<li>in the column <a href="#scans.grey">Grey values</a> of the <strong>Datasets</strong> tab.</li>
+</ul>
+<p>When it warns, check that the scans were reconstructed with the same settings. When the settings differ, reconstruct them again. A count on a scan with another grey scale can be wrong.</p>
+<p class="note"><strong>NOTE:</strong> A warning is not proof. A specimen with denser material also moves the material level.</p>
 <p><a id="predict"></a></p>
 <h2 id="show-the-prediction-in-3d">Show the prediction in 3D</h2>
 <p class="short"><strong>In short:</strong> The classifier can give a class to each voxel of the whole scan. The <strong>3D view</strong> tab then shows the classes in their colours. You can export the classes and a mask of each class. The section <strong>Prediction</strong> is below the <strong>Camera</strong> section.</p>
@@ -7823,7 +7845,7 @@ In the read-only mode the project tree shows <strong>Read-only: nothing can be c
 <p><a id="limits-09"></a></p>
 <h2 id="limits-3">Limits</h2>
 <ul>
-<li>The scans of one project must have the same grey scale. The classifier uses the stored grey values. Reconstruct all scans of a project with the same settings.</li>
+<li>The scans of one project must have the same grey scale. The classifier uses the stored grey values. Reconstruct all scans of a project with the same settings. The program <a href="#train.grey">warns</a> when they differ, but it does not correct them.</li>
 <li>There are no regions of a specimen. The column <strong>Region</strong> of the object table is empty.</li>
 <li>The shape limits use two simple measures. They cannot tell every shape apart.</li>
 <li>Touching particles are split only when they have enough voxels. At 7 voxels across, the split is not reliable.</li>

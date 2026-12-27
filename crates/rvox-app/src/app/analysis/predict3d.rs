@@ -476,6 +476,9 @@ fn view(app: &RvoxApp) -> PredictionView {
 /// The section "Prediction" of the side panel on the 3D tab.
 pub(in crate::app) fn section(app: &mut RvoxApp, ui: &mut egui::Ui, force: Option<bool>) {
     sections::section(ui, "Prediction", true, force, |ui| {
+        if let Some(w) = &app.analysis.train.grey.warning {
+            rvox_ui_analysis::common::grey_warning(ui, w);
+        }
         let view = view(app);
         let action = prediction_panel(ui, &view, &mut app.analysis.predict.ui);
         let Some(action) = action else { return };

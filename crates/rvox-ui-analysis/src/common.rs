@@ -255,6 +255,11 @@ pub(crate) fn warning_box(ui: &mut Ui, text: &str) -> Response {
         .response
 }
 
+/// The warning that a scan has another grey scale than the training scans.
+pub fn grey_warning(ui: &mut Ui, text: &str) {
+    tip(warning_box(ui, text), "train.grey");
+}
+
 /// The warning for groups of these sizes (scans in each group), when they are too small for a
 /// p-value below 0.05: the sizes, then the note of the Compare tab (the same function of
 /// `rvox-stats` makes it). `before` starts the line, for example "Now:".

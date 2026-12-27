@@ -30,6 +30,20 @@ pub enum SourceMark {
     Changed,
 }
 
+/// How the grey scale of a scan stands against the training scans.
+#[derive(Clone, Debug, PartialEq, Default)]
+pub enum GreyMark {
+    /// The grey values of the scan were not read yet: open the scan once.
+    #[default]
+    NotChecked,
+    /// There is nothing to compare with.
+    Alone,
+    /// The same grey scale; the move of the levels as a share of the contrast, as words.
+    Same(String),
+    /// Another grey scale: short words for the cell and the whole warning.
+    Differs { short: String, words: String },
+}
+
 /// One row of the table.
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct ScanRowView {
@@ -53,6 +67,7 @@ pub struct ScanRowView {
     pub draft: Option<u32>,
     pub review: ReviewMark,
     pub source: SourceMark,
+    pub grey: GreyMark,
 }
 
 /// What the table shows.
@@ -90,6 +105,17 @@ pub enum ScanTableAction {
     Relink(String),
     /// Take a scan out of the project. The files of the scan stay.
     Remove(String),
+}
+
+fn grey_cell(ui: &mut Ui, mark: &GreyMark) {
+    let (i, text, extra) = match mark {
+        GreyMark::NotChecked => (Icon::Dash, "not checked".to_string(), "Open the scan once, or run it, to check it."),
+        GreyMark::Alone => (Icon::Dash, "-".to_string(), "There is no other checked scan to compare with."),
+        GreyMark::Same(share) => (Icon::Check, format!("same ({share})"), "The levels moved by this share of the contrast."),
+        GreyMark::Differs { short, words } => (Icon::Warn, format!("differs ({short})"), words.as_str()),
+    };
+    let r = mark_line(ui, i, &text);
+    tip_with(r, "scans.grey", extra);
 }
 
 /// Does a row match the search text? Each word of `search` must be in the scan name or, when
@@ -227,6 +253,7 @@ pub fn scan_table(ui: &mut Ui, view: &ScanTableView, state: &mut ScanTableState)
             header(ui, "Count", "scans.count");
             header(ui, "Review", "scans.review");
             header(ui, "Source", "scans.source");
+            header(ui, "Grey values", "scans.grey");
             header(ui, "", "");
             ui.end_row();
 
@@ -275,6 +302,7 @@ pub fn scan_table(ui: &mut Ui, view: &ScanTableView, state: &mut ScanTableState)
                         action = Some(ScanTableAction::Relink(row.id.clone()));
                     }
                 });
+                grey_cell(ui, &row.grey);
                 ui.horizontal(|ui| {
                     if state.confirm_remove.as_deref() == Some(&row.id) && !read_only(ui.ctx()) {
                         ui.label("Remove?");

@@ -311,6 +311,7 @@ The tab shows when a project is open. Click a scan name to open the scan. Then u
 | <a id="scans.draft"></a>**draft** and a number, in **Count** | The count of a [draft](#count.draft): work on this scan that is not saved. |
 | <a id="scans.review"></a>**Review** | "not yet", the number of objects that wait, or "reviewed". |
 | <a id="scans.source"></a>**Source** | "found", "moved" or "changed". |
+| <a id="scans.grey"></a>**Grey values** | The [grey-scale check](#train.grey): "same" or "differs", with the move of the levels. "not checked" until you open the scan or run it. |
 | <a id="scans.relink"></a>**Relink...** | Shows when the files are moved or changed. Point the project at the files again. |
 | <a id="scans.remove"></a>**Remove** | Takes the scan out of the project. The program asks first. |
 | <a id="scans.remove.yes"></a>**Yes** | Removes the scan. The scan files, the labels and the result files stay on the disk. |
@@ -400,7 +401,7 @@ CAUTION: The **Compare** tab still shows the groups. An exported comparison tabl
 
 *Three classes after some strokes. The strong colours are painted voxels. The light colours are the prediction.*
 
-NOTE: The classifier uses the grey values as they are stored. Reconstruct all scans of a project with the same settings, so that one material has the same grey value in each scan.
+NOTE: The classifier uses the grey values as they are stored. Reconstruct all scans of a project with the same settings, so that one material has the same grey value in each scan. The program [checks the grey scales](#train.grey) and warns you.
 
 1. Open a scan of the project.
 2. In the **Classifier** section, turn on **Paint**.
@@ -561,6 +562,33 @@ When the classifier learned from the chosen scan, the program first trains a sec
 A warning shows when a number rests on little: a class with fewer than 3 strokes or fewer than 100 voxels. "Out of date" shows when you painted, or changed the features or the classifier, after the check.
 
 NOTE: The check still uses voxels that you chose. It does not tell how good the classifier is where you painted nothing. Look at the prediction on such places.
+
+<a id="train.grey"></a>
+### Grey-scale check
+
+**In short:** The program compares the grey scale of the open scan with the scans that the classifier learned from. When they differ, an amber warning shows with the numbers. The program changes no grey value.
+
+**Details**
+
+![An amber warning about other grey values in the Training section](img/09/train-grey.png)
+
+*The open scan has higher grey values than the scans that the classifier learned from.*
+
+For each scan of a project, the program takes two levels from the grey values of the whole volume: the typical value of the darker part (the background, for example air) and of the brighter part (the material). It keeps them in the project when you open the scan or when **Run on all** counts it. It warns when one level moved by more than 10 % of the contrast between the two.
+
+When the log file of the scanner gives the grey window of the reconstruction, the program compares it too. Two different windows always give a warning.
+
+The warning shows:
+
+- in the **Training** section,
+- in the **Prediction** section of the **3D view** tab,
+- in the status bar, also when a count starts,
+- in the window **Run on all scans** and in its list after the run,
+- in the column [Grey values](#scans.grey) of the **Datasets** tab.
+
+When it warns, check that the scans were reconstructed with the same settings. When the settings differ, reconstruct them again. A count on a scan with another grey scale can be wrong.
+
+NOTE: A warning is not proof. A specimen with denser material also moves the material level.
 
 <a id="predict"></a>
 ## Show the prediction in 3D
@@ -1018,7 +1046,7 @@ The column **p (Holm)** corrects each p-value for the number of pairs. Use that 
 <a id="limits-09"></a>
 ## Limits
 
-- The scans of one project must have the same grey scale. The classifier uses the stored grey values. Reconstruct all scans of a project with the same settings.
+- The scans of one project must have the same grey scale. The classifier uses the stored grey values. Reconstruct all scans of a project with the same settings. The program [warns](#train.grey) when they differ, but it does not correct them.
 - There are no regions of a specimen. The column **Region** of the object table is empty.
 - The shape limits use two simple measures. They cannot tell every shape apart.
 - Touching particles are split only when they have enough voxels. At 7 voxels across, the split is not reliable.

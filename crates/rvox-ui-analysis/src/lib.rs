@@ -71,7 +71,7 @@ pub use prediction::{
 pub use project_tree::{ProjectAction, ProjectTreeState, ProjectTreeView, TreeGroupView, TreeScanView, project_tree};
 pub use review::{ObjectColumn, ObjectRow, ObjectTableAction, ObjectTableState, ReviewAction, ReviewItem, ReviewState, ReviewView, object_table, review_panel, sort_rows};
 pub use run_all::{RunAllAction, RunAllState, RunAllView, RunProgressAction, RunProgressView, run_all_dialog, run_all_progress};
-pub use scan_table::{FactorView, LevelView, ScanRowView, ScanTableAction, ScanTableState, ScanTableView, SourceMark, scan_table};
+pub use scan_table::{FactorView, GreyMark, LevelView, ScanRowView, ScanTableAction, ScanTableState, ScanTableView, SourceMark, scan_table};
 pub use training::{GroupCoverView, TrainingAction, TrainingState, TrainingView, training_panel};
 
 // The smoke tests share the sample data of the gallery, which names this crate.

@@ -402,6 +402,8 @@ pub(crate) const ALL: &[Topic] = &[
     t("train.trained", "Trained on", "Painted voxels and scans that went into the classifier."),
     t("train.groups", "Groups covered", "Whether a scan of each group gave labels."),
     t("train.oob", "Out-of-bag check", "Each tree is tested on single voxels it did not see. It reads too high."),
+    t("train.grey", "Grey-scale check", "The classifier uses stored grey values: scans need the same grey scale."),
+    t("scans.grey", "Grey values", "The grey scale against the training scans. Open a scan once to check it."),
     t("train.check", "Honest check", "Score on whole strokes or a whole scan that the training did not see."),
     t("train.check.strokes", "Check held-out strokes", "Train without some strokes and score on them, each stroke once."),
     t("train.check.scan", "Scan to score", "A scan of the project with painted voxels."),

@@ -2,7 +2,7 @@
 //! use it.
 
 use crate::check::{CheckView, check_part};
-use crate::common::{Icon, RunView, counted, field, finite_or, hint, icon, run_row, short};
+use crate::common::{Icon, RunView, counted, field, finite_or, hint, icon, run_row, short, warning_box};
 use egui::{Color32, Ui};
 use rvox_ui_help::tip;
 
@@ -43,6 +43,10 @@ pub struct TrainingView {
     pub message: Option<String>,
     /// The honest checks: held-out strokes and another scan.
     pub check: CheckView,
+    /// The open scan has another grey scale than the training scans.
+    pub grey_warning: Option<String>,
+    /// Why the grey scales were not compared.
+    pub grey_note: Option<String>,
 }
 
 /// What the user chose.
@@ -178,6 +182,11 @@ pub fn training_panel(ui: &mut Ui, view: &TrainingView, state: &mut TrainingStat
             _ => view.device.clone(),
         };
         tip(field(ui, "Runs on", speed), "train.device");
+    }
+    if let Some(w) = &view.grey_warning {
+        tip(warning_box(ui, w), "train.grey");
+    } else if let Some(n) = &view.grey_note {
+        tip(ui.add(egui::Label::new(egui::RichText::new(n).weak().small()).wrap()), "train.grey");
     }
     if let Some(m) = &view.message {
         ui.horizontal_top(|ui| {

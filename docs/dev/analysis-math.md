@@ -175,6 +175,24 @@ Line numbers are not given because they move; search for the function name.
 | score on another scan | `session.rs`, `score_scan` | The forest classifies the stored feature rows of the painted voxels of that scan. When the classifier was trained on that scan, a second forest is trained on the other training scans first, so the scan is new to it. |
 | warning: a tested class with fewer than 3 strokes or fewer than 100 voxels | `FEW_STROKES`, `FEW_VOXELS` | Too little for a sure number. The warning is a rule of thumb. |
 
+## Grey-scale check (`rvox-train/src/grey.rs`)
+
+The classifier uses stored grey values, so scans need the same grey scale. The check measures and
+warns; it changes no value.
+
+| Formula | Where | In words |
+|---|---|---|
+| Otsu cut t = argmax w0 w1 (m0 - m1)² | `otsu` | The grey histogram of the whole volume is cut into a darker and a brighter part; w is the number of voxels and m the mean bin of each part. |
+| low = median of the darker part, high = median of the brighter part | `grey_profile` | With air around a specimen: the typical grey of the air and of the bulk. A median does not move when a part gets larger or smaller, and a few very bright voxels do not move it. |
+| shift = max(\|low - low_ref\|, \|high - high_ref\|) / max(high_ref - low_ref, 0.05) | `grey_difference` | The larger move of the two levels, as a share of the contrast of the reference scans (the median over the scans that the classifier learned from). Above 0.10: warning. Example: references 0.10 and 0.50, scan 0.11 and 0.60: 0.10 / 0.40 = 0.25. |
+| grey window of the log differs by more than 0.5 % of the window | `same_window` | "Minimum / Maximum for CS to Image Conversion" of the scanner log. Another window is another grey scale, whatever the specimen is. |
+
+Why not percentiles of the whole volume (for example 0.1 % and 99.9 %): they move with the share of
+material in the volume, and a window fitted to them lost small bright objects (see
+`feature_window`). Limits of the check: a specimen whose material itself is denser moves the bulk
+level too, and a volume without background gives two parts of the material. Both warn although the
+grey scale may be the same.
+
 ## Count and compare (`rvox-count/src`, `rvox-workspace/src`, `rvox-ui-analysis/src`)
 
 | Formula | Where | In words |
