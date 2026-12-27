@@ -1,0 +1,55 @@
+# Trial of tutorial 04: light in the 3D view. No captions, no video: it checks each step of the script
+# scripts/04-*.md on the example data and takes a picture at each check point.
+# Run it as PLAN.md says. 
+
+window 1600 900
+open ${RVOX_TUTORIAL_DATA}/specimen_02
+wait loaded timeout=300
+section "Dataset" close
+section "Transfer function" close
+section "Prediction" close
+section "Pick" close
+section "Count" close
+section "Review" close
+panels timeline=off
+intensity-window 0.12 0.9
+camera bottom
+orbit 30 -30
+zoom 1.3
+wait settled
+shot a
+click text:"Lighting"
+wait 0.5
+shot b
+dump-targets b.json
+click render.light.enabled
+wait settled
+shot c
+click render.light.enabled
+wait settled
+click text:"Side"
+wait settled
+shot d
+click text:"Top left"
+wait settled
+shot e
+drag render.light.ball@0.5,0.5 render.light.ball@0.15,0.6 dur=1.2
+wait settled
+shot f
+hold l
+drag region.viewport@0.4,0.5 region.viewport@0.62,0.3 dur=1.6
+shot g
+release l
+wait settled
+click text:"Specimen"
+wait 0.5
+drag region.viewport@0.4,0.5 region.viewport@0.62,0.5 dur=1.6
+wait settled
+shot h
+click text:"Camera"
+click render.light.point
+wait settled
+shot i
+click render.light.reset
+wait settled
+shot j

@@ -1,0 +1,59 @@
+# Trial of tutorial 03: make a movie. No captions, no video: it checks each step of the script
+# scripts/03-*.md on the example data and takes a picture at each check point.
+# Run it as PLAN.md says. 
+
+window 1600 900
+open ${RVOX_TUTORIAL_DATA}/specimen_01
+wait loaded timeout=300
+section "Dataset" close
+section "Render" close
+section "Transfer function" close
+section "Prediction" close
+preset "Hot metal"
+intensity-window 0.12 0.9
+click text:"Iso"
+wait settled
+shot a
+click flight.turntable
+wait 1
+shot b
+click flight.play
+wait 3
+shot c
+click flight.play
+wait settled
+click flight.rewind
+wait settled
+click flight.clear
+wait 0.5
+click flight.add-key
+wait 0.5
+hold shift
+move region.viewport@0.5,0.4
+wait 1
+drag region.viewport@0.5,0.4 region.viewport@0.5,0.6 dur=1.6
+release shift
+wait settled
+click flight.add-key
+wait 0.5
+drag region.viewport@0.40,0.70 region.viewport@0.55,0.65 dur=1.4
+wait settled
+click flight.add-key
+wait 0.5
+hold l
+drag region.viewport@0.5,0.5 region.viewport@0.75,0.35 dur=1.4
+release l
+wait settled
+click flight.add-key
+wait 0.5
+shot d
+click flight.rewind
+wait settled
+click flight.play
+wait 1.8
+shot e
+wait 2
+click flight.export-movie
+wait target text:"Choose file and start..."
+wait settled
+shot f

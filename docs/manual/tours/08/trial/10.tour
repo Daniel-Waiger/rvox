@@ -1,0 +1,77 @@
+# Trial of tutorial 10: count all scans and review. No captions, no video: it checks each step of the script
+# scripts/10-*.md on the example data and takes a picture at each check point.
+# Run it as PLAN.md says. The project is opened with RVOX_ANALYSIS_PROJECT. Run 09 first.
+# RVOX_OBJECTS_EXPORT is an empty folder.
+
+window 1600 900
+tab datasets
+section "Dataset" close
+wait 0.5
+click scans.run-all
+wait target scans.run-all.run
+wait 0.5
+click scans.run-all.run
+wait target scans.run-all.close timeout=600
+wait 1
+shot y1
+click scans.run-all.close
+click text[1]:"specimen_02_spheres"
+wait loaded timeout=300
+wait settled
+tab 3d
+panels timeline=off
+section "Load options" close
+section "Render" close
+section "Transfer function" close
+section "Camera" close
+section "Prediction" close
+section "Pick" close
+camera bottom
+orbit 30 -30
+zoom 1.2
+intensity-window 0.12 0.9
+wait 3
+wait settled
+shot y2
+section "Count" close
+wait 0.5
+shot y3
+click text:"#21  debris  ·  204.8 µm  ·  0.70"
+wait 2
+wait settled
+shot j1
+tab slice
+wait settled
+section "Slice view" close
+section "Measure" close
+wait 1
+shot j1s
+tab 3d
+click count.review.one
+wait 1
+shot j2
+key R
+wait 0.5
+key R
+wait 0.5
+key R
+wait 0.5
+key R
+wait 0.5
+key R
+wait 1
+shot j3
+section "Count" open
+wait 0.5
+click count.save
+wait 1
+shot j4
+click count.export.volume
+wait 0.7
+shot volume-window
+click count.export.volume.start
+wait 8
+shot volume-done
+tab datasets
+wait 1
+shot datasets

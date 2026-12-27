@@ -1,0 +1,32 @@
+# Trial of tutorial 12: compare groups. No captions, no video: it checks each step of the script
+# scripts/12-*.md on the example data and takes a picture at each check point.
+# Run it as PLAN.md says. RVOX_ANALYSIS_PROJECT is a new demo project of make_analysis_demo.
+
+window 1600 900
+tab compare
+section "Dataset" close
+wait 3
+shot start
+wheel region.compare -40 dur=0.8
+wait 1
+shot start-table
+wheel region.compare 40 dur=0.8
+click compare.reviewed
+wait 2
+shot reviewed-only
+click compare.reviewed
+tab datasets
+section "Project" close
+wait 0.5
+click scans.run-all
+wait target scans.run-all.run
+click scans.run-all.run
+wait target scans.run-all.close timeout=600
+wait 1
+shot run-all
+tab compare
+wait 3
+shot complete
+wheel region.compare -40 dur=0.8
+wait 1
+shot complete-table

@@ -1,0 +1,30 @@
+# Trial of tutorial 12: compare groups, opening scene with two scans. No captions, no video: it checks each step of the script
+# scripts/12-*.md on the example data and takes a picture at each check point.
+# Run it as PLAN.md says. The project is opened with RVOX_ANALYSIS_PROJECT. Run 10 first.
+
+window 1600 900
+tab datasets
+section "Dataset" close
+section "Project" close
+click project.groups
+wait 0.5
+click project.groups.level-name
+type "A"
+key Enter
+click project.groups.level-name
+type "B"
+key Enter
+wait 0.5
+shot groups
+click project.groups.close
+wait 0.5
+dump-targets rows.json
+click text[1]:"-"
+wait 0.5
+click text[2]:"A"
+wait 0.5
+dump-targets rows2.json
+shot group-a
+tab compare
+wait 2
+shot compare

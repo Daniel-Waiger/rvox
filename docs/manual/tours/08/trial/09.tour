@@ -1,0 +1,118 @@
+# Trial of tutorial 09: count objects with a classifier. No captions, no video: it checks each step of the script
+# scripts/09-*.md on the example data and takes a picture at each check point.
+# Run it as PLAN.md says. The project is opened with RVOX_ANALYSIS_PROJECT. The project has the two scans with test spheres.
+# It writes labels, versions 1 and 2, and a count.
+
+window 1600 900
+tab datasets
+section "Dataset" close
+wait 0.5
+click project.info.diameter
+key Ctrl+A
+type "200"
+key Enter
+wait 0.5
+shot s0
+click text[1]:"specimen_01_spheres"
+wait loaded timeout=300
+wait settled
+tab slice
+wait settled
+slice xy 215
+section "Slice view" close
+section "Measure" close
+wait settled
+shot s1
+click train.paint
+hold shift
+wheel slice.xy:0.5,0.5 -2 dur=0.3
+release shift
+key 1
+drag slice.xy:0.206,0.482 slice.xy:0.214,0.482 dur=0.3
+drag slice.xy:0.542,0.742 slice.xy:0.550,0.742 dur=0.3
+key 2
+drag slice.xy:0.27,0.24 slice.xy:0.33,0.38 dur=0.6
+drag slice.xy:0.36,0.50 slice.xy:0.42,0.40 dur=0.6
+drag slice.xy:0.50,0.20 slice.xy:0.66,0.24 dur=0.6
+drag slice.xy:0.68,0.68 slice.xy:0.84,0.60 dur=0.6
+drag slice.xy:0.55,0.112 slice.xy:0.67,0.197 via slice.xy:0.595,0.136 slice.xy:0.638,0.171 dur=1.2
+key 3
+drag slice.xy:0.10,0.75 slice.xy:0.38,0.85 dur=0.6
+drag slice.xy:0.03,0.04 slice.xy:0.12,0.05 dur=0.6
+drag slice.xy:0.56,0.605 slice.xy:0.62,0.590 dur=0.5
+click train.live
+wait 3
+wait settled
+shot s2
+slice xy 380
+wait 3
+shot s3
+section "Classifier" close
+click train.save
+wait 1
+tab 3d
+panels timeline=off
+section "Load options" close
+section "Render" close
+section "Transfer function" close
+section "Camera" close
+section "Prediction" close
+section "Pick" close
+camera bottom
+orbit 30 -30
+zoom 1.2
+intensity-window 0.12 0.9
+wait settled
+click count.from-classifier
+wait target count.total timeout=170
+wait 2
+wait settled
+shot s4
+click count.save
+wait 2
+tab slice
+wait settled
+click train.live
+slice xy 256
+hold shift
+wheel slice.xy:0.44,0.56 -1 dur=0.3
+release shift
+hold ctrl
+wheel slice.xy:0.44,0.56 6 dur=0.6
+release ctrl
+wait 0.5
+key 1
+drag slice.xy:0.438,0.567 slice.xy:0.446,0.567 dur=0.3
+click text:"Specimen"
+drag slice.xy:0.400,0.528 slice.xy:0.410,0.534 dur=0.4
+drag slice.xy:0.4023,0.572 slice.xy:0.4023,0.607 dur=0.5
+drag slice.xy:0.356,0.592 slice.xy:0.368,0.605 dur=0.4
+drag slice.xy:0.431,0.632 slice.xy:0.478,0.716 via slice.xy:0.4445,0.681 dur=0.8
+drag slice.xy:0.456,0.530 slice.xy:0.470,0.565 via slice.xy:0.460,0.550 dur=0.6
+drag slice.xy:0.347,0.528 slice.xy:0.338,0.513 dur=0.4
+wait 4
+shot w0
+section "Classifier" close
+click train.save
+wait 1
+section "Classifier" open
+section "Slice view" open
+click text:"Fit image to view"
+section "Slice view" close
+slice xy 215
+wait 3
+shot w1
+slice xy 380
+wait 3
+shot w2
+tab 3d
+wait settled
+click count.from-classifier
+wait 1
+wait target text:"Counted from the classifier particles v2." timeout=170
+wait 4
+wait settled
+shot count-v2
+click count.save
+wait 2
+shot saved-v2
