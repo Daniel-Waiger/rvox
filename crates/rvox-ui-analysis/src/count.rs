@@ -348,6 +348,13 @@ fn limit_plot(ui: &mut Ui, bins: &[Bin], limits: &mut Limits, drag_upper: &mut O
     released
 }
 
+/// A field for a typed limit. It takes the number when the typing is over (Enter, or the focus
+/// leaves), not after each key: [`repair_limits`] would change the first digits of "300" and the
+/// field would go on from the changed number.
+fn limit_field(value: &mut f64, range: std::ops::RangeInclusive<f64>) -> egui::DragValue<'_> {
+    egui::DragValue::new(value).range(range).update_while_editing(false)
+}
+
 /// True when a number field was changed and the change is complete (not in the middle of a
 /// drag).
 fn committed(r: &egui::Response) -> bool {
@@ -369,10 +376,10 @@ fn histogram(ui: &mut Ui, view: &CountView, state: &mut CountState) -> Option<Co
     ui.horizontal_wrapped(|ui| {
         ui.label("One particle:");
         let mut min = state.min_um;
-        let a = tip(ui.add(egui::DragValue::new(&mut min).range(0.0..=1e9).speed(0.2).max_decimals(1)), "count.limit.min");
+        let a = tip(ui.add(limit_field(&mut min, 0.0..=1e9).speed(0.2).max_decimals(1)), "count.limit.min");
         ui.label("to");
         let mut max = if state.max_um.is_finite() { state.max_um } else { right_edge };
-        let b = tip(ui.add(egui::DragValue::new(&mut max).range(0.0..=1e9).speed(0.2).max_decimals(1)), "count.limit.max");
+        let b = tip(ui.add(limit_field(&mut max, 0.0..=1e9).speed(0.2).max_decimals(1)), "count.limit.max");
         ui.label("µm");
         if a.changed() {
             state.min_um = min;
@@ -412,7 +419,7 @@ fn shape(ui: &mut Ui, view: &CountView, state: &mut CountState) -> Option<CountA
         }
         ui.horizontal_wrapped(|ui| {
             ui.label("sphericity at least");
-            let r = ui.add(egui::DragValue::new(&mut state.min_sphericity).range(0.0..=1.0).speed(0.005).max_decimals(2));
+            let r = ui.add(limit_field(&mut state.min_sphericity, 0.0..=1.0).speed(0.005).max_decimals(2));
             if committed(&tip(r, "count.shape.sphericity")) {
                 action = changed(state);
             }
@@ -430,7 +437,7 @@ fn shape(ui: &mut Ui, view: &CountView, state: &mut CountState) -> Option<CountA
         ui.horizontal_wrapped(|ui| {
             ui.label("elongation at most");
             let mut value = if state.max_elongation.is_finite() { state.max_elongation } else { 100.0 };
-            let r = ui.add(egui::DragValue::new(&mut value).range(1.0..=100.0).speed(0.02).max_decimals(2));
+            let r = ui.add(limit_field(&mut value, 1.0..=100.0).speed(0.02).max_decimals(2));
             if r.changed() {
                 state.max_elongation = value;
             }
