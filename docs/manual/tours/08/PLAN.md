@@ -1,8 +1,9 @@
 # Plan of the video tutorials
 
 Thirteen videos: three new versions of the old tutorials and ten new ones. The scripts are in
-`scripts/`. The trial tours in `trial/` do each step of a script on the example data, without
-captions. All of them ran to the end on 2026-12-27, and their pictures were looked at.
+`scripts/`. The trial tours in `trial/` do the actions of the scripts on the example data, without
+captions. All of them ran to the end on 2026-12-27, and their pictures were looked at. They do not
+cover the title cards, the file windows of Windows, and pure highlight scenes.
 `FINDINGS.md` says what was found on the way.
 
 ## The set
