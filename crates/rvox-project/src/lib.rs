@@ -61,6 +61,7 @@
 //!   wrote in the meantime.
 
 mod datasets;
+mod drafts;
 mod files;
 mod fingerprint;
 mod lock;

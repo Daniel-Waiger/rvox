@@ -7,7 +7,10 @@
 //! picks has no masks: each object is drawn as a ball of its volume).
 
 use rvox_core::{Block, BlockU8, CancelToken, Dims, ObjectRecord, Result, VoxelBox};
-use rvox_count::{OVERLAY_CLUMP, OVERLAY_FOUND, OVERLAY_PICKED, OVERLAY_REJECTED, OVERLAY_SELECTED, Picker, picker_overlay};
+use rvox_count::{
+    OVERLAY_CLUMP, OVERLAY_FOUND, OVERLAY_OUTSIDE, OVERLAY_PICKED, OVERLAY_REJECTED, OVERLAY_SELECTED, Picker,
+    picker_overlay,
+};
 use rvox_labels::DenseReader;
 use std::path::Path;
 
@@ -16,12 +19,13 @@ const SLAB_VOXELS: usize = 8 * 1024 * 1024;
 
 /// The colour of each overlay value, straight alpha. Entry `k - 1` belongs to value `k`.
 pub fn colors() -> Vec<[u8; 4]> {
-    let mut c = vec![[0u8; 4]; usize::from(OVERLAY_SELECTED)];
+    let mut c = vec![[0u8; 4]; usize::from(OVERLAY_OUTSIDE)];
     c[usize::from(OVERLAY_PICKED - 1)] = [255, 170, 20, 255]; // amber
     c[usize::from(OVERLAY_FOUND - 1)] = [190, 230, 240, 255]; // pale
     c[usize::from(OVERLAY_CLUMP - 1)] = [196, 110, 255, 255]; // violet
     c[usize::from(OVERLAY_REJECTED - 1)] = [120, 120, 130, 200]; // grey
     c[usize::from(OVERLAY_SELECTED - 1)] = [255, 255, 255, 255]; // white
+    c[usize::from(OVERLAY_OUTSIDE - 1)] = [235, 60, 60, 255]; // red: left out by the surface rule
     c
 }
 
@@ -210,7 +214,7 @@ mod tests {
     #[test]
     fn every_value_has_a_colour() {
         let c = colors();
-        assert_eq!(c.len(), 5);
+        assert_eq!(c.len(), 6);
         assert!(c.iter().all(|c| c[3] > 0));
     }
 }

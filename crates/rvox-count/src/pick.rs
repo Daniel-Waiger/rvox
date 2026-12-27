@@ -52,6 +52,11 @@ impl Picker {
         Self::default()
     }
 
+    /// A picker that holds these regions (from a draft). There is nothing to undo.
+    pub fn from_regions(picked: Vec<Region>, found: Vec<Region>) -> Self {
+        Self { picked, found, history: Vec::new() }
+    }
+
     /// The regions that the user picked, in the order picked.
     pub fn picked(&self) -> &[Region] {
         &self.picked
@@ -158,6 +163,24 @@ impl Picker {
         cancel: &CancelToken,
         progress: Option<&Progress>,
     ) -> Result<usize> {
+        self.find_similar_visible(volume, search, None, wand, min_score, cancel, progress)
+    }
+
+    /// [`find_similar`](Self::find_similar) that looks only at what can be seen: with
+    /// `visible`, a candidate counts only when its centre voxel is visible (clip box, clip
+    /// plane, window and lookup table, as for a click). The region that grows from it is taken
+    /// whole, as with a click.
+    #[allow(clippy::too_many_arguments)]
+    pub fn find_similar_visible(
+        &mut self,
+        volume: &Volume,
+        search: VoxelBox,
+        visible: Option<&Visibility>,
+        wand: &WandOptions,
+        min_score: f32,
+        cancel: &CancelToken,
+        progress: Option<&Progress>,
+    ) -> Result<usize> {
         let options = FindOptions { min_score, ..FindOptions::new(search) };
         let candidates = rvox_pick::find_similar(volume, &self.picked, wand.tolerance, &options, cancel)?;
         if let Some(p) = progress {
@@ -167,7 +190,8 @@ impl Picker {
         let mut new: Vec<Region> = Vec::new();
         for c in candidates {
             cancel.check()?;
-            if !self.selected(c.voxel) && !new.iter().any(|r| r.contains(c.voxel)) {
+            let seen = visible.is_none_or(|vis| rvox_pick::voxel_visible(volume, vis, c.voxel));
+            if seen && !self.selected(c.voxel) && !new.iter().any(|r| r.contains(c.voxel)) {
                 let region = grow_region(volume, c.voxel, wand, cancel)?;
                 if !too_large(&region, wand) && !self.overlaps_any(&region) && !new.iter().any(|r| overlaps(r, &region))
                 {

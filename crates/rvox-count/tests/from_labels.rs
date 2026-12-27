@@ -4,7 +4,7 @@ mod common;
 
 use common::{SPECIMEN_R, VOXEL_UM, scene_labels, scene_volume, settings, write_labels};
 use rvox_core::{BorderNote, CancelToken, Error, ObjectRecord, Progress, Volume};
-use rvox_count::{CountResult, CountSettings, count_from_labels};
+use rvox_count::{CountResult, CountSettings, ShellSide, count_from_labels, object_voxels};
 use rvox_objects::TilingOptions;
 use std::path::PathBuf;
 
@@ -81,6 +81,46 @@ fn the_shell_rule_drops_what_is_far_from_the_specimen() {
     let unsplit = count(&scene, &CountSettings { split: None, ..settings(Some(5.0)) });
     let s = unsplit.table.summary();
     assert_eq!((s.total, s.particles, s.clumps, s.in_clumps), (7, 5, 1, 2));
+}
+
+#[test]
+fn the_shell_rule_the_other_way_keeps_what_is_far() {
+    let scene = scene();
+    let near = count(&scene, &settings(Some(5.0)));
+    let away = count(&scene, &CountSettings { shell_side: ShellSide::Away, ..settings(Some(5.0)) });
+    // The two ways split the objects of the run without the rule: none twice, none lost.
+    let all = count(&scene, &settings(None));
+    assert_eq!(near.table.objects().len() + away.table.objects().len(), all.table.objects().len());
+    assert_eq!(away.table.summary().total, 2, "{:?}", away.table.objects());
+    // What one way keeps, the other lists as left out, with ids after those of the table.
+    let key = |o: &ObjectRecord| (o.bbox.origin, o.voxels);
+    let mut left: Vec<_> = near.dropped.iter().map(key).collect();
+    let mut kept: Vec<_> = away.table.objects().iter().map(key).collect();
+    left.sort_unstable();
+    kept.sort_unstable();
+    assert_eq!(left, kept);
+    let first = near.table.objects().len() as u32 + 1;
+    assert_eq!(near.dropped.iter().map(|o| o.id).collect::<Vec<_>>(), [first, first + 1]);
+    assert!(all.dropped.is_empty());
+}
+
+#[test]
+fn the_voxels_of_the_counted_objects_are_found_again() {
+    let scene = scene();
+    for settings in [settings(None), settings(Some(5.0))] {
+        let out = count(&scene, &settings);
+        let objects = out.table.objects();
+        let cancel = CancelToken::new();
+        let runs = object_voxels(&scene.labels, &scene.volume, &settings, objects, &cancel, None).unwrap();
+        assert_eq!(runs.len(), objects.len());
+        for (o, runs) in objects.iter().zip(&runs) {
+            let n: u64 = runs.iter().map(|r| u64::from(r[3] - r[2])).sum();
+            assert_eq!(n, o.voxels, "{o:?}");
+        }
+        // Other settings give other objects: the table is not matched by guess.
+        let unsplit = CountSettings { split: None, ..settings };
+        assert!(object_voxels(&scene.labels, &scene.volume, &unsplit, objects, &cancel, None).is_err());
+    }
 }
 
 #[test]

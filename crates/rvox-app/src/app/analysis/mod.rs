@@ -28,6 +28,7 @@ use rvox_ui_slice::SlicePaint;
 mod batch;
 pub(super) mod compare;
 pub(super) mod count;
+mod export_folder;
 pub(super) mod predict3d;
 pub(super) mod project;
 pub(super) mod train;

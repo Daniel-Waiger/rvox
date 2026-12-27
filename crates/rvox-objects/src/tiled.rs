@@ -251,6 +251,18 @@ fn bounds(c: &Component, frame: VoxelBox) -> VoxelBox {
     VoxelBox::new([0, 1, 2].map(|a| frame.origin[a] + c.min[a]), [0, 1, 2].map(|a| c.max[a] - c.min[a] + 1))
 }
 
+/// The voxels of one object as runs along x: `[z, y, first x, x after the last]`, in volume
+/// voxels and in scan order.
+pub type Runs = Vec<[u32; 4]>;
+
+/// Add a voxel to runs that are made in scan order.
+fn push_run(runs: &mut Runs, [x, y, z]: [u32; 3]) {
+    match runs.last_mut() {
+        Some(r) if r[0] == z && r[1] == y && r[3] == x => r[3] = x + 1,
+        _ => runs.push([z, y, x, x + 1]),
+    }
+}
+
 /// Object number (0, 1, ...) of every voxel of one component.
 fn regions(
     comp: &Component,
@@ -269,6 +281,8 @@ fn regions(
 /// The voxel numbers of the component refer to the box `frame`, `ids` covers the box `out`
 /// (both in volume voxels). An object is kept when `keep` is true for its first voxel; the
 /// kept ones get the next free ids, and `starts` gets their first voxels in the same order.
+/// With `runs`, the voxels of each kept object are collected there, in the order of the ids.
+#[allow(clippy::too_many_arguments)]
 fn number_objects(
     comp: &Component,
     region: &[u32],
@@ -276,6 +290,7 @@ fn number_objects(
     out: VoxelBox,
     ids: &mut BlockU32,
     starts: &mut Vec<[u32; 3]>,
+    mut runs: Option<&mut Vec<Runs>>,
     keep: impl Fn([u32; 3]) -> bool,
 ) {
     // Id of every region; `None` = not seen yet, 0 = not kept.
@@ -292,6 +307,12 @@ fn number_objects(
         });
         if id != 0 {
             ids.data[offset(out, p)] = id;
+            if let Some(runs) = runs.as_deref_mut() {
+                if runs.len() < id as usize {
+                    runs.resize_with(id as usize, Vec::new);
+                }
+                push_run(&mut runs[id as usize - 1], p);
+            }
         }
     }
 }
@@ -305,13 +326,9 @@ struct Done {
 
 impl Done {
     fn new(comp: &Component, frame: VoxelBox) -> Self {
-        let mut runs: Vec<[u32; 4]> = Vec::new();
+        let mut runs = Runs::new();
         for &v in &comp.voxels {
-            let [x, y, z] = position(frame, v);
-            match runs.last_mut() {
-                Some(r) if r[0] == z && r[1] == y && r[3] == x => r[3] = x + 1,
-                _ => runs.push([z, y, x, x + 1]),
-            }
+            push_run(&mut runs, position(frame, v));
         }
         Self { bbox: bounds(comp, frame), runs }
     }
@@ -359,10 +376,13 @@ struct Run<'a> {
     /// Core size, never larger than the volume.
     core_size: [u32; 3],
     cores: Vec<VoxelBox>,
-    /// Level 1 records: first voxel of the component, first voxel of the object, record.
-    first: Vec<(u64, u64, ObjectRecord)>,
-    /// Level 2 records and pieces: first voxel of the object, record.
-    second: Vec<(u64, ObjectRecord)>,
+    /// Collect the voxels of every object too.
+    keep_runs: bool,
+    /// Level 1 records: first voxel of the component, first voxel of the object, record and
+    /// voxels.
+    first: Vec<(u64, u64, ObjectRecord, Runs)>,
+    /// Level 2 records and pieces: first voxel of the object, record and voxels.
+    second: Vec<(u64, ObjectRecord, Runs)>,
     /// First voxel of every component that went to level 2.
     large: HashSet<u64>,
     done: Vec<Done>,
@@ -453,11 +473,12 @@ impl Run<'_> {
             whole.par_iter().map(|c| regions(c, ext, spacing, split, cancel)).collect::<Result<_>>()?;
         let mut ids: BlockU32 = Block::new(ext.size);
         let mut starts = Vec::new();
+        let mut runs: Vec<Runs> = Vec::new();
         // For every id: the first voxel of its component.
         let mut component = Vec::new();
         for (c, r) in whole.iter().zip(&split_up) {
             self.cancel.check()?;
-            number_objects(c, r, ext, ext, &mut ids, &mut starts, |p| core.contains(p));
+            number_objects(c, r, ext, ext, &mut ids, &mut starts, self.keep_runs.then_some(&mut runs), |p| core.contains(p));
             if let Some(&v) = c.voxels.first() {
                 component.resize(starts.len(), scan_index(self.dims, position(ext, v)));
             }
@@ -467,11 +488,12 @@ impl Run<'_> {
         }
         let records = measure_objects(&ids, starts.len() as u32, self.volume, ext.origin, self.cancel)?;
         let core_end = core.end();
-        for ((mut r, start), comp) in records.into_iter().zip(starts).zip(component) {
+        runs.resize_with(starts.len(), Vec::new);
+        for (((mut r, start), comp), runs) in records.into_iter().zip(starts).zip(component).zip(runs) {
             let end = r.bbox.end();
             let inside = (0..3).all(|a| r.bbox.origin[a] >= core.origin[a] && end[a] <= core_end[a]);
             r.border = if inside { BorderNote::Inside } else { BorderNote::NearBorder };
-            self.first.push((comp, scan_index(self.dims, start), r));
+            self.first.push((comp, scan_index(self.dims, start), r, runs));
         }
         Ok(open)
     }
@@ -544,11 +566,13 @@ impl Run<'_> {
         let region = regions(comp, frame, self.volume.spacing_um(), self.split, self.cancel)?;
         let mut ids: BlockU32 = Block::new(out.size);
         let mut starts = Vec::new();
-        number_objects(comp, &region, frame, out, &mut ids, &mut starts, |_| true);
+        let mut runs: Vec<Runs> = Vec::new();
+        number_objects(comp, &region, frame, out, &mut ids, &mut starts, self.keep_runs.then_some(&mut runs), |_| true);
         let records = measure_objects(&ids, starts.len() as u32, self.volume, out.origin, self.cancel)?;
-        for (mut r, start) in records.into_iter().zip(starts) {
+        runs.resize_with(starts.len(), Vec::new);
+        for ((mut r, start), runs) in records.into_iter().zip(starts).zip(runs) {
             r.border = BorderNote::Reprocessed;
-            self.second.push((scan_index(self.dims, start), r));
+            self.second.push((scan_index(self.dims, start), r, runs));
         }
         Ok(())
     }
@@ -652,7 +676,16 @@ impl Run<'_> {
             let records = measure_region(&ids, 1, self.volume, halo.origin, within(core, halo), self.cancel)?;
             if let (Some(start), Some(mut r)) = (start, records.into_iter().next()) {
                 r.border = BorderNote::Piece;
-                self.second.push((start, r));
+                let mut runs = Runs::new();
+                if self.keep_runs {
+                    for (i, &id) in ids.data.iter().enumerate() {
+                        let p = position(halo, i);
+                        if id == 1 && core.contains(p) {
+                            push_run(&mut runs, p);
+                        }
+                    }
+                }
+                self.second.push((start, r, runs));
             }
             self.marked.entry(t).or_default().extend(known);
         }
@@ -689,6 +722,32 @@ pub fn objects_tiled(
     cancel: &CancelToken,
     progress: Option<&Progress>,
 ) -> Result<TiledOutcome> {
+    run_tiled(mask, volume, split, opts, cancel, progress, false).map(|(outcome, _)| outcome)
+}
+
+/// [`objects_tiled`] with the voxels of every object: entry `i` of the second value belongs to
+/// `objects[i]`. The objects are those of [`objects_tiled`] with the same arguments. It needs
+/// 16 bytes more for every run along x of every object.
+pub fn objects_tiled_runs(
+    mask: &mut dyn MaskSource,
+    volume: &Volume,
+    split: Option<&SplitOptions>,
+    opts: &TilingOptions,
+    cancel: &CancelToken,
+    progress: Option<&Progress>,
+) -> Result<(TiledOutcome, Vec<Runs>)> {
+    run_tiled(mask, volume, split, opts, cancel, progress, true)
+}
+
+fn run_tiled(
+    mask: &mut dyn MaskSource,
+    volume: &Volume,
+    split: Option<&SplitOptions>,
+    opts: &TilingOptions,
+    cancel: &CancelToken,
+    progress: Option<&Progress>,
+    keep_runs: bool,
+) -> Result<(TiledOutcome, Vec<Runs>)> {
     let dims = volume.dims();
     if mask.dims() != dims {
         return Err(Error::invalid(format!("the mask has size {:?}, the volume {dims:?}", mask.dims())));
@@ -722,6 +781,7 @@ pub fn objects_tiled(
         conn: if split.is_some() { Connectivity::TwentySix } else { opts.connectivity },
         core_size,
         cores,
+        keep_runs,
         first: Vec::new(),
         second: Vec::new(),
         large: HashSet::new(),
@@ -741,9 +801,10 @@ pub fn objects_tiled(
 
     let Run { first, second, large, .. } = run;
     let mut all = second;
-    all.extend(first.into_iter().filter(|(comp, ..)| !large.contains(comp)).map(|(_, start, r)| (start, r)));
+    all.extend(first.into_iter().filter(|(comp, ..)| !large.contains(comp)).map(|(_, start, r, runs)| (start, r, runs)));
     // Every voxel belongs to one object, so no two objects start at the same voxel.
-    all.sort_unstable_by_key(|&(start, _)| start);
+    all.sort_unstable_by_key(|&(start, ..)| start);
+    let mut voxels = Vec::with_capacity(all.len());
     let mut out = TiledOutcome {
         objects: Vec::with_capacity(all.len()),
         blocks: blocks as u32,
@@ -752,8 +813,9 @@ pub fn objects_tiled(
         large_components: large.len() as u32,
         pieces: 0,
     };
-    for (i, (_, mut r)) in all.into_iter().enumerate() {
+    for (i, (_, mut r, runs)) in all.into_iter().enumerate() {
         r.id = i as u32 + 1;
+        voxels.push(runs);
         match r.border {
             BorderNote::Inside => {}
             BorderNote::NearBorder => out.near_border += 1,
@@ -763,7 +825,7 @@ pub fn objects_tiled(
         out.objects.push(r);
     }
     log::debug!("objects_tiled: {blocks} blocks, {} objects, {}", out.objects.len(), tiling_summary(&out));
-    Ok(out)
+    Ok((out, voxels))
 }
 
 #[cfg(test)]
@@ -788,6 +850,41 @@ mod tests {
         }
         assert!(!done.contains([0, 0, 0]));
         assert_eq!(done.bbox, bounds(&comp, frame));
+    }
+
+    #[test]
+    fn the_voxels_of_every_object_are_its_own() {
+        // Two balls that touch, one over a block border, and a block of voxels far away.
+        let mut m: BlockU8 = Block::new([40, 24, 24]);
+        ball(&mut m, [12.0, 12.0, 12.0], 5.0);
+        ball(&mut m, [21.0, 12.0, 12.0], 5.0);
+        cuboid(&mut m, [33, 2, 2], [3, 4, 5]);
+        let dims = Dims::new(40, 24, 24);
+        let volume = Volume::from_u8(dims, [2.0; 3], vec![9; dims.voxels()]).unwrap();
+        let split = SplitOptions { min_depth_um: 2.0, smooth_vox: 0.0 };
+        let cancel = CancelToken::new();
+        for (block, margin, most) in [(64, 16, 1 << 20), (16, 16, 1 << 20), (16, 2, 1 << 20), (16, 2, 400)] {
+            let opts = TilingOptions { block: [block; 3], margin, max_object_voxels: most, ..TilingOptions::for_object(10.0) };
+            let plain = objects_tiled(&mut BlockMask::new(&m), &volume, Some(&split), &opts, &cancel, None).unwrap();
+            let (out, runs) = objects_tiled_runs(&mut BlockMask::new(&m), &volume, Some(&split), &opts, &cancel, None).unwrap();
+            assert_eq!(out, plain, "block {block}, margin {margin}, at most {most}");
+            assert_eq!(runs.len(), out.objects.len());
+            // Every voxel of the mask belongs to exactly one object, and each object has as
+            // many voxels as its record says, inside its box.
+            let mut seen = vec![0u32; dims.voxels()];
+            for (o, runs) in out.objects.iter().zip(&runs) {
+                let mut n = 0;
+                for &[z, y, from, to] in runs {
+                    for x in from..to {
+                        assert!(o.bbox.contains([x, y, z]), "{o:?}");
+                        seen[scan_index(dims, [x, y, z]) as usize] += 1;
+                        n += 1;
+                    }
+                }
+                assert_eq!(n, o.voxels, "{o:?}");
+            }
+            assert!(seen.iter().zip(&m.data).all(|(&s, &v)| s == u32::from(v != 0)), "block {block}, margin {margin}, at most {most}");
+        }
     }
 
     #[test]

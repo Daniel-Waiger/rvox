@@ -135,6 +135,27 @@ impl ObjectTable {
         Self { objects, rules: *rules, next_id, summary }
     }
 
+    /// A table from rows that were classed before: they are taken as they are (the rules do
+    /// not run), `rules` are used for later changes. Error when an id is 0 or used twice.
+    pub fn restore(
+        objects: Vec<ObjectRecord>,
+        rules: &ObjectRules,
+        method: &str,
+        single_volume_um3: Option<f64>,
+        surface_mm2: Option<f64>,
+        checked: bool,
+    ) -> Result<Self> {
+        let mut objects = objects;
+        objects.sort_by_key(|o| o.id);
+        if objects.first().is_some_and(|o| o.id == 0) || objects.windows(2).any(|w| w[0].id == w[1].id) {
+            return Err(Error::invalid("an object id is 0 or used twice"));
+        }
+        let mut summary = summarize(&objects, method.to_string(), single_volume_um3, surface_mm2);
+        summary.checked = checked;
+        let next_id = objects.last().map_or(1, |o| o.id.saturating_add(1));
+        Ok(Self { objects, rules: *rules, next_id, summary })
+    }
+
     /// All objects, sorted by id.
     pub fn objects(&self) -> &[ObjectRecord] {
         &self.objects
@@ -243,6 +264,44 @@ impl ObjectTable {
             self.objects.iter().filter(|o| o.state == ObjectState::NeedsReview).collect();
         queue.sort_by(|a, b| a.confidence.total_cmp(&b.confidence).then(a.id.cmp(&b.id)));
         queue.into_iter().map(|o| o.id).collect()
+    }
+
+    /// Counts of one measure of every object (also the ones that do not count) in `bins`
+    /// equal steps from `lo` to `hi`: (lower edge, upper edge, number). A value below `lo` or
+    /// above `hi` goes into the first or the last bin, so that no object is hidden. Empty
+    /// when there is no bin, no object or no usable range.
+    pub fn histogram(&self, measure: impl Fn(&ObjectRecord) -> f64, lo: f64, hi: f64, bins: usize) -> Vec<(f64, f64, u32)> {
+        let width = hi - lo;
+        if bins == 0 || self.objects.is_empty() || !(width.is_finite() && width > 0.0) {
+            return Vec::new();
+        }
+        // Step = width of the range / number of bins. A value v belongs to bin
+        // floor((v - lo) / step). Example: range 0 to 1, 10 bins: 0.62 is in bin 6 (0.6 to 0.7).
+        let step = width / bins as f64;
+        let mut out: Vec<(f64, f64, u32)> =
+            (0..bins).map(|i| (lo + i as f64 * step, lo + (i + 1) as f64 * step, 0)).collect();
+        for v in self.objects.iter().map(measure).filter(|v| v.is_finite()) {
+            out[(((v - lo) / step).max(0.0) as usize).min(bins - 1)].2 += 1;
+        }
+        out
+    }
+
+    /// The objects that a shape limit takes out of the count: (by sphericity, by elongation).
+    /// Objects that the user picked or decided about are not among them.
+    pub fn out_by_shape(&self) -> (u32, u32) {
+        let rules = &self.rules;
+        let mut out = (0, 0);
+        for o in &self.objects {
+            if matches!(o.state, ObjectState::Accepted | ObjectState::Rejected | ObjectState::Picked) {
+                continue;
+            }
+            if o.class == CLASS_ELONGATED {
+                out.1 += 1;
+            } else if o.class == CLASS_DEBRIS && o.equiv_diameter_um >= rules.min_diameter_um && o.sphericity < rules.min_sphericity {
+                out.0 += 1;
+            }
+        }
+        out
     }
 
     /// Counts of equivalent diameters of every object (also the ones that do not count) in

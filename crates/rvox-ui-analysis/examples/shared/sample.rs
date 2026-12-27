@@ -35,7 +35,7 @@ pub fn tree() -> ProjectTreeView {
             level: format!("Group {}", LEVELS[g]),
             color: COLORS[g],
             scans: (g * 4..g * 4 + 4)
-                .map(|i| TreeScanView { id: format!("s{i}"), name: name(i), has_labels: matches!(i, 0 | 2 | 4 | 8), result: result(i), review: review(i) })
+                .map(|i| TreeScanView { id: format!("s{i}"), name: name(i), has_labels: matches!(i, 0 | 2 | 4 | 8), result: result(i), review: review(i), draft: i == 2 })
                 .collect(),
         })
         .collect();
@@ -60,6 +60,7 @@ pub fn scans() -> ScanTableView {
             result: result(i),
             result_note: if i >= 8 { "v2".into() } else { "v3".into() },
             count: Some(COUNTS[i]),
+            draft: (i == 2).then(|| COUNTS[i] + 3),
             review: review(i),
             source: if i == 9 { SourceMark::Moved } else { SourceMark::Found },
         })
@@ -138,15 +139,27 @@ pub fn count() -> CountView {
         in_clumps: 37,
         rejected: 58,
         to_review: 12,
-        histogram: counts.iter().enumerate().map(|(i, &c)| SizeBin { lo_um: 14.0 + 4.0 * i as f64, hi_um: 18.0 + 4.0 * i as f64, count: c }).collect(),
+        histogram: counts.iter().enumerate().map(|(i, &c)| Bin { lo: 14.0 + 4.0 * i as f64, hi: 18.0 + 4.0 * i as f64, count: c }).collect(),
+        sphericity: (0..10).map(|i| Bin { lo: f64::from(i) / 10.0, hi: f64::from(i + 1) / 10.0, count: counts[i as usize] }).collect(),
+        elongation: (0..10).map(|i| Bin { lo: 1.0 + 0.3 * f64::from(i), hi: 1.3 + 0.3 * f64::from(i), count: counts[13 - i as usize] }).collect(),
+        longest: 5.5,
+        out_round: 4,
+        out_long: 7,
+        shape_start: (0.6, 2.5),
+        surface: SurfaceView { why_not: None, note: "The rule leaves out 3 objects (red in the views).".into(), start_um: 30.0 },
         tiling_line: "8 blocks with overlap; 14 objects near a border, none in pieces.".into(),
         has_classifier_result: true,
+        classifier_line: "Counts with the classifier demo v2.".into(),
+        save_blocked: None,
+        volume_blocked: None,
+        volume_run: None,
+        draft: Some(DraftView { line: "Draft, not saved.".into(), load: false, discard: true }),
         run: None,
     }
 }
 
 pub fn count_state() -> CountState {
-    CountState { min_um: 26.0, max_um: 50.0, drag_upper: None }
+    CountState { min_um: 26.0, max_um: 50.0, ..Default::default() }
 }
 
 pub fn review_view() -> ReviewView {
@@ -213,6 +226,7 @@ pub fn comparison() -> CompareView {
     let axis = nice_axis(8.0, 243.0, 5, true);
     let dots = dot_layout(&groups, (axis.max - axis.min) * 0.04);
     CompareView {
+        drafts: 1,
         measures: vec!["Particles".into(), "Particles per mm²".into(), "Mean particle diameter".into()],
         factors: vec!["Group".into()],
         sources: vec!["Classifier results only".into(), "Picked results only".into(), "Classifier, else picked (mixed)".into()],

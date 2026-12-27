@@ -4,6 +4,7 @@
 //! cargo run -p rvox-app --example make_analysis_demo -- <folder>            # all results current
 //! cargo run -p rvox-app --example make_analysis_demo -- <folder> --older    # one result is "not current"
 //! cargo run -p rvox-app --example make_analysis_demo -- <folder> --picks    # picked counts too
+//! cargo run -p rvox-app --example make_analysis_demo -- <folder> --debris   # loose balls too
 //! ```
 //!
 //! It writes into `<folder>` (which must not hold a demo already):
@@ -20,6 +21,8 @@
 //!   the 7th scan is made with another size rule, so it shows as "not current".
 //! * with `--picks`, the 2 scans without a classifier result have a count that stands for one
 //!   picked by hand (the same engine, stored as picked objects).
+//! * with `--debris`, each scan also has 3 balls of the particle size that float away from the
+//!   specimen, to try the surface rule of the count. The stored results count them.
 //!
 //! Open the project in the program with `RVOX_ANALYSIS_PROJECT=<folder>/demo.rvoxproj rvox`.
 //! The numbers are the same on every run.
@@ -46,6 +49,9 @@ const PARTICLE_AT: f64 = 20.0;
 const APART: f64 = 2.0 * PARTICLE_R + 3.0;
 /// Diameter of a particle = 2 x its radius in voxels x the voxel size: 2 x 3.5 x 5 um = 35 um.
 const DIAMETER_UM: f64 = 2.0 * PARTICLE_R * VOXEL_UM;
+/// Centres of the loose balls of `--debris`, 28 voxels from the middle of the scan: farther
+/// out than any particle, so that they touch neither the specimen nor a particle.
+const DEBRIS: [[f64; 3]; 3] = [[32.0, 32.0, 60.0], [4.0, 32.0, 32.0], [32.0, 60.0, 32.0]];
 /// Grey values of air, specimen and particle; each voxel gets a little noise on top.
 const GREY: [u8; 3] = [12, 80, 215];
 /// Group letter, usual number of particles, and how far a scan can differ from it.
@@ -100,14 +106,14 @@ fn particle_centres(count: u32, rng: &mut Rng) -> Vec<[f64; 3]> {
 }
 
 /// The grey values of one scan, x fastest.
-fn scan_voxels(centres: &[[f64; 3]], rng: &mut Rng) -> Vec<u8> {
+fn scan_voxels(centres: &[[f64; 3]], loose: &[[f64; 3]], rng: &mut Rng) -> Vec<u8> {
     let middle = [f64::from(N) / 2.0; 3];
     let mut data = Vec::with_capacity((N * N * N) as usize);
     for z in 0..N {
         for y in 0..N {
             for x in 0..N {
                 let p = [x, y, z].map(|v| f64::from(v) + 0.5);
-                let grey = if centres.iter().any(|c| distance(*c, p) <= PARTICLE_R) {
+                let grey = if centres.iter().chain(loose).any(|c| distance(*c, p) <= PARTICLE_R) {
                     GREY[2]
                 } else if distance(middle, p) <= SPECIMEN_R {
                     GREY[1]
@@ -192,16 +198,18 @@ fn main() -> anyhow::Result<()> {
     let mut folder = None;
     let mut older = false;
     let mut picks = false;
+    let mut debris = false;
     for arg in std::env::args_os().skip(1) {
         match arg.to_str() {
             Some("--older") => older = true,
             Some("--picks") => picks = true,
+            Some("--debris") => debris = true,
             Some(a) if a.starts_with('-') => bail!("unknown option {a}"),
             _ if folder.is_none() => folder = Some(PathBuf::from(arg)),
             _ => bail!("give one folder"),
         }
     }
-    let Some(folder) = folder else { bail!("usage: make_analysis_demo <folder> [--older] [--picks]") };
+    let Some(folder) = folder else { bail!("usage: make_analysis_demo <folder> [--older] [--picks] [--debris]") };
     let project = folder.join("demo.rvoxproj");
     let scans = folder.join("scans");
     if project.exists() || scans.exists() {
@@ -222,7 +230,7 @@ fn main() -> anyhow::Result<()> {
         // 2 x spread). Example: usual 6 and spread 1 give 5, 6 or 7.
         let balls = usual - spread + (rng.next() % u64::from(2 * spread + 1)) as u32;
         let centres = particle_centres(balls, &mut rng);
-        let data = scan_voxels(&centres, &mut rng);
+        let data = scan_voxels(&centres, if debris { &DEBRIS[..] } else { &[] }, &mut rng);
         let source = scans.join(format!("specimen_{:02}", i + 1));
         write_scan(&source, &data)?;
         let id = w.add_scan(&source)?;

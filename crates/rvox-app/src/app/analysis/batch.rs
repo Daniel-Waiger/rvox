@@ -186,6 +186,10 @@ fn run_settings(
         None => project::default_settings(diameter_um?, voxel_um?, Some(classifier)),
     };
     (s.particle_class, s.specimen_class) = super::class_indices(&classifier.classes);
+    // Without a specimen class the surface rule cannot act; the stored settings then say so.
+    if s.specimen_class.is_none() {
+        s.shell_um = None;
+    }
     Some(s)
 }
 
@@ -233,10 +237,10 @@ fn count_one(plan: &Plan, item: &Item, cancel: &CancelToken, now: &Now) -> Resul
     let side = side_file(&labels);
     let input = CountInput {
         volume,
-        classifier: plan.classifier.clone(),
-        compute: plan.compute.clone(),
+        classifier: Some((plan.classifier.clone(), plan.compute.clone())),
         labels: side.clone(),
         settings: Some(plan.settings),
+        surface: plan.settings.shell_um.map(|um| (um, plan.settings.shell_side)),
         diameter_um: None,
         split: plan.settings.split.is_some(),
     };
@@ -404,6 +408,10 @@ fn dialog_view(app: &RvoxApp, ready: &Ready) -> RunAllView {
     let scans = scan_states(w, &c.name, &ready.settings.text());
     let open = scans.iter().find(|s| Some(&s.id) == app.analysis.scan.as_ref());
     let mut notes = Vec::new();
+    let drafts = w.store().project().datasets.iter().filter(|d| w.store().draft_count(&d.id).is_some()).count();
+    if drafts > 0 {
+        notes.push(format!("{drafts} scan(s) have a draft count. The run does not change drafts: such a scan still shows its draft until you discard it."));
+    }
     if let Some(latest) = w.store().latest_classifier(&c.name).filter(|l| l.version > c.version) {
         notes.push(format!("Version {} of this classifier is not the newest ({}): the new results show as older.", c.version, latest.version));
     }

@@ -6167,6 +6167,14 @@ From cache:   yes
 <td><code>results/</code></td>
 <td>For each scan: the class of each voxel, the object table and a record of how they were made.</td>
 </tr>
+<tr>
+<td><code>drafts/</code></td>
+<td>For each scan with work that is not saved: the <a href="#count.draft">draft</a> of its count.</td>
+</tr>
+<tr>
+<td><code>count-limits.json</code></td>
+<td>The limits of the count that you set in this project.</td>
+</tr>
 </tbody>
 </table>
 <p>The project knows each scan by the place of its files. When you move the files of a scan, use <a href="#scans.relink">Relink</a>.</p>
@@ -6648,7 +6656,11 @@ In the read-only mode the project tree shows <strong>Read-only: nothing can be c
 </tr>
 <tr>
 <td><a id="scans.count"></a><strong>Count</strong></td>
-<td>The number of particles. A clump counts as its estimated number.</td>
+<td>The number of particles of the saved result. A clump counts as its estimated number.</td>
+</tr>
+<tr>
+<td><a id="scans.draft"></a><strong>draft</strong> and a number, in <strong>Count</strong></td>
+<td>The count of a <a href="#count.draft">draft</a>: work on this scan that is not saved.</td>
 </tr>
 <tr>
 <td><a id="scans.review"></a><strong>Review</strong></td>
@@ -6718,7 +6730,8 @@ In the read-only mode the project tree shows <strong>Read-only: nothing can be c
 </table>
 <p><img alt="The Datasets tab after a run: a line with the number of counted scans above the table" src="img/09/run-all-done.png"></p>
 <p><em>After a run of all scans. Each scan has a current result, and no count is reviewed.</em></p>
-<p class="caution"><strong>CAUTION:</strong> A new count replaces the stored result of the scan. The review decisions of the replaced result are lost, and the new count is not reviewed. Picks that are not saved on a scan of the run are lost too.</p>
+<p class="caution"><strong>CAUTION:</strong> A new count replaces the stored result of the scan. The review decisions of the replaced result are lost, and the new count is not reviewed.</p>
+<p>A run does not change <a href="#count.draft">drafts</a>. A scan with a draft still shows the draft when you open it. Click <strong>Discard draft</strong> to see the new result.</p>
 <p class="note"><strong>NOTE:</strong> The scans are loaded with your <strong>Load options</strong>. Set <strong>Decimation</strong> to <strong>1</strong> before the run, as for a single count.</p>
 <p><a id="project.info"></a></p>
 <h3 id="project-section">Project section</h3>
@@ -6802,7 +6815,7 @@ In the read-only mode the project tree shows <strong>Read-only: nothing can be c
 <li>Click <strong>Save as new version</strong>, or <strong>Save as v2</strong> and so on.</li>
 </ol>
 <p>The program saves the painted voxels in the project by itself. It does not save the classifier by itself.</p>
-<p class="caution"><strong>CAUTION:</strong> Only a saved classifier can count. Save it before you count. Without a project, you cannot save it.</p>
+<p class="note"><strong>NOTE:</strong> A classifier can count before you save it, and without a project. To store that count in a project, save the classifier.</p>
 <p><a id="train.classifier"></a></p>
 <h3 id="classifier-section">Classifier section</h3>
 <table>
@@ -7128,7 +7141,7 @@ In the read-only mode the project tree shows <strong>Read-only: nothing can be c
 <p>There are two ways to count:</p>
 <ul>
 <li><strong>Pick</strong>: click some particles, then let the program find the others. This needs no classifier and no project.</li>
-<li><strong>Classifier</strong>: the program gives a class to each voxel of the scan and makes objects from the particle class. This needs a saved classifier.</li>
+<li><strong>Classifier</strong>: the program gives a class to each voxel of the scan and makes objects from the particle class. This needs a trained classifier.</li>
 </ul>
 <p><a id="count.pick"></a></p>
 <h3 id="pick-section">Pick section</h3>
@@ -7172,8 +7185,8 @@ In the read-only mode the project tree shows <strong>Read-only: nothing can be c
 <td>How far a grey value can be from the clicked one and still join.</td>
 </tr>
 <tr>
-<td><a id="count.pick.visible"></a><strong>Pick only what I can see</strong></td>
-<td>A pick uses only what the clipping and the opacity show.</td>
+<td><a id="count.pick.visible"></a><strong>Pick and find only what I can see</strong></td>
+<td>The wand, the spray and <strong>Find all like these</strong> use only what the clip box, the cutting plane and the opacity show. It is on at the start.</td>
 </tr>
 <tr>
 <td><a id="count.pick.split"></a><strong>Split touching particles</strong></td>
@@ -7185,7 +7198,7 @@ In the read-only mode the project tree shows <strong>Read-only: nothing can be c
 </tr>
 <tr>
 <td><a id="count.pick.find"></a><strong>Find all like these</strong></td>
-<td>Searches the whole scan for objects like the picked ones. It also looks in parts that you clipped away.</td>
+<td>Searches for objects like the picked ones. It looks only at what you can see, see below.</td>
 </tr>
 <tr>
 <td><a id="count.pick.undo"></a><strong>Undo</strong></td>
@@ -7202,11 +7215,14 @@ In the read-only mode the project tree shows <strong>Read-only: nothing can be c
 </tbody>
 </table>
 <p>While a pick tool is on, <code>Alt</code> + left drag turns the view. The right and middle buttons move it. <code>Shift</code> still carves and <code>L</code> still moves the light.</p>
+<p><strong>Where the search looks.</strong> With <strong>Pick and find only what I can see</strong> on, <strong>Find all like these</strong> takes an object only when its centre is visible: inside the clip box, in front of the cutting plane, and shown by the transfer function. An object that is taken is taken whole, also when a part of it is clipped. Turn the option off to search the whole scan. The status line says how many objects the program found and where it looked.</p>
+<p><img alt="The status line after Find all like these with a clip box, and the 3D view with the found objects in the clipped part only" src="img/09/count-find-clip.png"></p>
+<p><em>The volume is clipped. The program found objects only in the part that is visible.</em></p>
 <p><a id="count.result"></a></p>
 <h3 id="count-section">Count section</h3>
 <p class="short"><strong>In short:</strong> The large number is the number of particles. The lines below it say where the number comes from.</p>
 <p><img alt="The Count section with the size histogram, and the Review section with the object table" src="img/09/count-panel.png"></p>
-<p><em>The </em><em>Count</em><em> and </em><em>Review</em><em> sections. The program found 4 more objects. The shape rules reject them, so the count stays 3.</em></p>
+<p><em>The </em><em>Count</em><em> and </em><em>Review</em><em> sections after a search of the whole scan. The program found 4 more objects, which this view does not show. The shape rules reject them, so the count stays 3.</em></p>
 <table>
 <thead>
 <tr>
@@ -7241,7 +7257,7 @@ In the read-only mode the project tree shows <strong>Read-only: nothing can be c
 </tr>
 <tr>
 <td><a id="count.from-classifier"></a><strong>Count from the classifier result</strong></td>
-<td>Counts the whole scan with the classifier in use. There are two steps: a class for each voxel, then the objects.</td>
+<td>Counts the whole scan. There are two steps: a class for each voxel, then the objects. See <a href="#count.which">Which classifier counts</a>.</td>
 </tr>
 <tr>
 <td><a id="count.cancel"></a><strong>Cancel</strong></td>
@@ -7249,11 +7265,15 @@ In the read-only mode the project tree shows <strong>Read-only: nothing can be c
 </tr>
 <tr>
 <td><a id="count.save"></a><strong>Save result</strong></td>
-<td>Stores the objects and the count in the project. It needs a project scan.</td>
+<td>Stores the objects and the count in the project. It needs a project scan. The button is grey when the count cannot be stored, and a line says why.</td>
 </tr>
 <tr>
 <td><a id="count.export"></a><strong>Export table...</strong></td>
-<td>Writes the object table as a CSV file.</td>
+<td>Writes the object table as a CSV file. The last columns hold the limits of the count.</td>
+</tr>
+<tr>
+<td><a id="count.export.volume"></a><strong>Export object volume...</strong></td>
+<td>Writes a volume with the id of the object in each voxel. See <a href="#count.objects-volume">Export the object volume</a>.</td>
 </tr>
 <tr>
 <td><a id="count.method"></a>Method line</td>
@@ -7265,8 +7285,70 @@ In the read-only mode the project tree shows <strong>Read-only: nothing can be c
 </tr>
 </tbody>
 </table>
-<p class="caution"><strong>CAUTION:</strong> RVox does not save a count by itself. Click <strong>Save result</strong> before you open another scan or close the program. After a decision in the review, click <strong>Save result</strong> again.</p>
-<p><strong>How the program classes an object.</strong> The size limits come from the smallest object of the project: 0.7 to 1.25 times its diameter. Without a project, they come from the middle size of the picked objects. You can change them.</p>
+<p class="caution"><strong>CAUTION:</strong> Only <strong>Save result</strong> makes a count a result. Compare uses results only. After a decision in the review, click <strong>Save result</strong> again. Without a project, the program does not keep a count at all.</p>
+<p><a id="count.draft"></a></p>
+<h3 id="autosave-and-drafts">Autosave and drafts</h3>
+<p class="short"><strong>In short:</strong> While you work on a scan of a project, the program keeps your count in the project as a draft. Closing the program or a crash does not lose it. A draft is not a result.</p>
+<p><strong>Details</strong></p>
+<p><img alt="The Count section with the line about the draft and the button Discard draft, and the Datasets table with the word draft in the Count column" src="img/09/count-draft.png"></p>
+<p><em>Left: the </em><em>Count</em><em> section of a scan with a draft. Right: the </em><em>Datasets</em><em> tab marks the scan.</em></p>
+<p>The program writes the draft after each step: a pick, a search, a decision in the review, a changed limit, a finished count. A draft holds the picked objects, the decisions and the mark <strong>I checked this count</strong>. When you open the scan again, the draft comes back. <strong>Undo</strong> cannot take back the steps from before.</p>
+<table>
+<thead>
+<tr>
+<th>Control or line</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Line <strong>Draft, not saved</strong></td>
+<td>Says that the count is kept but is not a result. It gives the count of the saved result, when there is one.</td>
+</tr>
+<tr>
+<td><a id="count.draft.discard"></a><strong>Discard draft</strong></td>
+<td>Removes the draft after a question. The saved result of the scan shows again.</td>
+</tr>
+<tr>
+<td><a id="count.draft.load"></a><strong>Load draft</strong></td>
+<td>Shows when objects are on the screen and the scan has a draft too. It drops those objects and shows the draft.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Save result</strong> stores the count and removes the draft. <strong>Compare</strong>, <strong>Run on all</strong> and the marks of the scan never use a draft as a result.</p>
+<ul>
+<li>A draft belongs to the scan as it was loaded. When you load the scan with another decimation, the draft is kept and not shown. New work on that load is then not kept.</li>
+<li>In a <a href="#project.lock">read-only</a> project the program writes no draft. It can show one that is there.</li>
+<li>A count of a classifier that you did not save is kept too. You can export its table. To store it, count again with a saved classifier.</li>
+<li>The limits that you set are kept for the whole project, not for each scan.</li>
+</ul>
+<p><a id="count.which"></a>
+<strong>Which classifier counts.</strong> The count uses the classifier of this session: the one that you trained on the <strong>Slice view</strong> tab, also when it is not saved. Without one, it uses the classifier in use from the project. The line under the button says which one counts.</p>
+<p><img alt="The Count section after a count with a classifier that is not saved: a line names the classifier, Save result is grey and a line says why" src="img/09/count-unsaved.png"></p>
+<p><em>A count without a project. </em><em>Save result</em><em> is grey, and the line below says why.</em></p>
+<table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>What you can do with the count</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Project scan and saved classifier</td>
+<td><strong>Save result</strong> and <strong>Export table...</strong>.</td>
+</tr>
+<tr>
+<td>Project scan, classifier not saved</td>
+<td><strong>Export table...</strong>. Save the classifier, then <strong>Save result</strong> stores this count.</td>
+</tr>
+<tr>
+<td>No project</td>
+<td><strong>Export table...</strong>. The count stays until you close the program or open another dataset.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>How the program classes an object.</strong> The size limits come from the smallest object of the project: 0.7 to 1.25 times its diameter. Without a project, they come from the middle size of the picked objects. You can change them. The <a href="#count.shape">shape limits</a> start at a sphericity of 0.6 and an elongation of 2.5.</p>
 <table>
 <thead>
 <tr>
@@ -7300,6 +7382,132 @@ In the read-only mode the project tree shows <strong>Read-only: nothing can be c
 </table>
 <p>The volume of one particle is the middle value of the volumes of the single particles. Example: one particle has 2500 µm³. A clump of 6900 µm³ counts as 3.</p>
 <p>An object that you pick counts as a particle, or as a clump when it is one.</p>
+<p><a id="count.shape"></a></p>
+<h3 id="shape-limits">Shape limits</h3>
+<p class="short"><strong>In short:</strong> Two limits on the shape decide which objects are not a single particle. Click <strong>Shape limits</strong> in the <strong>Count</strong> section to see them and to change them.</p>
+<p><strong>Details</strong></p>
+<p><img alt="The Shape limits part of the Count section: a histogram of sphericity and one of elongation, each with a white limit line" src="img/09/count-shape.png"></p>
+<p><em>The two shape limits. Amber bars are inside the limit. Grey bars are objects that the limit takes out.</em></p>
+<p>The heading shows both limits also when the part is closed, because they always act.</p>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a id="count.shape.sphericity.plot"></a>Sphericity histogram</td>
+<td>One bar for each range of sphericity. Drag the white line to set the limit.</td>
+</tr>
+<tr>
+<td><a id="count.shape.sphericity"></a><strong>sphericity at least</strong></td>
+<td>An object of particle size with a lower sphericity counts as debris. 0 turns the limit off.</td>
+</tr>
+<tr>
+<td><a id="count.shape.elongation.plot"></a>Elongation histogram</td>
+<td>One bar for each range of elongation. The axis ends at 8 or less; the last bar also holds longer objects. Drag the white line to set the limit.</td>
+</tr>
+<tr>
+<td><a id="count.shape.elongation"></a><strong>elongation at most</strong></td>
+<td>An object with a higher elongation is long and thin. It does not count.</td>
+</tr>
+<tr>
+<td><a id="count.shape.reset"></a><strong>Use the start values</strong></td>
+<td>Sets 0.6 and 2.5 again.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Sphericity</strong> compares the surface of an object with the surface of a ball of the same volume. A ball has 1. The program finds the surface from the faces of the voxels. This estimate is rough. Box shapes get too high a value: a rod of 3 x 3 x 30 voxels gets 0.80. Small objects of a few voxels also get uncertain values. Thus do not use this limit to tell boxes or rods from balls.</p>
+<p><strong>Elongation</strong> is the longest axis of an object divided by its shortest axis. A ball has 1. Long, thin objects such as fibres have large values, so this limit finds rods.</p>
+<p>The number after each field says how many objects that limit takes out. That number is exact. The colour of a bar follows the middle of its range.</p>
+<p>The limits act on the objects that the program found. An object that you picked stays a particle or a clump. An object that you accepted or rejected keeps your decision.</p>
+<p>The limits are stored with the result. They show in <strong>Where the numbers come from</strong> on the <strong>Compare</strong> tab, and in each exported table. An exported object table has one column for each limit.</p>
+<p><a id="count.surface"></a></p>
+<h3 id="surface-rule">Surface rule</h3>
+<p class="short"><strong>In short:</strong> The surface rule counts only the objects near the specimen, for example to leave out debris of the mount. It can also do the opposite. It needs a classifier with a class for the specimen.</p>
+<p><strong>Details</strong></p>
+<p><img alt="The 3D view with the objects of a classifier count: objects that the surface rule leaves out are red, and the Surface rule part of the Count section is open" src="img/09/count-surface.png"></p>
+<p><em>The rule </em><em>Only objects near the specimen</em><em>. The object that floats away from the specimen is red: it does not count.</em></p>
+<ol>
+<li>Train a classifier with a class that has "specimen" in its name. Paint the surface of the specimen too.</li>
+<li>Open <strong>Surface rule</strong> in the <strong>Count</strong> section.</li>
+<li>Select <strong>Only objects near the specimen</strong> or <strong>Only objects away from the specimen</strong>.</li>
+<li>Set the <strong>distance</strong>.</li>
+<li>Click <strong>Count from the classifier result</strong>. When a count is on the screen already, the program makes its objects again at once.</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a id="count.surface.mode"></a><strong>All objects</strong> / <strong>Only objects near the specimen</strong> / <strong>Only objects away from the specimen</strong></td>
+<td>Selects the objects that count. <strong>All objects</strong> turns the rule off.</td>
+</tr>
+<tr>
+<td><a id="count.surface.distance"></a><strong>distance</strong></td>
+<td>The distance in micrometres. The start value is the diameter of one particle.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>What the distance means.</strong> It is measured from the centre of a voxel of the specimen class to the centre of the nearest voxel of an object. An object is near when one of its voxels is within the distance. An object that touches the specimen, or lies inside it, is near. A distance below one voxel finds no object near.</p>
+<p>The specimen is what the classifier calls the specimen class. When the classifier gives that class to the mount too, the rule keeps the debris on the mount. Look at the prediction first.</p>
+<p>The objects that the rule leaves out are not in the object table and not in the count. In the 3D view and on the slice images they are red. The rule is stored with the result. It shows in <strong>Where the numbers come from</strong> and in the exported tables.</p>
+<p>The rule does not act on picked objects. It needs the classes of a count from the classifier. A stored result does not keep the objects that it left out. Count again to see them.</p>
+<p>A count keeps the rule that made it. When you open a stored result that was made with another rule, a line says so, and <strong>Save result</strong> and the exports name the rule of the result. Count again to apply the rule that is set now.</p>
+<p>When the program makes the objects again, it keeps your review decisions for the objects that stay the same.</p>
+<p><a id="count.objects-volume"></a></p>
+<h3 id="export-the-object-volume">Export the object volume</h3>
+<p class="short"><strong>In short:</strong> <strong>Export object volume...</strong> writes a volume in which each voxel holds the id of its object, and 0 where there is no object. A table gives the measurements of each id. Use it to show or measure the objects in another program.</p>
+<p><strong>Details</strong></p>
+<p><img alt="The window Export object volume" src="img/09/count-export-volume.png"></p>
+<p><em>The window says the size of the files and their bits.</em></p>
+<ol>
+<li>Count or pick the objects.</li>
+<li>Click <strong>Export object volume...</strong> in the <strong>Count</strong> section.</li>
+<li>Select the <strong>Format</strong>.</li>
+<li>Read the size of the files.</li>
+<li>Click <strong>Choose folder and export...</strong> and select a folder. The program makes a new folder <strong>objects-volume</strong> in it.</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a id="count.export.volume.format"></a><strong>Format</strong></td>
+<td><strong>TIFF slices</strong>: one file for each XY slice. <strong>NRRD file</strong>: one file for the volume.</td>
+</tr>
+<tr>
+<td><a id="count.export.volume.start"></a><strong>Choose folder and export...</strong></td>
+<td>Asks for the folder and writes the files.</td>
+</tr>
+<tr>
+<td><a id="count.export.volume.close"></a><strong>Close</strong></td>
+<td>Closes the window. No file is written.</td>
+</tr>
+<tr>
+<td><a id="count.export.volume.cancel"></a><strong>Cancel</strong></td>
+<td>In the <strong>Count</strong> section, during an export. Stops it and deletes its unfinished folder.</td>
+</tr>
+</tbody>
+</table>
+<pre><code class="language-text">objects-volume/
+  id-map/slice_0000.tif, slice_0001.tif, ...   (or id-map.nrrd)
+  objects.csv
+  objects-info.json
+</code></pre>
+<p>The voxels have 16 bits when the largest id is 65535 or less, else 32 bits. The window and the info file say which. The column <strong>id</strong> of <code>objects.csv</code> is the value in the volume. Rejected objects, debris and long, thin objects have their voxels too: the columns <strong>class</strong> and <strong>state</strong> say what counts. Objects that the <a href="#count.surface">surface rule</a> leaves out are not in the table and not in the volume.</p>
+<p>The files have the size of the loaded volume. With a decimation above 1, they are coarser than the scan. The info file holds the size, the voxel size, the decimation, what made the count and the limits. It holds no folder name and no user name.</p>
+<p>The voxels of a classifier count are made again from the classes of the count, so the export takes about as long as the object step of a count. A stored picked result keeps no voxels: pick the objects again to export them. The program writes the info file last. A folder with the file <code>EXPORT-NOT-COMPLETE.txt</code> is not complete.</p>
 <p><a id="count.review"></a></p>
 <h3 id="review-section">Review section</h3>
 <p class="short"><strong>In short:</strong> The review queue holds the objects that the program is not sure about: clumps and objects near a limit. Decide about each one.</p>
@@ -7412,6 +7620,8 @@ In the read-only mode the project tree shows <strong>Read-only: nothing can be c
 </tbody>
 </table>
 <p>The same controls are also in the <strong>Compare</strong> section of the side panel.</p>
+<p><a id="compare.drafts"></a>
+<strong>Drafts.</strong> When a scan has a <a href="#count.draft">draft</a>, an amber line above the plot says how many scans have one. The plot and the test use saved results only. An exported table says the same.</p>
 <table>
 <thead>
 <tr>
@@ -7531,11 +7741,10 @@ In the read-only mode the project tree shows <strong>Read-only: nothing can be c
 <ul>
 <li>The scans of one project must have the same grey scale. The classifier uses the stored grey values. Reconstruct all scans of a project with the same settings.</li>
 <li>There are no regions of a specimen. The column <strong>Region</strong> of the object table is empty.</li>
-<li>There is no control for the shape rules. You can set only the size limits and the split.</li>
+<li>The shape limits use two simple measures. They cannot tell every shape apart.</li>
 <li>Touching particles are split only when they have enough voxels. At 7 voxels across, the split is not reliable.</li>
 <li>The sphericity of box shapes is too high. The elongation rule finds long, thin objects.</li>
 <li>A whole scan on the processor is very slow. Use a computer with a graphics card.</li>
-<li>The object table is saved as numbers. RVox does not export a volume that gives each object its own number.</li>
 <li>A count of a scan loaded with a decimation above 1 is not reliable.</li>
 <li>The analysis tools were tested only with synthetic scans and a software graphics driver. They were not tested on real scans, on a real graphics card or on Windows. Speed and memory use are not measured. Check some counts by hand before you use the numbers.</li>
 <li>The file dialogs of the system were not tested for the analysis tools.</li>

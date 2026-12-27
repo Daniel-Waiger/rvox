@@ -179,3 +179,71 @@ fn a_region_that_runs_into_the_specimen_is_not_sprayed() {
     cancel.cancel();
     assert!(p.click(&v, &to_ball(1), &all, &small, &cancel).is_err());
 }
+
+#[test]
+fn a_search_of_what_is_visible_leaves_the_clipped_part() {
+    use rvox_core::{ClipBox, glam::Vec3};
+    let v = volume();
+    let cancel = CancelToken::new();
+    let whole = VoxelBox::of_dims(v.dims());
+    let search = |clip: ClipBox| {
+        // Ball 0 lies at the low x side: it stays visible.
+        let mut p = Picker::new();
+        p.click(&v, &to_ball(0), &vis(), &wand(), &cancel).unwrap().unwrap();
+        let vis = Visibility { window: [0.3, 1.0], clip_box: clip, ..Visibility::default() };
+        let n = p.find_similar_visible(&v, whole, Some(&vis), &wand(), 0.5, &cancel, None).unwrap();
+        (n, p.found().to_vec())
+    };
+    // Nothing clipped: the same as the plain search.
+    let (all, found) = search(ClipBox::default());
+    let mut plain = Picker::new();
+    plain.click(&v, &to_ball(0), &vis(), &wand(), &cancel).unwrap().unwrap();
+    assert_eq!(all, 5);
+    assert_eq!(all, plain.find_similar(&v, whole, &wand(), 0.5, &cancel, None).unwrap());
+    // Half of the volume clipped away along x: only objects whose centre is left are found.
+    // The box ends at voxel 40 of 64 along x: only the ball at x = 51 is outside.
+    let part = ClipBox { min: Vec3::ZERO, max: Vec3::new(40.0 / 64.0, 1.0, 1.0) };
+    let (some, kept) = search(part);
+    assert_eq!(some, 4, "{found:?}");
+    assert!(kept.iter().all(|r| r.centroid_vox()[0] < 40.0));
+}
+
+#[test]
+fn a_draft_holds_the_picks_and_the_decisions() {
+    let v = volume();
+    let cancel = CancelToken::new();
+    let mut p = Picker::new();
+    p.click(&v, &to_ball(0), &vis(), &wand(), &cancel).unwrap().unwrap();
+    p.find_similar(&v, VoxelBox::of_dims(v.dims()), &wand(), 0.5, &cancel, None).unwrap();
+    let records = p.to_objects(&v, &cancel).unwrap();
+    let mut table = ObjectTable::new(records, &ObjectRules::default(), "picks");
+    assert!(table.set_state(2, ObjectState::Rejected));
+    table.set_checked(true);
+
+    let text = serde_json::to_string(&rvox_count::PickDraft::of(&p, &table)).unwrap();
+    let back: rvox_count::PickDraft = serde_json::from_str(&text).unwrap();
+    let restored = back.picker(v.dims()).unwrap();
+    assert_eq!((restored.picked(), restored.found()), (p.picked(), p.found()));
+    assert_eq!(restored.to_objects(&v, &cancel).unwrap(), p.to_objects(&v, &cancel).unwrap());
+    let again = back.table.table(&ObjectRules::default(), "picks").unwrap();
+    assert_eq!((again.objects(), again.summary()), (table.objects(), table.summary()));
+    // A scan of another size cannot take these regions.
+    assert!(back.picker(Dims::new(8, 8, 8)).is_err());
+}
+
+#[test]
+fn the_runs_of_a_region_are_its_voxels() {
+    let v = volume();
+    let mut p = Picker::new();
+    p.click(&v, &to_ball(0), &vis(), &wand(), &CancelToken::new()).unwrap().unwrap();
+    let region = &p.picked()[0];
+    let runs = rvox_count::region_runs(region);
+    let mut n = 0;
+    for &[z, y, from, to] in &runs {
+        for x in from..to {
+            assert!(region.contains([x, y, z]));
+            n += 1;
+        }
+    }
+    assert_eq!(n, region.voxels);
+}
