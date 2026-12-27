@@ -1,0 +1,58 @@
+# Counts downloads and stars and saves them as two badge images on the `badges` branch,
+# where the README reads them. GitHub's image proxy gave up on shields.io before it answered.
+# GitHub switches scheduled workflows off after 60 days without repository activity.
+name: Update badges
+
+on:
+  schedule:
+    # Late morning and late evening. Off the full hour, when GitHub is busiest.
+    - cron: "47 10,22 * * *"
+      timezone: "Asia/Jerusalem"
+  push:
+    branches: [main]
+    paths:
+      - tools/make_badges.py
+      - .github/workflows/badges.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: badges
+  cancel-in-progress: false
+
+jobs:
+  badges:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Make the badges and save them when they changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Exit code 2 means "no such branch"; any other failure stops the run.
+          found=0
+          git ls-remote --exit-code --heads origin badges || found=$?
+          if [ "$found" = 0 ]; then
+            git fetch --depth=1 origin badges
+            git worktree add -B badges out FETCH_HEAD
+          elif [ "$found" = 2 ]; then
+            git worktree add --orphan -b badges out
+          else
+            exit "$found"
+          fi
+          python3 tools/make_badges.py out
+          cd out
+          git add downloads.svg stars.svg
+          if git diff --cached --quiet; then
+            echo "No change."
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "Update badges"
+          git push origin badges
