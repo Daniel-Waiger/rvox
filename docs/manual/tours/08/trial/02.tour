@@ -1,0 +1,65 @@
+# Trial of tutorial 02: measure a structure. No captions, no video: it checks each step of the script
+# scripts/02-*.md on the example data and takes a picture at each check point.
+# Run it as PLAN.md says. 
+
+window 1600 900
+open ${RVOX_TUTORIAL_DATA}/specimen_01
+wait loaded timeout=300
+tab slice
+wait settled
+click text:"219"
+key Ctrl+A
+type "245"
+key Enter
+wait settled
+section "Slice view" close
+section "Classifier" close
+section "Features" close
+section "Training" close
+wait settled
+hold ctrl
+wheel slice.xy:0.30,0.34 3 dur=1
+release ctrl
+wait settled
+click measure.tool.line
+drag slice.xy:0.205,0.34 slice.xy:0.46,0.34 dur=1.5
+wait 1
+click measure.tool.wand
+wait 0.5
+click text:"16"
+key Ctrl+A
+type "18"
+key Enter
+click measure.smoothing
+key Ctrl+A
+type "5"
+key Enter
+click slice.xy:0.36,0.32
+wait 1
+wait settled
+shot a
+click measure.new-label
+type "Dense"
+key Enter
+wheel slice.xy:0.5,0.5 -2 dur=0.8
+wait settled
+click slice.xy:0.36,0.32
+wait 1
+wheel slice.xy:0.5,0.5 -2 dur=0.8
+wait settled
+click slice.xy:0.36,0.32
+wait 1
+shot b
+wheel slice.xy:0.5,0.5 -2 dur=0.8
+wait settled
+click slice.xy:0.36,0.32
+wait 1
+wheel slice.xy:0.5,0.5 -2 dur=0.8
+wait settled
+click slice.xy:0.36,0.32
+wait 1
+shot c
+click measure.view.by-label
+wait 0.5
+shot d
+dump-targets d.json

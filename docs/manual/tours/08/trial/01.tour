@@ -1,0 +1,71 @@
+# Trial of tutorial 01: look at a dataset. No captions, no video: it checks each step of the script
+# scripts/01-*.md on the example data and takes a picture at each check point.
+# Run it as PLAN.md says. 
+
+window 1600 900
+open ${RVOX_TUTORIAL_DATA}/specimen_01
+wait loaded timeout=300
+wait settled
+shot a
+dump-targets a.json
+click region.section.dataset
+wait settled
+drag region.viewport@0.40,0.50 region.viewport@0.52,0.46 dur=1.6
+drag region.viewport@0.50,0.50 region.viewport@0.44,0.52 dur=1.4 button=right
+wheel region.viewport@0.5,0.5 3 dur=1.2
+wait settled
+shot b
+double-click region.viewport@0.5,0.5
+wait settled
+click text:Composite
+wait 0.5
+click text:"Max intensity (MIP)"
+wait settled
+shot c
+click text:"Max intensity (MIP)"
+click text:Composite
+wait settled
+click region.section.render
+click text:Presets
+wait 0.6
+click text:"Hot metal"
+wait settled
+shot d
+click text[1]:"1"
+key Ctrl+A
+type "30"
+key Enter
+wait settled
+shot e
+click region.section.transfer-function
+click text:"Bottom"
+wait settled
+shot f
+click text:"Iso"
+wait settled
+click region.section.clipping
+wait 1
+hold shift
+move region.viewport@0.5,0.4
+wait 1
+drag region.viewport@0.5,0.4 region.viewport@0.5,0.6 dur=1.6
+release shift
+wait settled
+shot h
+click text:"Reset box"
+wait settled
+click region.tab.slice
+wait settled
+shot i
+wheel region.slice.xy -8 dur=1.4
+drag slice.index@0.5,0.5 slice.index@0.3,0.5 dur=1.2
+wait settled
+shot j
+click text:XZ
+wait settled
+shot k
+click text:Ortho
+wait settled
+drag slice.xy:0.35,0.5 slice.xy:0.6,0.4 dur=1.4
+wait settled
+shot l

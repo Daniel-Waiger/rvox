@@ -1,0 +1,178 @@
+# Plan of the video tutorials
+
+Thirteen videos: three new versions of the old tutorials and ten new ones. The scripts are in
+`scripts/`. The trial tours in `trial/` do the actions of the scripts on the example data, without
+captions. All of them ran to the end on 2026-12-27, and their pictures were looked at. They do not
+cover the title cards, the file windows of Windows, and pure highlight scenes.
+`FINDINGS.md` says what was found on the way.
+
+## The set
+
+| No. | Tutorial | Length | Data | Do first |
+|---|---|---|---|---|
+| 1 | [Look at a dataset](scripts/01-look-at-a-dataset.md) | 2:31 | `specimen_01` | none |
+| 2 | [Measure a structure](scripts/02-measure-a-structure.md) | 2:28 | `specimen_01` | 1 |
+| 3 | [Make a movie](scripts/03-make-a-movie.md) | 2:03 | `specimen_01` | 1 |
+| 4 | [Light in the 3D view](scripts/04-light.md) | 1:55 | `specimen_02` | 1 |
+| 5 | [Make an analysis project](scripts/05-analysis-project.md) | 2:27 | `specimen_01`, `specimen_02` | 1 |
+| 6 | [Train a classifier](scripts/06-train-a-classifier.md) | 3:04 | project `my_study` with `specimen_01`, `specimen_02` | 5 |
+| 7 | [Check a classifier](scripts/07-check-a-classifier.md) | 3:14 | project `my_study`, version 1 of Tutorial 6 | 6 |
+| 8 | [The prediction in 3D](scripts/08-prediction-in-3d.md) | 2:57 | project `my_study`, version 1 of Tutorial 6 | 6 |
+| 9 | [Count with a classifier](scripts/09-count-with-a-classifier.md) | 3:19 | project `sphere_study` with `specimen_01_spheres` (24 spheres) and `specimen_02_spheres` (15 spheres) | 5 and 6 |
+| 10 | [Count all scans and review](scripts/10-review-a-count.md) | 2:49 | project `sphere_study` after Tutorial 9 | 9 |
+| 11 | [Pick and count by hand](scripts/11-pick-by-hand.md) | 2:19 | `specimen_01_spheres` (24 spheres) | 1 |
+| 12 | [Compare groups](scripts/12-compare-groups.md) | 3:05 | project `sphere_study` after Tutorial 10, then the synthetic demo project (12 scans) | 9 and 10 |
+| 13 | [Updates, sharing and speed](scripts/13-updates-sharing-speed.md) | 2:02 | the synthetic demo project (12 scans) | 5 |
+
+Total: 34:13 minutes. The longest one has 3:19 minutes. The limit is 5 minutes. The
+lengths are the sums of the scenes. In the recording the pointer moves add some time: plan
+up to 20 percent more.
+
+Tutorials 1 to 4 show the viewer. Tutorials 5 to 12 are one course about the analysis. Tutorial 13
+stands alone. A person who has only a few bright objects can go from 1 to 11.
+
+## Each tutorial
+
+### 1. Look at a dataset
+
+- For: A new user. No knowledge of the program.
+- Afterwards the viewer can: open a scan, find a good view, hide the container, cut into the volume, and step through slices.
+- Manual: `01-get-started.md`: loading. `02-3d-view.md#render.mode`, `#clip`. `03-transfer-function.md`. `05-slice-view.md`.
+
+### 2. Measure a structure
+
+- For: A user who needs sizes from slices.
+- Afterwards the viewer can: measure a length, outline a structure on several slices, read its volume estimate and export the table.
+- Manual: `06-measure.md`: Line, Magic wand, Smoothing, labels, export.
+
+### 3. Make a movie
+
+- For: A user who needs a movie for a talk or a page.
+- Afterwards the viewer can: make a turntable and a movie with own keyframes, also with a moving cut and a moving light.
+- Manual: `04-flight-recorder-and-export.md`.
+
+### 4. Light in the 3D view
+
+- For: A user who makes pictures.
+- Afterwards the viewer can: set, move and fix the light, and know in which modes it works.
+- Manual: `02-3d-view.md#render.lighting`, `#render.light.ball`, `#viewport.light`, `#render.light.space`, `#render.light.point`.
+
+### 5. Make an analysis project
+
+- For: A user who wants to analyse more than one scan.
+- Afterwards the viewer can: decide from the voxel size if an object can be counted, plan the group sizes, and make a project.
+- Manual: `09-analysis.md#project`, `#project.new.create`, `#resolution-check`, `#project.groups.sizes`.
+
+### 6. Train a classifier
+
+- For: A user who wants to separate materials.
+- Afterwards the viewer can: paint classes, train with **Live update**, find and correct mistakes, and save a version.
+- Manual: `09-analysis.md#train`, `#train.classifier`, `#train.live`, `#train.save`.
+
+### 7. Check a classifier
+
+- For: A user who trained a classifier.
+- Afterwards the viewer can: judge a classifier by eye, read the checks, and test it on a scan that it does not know.
+- Manual: `09-analysis.md#train.overlay.wipe`, `#train.oob`, `#train.check`, `#train.grey`.
+
+### 8. The prediction in 3D
+
+- For: A user with a trained classifier.
+- Afterwards the viewer can: show classes in 3D, limit the work to a box, and export a class map and masks.
+- Manual: `09-analysis.md#predict`, `#predict.only`, `#predict.clip`, `#predict.state`, `#predict.export.start`.
+
+### 9. Count with a classifier
+
+- For: A user who counts particles, grains or other small objects.
+- Afterwards the viewer can: count the objects of a scan, read where the number comes from, and improve a wrong count.
+- Manual: `09-analysis.md#count`, `#count.from-classifier`, `#count.histogram`, `#count.draft`, `#count.save`.
+
+### 10. Count all scans and review
+
+- For: A user with a classifier and more than one scan.
+- Afterwards the viewer can: count all scans of a project, review the doubtful objects, and export tables and volumes.
+- Manual: `09-analysis.md#run-on-all`, `#count.review`, `#count.export`, `#count.objects-volume`.
+
+### 11. Pick and count by hand
+
+- For: A user with bright objects in one scan.
+- Afterwards the viewer can: pick, find and count objects without a classifier, and know when this is enough.
+- Manual: `09-analysis.md#count.pick`, `#count.pick.find`, `#count.review`; `02-3d-view.md#render.mode`.
+
+### 12. Compare groups
+
+- For: A user with counts of several specimens.
+- Afterwards the viewer can: group scans, read the plot, the test and the pair table, and know the limits of small groups.
+- Manual: `09-analysis.md#compare`, `#compare.test`, `#compare.pairs`, `#compare.mixed`, `#compare.sources`, `#project.groups.sizes`.
+
+### 13. Updates, sharing and speed
+
+- For: A user in a group, or the person who installs the program.
+- Afterwards the viewer can: update and go back, open a project that is in use, and run the speed test.
+- Manual: `07-menus-and-tools.md#update`, `#update-go-back`; `09-analysis.md#project.lock`.
+
+## The example data
+
+| Folder | What it is |
+|---|---|
+| `specimen_01`, `specimen_02` | Two real scans of the same kind of specimen, as reduced copies. |
+| `specimen_01_spheres`, `specimen_02_spheres` | The same copies with 24 and 15 added test spheres of 200 µm. |
+| demo project | 12 synthetic scans in 3 groups, made by `make_analysis_demo`. |
+
+Each copy has 712 x 712 x 439 voxels of 14.17 µm (8-bit BMP slices and a short log, 223 MB). The
+source scans have voxels of 3.54 µm. `FINDINGS.md` says how the copies were made.
+
+There is no `specimen_03`: the third scan is not reconstructed yet. No tutorial needs it.
+
+**Why test spheres.** The two specimens hold no small objects that a person could count, so a count on
+them has no right answer. Counting the cavities was tried and is not believable (`FINDINGS.md`).
+The spheres give the count a known answer on real grey values and real noise. The scripts say on the
+screen that a computer added them. If the lead does not want them, use the synthetic demo project
+for tutorials 9 to 11. It then needs new scripts and shows no real scan.
+
+**Why synthetic groups.** Two specimens cannot show a difference between groups. Tutorial 12 shows
+this with the two scans first, and then uses the demo project, with a title card that says so.
+
+## Rules for the recording
+
+1. Use a release build. A debug build was more than 20 times slower on the whole-scan prediction.
+2. Window: 1600 x 900 in all videos. `text-scale 1.2`, 30 frames per second, quality 60.
+3. Opening card: `title "<title>" sub="- line\n- line" dur=8`. The closing card is the same with `dur=7`.
+4. A caption has at most two lines. Use `pos=top` when the control is in the lower quarter of the window.
+5. The caption shows before the action, and stays for the seconds of the scene.
+6. Use folders with neutral names for projects and exports, for example `D:/tutorial/my_study`. The
+   window for a new project, the section **Project** and the status bar after an export show the
+   full folder. Close the section **Project** when it is not the topic.
+7. Never show **Tools** > **Diagnostics...** or **Log...**: they show folders with the user name.
+8. No species, no names of parts of the body, no words of one use case. Class names: Dense, Soft,
+   Background, Particle, Specimen.
+9. The numbers in the captions come from the trial tours. Read them again in the recording. When a
+   number differs, change the caption, not the picture.
+10. Waits: only **Find all like these** (9 seconds) is cut. A count takes about 5 seconds, a whole-scan
+    prediction about 1 second.
+
+## Order of the work
+
+Record in this order, because some videos need the project of another one:
+
+1. 1, 2, 3, 4, 11 (no project).
+2. 5, then 6, then a copy of the project, then 7 and 8 (each from its own copy).
+3. 9, then 10, then the first part of 12.
+4. The second part of 12, and 13 (a new demo project for each).
+
+How to run a trial (the variables are in `docs/dev/tour-scripting.md`):
+
+```text
+export RVOX_NO_UPDATE=1
+export RVOX_TUTORIAL_DATA=<folder of the example data>
+export RVOX_TOUR_WORK=<empty folder>
+export RVOX_ANALYSIS_ADD_SCAN="$RVOX_TUTORIAL_DATA/specimen_01;$RVOX_TUTORIAL_DATA/specimen_02"
+rvox --tour docs/manual/tours/08/trial/05.tour --tour-out <out>/05      # makes my_study.rvoxproj
+unset RVOX_ANALYSIS_ADD_SCAN
+export RVOX_ANALYSIS_PROJECT=$RVOX_TOUR_WORK/my_study.rvoxproj
+rvox --tour docs/manual/tours/08/trial/06.tour --tour-out <out>/06      # then 07, 08
+```
+
+For 09, set `RVOX_ANALYSIS_PROJECT` to a new name (`sphere_study.rvoxproj`) and
+`RVOX_ANALYSIS_ADD_SCAN` to the two folders with spheres. Then run 10 and 12b on the same project.
+08 needs `RVOX_PREDICTION_EXPORT` and 10 needs `RVOX_OBJECTS_EXPORT`, each an empty folder that exists.

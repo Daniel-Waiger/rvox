@@ -1,0 +1,75 @@
+# Trial of tutorial 11: pick and count objects by hand. No captions, no video: it checks each step of the script
+# scripts/11-*.md on the example data and takes a picture at each check point.
+# Run it as PLAN.md says. It needs no project.
+
+window 1600 900
+open ${RVOX_TUTORIAL_DATA}/specimen_01_spheres
+wait loaded timeout=300
+wait settled
+tab 3d
+panels timeline=off
+section "Dataset" close
+section "Load options" close
+section "Transfer function" close
+section "Camera" close
+section "Prediction" close
+camera bottom
+orbit 30 -30
+zoom 1.2
+intensity-window 0.12 0.9
+wait settled
+shot k0
+section "Render" close
+render-mode iso
+wait settled
+shot k1
+intensity-window 0.72 1.0
+wait settled
+shot k2
+click count.pick.wand
+click region.viewport@0.412,0.173
+wait 2
+wait settled
+shot k3
+click region.viewport@0.471,0.205
+wait 1
+click region.viewport@0.554,0.728
+wait 2
+wait settled
+shot k4
+click count.pick.find
+wait 6
+wait settled
+shot k5
+click px:610,279
+wait 1.5
+shot m1
+click px:706,441
+wait 1.5
+shot m2
+click px:516,501
+wait 1.5
+shot m3
+click px:557,497
+wait 1.5
+shot m4
+click px:594,407
+wait 1.5
+shot all-picked
+wheel region.panel.side 40 dur=0.3
+section "Pick" close
+wait 0.5
+wheel region.panel.side -20 dur=0.5
+wait 1
+click count.review.row
+wait 1
+shot review
+key A
+wait 0.5
+key A
+wait 0.5
+key A
+wait 0.5
+wheel region.panel.side 40 dur=0.3
+wait 1
+shot reviewed

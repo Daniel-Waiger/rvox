@@ -1,0 +1,87 @@
+# Trial of tutorial 08: the prediction in 3D and its export. No captions, no video: it checks each step of the script
+# scripts/08-*.md on the example data and takes a picture at each check point.
+# Run it as PLAN.md says. The project is opened with RVOX_ANALYSIS_PROJECT. Run 06 first.
+# RVOX_PREDICTION_EXPORT is an empty folder.
+
+window 1600 900
+tab datasets
+section "Dataset" close
+section "Project" close
+click text[1]:"specimen_01"
+wait loaded timeout=300
+tab 3d
+panels timeline=off
+section "Load options" close
+section "Render" close
+section "Transfer function" close
+section "Pick" close
+section "Count" close
+section "Review" close
+click text:"Bottom"
+wait settled
+orbit 30 -30
+zoom 1.2
+section "Camera" close
+wait settled
+shot start
+click predict.run
+wait 0.5
+shot filling
+wait target predict.export timeout=100
+wait target text:"Colours: prediction" timeout=60
+wait settled timeout=60
+shot whole
+click predict.only
+wait settled
+shot only-checked
+# The first "Soft" is in the legend of the picture, the second one is the check box.
+click text[2]:"Soft"
+wait settled
+shot dense-only
+click text:"Soft"
+wait settled
+section "Clipping" open
+wait 0.5
+click text[3]:"1.000"
+key Ctrl+A
+type "0.65"
+key Enter
+wait 0.5
+click text[3]:"0.000"
+key Ctrl+A
+type "0.45"
+key Enter
+wait settled
+shot clipped
+section "Clipping" close
+wait settled
+click predict.run
+wait 3
+wait settled timeout=60
+shot box-only
+clip-reset
+wait settled
+shot box-in-scan
+click predict.run
+wait 2
+wait target text:"Colours: prediction" timeout=60
+wait settled timeout=60
+click predict.export
+wait 1
+shot export-window
+click predict.export.start
+wait 5
+shot exported
+tab slice
+wait settled
+slice xy 220
+section "Slice view" close
+section "Measure" close
+click train.paint
+click text:"Soft"
+drag slice.xy:0.70,0.50 slice.xy:0.76,0.50 dur=0.6
+click train.now
+wait 4
+tab 3d
+wait settled
+shot not-current
