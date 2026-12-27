@@ -42,9 +42,10 @@ intensity-window 0.2 1.0
 wait settled timeout=60
 click predict.run
 move win:0.4,0.99
-wait 0.7
-shot fill-01 caption=off cursor=off
+wait 0.1
 shot m09-predict-filling caption=off cursor=off
+wait 0.4
+shot fill-01 caption=off cursor=off
 wait 1.2
 shot fill-02 caption=off cursor=off
 wait target predict.state timeout=300

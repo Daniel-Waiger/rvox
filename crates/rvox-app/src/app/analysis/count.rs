@@ -514,8 +514,10 @@ fn ready(app: &RvoxApp) -> bool {
     app.state.volume.is_some() && !app.state.preview_only
 }
 
+/// Look again soon at work in the background. While a whole scan is classified, not at every
+/// refresh of the screen: a frame of the window holds up the graphics card.
 fn repaint_soon(ctx: &egui::Context) {
-    ctx.request_repaint_after(Duration::from_millis(30));
+    ctx.request_repaint_after(Duration::from_millis(if job::count_running() { 100 } else { 30 }));
 }
 
 fn temp_folder() -> PathBuf {

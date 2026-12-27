@@ -56,6 +56,8 @@ pub(super) struct Card<'a> {
     texture: Option<TextureVolume>,
     to_file: Option<SyncSender<Done>>,
     flights: VecDeque<Flight>,
+    /// Time that this thread spent on handing over tiles, and on waiting for them.
+    spent: [Duration; 2],
 }
 
 impl<'a> Card<'a> {
@@ -65,7 +67,7 @@ impl<'a> Card<'a> {
             .and_then(|s| s.volume.as_ref())
             .map(|(view, max)| parts.features.texture_volume(view, shared.request.volume.dims(), *max, shared.p.window()))
             .transpose()?;
-        Ok(Self { parts, shared, shows: show.is_some(), texture, to_file, flights: VecDeque::new() })
+        Ok(Self { parts, shared, shows: show.is_some(), texture, to_file, flights: VecDeque::new(), spent: [Duration::ZERO; 2] })
     }
 
     /// Do tiles until there are none left. After an error the tiles in work are given back.
@@ -77,6 +79,7 @@ impl<'a> Card<'a> {
         for f in self.flights.drain(..) {
             self.shared.give_back(f.tile);
         }
+        log::debug!("card: {:.2} s handing over tiles, {:.2} s waiting for them", self.spent[0].as_secs_f32(), self.spent[1].as_secs_f32());
         if any && let Ok(mut s) = self.shared.sum.lock() {
             s.cards += 1;
         }
@@ -96,7 +99,10 @@ impl<'a> Card<'a> {
                         return Err(e);
                     }
                 }
-                match self.submit(tile) {
+                let start = Instant::now();
+                let flight = self.submit(tile);
+                self.spent[0] += start.elapsed();
+                match flight {
                     Ok(flight) => self.flights.push_back(flight),
                     Err(e) => {
                         self.shared.give_back(tile);
@@ -106,7 +112,9 @@ impl<'a> Card<'a> {
             }
             // The oldest tile stays in the list until it is done, so that an error gives it back.
             let Some(first) = self.flights.front() else { return Ok(()) };
+            let start = Instant::now();
             self.wait(first)?;
+            self.spent[1] += start.elapsed();
             let Some(flight) = self.flights.pop_front() else { return Ok(()) };
             if let Err(e) = self.deliver(&flight) {
                 self.shared.give_back(flight.tile);

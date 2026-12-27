@@ -139,7 +139,10 @@ pub fn prediction_panel(ui: &mut Ui, view: &PredictionView, state: &mut Predicti
             });
             tip(line.response, "predict.part");
         }
-        let line = ui.horizontal_top(|ui| {
+        // While the picture fills, only bad news shows, without a topic: tours wait for the
+        // topic to see the end.
+        let running = view.run.is_some();
+        let line = (!running || !result.current).then(|| ui.horizontal_top(|ui| {
             icon(ui, if result.current { Icon::Check } else { Icon::Warn });
             let text = if result.current {
                 "Current: made with the classifier in force."
@@ -147,9 +150,8 @@ pub fn prediction_panel(ui: &mut Ui, view: &PredictionView, state: &mut Predicti
                 "Not current: the classifier changed after this prediction was made."
             };
             ui.add(egui::Label::new(text).wrap());
-        });
-        // While the picture fills, this line has no topic: tours wait for it to see the end.
-        if view.run.is_none() {
+        }));
+        if let Some(line) = line.filter(|_| !running) {
             tip(line.response, "predict.state");
         }
         ui.add(egui::Label::new(egui::RichText::new(&result.summary).small()).wrap());

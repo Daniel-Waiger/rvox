@@ -61,9 +61,10 @@ struct Run {
     focus: Arc<Focus>,
     /// The time of the last picture, and the tiles that it could show.
     drawn: Option<(Instant, u64)>,
-    /// The time of the last frame and the longest time between two frames.
+    /// The time of the last frame, and the longest time between two frames before the first tile
+    /// was done (the overlay is made then) and after it.
     frame: Instant,
-    longest: Duration,
+    longest: [Duration; 2],
 }
 
 /// A prediction of the loaded volume. It is there from the start of the run that makes it.
@@ -308,7 +309,7 @@ fn start(app: &mut RvoxApp, ctx: &egui::Context) {
     });
     s.result = Some(made);
     s.run =
-        Some(Run { rx, cancel, progress, thread: Some(thread), overlay, focus, drawn: None, frame: Instant::now(), longest: Duration::ZERO });
+        Some(Run { rx, cancel, progress, thread: Some(thread), overlay, focus, drawn: None, frame: Instant::now(), longest: [Duration::ZERO; 2] });
 }
 
 fn finish_run(app: &mut RvoxApp, run: Run, outcome: rvox_core::Result<ScanRun>) {
@@ -344,7 +345,7 @@ fn finish_run(app: &mut RvoxApp, run: Run, outcome: rvox_core::Result<ScanRun>) 
     let d = made.dims;
     log::info!(
         "prediction of {} of {}x{}x{} voxels made in {:.1} s on {} ({:.0} million voxels/s); first tile after {:.2} s; {} tiles, \
-         {} read from the volume texture, {} of one grey value; longest time between two frames {} ms",
+         {} read from the volume texture, {} of one grey value; longest time between two frames {} ms at the start, {} ms after it",
         done.voxels,
         d.x,
         d.y,
@@ -356,7 +357,8 @@ fn finish_run(app: &mut RvoxApp, run: Run, outcome: rvox_core::Result<ScanRun>) 
         done.tiles,
         done.from_texture,
         done.even_tiles,
-        run.longest.as_millis()
+        run.longest[0].as_millis(),
+        run.longest[1].as_millis()
     );
     let text = match &made.coverage {
         Coverage::Whole => format!("The prediction of the whole scan is ready ({:.1} s on {}).", done.seconds, made.device),
@@ -376,7 +378,8 @@ fn watch_run(app: &mut RvoxApp) {
     let shown = app.tab == Tab::View3d && app.analysis.predict.layer() == OverlayChoice::Prediction;
     let Some(run) = &mut app.analysis.predict.run else { return };
     let now = Instant::now();
-    run.longest = run.longest.max(now - run.frame);
+    let longest = &mut run.longest[usize::from(run.drawn.is_some())];
+    *longest = (*longest).max(now - run.frame);
     run.frame = now;
     run.focus.set(first, near);
     let done = run.progress.done();
@@ -448,10 +451,15 @@ pub(super) fn poll(app: &mut RvoxApp, ctx: &egui::Context) {
     app.analysis.predict.chooser.watch(rev, objects, pick_tool);
     // Progress bars move, and the labels go to the card a part in each frame.
     let s = &app.analysis.predict;
-    let sending = app.tab == Tab::View3d && s.layer() == OverlayChoice::Prediction && !s.on_gpu && !s.failed;
+    let sending = s.run.is_none() && app.tab == Tab::View3d && s.layer() == OverlayChoice::Prediction && !s.on_gpu && !s.failed;
     if sending {
         ctx.request_repaint();
-    } else if s.run.is_some() || s.export.is_some() {
+    } else if s.run.is_some() {
+        // Not more frames than the progress needs: while the window hands a frame to the
+        // screen, no thread can give the graphics card work. With a frame at every refresh of
+        // the screen, one card did 63 million voxels/s in place of 290.
+        ctx.request_repaint_after(Duration::from_millis(100));
+    } else if s.export.is_some() {
         ctx.request_repaint_after(Duration::from_millis(50));
     }
 }
