@@ -79,11 +79,41 @@ struct Other {
     stored: bool,
     /// Not (or not only) what the project holds as a result: it belongs in the draft.
     changed: bool,
+    /// The surface rule that the objects were really made with. It can differ from the rule
+    /// that is set now, and it is what a saved result and an export say.
+    surface: Surface,
     /// The objects that the surface rule left out: they are drawn, not listed.
     dropped: Vec<ObjectRecord>,
     /// The decisions of the user by the place and size of their object, so that they survive
     /// when the objects are made again (another surface rule).
     decided: Decided,
+}
+
+/// A surface rule: the distance (`None` = no rule) and the side that is kept.
+type Surface = (Option<f64>, ShellSide);
+
+fn surface_of(s: &CountSettings) -> Surface {
+    (s.shell_um, if s.shell_um.is_some() { s.shell_side } else { ShellSide::Near })
+}
+
+/// The surface rule of a stored settings text ([`CountSettings::text`]).
+fn surface_in_text(text: &str) -> Surface {
+    let line = |key: &str| text.lines().find_map(|l| l.strip_prefix(key));
+    let um = line("shell_um=").and_then(|v| v.parse::<f64>().ok());
+    let away = um.is_some() && line("shell_side=") == Some("away");
+    (um, if away { ShellSide::Away } else { ShellSide::Near })
+}
+
+/// The settings that the table on the screen belongs to: those in force, with the surface rule
+/// that its objects were really made with (none for picked objects).
+fn settings_of_table(app: &RvoxApp) -> Option<CountSettings> {
+    let mut settings = app.analysis.settings?;
+    let s = &app.analysis.count;
+    (settings.shell_um, settings.shell_side) = match (s.shown, &s.other) {
+        (Shown::Other, Some(o)) => o.surface,
+        _ => (None, ShellSide::Near),
+    };
+    Some(settings)
 }
 
 /// Box and voxels of an object: the same object of the same labels has the same ones.
@@ -157,6 +187,7 @@ struct LoadJob {
     rx: Receiver<rvox_core::Result<ObjectTable>>,
     method: Method,
     labels: Option<PathBuf>,
+    surface: Surface,
 }
 
 /// The whole overlay being made in a thread.
@@ -199,6 +230,7 @@ struct Lists {
     bins: Vec<Bin>,
     round: Vec<Bin>,
     long: Vec<Bin>,
+    longest: f64,
     out_by_shape: (u32, u32),
     queue: Vec<ReviewItem>,
 }
@@ -380,8 +412,8 @@ impl Screen {
             let bars = |v: Vec<(f64, f64, u32)>| v.into_iter().map(|(lo, hi, count)| Bin { lo, hi, count }).collect();
             lists.bins = bars(t.size_histogram(BINS));
             lists.round = bars(t.histogram(|o| o.sphericity, 0.0, 1.0, BINS));
-            let longest = t.objects().iter().map(|o| o.elongation).filter(|e| e.is_finite()).fold(1.0, f64::max);
-            lists.long = bars(t.histogram(|o| o.elongation, 1.0, longest.ceil().clamp(LONG_LEAST, LONG_MOST), BINS));
+            lists.longest = t.objects().iter().map(|o| o.elongation).filter(|e| e.is_finite()).fold(1.0, f64::max);
+            lists.long = bars(t.histogram(|o| o.elongation, 1.0, lists.longest.ceil().clamp(LONG_LEAST, LONG_MOST), BINS));
             lists.out_by_shape = t.out_by_shape();
             lists.queue = t.review_queue().iter().filter_map(|&id| t.get(id)).map(review_item).collect();
         }
@@ -935,6 +967,7 @@ fn finish_count(app: &mut RvoxApp, done: CountJob, result: rvox_core::Result<Cou
         forest: done.forest,
         stored: false,
         changed: true,
+        surface: surface_of(&settings),
         dropped: result.dropped,
         decided,
     });
@@ -1005,13 +1038,21 @@ fn start_load(app: &mut RvoxApp, ctx: &egui::Context) {
         (Method::Classifier(classifier), store.resolve_file(&result.labels_file).ok())
     };
     let rules = app.analysis.settings.map(|s| s.rules).unwrap_or_default();
+    // The rule of the stored result, from its record of origin.
+    let surface = store
+        .resolve_file(&result.objects_file)
+        .ok()
+        .and_then(|f| std::fs::read_to_string(f.with_file_name("provenance.json")).ok())
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+        .and_then(|j| j.get("rules")?.as_str().map(surface_in_text))
+        .unwrap_or((None, ShellSide::Near));
     let (tx, rx) = channel();
     let ctx = ctx.clone();
     std::thread::spawn(move || {
         let _ = tx.send(ObjectTable::load(&folder, &rules));
         ctx.request_repaint();
     });
-    app.analysis.count.loading = Some(LoadJob { rx, method, labels });
+    app.analysis.count.loading = Some(LoadJob { rx, method, labels, surface });
 }
 
 fn finish_load(app: &mut RvoxApp, done: LoadJob, result: rvox_core::Result<ObjectTable>) {
@@ -1050,6 +1091,7 @@ fn finish_load(app: &mut RvoxApp, done: LoadJob, result: rvox_core::Result<Objec
         forest: None,
         stored: true,
         changed: false,
+        surface: done.surface,
         dropped: Vec::new(),
         decided: Decided::new(),
     });
@@ -1079,7 +1121,13 @@ fn save(app: &mut RvoxApp) {
         },
         _ => Method::Picks,
     };
-    let (Some(table), Some(settings)) = (s.table(), settings) else { return };
+    let (Some(table), Some(mut settings)) = (s.table(), settings) else { return };
+    // A result says which surface rule made its objects, also when another one is set now.
+    if s.shown == Shown::Other
+        && let Some(o) = &s.other
+    {
+        (settings.shell_um, settings.shell_side) = o.surface;
+    }
     let saved = rvox_count::save_result(w.store_mut(), &scan, &method, &settings, table).and_then(|result| {
         // The classes of a count without a result folder of their own are copied into it.
         if let Some((from, _)) = s.label_source() {
@@ -1133,14 +1181,7 @@ fn export_table(app: &mut RvoxApp, ctx: &egui::Context) {
         return;
     }
     let name = format!("{}_objects.csv", scan_name(app));
-    let mut settings = app.analysis.settings;
-    if app.analysis.count.shown == Shown::Picks
-        && let Some(s) = &mut settings
-    {
-        // The surface rule does not act on picked objects.
-        s.shell_um = None;
-    }
-    let columns = settings.map(|s| s.limit_columns()).unwrap_or_default();
+    let columns = settings_of_table(app).map(|s| s.limit_columns()).unwrap_or_default();
     let Some(table) = app.analysis.count.table() else { return };
     let text = rvox_objects::objects_to_csv_with(table.objects(), &columns);
     let start = app.state.settings.last_open_folder.clone();
@@ -1756,7 +1797,11 @@ fn surface_view(s: &Screen, settings: Option<&CountSettings>, classes: Option<&[
         Some(_) => None,
     };
     let rule_on = settings.is_some_and(|s| s.shell_um.is_some());
+    let other_rule = s.shown == Shown::Other
+        && s.counting.is_none()
+        && s.other.as_ref().zip(settings).is_some_and(|(o, set)| o.surface != surface_of(set));
     let note = match (&s.other, s.shown) {
+        _ if other_rule => "This count was made with another surface rule. Count again to apply the rule.".to_string(),
         _ if !rule_on || why_not.is_some() => String::new(),
         (_, Shown::Picks) if s.picks.is_some() => {
             "The rule does not act on the picked objects. It acts on a count from the classifier.".to_string()
@@ -1845,6 +1890,7 @@ fn count_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
         histogram: s.lists.bins.clone(),
         sphericity: s.lists.round.clone(),
         elongation: s.lists.long.clone(),
+        longest: s.lists.longest,
         out_round: s.lists.out_by_shape.0,
         out_long: s.lists.out_by_shape.1,
         surface,
@@ -2004,4 +2050,23 @@ pub(in crate::app) fn on_exit(app: &mut RvoxApp) {
     export::on_exit(&mut s.volume_export);
     s.other = None;
     let _ = std::fs::remove_dir_all(temp_folder());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_surface_rule_is_read_from_a_settings_text() {
+        let mut s = CountSettings::for_object(20.0, 2.5, 1);
+        assert_eq!(surface_in_text(&s.text()), (None, ShellSide::Near));
+        s.shell_um = Some(30.0);
+        assert_eq!(surface_in_text(&s.text()), surface_of(&s));
+        s.shell_side = ShellSide::Away;
+        assert_eq!(surface_in_text(&s.text()), (Some(30.0), ShellSide::Away));
+        // Without a distance the side means nothing.
+        s.shell_um = None;
+        assert_eq!((surface_of(&s), surface_in_text(&s.text())), ((None, ShellSide::Near), (None, ShellSide::Near)));
+        assert_eq!(surface_in_text(""), (None, ShellSide::Near));
+    }
 }

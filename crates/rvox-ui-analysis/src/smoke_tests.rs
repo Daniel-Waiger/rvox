@@ -470,6 +470,30 @@ fn the_object_volume_window_exports_and_closes() {
 }
 
 #[test]
+fn a_typed_surface_distance_is_taken_when_it_is_complete() {
+    let mut state = CountState { surface: SurfaceMode::Near, surface_um: 30.0, ..sample::count_state() };
+    let view = sample::count();
+    let mut w = Window::new(WIDE);
+    let mut got = Vec::new();
+    {
+        let mut f = |ui: &mut Ui| got.extend(count_panel(ui, &view, &mut state));
+        w.click("count.surface", &mut f);
+        for _ in 0..8 {
+            w.settle(&mut f);
+        }
+        w.click("count.surface.distance", &mut f);
+        // The field is open for typing with its text selected.
+        w.frame(vec![Event::Text("1".into())], &mut f);
+        w.frame(vec![Event::Text("5".into())], &mut f);
+        w.settle(&mut f);
+        w.key(Key::Enter, &mut f);
+        w.settle(&mut f);
+    }
+    assert_eq!(got, [CountAction::SetSurface]);
+    assert_eq!(state.surface_um, 15.0);
+}
+
+#[test]
 fn review_clicks_keys_and_move_on() {
     let view = sample::review_view();
     for width in [NARROW, WIDE] {

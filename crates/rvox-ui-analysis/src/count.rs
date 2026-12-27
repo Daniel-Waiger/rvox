@@ -31,6 +31,9 @@ pub struct CountView {
     /// The sphericity of every object, and the elongation of every object.
     pub sphericity: Vec<Bin>,
     pub elongation: Vec<Bin>,
+    /// The largest elongation of an object. It can lie beyond the end of the histogram; the
+    /// last bar then holds it too.
+    pub longest: f64,
     /// Objects that the sphericity limit and the elongation limit take out of the count.
     pub out_round: u32,
     pub out_long: u32,
@@ -276,6 +279,8 @@ fn numbers(ui: &mut Ui, view: &CountView) {
 struct Limits {
     lower: Option<f64>,
     upper: Option<f64>,
+    /// The largest value in the last bar when the axis does not reach it.
+    beyond: Option<f64>,
 }
 
 /// The bars and limit lines of one histogram. A drag of a line moves that limit (a plain click
@@ -320,8 +325,13 @@ fn limit_plot(ui: &mut Ui, bins: &[Bin], limits: &mut Limits, drag_upper: &mut O
 
     let p = ui.painter();
     p.rect_filled(area, 3.0, ui.visuals().extreme_bg_color);
-    for (bar, inside) in &g.bars {
-        p.rect_filled(*bar, 1.0, if *inside { Color32::from_rgb(0xff, 0xb0, 0x20) } else { Color32::from_gray(106) });
+    // The last bar also holds what is longer than the axis: it is grey when the limit takes
+    // some of that out, whatever its middle says.
+    let beyond = limits.beyond.filter(|&v| v > g.to);
+    let cut = beyond.zip(limits.upper).is_some_and(|(v, upper)| v > upper);
+    for (i, (bar, inside)) in g.bars.iter().enumerate() {
+        let inside = *inside && !(cut && i + 1 == g.bars.len());
+        p.rect_filled(*bar, 1.0, if inside { Color32::from_rgb(0xff, 0xb0, 0x20) } else { Color32::from_gray(106) });
     }
     let lines = [limits.lower.map(|v| g.x_of(v)), limits.upper.map(|v| x_upper(&g, v))];
     for x in lines.into_iter().flatten() {
@@ -333,7 +343,8 @@ fn limit_plot(ui: &mut Ui, bins: &[Bin], limits: &mut Limits, drag_upper: &mut O
     // Two places: a sphericity axis from 0 to 1 needs them.
     p.text(Pos2::new(plot.left(), y), Align2::LEFT_CENTER, short(g.from, 2), FontId::proportional(10.0), weak);
     p.text(Pos2::new(plot.center().x, y), Align2::CENTER_CENTER, short((g.from + g.to) / 2.0, 2), FontId::proportional(10.0), weak);
-    p.text(Pos2::new(plot.right(), y), Align2::RIGHT_CENTER, short(g.to, 2), FontId::proportional(10.0), weak);
+    let end = if beyond.is_some() { format!("{} and more", short(g.to, 2)) } else { short(g.to, 2) };
+    p.text(Pos2::new(plot.right(), y), Align2::RIGHT_CENTER, end, FontId::proportional(10.0), weak);
     released
 }
 
@@ -346,7 +357,7 @@ fn committed(r: &egui::Response) -> bool {
 fn histogram(ui: &mut Ui, view: &CountView, state: &mut CountState) -> Option<CountAction> {
     let mut action = None;
     ui.add(egui::Label::new(egui::RichText::new("Diameter of every object, µm. Amber bars are counted as one particle.").small()).wrap());
-    let mut limits = Limits { lower: Some(state.min_um), upper: Some(state.max_um) };
+    let mut limits = Limits { lower: Some(state.min_um), upper: Some(state.max_um), beyond: None };
     let released = limit_plot(ui, &view.histogram, &mut limits, &mut state.drag_upper, "count.histogram");
     (state.min_um, state.max_um) = (limits.lower.unwrap_or(0.0), limits.upper.unwrap_or(f64::INFINITY));
     if released {
@@ -393,7 +404,7 @@ fn shape(ui: &mut Ui, view: &CountView, state: &mut CountState) -> Option<CountA
 
         ui.add_space(4.0);
         ui.add(egui::Label::new(egui::RichText::new("Sphericity of every object (1 = ball).").small()).wrap());
-        let mut limits = Limits { lower: Some(state.min_sphericity), upper: None };
+        let mut limits = Limits { lower: Some(state.min_sphericity), upper: None, beyond: None };
         let released = limit_plot(ui, &view.sphericity, &mut limits, &mut state.drag_round, "count.shape.sphericity.plot");
         state.min_sphericity = limits.lower.unwrap_or(0.0);
         if released {
@@ -410,7 +421,7 @@ fn shape(ui: &mut Ui, view: &CountView, state: &mut CountState) -> Option<CountA
 
         ui.add_space(4.0);
         ui.add(egui::Label::new(egui::RichText::new("Elongation of every object (1 = as long as wide).").small()).wrap());
-        let mut limits = Limits { lower: None, upper: Some(state.max_elongation) };
+        let mut limits = Limits { lower: None, upper: Some(state.max_elongation), beyond: Some(view.longest) };
         let released = limit_plot(ui, &view.elongation, &mut limits, &mut state.drag_long, "count.shape.elongation.plot");
         state.max_elongation = limits.upper.unwrap_or(f64::INFINITY);
         if released {
@@ -468,7 +479,14 @@ fn surface(ui: &mut Ui, view: &CountView, state: &mut CountState) -> Option<Coun
             let mut changed = state.surface != before;
             ui.horizontal_wrapped(|ui| {
                 ui.label("distance");
-                let field = egui::DragValue::new(&mut state.surface_um).range(0.0..=1e9).speed(0.5).max_decimals(1).suffix(" µm");
+                // Not while typing: each value makes the objects again, and "15" must not be
+                // taken as "1" first.
+                let field = egui::DragValue::new(&mut state.surface_um)
+                    .range(0.0..=1e9)
+                    .speed(0.5)
+                    .max_decimals(1)
+                    .suffix(" µm")
+                    .update_while_editing(false);
                 let r = tip(ui.add_enabled(state.surface != SurfaceMode::Off, field), "count.surface.distance");
                 changed |= committed(&r);
             });

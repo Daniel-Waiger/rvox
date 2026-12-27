@@ -134,6 +134,10 @@ pub struct ClassifiedDraft {
     pub table: TableDraft,
     /// Objects that the surface rule left out.
     pub dropped: Vec<ObjectRecord>,
+    /// The surface rule that the objects were made with: the distance, and whether it keeps
+    /// the objects away from the specimen.
+    pub surface_um: Option<f64>,
+    pub surface_away: bool,
 }
 
 /// The working count of one scan.
@@ -274,6 +278,8 @@ mod tests {
                 tiling_line: String::new(),
                 table: TableDraft { objects: Vec::new(), checked: true, single_volume_um3: None, surface_mm2: Some(0.5) },
                 dropped: Vec::new(),
+                surface_um: Some(30.0),
+                surface_away: true,
             }),
             settings: "count-settings 1".into(),
         };

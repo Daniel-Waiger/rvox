@@ -10,7 +10,7 @@
 //! * A read-only project is never written. A draft that does not fit the loaded volume, or
 //!   that would replace objects already on the screen, is left alone until the user chooses.
 
-use super::{CountSettings, Method, Other, RvoxApp, Screen, Shown, ensure_settings, ready, recount, usable_labels};
+use super::{CountSettings, Method, Other, RvoxApp, Screen, ShellSide, Shown, ensure_settings, ready, recount, usable_labels};
 use rvox_core::Dims;
 use rvox_count::{ClassifiedDraft, DRAFT_VERSION, Draft, PickDraft, TableDraft};
 use rvox_ui_analysis::DraftView;
@@ -139,6 +139,8 @@ fn build(app: &RvoxApp, home: &Home) -> Option<Draft> {
         tiling_line: o.tiling_line.clone(),
         table: TableDraft::of(&o.table),
         dropped: o.dropped.clone(),
+        surface_um: o.surface.0,
+        surface_away: o.surface.1 == ShellSide::Away,
     });
     if picks.is_none() && classified.is_none() {
         return None;
@@ -292,6 +294,7 @@ fn put_back(app: &mut RvoxApp, ctx: &egui::Context, home: &Home, draft: &Draft) 
             forest: None,
             stored: false,
             changed: true,
+            surface: (c.surface_um, if c.surface_away { ShellSide::Away } else { ShellSide::Near }),
             dropped: c.dropped.clone(),
             decided: Default::default(),
         });

@@ -142,6 +142,7 @@ pub fn count() -> CountView {
         histogram: counts.iter().enumerate().map(|(i, &c)| Bin { lo: 14.0 + 4.0 * i as f64, hi: 18.0 + 4.0 * i as f64, count: c }).collect(),
         sphericity: (0..10).map(|i| Bin { lo: f64::from(i) / 10.0, hi: f64::from(i + 1) / 10.0, count: counts[i as usize] }).collect(),
         elongation: (0..10).map(|i| Bin { lo: 1.0 + 0.3 * f64::from(i), hi: 1.3 + 0.3 * f64::from(i), count: counts[13 - i as usize] }).collect(),
+        longest: 5.5,
         out_round: 4,
         out_long: 7,
         shape_start: (0.6, 2.5),

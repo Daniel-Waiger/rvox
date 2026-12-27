@@ -731,7 +731,7 @@ The heading shows both limits also when the part is closed, because they always 
 |---|---|
 | <a id="count.shape.sphericity.plot"></a>Sphericity histogram | One bar for each range of sphericity. Drag the white line to set the limit. |
 | <a id="count.shape.sphericity"></a>**sphericity at least** | An object of particle size with a lower sphericity counts as debris. 0 turns the limit off. |
-| <a id="count.shape.elongation.plot"></a>Elongation histogram | One bar for each range of elongation. The last bar also holds longer objects. Drag the white line to set the limit. |
+| <a id="count.shape.elongation.plot"></a>Elongation histogram | One bar for each range of elongation. The axis ends at 8 or less; the last bar also holds longer objects. Drag the white line to set the limit. |
 | <a id="count.shape.elongation"></a>**elongation at most** | An object with a higher elongation is long and thin. It does not count. |
 | <a id="count.shape.reset"></a>**Use the start values** | Sets 0.6 and 2.5 again. |
 
@@ -739,7 +739,9 @@ The heading shows both limits also when the part is closed, because they always 
 
 **Elongation** is the longest axis of an object divided by its shortest axis. A ball has 1. Long, thin objects such as fibres have large values, so this limit finds rods.
 
-The number after each field says how many objects that limit takes out. The limits act on the objects that the program found. An object that you picked stays a particle or a clump. An object that you accepted or rejected keeps your decision.
+The number after each field says how many objects that limit takes out. That number is exact. The colour of a bar follows the middle of its range.
+
+The limits act on the objects that the program found. An object that you picked stays a particle or a clump. An object that you accepted or rejected keeps your decision.
 
 The limits are stored with the result. They show in **Where the numbers come from** on the **Compare** tab, and in each exported table. An exported object table has one column for each limit.
 
@@ -772,6 +774,8 @@ The specimen is what the classifier calls the specimen class. When the classifie
 The objects that the rule leaves out are not in the object table and not in the count. In the 3D view and on the slice images they are red. The rule is stored with the result. It shows in **Where the numbers come from** and in the exported tables.
 
 The rule does not act on picked objects. It needs the classes of a count from the classifier. A stored result does not keep the objects that it left out. Count again to see them.
+
+A count keeps the rule that made it. When you open a stored result that was made with another rule, a line says so, and **Save result** and the exports name the rule of the result. Count again to apply the rule that is set now.
 
 When the program makes the objects again, it keeps your review decisions for the objects that stay the same.
 

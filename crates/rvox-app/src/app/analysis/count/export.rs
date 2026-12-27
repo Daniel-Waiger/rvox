@@ -21,7 +21,7 @@
 //! system (for tours; a normal start does not need it).
 
 use super::super::export_folder::{Unfinished, check_space, free_bytes};
-use super::{CountSettings, Method, RvoxApp, Shown, repaint_soon};
+use super::{CountSettings, Method, RvoxApp, Shown, repaint_soon, settings_of_table};
 use rvox_core::{CancelToken, Error, ObjectRecord, Progress, Result, Volume};
 use rvox_count::{Runs, object_voxels, region_runs};
 use rvox_ui_analysis::{
@@ -166,14 +166,7 @@ fn spec(app: &RvoxApp, folder: PathBuf, format: ExportFormat) -> Option<Spec> {
     }
     let s = &app.analysis.count;
     let objects = s.table()?.objects().to_vec();
-    let mut settings = app.analysis.settings;
-    if s.shown == Shown::Picks
-        && let Some(settings) = &mut settings
-    {
-        // The surface rule does not act on picked objects.
-        settings.shell_um = None;
-    }
-    let limits = settings.map(|s| s.limit_columns()).unwrap_or_default();
+    let limits = settings_of_table(app).map(|s| s.limit_columns()).unwrap_or_default();
     let counted_by = match (s.shown, &s.other) {
         (Shown::Other, Some(o)) => match &o.method {
             Some(Method::Classifier(c)) => format!("classifier {} v{}", c.name, c.version),
