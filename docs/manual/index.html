@@ -1845,7 +1845,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 </tr>
 </tbody>
 </table>
-<p>The line above the buttons shows the size of the substack in voxels and in bytes.</p>
+<p>The line above the buttons shows the size of the substack in voxels and in bytes. When the scan is loaded at a reduced resolution and the program can read the slice files again, the line shows two sizes: the size from the loaded volume and the size at full resolution.</p>
 <p>A crop region is not a clipping box. Clipping changes the picture only. It does not change what the program saves.</p>
 <p class="note"><strong>NOTE:</strong> <strong>File</strong> &gt; <strong>Save project...</strong> stores the regions with the view. When you open another dataset, the regions of the old dataset go away. They come back when you open the old dataset again, until you close the program.</p>
 <h3 id="add-a-region">Add a region</h3>
@@ -1886,7 +1886,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <li>Press the left button and drag a line around the part.</li>
 <li>Release the button. The program joins the end of the line to its start and adds the region.</li>
 <li>Turn the volume to look at the region from another side.</li>
-<li>Drag the square handles at the two ends to make the region shorter.</li>
+<li>The region goes through the whole volume along the view, and the status line says so. To make it shorter, drag the square handles at the two ends, or set <a href="#crop.depth">Near, far limit</a>.</li>
 </ol>
 <p><code>Esc</code> stops the drawing. While <strong>Freeform</strong> is on, you can turn the wheel to zoom and drag with the right button to move the volume.</p>
 <p><img alt="Two 3D views: an outline on the ball during the drawing, and the cut-out part from another side" src="img/02/crop-freeform.jpg"></p>
@@ -2086,7 +2086,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <tr>
 <td>1</td>
 <td><a id="crop.window.resolution"></a>Resolution</td>
-<td>Cuts the substack from the loaded volume, or reads the slice files again at full resolution. You see this choice only when the program loaded the scan at a reduced resolution.</td>
+<td>Reads the slice files again at full resolution, or cuts the substack from the loaded volume. You see this choice only when the program loaded the scan at a reduced resolution. The window starts with the full resolution.</td>
 </tr>
 <tr>
 <td>2</td>

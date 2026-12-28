@@ -204,7 +204,7 @@ pub(crate) const ALL: &[Topic] = &[
     t("crop.save", "Save substack", "Save the selected region as a new scan: a folder of slices with the voxel size."),
     t("crop.save-all", "Save all", "Save each region of the list as a scan of its own."),
     t("crop.cancel", "Cancel", "Stop the save. The program deletes the folder that is not complete."),
-    t("crop.window.resolution", "Resolution of the substack", "Cut the substack from the loaded volume, or read the slice files again at full resolution."),
+    t("crop.window.resolution", "Resolution of the substack", "Read the slice files again at full resolution (the start choice), or cut the loaded volume."),
     t("crop.window.voxels", "Voxels of a turned region", "Interpolate the voxels along the axes of the region, or copy the original voxels in an upright box."),
     t("crop.window.start", "Choose folder and save", "Choose a folder. The program makes a new folder for each region in it."),
     t("crop.window.close", "Close", "Close the window. Nothing is saved."),

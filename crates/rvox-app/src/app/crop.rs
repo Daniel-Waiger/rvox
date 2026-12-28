@@ -249,12 +249,19 @@ fn finish_outline(app: &mut RvoxApp, vp: Vec2) {
     let (lo, hi) = clip_um(&app.state.render.clip_box, &volume);
     let old = app.state.crops.selected().filter(|r| d.again && matches!(r.shape, CropShape::Freeform(_)));
     let name = old.map_or_else(|| app.state.crops.next_name(), |r| r.name.clone());
+    let through = if app.state.render.clip_box.is_full() { "volume" } else { "clip box" };
     match region_from_outline(&name, &view, &d.points, lo, hi) {
-        Some(r) if old.is_some() => {
-            change(app, "outline", r);
-            app.state.crops.end_field();
+        Some(r) => {
+            if old.is_some() {
+                change(app, "outline", r);
+                app.state.crops.end_field();
+            } else {
+                app.state.crops.add(r);
+            }
+            app.state.info(format!(
+                "The region goes through the whole {through} along the view. To shorten it, use \"Near, far limit\" or drag the square handles at its ends."
+            ));
         }
-        Some(r) => app.state.crops.add(r),
         None => app.state.warn("The outline is too small. Draw a closed line around the part."),
     }
 }
@@ -499,8 +506,17 @@ fn fields(app: &mut RvoxApp, ui: &mut Ui, volume: &Volume) {
     if let Some(field) = changed {
         change(app, field, r.clone());
     }
+    let full = full_source(app);
     let text = match plan(&r, volume, None, CutVoxels::Turned) {
-        Ok(p) => format!("Substack: {}.", size_line(&p, volume)),
+        Ok(p) => match full.as_ref().and_then(|f| plan(&r, volume, Some(f), CutVoxels::Turned).ok()) {
+            // Reduced volume: both sizes in one short line.
+            Some(f) => format!(
+                "Substack: {} loaded, {} at full resolution.",
+                bytes_text(plan_bytes(&p, volume.voxel_type())),
+                bytes_text(plan_bytes(&f, volume.voxel_type()))
+            ),
+            None => format!("Substack: {}.", size_line(&p, volume)),
+        },
         Err(e) => e.to_string(),
     };
     ui.add(egui::Label::new(RichText::new(text).weak()).wrap());
@@ -596,6 +612,8 @@ fn save_row(app: &mut RvoxApp, ui: &mut Ui) {
         for (text, topic, which) in [("Save substack...", "crop.save", Which::Selected), ("Save all...", "crop.save-all", Which::All)] {
             if tip(ui.add_enabled(why.is_none(), egui::Button::new(text)), topic).clicked() {
                 app.crop.window = Some(which);
+                // A reduced volume: the start choice is the full resolution of the files.
+                app.crop.full = true;
             }
         }
     });
