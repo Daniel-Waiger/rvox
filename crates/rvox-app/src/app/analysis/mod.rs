@@ -185,6 +185,13 @@ impl Analysis {
     }
 }
 
+/// The warning of the screens that paint and count when the scan is loaded reduced.
+pub(super) fn reduced_words(step: u32) -> String {
+    format!(
+        "The scan is loaded at reduced resolution (1/{step}). For work that you keep: set Load options > Decimation to 1 and click Reload with these options."
+    )
+}
+
 /// Where heavy analysis work runs: the graphics card of the window, or the CPU without one.
 pub(super) fn compute(app: &RvoxApp) -> rvox_train::Compute {
     match &app.gpu {

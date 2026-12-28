@@ -2160,7 +2160,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <tbody>
 <tr>
 <td><a id="crop.done.open"></a><strong>Open the substack</strong></td>
-<td>Loads the substack in place of the scan.</td>
+<td>Loads the substack in place of the scan, whole and at full resolution. See below.</td>
 </tr>
 <tr>
 <td><a id="crop.done.show"></a><strong>Show in folder</strong></td>
@@ -2176,6 +2176,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 </tr>
 </tbody>
 </table>
+<p><strong>The load step for a substack.</strong> You load a large scan at a reduced resolution with <strong>Load options</strong> &gt; <strong>Decimation</strong>. A substack is small, so <strong>Open the substack</strong> loads it at full resolution (1/1) and without a region of interest. The status line says so. The change is for this load only: <strong>Load options</strong> stay as you set them, for your large scans. <strong>Reload with these options</strong> uses <strong>Load options</strong> again. A scan that you open in another way, also a scan of a project, is loaded with <strong>Load options</strong>. Set <strong>Decimation</strong> to <strong>1</strong> before you open a substack in the project. The <strong>Count</strong> and <strong>Classifier</strong> sections warn when the loaded scan is reduced. A substack that is larger than the graphics card can hold is loaded with <strong>Load options</strong>, and the status line says so.</p>
 <p>Observe these limits:</p>
 <ul>
 <li>The full-resolution choice needs a scan of slice files. For one volume file, the window shows only that the substack has the resolution of the loaded volume.</li>

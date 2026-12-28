@@ -208,7 +208,7 @@ pub(crate) const ALL: &[Topic] = &[
     t("crop.window.voxels", "Voxels of a turned region", "Interpolate the voxels along the axes of the region, or copy the original voxels in an upright box."),
     t("crop.window.start", "Choose folder and save", "Choose a folder. The program makes a new folder for each region in it."),
     t("crop.window.close", "Close", "Close the window. Nothing is saved."),
-    t("crop.done.open", "Open the substack", "Load the saved substack in place of this scan."),
+    t("crop.done.open", "Open the substack", "Load the substack at full resolution in place of this scan. Load options do not change."),
     t("crop.done.show", "Show in folder", "Open the folder of the substack."),
     t("crop.done.add", "Add to the project", "Add the saved substacks to the open analysis project as scans."),
     t("crop.done.close", "Close", "Close the window. The substacks stay on the disk."),

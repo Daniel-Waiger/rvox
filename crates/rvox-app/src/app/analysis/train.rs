@@ -968,6 +968,10 @@ fn classifier_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
         ui.weak(text);
         return;
     }
+    if let Some(step) = app.state.volume.as_ref().map(|v| v.meta.decimation).filter(|&s| s > 1) {
+        let text = egui::RichText::new(super::reduced_words(step)).color(egui::Color32::from_rgb(0xf0, 0xb4, 0x29));
+        ui.add(egui::Label::new(text).wrap());
+    }
     let frozen = app.analysis.read_only();
     let saved = if app.analysis.workspace.is_none() {
         Some("No project is open: labels and classifier are not saved.")

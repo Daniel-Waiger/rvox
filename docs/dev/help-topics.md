@@ -194,7 +194,7 @@ Each id is also the anchor of its section in the user manual (`index.html#<id>`)
 | `crop.window.voxels` | Voxels of a turned region | Interpolate the voxels along the axes of the region, or copy the original voxels in an upright box. |
 | `crop.window.start` | Choose folder and save | Choose a folder. The program makes a new folder for each region in it. |
 | `crop.window.close` | Close | Close the window. Nothing is saved. |
-| `crop.done.open` | Open the substack | Load the saved substack in place of this scan. |
+| `crop.done.open` | Open the substack | Load the substack at full resolution in place of this scan. Load options do not change. |
 | `crop.done.show` | Show in folder | Open the folder of the substack. |
 | `crop.done.add` | Add to the project | Add the saved substacks to the open analysis project as scans. |
 | `crop.done.close` | Close | Close the window. The substacks stay on the disk. |

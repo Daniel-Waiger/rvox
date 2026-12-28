@@ -1986,8 +1986,9 @@ fn count_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
         (s.limits.min_sphericity, s.limits.max_elongation) = (settings.rules.min_sphericity, settings.rules.max_elongation);
     }
     let action = count_panel(ui, &view, &mut s.limits);
-    if app.state.volume.as_ref().is_some_and(|v| v.meta.decimation > 1) {
-        ui.add(egui::Label::new("The scan is loaded at reduced resolution. Load it at full resolution for a count that you keep.").wrap());
+    if let Some(step) = app.state.volume.as_ref().map(|v| v.meta.decimation).filter(|&s| s > 1) {
+        let text = egui::RichText::new(super::reduced_words(step)).color(Color32::from_rgb(0xf0, 0xb4, 0x29));
+        ui.add(egui::Label::new(text).wrap());
     }
     if count.is_some() {
         ui.add_space(4.0);

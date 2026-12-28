@@ -743,10 +743,12 @@ The program makes a new folder with the name of the region. When the name is tak
 
 | Control | Function |
 |---|---|
-| <a id="crop.done.open"></a>**Open the substack** | Loads the substack in place of the scan. |
+| <a id="crop.done.open"></a>**Open the substack** | Loads the substack in place of the scan, whole and at full resolution. See below. |
 | <a id="crop.done.show"></a>**Show in folder** | Opens the folder of the substack. |
 | <a id="crop.done.add"></a>**Add to the project** | Adds the saved substacks to the analysis project as scans. You see it only when a project is open. See [Analysis](09-analysis.md). |
 | <a id="crop.done.close"></a>**Close** | Closes the window. The substacks stay on the disk. |
+
+**The load step for a substack.** You load a large scan at a reduced resolution with **Load options** > **Decimation**. A substack is small, so **Open the substack** loads it at full resolution (1/1) and without a region of interest. The status line says so. The change is for this load only: **Load options** stay as you set them, for your large scans. **Reload with these options** uses **Load options** again. A scan that you open in another way, also a scan of a project, is loaded with **Load options**. Set **Decimation** to **1** before you open a substack in the project. The **Count** and **Classifier** sections warn when the loaded scan is reduced. A substack that is larger than the graphics card can hold is loaded with **Load options**, and the status line says so.
 
 Observe these limits:
 

@@ -20,7 +20,7 @@ use crate::sections;
 use egui::{Color32, Key, PointerButton, RichText, Ui};
 use glam::Vec2;
 use rvox_core::glam::DVec3;
-use rvox_core::{CancelToken, CropRegion, CropShape, Volume};
+use rvox_core::{CancelToken, CropRegion, CropShape, Decimation, Volume};
 use rvox_proc::CutVoxels;
 use rvox_render::{CropView, crop_mask};
 use rvox_ui_analysis::size_text;
@@ -775,7 +775,7 @@ fn done_window(app: &mut RvoxApp, ctx: &egui::Context) {
                 ui.label(format!("{} x {} x {} voxels, {}", s.dims.x, s.dims.y, s.dims.z, bytes_text(s.bytes)));
                 ui.horizontal(|ui| {
                     if tip(ui.button("Open the substack"), "crop.done.open").clicked() {
-                        scan = Some(s.scan.clone());
+                        scan = Some((s.scan.clone(), s.dims, s.bytes));
                     }
                     if tip(ui.button("Show in folder"), "crop.done.show").clicked() {
                         show = Some(s.folder.clone());
@@ -795,6 +795,11 @@ fn done_window(app: &mut RvoxApp, ctx: &egui::Context) {
     if add {
         let scans: Vec<PathBuf> = app.crop.done.iter().map(|s| s.scan.clone()).collect();
         analysis::project::add_scans(app, &scans);
+        if let Decimation::Fixed(step @ 2..) = app.state.settings.load_options.decimation {
+            app.state.warn(format!(
+                "Load options are at 1/{step}. Set Decimation to 1 before you open a substack in the project, or it is loaded reduced."
+            ));
+        }
     }
     if let Some(folder) = show
         && let Err(e) = crate::player::open_with_default_app(&folder)
@@ -804,8 +809,8 @@ fn done_window(app: &mut RvoxApp, ctx: &egui::Context) {
     if close || !open || scan.is_some() {
         app.crop.done.clear();
     }
-    if let Some(scan) = scan {
-        app.state.open_path(&scan);
+    if let Some((scan, dims, bytes)) = scan {
+        app.state.open_whole(&scan, dims, (bytes / dims.voxels().max(1) as u64) as usize);
     }
 }
 
