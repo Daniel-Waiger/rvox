@@ -1,0 +1,172 @@
+# Video tutorial 7: Check a classifier. Script: scripts/07-check-a-classifier.md.
+# Run it through make.sh. Output: 07-check-a-classifier.mp4. It needs the project of Tutorial 6
+# with classifier version 1 (RVOX_ANALYSIS_PROJECT). It writes test strokes on specimen_02.
+window 1600 900
+text-scale 1.2
+panels timeline=off
+tab datasets
+section "Dataset" close
+section "Project" close
+click text[1]:"specimen_01"
+wait loaded timeout=300
+tab slice
+wait settled
+slice xy 220
+section "Slice view" close
+section "Measure" close
+wait settled
+move win:0.97,0.955
+wait 4
+record start 07-check-a-classifier.mp4 fps=30 quality=60
+title "Check a classifier" sub="- Compare the prediction with the scan\n- See where the classifier is not sure\n- Read the out-of-bag check and the honest check\n- Test the classifier on another scan" dur=8
+
+# 1
+caption "The classifier gives a class to each voxel. How good is it? There are four ways to look."
+wait 8
+# 2
+caption "First: click Wipe line. Left of the line is the scan, right of it is the prediction."
+wait 1.5
+click train.overlay.wipe
+move win:0.97,0.955
+wait 6
+# 3
+caption "Drag the round handle. Compare the edges with the picture below."
+wait 1
+drag wipe.handle.xy slice.xy:0.75,0.93 dur=3.0
+wait 0.8
+drag wipe.handle.xy slice.xy:0.20,0.93 dur=3.5
+wait 2.5
+# 4
+caption "Second: click Uncertainty. Strong colour means that the classifier is not sure."
+wait 1
+click train.overlay.wipe
+wait 0.5
+click train.overlay.uncertainty
+move win:0.97,0.955
+wait 6.5
+# 5
+caption "Borders are always uncertain. A large uncertain area inside a material needs more strokes."
+wait 8
+# 6
+caption "Third: the numbers. The out-of-bag check says 98 % right. This number is too high."
+wait 1
+click train.overlay.uncertainty
+wait 0.4
+section "Classifier" close
+move win:0.97,0.955
+wait 0.5
+highlight text:"Out-of-bag check" dur=5 wait=off
+highlight text:"98 % right on labelled voxels that each tree did not see" dur=5 wait=off
+wait 6.5
+# 7
+caption "It tests voxels next to the ones it learned from. Neighbours are almost equal, so the test is too easy."
+wait 10
+# 8
+caption "Click Check held-out strokes. This check leaves out whole strokes and then tests them."
+wait 2
+click train.check.strokes
+move win:0.97,0.955
+wait target train.check.confusion timeout=300
+wait 6
+# 9
+caption "Now it is 88 %. This is closer to the truth."
+wait 0.8
+highlight text:"Held-out strokes: 88 % right" dur=5 wait=off
+wait 6.5
+# 10
+caption "Recall of Dense is 58 %: of the voxels painted as Dense, 58 % got the class Dense."
+wait 1
+# The first text "Dense" is the row of the table: the section Classifier is closed.
+highlight text[1]:"Dense" dur=6 wait=off
+highlight text:"58 %" dur=6 wait=off
+wait 9
+# 11
+caption "The warning says why: Dense has only 2 strokes. Without one of them, half of the examples are gone."
+wait 1
+highlight text:"Dense: too few for a sure number (2 strokes)." dur=6 wait=off
+wait 9
+# 12
+caption "What to do: paint 3 strokes or more of each class, at different places."
+wait 7
+# 13
+caption "Fourth, and best: open another scan. The classifier learned nothing from it."
+wait 1
+section "Classifier" open
+wait 0.5
+click text[1]:"specimen_02"
+move win:0.97,0.955
+wait loaded timeout=300
+wait settled
+slice xy 200
+wait 7.5
+# 14
+caption "The colours fit here too. The two scans have the same grey scale. This is necessary."
+wait 8
+# 15
+# The captions are at the top: the warning that shows is low in the side panel.
+caption "To get a number, paint some strokes here. They are the right answers for the test." pos=top
+wait 1.5
+click train.paint
+wait 0.4
+click text:"Dense"
+drag slice.xy:0.45,0.70 slice.xy:0.55,0.85 dur=0.8
+drag slice.xy:0.42,0.80 slice.xy:0.50,0.76 dur=0.8
+key 2
+wait 0.4
+drag slice.xy:0.12,0.45 slice.xy:0.17,0.62 dur=0.8
+drag slice.xy:0.30,0.22 slice.xy:0.42,0.26 dur=0.8
+drag slice.xy:0.33,0.50 slice.xy:0.42,0.52 dur=0.8
+key 3
+wait 0.4
+drag slice.xy:0.75,0.35 slice.xy:0.85,0.55 dur=0.8
+drag slice.xy:0.03,0.05 slice.xy:0.10,0.05 dur=0.8
+move win:0.97,0.955
+wait 3
+# 15b
+caption "These strokes are for the test only, so leave Live update off." pos=top
+wait 1
+highlight text:"The classifier does not include the latest strokes. Turn on Live update to train it." dur=5 wait=off
+wait 6
+# 16
+caption "Go back to the first scan. Choose specimen_02 in the list."
+wait 0.8
+click text[1]:"specimen_01"
+move win:0.97,0.955
+wait loaded timeout=300
+wait settled
+section "Classifier" close
+slice xy 220
+wait target train.check.scan timeout=60
+wait 1
+click train.check.scan
+wait 1
+click text[2]:"specimen_02"
+move win:0.97,0.955
+wait 2.5
+# 17
+caption "Click Score on this scan." pos=top
+wait 1.2
+click train.check.score
+move win:0.97,0.955
+wait target train.check.confusion timeout=300
+wait 5
+# 18
+caption "100 % sounds perfect. But these strokes were in the middle of each material, so they were easy." pos=top
+wait 0.8
+highlight text:"specimen_02: 100 % right" dur=5 wait=off
+wait 8.2
+# 19
+caption "A number is only as good as the strokes behind it. Paint test strokes at difficult places too." pos=top
+wait 8
+# 20
+caption "The column Grey values compares the scans. Here it says same. A warning shows when they differ."
+wait 0.8
+tab datasets
+move win:0.97,0.955
+wait 1
+highlight text:"Grey values" dur=6 wait=off
+highlight text:"same (8 %)" dur=6 wait=off
+wait 8.5
+caption
+title "Look at the picture first, then at the honest check, then at another scan." sub="Next: Tutorial 8, The prediction in 3D" dur=7
+record stop

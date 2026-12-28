@@ -37,6 +37,7 @@ ALL=(
   04-light
   05-analysis-project
   06-train-a-classifier
+  07-check-a-classifier
   11-pick-by-hand
 )
 

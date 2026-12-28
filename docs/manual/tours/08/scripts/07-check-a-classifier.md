@@ -36,6 +36,7 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 | 13 | Open the section **Classifier**. Click specimen_02 in the tree. Set slice 200. | Fourth, and best: open another scan. The classifier learned nothing from it. | The slice of specimen_02 in three colours. | 10 |
 | 14 | No action. | The colours fit here too. The two scans have the same grey scale. This is necessary. | No change. | 8 |
 | 15 | Turn on **Paint**. Paint 2 strokes of Dense, 3 of Soft, 2 of Background. | To get a number, paint some strokes here. They are the right answers for the test. | The strokes. | 14 |
+| 15b | Highlight the warning below the save button. | These strokes are for the test only, so leave Live update off. | **The classifier does not include the latest strokes. Turn on Live update to train it.** | 7 |
 | 16 | Click specimen_01 in the tree. Close **Classifier**. Click the list **choose a scan**, then **specimen_02**. | Go back to the first scan. Choose specimen_02 in the list. | **specimen_02** in the list. | 8 |
 | 17 | Click **Score on this scan**. | Click Score on this scan. | **specimen_02: 100 % right**, two warnings. | 7 |
 | 18 | Highlight the result. | 100 % sounds perfect. But these strokes were in the middle of each material, so they were easy. | The table. | 9 |
@@ -55,7 +56,11 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 
 ## Notes for the recorder
 
+- Recording tour: `07-check-a-classifier.tour`. The video has 3:52 minutes.
 - The numbers follow from the strokes of Tutorial 6. When a take of Tutorial 6 has other strokes, read the numbers again and change the captions.
 - The two Dense strokes on specimen_02 touch each other, so the program counts 1 stroke.
-- With **Classifier** open, the result table goes below the window and the save button is cut off.
+- Scene 8: keep the section **Classifier** closed. Then the whole result table is in the window.
+- The save button and the warning are above **Honest check**. With **Classifier** open, the check buttons are at the lower edge of the panel.
+- Scene 15 paints with **Live update** off, so the warning of scene 15b shows. That is correct: the classifier must not learn from the test strokes.
+- Scenes 15, 15b, 17, 18 and 19 have the caption at the top: the things that they talk about are low in the window.
 - Close the section **Project** on the tab **Datasets**: it shows the folder.
