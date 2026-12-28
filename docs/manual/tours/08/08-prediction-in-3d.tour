@@ -1,0 +1,186 @@
+# Video tutorial 8: The prediction in 3D. Script: scripts/08-prediction-in-3d.md.
+# Run it through make.sh. Output: 08-prediction-in-3d.mp4. It needs the project of Tutorial 6
+# with classifier version 1 (RVOX_ANALYSIS_PROJECT), and RVOX_PREDICTION_EXPORT: an empty
+# folder "export" in the folder RVOX_TOUR_WORK. The export writes about 890 MB there.
+window 1600 900
+text-scale 1.2
+panels timeline=off
+tab datasets
+section "Dataset" close
+section "Project" close
+click text[1]:"specimen_01"
+wait loaded timeout=300
+tab 3d
+section "Load options" close
+section "Render" close
+section "Transfer function" close
+section "Pick" close
+section "Count" close
+section "Review" close
+camera bottom
+orbit 30 -30
+zoom 1.2
+section "Camera" close
+wait settled
+move win:0.97,0.955
+wait 1
+record start 08-prediction-in-3d.mp4 fps=30 quality=60
+title "The prediction in 3D" sub="- Colour the whole scan by class\n- Show one class only\n- Work on a part of the scan\n- Export the class map and the masks" dur=8
+
+# 1
+caption "The classifier worked on slices. Now it gives a class to each voxel of the scan."
+wait 8
+# 2
+caption "Click Show prediction in 3D. The colours fill the picture from the front."
+wait 1.5
+click predict.run
+move win:0.97,0.955
+wait target predict.export timeout=100
+wait target text:"Colours: prediction" timeout=60
+wait settled timeout=60
+wait 6
+# 3
+caption "This scan has 223 million voxels. The time depends on your graphics card."
+wait 0.8
+# The pointer shows the line with the size and the time, below "Current". It has no id.
+move px:1250,359
+wait 7.2
+# 4
+caption "Blue is Soft. Dense is inside, so you do not see it yet."
+wait 0.8
+highlight text[1]:"Dense" dur=4 wait=off
+highlight text[1]:"Soft" dur=4 wait=off
+wait 6.2
+# 5
+caption "Select Show only the checked classes. The voxels of all other classes are left out."
+wait 1.5
+click predict.only
+move win:0.97,0.955
+wait settled
+wait 6
+# 6
+# The first "Soft" is in the legend of the picture, the second one is the check box.
+caption "Clear Soft. Only Dense is left."
+wait 1.2
+click text[2]:"Soft"
+move win:0.97,0.955
+wait settled
+wait 5
+# 7
+caption "The large piece is right. The small pieces are mistakes. In 3D you see mistakes that one slice hides."
+wait 10
+# 8
+caption "To correct them, go back to the slices, paint Soft on such places, and train again."
+wait 8
+# 9
+caption "Show Soft again. Set the clipping of Z to 0.45 and 0.65 to look inside."
+wait 1
+click text:"Soft"
+wait settled
+wait 0.6
+section "Clipping" open
+wait 0.8
+click text[3]:"1.000"
+key Ctrl+A
+type "0.65" rate=30
+key Enter
+wait 0.8
+click text[3]:"0.000"
+key Ctrl+A
+type "0.45" rate=30
+key Enter
+move win:0.6,0.5
+wait settled
+wait 5
+# 10
+caption "Only inside the clip box is selected. The next prediction works on this part only."
+wait 0.5
+section "Clipping" close
+move win:0.97,0.955
+wait 0.8
+highlight predict.clip dur=4.5 wait=off
+wait 6.5
+# 11
+caption "Click Make the prediction again. Use a small box to test a classifier on a very large scan."
+wait 1.5
+click predict.run
+move win:0.97,0.955
+wait target text:"Only the voxels of one box have a class" timeout=60
+wait settled timeout=60
+wait 6
+# 12
+caption "Reset the box and make the prediction of the whole scan again."
+wait 0.8
+section "Clipping" open
+wait 0.5
+click text:"Reset box"
+wait 0.8
+section "Clipping" close
+wait 0.5
+click predict.run
+move win:0.97,0.955
+wait 1
+wait target text:"Colours: prediction" timeout=60
+wait settled timeout=60
+wait 4
+# 13
+caption "Click Export prediction."
+wait 1
+click predict.export
+move win:0.97,0.955
+wait 2
+# 14
+caption "Class map is one volume. Each voxel holds the number of its class: 1, 2 or 3."
+wait 0.8
+highlight text:"Class map: one volume with the class number of each voxel" dur=5 wait=off
+wait 8.2
+# 15
+caption "Masks are one volume for each class: 255 where the class is, 0 elsewhere."
+wait 0.8
+highlight text:"Masks: one black and white volume (0 and 255) for each class" dur=5 wait=off
+wait 7.2
+# 16
+caption "TIFF slices open in most programs. NRRD is one file for each volume and keeps the voxel size."
+wait 0.8
+highlight text:"TIFF slices" dur=3 wait=off
+wait 3.2
+highlight text:"NRRD files" dur=3 wait=off
+wait 5
+# 17
+caption "Click Choose folder and export. The program makes a folder with the files and an info file."
+wait 1.5
+click predict.export.start
+move win:0.97,0.955
+wait target text:"Prediction exported to ${RVOX_TOUR_WORK}/export\\prediction (1756 files, 890 MB)." timeout=600
+highlight status.message dur=4 wait=off
+wait 6
+# 18
+caption "When you train again, the old prediction does not change by itself."
+wait 0.5
+tab slice
+wait settled
+slice xy 220
+section "Slice view" close
+section "Measure" close
+wait 1
+click train.paint
+wait 0.4
+click text:"Soft"
+drag slice.xy:0.70,0.50 slice.xy:0.76,0.50 dur=1.0
+wait 0.6
+click train.now
+wait 2.5
+tab 3d
+move win:0.97,0.955
+wait settled
+wait target text:"Not current: the classifier changed" timeout=60
+wait 2.5
+# 19
+caption "Not current means: this picture was made with the classifier from before. Make it again."
+wait 0.5
+highlight text:"Not current: the classifier changed" dur=5 wait=off
+highlight predict.state dur=5 wait=off
+wait 8.5
+caption
+title "You can see a class in 3D, find mistakes there, and export masks for other programs." sub="Next: Tutorial 9, Count objects with a classifier" dur=7
+record stop

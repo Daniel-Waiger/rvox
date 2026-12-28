@@ -23,7 +23,7 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 |---|---|---|---|---|
 | 1 | Before the recording: specimen_01, tab **3D view**, view **Bottom** turned by `orbit 30 -30`, `zoom 1.2`, all sections closed but **Prediction**. | The classifier worked on slices. Now it gives a class to each voxel of the scan. | The grey volume with haze. | 8 |
 | 2 | Click **Show prediction in 3D**. | Click Show prediction in 3D. The colours fill the picture from the front. | The box at the top left counts up. It ends with **Colours: prediction** after about 1 second. | 8 |
-| 3 | Highlight the line below **Current**. | This scan has 223 million voxels. The time depends on your graphics card. | **made in 0.8 s on 2 graphics cards** or a similar line. | 8 |
+| 3 | Point at the line below **Current**. | This scan has 223 million voxels. The time depends on your graphics card. | **made in 0.9 s on 2 graphics cards** or a similar line. | 8 |
 | 4 | Highlight the legend at the top left. | Blue is Soft. Dense is inside, so you do not see it yet. | The legend with Dense and Soft. | 7 |
 | 5 | Select **Show only the checked classes**. | Select Show only the checked classes. The voxels of all other classes are left out. | The haze is gone. The blue specimen stands free. | 9 |
 | 6 | Clear the check box **Soft**. | Clear Soft. Only Dense is left. | One large yellow structure and many small yellow pieces. | 7 |
@@ -55,7 +55,10 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 
 ## Notes for the recorder
 
-- The run needs less than 1 second. Take the start of the fill in the picture: do not speed it up.
-- Type Z max first. The fields are `text[3]:"1.000"` and `text[3]:"0.000"`.
+- Recording tour: `08-prediction-in-3d.tour`. The video has 3:14 minutes.
+- The run needs about 1 second. Take the start of the fill in the picture: do not speed it up.
+- Type Z max first. The fields are `text[3]:"1.000"` and `text[3]:"0.000"`. Type fast: while you type, the box has no size for a moment.
+- The export writes 1756 files (890 MB). `make.sh` empties the export folder before each take. Delete the files after the recording.
 - After the export the status bar shows the folder. Use a neutral export folder (PLAN.md).
+- After the stroke of scene 18 the warning about the latest strokes shows until **Train now** has run.
 - `text:"Soft"`: the first one is in the legend while the class is checked, the second one is the check box.

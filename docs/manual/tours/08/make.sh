@@ -38,6 +38,7 @@ ALL=(
   05-analysis-project
   06-train-a-classifier
   07-check-a-classifier
+  08-prediction-in-3d
   11-pick-by-hand
 )
 
