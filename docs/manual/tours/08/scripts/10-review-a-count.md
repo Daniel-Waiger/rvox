@@ -32,7 +32,7 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 | 9 | Press `A`, click **It is one**, press `A`. | Press A when the program is right. | #11 debris is selected. | 7 |
 | 10 | Go through the last 11 rows: `R`, `R`, `A`, `A`, `R`, **It is one**, `R`, **It is one**, `A`, `A`, `A`. | The last rows are small. Press R for a piece of a hair. Click It is one for a small particle that was rejected. | **Nothing to review.** | 18 |
 | 11 | Open the section **Count**. Highlight the number. Click **Save result**. | 53 particles, after 67 before the review. Click Save result: it stores the number and your decisions. | **53 particles**. | 10 |
-| 12 | No action. | Compare with the count by eye of Tutorial 9: 40 of the 42 clear particles are now in the count. | The mark **R** of the scan is green. | 8 |
+| 12 | No action. | Compare with the marked particles of Tutorial 9: 40 of the 42 clear ones are now in the count. | The mark **R** of the scan is green. | 8 |
 | 13 | Set the start view again (not in the video). Point at the object near (0.80, 0.38) of the 3D view. | This is one of the two that are missing. Its shape is long, so a limit rejects it, and the program is sure. | A grey object with no colour. | 9 |
 | 14 | No action. | So it was never in the review. An empty review does not mean that nothing is missed. | No change. | 8 |
 | 15 | Highlight **Export table...**, then **Export object volume...**. | Export table saves one line for each object. Export object volume gives each object its own number. | Both buttons. | 9 |

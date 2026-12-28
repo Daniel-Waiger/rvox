@@ -177,7 +177,7 @@ click count.save
 move win:0.1,0.75
 wait 4
 # 12
-caption "Compare with the count by eye of Tutorial 9: 40 of the 42 clear particles are now in the count."
+caption "Compare with the marked particles of Tutorial 9: 40 of the 42 clear ones are now in the count."
 wait 0.5
 highlight text[1]:"R" dur=4 wait=off
 wait 7.5
