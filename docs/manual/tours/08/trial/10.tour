@@ -1,6 +1,7 @@
 # Trial of tutorial 10: count all scans and review. No captions, no video: it does the actions of the script
 # scripts/10-*.md on the example data and takes a picture at each check point.
 # Run it as PLAN.md says. The project is opened with RVOX_ANALYSIS_PROJECT. Run 09 first.
+# RVOX_ANALYSIS_ADD_SCAN holds specimen_06 to specimen_14: they join the project at the start.
 # RVOX_OBJECTS_EXPORT is an empty folder.
 
 window 1600 900
@@ -13,6 +14,7 @@ wait loaded timeout=300
 wait settled
 tab datasets
 wait 0.5
+shot scans
 click scans.run-all
 wait target scans.run-all.run
 wait 0.5

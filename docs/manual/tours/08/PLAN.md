@@ -4,11 +4,9 @@ Thirteen videos. The scripts are in `scripts/`. The trial tours in `trial/` do t
 scripts on the example data, without captions. They do not cover the title cards, the file windows of
 Windows, and pure highlight scenes. `FINDINGS.md` says what was found on the way.
 
-Tutorials 1 to 4 are recorded and stay. On 2026-12-28, tutorials 5 to 12 got new data and new scripts:
-the first version called parts of the specimen "particles", or used spheres that a computer added. The new
-data has real particles. The recording tours `05` to `08` and `11` of this folder, their videos, and the
-part of `make.sh` that prepares their projects still belong to the old version. Write them again from the
-new scripts.
+Tutorials 1 to 8 are recorded: 1 to 4 on `specimen_01` and `specimen_02`, 5 to 8 on regions with real particles.
+Tutorials 9 to 13 are not recorded in their present form. The recording tour and the video of tutorial 11 belong to an
+older version. No tutorial uses synthetic data.
 
 ## The set
 
@@ -23,14 +21,14 @@ new scripts.
 | 7 | [Check a classifier](scripts/07-check-a-classifier.md) | 3:33 | project `particle_study`, version 1 of Tutorial 6 | 6 |
 | 8 | [The prediction in 3D](scripts/08-prediction-in-3d.md) | 2:48 | project `particle_study`, version 1 of Tutorial 6 | 6 |
 | 9 | [Count with a classifier](scripts/09-count-with-a-classifier.md) | 3:04 | project `particle_study`, version 1 of Tutorial 6 | 6 |
-| 10 | [Count all scans and review](scripts/10-review-a-count.md) | 3:20 | project `particle_study` after Tutorial 9 | 9 |
+| 10 | [Count all scans and review](scripts/10-review-a-count.md) | 3:07 | project `particle_study` after Tutorial 9, with `specimen_06` to `specimen_14` added | 9 |
 | 11 | [Pick and count by hand](scripts/11-pick-by-hand.md) | 2:31 | `specimen_05` | 1 |
-| 12 | [Compare groups](scripts/12-compare-groups.md) | 3:16 | project `particle_study` after Tutorial 10, then the synthetic demo project (12 scans) | 9 and 10 |
-| 13 | [Updates, sharing and speed](scripts/13-updates-sharing-speed.md) | 2:02 | the synthetic demo project (12 scans) | 5 |
+| 12 | [Compare groups](scripts/12-compare-groups.md) | 3:35 | project `particle_study` after Tutorial 10 (12 scans) | 9 and 10 |
+| 13 | [Updates, sharing and speed](scripts/13-updates-sharing-speed.md) | 2:02 | project `particle_study` after Tutorial 12 | 5 |
 
-Total: 35:26 minutes. The longest one has 3:33 minutes. The limit is 5 minutes. The
+Total: 35:32 minutes. The longest one has 3:35 minutes. The limit is 5 minutes. The
 lengths are the sums of the scenes. In the recording the pointer moves add some time: plan
-up to 20 percent more.
+up to 30 percent more (tutorials 5 to 8 got 12 to 28 percent longer).
 
 Tutorials 1 to 4 show the viewer. Tutorials 5 to 12 are one course about the analysis. Tutorial 13
 stands alone. A person who has only a few bright objects can go from 1 to 11.
@@ -94,8 +92,8 @@ stands alone. A person who has only a few bright objects can go from 1 to 11.
 ### 10. Count all scans and review
 
 - For: A user with a classifier and more than one scan.
-- Afterwards the viewer can: count all scans of a project, correct clumps, decide about doubtful objects, and know what a review does not show.
-- Manual: `09-analysis.md#run-on-all`, `#count.review`, `#count.review.one`, `#count.export`, `#count.objects-volume`.
+- Afterwards the viewer can: count all scans of a project, decide about doubtful objects, and know what a review does not show.
+- Manual: `09-analysis.md#run-on-all`, `#scans.add`, `#count.review`, `#count.review.one`, `#count.export`, `#count.objects-volume`.
 
 ### 11. Pick and count by hand
 
@@ -105,9 +103,9 @@ stands alone. A person who has only a few bright objects can go from 1 to 11.
 
 ### 12. Compare groups
 
-- For: A user with counts of several specimens.
-- Afterwards the viewer can: group scans, see when a comparison is not allowed, read the plot, the test and the pair table.
-- Manual: `09-analysis.md#compare`, `#compare.test`, `#compare.pairs`, `#compare.mixed`, `#compare.sources`, `#project.groups.sizes`.
+- For: A user with counts of several scans.
+- Afterwards the viewer can: group scans, see when a group is too small, read the plot, the test and the pair table, and export them.
+- Manual: `09-analysis.md#project.groups`, `#project.groups.sizes`, `#compare`, `#compare.test`, `#compare.pairs`, `#compare.reviewed`, `#compare.sources`.
 
 ### 13. Updates, sharing and speed
 
@@ -120,14 +118,31 @@ stands alone. A person who has only a few bright objects can go from 1 to 11.
 | Folder | What it is | Used in |
 |---|---|---|
 | `specimen_01`, `specimen_02` | Two real scans of one kind of specimen, as reduced copies: 712 x 712 x 439 voxels of 14.17 µm. | 1 to 4 |
-| `specimen_03` | A region with many hairs and particles on them: 470 x 320 x 330 voxels of 6.68 µm. | 5 to 10, 12 |
-| `specimen_04` | A second hairy region: 220 x 320 x 400 voxels of 6.68 µm. | 5, 7, 10, 12 |
-| `specimen_05` | A part of a thin sheet with veins and particles on it: 540 x 420 x 310 voxels of 6.68 µm. | 5, 7, 10, 11, 12 |
-| demo project | 12 synthetic scans in 3 groups, made by `make_analysis_demo`. | 12, 13 |
 
-**What 03, 04 and 05 are.** They are three regions cut out of ONE scan of ONE specimen, at full resolution.
-They are not three specimens. Tutorial 5 says this on the screen, and tutorial 12 explains why they cannot
-be compared as groups.
+**The 12 regions.** Voxels of 6.68 µm, full resolution.
+
+| Folder | Group in tutorial 12 | What it shows | Voxels | mm³ | Used in |
+|---|---|---|---|---|---|
+| `specimen_03` | Hairy part | narrow hairy part 1 | 470 x 320 x 330 | 14.8 | 5 to 10, 12 |
+| `specimen_04` | Hairy part | narrow hairy part 2 | 220 x 320 x 400 | 8.4 | 5, 7, 10, 12 |
+| `specimen_05` | Thin sheet | sheet 1 | 540 x 420 x 310 | 21.0 | 5, 7, 10, 11, 12 |
+| `specimen_06` | Hairy part | narrow hairy part 1, near its end | 380 x 340 x 320 | 12.3 | 10, 12 |
+| `specimen_07` | Hairy part | narrow hairy part 2, near its end | 340 x 320 x 320 | 10.4 | 10, 12 |
+| `specimen_08` | Hairy part | a wide hairy part, near its end | 370 x 340 x 330 | 12.4 | 10, 12 |
+| `specimen_09` | Hairy part | the same wide part, further in | 430 x 400 x 300 | 15.4 | 10, 12 |
+| `specimen_10` | Thin sheet | sheet 1, further out | 470 x 360 x 310 | 15.6 | 10, 12 |
+| `specimen_11` | Thin sheet | sheet 2 | 420 x 420 x 320 | 16.8 | 10, 12 |
+| `specimen_12` | Thin sheet | sheet 2, next to 11 | 420 x 420 x 320 | 16.8 | 10, 12 |
+| `specimen_13` | Thin sheet | sheet 2, other edge, with more particles | 420 x 420 x 300 | 15.8 | 10, 12 |
+| `specimen_14` | Thin sheet | sheet 2, further out | 380 x 400 x 340 | 15.4 | 10, 12 |
+
+**What they are.** They are 12 regions cut out of ONE scan of ONE specimen. They do not overlap. They are not 12
+specimens. Tutorial 5 says this on the screen for the first three, and the title card of tutorial 12 says it for all.
+
+**They differ in size,** from 8 to 21 mm³. The program compares the count of each scan. It has no count for each mm³ of
+the region. The measure **Particles per mm² of surface** needs a class for the specimen that covers its surface. On the thin
+sheets this classifier gives most of the sheet the class Hair, so do not show this measure. The size does not explain
+the difference between the groups: the sheets are the larger regions and hold fewer particles.
 
 **What the particles are.** Small, bright, compact grains that sit on the hairs and on the thin sheet. Most
 of the counted ones are 28 to 65 µm across, that is 4 to 10 voxels. The owner of the data confirmed this. The hairs, the
@@ -149,10 +164,13 @@ wall and the sheet are the specimen.
 | `specimen_04` | 29 | 22 |
 | `specimen_05` | 36 | 59 |
 
-The whole region was counted each time, so no smaller box is necessary.
+The whole region was counted each time.
 
-**Why synthetic groups.** Three regions of one specimen cannot show a difference between groups. Tutorial 12
-shows this first, and then uses the demo project, with a title card that says so.
+The regions 06 to 14 have no count by eye.
+
+**The groups of tutorial 12.** The owner decided on 2026-12-28 to use real regions as groups. The aim is to show the
+functions of the program, not to prove a result. The videos say so: a title card at the start, and the words "an example, not
+a finding".
 
 ## Rules for the recording
 
@@ -170,18 +188,21 @@ shows this first, and then uses the demo project, with a title card that says so
 9. The numbers in the captions come from the trial tours. Read them again in the recording. When a
    number differs, change the caption, not the picture.
 10. Waits: nothing is cut. **Find all like these** takes 2 to 3 seconds, a count about 1 second, a prediction of a whole
-    region 0.2 seconds.
+    region 0.2 seconds, **Run on all** for 11 regions 11 seconds. In tutorial 12, cut while the groups are chosen.
 11. The counts, the ids of the objects and the review queue follow from the strokes. Use exactly the strokes of the
     trial tours. The trials gave the same numbers in each run.
 
 ## Order of the work
 
-Record in this order, because some videos need the project of another one:
+Tutorials 5 to 8 are recorded. Their projects after 05 and 06 are kept by `make.sh`.
 
 1. 11 (no project).
-2. 5, then 6. Keep a copy of the project after 6. Record 7, 8 and 9, each from its own copy.
-3. 10 from the project after 9. Then the first part of 12 from the project after 10.
-4. The second part of 12, and 13 (a new demo project for each).
+2. 9 from the project after 6.
+3. 10 from the project after 9, with `RVOX_ANALYSIS_ADD_SCAN` for `specimen_06` to `specimen_14`.
+4. 12 from the project after 10.
+5. 13 with the project after 12.
+
+`make.sh` does not prepare 9, 10, 12 and 13 yet.
 
 How to run a trial (the variables are in `docs/dev/tour-scripting.md`):
 
@@ -197,6 +218,6 @@ export RVOX_ANALYSIS_PROJECT=$RVOX_TOUR_WORK/particle_study.rvoxproj
 rvox --tour docs/manual/tours/08/trial/06.tour --tour-out <out>/06   # copy the project after it
 ```
 
-Run 07, 08 and 09 each on a copy of the project after 06. Run 10 on the project after 09, and 12b on the project
-after 10. 08 needs `RVOX_PREDICTION_EXPORT`, 10 and 11 need `RVOX_OBJECTS_EXPORT`: each an empty folder that exists.
-12 and 13 need a new demo project.
+Run 07, 08 and 09 each on a copy of the project after 06. Run 10 on the project after 09, with the 9 new regions in
+`RVOX_ANALYSIS_ADD_SCAN`. Run 12 on the project after 10, and 13 on the project after 12. 08 needs
+`RVOX_PREDICTION_EXPORT`, 10 and 11 need `RVOX_OBJECTS_EXPORT`: each an empty folder that exists.

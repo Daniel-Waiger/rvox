@@ -48,13 +48,34 @@ What goes wrong, by kind:
 - **Doubtful spots:** at 4 voxels, nobody can tell a small particle from the base of a hair. Two looks at the same
   region gave 42 and 53.
 
+## The groups of tutorial 12
+
+Classifier version 2 learned from `specimen_03` only. **Run on all** counted the other 11 regions in 11 seconds. Only
+`specimen_03` is reviewed. The regions 06 to 14 have no count by eye, so nobody checked these numbers.
+
+| Hairy part | Count | Thin sheet | Count |
+|---|---|---|---|
+| `specimen_03` (reviewed) | 53 | `specimen_05` | 66 |
+| `specimen_04` | 46 | `specimen_10` | 0 |
+| `specimen_06` | 142 | `specimen_11` | 15 |
+| `specimen_07` | 195 | `specimen_12` | 19 |
+| `specimen_08` | 237 | `specimen_13` | 41 |
+| `specimen_09` | 228 | `specimen_14` | 2 |
+
+- Two groups: medians 168.5 and 17, Mann-Whitney U 34, p 0.00866, effect -0.89.
+- Mean diameter: medians 35.24 and 34.05 µm, p 0.662. `specimen_10` has no value.
+- Three groups (narrow hairy 4, wide hairy 2, sheet 6): Kruskal-Wallis H 7.82, p 0.00519. No pair is below 0.05 after the
+  correction: 0.143, 0.114 and 0.143.
+- These p-values hold only for independent specimens. The regions come from one specimen. The numbers show how the screen
+  works, not a result.
+
 ## Defects and confusing behaviour
 
 | No. | Severity | What | How to reproduce | Blocks a tutorial? |
 |---|---|---|---|---|
-| G1 | High | An object with more than 1.6 times the volume of the middle particle becomes a clump, also inside the size limits. There is no control to turn this off. When the particles have different sizes, the count is much too high: 67 for 48 objects, 66 for 43, 51 for 32. Each clump must be corrected by hand. | Tutorials 9, 10 and 11. | No. Tutorials 9 to 11 teach it. A check box **Large objects are clumps** would solve it. |
+| G1 | High | An object with more than 1.6 times the volume of the middle particle becomes a clump, also inside the size limits. There is no control to turn this off. When the particles have different sizes, the count is much too high: 67 for 48 objects, 66 for 43, 51 for 32. Each clump must be corrected by hand. | Tutorials 9, 10 and 11. | No. Tutorials 9 to 11 teach it. A check box **Large objects are clumps** would solve it. The rule stays for now. |
 | G2 | Medium | A particle that the user picked can become a clump of 2 by the same rule. It is then not in the review queue, because a picked object counts as decided. | Tutorial 11 with the picks (339, 608) and (193, 576). | No. The script picks other particles. |
-| G3 | Low | The grey-scale check says "differs (38 %)" for a region of the same scan, because it holds no thick material. | Open `specimen_05` in the project. | No. Tutorial 7 explains it. |
+| G3 | Low | The grey-scale check says "differs" for 10 of 11 regions of the same scan (10 to 100 %), because they hold less thick material. The list after **Run on all** is then long. | Tutorials 7 and 10. | No. Tutorial 7 explains it. |
 | G4 | Low | In one trial, the window of a running tour changed from 1600 x 900 to 1280 x 720 points. The tour went on, and its later clicks missed. The cause was not found. It did not happen again. | Not known. | Look at the size of the pictures after each recording. |
 
 From the first trials (2026-12-27): F1, F2, F3, F6, F12 and F14 are corrected in version 0.3.0. The new trials use the
@@ -62,6 +83,8 @@ typed limits (F1), the kept class names (F2) and the warning about new strokes (
 no obstacle: F4 (the review does not show an object that is rejected with confidence 1), F5 (a slice needs 0.4 s,
 a whole region 0.2 s), F8 (no update window with `RVOX_NO_UPDATE`), F9 (full folders on the screen), F10 (a double-click
 paints), F11 (the wand needs an exact click), F13 (scans with the same name in the demo project).
+
+| G5 | Low | In the table of the **Datasets** tab, the warning about small groups moves all rows down when it appears. A click for the next row can then hit another row. | Tutorial 12, choose the group of the seventh scan. | No. The trial tour uses the right points. |
 
 ## Times
 
@@ -87,17 +110,15 @@ the particles. So the regions keep the full resolution.
   `reduce_scan <scan folder> <out>/specimen_03 --crop X0,X1,Y0,Y1,Z0,Z1`. A test compares this with a crop of the whole
   volume.
 - The grey values are those of the scan. Nothing was stretched.
-- The regions lie in the lower part of the scan. It has less noise than the upper part, which has
-  other background values. `specimen_03` starts 2 slices after the join, so its first 8 slices
-  are a little noisier.
-- All 1 043 files of the three copies were searched for the names, dates and folders of the source. The only
-  hits were chance matches of 3 or 4 characters between voxel values. None is in a header, a log or a file name.
+- The upper and the lower part of the scan have different noise and background values. 10 regions lie in the lower part, with
+  less noise. `specimen_08` and `specimen_09` lie in the upper part. `specimen_03` starts 2 slices after the join, so its
+  first 8 slices are a little noisier.
+- For the regions 06 to 14, the 1 590 slices that hold them were read one time, with one thread, in 3 minutes.
+- All 3 912 files of the 12 regions were searched for the names and folders of the source. The only hits were chance
+  matches of 3 letters between voxel values. None is in a header, a log or a file name.
 
 ## Questions for the owner
 
 1. A person who knows the data must repeat the count by eye, at least for `specimen_03`. Which of the small bright spots
    (28 µm and less) are particles?
-2. May the three regions be shown in public videos?
-3. G1: shall the program get a control for the clump rule before the recording? Then tutorials 9 to 11 become shorter, and
-   their numbers change.
-4. For tutorial 12: is there a second and a third specimen of this kind? Real groups need them.
+2. May the 12 regions be shown in public videos?

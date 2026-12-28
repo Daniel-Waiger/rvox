@@ -38,7 +38,7 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 | 15 | No action. | We also counted by eye, object by object. The first look gave 42 clear particles, a second look 53. | No change. | 10 |
 | 16 | No action. | Two looks, two numbers: some small bright spots are doubtful. This is normal for real data. | No change. | 9 |
 | 17 | No action. | Version 2 found 38 of the 42 clear ones. Version 1 found 30. Compare the places, not only the numbers. | No change. | 10 |
-| 18 | Highlight the amber line **Draft, not saved**. Click **Save result**. | The count is a draft until you save it. Click Save result. The clumps come next. | The mark **S** of the scan is green. | 9 |
+| 18 | Highlight the amber line **Draft, not saved**. Click **Save result**. | The count is a draft until you save it. Click Save result. | The mark **S** of the scan is green. | 9 |
 
 ## Closing card
 
