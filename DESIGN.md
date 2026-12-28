@@ -127,6 +127,11 @@ prediction, the count from a classifier and "Run on all".
   draws (`textureLoad`, rounded back to the stored whole number, then the table of the
   processor) and copies the labels into the overlay texture. Other cards get their tiles from
   the processor, and their labels go through it to the overlay.
+- **A card without room for the overlay.** The overlay texture is then reduced by a whole factor
+  per axis (2 to 8, the smallest that can be made). `rvox-render` reduces what its callers send
+  (`rvox_core::LabelReduction`: the label of the highest rank in a block); a run that fills the
+  overlay brings each tile back, reduces it on the processor and sends it, with tiles that are a
+  multiple of the factor on a side. The label file stays at full resolution.
 - **The file.** The labels also come back and a thread writes the label file, for the export and
   for the way back from the counted objects. The cards do not wait for it.
 - **What stops it.** After an error of a card the others go on, and the general shader or the

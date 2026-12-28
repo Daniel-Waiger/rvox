@@ -50,7 +50,7 @@ struct Flight {
 pub(super) struct Card<'a> {
     parts: &'a CardForest,
     shared: &'a Shared<'a>,
-    /// The overlay is on this card.
+    /// The overlay is on this card, at full resolution: the card copies the labels into it.
     shows: bool,
     /// The scan is on this card.
     texture: Option<TextureVolume>,
@@ -67,7 +67,8 @@ impl<'a> Card<'a> {
             .and_then(|s| s.volume.as_ref())
             .map(|(view, max)| parts.features.texture_volume(view, shared.request.volume.dims(), *max, shared.p.window()))
             .transpose()?;
-        Ok(Self { parts, shared, shows: show.is_some(), texture, to_file, flights: VecDeque::new(), spent: [Duration::ZERO; 2] })
+        let shows = show.is_some() && shared.reduce.factor == 1;
+        Ok(Self { parts, shared, shows, texture, to_file, flights: VecDeque::new(), spent: [Duration::ZERO; 2] })
     }
 
     /// Do tiles until there are none left. After an error the tiles in work are given back.
@@ -205,7 +206,7 @@ impl<'a> Card<'a> {
                 && let Some(show) = self.shared.request.show
                 && let Some(queue) = self.shared.p.main_queue()
             {
-                show_labels(queue, &show.labels, flight.tile, &data, pitch);
+                show_labels(queue, &show.labels, &self.shared.reduce, flight.tile, &data, pitch);
             }
             self.to_file.as_ref().map(|_| block_of(flight.tile.size, &data, pitch))
         };
@@ -244,7 +245,7 @@ impl<'a> Card<'a> {
         if let Some(show) = request.show
             && let Some(queue) = p.main_queue()
         {
-            show_labels(queue, &show.labels, tile, &labels.data, tile.size[0]);
+            show_labels(queue, &show.labels, &self.shared.reduce, tile, &labels.data, tile.size[0]);
         }
         if let Some(file) = &self.to_file {
             let _ = file.send(Done { tile, labels });

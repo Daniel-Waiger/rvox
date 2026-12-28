@@ -58,6 +58,6 @@ pub use compute::Compute;
 pub use grey::{GREY_LIMIT, GreyDifference, GreyProfile, grey_difference, grey_profile};
 pub use predictor::{Prediction, Predictor};
 pub use run::classify_volume;
-pub use scan::{Focus, ScanRequest, ScanRun, Show, classify_scan};
+pub use scan::{Focus, ScanRequest, ScanRun, Show, classify_scan, classify_scan_reduced};
 pub use samples::{ScanSamples, feature_set_um, features_key};
 pub use session::{CheckKind, CheckReport, Retrain, ScanCheck, Session, SessionEvent, TrainReport};

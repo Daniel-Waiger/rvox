@@ -11,6 +11,10 @@
 //! * Without a card, or when a card gives an error, the processor does the tiles that are left.
 //!
 //! The classes are the same on every way: `tests/scan.rs`.
+//!
+//! An overlay that is reduced ([`classify_scan_reduced`]) gets no label straight from the card:
+//! each tile comes back, is reduced on the processor and sent. The tiles are then a multiple
+//! of the factor on a side, so that each block of the overlay lies in one tile.
 
 mod card;
 mod focus;
@@ -22,7 +26,7 @@ pub use focus::Focus;
 use crate::predictor::Predictor;
 use card::Card;
 use focus::Tiles;
-use rvox_core::{Block, BlockU8, CancelToken, Dims, Error, Progress, Result, Volume, VoxelBox};
+use rvox_core::{Block, BlockU8, CancelToken, Dims, Error, LabelReduction, Progress, Result, Volume, VoxelBox};
 use rvox_labels::DenseWriter;
 use std::collections::HashMap;
 use std::path::Path;
@@ -92,6 +96,8 @@ struct Done {
 struct Shared<'a> {
     p: &'a Predictor,
     request: ScanRequest<'a>,
+    /// How the labels for the overlay are reduced.
+    reduce: LabelReduction,
     tiles: Mutex<Tiles>,
     cancel: &'a CancelToken,
     progress: Option<&'a Progress>,
@@ -144,6 +150,18 @@ impl Shared<'_> {
 /// is in the overlay and in the file. (See [`classify_volume`](crate::classify_volume) for a
 /// run that is complete or nothing.)
 pub fn classify_scan(p: &Predictor, request: ScanRequest, cancel: &CancelToken, progress: Option<&Progress>) -> Result<ScanRun> {
+    classify_scan_reduced(p, request, LabelReduction::new(1), cancel, progress)
+}
+
+/// [`classify_scan`] with an overlay that is reduced: `show.labels` has the size
+/// `dims.decimated(reduce.factor)`. The label file is at full resolution as always.
+pub fn classify_scan_reduced(
+    p: &Predictor,
+    request: ScanRequest,
+    reduce: LabelReduction,
+    cancel: &CancelToken,
+    progress: Option<&Progress>,
+) -> Result<ScanRun> {
     let started = Instant::now();
     let dims = request.volume.dims();
     let region = request.region;
@@ -151,10 +169,13 @@ pub fn classify_scan(p: &Predictor, request: ScanRequest, cancel: &CancelToken, 
         return Err(Error::invalid(format!("the box {region:?} is empty or outside the scan")));
     }
     if let Some(show) = request.show {
-        check_overlay(show, dims)?;
+        check_overlay(show, dims.decimated(reduce.factor))?;
     }
     let cards = p.cards();
-    let side = p.run_side();
+    let mut side = p.run_side();
+    if request.show.is_some() && reduce.factor > 1 {
+        side = (side - side % reduce.factor).max(reduce.factor);
+    }
     let tiles = Tiles::new(dims, region, side, request.volume.spacing_um());
     if let Some(progress) = progress {
         progress.set_done(0);
@@ -175,6 +196,7 @@ pub fn classify_scan(p: &Predictor, request: ScanRequest, cancel: &CancelToken, 
     let shared = Shared {
         p,
         request,
+        reduce,
         tiles: Mutex::new(tiles),
         cancel,
         progress,
@@ -270,7 +292,7 @@ fn on_processor(shared: &Shared, tile: VoxelBox, to_file: Option<&SyncSender<Don
     if let Some(show) = shared.request.show
         && let Some(queue) = shared.p.main_queue()
     {
-        show_labels(queue, &show.labels, tile, &p.labels.data, tile.size[0]);
+        show_labels(queue, &show.labels, &shared.reduce, tile, &p.labels.data, tile.size[0]);
     }
     if let Some(file) = to_file {
         let _ = file.send(Done { tile, labels: p.labels });
@@ -280,7 +302,15 @@ fn on_processor(shared: &Shared, tile: VoxelBox, to_file: Option<&SyncSender<Don
 }
 
 /// Send the labels of a tile to the overlay. `pitch`: bytes from one row to the next.
-fn show_labels(queue: &wgpu::Queue, texture: &wgpu::Texture, tile: VoxelBox, labels: &[u8], pitch: u32) {
+fn show_labels(queue: &wgpu::Queue, texture: &wgpu::Texture, reduce: &LabelReduction, mut tile: VoxelBox, labels: &[u8], mut pitch: u32) {
+    let reduced;
+    let mut labels = labels;
+    if reduce.factor > 1 {
+        let packed = block_of(tile.size, labels, pitch);
+        let (at, data) = reduce.apply(tile, &packed.data);
+        reduced = data;
+        (tile, pitch, labels) = (at, at.size[0], &reduced);
+    }
     let [x, y, z] = tile.origin;
     let to = wgpu::TexelCopyTextureInfo { origin: wgpu::Origin3d { x, y, z }, ..texture.as_image_copy() };
     let layout = wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(pitch), rows_per_image: Some(tile.size[1]) };

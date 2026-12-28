@@ -668,6 +668,9 @@ The colours are those of the classes on the **Slice view** tab. A class with "ba
 
 In the modes MIP, minimum and average, the first coloured class on each line of sight gives the colour. Clear the check box of an outer class to see the colour of an inner class.
 
+<a id="predict.reduced"></a>
+**A large scan and a full graphics card.** The colours need one byte of graphics memory for each voxel, in addition to the scan. When the card has no room for that, the program makes the colours at half the resolution, or less. A line in the section and the status line say so. A block of voxels takes one colour. When the block holds several classes, the class of [Count the class](#count.class) wins, then the other classes, then the specimen, then the background. So small objects do not vanish, but they can look a little larger. The slice view, the counts, the measurements and the exports keep the full resolution. The same applies to the colours of counted and picked objects. There, the selected object wins, then a clump, a picked, a found and a rejected object.
+
 The picture has room for one set of colours. The newest action decides: a new prediction shows the prediction, and a pick or a count shows the objects. The box at the top left of the picture says which colours you see.
 
 The program classifies again only when you click. A scan that you open removes the prediction. When you close the program, the prediction is gone. Export it if you want to keep it.

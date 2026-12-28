@@ -87,11 +87,15 @@ struct Made {
     /// Where it was made: "the graphics card", "2 graphics cards", "the processor".
     device: String,
     seconds: f32,
+    /// Which class a block of a reduced picture takes.
+    rank: [u8; 256],
 }
 
 /// The labels on their way to the graphics card.
 struct Upload {
     rx: Receiver<rvox_core::Result<Slab>>,
+    /// The size of the overlay.
+    dims: Dims,
     /// The slab in work.
     slab: Option<Slab>,
     /// The first slice that is not sent yet.
@@ -260,12 +264,15 @@ fn start(app: &mut RvoxApp, ctx: &egui::Context) {
     app.analysis.predict.chooser.prediction_made();
     app.analysis.count.orbit();
     hand_over(app, Owner::Prediction);
+    let class_rank = rank_of_classes(&model.classes, app.analysis.classes_of(&model));
     let Some(g) = app.gpu.as_mut() else { return };
     // The old overlay goes first: a card may not have room for two (one byte for each voxel).
     g.renderer.clear_overlay();
     let _ = g.rs.device.poll(wgpu::PollType::Poll);
+    g.renderer.set_overlay_rank(class_rank);
     let empty = g.renderer.begin_overlay(&g.rs.device, dims).map(|()| g.renderer.overlay_texture());
     let volume_texture = g.renderer.volume_texture();
+    let reduce = g.renderer.overlay_reduction();
     let s = &mut app.analysis.predict;
     s.style = None;
     let overlay = match empty {
@@ -288,6 +295,7 @@ fn start(app: &mut RvoxApp, ctx: &egui::Context) {
         step: volume.meta.decimation.max(1),
         model_rev,
         classes: model.classes.clone(),
+        rank: class_rank,
         classifier,
         region,
         coverage: Coverage::Stopped(0.0),
@@ -300,7 +308,7 @@ fn start(app: &mut RvoxApp, ctx: &egui::Context) {
     let focus = Arc::new(Focus::new(clip, near));
     let (stop, report, ctx) = (cancel.clone(), progress.clone(), ctx.clone());
     let file = made.file.clone();
-    let work = Work { volume, classifier: model, compute, path, region, show, focus: focus.clone() };
+    let work = Work { volume, classifier: model, compute, path, region, show, reduce, focus: focus.clone() };
     let thread = std::thread::spawn(move || {
         // The file is deleted only after this thread has stopped writing it.
         let _file = file;
@@ -365,6 +373,8 @@ fn finish_run(app: &mut RvoxApp, run: Run, outcome: rvox_core::Result<ScanRun>) 
         Coverage::Box(_) => format!("The prediction inside the clip box is ready ({:.1} s on {}).", done.seconds, made.device),
         Coverage::Stopped(share) => format!("Prediction stopped: {} % of the scan has a class.", percent(*share)),
     };
+    let factor = app.gpu.as_ref().filter(|_| run.overlay.is_some()).map_or(1, |g| g.renderer.overlay_factor());
+    let text = if factor > 1 { format!("{text} {}", super::overlay_reduced_words(factor)) } else { text };
     app.state.info(text);
     // The overlay is complete when it is still the prediction's; else the file has the classes.
     s.on_gpu = run.overlay.is_some() && s.owner == Owner::Prediction && app.gpu.as_ref().is_some_and(|g| g.renderer.has_overlay());
@@ -471,13 +481,18 @@ fn send(app: &mut RvoxApp) -> Result<(), rvox_core::Error> {
     let dims = made.dims;
     let begun = Instant::now();
     if s.upload.is_none() {
+        g.renderer.set_overlay_rank(made.rank);
         g.renderer.begin_overlay(&g.rs.device, dims)?;
         // The new overlay is empty; it is not shown before it is full.
         s.style = None;
-        let rx = job::read_slabs(made.file.0.clone(), dims);
-        s.upload = Some(Upload { rx, slab: None, next_z: 0, started: begun, longest: Duration::ZERO });
+        let reduce = g.renderer.overlay_reduction();
+        let rx = job::read_slabs(made.file.0.clone(), dims, reduce);
+        let dims = dims.decimated(reduce.factor);
+        s.upload = Some(Upload { rx, dims, slab: None, next_z: 0, started: begun, longest: Duration::ZERO });
     }
     let Some(up) = &mut s.upload else { return Ok(()) };
+    // In voxels of the overlay, which is smaller when the card has no room for all.
+    let dims = up.dims;
     let slice = dims.slice_len();
     let per_call = (CHUNK_BYTES / slice.max(1)).max(1) as u32;
     while up.next_z < dims.z && begun.elapsed() < SEND_BUDGET {
@@ -493,7 +508,7 @@ fn send(app: &mut RvoxApp) -> Result<(), rvox_core::Error> {
         let n = per_call.min(end - up.next_z);
         let from = (up.next_z - slab.z) as usize * slice;
         let region = VoxelBox::new([0, 0, up.next_z], [dims.x, dims.y, n]);
-        g.renderer.update_overlay(&g.rs.queue, region, &slab.labels.data[from..from + n as usize * slice])?;
+        g.renderer.write_overlay_reduced(&g.rs.queue, region, &slab.labels.data[from..from + n as usize * slice])?;
         // Lets wgpu free the staging memory of finished parts.
         let _ = g.rs.device.poll(wgpu::PollType::Poll);
         up.next_z += n;
@@ -620,9 +635,9 @@ fn view(app: &RvoxApp) -> PredictionView {
         let label = if s.whole() { "Giving every voxel a class" } else { "Giving the voxels in the clip box a class" };
         Some(RunView { label: label.into(), fraction: (p.total() > 0).then(|| p.fraction()) })
     } else {
-        s.upload.as_ref().zip(s.result.as_ref()).map(|(up, m)| RunView {
+        s.upload.as_ref().map(|up| RunView {
             label: "Sending the classes to the graphics card".into(),
-            fraction: Some(up.next_z as f32 / m.dims.z.max(1) as f32),
+            fraction: Some(up.next_z as f32 / up.dims.z.max(1) as f32),
         })
     };
     let export = s.export.as_ref().map(|j| RunView { label: "Writing the files".into(), fraction: Some(j.progress.fraction()) });
@@ -636,7 +651,33 @@ fn view(app: &RvoxApp) -> PredictionView {
         has_objects: app.analysis.count.watch().1,
         export,
         message: s.message.clone(),
+        note: reduced_note(app),
     }
+}
+
+/// The line about a reduced picture of the prediction; empty at full resolution.
+fn reduced_note(app: &RvoxApp) -> String {
+    let shown = app.gpu.as_ref().filter(|g| app.analysis.predict.owner == Owner::Prediction && g.renderer.has_overlay());
+    shown.map(|g| g.renderer.overlay_factor()).filter(|&f| f > 1).map_or_else(String::new, super::overlay_reduced_words)
+}
+
+/// Which class a block of a reduced picture takes, so that small objects do not vanish: the
+/// counted class first, then the other classes, then the specimen, and the background (or air)
+/// last. Label `k` is class `k - 1`.
+fn rank_of_classes(classes: &[ClassDef], (counted, specimen): (u8, Option<u8>)) -> [u8; 256] {
+    let mut rank = [0; 256];
+    for (i, class) in classes.iter().enumerate().take(255) {
+        rank[i + 1] = if i == usize::from(counted) {
+            4
+        } else if Some(i) == specimen.map(usize::from) {
+            2
+        } else if state::background_like(&class.name) {
+            1
+        } else {
+            3
+        };
+    }
+    rank
 }
 
 /// The section "Prediction" of the side panel on the 3D tab.

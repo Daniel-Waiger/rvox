@@ -642,7 +642,7 @@ fn full_source(app: &RvoxApp) -> Option<FullSource> {
 }
 
 /// "half the resolution", for a decimation step.
-fn share_text(step: u32) -> String {
+pub(in crate::app) fn share_text(step: u32) -> String {
     match step {
         2 => "half the resolution".into(),
         3 => "a third of the resolution".into(),

@@ -3,7 +3,7 @@
 use crate::crop::{CropView, MASK_EDGE, mask_texture};
 use crate::overlay::{Overlay, OverlayStyle, OverlayTexture};
 use rvox_core::{
-    CameraState, Dims, Error, Frame, LightSpace, Lighting, Projection, RenderMode, RenderSettings, Result, Sampling, TfLut, Volume,
+    CameraState, Dims, Error, Frame, LabelReduction, LightSpace, Lighting, Projection, RenderMode, RenderSettings, Result, Sampling, TfLut, Volume,
     VoxelBox, VoxelType,
 };
 
@@ -398,7 +398,9 @@ impl VolumeRenderer {
         self.bind_group = None;
     }
 
-    /// Set or replace the whole label overlay. `labels` has one byte per voxel in the volume
+    /// Set or replace the whole label overlay. When the card has no room for one byte per voxel,
+    /// the texture is reduced ([`overlay_factor`](Self::overlay_factor)); the call is the same.
+    /// `labels` has one byte per voxel in the volume
     /// layout (x fastest): 0 = nothing, 1..=255 = a label. `dims` must be the size of the volume
     /// that is set. The colours come from [`set_overlay_style`](Self::set_overlay_style).
     ///
@@ -431,8 +433,7 @@ impl VolumeRenderer {
 
     /// Show an overlay again that [`overlay_texture`](Self::overlay_texture) gave.
     pub fn use_overlay(&mut self, device: &wgpu::Device, overlay: OverlayTexture) -> Result<()> {
-        let size = overlay.texture().size();
-        self.ready_for_overlay(device, Dims::new(size.width, size.height, size.depth_or_array_layers))?;
+        self.ready_for_overlay(device, overlay.dims())?;
         self.overlay.use_labels(overlay);
         self.bind_group = None;
         Ok(())
@@ -469,8 +470,47 @@ impl VolumeRenderer {
         Ok(())
     }
 
+    /// Voxels of the volume per voxel of the overlay texture, on each axis. 1 = full resolution,
+    /// also without an overlay.
+    pub fn overlay_factor(&self) -> u32 {
+        self.overlay.reduction().factor
+    }
+
+    /// How labels are reduced for the overlay that there is.
+    pub fn overlay_reduction(&self) -> LabelReduction {
+        self.overlay.reduction()
+    }
+
+    /// Which label a block of a reduced overlay takes: see [`LabelReduction`]. Set it before
+    /// the labels are sent.
+    pub fn set_overlay_rank(&mut self, rank: [u8; 256]) {
+        self.overlay.set_rank(rank);
+    }
+
+    /// Reduce overlays made from now on by at least this factor (tests; the program reads
+    /// `RVOX_OVERLAY_FACTOR`).
+    pub fn set_overlay_min_factor(&mut self, factor: u32) {
+        self.overlay.set_min_factor(factor);
+    }
+
+    /// The box around `at` that [`update_overlay`](Self::update_overlay) takes: `at` itself at
+    /// full resolution, else the whole blocks that `at` touches.
+    pub fn overlay_box(&self, at: VoxelBox) -> VoxelBox {
+        match &self.volume {
+            Some(v) => self.overlay.reduction().whole_blocks(at, v.dims),
+            None => at,
+        }
+    }
+
+    /// Replace the labels of a box of the overlay texture with labels that are reduced already
+    /// (box and labels in texels). At factor 1 the same as `update_overlay`.
+    pub fn write_overlay_reduced(&mut self, queue: &wgpu::Queue, at: VoxelBox, labels: &[u8]) -> Result<()> {
+        self.overlay.write_reduced(queue, at, labels)
+    }
+
     /// Replace the labels of one box of the overlay. `labels` has one byte per voxel of the box
-    /// (x fastest). There must be an overlay, and the box must be inside the volume.
+    /// (x fastest). There must be an overlay, and the box must be inside the volume. A reduced
+    /// overlay takes only the boxes that [`overlay_box`](Self::overlay_box) gives.
     pub fn update_overlay(&mut self, queue: &wgpu::Queue, at: VoxelBox, labels: &[u8]) -> Result<()> {
         self.overlay.update_labels(queue, at, labels)
     }
@@ -727,7 +767,7 @@ impl VolumeRenderer {
                 (s.sampling == Sampling::Linear) as u32,
                 (s.clip_plane.enabled as u32) | ((has_vol as u32) << 1),
             ],
-            ov: [self.overlay.opacity(), if self.overlay.labelled_only() { 1.0 } else { 0.0 }, 0.0, 0.0],
+            ov: [self.overlay.opacity(), if self.overlay.labelled_only() { 1.0 } else { 0.0 }, self.overlay.reduction().factor as f32, 0.0],
             crop_x,
             crop_y,
             crop_z,

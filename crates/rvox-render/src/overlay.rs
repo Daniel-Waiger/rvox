@@ -6,10 +6,21 @@
 //! because it is written only when the colours change (the uniform block is written for every
 //! frame) and because the texture converts the sRGB colours to linear light by itself.
 //!
+//! When the card has no room for one byte per voxel, the label texture is made smaller by a
+//! whole factor per axis ([`rvox_core::LabelReduction`] says which label a block takes). The
+//! callers still give boxes and labels of the volume; this module reduces them, so it is the
+//! one place that knows the factor. (A run that writes the texture itself asks for the factor.)
+//!
 //! This module holds the GPU objects; the public methods are on
 //! [`VolumeRenderer`](crate::VolumeRenderer), and the drawing is in `shader.wgsl`.
 
-use rvox_core::{Dims, Error, Result, VoxelBox};
+use rvox_core::{Dims, Error, LabelReduction, Result, VoxelBox};
+
+/// The largest factor per axis that the label texture is reduced by.
+pub const MAX_OVERLAY_FACTOR: u32 = 8;
+
+/// For tests and tours: the label texture is reduced by at least this factor.
+pub const OVERLAY_FACTOR_VAR: &str = "RVOX_OVERLAY_FACTOR";
 
 /// The colours of the overlay labels.
 ///
@@ -100,19 +111,64 @@ fn write_box(queue: &wgpu::Queue, texture: &wgpu::Texture, b: BoxUpload, labels:
     }
 }
 
+/// Write all labels of a volume into a label texture, reduced when the texture is, and say when
+/// the card does not take them.
+fn write_checked(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    target: &OverlayTexture,
+    all: VoxelBox,
+    data: &[u8],
+    rank: [u8; 256],
+) -> Result<()> {
+    let reduced;
+    let (at, data) = if target.factor == 1 {
+        (all, data)
+    } else {
+        reduced = LabelReduction { factor: target.factor, rank }.apply(all, data);
+        (reduced.0, reduced.1.as_slice())
+    };
+    let oom = device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
+    let val = device.push_error_scope(wgpu::ErrorFilter::Validation);
+    write_box(queue, &target.texture, BoxUpload { origin: at.origin, size: at.size }, data, || {
+        queue.submit(std::iter::empty());
+        let _ = device.poll(wgpu::PollType::Poll);
+    });
+    let e_val = pollster::block_on(val.pop());
+    let e_oom = pollster::block_on(oom.pop());
+    match e_oom.or(e_val) {
+        Some(e) => Err(texture_error(target.dims.decimated(target.factor), e)),
+        None => Ok(()),
+    }
+}
+
 /// The label texture of an overlay. A copy of this value keeps the texture alive, so that a
 /// thread can go on filling it while the renderer shows another overlay.
 #[derive(Clone, Debug)]
 pub struct OverlayTexture {
     texture: wgpu::Texture,
     view: wgpu::TextureView,
+    /// The size of the volume that the labels belong to.
     dims: Dims,
+    /// Voxels of the volume per voxel of the texture, on each axis.
+    factor: u32,
 }
 
 impl OverlayTexture {
-    /// `R8Uint`, one label per voxel, with the usage `COPY_DST`.
+    /// `R8Uint`, one label per block of [`factor`](Self::factor) voxels per axis (size
+    /// `dims.decimated(factor)`), with the usage `COPY_DST`.
     pub fn texture(&self) -> &wgpu::Texture {
         &self.texture
+    }
+
+    /// The size of the volume that the labels belong to.
+    pub fn dims(&self) -> Dims {
+        self.dims
+    }
+
+    /// Voxels of the volume per voxel of the texture, on each axis; 1 = one label per voxel.
+    pub fn factor(&self) -> u32 {
+        self.factor
     }
 }
 
@@ -163,6 +219,16 @@ pub(crate) struct Overlay {
     opacity: f32,
     enabled: bool,
     labelled_only: bool,
+    /// Which label a block of a reduced texture takes; the factor comes from the texture.
+    rank: [u8; 256],
+    /// The smallest factor that is tried.
+    min_factor: u32,
+}
+
+/// The factor that [`OVERLAY_FACTOR_VAR`] asks for.
+fn forced_factor() -> u32 {
+    let asked = std::env::var(OVERLAY_FACTOR_VAR).ok().and_then(|v| v.trim().parse::<u32>().ok());
+    asked.map_or(1, |f| f.clamp(1, MAX_OVERLAY_FACTOR))
 }
 
 impl Overlay {
@@ -188,7 +254,51 @@ impl Overlay {
             opacity: 1.0,
             enabled: true,
             labelled_only: false,
+            rank: LabelReduction::new(1).rank,
+            min_factor: forced_factor(),
         }
+    }
+
+    pub(crate) fn set_min_factor(&mut self, factor: u32) {
+        self.min_factor = factor.clamp(1, MAX_OVERLAY_FACTOR);
+    }
+
+    pub(crate) fn set_rank(&mut self, rank: [u8; 256]) {
+        self.rank = rank;
+    }
+
+    /// How labels are reduced for the texture that there is (factor 1 without one).
+    pub(crate) fn reduction(&self) -> LabelReduction {
+        LabelReduction { factor: self.labels.as_ref().map_or(1, |l| l.factor), rank: self.rank }
+    }
+
+    /// Make the label texture of a volume of `dims`: at full size, else reduced by the smallest
+    /// factor that the card has room for. It is all 0.
+    fn create(&self, device: &wgpu::Device, dims: Dims) -> Result<OverlayTexture> {
+        check_size(device, dims)?;
+        let usage = wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST;
+        let mut first = None;
+        for factor in self.min_factor..=MAX_OVERLAY_FACTOR {
+            let oom = device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
+            let val = device.push_error_scope(wgpu::ErrorFilter::Validation);
+            let size = dims.decimated(factor);
+            let texture = label_texture(device, size.as_array(), usage);
+            let e_val = pollster::block_on(val.pop());
+            let e_oom = pollster::block_on(oom.pop());
+            match e_oom.or(e_val) {
+                None => {
+                    if let Some(e) = first {
+                        log::warn!("{e}; the colours of the 3-D view are reduced by {factor} per axis");
+                    }
+                    let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+                    return Ok(OverlayTexture { texture, view, dims, factor });
+                }
+                Some(e) => {
+                    first.get_or_insert_with(|| texture_error(size, e));
+                }
+            }
+        }
+        Err(first.unwrap_or_else(|| Error::Gpu("no overlay texture was tried".into())))
     }
 
     pub(crate) fn has_labels(&self) -> bool {
@@ -240,30 +350,23 @@ impl Overlay {
     /// Set all labels of a volume of `dims` voxels. True when the texture is a new one (the bind
     /// group must then be made again). After an error there are no labels or the old ones.
     pub(crate) fn set_labels(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, dims: Dims, data: &[u8]) -> Result<bool> {
-        let all = box_upload(dims, VoxelBox::of_dims(dims), data.len())?;
-        check_size(device, dims)?;
-        let oom = device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
-        let val = device.push_error_scope(wgpu::ErrorFilter::Validation);
+        let all = VoxelBox::of_dims(dims);
+        box_upload(dims, all, data.len())?;
         // A texture of the right size is used again: no new memory, no new bind group.
-        let old = self.labels.as_ref().filter(|l| l.dims == dims).map(|l| l.texture.clone());
+        let old = self.labels.as_ref().filter(|l| l.dims == dims && l.factor >= self.min_factor).cloned();
         let new = old.is_none();
-        let usage = wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST;
-        let texture = old.unwrap_or_else(|| label_texture(device, dims.as_array(), usage));
-        write_box(queue, &texture, all, data, || {
-            queue.submit(std::iter::empty());
-            let _ = device.poll(wgpu::PollType::Poll);
-        });
-        let e_val = pollster::block_on(val.pop());
-        let e_oom = pollster::block_on(oom.pop());
-        if let Some(e) = e_oom.or(e_val) {
+        let target = match old {
+            Some(t) => t,
+            None => self.create(device, dims)?,
+        };
+        if let Err(e) = write_checked(device, queue, &target, all, data, self.rank) {
             if !new {
                 self.labels = None; // partly written
             }
-            return Err(texture_error(dims, e));
+            return Err(e);
         }
         if new {
-            let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-            self.labels = Some(OverlayTexture { texture, view, dims });
+            self.labels = Some(target);
         }
         Ok(new)
     }
@@ -272,27 +375,40 @@ impl Overlay {
     /// Nothing is sent: wgpu clears a new texture on the graphics card. After an error the old
     /// labels stay.
     pub(crate) fn make_empty(&mut self, device: &wgpu::Device, dims: Dims) -> Result<()> {
-        check_size(device, dims)?;
-        let oom = device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
-        let val = device.push_error_scope(wgpu::ErrorFilter::Validation);
-        let usage = wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST;
-        let texture = label_texture(device, dims.as_array(), usage);
-        let e_val = pollster::block_on(val.pop());
-        let e_oom = pollster::block_on(oom.pop());
-        if let Some(e) = e_oom.or(e_val) {
-            return Err(texture_error(dims, e));
-        }
-        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-        self.labels = Some(OverlayTexture { texture, view, dims });
+        self.labels = Some(self.create(device, dims)?);
         Ok(())
     }
 
-    /// Replace the labels of one box.
+    /// Replace the labels of one box of the volume. On a reduced texture the box must be made
+    /// of whole blocks ([`LabelReduction::whole_blocks`]).
     pub(crate) fn update_labels(&mut self, queue: &wgpu::Queue, at: VoxelBox, data: &[u8]) -> Result<()> {
+        let reduction = self.reduction();
         let Some(l) = &self.labels else {
             return Err(Error::invalid("there is no overlay to change; set the whole overlay first"));
         };
-        let b = box_upload(l.dims, at, data.len())?;
+        box_upload(l.dims, at, data.len())?;
+        if reduction.whole_blocks(at, l.dims.as_array()) != at {
+            return Err(Error::invalid(format!(
+                "the box {at:?} is not made of whole blocks of the overlay, which is reduced by {}",
+                l.factor
+            )));
+        }
+        if reduction.factor == 1 {
+            write_box(queue, &l.texture, BoxUpload { origin: at.origin, size: at.size }, data, || {
+                queue.submit(std::iter::empty());
+            });
+            return Ok(());
+        }
+        let (out, data) = reduction.apply(at, data);
+        self.write_reduced(queue, out, &data)
+    }
+
+    /// Replace the labels of one box of the TEXTURE with labels that are reduced already.
+    pub(crate) fn write_reduced(&mut self, queue: &wgpu::Queue, at: VoxelBox, data: &[u8]) -> Result<()> {
+        let Some(l) = &self.labels else {
+            return Err(Error::invalid("there is no overlay to change; set the whole overlay first"));
+        };
+        let b = box_upload(l.dims.decimated(l.factor), at, data.len())?;
         write_box(queue, &l.texture, b, data, || {
             queue.submit(std::iter::empty());
         });

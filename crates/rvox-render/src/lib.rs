@@ -75,8 +75,9 @@
 //!   on the ray, over the grey result.
 //! * `set_volume` with another size drops the overlay, as `clear_volume` does. A new volume of
 //!   the same size keeps it: clear it when the data changes.
-//! * The labels take one byte of GPU memory per voxel. Without a visible overlay the renderer
-//!   uses the pipeline that has no overlay code.
+//! * The labels take one byte of GPU memory per voxel. A card without room for that gets them
+//!   at a lower resolution ([`VolumeRenderer::overlay_factor`]).
+//! * Without a visible overlay the renderer uses the pipeline that has no overlay code.
 //!
 //! ## Crop region
 //!
@@ -105,5 +106,5 @@ mod renderer;
 
 pub use context::{BackendPref, GpuContext, adapter_score, device_descriptor, list_adapters, same_model_cards};
 pub use crop::{CropView, crop_mask};
-pub use overlay::{OverlayStyle, OverlayTexture};
+pub use overlay::{MAX_OVERLAY_FACTOR, OVERLAY_FACTOR_VAR, OverlayStyle, OverlayTexture};
 pub use renderer::{MAX_RAY_STEPS, VolumeRenderer, VolumeUpload};

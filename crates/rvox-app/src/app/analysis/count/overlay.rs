@@ -6,7 +6,7 @@
 //! the particle class, split between the objects), or only an object table (a stored result of
 //! picks has no masks: each object is drawn as a ball of its volume).
 
-use rvox_core::{Block, BlockU8, CancelToken, Dims, ObjectRecord, Result, VoxelBox};
+use rvox_core::{Block, BlockU8, CancelToken, Dims, LabelReduction, ObjectRecord, Result, VoxelBox};
 use rvox_count::{
     OVERLAY_CLUMP, OVERLAY_FOUND, OVERLAY_OUTSIDE, OVERLAY_PICKED, OVERLAY_REJECTED, OVERLAY_SELECTED, Picker,
     picker_overlay,
@@ -16,6 +16,19 @@ use std::path::Path;
 
 /// Voxels of one slab of the label file that is read at once (at least one slice).
 const SLAB_VOXELS: usize = 8 * 1024 * 1024;
+
+/// Which value a block of a reduced overlay takes, when it holds several: the selected object,
+/// then a clump, a picked, a found, a rejected object and one that the surface rule left out.
+pub fn rank() -> [u8; 256] {
+    let mut rank = [0; 256];
+    for (place, value) in [OVERLAY_OUTSIDE, OVERLAY_REJECTED, OVERLAY_FOUND, OVERLAY_PICKED, OVERLAY_CLUMP, OVERLAY_SELECTED]
+        .into_iter()
+        .enumerate()
+    {
+        rank[usize::from(value)] = place as u8 + 1;
+    }
+    rank
+}
 
 /// The colour of each overlay value, straight alpha. Entry `k - 1` belongs to value `k`.
 pub fn colors() -> Vec<[u8; 4]> {
@@ -142,15 +155,19 @@ pub fn paint_picker(picker: &Picker, region: VoxelBox, special: &[(usize, u8)]) 
     out
 }
 
-/// The whole overlay of a label-backed result, read slab by slab. For a thread.
-pub fn compose_file(path: &Path, dims: Dims, particle: u8, items: &[Item], cancel: &CancelToken) -> Result<Vec<u8>> {
+/// The whole overlay of a label-backed result, read slab by slab. For a thread. `reduce`: the
+/// labels come as the overlay takes them, one for each block.
+pub fn compose_file(path: &Path, dims: Dims, particle: u8, items: &[Item], reduce: LabelReduction, cancel: &CancelToken) -> Result<Vec<u8>> {
     let mut reader = DenseReader::<u8>::open(path)?;
     if reader.dims() != dims {
         return Err(rvox_core::Error::invalid("the labels of this result have another size than the loaded scan"));
     }
     let slice = dims.x as usize * dims.y as usize;
-    let mut all = vec![0u8; dims.voxels()];
-    let step = (SLAB_VOXELS / slice.max(1)).clamp(1, 64) as u32;
+    let f = reduce.factor.max(1);
+    let out = dims.decimated(f);
+    let mut all = vec![0u8; out.voxels()];
+    // Whole blocks: a slab is a multiple of the factor deep.
+    let step = ((SLAB_VOXELS / slice.max(1)).clamp(1, 64) as u32 / f * f).max(f);
     let mut z = 0;
     while z < dims.z {
         cancel.check()?;
@@ -158,8 +175,9 @@ pub fn compose_file(path: &Path, dims: Dims, particle: u8, items: &[Item], cance
         // Slabs without any object are left empty.
         if items.iter().any(|i| !i.bbox.intersect(&region).is_empty()) {
             let block = paint_labels(region, &reader.read_box(region)?, particle, items);
-            let at = z as usize * slice;
-            all[at..at + block.data.len()].copy_from_slice(&block.data);
+            let data = if f == 1 { block.data } else { reduce.apply(region, &block.data).1 };
+            let at = (z / f) as usize * out.slice_len();
+            all[at..at + data.len()].copy_from_slice(&data);
         }
         z += region.size[2];
     }

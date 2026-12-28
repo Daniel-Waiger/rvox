@@ -52,6 +52,8 @@ pub(super) struct Analysis {
     /// Counts up whenever a screen changes the project, a result or the settings. A screen that
     /// keeps rows or a comparison compares this with the value it saw last.
     pub changes: u64,
+    /// Volume generation for which the status line said that the colours in 3D are coarse.
+    told_reduced: Option<u64>,
     /// Volume generation that the screens were told about.
     volume_gen: u64,
     pub project: project::Screen,
@@ -74,6 +76,7 @@ impl Analysis {
             session_classes: Default::default(),
             factor: "Group".to_string(),
             changes: 0,
+            told_reduced: None,
             volume_gen: u64::MAX,
             project: Default::default(),
             batch: Default::default(),
@@ -189,6 +192,14 @@ impl Analysis {
 pub(super) fn reduced_words(step: u32) -> String {
     format!(
         "The scan is loaded at reduced resolution (1/{step}). For work that you keep: set Load options > Decimation to 1 and click Reload with these options."
+    )
+}
+
+/// The line for a picture whose colours are reduced by `factor` per axis.
+pub(super) fn overlay_reduced_words(factor: u32) -> String {
+    format!(
+        "The colours in 3D have {}, because the graphics card has too little free memory. Counts and exports are not changed.",
+        super::crop::share_text(factor)
     )
 }
 

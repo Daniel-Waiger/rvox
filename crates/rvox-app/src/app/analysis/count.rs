@@ -1503,7 +1503,9 @@ pub(in crate::app) fn sync_overlay(app: &mut RvoxApp) {
             Err(TryRecvError::Disconnected) => Err(rvox_core::Error::other("the overlay thread stopped")),
         };
         let Some(full) = s.draw.full.take() else { return };
-        match result.and_then(|labels| g.renderer.set_overlay(&g.rs.device, &g.rs.queue, dims, &labels)) {
+        // The texture of the start of the thread is there, unless it was taken away meanwhile.
+        let size = dims.decimated(g.renderer.overlay_factor());
+        match result.and_then(|labels| g.renderer.write_overlay_reduced(&g.rs.queue, VoxelBox::of_dims(size), &labels)) {
             Ok(()) => {
                 g.renderer.set_overlay_style(&g.rs.queue, &style);
                 (s.draw.on_gpu, s.draw.drawn_rev, s.draw.drawn) = (true, full.rev, full.drawn);
@@ -1541,6 +1543,22 @@ pub(in crate::app) fn sync_overlay(app: &mut RvoxApp) {
         .symmetric_difference(&s.draw.drawn)
         .map(|&(origin, size, _, _)| VoxelBox::new(origin, size))
         .collect();
+    // An empty texture first: the card may have no room for one byte per voxel, and then the
+    // labels are made for a smaller one.
+    if !s.draw.on_gpu {
+        g.renderer.set_overlay_rank(overlay::rank());
+        if let Err(e) = g.renderer.begin_overlay(&g.rs.device, dims) {
+            s.draw.failed = true;
+            app.state.error(format!("The objects cannot be shown in the 3-D view: {e}"));
+            return;
+        }
+        g.renderer.set_overlay_style(&g.rs.queue, &style);
+    }
+    let factor = g.renderer.overlay_factor();
+    if factor > 1 && app.analysis.told_reduced != Some(app.state.volume_gen()) {
+        app.analysis.told_reduced = Some(app.state.volume_gen());
+        app.state.info(super::overlay_reduced_words(factor));
+    }
     if let Some((path, particle)) = s.label_source()
         && (!s.draw.on_gpu || dirty.len() > MAX_DIRTY_BOXES)
     {
@@ -1548,21 +1566,22 @@ pub(in crate::app) fn sync_overlay(app: &mut RvoxApp) {
         let (tx, rx) = channel();
         let cancel = CancelToken::new();
         let stop = cancel.clone();
+        let reduce = g.renderer.overlay_reduction();
         std::thread::spawn(move || {
-            let _ = tx.send(overlay::compose_file(&path, dims, particle, &items, &stop));
+            let _ = tx.send(overlay::compose_file(&path, dims, particle, &items, reduce, &stop));
         });
         s.draw.full = Some(FullJob { rx, cancel, rev: s.draw.rev, drawn: signatures });
         return;
     }
     let result: rvox_core::Result<()> = (|| {
         if !s.draw.on_gpu {
-            g.renderer.set_overlay(&g.rs.device, &g.rs.queue, dims, &vec![0; dims.voxels()])?;
-            g.renderer.set_overlay_style(&g.rs.queue, &style);
             s.draw.on_gpu = true;
             dirty = items.iter().map(|i| i.bbox).collect();
         }
         let mut reader = None;
         for &region in &dirty {
+            // Voxels that are reduced together are drawn together.
+            let region = g.renderer.overlay_box(region);
             let block = s.compose(region, &items, &mut reader)?;
             g.renderer.update_overlay(&g.rs.queue, region, &block.data)?;
         }
@@ -1995,6 +2014,12 @@ fn count_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
         let line = ui.add(egui::Label::new(egui::RichText::new(method_line(s, chosen.as_deref())).small()).wrap());
         tip(line, "count.method");
         legend(ui, !app.analysis.count.dropped().is_empty());
+        if let Some(g) = app.gpu.as_ref()
+            && app.analysis.count.draw.on_gpu
+            && g.renderer.overlay_factor() > 1
+        {
+            ui.add(egui::Label::new(egui::RichText::new(super::overlay_reduced_words(g.renderer.overlay_factor())).small()).wrap());
+        }
     }
     match action {
         Some(CountAction::SetLimits { min_um, max_um }) => {
