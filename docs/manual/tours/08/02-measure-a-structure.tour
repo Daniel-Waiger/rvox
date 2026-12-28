@@ -129,7 +129,7 @@ wait 1
 highlight text:"volume 0.5072 mm³" dur=4
 wait 3
 # 16
-caption "It covers only these slices, not the whole structure. Tutorial 6 shows a way for the whole scan."
+caption "It covers only these slices, not the whole structure."
 wait 8
 # 17
 caption "Export CSV saves each measurement. Export summary CSV saves the totals of each label."
