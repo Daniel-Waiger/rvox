@@ -26,6 +26,9 @@ pub struct Project {
     pub camera: CameraState,
     pub render: RenderSettings,
     pub animation: Animation,
+    /// Parts of the volume that the user marked to save them as scans of their own.
+    #[serde(default)]
+    pub regions: Vec<crate::CropRegion>,
 }
 
 impl Default for Project {
@@ -37,6 +40,7 @@ impl Default for Project {
             camera: CameraState::default(),
             render: RenderSettings::default(),
             animation: Animation::default(),
+            regions: Vec::new(),
         }
     }
 }
@@ -51,5 +55,9 @@ mod tests {
         let s = serde_json::to_string(&p).unwrap();
         let q: Project = serde_json::from_str(&s).unwrap();
         assert_eq!(p, q);
+        // A file from before the crop regions.
+        let mut old: serde_json::Value = serde_json::from_str(&s).unwrap();
+        old.as_object_mut().unwrap().remove("regions");
+        assert_eq!(serde_json::from_value::<Project>(old).unwrap(), p);
     }
 }
