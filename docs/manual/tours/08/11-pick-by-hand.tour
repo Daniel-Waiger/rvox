@@ -1,0 +1,148 @@
+# Video tutorial 11: Pick and count by hand. Script: scripts/11-pick-by-hand.md.
+# Run it through make.sh. Output: 11-pick-by-hand.mp4. It needs no project.
+# The later picks are window points: they hold for this view and this window size.
+window 1600 900
+text-scale 1.2
+open ${RVOX_TUTORIAL_DATA}/specimen_01_spheres
+wait loaded timeout=300
+tab 3d
+panels timeline=off
+section "Dataset" close
+section "Load options" close
+section "Transfer function" close
+section "Camera" close
+section "Prediction" close
+camera bottom
+orbit 30 -30
+zoom 1.2
+intensity-window 0.12 0.9
+wait settled
+record start 11-pick-by-hand.mp4 fps=30 quality=60
+title "Pick and count by hand" sub="- Show only the bright objects\n- Pick some objects with the wand\n- Let the program find the others\n- Add the objects that it missed" dur=8
+
+# 1
+caption "The scan is real. The 24 bright spheres are not: a computer added them, so that the right count is known."
+wait 9
+# 2
+caption "When the objects are much brighter than all else, you do not need a classifier."
+wait 8
+# 3
+caption "In the Render section, set Mode to Isosurface. It draws one surface."
+wait 1.2
+click text:Composite
+wait 0.9
+click text:"Isosurface"
+wait settled
+wait 2.8
+# 4
+caption "Raise the lower Window value to 0.72. Now only the bright objects stay."
+wait 1.2
+click text:"0.120"
+key Ctrl+A
+type "0.72" rate=5
+wait 0.3
+key Enter
+wait 0.8
+click text:"0.900"
+key Ctrl+A
+type "1" rate=5
+wait 0.3
+key Enter
+wait settled
+wait 3
+# 5
+caption "In the Pick section, click Wand."
+wait 0.8
+click region.section.render
+wait 0.6
+click count.pick.wand
+wait 2
+# 6
+caption "Click three spheres. Each picked object turns amber."
+wait 1
+click region.viewport@0.412,0.173
+wait settled
+wait 1
+click region.viewport@0.471,0.205
+wait settled
+wait 1
+click region.viewport@0.554,0.728
+wait settled
+wait 2.5
+# 7 (the wait for the search is cut)
+caption "Click Find all like these. The program looks for objects of the same size and grey value."
+wait 1.5
+click count.pick.find
+wait 3
+record pause
+wait 12
+wait settled
+record resume
+wait 5
+# 8
+caption "Violet is a clump: two spheres that touch. The program counts it as 2, from its volume."
+# The pointer shows the objects (a highlight box would cover such a small one).
+wait 1.5
+move px:716,528 dur=1.2
+wait 6
+# 9
+caption "Some spheres are still grey: the program did not take them. Always look for missed objects."
+wait 1
+move px:618,292 dur=0.8
+wait 0.6
+move px:715,454 dur=0.7
+wait 0.6
+move px:602,420 dur=0.7
+wait 0.6
+move px:524,514 dur=0.7
+wait 0.6
+move px:570,514 dur=0.5
+wait 1.5
+# 10
+caption "Click them with the wand. The pair counts as 2."
+wait 1
+click px:610,279
+wait 1.6
+click px:706,441
+wait 1.6
+click px:516,501
+wait 1.6
+click px:557,497
+wait 1.6
+click px:594,407
+wait 3
+# 11
+caption "Three clumps wait in the review. Each one is a pair. Press A to accept it."
+wait 0.8
+wheel region.panel.side 40 dur=0.3
+click region.section.pick
+wait 0.4
+wheel region.panel.side -20 dur=0.6
+wait 0.6
+click count.review.row
+wait 1
+key A
+wait 1.2
+key A
+wait 1.2
+key A
+wait 1.5
+# 12
+caption "24: the same as the count of the classifier in Tutorial 9."
+wait 0.5
+wheel region.panel.side 40 dur=0.4
+move region.viewport@0.85,0.3
+highlight text:"24" dur=4
+wait 1
+# 13
+caption "Picking is fast for a few bright objects. For many scans, a classifier does the same work each time."
+wait 9
+# 14
+caption "Without a project you can export the table. To save the count, open a scan of a project." pos=top
+wait 1.5
+highlight text:"Export table..." dur=3
+highlight text:"Save result" dur=3.5
+wait 1
+caption
+title "You can count bright objects in one scan without training." sub="Next: Tutorial 12, Compare groups" dur=7
+record stop

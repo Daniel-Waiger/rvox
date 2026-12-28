@@ -279,6 +279,8 @@ pub struct Tour {
     pending_shot: Option<PendingShot>,
     shot_spec: Option<(Vec<Target>, f32)>,
     rec: Option<Recorder>,
+    /// `record pause`: no frames go into the recording.
+    rec_paused: bool,
     captured_frame: u64,
     keep_every: Option<u64>,
     finished: bool,
@@ -329,6 +331,7 @@ impl Tour {
             pending_shot: None,
             shot_spec: None,
             rec: None,
+            rec_paused: false,
             captured_frame: 0,
             keep_every: cli.tour_frames,
             finished: false,
@@ -413,7 +416,7 @@ impl Tour {
     /// mouse, and the window then draws only now and then. Drawing without a pause would hold
     /// up background work that shares the graphics card with the window.
     fn repaint(&self, ctx: &Context) {
-        if self.calm && self.rec.is_none() {
+        if self.calm && (self.rec.is_none() || self.rec_paused) {
             ctx.request_repaint_after(std::time::Duration::from_millis(100));
         } else {
             ctx.request_repaint();
@@ -492,7 +495,9 @@ impl Tour {
         self.next += 1;
         self.cur_line = step.line;
         self.cur_src = step.source.clone();
-        eprintln!("[tour] line {}: {}", step.line, step.source);
+        // While recording, the time in the video helps to find a step again.
+        let at = self.rec.as_ref().map(|r| format!(" @{:.1}s", r.next_seq as f32 / r.fps)).unwrap_or_default();
+        eprintln!("[tour] line {}{at}: {}", step.line, step.source);
         Some(compile(&step.cmd))
     }
 
@@ -686,6 +691,7 @@ impl Tour {
                 let rec = Recorder::start(&path, 1.0 / self.dt, quality.unwrap_or(DEFAULT_VIDEO_QUALITY), keep)?;
                 eprintln!("[tour]   recording {} at {} fps", path.display(), 1.0 / self.dt);
                 self.rec = Some(rec);
+                self.rec_paused = false;
                 Ok(Poll::Done)
             }
             Op::RecordStop => {
@@ -727,6 +733,8 @@ impl Tour {
                 self.highlights.push(Highlight { target: t.clone(), t0: self.time, dur: *dur });
             }
             Cmd::Fps(f) => self.dt = 1.0 / *f,
+            Cmd::RecordPause => self.rec_paused = true,
+            Cmd::RecordResume => self.rec_paused = false,
             Cmd::WindowSize { w, h } => {
                 self.want = (*w as f32, *h as f32);
                 self.ready = false;
@@ -1069,7 +1077,9 @@ impl Tour {
                 c.request_repaint();
             })));
         }
-        if let Some(rec) = &mut self.rec {
+        if let Some(rec) = &mut self.rec
+            && !self.rec_paused
+        {
             if rec.in_flight() > 12 {
                 return;
             }

@@ -83,15 +83,23 @@ pub fn paint_title(p: &Painter, screen: Rect, text: &str, sub: &str, k: f32, sca
     p.rect_filled(screen, 0.0, Color32::from_rgba_unmultiplied(6, 8, 14, a(238.0)));
     let big = (screen.height() * 0.075).clamp(28.0, 84.0) * scale;
     let c = screen.center();
-    let main = p.layout(text.to_string(), FontId::proportional(big), Color32::from_rgba_unmultiplied(255, 255, 255, a(255.0)), screen.width() * 0.8);
+    let main = p.layout_job(title_job(text, big, Color32::from_rgba_unmultiplied(255, 255, 255, a(255.0)), screen.width() * 0.8));
     let h = main.size().y;
     let sub_g = (!sub.is_empty()).then(|| p.layout(sub.to_string(), FontId::proportional(big * 0.42), Color32::from_rgba_unmultiplied(170, 185, 210, a(255.0)), screen.width() * 0.7));
     let total = h + sub_g.as_ref().map_or(0.0, |g| g.size().y + big * 0.3);
     let top = c.y - total / 2.0;
-    p.galley(pos2(c.x - main.size().x / 2.0, top), main, Color32::WHITE);
+    // With centred lines the anchor is the middle of the text.
+    p.galley(pos2(c.x, top), main, Color32::WHITE);
     if let Some(g) = sub_g {
         p.galley(pos2(c.x - g.size().x / 2.0, top + h + big * 0.3), g, Color32::WHITE);
     }
+}
+
+/// The big line of a title card. A long title wraps, and each line is centred.
+fn title_job(text: &str, size: f32, color: Color32, max_w: f32) -> egui::text::LayoutJob {
+    let mut job = egui::text::LayoutJob::simple(text.to_string(), FontId::proportional(size), color, max_w);
+    job.halign = egui::Align::Center;
+    job
 }
 
 /// A pulsing outline around `r`. `age` in seconds, `dur` total length.
@@ -121,6 +129,13 @@ mod tests {
         let (r1, a1) = ripple_radius_alpha(0.3).unwrap();
         assert!(r1 > r0 && a1 < a0);
         assert!(ripple_radius_alpha(0.46).is_none());
+    }
+
+    #[test]
+    fn a_long_title_has_centred_lines() {
+        let job = title_job("a long title", 80.0, Color32::WHITE, 100.0);
+        assert_eq!(job.halign, egui::Align::Center);
+        assert_eq!(job.wrap.max_width, 100.0);
     }
 
     #[test]

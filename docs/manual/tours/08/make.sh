@@ -1,40 +1,53 @@
 #!/usr/bin/env bash
-# Makes every picture and video of docs/manual/08-tutorials.md.
+# Records the video tutorials of RVox (see PLAN.md). The program records itself with its tours.
 #
-#   bash docs/manual/tours/08/make.sh            # run from the repository root
+#   bash docs/manual/tours/08/make.sh              # all tutorials in the list below
+#   bash docs/manual/tours/08/make.sh 02 11        # only these
 #
-# Needs: a release build of RVox (RVOX), the example dataset (opened by the tour scripts),
-# and Python 3 with Pillow (PY). The poster pictures and the pictures of the finished movie also
-# need OpenCV (PYCV) to read single frames from an MP4 file.
-# Environment variables (all optional):
-#   RVOX   path of rvox.exe          (default: target/release/rvox.exe)
-#   PY     python with Pillow         (default: python)
-#   PYCV   python with OpenCV         (default: same as PY)
-#   OUT    folder for the raw output  (default: tour-out/manual/08)
-#   DATA   the example dataset        (the environment variable RVOX_EXAMPLE_DATA; no default)
+# Needs: a release build of RVox and a desktop session of at least 1600 x 900 pixels.
+# The tours open real windows. Do not put other windows on top of them.
+# Environment variables:
+#   RVOX_TUTORIAL_DATA  folder of the example data (PLAN.md, "The example data"); required
+#   RVOX                path of rvox.exe          (default: target/release/rvox.exe)
+#   OUT                 folder for the raw output (default: tour-out/manual/08)
+#
+# The pictures in docs/manual/img/08 are not made here. They came from the earlier tours of
+# chapter 8 (in the history of this folder). 02b-stills.tour, make_pictures.py and
+# make_frames.py belong to those.
 set -euo pipefail
 cd "$(dirname "$0")/../../../.."          # repository root
 RVOX="${RVOX:-target/release/rvox.exe}"
-PY="${PY:-python}"
-PYCV="${PYCV:-$PY}"
 OUT="${OUT:-tour-out/manual/08}"
-DATA="${DATA:-${RVOX_EXAMPLE_DATA:?set RVOX_EXAMPLE_DATA to the folder of the example dataset}}"
+: "${RVOX_TUTORIAL_DATA:?set RVOX_TUTORIAL_DATA to the folder of the example data}"
+export RVOX_TUTORIAL_DATA
+export RVOX_NO_UPDATE=1
 TOURS=docs/manual/tours/08
-IMG=docs/manual/img/08
 VID=docs/manual/video
-mkdir -p "$OUT" "$IMG" "$VID"
 
-# 1. Run the tours (they open real windows; do not touch the mouse or keyboard).
-for t in 01-look-at-a-dataset 02-measure-a-structure 02b-stills 03-make-a-movie; do
-  "$RVOX" --tour "$TOURS/$t.tour" --tour-check
-  "$RVOX" --tour "$TOURS/$t.tour" --tour-out "$OUT" ${TOUR_EXTRA:-}
+# The recording tours, in the order of the work (PLAN.md). A tutorial that needs a project or
+# more variables gets them in record(), below.
+ALL=(
+  01-look-at-a-dataset
+  02-measure-a-structure
+  03-make-a-movie
+  04-light
+  11-pick-by-hand
+)
+
+record() {
+  local name="$1" out="$OUT/${1%%-*}"
+  rm -rf "$out"                           # a tour starts from clean settings
+  mkdir -p "$out"
+  "$RVOX" --tour "$TOURS/$name.tour" --tour-check
+  "$RVOX" --tour "$TOURS/$name.tour" --tour-out "$out" 2>&1 | tee "$out/tour.log"
+  cp "$out/$name.mp4" "$VID/"
+}
+
+mkdir -p "$VID"
+for name in "${ALL[@]}"; do
+  if [ $# -gt 0 ]; then
+    case " $* " in *" ${name%%-*} "*) ;; *) continue ;; esac
+  fi
+  record "$name"
 done
-cp "$OUT"/0[123]-*.mp4 "$VID"/
-
-# 2. The finished movie of tutorial 3, made on the command line (the Export window needs a file dialog).
-"$RVOX" turntable "$DATA" --out "$OUT/result.mp4" --seconds 6 --fps 30 --size 1280x720 --preset "Hot metal" --view iso
-
-# 3. Pictures: numbered pointers, before / after pairs, posters, frames of the finished movie.
-"$PY" "$TOURS/make_pictures.py" --rvox "$RVOX" --out "$OUT" --img "$IMG" --specs "$TOURS/specs"
-"$PYCV" "$TOURS/make_frames.py" --out "$OUT" --img "$IMG" --videos "$VID"
 echo "done"
