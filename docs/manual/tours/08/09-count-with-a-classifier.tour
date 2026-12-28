@@ -29,7 +29,7 @@ wait settled
 move win:0.1,0.75
 wait 4
 record start 09-count-with-a-classifier.mp4 fps=30 quality=60
-title "Count with a classifier" sub="- Count the particles of the whole region\n- What the size and shape limits do\n- Why small particles are missed\n- Compare with a count by eye" dur=8
+title "Count with a classifier" sub="- Count the particles of the whole region\n- What the size and shape limits do\n- Why small particles are missed\n- Check against a list of marked particles" dur=8
 
 # 1
 caption "How many particles are there? Look and guess before the program counts."
@@ -164,7 +164,7 @@ move px:857,657 dur=0.8
 wait 2
 move win:0.1,0.75
 # 15
-caption "We also counted by eye, object by object. The first look gave 42 clear particles, a second look 53."
+caption "A tool also marked the clear particles, from a list of bright spots: 42. A second look gave 53."
 wait 10
 # 16
 caption "Two looks, two numbers: some small bright spots are doubtful. This is normal for real data."

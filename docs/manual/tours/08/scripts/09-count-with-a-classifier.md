@@ -9,7 +9,7 @@ Opening card, 8 seconds. The title is the name of the tutorial. The lines are:
 - Count the particles of the whole region
 - What the size and shape limits do
 - Why small particles are missed
-- Compare with a count by eye
+- Check against a list of marked particles
 
 ## Before you start
 
@@ -35,7 +35,7 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 | 12 | Highlight the large number. | 62 before, 67 now. The number changed only a little. Is the count better? | 67. | 7 |
 | 13 | Highlight the line **In 9 clumps**. | Look at the parts. Version 1 counted 39 objects. Version 2 counts 48. | **In 9 clumps**: 28 particles. | 9 |
 | 14 | No action. | The other 19 come from clumps. The program thinks that a large object is many small ones. | No change. | 8 |
-| 15 | No action. | We also counted by eye, object by object. The first look gave 42 clear particles, a second look 53. | No change. | 10 |
+| 15 | No action. | A tool also marked the clear particles, from a list of bright spots: 42. A second look gave 53. | No change. | 10 |
 | 16 | No action. | Two looks, two numbers: some small bright spots are doubtful. This is normal for real data. | No change. | 9 |
 | 17 | No action. | Version 2 found 38 of the 42 clear ones. Version 1 found 30. Compare the places, not only the numbers. | No change. | 10 |
 | 18 | Highlight the amber line **Draft, not saved**. Click **Save result**. | The count is a draft until you save it. Click Save result. | The mark **S** of the scan is green. | 9 |
@@ -52,12 +52,12 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 | New strokes, radius 1.0 | slice 57: Particle (0.425, 0.710) to (0.431, 0.722); slice 160: Particle (0.486, 0.352) to (0.492, 0.366) |
 | Results that must show | version 1: 69, then 62 (260 found, 221 rejected, 10 clumps with 33); version 2: 67 (876 found, 828 rejected, 9 clumps with 28) |
 | Objects counted | version 1: 29 + 10 clumps = 39; version 2: 39 + 9 clumps = 48 |
-| Count by eye | `reference/specimen_03.csv`: 42 clear; 53 in a second look |
+| Marked particles | `reference/specimen_03.csv`: 42 clear; 53 in a second look |
 
 ## Notes for the recorder
 
 - A count needs about 1 second. Nothing is cut.
 - The histogram of the shape limits is low in the panel. Close **Review** or scroll.
-- Say "by eye". Do not call the count by eye the right answer.
+- Say that a tool marked the particles. Do not call these marks the right answer.
 - The colours of the objects show 1 to 2 seconds after the count.
 - The captions of scenes 6, 11 and 18 are at the top, so that they do not cover the control. The pointer rests in the project panel: at the lower right it opens a tooltip.
