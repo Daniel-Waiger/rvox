@@ -317,7 +317,8 @@ fn provenance(w: &Workspace, request: &Request, rules: &str, c: &Comparison) -> 
     });
     let mut used: BTreeMap<String, usize> = BTreeMap::new();
     for p in &c.points {
-        *used.entry(made_by(&p.method, p.version)).or_default() += 1;
+        let class = if p.class.is_empty() { String::new() } else { format!(", class \"{}\"", p.class) };
+        *used.entry(format!("{}{class}", made_by(&p.method, p.version))).or_default() += 1;
     }
     for (label, n) in used {
         lines.push(format!("Values made by: {label} ({n} {})", if n == 1 { "scan" } else { "scans" }));

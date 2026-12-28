@@ -317,6 +317,9 @@ The tab shows when a project is open. Click a scan name to open the scan. Then u
 | <a id="scans.remove.yes"></a>**Yes** | Removes the scan. The scan files, the labels and the result files stay on the disk. |
 | <a id="scans.remove.no"></a>**No** | Keeps the scan. |
 
+<a id="scans.counted-class"></a>
+A line below the table names the class that the shown results counted.
+
 <a id="run-on-all"></a>
 ### Run on all
 
@@ -326,7 +329,7 @@ The tab shows when a project is open. Click a scan name to open the scan. Then u
 
 *The window **Run on all scans**. Two scans of the demo project have no result.*
 
-It needs a saved classifier in use and the smallest object of the project. A small window asks which scans to count. Each scan is counted with the same size limits, and each result is saved as with **Save result**. While the run goes, the progress shows above the table and the **Count** section is off. A scan that fails does not stop the run. The reason shows at the end.
+It needs a saved classifier in use and the smallest object of the project. It counts the class of [Count the class](#count.class), and the small window names it. A small window asks which scans to count. Each scan is counted with the same size limits, and each result is saved as with **Save result**. While the run goes, the progress shows above the table and the **Count** section is off. A scan that fails does not stop the run. The reason shows at the end.
 
 | Control | Function |
 |---|---|
@@ -468,9 +471,9 @@ The line works in the XY, XZ and YZ planes and in each pane of the **Ortho** lay
 
 A press on the handle always moves the line. It does not paint, measure or move the crosshair, also while **Paint** is on. Everywhere else, also on the line itself, the brush and the tools work as usual. A stroke that starts next to the handle goes on across it.
 
-The class names have a function in the count:
+The classes have a function in the count:
 
-- The objects to count are the voxels of the class **Particle**. Without a class of that name, the program uses a class with "particle", "grain" or "object" in its name. Else it uses the second class.
+- The objects to count are the voxels of one class. You choose it with [Count the class](#count.class). You can give your classes any names.
 - A class with "specimen" in its name gives the surface area of the specimen.
 
 <a id="train.features"></a>
@@ -736,7 +739,7 @@ NOTE: The program does not export class probabilities.
 There are two ways to count:
 
 - **Pick**: click some particles, then let the program find the others. This needs no classifier and no project.
-- **Classifier**: the program gives a class to each voxel of the scan and makes objects from the particle class. This needs a trained classifier.
+- **Classifier**: the program gives a class to each voxel of the scan and makes objects of one class. You [choose the class](#count.class). This needs a trained classifier.
 
 <a id="count.pick"></a>
 ### Pick section
@@ -790,6 +793,7 @@ While a pick tool is on, `Alt` + left drag turns the view. The right and middle 
 | <a id="count.limit.max"></a>**One particle:** second field | The largest diameter of one particle. Larger objects are clumps. An object below this limit can be a clump too: see [How the program classes an object](#count.classes). |
 | <a id="count.tiling"></a>Block line | The classifier count works in blocks. The line says how many objects are near block borders or are very large. Nothing is counted twice. |
 | <a id="count.from-classifier"></a>**Count from the classifier result** | Counts the whole scan. There are two steps: a class for each voxel, then the objects. See [Which classifier counts](#count.which). |
+| <a id="count.class"></a>**Count the class** | The class whose voxels are the objects. See [The class that is counted](#count.class-choice). |
 | <a id="count.cancel"></a>**Cancel** | Stops the count. |
 | <a id="count.save"></a>**Save result** | Stores the objects and the count in the project. It needs a project scan. The button is grey when the count cannot be stored, and a line says why. |
 | <a id="count.export"></a>**Export table...** | Writes the object table as a CSV file. The last columns hold the limits of the count. |
@@ -798,6 +802,18 @@ While a pick tool is on, `Alt` + left drag turns the view. The right and middle 
 | <a id="count.legend"></a>Colours | Amber: picked. Pale blue: found. Violet: clump. Grey: rejected. White: selected. |
 
 CAUTION: Only **Save result** makes a count a result. Compare uses results only. After a decision in the review, click **Save result** again. Without a project, the program does not keep a count at all.
+
+<a id="count.class-choice"></a>
+#### The class that is counted
+
+**In short:** **Count the class** says which class holds the objects. Look at it before you count.
+
+The list shows the classes of the classifier that counts. At the start it shows the class **Particle**. Without a class of that name, it shows a class with "particle", "grain" or "object" in its name, else the second class. Choose another class when your objects are in that class.
+
+The program keeps the choice for the classifier, with all its versions. In a project, the choice is in the project. **Run on all** uses it. A saved result records the name of the class. The **Datasets** tab and [Where the numbers come from](#compare.sources) show it.
+
+- When the class is renamed or removed in a newer version, an amber line says so. The program counts nothing until you choose a class.
+- After you choose another class, the stored results of the other class show as older. Count those scans again.
 
 <a id="count.draft"></a>
 ### Autosave and drafts
@@ -1006,7 +1022,7 @@ Each scan is one specimen and gives one value. Two scans of the same specimen ar
 | <a id="compare.stale"></a>Amber warning | Some values are older. Count those scans again before you compare. |
 | <a id="compare.plot"></a>Dot plot | One dot for each specimen. The line is the middle value (median) of the group. A click on a dot opens the scan. |
 | <a id="compare.legend"></a>Legend | Filled dot: current result. Hollow dot: older result. Diamond: picked by hand. |
-| <a id="compare.sources"></a>**Where the numbers come from** | The kind of count, the classifier, the rules, the filters and the scans. Each exported table holds these lines. |
+| <a id="compare.sources"></a>**Where the numbers come from** | The kind of count, the classifier, the counted class, the rules, the filters and the scans. Each exported table holds these lines. |
 
 The same controls are also in the **Compare** section of the side panel.
 

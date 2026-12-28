@@ -1099,11 +1099,18 @@ fn saved_line(name: &str, version: u32, stale: bool) -> (String, bool) {
 fn save_version(app: &mut RvoxApp) {
     let Some(mut model) = app.analysis.train.session.as_ref().and_then(Session::classifier).cloned() else { return };
     let name = save_name(app);
-    let Some(workspace) = app.analysis.workspace.as_mut() else {
+    if app.analysis.workspace.is_none() {
         app.state.info("Open a project to save the classifier.");
         return;
-    };
-    model.name = name;
+    }
+    // The choice of the class to count goes with the classifier when it gets another name.
+    let carried = app
+        .analysis
+        .chosen_class(&model.name)
+        .filter(|_| app.analysis.chosen_class(&name).is_none())
+        .map(str::to_string);
+    model.name = name.clone();
+    let Some(workspace) = app.analysis.workspace.as_mut() else { return };
     let stored = workspace.store_mut().add_classifier(&model).and_then(|r| workspace.save().map(|()| r));
     let reference = match stored {
         Ok(r) => r,
@@ -1112,6 +1119,11 @@ fn save_version(app: &mut RvoxApp) {
             return;
         }
     };
+    if let Some(class) = carried
+        && let Err(e) = app.analysis.choose_class(&name, &class)
+    {
+        app.state.warn(format!("The class to count could not be kept in the project: {e}"));
+    }
     model.version = reference.version;
     let (line, warn) = saved_line(&reference.name, reference.version, app.analysis.train.strokes_not_trained());
     if warn {

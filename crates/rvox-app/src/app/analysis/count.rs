@@ -10,6 +10,7 @@ mod draft;
 mod export;
 
 use super::super::{RvoxApp, Tab};
+use super::{class_indices, missing_class_words};
 use crate::sections;
 use egui::{Color32, Key, PointerButton};
 use glam::Vec2;
@@ -104,6 +105,11 @@ fn surface_in_text(text: &str) -> Surface {
     (um, if away { ShellSide::Away } else { ShellSide::Near })
 }
 
+/// The counted class (index) from the text of counting settings.
+fn class_in_text(text: &str) -> Option<u8> {
+    text.lines().find_map(|l| l.strip_prefix("particle_class="))?.parse().ok()
+}
+
 /// The settings that the table on the screen belongs to: those in force, with the surface rule
 /// that its objects were really made with (none for picked objects).
 fn settings_of_table(app: &RvoxApp) -> Option<CountSettings> {
@@ -188,6 +194,8 @@ struct LoadJob {
     method: Method,
     labels: Option<PathBuf>,
     surface: Surface,
+    /// The counted class that the record of the result names.
+    particle: Option<u8>,
 }
 
 /// The whole overlay being made in a thread.
@@ -658,7 +666,7 @@ fn ensure_settings(app: &mut RvoxApp, objects: &[ObjectRecord]) {
     }
     let Some(volume) = app.state.volume.as_ref() else { return };
     let Some(d) = job::median_diameter(objects, 0.0) else { return };
-    let classes = app.analysis.classifier.as_ref().map(|(_, c)| c.classes.as_slice());
+    let classes = app.analysis.classifier.as_ref().map_or((1, None), |(_, c)| app.analysis.classes_of(c));
     let settings = job::settings_for(volume, d, classes, app.analysis.count.pick.split);
     set_settings(app, settings, true);
 }
@@ -754,17 +762,26 @@ fn start_count(app: &mut RvoxApp, ctx: &egui::Context) {
         app.state.info("Train or load a classifier first.");
         return;
     };
-    // The settings follow the classes of this classifier: the particle class when the settings
-    // were made here (or point at no class), and always the specimen class, which gives the
-    // surface area.
-    if let Some(mut s) = app.analysis.settings {
-        let (particle, specimen) = job::class_indices(&classifier.classes);
-        let before = (s.particle_class, s.specimen_class);
-        if app.analysis.count.own_settings || usize::from(s.particle_class) >= classifier.classes.len() {
-            s.particle_class = particle;
+    // The class that the user chose; without a choice, the default class.
+    let chosen = app.analysis.chosen_class(&classifier.name);
+    let classes = match class_indices(&classifier.classes, chosen) {
+        Ok(c) => c,
+        Err(name) => {
+            app.state.warn(missing_class_words(&name));
+            return;
         }
-        s.specimen_class = specimen.filter(|&c| c != s.particle_class);
-        if before != (s.particle_class, s.specimen_class) {
+    };
+    // Kept from the first count on, so that a later change of class names cannot change it.
+    if let Some(class) = classifier.classes.get(usize::from(classes.0))
+        && let Err(e) = app.analysis.choose_class(&classifier.name, &class.name)
+    {
+        app.state.warn(format!("The class to count could not be kept in the project: {e}"));
+    }
+    // The settings follow the choice and the classes of this classifier.
+    if let Some(mut s) = app.analysis.settings {
+        let before = (s.particle_class, s.specimen_class);
+        (s.particle_class, s.specimen_class) = classes;
+        if before != classes {
             let own = app.analysis.count.own_settings;
             set_settings(app, s, own);
         }
@@ -810,6 +827,7 @@ fn start_count(app: &mut RvoxApp, ctx: &egui::Context) {
         surface,
         diameter_um,
         split,
+        classes,
     };
     let job = CountJob { rx: channel().1, cancel: CancelToken::new(), progress: CountProgress::default(), labels, temp, classifier: classifier_ref, forest, recount: None };
     run_job(app, ctx, job, input);
@@ -898,6 +916,7 @@ fn recount(app: &mut RvoxApp, ctx: &egui::Context, before: CountSettings) {
         surface: choice,
         diameter_um: None,
         split: settings.split.is_some(),
+        classes: (settings.particle_class, settings.specimen_class),
     };
     let job = CountJob { rx: channel().1, cancel: CancelToken::new(), progress: CountProgress::default(), labels, temp: false, classifier, forest, recount: Some(before) };
     run_job(app, ctx, job, input);
@@ -944,6 +963,8 @@ fn finish_count(app: &mut RvoxApp, done: CountJob, result: rvox_core::Result<Cou
     if done.recount.is_some()
         && let Some(old) = &mut s.other
     {
+        // Objects made again from the same classes are of the same class.
+        table.set_counted_class(&old.table.summary().counted_class.clone());
         // The label file stays with the new table, and so do the decisions of the user.
         temp = old.temp;
         old.temp = false;
@@ -1040,21 +1061,22 @@ fn start_load(app: &mut RvoxApp, ctx: &egui::Context) {
         (Method::Classifier(classifier), store.resolve_file(&result.labels_file).ok())
     };
     let rules = app.analysis.settings.map(|s| s.rules).unwrap_or_default();
-    // The rule of the stored result, from its record of origin.
-    let surface = store
+    // The rule and the counted class of the stored result, from its record of origin.
+    let origin = store
         .resolve_file(&result.objects_file)
         .ok()
         .and_then(|f| std::fs::read_to_string(f.with_file_name("provenance.json")).ok())
         .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
-        .and_then(|j| j.get("rules")?.as_str().map(surface_in_text))
-        .unwrap_or((None, ShellSide::Near));
+        .and_then(|j| j.get("rules")?.as_str().map(str::to_string));
+    let surface = origin.as_deref().map_or((None, ShellSide::Near), surface_in_text);
+    let particle = origin.as_deref().and_then(class_in_text);
     let (tx, rx) = channel();
     let ctx = ctx.clone();
     std::thread::spawn(move || {
         let _ = tx.send(ObjectTable::load(&folder, &rules));
         ctx.request_repaint();
     });
-    app.analysis.count.loading = Some(LoadJob { rx, method, labels, surface });
+    app.analysis.count.loading = Some(LoadJob { rx, method, labels, surface, particle });
 }
 
 fn finish_load(app: &mut RvoxApp, done: LoadJob, result: rvox_core::Result<ObjectTable>) {
@@ -1075,13 +1097,15 @@ fn finish_load(app: &mut RvoxApp, done: LoadJob, result: rvox_core::Result<Objec
     {
         let target = app.analysis.workspace.as_ref().and_then(|w| w.store().project().target).map(|t| t.diameter_um);
         if let Some(d) = target.or_else(|| job::median_diameter(table.objects(), 0.0)) {
-            let classes = app.analysis.classifier.as_ref().map(|(_, c)| c.classes.as_slice());
+            let classes = app.analysis.classifier.as_ref().map_or((1, None), |(_, c)| app.analysis.classes_of(c));
             let settings = job::settings_for(volume, d, classes, app.analysis.count.pick.split);
             set_settings(app, settings, true);
         }
     }
     let labels = done.labels.and_then(|p| usable_labels(app, &p));
-    let particle = app.analysis.settings.map_or(1, |s| s.particle_class) + 1;
+    // The label value of the class that was counted: the views must show those voxels, also
+    // when another class is chosen now.
+    let particle = done.particle.or(app.analysis.settings.map(|s| s.particle_class)).unwrap_or(1).saturating_add(1);
     let s = &mut app.analysis.count;
     s.other = Some(Other {
         table,
@@ -1129,6 +1153,11 @@ fn save(app: &mut RvoxApp) {
         && let Some(o) = &s.other
     {
         (settings.shell_um, settings.shell_side) = o.surface;
+        // And which class was counted, also when another one is chosen now.
+        if let Some(class) = o.particle.checked_sub(1) {
+            settings.particle_class = class;
+            settings.specimen_class = settings.specimen_class.filter(|&c| c != class);
+        }
     }
     let saved = rvox_count::save_result(w.store_mut(), &scan, &method, &settings, table).and_then(|result| {
         // The classes of a count without a result folder of their own are copied into it.
@@ -1738,7 +1767,7 @@ fn pick_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
         && let Some(volume) = app.state.volume.as_ref()
     {
         settings.split = new_split
-            .then(|| job::target_um(&settings).and_then(|d| job::settings_for(volume, d, None, true).split))
+            .then(|| job::target_um(&settings).and_then(|d| job::settings_for(volume, d, (1, None), true).split))
             .flatten();
         let own = app.analysis.count.own_settings;
         set_settings(app, settings, own);
@@ -1773,7 +1802,7 @@ fn legend(ui: &mut egui::Ui, outside: bool) {
 }
 
 /// Where the objects of the table came from, in one line.
-fn method_line(s: &Screen) -> String {
+fn method_line(s: &Screen, chosen: Option<&str>) -> String {
     match (s.shown, &s.other) {
         (Shown::Other, Some(o)) => {
             let made = match &o.method {
@@ -1783,17 +1812,26 @@ fn method_line(s: &Screen) -> String {
             };
             let balls = if o.labels.is_none() { " Objects show as balls of their volume." } else { "" };
             let stored = if o.stored { "Stored result, from " } else { "Counted from " };
-            format!("{stored}{made}.{balls}")
+            // Said only when the count is of another class than the one that is chosen now.
+            let counted = &o.table.summary().counted_class;
+            let other = match chosen {
+                Some(now) if !counted.is_empty() && counted != now => {
+                    format!(" It counts the class \"{counted}\". Count again to count \"{now}\".")
+                }
+                _ => String::new(),
+            };
+            format!("{stored}{made}.{balls}{other}")
         }
         _ => "Counted from your picks in the 3-D view.".to_string(),
     }
 }
 
 /// What the surface rule part says: why it cannot be used, or what it does now.
-fn surface_view(s: &Screen, settings: Option<&CountSettings>, classes: Option<&[rvox_core::ClassDef]>) -> SurfaceView {
-    let why_not = match classes {
+fn surface_view(s: &Screen, settings: Option<&CountSettings>, specimen: Option<Option<u8>>) -> SurfaceView {
+    // `specimen`: None = no classifier; Some(None) = the classifier has no specimen class.
+    let why_not = match specimen {
         None => Some("Needs a classifier with a class for the specimen. It does not act on picked objects alone."),
-        Some(c) if job::class_indices(c).1.is_none() => {
+        Some(None) => {
             Some("The classifier has no class with \"specimen\" in its name, so the program does not know where the specimen is.")
         }
         Some(_) => None,
@@ -1849,6 +1887,18 @@ fn count_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
         None => "Counts with the classifier of this session, which is not saved.".to_string(),
     });
     let has_classifier = counts_with.is_some();
+    // The choice of the class to count, with the classes of the classifier that counts.
+    let (classes, class, class_warning) = match classifier_for_count(&app.analysis) {
+        Some((c, _)) => {
+            let names: Vec<String> = c.classes.iter().map(|k| k.name.clone()).collect();
+            match class_indices(&c.classes, app.analysis.chosen_class(&c.name)) {
+                Ok((i, _)) => (names, Some(usize::from(i)).filter(|&i| i < c.classes.len()), String::new()),
+                Err(name) => (names, None, missing_class_words(&name)),
+            }
+        }
+        None => (Vec::new(), None, String::new()),
+    };
+    let chosen = class.and_then(|i| classes.get(i).cloned());
     let save_blocked = save_blocked(&app.analysis);
     let draft_view = draft::view(app);
     let (volume_blocked, volume_run) = (export::why_not(app).map(str::to_string), export::run_view(app));
@@ -1864,8 +1914,8 @@ fn count_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
         (Shown::Other, None) => (0, 0),
     };
     let count = table.map(|_| summary.total);
-    let classes = classifier_for_count(&app.analysis).map(|(c, _)| c.classes.clone());
-    let surface = surface_view(&app.analysis.count, app.analysis.settings.as_ref(), classes.as_deref());
+    let specimen = classifier_for_count(&app.analysis).map(|(c, _)| app.analysis.classes_of(c).1);
+    let surface = surface_view(&app.analysis.count, app.analysis.settings.as_ref(), specimen);
     let s = &mut app.analysis.count;
     let tiling_line = match (s.shown, &s.other) {
         (Shown::Other, Some(o)) => o.tiling_line.clone(),
@@ -1903,6 +1953,9 @@ fn count_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
         tiling_line,
         has_classifier_result: has_classifier,
         classifier_line: counts_with.unwrap_or_default(),
+        classes,
+        class,
+        class_warning,
         save_blocked,
         draft: draft_view,
         volume_blocked,
@@ -1938,7 +1991,7 @@ fn count_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
     }
     if count.is_some() {
         ui.add_space(4.0);
-        let line = ui.add(egui::Label::new(egui::RichText::new(method_line(s)).small()).wrap());
+        let line = ui.add(egui::Label::new(egui::RichText::new(method_line(s, chosen.as_deref())).small()).wrap());
         tip(line, "count.method");
         legend(ui, !app.analysis.count.dropped().is_empty());
     }
@@ -1951,6 +2004,7 @@ fn count_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
         }
         Some(CountAction::SetSurface) => change_surface(app, ui.ctx()),
         Some(CountAction::CountFromClassifier) => start_count(app, ui.ctx()),
+        Some(CountAction::SetClass(i)) => set_count_class(app, i),
         Some(CountAction::SaveResult) => save(app),
         Some(CountAction::LoadDraft) => draft::load(app),
         Some(CountAction::DiscardDraft) => draft::discard(app),
@@ -1963,6 +2017,27 @@ fn count_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
             }
         }
         None => {}
+    }
+}
+
+/// The user chose the class to count. The count on the screen stays: the settings change, so
+/// that a count of another class shows as not current.
+fn set_count_class(app: &mut RvoxApp, index: usize) {
+    let Some((classifier, class)) = classifier_for_count(&app.analysis)
+        .and_then(|(c, _)| Some((c.name.clone(), c.classes.get(index)?.name.clone())))
+    else {
+        return;
+    };
+    if let Err(e) = app.analysis.choose_class(&classifier, &class) {
+        app.state.warn(format!("The class to count could not be kept in the project: {e}"));
+    }
+    let classes = classifier_for_count(&app.analysis).map(|(c, _)| app.analysis.classes_of(c));
+    if let (Some(classes), Some(mut settings)) = (classes, app.analysis.settings) {
+        (settings.particle_class, settings.specimen_class) = classes;
+        let own = app.analysis.count.own_settings;
+        set_settings(app, settings, own);
+    } else {
+        app.analysis.touch();
     }
 }
 

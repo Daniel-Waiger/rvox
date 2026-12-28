@@ -34,6 +34,7 @@ use std::time::Duration;
 const NO_PROJECT: &str = "Run on all needs an open project.";
 const NO_CLASSIFIER: &str = "Run on all needs a saved classifier in use. Train one on the Slice view tab and save it, or choose one under Classifiers.";
 const NO_SIZE: &str = "Run on all needs the smallest object of the project, so that every scan is counted with the same size limits. Set it in the Project section.";
+const NO_CLASS: &str = "Run on all: the class to count is not in the classifier. Choose it in the Count section on the 3D view tab.";
 const COUNT_RUNS: &str = "Wait until the count of the open scan has ended.";
 
 // ------------------------------------------------------------------ plain data
@@ -101,6 +102,8 @@ type Report = (usize, Result<Counted, Failure>);
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Tally {
     total: usize,
+    /// The name of the class that the run counts.
+    class: String,
     /// Scans whose result is stored.
     counted: usize,
     /// Scan id and reason.
@@ -122,6 +125,9 @@ impl Tally {
     /// The line about the end of a run, with the names that `name` gives for the scan ids.
     fn summary(&self, name: &dyn Fn(&str) -> String) -> String {
         let mut text = format!("Counted {}.", self.counted_of_total());
+        if !self.class.is_empty() {
+            text.push_str(&format!(" Counted class: \"{}\".", self.class));
+        }
         if !self.grey.is_empty() {
             text.push_str(&format!(" {} with other grey values than the training scans.", self.grey.len()));
         }
@@ -188,13 +194,13 @@ fn run_settings(
     in_force: Option<CountSettings>,
     diameter_um: Option<f64>,
     voxel_um: Option<f64>,
-    classifier: &PixelClassifier,
+    classes: (u8, Option<u8>),
 ) -> Option<CountSettings> {
     let mut s = match in_force {
         Some(s) => s,
-        None => project::default_settings(diameter_um?, voxel_um?, Some(classifier)),
+        None => project::default_settings(diameter_um?, voxel_um?, classes),
     };
-    (s.particle_class, s.specimen_class) = super::class_indices(&classifier.classes);
+    (s.particle_class, s.specimen_class) = classes;
     // Without a specimen class the surface rule cannot act; the stored settings then say so.
     if s.specimen_class.is_none() {
         s.shell_um = None;
@@ -294,6 +300,7 @@ fn count_one(plan: &Plan, item: &Item, cancel: &CancelToken, now: &Now) -> Resul
         surface: plan.settings.shell_um.map(|um| (um, plan.settings.shell_side)),
         diameter_um: None,
         split: plan.settings.split.is_some(),
+        classes: (plan.settings.particle_class, plan.settings.specimen_class),
     };
     match job::run_count(input, cancel, &now.count) {
         Ok(out) => Ok(Counted { labels: side, table: out.result.table, step, grey }),
@@ -452,8 +459,13 @@ fn ready(app: &RvoxApp) -> Result<Ready, &'static str> {
         return Err(COUNT_RUNS);
     }
     let voxel = p.datasets.first().map(|d| d.voxel_um.into_iter().fold(f64::INFINITY, f64::min));
-    let settings = run_settings(app.analysis.settings, p.target.map(|t| t.diameter_um), voxel, model).ok_or(NO_SIZE)?;
+    let classes = super::class_indices(&model.classes, app.analysis.chosen_class(&model.name)).map_err(|_| NO_CLASS)?;
+    let settings = run_settings(app.analysis.settings, p.target.map(|t| t.diameter_um), voxel, classes).ok_or(NO_SIZE)?;
     Ok(Ready { folder: w.store().folder().to_path_buf(), classifier: classifier.clone(), model: model.clone(), settings })
+}
+
+fn class_name(model: &PixelClassifier, class: u8) -> String {
+    model.classes.get(usize::from(class)).map_or_else(String::new, |c| c.name.clone())
 }
 
 /// What the confirm window shows.
@@ -483,7 +495,7 @@ fn dialog_view(app: &RvoxApp, ready: &Ready) -> RunAllView {
     ));
     let count = |f: &dyn Fn(&ScanState) -> bool| scans.iter().filter(|s| f(s)).count() as u32;
     RunAllView {
-        classifier: format!("{} v{}", c.name, c.version),
+        classifier: format!("{} v{}, class \"{}\"", c.name, c.version, class_name(&ready.model, ready.settings.particle_class)),
         all: scans.len() as u32,
         without_current: count(&|s| !s.current),
         reviewed_all: count(&|s| s.reviewed),
@@ -558,6 +570,10 @@ fn start(app: &mut RvoxApp, ctx: &egui::Context, only_without_current: bool) {
         app.analysis.settings = Some(r.settings);
         app.analysis.touch();
     }
+    let class = class_name(&r.model, r.settings.particle_class);
+    if let Err(e) = app.analysis.choose_class(&r.model.name, &class) {
+        app.state.warn(format!("The class to count could not be kept in the project: {e}"));
+    }
     let mut load = app.state.effective_load_options();
     load.preview = false;
     let cache = if load.use_cache { app.state.ensure_cache() } else { None };
@@ -611,7 +627,7 @@ fn start(app: &mut RvoxApp, ctx: &egui::Context, only_without_current: bool) {
         now,
         thread: Some(thread),
         marked: None,
-        tally: Tally { total, ..Default::default() },
+        tally: Tally { total, class, ..Default::default() },
         datasets,
         greys: Vec::new(),
     });
@@ -928,7 +944,7 @@ mod tests {
     }
 
     fn settings() -> CountSettings {
-        run_settings(None, Some(30.0), Some(5.0), &classifier()).unwrap()
+        run_settings(None, Some(30.0), Some(5.0), (1, Some(0))).unwrap()
     }
 
     /// Run the chosen scans as the window does, without a window. `after` is called after each
@@ -976,6 +992,37 @@ mod tests {
     }
 
     #[test]
+    fn run_on_all_counts_the_chosen_class() {
+        let mut f = fixture();
+        let chosen = |counted_class: &str| {
+            let classes = crate::app::analysis::class_indices(&classifier().classes, Some(counted_class)).unwrap();
+            run_settings(None, Some(30.0), Some(5.0), classes).unwrap()
+        };
+        let count = |f: &mut Fixture, settings: CountSettings| {
+            let items = prepare(&mut f.w, &f.ids[..1], &f.classifier, &settings.text());
+            let labels = items[0].labels.clone().unwrap();
+            let load = LoadOptions { preview: false, use_cache: false, ..Default::default() };
+            let plan = Plan { items, classifier: classifier(), settings, load, cache: None, compute: Compute::cpu() };
+            let mut table = None;
+            work(&plan, &CancelToken::new(), &Mutex::new(Now::default()), |(_, result)| {
+                let counted = result.ok().unwrap();
+                store(&mut f.w, &f.ids[0], &labels, &f.classifier, &settings, &counted).unwrap();
+                table = Some(counted.table);
+            });
+            table.unwrap()
+        };
+        // The bright balls, then the dim ground.
+        let balls = count(&mut f, chosen("particle"));
+        assert_eq!((balls.objects().len(), balls.summary().counted_class.as_str()), (2, "particle"));
+        let row = f.w.rows(None, &chosen("particle").text()).remove(0);
+        assert_eq!((row.summary.unwrap().counted_class.as_str(), row.result), ("particle", ResultStatus::Current));
+        // With another class chosen, the stored result of the same classifier version is old.
+        assert!(matches!(f.w.rows(None, &chosen("specimen").text()).remove(0).result, ResultStatus::Stale(_)));
+        let ground = count(&mut f, chosen("specimen"));
+        assert_eq!((ground.objects().len(), ground.summary().counted_class.as_str()), (1, "specimen"));
+    }
+
+    #[test]
     fn a_failed_scan_does_not_stop_the_run() {
         let mut f = fixture();
         let tally = run(&mut f, true, &CancelToken::new(), |_| {});
@@ -1017,17 +1064,16 @@ mod tests {
 
     #[test]
     fn settings_of_a_run() {
-        let c = classifier();
         let made = settings();
         assert_eq!((made.particle_class, made.specimen_class), (1, Some(0)));
         // The limits are 0.7 and 1.25 times the smallest object of 30 um.
         assert_eq!((made.rules.min_diameter_um, made.rules.max_diameter_um), (21.0, 37.5));
-        // Settings in force are kept; only the classes follow the classifier.
+        // Settings in force are kept; only the classes follow the choice of the classifier.
         let mut mine = made;
         mine.rules.max_diameter_um = 99.0;
         mine.particle_class = 0;
-        let used = run_settings(Some(mine), None, None, &c).unwrap();
+        let used = run_settings(Some(mine), None, None, (1, Some(0))).unwrap();
         assert_eq!((used.rules.max_diameter_um, used.particle_class), (99.0, 1));
-        assert!(run_settings(None, None, Some(5.0), &c).is_none());
+        assert!(run_settings(None, None, Some(5.0), (1, None)).is_none());
     }
 }

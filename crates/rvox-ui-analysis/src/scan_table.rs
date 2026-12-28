@@ -79,6 +79,8 @@ pub struct ScanTableView {
     pub blind: bool,
     /// A run is going; "Run on all" is off.
     pub running: bool,
+    /// Which class the shown results counted, in one line below the table; empty = not known.
+    pub counted: String,
 }
 
 /// What the user typed and chose.
@@ -321,6 +323,10 @@ pub fn scan_table(ui: &mut Ui, view: &ScanTableView, state: &mut ScanTableState)
             }
         });
     });
+    if !view.counted.is_empty() {
+        ui.add_space(4.0);
+        tip(ui.add(egui::Label::new(&view.counted).wrap()), "scans.counted-class");
+    }
     action
 }
 

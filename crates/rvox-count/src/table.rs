@@ -180,6 +180,11 @@ impl ObjectTable {
         self.summary.method = method.to_string();
     }
 
+    /// The name of the class whose voxels were counted ([`ResultSummary::counted_class`]).
+    pub fn set_counted_class(&mut self, class: &str) {
+        self.summary.counted_class = class.to_string();
+    }
+
     /// Surface area of the specimen in square millimetres. A value that is not a number or
     /// is negative is stored as "unknown".
     pub fn set_surface_mm2(&mut self, area: Option<f64>) {
@@ -374,6 +379,7 @@ impl ObjectTable {
             serde_json::from_str(&text).map_err(|e| Error::invalid(format!("{}: {e}", path.display())))?;
         let mut summary = summarize(&objects, stored.method.clone(), stored.single_volume_um3, stored.surface_mm2);
         summary.checked = stored.checked;
+        summary.counted_class = stored.counted_class.clone();
         // Numbers with decimals are compared with a small slack: JSON reading can change the
         // last digit.
         let mean_differs = match (summary.mean_diameter_um, stored.mean_diameter_um) {
@@ -395,7 +401,9 @@ impl ObjectTable {
     fn recount(&mut self) {
         let method = std::mem::take(&mut self.summary.method);
         let checked = self.summary.checked;
+        let counted_class = std::mem::take(&mut self.summary.counted_class);
         self.summary = summarize(&self.objects, method, self.summary.single_volume_um3, self.summary.surface_mm2);
         self.summary.checked = checked;
+        self.summary.counted_class = counted_class;
     }
 }

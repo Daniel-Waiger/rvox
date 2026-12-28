@@ -2,7 +2,7 @@
 //! count from a classifier. No egui and no GPU handles of the window here, so it can be tested.
 
 use rvox_core::{
-    CancelToken, ClassDef, ClipBox, ClipPlane, Dims, ObjectRecord, PixelClassifier, Progress, RenderMode,
+    CancelToken, ClipBox, ClipPlane, Dims, ObjectRecord, PixelClassifier, Progress, RenderMode,
     RenderSettings, Result, TfLut, Volume, VoxelBox,
 };
 use crate::app::analysis::train::setup::{at_voxel_size, feature_window};
@@ -147,12 +147,9 @@ pub fn median_diameter(objects: &[ObjectRecord], least_um: f64) -> Option<f64> {
     }
 }
 
-pub(in crate::app) use crate::app::analysis::class_indices;
-
 /// New settings for particles of about `diameter_um`.
-pub fn settings_for(volume: &Volume, diameter_um: f64, classes: Option<&[ClassDef]>, split: bool) -> CountSettings {
+pub fn settings_for(volume: &Volume, diameter_um: f64, (particle, specimen): (u8, Option<u8>), split: bool) -> CountSettings {
     let voxel = volume.spacing_um().into_iter().fold(f64::INFINITY, f64::min);
-    let (particle, specimen) = classes.map_or((1, None), class_indices);
     let mut s = CountSettings { specimen_class: specimen, ..CountSettings::for_object(diameter_um, voxel, particle) };
     if !split {
         s.split = None;
@@ -311,6 +308,8 @@ pub struct CountInput {
     /// Particle size to use when there are no settings, when one is known.
     pub diameter_um: Option<f64>,
     pub split: bool,
+    /// The counted class and the specimen class, for settings that are made here.
+    pub classes: (u8, Option<u8>),
 }
 
 /// The progress of the two steps.
@@ -358,7 +357,7 @@ impl Drop for Running {
 
 pub fn run_count(input: CountInput, cancel: &CancelToken, progress: &CountProgress) -> Result<CountOutput> {
     let _running = Running::start();
-    let CountInput { volume, classifier, labels, settings, surface, diameter_um, split } = input;
+    let CountInput { volume, classifier, labels, settings, surface, diameter_um, split, classes } = input;
     let voxel = volume.spacing_um().into_iter().fold(f64::INFINITY, f64::min);
     let mut used_gpu = false;
     let mut class_list = None;
@@ -374,7 +373,6 @@ pub fn run_count(input: CountInput, cancel: &CancelToken, progress: &CountProgre
     }
     progress.second.store(true, Ordering::Relaxed);
 
-    let classes = class_list.as_deref();
     // The surface rule of the user goes into whatever settings are used. Without a specimen
     // class it cannot act, and the settings then say so.
     let ruled = |mut s: CountSettings| {
@@ -385,25 +383,25 @@ pub fn run_count(input: CountInput, cancel: &CancelToken, progress: &CountProgre
         s
     };
     let settings = settings.map(ruled);
-    let settings_for = |volume: &Volume, d: f64, classes: Option<&[ClassDef]>, split: bool| ruled(settings_for(volume, d, classes, split));
+    let settings_for = |volume: &Volume, d: f64| ruled(settings_for(volume, d, classes, split));
     let (settings, result, settings_made) = match (settings, diameter_um) {
         (Some(s), _) => {
             let r = count_from_labels(&labels, &volume, &s, cancel, Some(&progress.objects))?;
             (s, r, false)
         }
         (None, Some(d)) => {
-            let s = settings_for(&volume, d, classes, split);
+            let s = settings_for(&volume, d);
             let r = count_from_labels(&labels, &volume, &s, cancel, Some(&progress.objects))?;
             (s, r, true)
         }
         (None, None) => {
             // No size is known. A first pass with particles of 16 voxels finds objects; their
             // middle diameter (specks under 3 voxels left out) then gives the real settings.
-            let first = settings_for(&volume, 16.0 * voxel, classes, split);
+            let first = settings_for(&volume, 16.0 * voxel);
             let r = count_from_labels(&labels, &volume, &first, cancel, Some(&progress.objects))?;
             match median_diameter(r.table.objects(), 3.0 * voxel) {
                 Some(d) => {
-                    let s = settings_for(&volume, d, classes, split);
+                    let s = settings_for(&volume, d);
                     progress.objects.set_done(0);
                     let r = count_from_labels(&labels, &volume, &s, cancel, Some(&progress.objects))?;
                     (s, r, true)
@@ -413,6 +411,10 @@ pub fn run_count(input: CountInput, cancel: &CancelToken, progress: &CountProgre
             }
         }
     };
+    let mut result = result;
+    if let Some(class) = class_list.as_ref().and_then(|c| c.get(usize::from(settings.particle_class))) {
+        result.table.set_counted_class(&class.name);
+    }
     Ok(CountOutput { result, settings, settings_made, used_gpu })
 }
 
@@ -420,7 +422,7 @@ pub fn run_count(input: CountInput, cancel: &CancelToken, progress: &CountProgre
 mod tests {
     use super::*;
     use rvox_core::glam::Vec3;
-    use rvox_core::{FeatureKind, Neighbourhood, phantom};
+    use rvox_core::{ClassDef, FeatureKind, Neighbourhood, phantom};
 
     fn lut() -> Arc<TfLut> {
         Arc::new(TfLut::grey_ramp(256))
@@ -477,10 +479,46 @@ mod tests {
 
     #[test]
     fn classes_by_name_or_position() {
+        use crate::app::analysis::class_indices;
         let c = |n: &str| ClassDef { name: n.into(), color: [0; 3] };
-        assert_eq!(class_indices(&[c("Specimen"), c("Background"), c("Particle")]), (2, Some(0)));
-        assert_eq!(class_indices(&[c("a"), c("b")]), (1, None));
-        assert_eq!(class_indices(&[c("a")]), (0, None));
+        // Without a choice: the class of an older program version.
+        assert_eq!(class_indices(&[c("Specimen"), c("Background"), c("Particle")], None), Ok((2, Some(0))));
+        assert_eq!(class_indices(&[c("a"), c("b")], None), Ok((1, None)));
+        assert_eq!(class_indices(&[c("a")], None), Ok((0, None)));
+        // With a choice: that class, whatever the names are.
+        let free = [c("air"), c("wall"), c("bead")];
+        assert_eq!(class_indices(&free, None), Ok((1, None)));
+        assert_eq!(class_indices(&free, Some("bead")), Ok((2, None)));
+        assert_eq!(class_indices(&free, Some("seed")), Err("seed".to_string()));
+        // The specimen class is never the counted one.
+        assert_eq!(class_indices(&[c("Specimen"), c("b")], Some("Specimen")), Ok((0, None)));
+    }
+
+    #[test]
+    fn the_chosen_class_is_counted() {
+        let volume = phantom::cube(48);
+        let dir = tempfile::tempdir().unwrap();
+        let mut classifier = bright_classifier(&volume);
+        classifier.classes[0].name = "air".into();
+        classifier.classes[1].name = "bead".into();
+        let run = |particle: u8| {
+            let input = CountInput {
+                volume: volume.clone(),
+                classifier: Some((classifier.clone(), Compute::cpu())),
+                labels: dir.path().join(format!("labels{particle}.rvseg")),
+                surface: None,
+                settings: Some(CountSettings::for_object(100.0, 10.0, particle)),
+                diameter_um: None,
+                split: true,
+                classes: (particle, None),
+            };
+            run_count(input, &CancelToken::new(), &CountProgress::default()).unwrap().result.table
+        };
+        let bright = run(1);
+        assert_eq!((bright.objects().len(), bright.summary().counted_class.as_str()), (3, "bead"));
+        let dark = run(0);
+        assert_eq!(dark.summary().counted_class, "air");
+        assert_ne!(dark.objects(), bright.objects());
     }
 
     #[test]
@@ -562,6 +600,7 @@ mod tests {
             settings: None,
             diameter_um: None,
             split: true,
+            classes: (1, None),
         };
         let labels = input.labels.clone();
         let out = run_count(input, &CancelToken::new(), &CountProgress::default()).unwrap();
@@ -582,6 +621,7 @@ mod tests {
             surface: None,
             diameter_um: None,
             split: true,
+            classes: (1, None),
         };
         let second = run_count(again, &CancelToken::new(), &CountProgress::default()).unwrap();
         assert_eq!(second.result.table.objects(), out.result.table.objects());

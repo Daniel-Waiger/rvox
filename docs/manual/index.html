@@ -7110,12 +7110,14 @@ In the read-only mode the project tree shows <strong>Read-only: nothing can be c
 </tr>
 </tbody>
 </table>
+<p><a id="scans.counted-class"></a>
+A line below the table names the class that the shown results counted.</p>
 <p><a id="run-on-all"></a></p>
 <h3 id="run-on-all-2">Run on all</h3>
 <p class="short"><strong>In short:</strong> <strong>Run on all...</strong> counts one scan after the other, so that you do not open each scan yourself.</p>
 <p><img alt="The window Run on all scans over the table of the Datasets tab" src="img/09/run-all.png"></p>
 <p><em>The window </em><em>Run on all scans</em><em>. Two scans of the demo project have no result.</em></p>
-<p>It needs a saved classifier in use and the smallest object of the project. A small window asks which scans to count. Each scan is counted with the same size limits, and each result is saved as with <strong>Save result</strong>. While the run goes, the progress shows above the table and the <strong>Count</strong> section is off. A scan that fails does not stop the run. The reason shows at the end.</p>
+<p>It needs a saved classifier in use and the smallest object of the project. It counts the class of <a href="#count.class">Count the class</a>, and the small window names it. A small window asks which scans to count. Each scan is counted with the same size limits, and each result is saved as with <strong>Save result</strong>. While the run goes, the progress shows above the table and the <strong>Count</strong> section is off. A scan that fails does not stop the run. The reason shows at the end.</p>
 <table>
 <thead>
 <tr>
@@ -7348,9 +7350,9 @@ In the read-only mode the project tree shows <strong>Read-only: nothing can be c
 </table>
 <p>The line works in the XY, XZ and YZ planes and in each pane of the <strong>Ortho</strong> layout. Each plane has its own line. The line stays at the same place of the view when you step through the slices, zoom or move the image.</p>
 <p>A press on the handle always moves the line. It does not paint, measure or move the crosshair, also while <strong>Paint</strong> is on. Everywhere else, also on the line itself, the brush and the tools work as usual. A stroke that starts next to the handle goes on across it.</p>
-<p>The class names have a function in the count:</p>
+<p>The classes have a function in the count:</p>
 <ul>
-<li>The objects to count are the voxels of the class <strong>Particle</strong>. Without a class of that name, the program uses a class with "particle", "grain" or "object" in its name. Else it uses the second class.</li>
+<li>The objects to count are the voxels of one class. You choose it with <a href="#count.class">Count the class</a>. You can give your classes any names.</li>
 <li>A class with "specimen" in its name gives the surface area of the specimen.</li>
 </ul>
 <p><a id="train.features"></a></p>
@@ -7693,7 +7695,7 @@ In the read-only mode the project tree shows <strong>Read-only: nothing can be c
 <p>There are two ways to count:</p>
 <ul>
 <li><strong>Pick</strong>: click some particles, then let the program find the others. This needs no classifier and no project.</li>
-<li><strong>Classifier</strong>: the program gives a class to each voxel of the scan and makes objects from the particle class. This needs a trained classifier.</li>
+<li><strong>Classifier</strong>: the program gives a class to each voxel of the scan and makes objects of one class. You <a href="#count.class">choose the class</a>. This needs a trained classifier.</li>
 </ul>
 <p><a id="count.pick"></a></p>
 <h3 id="pick-section">Pick section</h3>
@@ -7812,6 +7814,10 @@ In the read-only mode the project tree shows <strong>Read-only: nothing can be c
 <td>Counts the whole scan. There are two steps: a class for each voxel, then the objects. See <a href="#count.which">Which classifier counts</a>.</td>
 </tr>
 <tr>
+<td><a id="count.class"></a><strong>Count the class</strong></td>
+<td>The class whose voxels are the objects. See <a href="#count.class-choice">The class that is counted</a>.</td>
+</tr>
+<tr>
 <td><a id="count.cancel"></a><strong>Cancel</strong></td>
 <td>Stops the count.</td>
 </tr>
@@ -7838,6 +7844,15 @@ In the read-only mode the project tree shows <strong>Read-only: nothing can be c
 </tbody>
 </table>
 <p class="caution"><strong>CAUTION:</strong> Only <strong>Save result</strong> makes a count a result. Compare uses results only. After a decision in the review, click <strong>Save result</strong> again. Without a project, the program does not keep a count at all.</p>
+<p><a id="count.class-choice"></a></p>
+<h4 id="the-class-that-is-counted">The class that is counted</h4>
+<p class="short"><strong>In short:</strong> <strong>Count the class</strong> says which class holds the objects. Look at it before you count.</p>
+<p>The list shows the classes of the classifier that counts. At the start it shows the class <strong>Particle</strong>. Without a class of that name, it shows a class with "particle", "grain" or "object" in its name, else the second class. Choose another class when your objects are in that class.</p>
+<p>The program keeps the choice for the classifier, with all its versions. In a project, the choice is in the project. <strong>Run on all</strong> uses it. A saved result records the name of the class. The <strong>Datasets</strong> tab and <a href="#compare.sources">Where the numbers come from</a> show it.</p>
+<ul>
+<li>When the class is renamed or removed in a newer version, an amber line says so. The program counts nothing until you choose a class.</li>
+<li>After you choose another class, the stored results of the other class show as older. Count those scans again.</li>
+</ul>
 <p><a id="count.draft"></a></p>
 <h3 id="autosave-and-drafts">Autosave and drafts</h3>
 <p class="short"><strong>In short:</strong> While you work on a scan of a project, the program keeps your count in the project as a draft. Closing the program or a crash does not lose it. A draft is not a result.</p>
@@ -8169,7 +8184,7 @@ In the read-only mode the project tree shows <strong>Read-only: nothing can be c
 </tr>
 <tr>
 <td><a id="compare.sources"></a><strong>Where the numbers come from</strong></td>
-<td>The kind of count, the classifier, the rules, the filters and the scans. Each exported table holds these lines.</td>
+<td>The kind of count, the classifier, the counted class, the rules, the filters and the scans. Each exported table holds these lines.</td>
 </tr>
 </tbody>
 </table>

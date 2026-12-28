@@ -130,6 +130,9 @@ pub struct ClassifiedDraft {
     pub labels_file: Option<PathBuf>,
     /// Label value of the class that was counted.
     pub particle: u8,
+    /// The name of that class; empty in a draft of a program version that did not record it.
+    #[serde(default)]
+    pub counted_class: String,
     pub tiling_line: String,
     pub table: TableDraft,
     /// Objects that the surface rule left out.
@@ -275,6 +278,7 @@ mod tests {
                 classifier: Some(("demo".into(), 2)),
                 labels_file: Some(PathBuf::from("results/a/demo-v2/labels.rvseg")),
                 particle: 2,
+                counted_class: "b".into(),
                 tiling_line: String::new(),
                 table: TableDraft { objects: Vec::new(), checked: true, single_volume_um3: None, surface_mm2: Some(0.5) },
                 dropped: Vec::new(),

@@ -134,6 +134,8 @@ pub struct ComparePoint {
     pub method: String,
     /// The classifier version; 0 for picked objects.
     pub version: u32,
+    /// The class that was counted; empty for picked objects and when it was not recorded.
+    pub class: String,
 }
 
 impl ComparePoint {
@@ -264,6 +266,7 @@ impl Workspace {
             reviewed,
             method: result.classifier_name.clone(),
             version: result.classifier_version,
+            class: summary.counted_class,
         })
     }
 
