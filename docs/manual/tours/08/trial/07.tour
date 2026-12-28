@@ -32,10 +32,12 @@ click train.overlay.uncertainty
 wait 1
 shot uncertainty
 click train.overlay.uncertainty
+section "Classifier" close
 click train.check.strokes
 wait target train.check.confusion timeout=300
 wait 1
 shot strokes
+section "Classifier" open
 click text[1]:"specimen_04"
 wait loaded timeout=300
 wait settled
@@ -72,6 +74,7 @@ click text[1]:"specimen_03"
 wait loaded timeout=300
 wait settled
 tab slice
+section "Classifier" close
 wait target train.check.scan timeout=60
 click train.check.scan
 wait 0.5
@@ -80,6 +83,7 @@ click train.check.score
 wait target train.check.confusion timeout=300
 wait 2
 shot score
+section "Classifier" open
 click text[1]:"specimen_05"
 wait loaded timeout=300
 wait settled

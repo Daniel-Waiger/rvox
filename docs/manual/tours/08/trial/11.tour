@@ -1,75 +1,97 @@
-# Trial of tutorial 11: pick and count objects by hand. No captions, no video: it checks each step of the script
+# Trial of tutorial 11: pick and count objects by hand. No captions, no video: it does the actions of the script
 # scripts/11-*.md on the example data and takes a picture at each check point.
-# Run it as PLAN.md says. It needs no project.
+# Run it as PLAN.md says. It needs no project. RVOX_OBJECTS_EXPORT is an empty folder.
 
 window 1600 900
-open ${RVOX_TUTORIAL_DATA}/specimen_01_spheres
-wait loaded timeout=300
-wait settled
-tab 3d
 panels timeline=off
+open ${RVOX_TUTORIAL_DATA}/specimen_05
+wait loaded timeout=300
+tab 3d
 section "Dataset" close
 section "Load options" close
 section "Transfer function" close
 section "Camera" close
 section "Prediction" close
-camera bottom
-orbit 30 -30
-zoom 1.2
-intensity-window 0.12 0.9
+camera front
+zoom 2.1
+intensity-window 0.25 1.0
 wait settled
-shot k0
-section "Render" close
-render-mode iso
+shot start
+click text:Composite
+wait 0.5
+click text:"Max intensity (MIP)"
 wait settled
-shot k1
-intensity-window 0.72 1.0
+shot mip
+click text:"Max intensity (MIP)"
+wait 0.5
+click text:"Isosurface"
 wait settled
-shot k2
+click text:"0.250"
+key Ctrl+A
+type "0.8"
+key Enter
+wait settled
+shot iso
+click region.section.render
 click count.pick.wand
-click region.viewport@0.412,0.173
-wait 2
-wait settled
-shot k3
-click region.viewport@0.471,0.205
-wait 1
-click region.viewport@0.554,0.728
-wait 2
-wait settled
-shot k4
+click px:768,481
+wait 1.2
+click px:504,659
+wait 1.2
+click px:404,655
+wait 1.2
+shot picked
 click count.pick.find
-wait 6
+wait 14
 wait settled
-shot k5
-click px:610,279
-wait 1.5
-shot m1
-click px:706,441
-wait 1.5
-shot m2
-click px:516,501
-wait 1.5
-shot m3
-click px:557,497
-wait 1.5
-shot m4
-click px:594,407
-wait 1.5
-shot all-picked
-wheel region.panel.side 40 dur=0.3
+shot found
 section "Pick" close
 wait 0.5
-wheel region.panel.side -20 dur=0.5
-wait 1
-click count.review.row
-wait 1
-shot review
-key A
+shot limits
+click count.limit.min
+key Ctrl+A
+type "28"
+key Enter
 wait 0.5
-key A
-wait 0.5
-key A
-wait 0.5
-wheel region.panel.side 40 dur=0.3
+click count.limit.max
+key Ctrl+A
+type "90"
+key Enter
 wait 1
-shot reviewed
+shot limits-set
+section "Count" close
+wait 0.5
+shot queue
+click text:"#30  clump ×2  ·  41 µm  ·  0.50"
+wait 1
+shot last-clump
+# Ten clumps, each one is one large particle on this sheet.
+click count.review.one
+wait 0.7
+click count.review.one
+wait 0.7
+click count.review.one
+wait 0.7
+click count.review.one
+wait 0.7
+click count.review.one
+wait 0.7
+click count.review.one
+wait 0.7
+click count.review.one
+wait 0.7
+click count.review.one
+wait 0.7
+click count.review.one
+wait 0.7
+click count.review.one
+wait 0.7
+shot after-clumps
+section "Count" open
+wait 0.5
+shot count
+click count.export.volume
+wait 0.7
+click count.export.volume.start
+wait 5
+shot exported

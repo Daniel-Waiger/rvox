@@ -1,4 +1,4 @@
-# Trial of tutorial 12: compare groups, opening scene with two scans. No captions, no video: it checks each step of the script
+# Trial of tutorial 12: compare groups, opening scene with three regions of one specimen. No captions, no video: it does the actions of the script
 # scripts/12-*.md on the example data and takes a picture at each check point.
 # Run it as PLAN.md says. The project is opened with RVOX_ANALYSIS_PROJECT. Run 10 first.
 
@@ -23,6 +23,10 @@ wait 0.5
 click text[2]:"A"
 wait 0.5
 # The first "-" is now the grey-value column of the first scan.
+click text[2]:"-"
+wait 0.5
+click text[3]:"A"
+wait 0.5
 click text[2]:"-"
 wait 0.5
 click text[2]:"B"
