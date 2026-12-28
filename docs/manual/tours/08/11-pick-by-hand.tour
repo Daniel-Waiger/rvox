@@ -23,7 +23,7 @@ record start 11-pick-by-hand.mp4 fps=30 quality=60
 title "Pick and count by hand" sub="- Find a view that shows only the particles\n- Pick some particles with the wand\n- Let the program find the others\n- Set the size limits and correct the clumps" dur=8
 
 # 1
-caption "This region is a thin sheet with veins. Particles sit on it as bright spots."
+caption "This region is a thin sheet. Particles sit on it as bright spots."
 wait 8
 # 2
 caption "Set Mode to Max intensity. The particles are white."
@@ -145,7 +145,7 @@ click count.review.one
 move win:0.62,0.93
 wait 3
 # 12
-caption "32 particles. A count by eye gave 36 clear ones on this sheet, and 30 of them are in the 32."
+caption "32 particles. A tool marked 36 clear ones on this sheet, and 30 of them are in the 32."
 wait 0.8
 click region.section.count
 move win:0.62,0.93

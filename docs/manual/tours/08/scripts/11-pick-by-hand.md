@@ -21,7 +21,7 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 
 | No. | Action | Caption on the screen | Wait until you see | Seconds |
 |---|---|---|---|---|
-| 1 | Before the recording: `open`, `camera front`, `zoom 2.1`, window 0.25 to 1, all sections closed but **Render** and **Pick**. | This region is a thin sheet with veins. Particles sit on it as bright spots. | The grey sheet. | 8 |
+| 1 | Before the recording: `open`, `camera front`, `zoom 2.1`, window 0.25 to 1, all sections closed but **Render** and **Pick**. | This region is a thin sheet. Particles sit on it as bright spots. | The grey sheet. | 8 |
 | 2 | Click the **Mode** list, then **Max intensity (MIP)**. | Set Mode to Max intensity. The particles are white. | White spots on the sheet. | 7 |
 | 3 | Set **Mode** to **Isosurface**. Set the lower **Window** value to `0.8`. | Set Mode to Isosurface, and the lower Window value to 0.8. Now only the brightest objects stay. | Small grey objects on black. The sheet is gone. | 10 |
 | 4 | No action. | Here the particles are brighter than all else. So you do not need a classifier. | No change. | 8 |
@@ -32,7 +32,7 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 | 9 | Close **Pick**. Set the limits to `28` and `90`. | Use the same limits as in Tutorial 9: 28 and 90 µm. | **51 particles**, **In 10 clumps**: 29. | 10 |
 | 10 | Close **Count**. Click the row **#30 clump ×2**. | The violet objects are large single particles. The program calls them clumps, because of their volume. | #30 is selected. | 9 |
 | 11 | Click **It is one** 10 times, with 1 s between. | Look at each one and click It is one. | No clump is left in the queue. | 14 |
-| 12 | Open **Count**. Highlight the number. | 32 particles. A count by eye gave 36 clear ones on this sheet, and 30 of them are in the 32. | **32 particles**. | 10 |
+| 12 | Open **Count**. Highlight the number. | 32 particles. A tool marked 36 clear ones on this sheet, and 30 of them are in the 32. | **32 particles**. | 10 |
 | 13 | No action. | Of the six missing ones, five are a little below 28 µm and one is too long. The limits decide. | No change. | 9 |
 | 14 | No action. | Picking is fast for one scan. For many scans, a classifier does the same work each time. | No change. | 8 |
 | 15 | Highlight **Export table...** and the grey button **Save result**. | Without a project you can export the table. To save the count, open a scan of a project. | **Save result** is grey, with a reason below it. | 9 |
@@ -50,7 +50,7 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 | Picks, window points | (768, 481); (504, 659); (404, 655) |
 | Limits | 28 and 90 µm |
 | Results that must show | 3; 97 (110 found); 51; 32 |
-| Count by eye | `reference/specimen_05.csv`: 36 clear |
+| Marked particles | `reference/specimen_05.csv`: 36 clear |
 
 ## Notes for the recorder
 
