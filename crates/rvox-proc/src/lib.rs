@@ -28,6 +28,10 @@
 //!   slice into a `u32` accumulator; [`finish_average_u8`] /
 //!   [`finish_average_u16`] write the rounded mean of `count` slices.
 //!
+//! ## Crop regions
+//! * [`CutPlan`], [`cut`], [`cut_volume`] - a box, cylinder or freeform region (which can be
+//!   turned) as a volume of its own: copied voxel for voxel, or resampled.
+//!
 //! ## CPU slice views
 //! * [`Axis`] `{ X, Y, Z }`, [`slice_dims`], [`slice_count`].
 //!   Orientation: **Z slice** = image as stored (x right, y down, size
@@ -43,10 +47,12 @@
 //! Windows are normalised `[0,1]` floats for frames and raw integer values
 //! for [`to_u8`].
 
+mod cut;
 mod hist;
 mod resample;
 mod slice;
 
+pub use cut::{CutPlan, CutVoxels, MAX_CUT_THREADS, Pixels, SliceWriter, cut, cut_volume};
 pub use hist::{Stats, accumulate_u8, accumulate_u16, auto_window, histogram, otsu_threshold, percentile, stats};
 pub use resample::{
     average_into_u8, average_into_u16, crop, downsample, downsample_to_fit, finish_average_u8, finish_average_u16, to_u8,

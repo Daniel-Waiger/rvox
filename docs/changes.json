@@ -5,6 +5,14 @@
       "date": "2026-12-28",
       "items": [
         {
+          "title": "Cut out a part of a scan and save it as its own scan",
+          "text": [
+            "Mark a part in the 3D view with a box, a cylinder or a drawn outline, and turn it with handles.",
+            "Look at the inside only, then save it as a substack, also from the full-resolution files.",
+            "Mark many parts of one scan, save them all, and add them to an analysis project."
+          ]
+        },
+        {
           "title": "Prediction in 3D is more than 10 times faster",
           "text": [
             "A scan of 3.6 billion voxels took 4 minutes. Now it takes 10 s on two graphics cards, 21 s on one.",

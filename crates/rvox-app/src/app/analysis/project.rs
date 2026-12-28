@@ -656,7 +656,7 @@ fn set_blind(app: &mut RvoxApp, blind: bool) {
 }
 
 /// Add scans to the open project and save it.
-fn add_scans(app: &mut RvoxApp, paths: &[PathBuf]) {
+pub(in crate::app) fn add_scans(app: &mut RvoxApp, paths: &[PathBuf]) {
     if refused_read_only(app) {
         return;
     }

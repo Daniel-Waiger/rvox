@@ -389,3 +389,94 @@ Open, in the order of use:
 - To change the look: `site/assets/site.css` (variables at the top). To change a text: the
   page in `site/pages/`, or the Markdown chapter for manual text.
 
+
+## 15. Work on Windows after the cloud sessions (2026-12-27 and 2026-12-28)
+
+**Releases.** 0.2.0 and 0.2.1 are published. 0.3.0 is a DRAFT (version set, change list
+written); the owner decides when to publish. The in-program updater was used for real once
+(0.2.0 to 0.2.1 on Windows): it worked, and revert was available.
+
+**Added since 0.2.0** (each with tests, help topics, chapter 9 text and a tour in
+`docs/dev/tours/analysis-*.tour`):
+- Training: Live update is a toggle and training starts only on a click (rule of the owner;
+  never start a training silently). Wipe line. Honest checks (`rvox-train/src/check.rs`):
+  held-out strokes and a score on another scan; the old line is "Out-of-bag check". Grey-scale
+  check between scans (`labels/<scan>.grey.json`; the 10 % limit is an assumption). Large
+  feature sizes on a reduced copy (`FeatureSet.version`; 0.2.1 ignores that field).
+- Prediction in 3D (`rvox-app/src/app/analysis/predict3d*`): section Prediction, class filter,
+  export of the class map and one mask per class. The run over a whole scan is in
+  `rvox-train/src/scan/`: its own tree shader (labels only, early stop), 3 tiles in flight per
+  card, a second card of the same model, the picture fills front first, "Only inside the clip
+  box", a stopped run is "Not complete" and cannot be exported. `rvox-forest-gpu` stays the
+  reference; `rvox-train/tests/scan.rs` proves equal classes voxel for voxel.
+  Measured on synthetic scans: 2016 x 2016 x 878 voxels in 231 s before, 10 s on two cards,
+  21 s on one. The profile showed that the card, not the processor, was the limit.
+- Counting: shape limits, surface rule, "Pick and find only what I can see", count without a
+  project, drafts, export of the objects as a volume.
+- Project and Compare: rename and delete groups, project lock with read-only, small-group
+  warning, choice of picked or classifier counts.
+- `rvox diagnostics --benchmark`.
+- Class names and colours are stored in `labels/classes.json` of the project.
+- Program icon: `tools/make_icon.py`.
+
+**Tutorials.** Plan, 13 scripts and findings: `docs/manual/tours/08/` (`PLAN.md`,
+`scripts/`, `FINDINGS.md`, `trial/`). Recording: `make.sh <NN>` writes a recording of 25 to
+60 MB; keep those outside the repository for a video channel; `shrink.sh` writes the small
+copy (3 to 15 MB) that the repository keeps. The example data are reduced copies of two real
+scans with neutral names (`reduce_scan` example of `rvox-app`), kept outside the repository
+and given by `RVOX_TUTORIAL_DATA`. The copies with `_spheres` have test spheres of a known
+number added, because the real scans hold no countable small objects.
+
+**Build rules on the owner's server.** The server stopped with a blue screen six times under
+heavy disk load (a fault of the RAID controller). Since then, and without a further stop:
+- one agent at a time, never two cargo commands at once, `CARGO_BUILD_JOBS=6`;
+- `CARGO_TARGET_DIR` and all scratch files on the one disk that is not behind that controller;
+- commit after every sound step. After an interrupted build, `cargo clean --profile dev`
+  cures linker and compiler faults. A stop can zero a git ref or an index file: check
+  `git fsck` and `git status` in each worktree after a restart.
+- Run tests WITHOUT `RVOX_NO_UPDATE` (the updater tests need it unset); run the program in
+  tests WITH it and with `--tour`.
+- Each analysis tour says in its header which demo project it needs. Tours that need no
+  project fail when `RVOX_ANALYSIS_PROJECT` is set.
+- The draft workflow builds the draft again on every push while the version is unpublished:
+  publish before pushing further changes.
+
+**Open.**
+- Not fixed from `FINDINGS.md`: F4 (the review queue hides a wrong object that has confidence
+  1), F5 (colours of one slice need 1 s; the slice preview does not use the fast way), F10
+  (double-click with Paint on), F11, F13; the stale-classifier warning is lost on restart.
+- Never built: regions of a specimen, several particle types, an object classifier,
+  ground-truth scoring, a full-resolution wand, seam control, readers for other scanner
+  systems, code signing. A saved picked result keeps no voxels.
+- Not tested: 16-bit scans in the analysis, DirectX 12 and a card of 8 GB or less for the
+  whole-scan run, two different card models, integrated graphics, Windows 10 and 11, the
+  update window by hand, file dialogs and real mouse use.
+- Pictures of chapter 9 made before the newer controls; chapter 8 text still describes the
+  old videos until the written tutorials are redone.
+
+## 16. Crop regions and substacks (2026-12-28)
+
+What exists: the section "Crop region" of the 3D view (box, cylinder, freeform outline; handles,
+numbers, undo, a view of the inside only, "Save substack", "Save all"). The design is in
+`DESIGN.md`, "How a part of the volume is cut out"; the manual text is in chapter 2.
+
+| Part | Where |
+|---|---|
+| The region, point test, bounds, spans of a row | `rvox-core/src/crop.rs` (part of the contract: `Project::regions` holds it) |
+| Cut and resampling | `rvox-proc/src/cut.rs` |
+| Inside-only view | `rvox-render/src/crop.rs`, `CROP` in `shader.wgsl` |
+| List, selection, undo | `rvox-app/src/croplist.rs` |
+| Handles | `rvox-app/src/crophandles.rs` |
+| Section, windows, drawing, files | `rvox-app/src/app/crop.rs`, `app/crop/paint.rs`, `app/crop/save.rs` |
+
+- Tours: `docs/dev/tours/crop-region.tour` (needs `RVOX_CROP_EXPORT=<empty folder>`) and
+  `crop-region-project.tour` (a new demo project for each run). Pictures of the manual:
+  `docs/manual/tours/02/crop.sh`, without a dataset. New tour target `by:dx,dy`.
+- Measured on a phantom of 1000 x 1000 x 1000 voxels, 8 bit: a turned region of the whole volume
+  is resampled and written in 6.5 s with 8 threads; a drag of a handle takes the same time per
+  frame with all voxels shown and with "Only inside".
+- Not tested: real scans, a scan of slices above 1 billion voxels at full resolution, a real
+  mouse, the folder dialog, "Show in folder", a graphics card with little memory.
+- Not written: regions in the analysis project (they are in the project file of the viewer and in
+  memory while the program runs), reading a region back from `crop-info.json`, the pick tools
+  together with "Only inside", more than one outline for a region.

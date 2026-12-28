@@ -4,7 +4,7 @@
   python docs/manual/tours/check_anchors_3d.py
 
 It reads docs/dev/help-topics.md and takes the topic ids of these two chapters
-(tabs, dataset, load, status, dialog, viewport, render, clip, camera, each with its .* children).
+(tabs, dataset, load, status, dialog, viewport, render, clip, crop, camera, each with its .* children).
 It proves that
   1. every id has exactly one <a id="..."></a> anchor in 01-get-started.md and 02-3d-view.md,
   2. no other anchor with the same name exists, and no anchor of these chapters lacks a topic
@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 MANUAL = ROOT / "docs" / "manual"
 CHAPTERS = ["01-get-started.md", "02-3d-view.md"]
-PREFIXES = ["tabs", "dataset", "load", "status", "dialog", "viewport", "render", "clip", "camera"]
+PREFIXES = ["tabs", "dataset", "load", "status", "dialog", "viewport", "render", "clip", "crop", "camera"]
 
 
 def topic_ids():

@@ -354,7 +354,7 @@ impl Tour {
     }
 
     fn live<'a>(&'a self, ctx: &'a Context) -> Live<'a> {
-        Live { ctx, screen: self.screen, texts: &self.texts, slices: self.slice_geom }
+        Live { ctx, screen: self.screen, texts: &self.texts, pointer: self.pos, slices: self.slice_geom }
     }
 
     fn resolve(&self, ctx: &Context, t: &Target) -> Result<Pos2, String> {
@@ -529,8 +529,9 @@ impl Tour {
                     *st = Some(MoveState { t0: self.time, start: self.pos, dur: d, via });
                 }
                 let Some(s) = st.as_mut() else { return Ok(Poll::Done) };
-                if targets.len() == 1 {
-                    // A moving target (layout change, animation) is followed.
+                if targets.len() == 1 && !matches!(targets[0].kind, script::TargetKind::By { .. }) {
+                    // A moving target (layout change, animation) is followed. A distance from the
+                    // pointer is taken once, at the start of the move.
                     if let Ok(p) = self.resolve(ctx, &targets[0]) {
                         s.via = vec![p];
                     }
@@ -852,6 +853,7 @@ struct Live<'a> {
     ctx: &'a Context,
     screen: Rect,
     texts: &'a [(String, Rect)],
+    pointer: Pos2,
     slices: [Option<(Pos2, Pos2)>; 3],
 }
 
@@ -869,6 +871,9 @@ impl TargetSource for Live<'_> {
     }
     fn rect_of(&self, id: &str) -> Option<Rect> {
         rvox_ui_help::rect_of(self.ctx, id)
+    }
+    fn pointer(&self) -> Pos2 {
+        self.pointer
     }
     fn texts(&self) -> &[(String, Rect)] {
         self.texts
@@ -950,7 +955,7 @@ impl Tour {
         // Highlights, then the caption, the title and the cursor on top.
         self.highlights.retain(|h| self.time - h.t0 <= h.dur as f64);
         for h in &self.highlights {
-            if let Ok(r) = resolve_rect(&h.target, &Live { ctx, screen, texts: &self.texts, slices: self.slice_geom }) {
+            if let Ok(r) = resolve_rect(&h.target, &Live { ctx, screen, texts: &self.texts, pointer: self.pos, slices: self.slice_geom }) {
                 overlay::paint_highlight(&p, r, (self.time - h.t0) as f32, h.dur);
             }
         }
@@ -991,6 +996,8 @@ impl Tour {
             ("help", "Mouse controls"),
             ("export-done", "Export finished"),
             ("error", "Something went wrong"),
+            ("crop-save", "crop_save"),
+            ("crop-done", "crop_done"),
         ] {
             if let Some(r) = ctx.memory(|m| m.area_rect(egui::Id::unique(title))) {
                 rec(&format!("region.window.{id}"), r);
@@ -1052,7 +1059,7 @@ impl Tour {
             && p.requested.is_none()
             && let Some((crop_targets, pad)) = self.shot_spec.take()
         {
-            let live = Live { ctx, screen: self.screen, texts: &self.texts, slices: self.slice_geom };
+            let live = Live { ctx, screen: self.screen, texts: &self.texts, pointer: self.pos, slices: self.slice_geom };
             let mut rects = Vec::new();
             for t in &crop_targets {
                 match resolve_rect(t, &live) {
@@ -1140,7 +1147,7 @@ mod tests {
         rvox_ui_help::record_rect(&ctx, "render.mode", r);
         rvox_ui_help::record_rect(&ctx, "region.viewport", Rect::from_min_size(pos2(0.0, 50.0), vec2(1000.0, 600.0)));
         let texts = vec![("Line".to_string(), Rect::from_min_size(pos2(10.0, 10.0), vec2(30.0, 14.0)))];
-        let live = Live { ctx: &ctx, screen: Rect::from_min_size(Pos2::ZERO, vec2(1600.0, 900.0)), texts: &texts, slices: [Some((pos2(100.0, 100.0), pos2(300.0, 200.0))), None, None] };
+        let live = Live { ctx: &ctx, screen: Rect::from_min_size(Pos2::ZERO, vec2(1600.0, 900.0)), texts: &texts, pointer: Pos2::ZERO, slices: [Some((pos2(100.0, 100.0), pos2(300.0, 200.0))), None, None] };
         let p = |s: &str| resolve_point(&Target::parse(s).unwrap(), &live);
         assert_eq!(p("render.mode"), Ok(pos2(140.0, 210.0)));
         assert_eq!(p("region.viewport@0.5,0.5"), Ok(pos2(500.0, 350.0)));
