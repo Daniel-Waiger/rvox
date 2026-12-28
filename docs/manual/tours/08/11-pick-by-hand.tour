@@ -1,148 +1,171 @@
 # Video tutorial 11: Pick and count by hand. Script: scripts/11-pick-by-hand.md.
 # Run it through make.sh. Output: 11-pick-by-hand.mp4. It needs no project.
-# The later picks are window points: they hold for this view and this window size.
+# The picks are those of trial/11.tour: window points for a window of 1600 x 900 with the side
+# panel at its start width. Do not change the view before them.
 window 1600 900
 text-scale 1.2
-open ${RVOX_TUTORIAL_DATA}/specimen_01_spheres
+panels timeline=off
+open ${RVOX_TUTORIAL_DATA}/specimen_05
 wait loaded timeout=300
 tab 3d
-panels timeline=off
 section "Dataset" close
 section "Load options" close
 section "Transfer function" close
 section "Camera" close
 section "Prediction" close
-camera bottom
-orbit 30 -30
-zoom 1.2
-intensity-window 0.12 0.9
+camera front
+zoom 2.1
+intensity-window 0.25 1.0
 wait settled
+move win:0.62,0.93
+wait 4
 record start 11-pick-by-hand.mp4 fps=30 quality=60
-title "Pick and count by hand" sub="- Show only the bright objects\n- Pick some objects with the wand\n- Let the program find the others\n- Add the objects that it missed" dur=8
+title "Pick and count by hand" sub="- Find a view that shows only the particles\n- Pick some particles with the wand\n- Let the program find the others\n- Set the size limits and correct the clumps" dur=8
 
 # 1
-caption "The scan is real. The 24 bright spheres are not: a computer added them, so that the right count is known."
-wait 9
-# 2
-caption "When the objects are much brighter than all else, you do not need a classifier."
+caption "This region is a thin sheet with veins. Particles sit on it as bright spots."
 wait 8
-# 3
-caption "In the Render section, set Mode to Isosurface. It draws one surface."
+# 2
+caption "Set Mode to Max intensity. The particles are white."
 wait 1.2
-click text:Composite
-wait 0.9
+click render.mode
+wait 0.7
+click text:"Max intensity (MIP)"
+move win:0.62,0.93
+wait settled
+wait 4
+# 3
+caption "Set Mode to Isosurface, and the lower Window value to 0.8. Now only the brightest objects stay."
+wait 1.2
+click render.mode
+wait 0.7
 click text:"Isosurface"
 wait settled
-wait 2.8
-# 4
-caption "Raise the lower Window value to 0.72. Now only the bright objects stay."
 wait 1.2
-click text:"0.120"
+click text:"0.250"
 key Ctrl+A
-type "0.72" rate=5
-wait 0.3
+type "0.8" rate=5
 key Enter
-wait 0.8
-click text:"0.900"
-key Ctrl+A
-type "1" rate=5
-wait 0.3
-key Enter
+move win:0.62,0.93
 wait settled
-wait 3
+wait 5
+# 4
+caption "Here the particles are brighter than all else. So you do not need a classifier."
+wait 8
 # 5
 caption "In the Pick section, click Wand."
 wait 0.8
 click region.section.render
 wait 0.6
 click count.pick.wand
-wait 2
+wait 3.5
 # 6
-caption "Click three spheres. Each picked object turns amber."
+caption "Click three particles of a usual size. Each one turns amber."
+wait 1.2
+click px:768,481
+wait 1.5
+click px:504,659
+wait 1.5
+click px:404,655
+move win:0.62,0.93
 wait 1
-click region.viewport@0.412,0.173
-wait settled
-wait 1
-click region.viewport@0.471,0.205
-wait settled
-wait 1
-click region.viewport@0.554,0.728
-wait settled
-wait 2.5
-# 7 (the wait for the search is cut)
-caption "Click Find all like these. The program looks for objects of the same size and grey value."
+highlight count.total dur=3 wait=off
+wait 3.5
+# 7
+caption "Click Find all like these. The program looks for objects with a similar size and grey value."
 wait 1.5
 click count.pick.find
-wait 3
-record pause
-wait 12
+move win:0.62,0.93
+wait 4
 wait settled
-record resume
-wait 5
+highlight count.total dur=3 wait=off
+wait 4.5
 # 8
-caption "Violet is a clump: two spheres that touch. The program counts it as 2, from its volume."
-# The pointer shows the objects (a highlight box would cover such a small one).
-wait 1.5
-move px:716,528 dur=1.2
-wait 6
-# 9
-caption "Some spheres are still grey: the program did not take them. Always look for missed objects."
-wait 1
-move px:618,292 dur=0.8
-wait 0.6
-move px:715,454 dur=0.7
-wait 0.6
-move px:602,420 dur=0.7
-wait 0.6
-move px:524,514 dur=0.7
-wait 0.6
-move px:570,514 dur=0.5
-wait 1.5
-# 10
-caption "Click them with the wand. The pair counts as 2."
-wait 1
-click px:610,279
-wait 1.6
-click px:706,441
-wait 1.6
-click px:516,501
-wait 1.6
-click px:557,497
-wait 1.6
-click px:594,407
-wait 3
-# 11
-caption "Three clumps wait in the review. Each one is a pair. Press A to accept it."
+caption "It found 110 more objects. Many are very small: tiny hairs, or noise. At this voxel size nobody can tell."
 wait 0.8
-wheel region.panel.side 40 dur=0.3
-click region.section.pick
-wait 0.4
-wheel region.panel.side -20 dur=0.6
-wait 0.6
-click count.review.row
-wait 1
-key A
-wait 1.2
-key A
-wait 1.2
-key A
+highlight text:"Found by the program" dur=8 wait=off
+highlight text:"110" dur=8 wait=off
 wait 1.5
-# 12
-caption "24: the same as the count of the classifier in Tutorial 9."
-wait 0.5
-wheel region.panel.side 40 dur=0.4
-move region.viewport@0.85,0.3
-highlight text:"24" dur=4
+move px:442,400 dur=1.2
+wait 1.5
+move px:672,408 dur=1.0
+wait 1.5
+move px:891,645 dur=1.0
+wait 2
+move win:0.62,0.93
+# 9
+caption "Use the same limits as in Tutorial 9: 28 and 90 µm."
 wait 1
+section "Pick" close
+wait 1
+click count.limit.min
+key Ctrl+A
+type "28" rate=5
+key Enter
+wait 0.8
+click count.limit.max
+key Ctrl+A
+type "90" rate=5
+key Enter
+move win:0.62,0.93
+wait 1.5
+highlight count.total dur=3 wait=off
+highlight text:"In 10 clumps" dur=3 wait=off
+highlight text:"29 particles, from the clump volume" dur=3 wait=off
+wait 4
+# 10
+caption "The violet objects are large single particles. The program calls them clumps, because of their volume."
+wait 1
+section "Count" close
+wait 1.5
+click text:"#30  clump ×2  ·  41 µm  ·  0.50"
+wait 6
+# 11
+caption "Look at each one and click It is one."
+wait 2
+click count.review.one
+wait 1.1
+click count.review.one
+wait 1.1
+click count.review.one
+wait 1.1
+click count.review.one
+wait 1.1
+click count.review.one
+wait 1.1
+click count.review.one
+wait 1.1
+click count.review.one
+wait 1.1
+click count.review.one
+wait 1.1
+click count.review.one
+wait 1.1
+click count.review.one
+move win:0.62,0.93
+wait 3
+# 12
+caption "32 particles. A count by eye gave 36 clear ones on this sheet, and 30 of them are in the 32."
+wait 0.8
+click region.section.count
+move win:0.62,0.93
+wait 1
+highlight count.total dur=6 wait=off
+wait 8
 # 13
-caption "Picking is fast for a few bright objects. For many scans, a classifier does the same work each time."
+caption "Of the six missing ones, five are a little below 28 µm and one is too long. The limits decide."
 wait 9
 # 14
+caption "Picking is fast for one scan. For many scans, a classifier does the same work each time."
+wait 8
+# 15
 caption "Without a project you can export the table. To save the count, open a scan of a project." pos=top
-wait 1.5
-highlight text:"Export table..." dur=3
-highlight text:"Save result" dur=3.5
-wait 1
+wait 0.8
+highlight count.export dur=7 wait=off
+highlight count.save dur=7 wait=off
+move count.save@0.5,0.5 dur=1.0
+wait 8
+move win:0.62,0.93
 caption
 title "You can count bright objects in one scan without training." sub="Next: Tutorial 12, Compare groups" dur=7
 record stop

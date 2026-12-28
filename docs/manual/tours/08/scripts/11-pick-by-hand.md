@@ -1,6 +1,6 @@
 # Tutorial 11: Pick and count by hand
 
-Length: 2:31 minutes. Data: `specimen_05`. Trial tour: `trial/11.tour`.
+Length: 3:03 minutes (recorded). Data: `specimen_05`. Recording tour: `11-pick-by-hand.tour`.
 
 ## What this tutorial shows
 
