@@ -42,7 +42,7 @@ click px:404,655
 wait 1.2
 shot picked
 click count.pick.find
-wait 14
+wait 6
 wait settled
 shot found
 section "Pick" close
