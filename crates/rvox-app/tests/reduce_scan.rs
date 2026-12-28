@@ -56,7 +56,7 @@ fn a_crop_reads_only_its_box_and_gives_the_same_voxels() {
     let file = tmp.path().join("scan.nrrd");
     rvox_formats::write_nrrd(&file, &rvox_core::phantom::cube(32)).unwrap();
     // A slice outside the box that cannot be read does no harm.
-    std::fs::write(scan.join("scan_rec0002.bmp"), std::fs::read(scan.join("scan_rec0002.bmp")).unwrap()[..200].to_vec()).unwrap();
+    std::fs::write(scan.join("scan_rec0002.bmp"), &std::fs::read(scan.join("scan_rec0002.bmp")).unwrap()[..200]).unwrap();
     for (n, reduced, crop) in [(0, ["1", "1"], "5,19,8,30,10,31"), (1, ["1", "2"], "2,9,4,15,5,16"), (2, ["2", "2"], "1,8,0,8,3,8")] {
         let make = |from: &std::path::Path, to: String| {
             let to = tmp.path().join(to);
