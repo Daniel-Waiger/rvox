@@ -482,7 +482,7 @@ CAUTION: The decisions are a draft until you save them. The comparison does not 
 
 **What a review does not show.** The queue holds only objects that the program doubts. When the program is sure and wrong, you do not see it. In the reference, one clear particle is long, so the shape limit takes it out, and it never comes up. Look over the 3D view for bright objects without a colour.
 
-**How good is 53?** We do not know: no person has counted this part by hand. A first look by eye, made by the software assistant that helped to write this text, gave 42 clear particles, and a second look gave 53. Two looks, two numbers: near 28 µm nobody can say for sure what is a particle and what is the base of a hair. In a real study, one or two persons count a few parts by hand, without knowing the result of the program, and you report how well the numbers agree.
+**How good is 53?** We do not know: no person has counted this part by hand. A software assistant that helped to write this text marked the clear particles in a list of bright spots: 42 at the first look, 53 at the second. Two looks, two numbers: near 28 µm nobody can say for sure what is a particle and what is the base of a hair. In a real study, one or two persons count a few parts by hand, without knowing the result of the program, and you report how well the numbers agree.
 
 *Videos: Tutorial 9, Count with a classifier, and Tutorial 10, Count all scans and review.*
 

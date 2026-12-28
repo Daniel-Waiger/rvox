@@ -5346,7 +5346,7 @@ From cache:   yes
 <li><a href="#chapter-08">Tutorials</a></li>
 </ul></section>
 <section id="chapter-08"><h1>Tutorials</h1>
-<p>This chapter has 13 written tutorials, one for each video. Tutorials 1 to 4 show the viewer, and Tutorials 5 to 12 are one course about the analysis. Tutorial 13 is about updates, shared projects and speed.</p>
+<p>This chapter has 13 written tutorials, one for each video. Tutorials 1 to 4 show the viewer, and Tutorials 5 to 12 are one course about the analysis. Tutorial 13 is about updates, sharing and speed.</p>
 <p>In this chapter:
 <a href="#tutorial.list">The 13 tutorials</a> -
 <a href="#before-you-start">Before you start</a> -
@@ -5443,7 +5443,7 @@ From cache:   yes
 <tr>
 <td>10</td>
 <td><a href="#tutorial.10">Count all scans and review</a></td>
-<td>3:43</td>
+<td>3:42</td>
 <td>project <code>particle_study</code>, with <code>specimen_06</code> to <code>specimen_14</code> added</td>
 <td>9</td>
 </tr>
@@ -5476,7 +5476,7 @@ From cache:   yes
 <p><strong>The example data.</strong> <code>specimen_01</code> and <code>specimen_02</code> are two scans at a quarter of their resolution: 14.17 µm for each voxel. <code>specimen_03</code> to <code>specimen_14</code> are 12 regions of one specimen, at 6.68 µm for each voxel. Each region is one scan of the project.</p>
 <p><strong>What a region is not.</strong> The 12 regions are not 12 specimens. A comparison of these regions is an example, not a finding.</p>
 <p><strong>Your numbers.</strong> If you use your own data, your numbers are different. A stroke that you paint by hand is never exactly the stroke of the video. Then the numbers of Tutorials 6 to 10 and 12 are different too.</p>
-<p><strong>The counts by eye.</strong> Some tutorials compare a count of the program with a count by eye. A software tool made these counts, not a person. A count by eye is not a known truth.</p>
+<p><strong>The marked particles.</strong> Some tutorials compare a count of the program with particles that a software tool marked in a list of bright spots. A person did not count them. These marks are not a known truth.</p>
 <p class="note"><strong>NOTE:</strong> The videos show a pointer and captions. The program draws them only in the videos. A click is a click with the left button.</p>
 <hr>
 <p><a id="tutorial.1"></a></p>
@@ -6280,7 +6280,7 @@ From cache:   yes
 <li>Count the particles of the whole region.</li>
 <li>What the size and shape limits do.</li>
 <li>Why small particles are missed.</li>
-<li>Compare with a count by eye.</li>
+<li>Check the count against a list of marked particles.</li>
 </ul>
 <p><strong>Before you start</strong></p>
 <ul>
@@ -6359,8 +6359,8 @@ From cache:   yes
 </ol>
 <p>The number changed only a little, from 62 to 67. Is the count better? Look at the parts. Version 1 counted 39 objects, and version 2 counts 48.</p>
 <p>Version 2 has <strong>In 9 clumps</strong>: 28 particles. The other 19 particles of the difference come from clumps. The program thinks that a large object is many small ones.</p>
-<h3 id="compare-with-a-count-by-eye">Compare with a count by eye</h3>
-<p>A count by eye of this region gave 42 clear particles. A second look gave 53. Some small bright spots are doubtful, and this is normal for real data.</p>
+<h3 id="check-against-the-marked-particles">Check against the marked particles</h3>
+<p>A software tool marked 42 clear particles of this region, from a list of bright spots. A second look gave 53. Some small bright spots are doubtful, and this is normal for real data.</p>
 <p>Version 2 found 38 of the 42 clear particles. Version 1 found 30. Compare the places, not only the numbers.</p>
 <ol start="19">
 <li>
@@ -6376,7 +6376,7 @@ From cache:   yes
 <p><a id="tutorial.10"></a></p>
 <h2 id="tutorial-10-count-all-scans-and-review">Tutorial 10: Count all scans and review</h2>
 <p><video controls preload="none" poster="img/08/video-10.jpg" aria-label="Video 10: Count all scans and review. A frame of the video with the title."><source src="video/10-review-a-count.mp4" type="video/mp4"></video></p>
-<p><em>Click the picture to play the video (3:43).</em></p>
+<p><em>Click the picture to play the video (3:42).</em></p>
 <p><strong>What this tutorial shows</strong></p>
 <ul>
 <li>Count all other scans with one click.</li>
@@ -6488,7 +6488,7 @@ From cache:   yes
 <p>The mark <strong>R</strong> of the scan turns green.</p>
 </li>
 </ol>
-<p>40 of the 42 clear particles of the count by eye are now in the count.</p>
+<p>40 of the 42 clear particles that the tool marked for Tutorial 9 are now in the count.</p>
 <h3 id="what-the-review-does-not-show">What the review does not show</h3>
 <p>One of the two missing particles is long. A limit rejects it, and the program is sure. So it was never in the review.</p>
 <p><img alt="The 3D view with the pointer at a grey object that has no colour." src="img/08/t10-missed.jpg"></p>
@@ -6523,7 +6523,7 @@ From cache:   yes
 <li>Open <code>specimen_05</code> on the <strong>3D view</strong> tab. Click <strong>Front</strong> and zoom in.</li>
 <li>Set the <strong>Window</strong> to 0.25 and 1. Close all sections except <strong>Render</strong> and <strong>Pick</strong>.</li>
 </ul>
-<p>This region is a thin sheet with veins. Particles sit on it as bright spots.</p>
+<p>This region is a thin sheet. Particles sit on it as bright spots.</p>
 <h3 id="show-only-the-particles">Show only the particles</h3>
 <ol>
 <li>
@@ -6589,7 +6589,7 @@ From cache:   yes
 </ol>
 <p><img alt="The count of 32 particles and the coloured objects." src="img/08/t11-count.png"></p>
 <p><em>The count after the decisions about the clumps.</em></p>
-<p>A count by eye gave 36 clear particles on this sheet. 30 of them are in the 32. Of the six missing particles, five are a little below 28 µm and one is too long. The limits decide.</p>
+<p>A software tool marked 36 clear particles on this sheet. 30 of them are in the 32. Of the six missing particles, five are a little below 28 µm and one is too long. The limits decide.</p>
 <p>The queue still lists other objects that are close to a limit. Look at them too before you use a count.</p>
 <h3 id="keep-the-result">Keep the result</h3>
 <ol start="16">

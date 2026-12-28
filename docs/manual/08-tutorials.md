@@ -1,6 +1,6 @@
 # Tutorials
 
-This chapter has 13 written tutorials, one for each video. Tutorials 1 to 4 show the viewer, and Tutorials 5 to 12 are one course about the analysis. Tutorial 13 is about updates, shared projects and speed.
+This chapter has 13 written tutorials, one for each video. Tutorials 1 to 4 show the viewer, and Tutorials 5 to 12 are one course about the analysis. Tutorial 13 is about updates, sharing and speed.
 
 In this chapter:
 [The 13 tutorials](#tutorial.list) -
@@ -34,7 +34,7 @@ In this chapter:
 | 7 | [Check a classifier](#tutorial.7) | 4:23 | project `particle_study` | 6 |
 | 8 | [The prediction in 3D](#tutorial.8) | 3:23 | project `particle_study` | 6 |
 | 9 | [Count with a classifier](#tutorial.9) | 3:38 | project `particle_study` | 6 |
-| 10 | [Count all scans and review](#tutorial.10) | 3:43 | project `particle_study`, with `specimen_06` to `specimen_14` added | 9 |
+| 10 | [Count all scans and review](#tutorial.10) | 3:42 | project `particle_study`, with `specimen_06` to `specimen_14` added | 9 |
 | 11 | [Pick and count by hand](#tutorial.11) | 3:03 | `specimen_05` | 1 |
 | 12 | [Compare groups](#tutorial.12) | 4:05 | project `particle_study`, 12 scans | 9 and 10 |
 | 13 | [Updates, sharing and speed](#tutorial.13) | 2:14 | project `particle_study` | 5 |
@@ -50,7 +50,7 @@ Do the tutorials in the order of their numbers. If you have only a few bright ob
 
 **Your numbers.** If you use your own data, your numbers are different. A stroke that you paint by hand is never exactly the stroke of the video. Then the numbers of Tutorials 6 to 10 and 12 are different too.
 
-**The counts by eye.** Some tutorials compare a count of the program with a count by eye. A software tool made these counts, not a person. A count by eye is not a known truth.
+**The marked particles.** Some tutorials compare a count of the program with particles that a software tool marked in a list of bright spots. A person did not count them. These marks are not a known truth.
 
 NOTE: The videos show a pointer and captions. The program draws them only in the videos. A click is a click with the left button.
 
@@ -887,7 +887,7 @@ For the controls, see [Prediction in 3D](09-analysis.md#predict), [Show only the
 - Count the particles of the whole region.
 - What the size and shape limits do.
 - Why small particles are missed.
-- Compare with a count by eye.
+- Check the count against a list of marked particles.
 
 **Before you start**
 
@@ -968,9 +968,9 @@ The number changed only a little, from 62 to 67. Is the count better? Look at th
 
 Version 2 has **In 9 clumps**: 28 particles. The other 19 particles of the difference come from clumps. The program thinks that a large object is many small ones.
 
-### Compare with a count by eye
+### Check against the marked particles
 
-A count by eye of this region gave 42 clear particles. A second look gave 53. Some small bright spots are doubtful, and this is normal for real data.
+A software tool marked 42 clear particles of this region, from a list of bright spots. A second look gave 53. Some small bright spots are doubtful, and this is normal for real data.
 
 Version 2 found 38 of the 42 clear particles. Version 1 found 30. Compare the places, not only the numbers.
 
@@ -993,7 +993,7 @@ For the controls, see [Count](09-analysis.md#count), [Count from the classifier]
 
 [![Video 10: Count all scans and review. A frame of the video with the title.](img/08/video-10.jpg)](video/10-review-a-count.mp4)
 
-*Click the picture to play the video (3:43).*
+*Click the picture to play the video (3:42).*
 
 **What this tutorial shows**
 
@@ -1086,7 +1086,7 @@ The video makes these 24 decisions. Your objects have other numbers.
 
     The mark **R** of the scan turns green.
 
-40 of the 42 clear particles of the count by eye are now in the count.
+40 of the 42 clear particles that the tool marked for Tutorial 9 are now in the count.
 
 ### What the review does not show
 
@@ -1132,7 +1132,7 @@ For the controls, see [Add scans](09-analysis.md#scans.add), [Run on all](09-ana
 - Open `specimen_05` on the **3D view** tab. Click **Front** and zoom in.
 - Set the **Window** to 0.25 and 1. Close all sections except **Render** and **Pick**.
 
-This region is a thin sheet with veins. Particles sit on it as bright spots.
+This region is a thin sheet. Particles sit on it as bright spots.
 
 ### Show only the particles
 
@@ -1198,7 +1198,7 @@ NOTE: Pick particles of a usual size. A very large pick becomes a clump, and it 
 
 *The count after the decisions about the clumps.*
 
-A count by eye gave 36 clear particles on this sheet. 30 of them are in the 32. Of the six missing particles, five are a little below 28 µm and one is too long. The limits decide.
+A software tool marked 36 clear particles on this sheet. 30 of them are in the 32. Of the six missing particles, five are a little below 28 µm and one is too long. The limits decide.
 
 The queue still lists other objects that are close to a limit. Look at them too before you use a count.
 

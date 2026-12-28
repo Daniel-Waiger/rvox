@@ -20,7 +20,7 @@ particles. No tutorial uses synthetic data.
 | 7 | [Check a classifier](scripts/07-check-a-classifier.md) | 4:23 | project `particle_study`, version 1 of Tutorial 6 | 6 |
 | 8 | [The prediction in 3D](scripts/08-prediction-in-3d.md) | 3:23 | project `particle_study`, version 1 of Tutorial 6 | 6 |
 | 9 | [Count with a classifier](scripts/09-count-with-a-classifier.md) | 3:38 | project `particle_study`, version 1 of Tutorial 6 | 6 |
-| 10 | [Count all scans and review](scripts/10-review-a-count.md) | 3:43 | project `particle_study` after Tutorial 9, with `specimen_06` to `specimen_14` added | 9 |
+| 10 | [Count all scans and review](scripts/10-review-a-count.md) | 3:42 | project `particle_study` after Tutorial 9, with `specimen_06` to `specimen_14` added | 9 |
 | 11 | [Pick and count by hand](scripts/11-pick-by-hand.md) | 3:03 | `specimen_05` | 1 |
 | 12 | [Compare groups](scripts/12-compare-groups.md) | 4:05 | project `particle_study` after Tutorial 10 (12 scans) | 9 and 10 |
 | 13 | [Updates, sharing and speed](scripts/13-updates-sharing-speed.md) | 2:14 | project `particle_study` after Tutorial 12 | 5 |
@@ -85,7 +85,7 @@ stands alone. A person who has only a few bright objects can go from 1 to 11.
 ### 9. Count with a classifier
 
 - For: A user who counts particles, grains or other small objects.
-- Afterwards the viewer can: count the objects of a scan, set the limits, find out what is missed, and compare with a count by eye.
+- Afterwards the viewer can: count the objects of a scan, set the limits, find out what is missed, and check the count against a list of marked particles.
 - Manual: `09-analysis.md#count`, `#count.from-classifier`, `#count.histogram`, `#count.shape`, `#count.draft`, `#count.save`.
 
 ### 10. Count all scans and review
@@ -147,12 +147,12 @@ the difference between the groups: the sheets are the larger regions and hold fe
 of the counted ones are 28 to 65 µm across, that is 4 to 10 voxels. The owner of the data confirmed this. The hairs, the
 wall and the sheet are the specimen.
 
-**The count by eye.** `reference/` holds the place of each particle that was counted by eye.
+**The marked particles** (the count by eye of `FINDINGS.md`). `reference/` holds the place of each marked particle.
 
 - How: a program listed all bright spots, with a low limit. Then each spot was looked at in three directions,
   and marked as clear, doubtful or no particle. The marked places were compared with projections of the region,
   to look for missed particles.
-- Who: the AI agent that wrote these scripts, not a person. The scripts say "a count by eye". A person who knows
+- Who: the AI agent that wrote these scripts, not a person. The videos say that a tool marked the particles. A person who knows
   the data must repeat it before the videos are published.
 - It is NOT a known truth. `specimen_03` was looked at two times: 42 clear particles, then 53. All 42 were
   again in the 53. The scripts give both numbers.
