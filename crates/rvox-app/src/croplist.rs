@@ -31,13 +31,16 @@ pub struct CropList {
     undo: Vec<Snapshot>,
     /// The field that made the last change: more changes of it belong to the same undo step.
     field: Option<&'static str>,
-    /// Regions of datasets that were open before.
+    /// Corner of the loaded volume in the scan, in micrometres: not 0 when only a region of
+    /// interest was loaded.
+    corner_um: DVec3,
+    /// Regions of datasets that were open before, measured from the corner of the scan.
     aside: Vec<(Option<PathBuf>, Vec<CropRegion>)>,
 }
 
 impl Default for CropList {
     fn default() -> Self {
-        Self { regions: Vec::new(), selected: None, show: true, look: CropLook::All, circular: true, undo: Vec::new(), field: None, aside: Vec::new() }
+        Self { regions: Vec::new(), selected: None, show: true, look: CropLook::All, circular: true, undo: Vec::new(), field: None, corner_um: DVec3::ZERO, aside: Vec::new() }
     }
 }
 
@@ -118,7 +121,7 @@ impl CropList {
         if from == to {
             return;
         }
-        let old = std::mem::take(&mut self.regions);
+        let old = self.from_scan_corner();
         self.aside.retain(|(p, _)| *p != from);
         if !old.is_empty() {
             self.aside.push((from, old));
@@ -127,8 +130,30 @@ impl CropList {
         self.replace(back.unwrap_or_default());
     }
 
-    /// The regions of a project file.
+    /// The regions, measured from the corner of the scan and not of the loaded volume.
+    pub fn from_scan_corner(&self) -> Vec<CropRegion> {
+        self.regions.iter().map(|r| CropRegion { centre_um: (r.centre() + self.corner_um).into(), ..r.clone() }).collect()
+    }
+
+    /// A volume was loaded whose first voxel is at `corner_um` in the scan. The regions stay in
+    /// their place in the scan.
+    pub fn volume_at(&mut self, corner_um: DVec3) {
+        if (corner_um - self.corner_um).length() > 1e-6 {
+            let regions = self.from_scan_corner();
+            self.corner_um = corner_um;
+            for (r, from_scan) in self.regions.iter_mut().zip(regions) {
+                r.centre_um = (from_scan.centre() - corner_um).into();
+            }
+            // The steps before hold positions in the other volume.
+            self.undo.clear();
+            self.field = None;
+        }
+    }
+
+    /// Take regions of a project file or of a dataset that was open before, measured from the
+    /// corner of the scan.
     pub fn replace(&mut self, regions: Vec<CropRegion>) {
+        self.corner_um = DVec3::ZERO;
         self.regions = regions.into_iter().filter(|r| r.is_valid(0.0)).collect();
         self.selected = (!self.regions.is_empty()).then_some(0);
         self.undo.clear();
@@ -137,6 +162,12 @@ impl CropList {
             self.look = CropLook::All;
         }
     }
+}
+
+/// The corner of a loaded volume in its scan.
+pub fn corner_um(volume: &Volume) -> DVec3 {
+    let step = f64::from(volume.meta.decimation.max(1));
+    volume.meta.roi.map_or(DVec3::ZERO, |r| DVec3::new(f64::from(r.x0), f64::from(r.y0), f64::from(r.z0)) * DVec3::from(volume.spacing_um()) / step)
 }
 
 /// The clip box in micrometres.
@@ -265,6 +296,26 @@ mod tests {
         assert_eq!(l.regions().len(), 2);
         l.replace(vec![CropRegion { size_um: [0.0; 3], ..l.regions()[0].clone() }]);
         assert!(l.regions().is_empty(), "a damaged project file");
+    }
+
+    #[test]
+    fn regions_stay_in_the_scan_when_a_part_is_loaded() {
+        let mut l = CropList::default();
+        l.add(a_box(&l));
+        let whole = l.regions().to_vec();
+        // Voxels 10.. of the scan, at half the resolution.
+        let mut part = volume();
+        part.meta.decimation = 2;
+        part.meta.roi = Some(rvox_core::Roi { x0: 10, y0: 0, z0: 4, x1: 90, y1: 60, z1: 46 });
+        assert_eq!(corner_um(&part), DVec3::new(10.0, 0.0, 4.0));
+        l.volume_at(corner_um(&part));
+        assert_eq!(l.regions()[0].centre_um, [30.0, 31.0, 17.0]);
+        assert_eq!(l.from_scan_corner(), whole, "what a project file gets");
+        let (a, b) = (Some(PathBuf::from("a")), Some(PathBuf::from("b")));
+        l.switch_dataset(a.clone(), b.clone());
+        l.switch_dataset(b, a);
+        l.volume_at(corner_um(&volume()));
+        assert_eq!(l.regions(), whole);
     }
 
     #[test]

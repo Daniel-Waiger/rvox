@@ -394,7 +394,8 @@ fn list(app: &mut RvoxApp, ui: &mut Ui) {
             }
         }
     });
-    record_rect(ui.ctx(), "crop.list", r.inner_rect);
+    let shown = egui::Rect::from_min_size(r.inner_rect.min, egui::vec2(r.inner_rect.width(), r.content_size.y.min(r.inner_rect.height())));
+    record_rect(ui.ctx(), "crop.list", shown);
     if let Some(i) = chosen {
         app.state.crops.select(i);
         app.crop.drawing = None;
@@ -650,8 +651,13 @@ fn save_window(app: &mut RvoxApp, ctx: &egui::Context) {
         if step > 1 {
             ui.add(egui::Label::new(RichText::new(format!("The loaded volume has {} of the scan.", share_text(step))).color(AMBER)).wrap());
             if source.is_some() {
-                tip(ui.radio_value(&mut app.crop.full, false, "Use the loaded volume. The substack has this resolution too."), "crop.window.resolution");
-                tip(ui.radio_value(&mut app.crop.full, true, "From the full-resolution files. The program reads them again."), "crop.window.resolution");
+                for (full, text, id) in [
+                    (false, "Use the loaded volume. The substack has this resolution too.", "loaded"),
+                    (true, "From the full-resolution files. The program reads them again.", "full"),
+                ] {
+                    let r = tip(ui.radio_value(&mut app.crop.full, full, text), "crop.window.resolution");
+                    record_rect(ui.ctx(), &format!("crop.window.resolution.{id}"), r.rect);
+                }
             } else {
                 wrap(ui, "The substack has this resolution too.".into());
             }

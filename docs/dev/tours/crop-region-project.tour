@@ -1,0 +1,56 @@
+# Substacks and an analysis project: save two crop regions of a project scan and add them to the
+# project. It writes into the project: make a new demo before the next run.
+#
+#   cargo run -p rvox-app --example make_analysis_demo -- <scratch>/demo
+#   RVOX_ANALYSIS_PROJECT=<scratch>/demo/demo.rvoxproj RVOX_CROP_EXPORT=<empty scratch folder> \
+#     rvox --tour docs/dev/tours/crop-region-project.tour --tour-out <scratch>/out
+
+window 1600 900
+load-options cache=off
+tab datasets
+wait target text:"in use" timeout=120
+click text[1]:"specimen_01"
+wait loaded
+wait settled
+panels timeline=off
+tab 3d
+section "Dataset" close
+section "Render" close
+section "Transfer function" close
+section "Camera" close
+section "Crop region" open
+camera iso
+wait settled
+click crop.add.box
+click crop.angles.z
+key Ctrl+A
+type "25"
+key Enter
+click crop.add.cylinder
+wait settled
+shot crop-project-01 caption=off cursor=off
+click crop.save-all
+wait 0.5
+click crop.window.start
+wait target crop.done.add timeout=60
+wait 0.5
+shot crop-project-02-saved caption=off cursor=off
+click crop.done.add
+wait 1
+click crop.done.close
+tab datasets
+wait 1
+shot crop-project-03-datasets caption=off cursor=off
+click text[1]:"region_1"
+wait loaded
+tab 3d
+wait settled
+shot crop-project-04-opened caption=off cursor=off
+# The regions of the scan come back with the scan.
+tab datasets
+click text[1]:"specimen_01"
+wait loaded
+tab 3d
+wait settled
+wait target text:"Region 2   (Cylinder)"
+shot crop-project-05-regions-back caption=off cursor=off

@@ -73,3 +73,6 @@ gallery $OUT/camera-views.jpg 02d 4 "Front|Back|Left|Right|Top|Bottom|Iso|Slice"
   v-front v-back v-left v-right v-top v-bottom v-iso v-slice
 pair $OUT/camera-projection.jpg 02d proj-persp proj-ortho "Perspective" "Orthographic" $ALL
 pair $OUT/camera-fov.jpg 02d fov-15 fov-90 "field of view 15, then Fit" "field of view 90, then Fit" $FIT
+
+# ---- crop region (built-in phantom) ------------------------------------------------------
+bash $T/crop.sh

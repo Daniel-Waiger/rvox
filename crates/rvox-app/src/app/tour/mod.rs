@@ -988,6 +988,8 @@ impl Tour {
             ("help", "Mouse controls"),
             ("export-done", "Export finished"),
             ("error", "Something went wrong"),
+            ("crop-save", "crop_save"),
+            ("crop-done", "crop_done"),
         ] {
             if let Some(r) = ctx.memory(|m| m.area_rect(egui::Id::unique(title))) {
                 rec(&format!("region.window.{id}"), r);

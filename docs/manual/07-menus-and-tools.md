@@ -72,6 +72,7 @@ A project file is a text file with the name `<folder>.rvox.json`. It stores:
 - the transfer function, with the five curves;
 - the camera;
 - the render settings: mode, quality, window, opacity, lighting, clipping box, cutting plane, background and overlays;
+- the crop regions of the dataset;
 - the flight recorder: keyframes, **fps** and **Loop**.
 
 A project does **not** store the slice view (plane, slice number, window of the slice), the measurements and labels, the size of the window and the open sections.

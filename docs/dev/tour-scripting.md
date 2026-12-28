@@ -83,6 +83,7 @@ A *target* says where to point. Wherever a command takes `<target>`, use one of 
 | `text[n]:"Label"` | The n-th match (1, 2, ...) in reading order, when the text appears several times. | `text[2]:"Line"` |
 | `slice.xy:u,v` | A point on a slice image. `u,v` are **fractions of the whole image** (0,0 = top left, 1,1 = bottom right), so scripts do not depend on zoom or resolution. Also `slice.xz:` and `slice.yz:`. | `slice.xy:0.25,0.5` |
 | `win:fx,fy` | Fractions of the window. | `win:0.5,0.9` |
+| `by:dx,dy` | This many pixels to the right of and below the place where the pointer is when the move starts. Use it to drag a handle by a distance: `drag crop.handle.x-max by:60,20`. | `by:40,-20` |
 | `px:x,y` | Window pixels. Last resort. | `px:120,40` |
 
 A target that is not on the screen (hidden by another tab, scrolled out of sight, not drawn yet) is an
@@ -99,12 +100,13 @@ Text inside a scrolled panel counts only while it is visible.
 | `region.project` | The project tree at the left (only with an analysis project). |
 | `region.datasets`, `region.compare` | The central area of the **Datasets** tab and of the **Compare** tab. |
 | `region.side` | The side panel. `region.status`: the status bar. `region.timeline`: the flight recorder panel. |
-| `region.section.<name>` | The header bar of a side-panel section: `dataset`, `load-options`, `render`, `transfer-function`, `clipping`, `camera`, `flight-recorder`, `slice-view`, `measure`, `prediction`, `pick`, `count`, `review`, `classifier`, `features`, `training`, `project`, `classifiers`, `compare`, `where-the-numbers-come-from`. |
+| `region.section.<name>` | The header bar of a side-panel section: `dataset`, `load-options`, `render`, `transfer-function`, `clipping`, `crop-region`, `camera`, `flight-recorder`, `slice-view`, `measure`, `prediction`, `pick`, `count`, `review`, `classifier`, `features`, `training`, `project`, `classifiers`, `compare`, `where-the-numbers-come-from`. |
 | `region.central` | The area right of / above the panels. |
 | `region.viewport` | The 3-D viewport (3D tab). |
 | `region.slice` | The slice area (Slice tab). `region.slice.xy`, `.xz`, `.yz`: one slice pane (in the ortho layout, the three panes). `region.slice.readout`: the crosshair read-out of the ortho layout. |
 | `region.tooltip` | The tooltip that is open at this moment. |
-| `region.window.export`, `.diagnostics`, `.log`, `.about`, `.help`, `.export-done`, `.error` | Open windows. |
+| `crop.handle.move`, `crop.handle.x-min` ... `crop.handle.z-max`, `crop.handle.turn-x`, `-y`, `-z` | The handles of the selected crop region that are in the 3-D view: the centre, the six sides, the knobs of the three rings. A `move` follows a target that moves, so do not drag one handle to another: use `by:`. |
+| `region.window.export`, `.diagnostics`, `.log`, `.about`, `.help`, `.export-done`, `.error`, `.crop-save`, `.crop-done` | Open windows. |
 
 Every control that has a help topic is also addressable by its topic id (for example `render.mode`,
 see `rvox_ui_help::TOPICS`). `dump-targets` lists what exists right now.

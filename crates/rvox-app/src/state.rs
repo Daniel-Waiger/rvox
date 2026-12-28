@@ -392,6 +392,7 @@ impl AppState {
             self.render.window = rvox_proc::auto_window(&histogram, 0.5, 99.9);
         }
         self.preview_only = preview;
+        self.crops.volume_at(crate::croplist::corner_um(&volume));
         self.volume = Some(volume);
         self.histogram = Some(histogram);
         self.volume_gen += 1;
@@ -469,7 +470,7 @@ impl AppState {
             camera: self.camera,
             render: self.render,
             animation: self.anim.clone(),
-            regions: self.crops.regions().to_vec(),
+            regions: self.crops.from_scan_corner(),
         }
     }
 
@@ -947,6 +948,22 @@ mod tests {
         assert_eq!(st.settings.recent_files.len(), 1, "added to recent files");
         assert!(st.load_stats.is_some());
         assert_eq!(st.time_to_preview, Some(Duration::from_millis(40)));
+    }
+
+    #[test]
+    fn crop_regions_go_into_the_project_file() {
+        let mut st = state();
+        st.load_phantom(24);
+        let r = crate::croplist::new_region("part".into(), rvox_core::CropShape::Cylinder, st.volume.as_ref().unwrap(), &st.render.clip_box);
+        st.crops.add(r.clone());
+        let p = st.to_project();
+        assert_eq!(p.regions, vec![r.clone()]);
+        let mut other = state();
+        other.apply_project(p);
+        assert_eq!(other.crops.selected(), Some(&r));
+        // Another dataset has no regions of this one.
+        other.start_load("nonexistent-dir-for-test".into(), false);
+        assert!(other.crops.regions().is_empty());
     }
 
     #[test]
