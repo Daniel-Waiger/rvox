@@ -1,6 +1,6 @@
 # Tutorial 12: Compare groups
 
-Length: 3:35 minutes. Data: project `particle_study` after Tutorial 10 (12 scans). Trial tour: `trial/12.tour`.
+Length: 4:05 minutes (recorded). Data: project `particle_study` after Tutorial 10 (12 scans). Recording tour: `12-compare-groups.tour`.
 
 ## What this tutorial shows
 
@@ -59,7 +59,7 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 ## Notes for the recorder
 
 - Do not leave out the title card. It says what the groups are.
-- The amber box moves the table down by 48 points. It shows while the second group has 1 or 2 scans. `trial/12.tour` has the window points for each row.
+- The amber box moves the table down by 48 points. It shows while the second group has 1 or 2 scans. The recording tour has the window points for each row.
 - Cut with `record pause` and `record resume` while the groups are chosen. One choice needs about 2 seconds.
 - specimen_10 has 0 particles, so it has no mean diameter. The list **Scans without a value** says so.
 - Each take needs the project after Tutorial 10, without groups.

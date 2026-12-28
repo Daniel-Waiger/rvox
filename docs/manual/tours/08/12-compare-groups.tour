@@ -1,0 +1,298 @@
+# Video tutorial 12: Compare groups. Script: scripts/12-compare-groups.md.
+# Run it through make.sh. Output: 12-compare-groups.mp4. It needs the project of Tutorial 10
+# (RVOX_ANALYSIS_PROJECT), without groups. It makes groups and a factor in the project.
+# The rows of the table are window points (trial/12.tour). The amber warning moves the table
+# down by 48 points while the second group has 1 or 2 scans.
+window 1600 900
+text-scale 1.2
+panels timeline=off
+tab datasets
+section "Dataset" close
+section "Project" close
+move win:0.1,0.75
+wait 4
+record start 12-compare-groups.mp4 fps=30 quality=60
+title "Compare groups" sub="- Put the scans into groups\n- See when there are too few scans\n- Read the dot plot, the test and the pairs\n- Export the numbers with their origin" dur=8
+
+# 1
+title "12 regions of one specimen" sub="Grouped by the kind of part, to show how a comparison works.\nA real study needs separate specimens." dur=9
+
+# 2
+caption "Six regions are parts with hairs, six are parts of a thin sheet. Do the parts with hairs hold more particles?"
+wait 1
+highlight text:"Count" dur=6 wait=off
+move px:770,128 dur=1.0
+move px:770,403 dur=4.0
+move win:0.1,0.75
+wait 3
+# 3
+caption "Click Groups and type a name for each group."
+wait 1
+click project.groups
+wait 0.8
+click project.groups.level-name
+type "Hairy part" rate=10
+key Enter
+wait 0.8
+click project.groups.level-name
+type "Thin sheet" rate=10
+key Enter
+wait 2
+click project.groups.close
+move win:0.1,0.75
+wait 2
+# 4
+caption "In the table, choose the group of each scan."
+wait 1
+click px:405,126
+wait 0.8
+click px:405,177
+wait 0.8
+click px:405,151
+wait 0.8
+click px:405,202
+wait 1.2
+record pause
+# specimen_06 to specimen_09: Hairy part.
+click px:405,201
+wait 0.4
+click px:405,252
+wait 0.4
+click px:405,226
+wait 0.4
+click px:405,277
+wait 0.4
+click px:405,251
+wait 0.4
+click px:405,302
+wait 0.4
+click px:405,276
+wait 0.4
+click px:405,327
+move win:0.1,0.75
+wait 0.5
+record resume
+wait 2.5
+# 5
+caption "Six scans here, only one there. RVox warns: with these sizes, no test can give a result below 0.05."
+wait 1
+click px:405,176
+wait 0.8
+click px:405,251
+move win:0.1,0.75
+wait 1
+highlight text:"Group: 6, 1 scans. With 6 and 1 specimens the smallest possible exact p is 0.286: a result below 0.05 is impossible, whatever the data." dur=6 wait=off
+wait 7
+# 6
+caption "Add the other sheets. From three scans on, the warning is gone. Now there are 6 and 6."
+wait 1
+# specimen_10 and specimen_11: the warning is still there, so the rows are 48 points lower.
+click px:405,349
+wait 0.8
+click px:405,424
+wait 0.8
+click px:405,374
+wait 0.8
+click px:405,449
+wait 1.5
+record pause
+click px:405,351
+wait 0.4
+click px:405,426
+wait 0.4
+click px:405,376
+wait 0.4
+click px:405,451
+wait 0.4
+click px:405,401
+wait 0.4
+click px:405,476
+move win:0.1,0.75
+wait 0.5
+record resume
+wait 3.5
+# 7
+caption "Click Compare. Each dot is one scan. The line is the median, the middle value of the group."
+wait 0.8
+click region.tab.compare
+wait 1
+move px:413,232 dur=1.0
+wait 1.5
+move px:613,385 dur=1.0
+wait 2
+move win:0.1,0.75
+wait 1
+# 8
+caption "The hairy parts have a median of 168.5 particles, the thin sheets have 17."
+wait 0.8
+highlight text:"median 168.5" dur=6 wait=off
+highlight text:"median 17" dur=6 wait=off
+wait 7
+# 9
+caption "The test asks: how often would chance alone give a difference this large? Here less than 1 time in 100."
+wait 0.8
+highlight text:"0.00866 (exact)" dur=8 wait=off
+wait 9
+# 10
+caption "The effect says how clear the order is. Near -1, almost each sheet has fewer particles than each hairy part."
+wait 0.8
+highlight text:"-0.89 (rank-biserial correlation)" dur=8 wait=off
+wait 9
+# 11
+caption "Change the measure. The mean diameter is almost the same in both groups: p 0.662."
+wait 1
+click text:"Mean particle diameter (µm)"
+move win:0.1,0.75
+wait 1
+highlight text:"0.662 (exact)" dur=5 wait=off
+wait 6.5
+# 12
+caption "A large p does not show that the groups are the same. It says only that this test found no difference."
+wait 0.8
+highlight text:"With so few specimens, a large p-value does not show that the groups are the same." dur=7 wait=off
+wait 8
+# 13
+caption "Go back to the count. Select Only reviewed counts: one scan is left. The others wait for a review."
+wait 0.8
+click text:"Particles per specimen"
+wait 1
+click compare.reviewed
+move win:0.1,0.75
+wait 7.5
+# 14
+caption "Clear it. So this is an example, not a finding. The regions also have different sizes."
+wait 1
+click compare.reviewed
+move win:0.1,0.75
+wait 7
+# 15
+caption "You can group the same scans in a second way. Add a factor, here Shape with three groups."
+wait 0.8
+click region.tab.datasets
+wait 0.5
+click scans.add-factor
+wait 0.6
+click project.groups.factor-name
+type "Shape" rate=10
+click project.groups.factor-levels
+type "Narrow hairy, Wide hairy, Sheet" rate=20
+wait 1.2
+click project.groups.add-factor
+wait 1
+click project.groups.close
+move win:0.1,0.75
+wait 0.5
+record pause
+# The new column. specimen_05 and 10 to 14: Sheet.
+click px:530,176
+wait 0.4
+click px:530,275
+wait 0.4
+click px:530,301
+wait 0.4
+click px:530,400
+wait 0.4
+click px:530,326
+wait 0.4
+click px:530,425
+wait 0.4
+click px:530,351
+wait 0.4
+click px:530,450
+wait 0.4
+click px:530,376
+wait 0.4
+click px:530,475
+wait 0.4
+click px:530,401
+wait 0.4
+click px:530,500
+wait 0.4
+# 03, 04, 06 and 07: Narrow hairy. 08 and 09: Wide hairy. The warning moves the table.
+click px:530,126
+wait 0.4
+click px:530,177
+wait 0.4
+click px:530,199
+wait 0.4
+click px:530,250
+wait 0.4
+click px:530,249
+wait 0.4
+click px:530,300
+wait 0.4
+click px:530,226
+wait 0.4
+click px:530,277
+wait 0.4
+click px:530,251
+wait 0.4
+click px:530,326
+wait 0.4
+click px:530,276
+wait 0.4
+click px:530,351
+move win:0.1,0.75
+wait 0.5
+record resume
+highlight text:"Shape" dur=3 wait=off
+wait 4
+# 16
+caption "In Group by, choose Shape. Three groups need another test: Kruskal-Wallis. p is 0.00519."
+wait 0.8
+click region.tab.compare
+wait 0.8
+click compare.group-by
+wait 0.8
+click text:"Shape"
+move win:0.1,0.75
+wait 1
+highlight text:"Kruskal-Wallis, 3 groups" dur=4 wait=off
+highlight text:"0.00519 (exact)" dur=4 wait=off
+wait 5.5
+# 17
+caption "This p says that at least one group differs, not which one. For that, look at the pairs."
+wait 0.8
+highlight text:"Pairs of groups" dur=6 wait=off
+move px:275,590 dur=1.0
+move px:275,640 dur=2.5
+wait 4
+# 18
+caption "Use the column p (Holm). It is corrected, because three tests have more chances to be wrong by luck."
+wait 0.8
+highlight text:"p (Holm)" dur=8 wait=off
+highlight text[1]:"0.143" dur=8 wait=off
+highlight text:"0.114" dur=8 wait=off
+highlight text[2]:"0.143" dur=8 wait=off
+move win:0.1,0.75
+wait 9
+# 19
+caption "After the correction no pair is below 0.05. The groups are too small: one of them has only 2 scans."
+wait 0.8
+highlight text:"0.0381" dur=7 wait=off
+highlight text:"0.114" dur=7 wait=off
+move px:600,610 dur=1.0
+wait 4
+highlight text:"n = 2" dur=4 wait=off
+wait 4.5
+# 20
+caption "This section says which classifier, which limits and which scans made the numbers."
+wait 0.8
+highlight region.section.where-the-numbers-come-from dur=6 wait=off
+move px:1475,490 dur=1.0
+wait 1.2
+move px:1475,528 dur=0.8
+wait 1.2
+move px:1475,661 dur=1.0
+wait 2.5
+move win:0.1,0.75
+# 21
+caption "Export table writes the values, the test and all these lines into one CSV file."
+wait 0.8
+highlight text:"Export table..." dur=5 wait=off
+move text:"Export table..."@0.8,0.7 dur=1.0
+wait 5.5
+move win:0.1,0.75
+caption
+title "Group the scans, look at the dots first, then at the test." sub="Next: Tutorial 13, Updates, shared projects and speed" dur=7
+record stop
