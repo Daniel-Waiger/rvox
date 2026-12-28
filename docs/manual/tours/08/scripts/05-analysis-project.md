@@ -1,6 +1,6 @@
 # Tutorial 5: Make an analysis project
 
-Length: 2:43 minutes. Data: `specimen_03`, `specimen_04`, `specimen_05`. Trial tour: `trial/05.tour`.
+Length: 2:43 minutes by the scenes, 3:03 minutes as recorded. Data: `specimen_03`, `specimen_04`, `specimen_05`. Trial tour: `trial/05.tour`.
 
 ## What this tutorial shows
 
@@ -58,4 +58,7 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 - `RVOX_ANALYSIS_ADD_SCAN` puts the three scans into the list before the video starts: the file window cannot be recorded.
 - The window and the section **Project** show the full folder of the project. Use a neutral folder.
 - The window becomes taller when the warning shows. The controls below it move.
+- The recording tour is `../05-analysis-project.tour`. The captions are at the bottom; only scene 17 has its
+  caption at the top, because the button **Create project** is low in the window.
+- The section **Project** is closed from scene 18 on.
 - The last value must be 40: Tutorials 6 to 10 use the limits that come from it.

@@ -1,134 +1,144 @@
 # Video tutorial 5: Make an analysis project. Script: scripts/05-analysis-project.md.
-# Run it through make.sh. Output: 05-analysis-project.mp4. It makes the project my_study
-# in the folder RVOX_TOUR_WORK. RVOX_ANALYSIS_ADD_SCAN puts the two scans into the list:
-# the file window of Windows cannot be recorded.
+# Run it through make.sh. Output: 05-analysis-project.mp4. It makes particle_study.rvoxproj in
+# RVOX_TOUR_WORK. RVOX_ANALYSIS_ADD_SCAN holds specimen_03, specimen_04 and specimen_05.
 window 1600 900
 text-scale 1.2
 panels timeline=off
-wait 1
-move win:0.45,0.6
+move win:0.2,0.75
+wait 2
 record start 05-analysis-project.mp4 fps=30 quality=60
 title "Make an analysis project" sub="- What a project is and when you need one\n- Check if a scan can show your objects\n- Plan the number of specimens\n- Make the project" dur=8
 
 # 1
-caption "A project holds many scans, their groups, the classifiers and the results."
+caption "You want to count small particles on a specimen. For that you make an analysis project."
 wait 7
 # 2
-caption "The scans stay where they are. RVox does not copy and does not change them."
-wait 7
+caption "A project holds scans, their groups, the classifiers and the results. It does not copy or change a scan."
+wait 9
 # 3
 caption "Click Project, then New project."
-wait 1
+wait 1.5
 click menu.project
-wait 0.8
+wait 1
 click menu.project.new
+move win:0.2,0.75
 wait target project.new.create
-move win:0.75,0.5
-wait 2
+wait 3
 # 4
 caption "Type a name. Choose a folder for the project files."
-wait 0.8
+wait 1.2
 click project.new.name
-type "my_study" rate=10
+type "particle_study" rate=14
 wait 0.6
 click project.new.folder
-type "${RVOX_TOUR_WORK}/my_study" rate=16
-wait 3.5
-# 5
-caption "Click Add scans and select the scan folders. Here two scans are in the list."
-wait 1
-highlight project.new.add-scans dur=3 wait=off
-move text:"specimen_01"
-wait 1.2
-move text:"specimen_02"
-wait 4.5
-# 6
-caption "Now the important question: can these scans show the objects that you want to count?" pos=top
-wait 0.8
-highlight text:"Can these scans show what you want to count?" dur=4 wait=off
-wait 6.5
-# 7
-caption "Type the diameter of the smallest object. Try 50 µm first." pos=top
-wait 1
-click project.new.diameter
-key Ctrl+A
-type "50" rate=4
-wait 0.4
-key Enter
-move win:0.75,0.62
-wait 5
-# 8
-caption "An object of 50 µm is only 3.5 voxels wide here. It is a few grey squares, like noise." pos=top
-wait 0.8
-# The id project.new.picture is one of the three pictures only. The first one is meant here.
-move px:540,588
-highlight text:"×1: 3.5 across" dur=4 wait=off
-wait 6.5
-move win:0.75,0.62
-# 9
-caption "Type 200. Now 14.1 voxels lie across the object. The first row says Good." pos=top
-wait 1
-click project.new.diameter
-key Ctrl+A
-type "200" rate=4
-wait 0.4
-key Enter
-move win:0.75,0.62
-wait 5.5
-# 10
-caption "Load step 2 keeps each second voxel. The same object then has 7.1 voxels: count only." pos=top
-wait 1
-highlight project.new.resolution dur=5 wait=off
-wait 8
-# 11
-caption "The rule: diameter divided by voxel size and load step. Below 4 voxels, do not count." pos=top
-wait 1
-highlight project.new.formula dur=5 wait=off
-wait 8
-# 12
-caption "Type how many specimens you plan for each group. One and one is too few."
-wait 1.2
-click project.new.sizes
-type "1, 1" rate=5
-move win:0.75,0.45
-wait 6
-# 13
-caption "With one specimen in a group you cannot see how much specimens differ from each other."
-wait 8
-# 14
-caption "With 6 and 6 a test can give a small p-value. Plan this before you scan."
-wait 1
-click project.new.sizes
-key Ctrl+A
-type "6, 6" rate=5
-move win:0.75,0.45
-wait 5.5
-# 15
-caption "Click Create project." pos=top
-wait 1.5
-click project.new.create
-wait 2.5
-# 16
-caption "The Datasets tab shows the state of each scan. The tree at the left opens a scan with a click."
-move win:0.55,0.55
-wait 1
-highlight text:"14.1 across" dur=3.5 wait=off
+type "${RVOX_TOUR_WORK}/particle_study" rate=20
+move win:0.2,0.75
 wait 4
-highlight region.project dur=3.5 wait=off
-wait 5
-# 17
-caption "L: you painted. S: there is a result. R: you reviewed the count."
+# 5
+caption "Click Add scans and select the scan folders. Here three scans are in the list."
+wait 1
+highlight project.new.add-scans dur=6 wait=off
+highlight text:"specimen_03" dur=6 wait=off
+highlight text:"specimen_04" dur=6 wait=off
+highlight text:"specimen_05" dur=6 wait=off
+wait 7
+# 6
+caption "These are three regions of one real scan, at full resolution: 6.68 µm for each voxel."
+wait 8
+# 7
+caption "Now the important question: can these scans show the particles that you want to count?"
 wait 0.8
-highlight text:"has training labels" dur=2 wait=off
-move text:"has training labels"
-wait 1.8
-highlight text:"segmented" dur=2 wait=off
-move text:"segmented"
-wait 1.8
-highlight text:"count reviewed" dur=2 wait=off
-move text:"count reviewed"
-wait 2.6
+highlight text:"Can these scans show what you want to count?" dur=6 wait=off
+wait 7.2
+# 8
+caption "Type the diameter of the smallest particle. Try 20 µm first."
+wait 1.5
+click project.new.diameter
+key Ctrl+A
+type "20" rate=6
+key Enter
+move win:0.2,0.75
+wait 5.5
+# 9
+caption "A particle of 20 µm is only 3 voxels wide here. It is a few grey squares, like noise."
+wait 0.8
+move project.new.resolution@0.12,1.7 dur=1.0
+wait 7
+# 10
+caption "Type 60. Now 9 voxels lie across the particle. The first row says Good."
+wait 1.2
+click project.new.diameter
+key Ctrl+A
+type "60" rate=6
+key Enter
+move win:0.2,0.75
+wait 0.6
+highlight text:"Good: count, split touching objects, measure sizes" dur=4 wait=off
+wait 5
+# 11
+caption "Many of our particles are smaller. Type 40: 6 voxels, and the answer is Count only."
+wait 1.5
+click project.new.diameter
+key Ctrl+A
+type "40" rate=6
+key Enter
+move win:0.2,0.75
+wait 7
+# 12
+caption "Count only is a warning. You can count such particles, but do not trust their sizes."
+wait 0.8
+highlight text:"Count only: touching objects and sizes are not reliable" dur=6 wait=off
+wait 7.2
+# 13
+caption "Load step 2 keeps each second voxel. Then 3 voxels are left: too coarse. Keep load step 1."
+wait 0.8
+highlight text:"×2" dur=7 wait=off
+highlight text[1]:"Too coarse: objects cannot be told from noise" dur=7 wait=off
+wait 8.2
+# 14
+caption "The rule: diameter divided by voxel size and load step. Below 4 voxels, do not count."
+wait 0.8
+highlight project.new.formula dur=6 wait=off
+wait 7.2
+# 15
+caption "Type how many specimens you plan for each group. One and one is too few."
+wait 1.5
+click project.new.sizes
+type "1, 1" rate=6
+move win:0.2,0.75
+wait 0.8
+highlight project.groups.sizes dur=4 wait=off
+wait 5.5
+# 16
+caption "With 6 and 6 a test can give a small p-value. Plan this before you scan."
+wait 1.2
+click project.new.sizes
+key Ctrl+A
+type "6, 6" rate=6
+move win:0.2,0.75
+wait 6
+# 17
+caption "Click Create project." pos=top
+wait 1.2
+click project.new.create
+move win:0.2,0.75
+wait target project.legend
+wait 3
+# 18
+section "Project" close
+caption "The Datasets tab shows the state of each scan. The tree at the left opens a scan with a click."
+wait 0.8
+highlight text[1]:"6 across" dur=4 wait=off
+highlight text[2]:"6 across" dur=4 wait=off
+highlight text[3]:"6 across" dur=4 wait=off
+wait 4.5
+highlight region.project dur=4 wait=off
+wait 4.7
+# 19
+caption "L: you painted. S: there is a result. R: you reviewed the count."
+wait 0.5
+highlight project.legend dur=5.5 wait=off
+wait 6.5
 caption
-move win:0.55,0.55
-title "You know if your scans can show your objects, and you have a project." sub="Next: Tutorial 6, Train a classifier" dur=7
+title "You know if your scans can show your particles, and you have a project." sub="Next: Tutorial 6, Train a classifier" dur=7
 record stop

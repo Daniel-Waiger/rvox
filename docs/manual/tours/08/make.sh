@@ -13,7 +13,7 @@
 #                       the project states after tutorials 5 and 6 (OUT/projects).
 #   RVOX_TUTORIAL_WORK  folder for the projects and exports of tutorials 5 to 8; required for
 #                       them. The videos show this path: use a short name without a user name.
-#                       Its my_study.rvoxproj and export folder are written again.
+#                       Its particle_study.rvoxproj and export folder are written again.
 #
 # The pictures in docs/manual/img/08 are not made here. They came from the earlier tours of
 # chapter 8 (in the history of this folder). 02b-stills.tour, make_pictures.py and
@@ -46,14 +46,14 @@ ALL=(
 restore_project() {                       # $1 = 05 or 06: the state after that tutorial
   local from="$OUT/projects/after$1.rvoxproj"
   [ -d "$from" ] || { echo "no project state $from: record tutorial $1 first" >&2; exit 1; }
-  rm -rf "$RVOX_TUTORIAL_WORK/my_study.rvoxproj"
-  cp -r "$from" "$RVOX_TUTORIAL_WORK/my_study.rvoxproj"
+  rm -rf "$RVOX_TUTORIAL_WORK/particle_study.rvoxproj"
+  cp -r "$from" "$RVOX_TUTORIAL_WORK/particle_study.rvoxproj"
 }
 
 keep_project() {                          # $1 = the number of the tutorial just recorded
   mkdir -p "$OUT/projects"
   rm -rf "$OUT/projects/after$1.rvoxproj"
-  cp -r "$RVOX_TUTORIAL_WORK/my_study.rvoxproj" "$OUT/projects/after$1.rvoxproj"
+  cp -r "$RVOX_TUTORIAL_WORK/particle_study.rvoxproj" "$OUT/projects/after$1.rvoxproj"
 }
 
 # The variables and the project of one tutorial. It runs in a subshell of record().
@@ -66,8 +66,8 @@ prepare() {
   esac
   case "$1" in
     05-*)
-      rm -rf "$RVOX_TUTORIAL_WORK/my_study.rvoxproj"
-      export RVOX_ANALYSIS_ADD_SCAN="$RVOX_TUTORIAL_DATA/specimen_01;$RVOX_TUTORIAL_DATA/specimen_02" ;;
+      rm -rf "$RVOX_TUTORIAL_WORK/particle_study.rvoxproj"
+      export RVOX_ANALYSIS_ADD_SCAN="$RVOX_TUTORIAL_DATA/specimen_03;$RVOX_TUTORIAL_DATA/specimen_04;$RVOX_TUTORIAL_DATA/specimen_05" ;;
     06-*) restore_project 05 ;;
     07-*) restore_project 06 ;;
     08-*)
@@ -77,7 +77,7 @@ prepare() {
       export RVOX_PREDICTION_EXPORT="$RVOX_TUTORIAL_WORK/export" ;;
   esac
   case "$1" in
-    06-*|07-*|08-*) export RVOX_ANALYSIS_PROJECT="$RVOX_TUTORIAL_WORK/my_study.rvoxproj" ;;
+    06-*|07-*|08-*) export RVOX_ANALYSIS_PROJECT="$RVOX_TUTORIAL_WORK/particle_study.rvoxproj" ;;
   esac
 }
 
