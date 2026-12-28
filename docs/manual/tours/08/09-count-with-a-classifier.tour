@@ -1,0 +1,187 @@
+# Video tutorial 9: Count with a classifier. Script: scripts/09-count-with-a-classifier.md.
+# Run it through make.sh. Output: 09-count-with-a-classifier.mp4. It needs the project of Tutorial 6
+# with classifier version 1 (RVOX_ANALYSIS_PROJECT). It writes strokes, version 2 and a saved count.
+# The strokes are those of trial/09.tour. Tutorials 10 and 12 use the numbers that follow from them.
+# The strokes must be painted at the zoom of this tour: another zoom moves them by a voxel.
+window 1600 900
+text-scale 1.2
+panels timeline=off
+tab datasets
+section "Dataset" close
+section "Project" close
+click text[1]:"specimen_03"
+wait loaded timeout=300
+wait settled
+tab 3d
+section "Load options" close
+section "Render" close
+section "Transfer function" close
+section "Camera" close
+section "Prediction" close
+section "Pick" close
+section "Count" open
+section "Review" open
+camera bottom
+orbit 20 -20
+zoom 1.7
+intensity-window 0.25 1.0
+wait settled
+move win:0.1,0.75
+wait 4
+record start 09-count-with-a-classifier.mp4 fps=30 quality=60
+title "Count with a classifier" sub="- Count the particles of the whole region\n- What the size and shape limits do\n- Why small particles are missed\n- Compare with a count by eye" dur=8
+
+# 1
+caption "How many particles are there? Look and guess before the program counts."
+wait 7
+# 2
+caption "Click Count from the classifier result. Each voxel gets a class. Then touching Particle voxels become one object."
+wait 2
+click count.from-classifier
+move win:0.1,0.75
+wait target text:"Counted from the classifier particles v1." timeout=170
+wait settled
+wait 7
+# 3
+caption "The program found 260 objects and rejected 221 of them. The limits decide which ones count."
+wait 0.5
+highlight text:"Found by the program" dur=7 wait=off
+highlight text:"260" dur=7 wait=off
+highlight text:"Rejected" dur=7 wait=off
+highlight text:"221" dur=7 wait=off
+wait 8.5
+# 4
+caption "An object counts from 28 to 50 µm. These limits come from the 40 µm of the project."
+wait 0.5
+highlight count.histogram dur=8 wait=off
+move count.histogram@0.45,0.15 dur=1.0
+wait 2.5
+move count.histogram@0.77,0.15 dur=1.0
+wait 4
+move win:0.1,0.75
+# 5
+caption "Some of our particles are larger. Set the second limit to 90."
+wait 1.5
+click count.limit.max
+key Ctrl+A
+type "90" rate=5
+key Enter
+move win:0.1,0.75
+wait 2
+highlight count.total dur=3 wait=off
+wait 4
+# 6
+caption "Shape limits take out objects that are not round, or long and thin. A piece of a hair is long and thin." pos=top
+wait 1
+click count.shape
+wait 0.7
+wheel win:0.97,0.62 -5 dur=0.8
+wait 1
+move count.shape.sphericity.plot@0.75,0.5 dur=1.0
+wait 2.5
+move count.shape.elongation.plot@0.3,0.6 dur=1.0
+wait 4
+# 7
+caption "Is anything missed? Look at the small particle at the lower left of this slice."
+wait 0.5
+wheel win:0.97,0.62 5 dur=0.6
+wait 0.4
+click count.shape
+wait 0.4
+click region.tab.slice
+wait settled
+section "Slice view" close
+section "Measure" close
+slice xy 57
+hold ctrl
+wheel slice.xy:0.50,0.42 5 dur=0.8
+release ctrl
+wait 1
+move slice.xy:0.448,0.735 dur=1.0
+wait 6
+# 8
+caption "Only its core got the class Particle. The edge got the class Hair. So the object is too small, and the limit rejects it."
+wait 3
+move slice.xy:0.438,0.735 dur=0.8
+wait 1.5
+move slice.xy:0.452,0.724 dur=0.8
+wait 6
+# 9
+caption "Paint Particle over two whole small particles. The program saw only large ones before."
+wait 1
+click train.paint
+hold shift
+wheel slice.xy:0.45,0.5 -4 dur=0.6
+release shift
+click text:"Particle"
+drag slice.xy:0.425,0.710 slice.xy:0.431,0.722 dur=0.8
+wait 1.5
+slice xy 160
+wait 1
+key 1
+drag slice.xy:0.486,0.352 slice.xy:0.492,0.366 dur=0.8
+move win:0.1,0.75
+wait 4
+# 10
+caption "Click Train now. It trains one time, without Live update."
+wait 1.2
+click train.now
+wait 2
+slice xy 57
+move slice.xy:0.448,0.735 dur=1.0
+wait 5
+# 11
+caption "Save version 2 and count again." pos=top
+wait 0.8
+click train.save
+wait 1.2
+click region.tab.3d
+wait settled
+click count.from-classifier
+move win:0.1,0.75
+wait target text:"Counted from the classifier particles v2." timeout=170
+wait settled
+wait 5
+# 12
+caption "62 before, 67 now. The number changed only a little. Is the count better?"
+wait 0.5
+highlight count.total dur=6 wait=off
+wait 7
+# 13
+caption "Look at the parts. Version 1 counted 39 objects. Version 2 counts 48."
+wait 0.5
+highlight text:"In 9 clumps" dur=8 wait=off
+highlight text:"28 particles, from the clump volume" dur=8 wait=off
+wait 9
+# 14
+caption "The other 19 come from clumps. The program thinks that a large object is many small ones."
+wait 0.5
+move px:697,312 dur=1.0
+wait 2
+move px:731,470 dur=0.8
+wait 2
+move px:857,657 dur=0.8
+wait 2
+move win:0.1,0.75
+# 15
+caption "We also counted by eye, object by object. The first look gave 42 clear particles, a second look 53."
+wait 10
+# 16
+caption "Two looks, two numbers: some small bright spots are doubtful. This is normal for real data."
+wait 9
+# 17
+caption "Version 2 found 38 of the 42 clear ones. Version 1 found 30. Compare the places, not only the numbers."
+wait 10
+# 18
+caption "The count is a draft until you save it. Click Save result." pos=top
+wait 0.5
+highlight count.draft dur=3 wait=off
+wait 3
+click count.save
+move win:0.1,0.75
+wait 1
+highlight text[1]:"S" dur=4 wait=off
+wait 5
+caption
+title "The same number does not mean the same objects. Look at what was counted." sub="Next: Tutorial 10, Count all scans and review" dur=7
+record stop

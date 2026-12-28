@@ -1,6 +1,6 @@
 # Tutorial 9: Count with a classifier
 
-Length: 3:04 minutes. Data: project `particle_study`, version 1 of Tutorial 6. Trial tour: `trial/09.tour`.
+Length: 3:38 minutes (recorded). Data: project `particle_study`, version 1 of Tutorial 6. Recording tour: `09-count-with-a-classifier.tour`.
 
 ## What this tutorial shows
 
@@ -27,8 +27,8 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 | 4 | Highlight the histogram and the two white lines. | An object counts from 28 to 50 µm. These limits come from the 40 µm of the project. | Amber bars between the white lines. | 10 |
 | 5 | Click the second field of **One particle**. Type `90`. Press `Enter`. | Some of our particles are larger. Set the second limit to 90. | 28.0 to 90.0. **62 particles**. | 9 |
 | 6 | Click **Shape limits**. Point at the two histograms. | Shape limits take out objects that are not round, or long and thin. A piece of a hair is long and thin. | **sphericity at least** 0.60, **elongation at most** 2.50. | 11 |
-| 7 | Click **Shape limits** to close it. Click the tab **Slice view**. Slice 57, zoom 5 notches at (0.50, 0.42). | Is anything missed? Look at the small particle at the lower left of this slice. | A small spot with a yellow core and a green edge. | 10 |
-| 8 | Point at the spot. | Only its core is yellow. The edge got the class Hair. So the object is too small, and the limit rejects it. | No change. | 10 |
+| 7 | Click **Shape limits** to close it. Click the tab **Slice view**. Slice 57, zoom 5 notches at (0.50, 0.42). | Is anything missed? Look at the small particle at the lower left of this slice. | A small spot with a pale core and a green edge. | 10 |
+| 8 | Point at the spot. | Only its core got the class Particle. The edge got the class Hair. So the object is too small, and the limit rejects it. | No change. | 10 |
 | 9 | Turn on **Paint**, radius 1.0. Click **Particle**. Paint the whole small particle. Set slice 160. Paint one more. | Paint Particle over two whole small particles. The program saw only large ones before. | 89 voxels of Particle. | 13 |
 | 10 | Click **Train now**. Set slice 57. | Click Train now. It trains one time, without Live update. | The whole small spot is yellow. | 8 |
 | 11 | Click **Save as v2**. Click the tab **3D view**. Click **Count from the classifier result**. Wait 2 s. | Save version 2 and count again. | **67 particles**, made with version 2. | 9 |
@@ -60,3 +60,4 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 - The histogram of the shape limits is low in the panel. Close **Review** or scroll.
 - Say "by eye". Do not call the count by eye the right answer.
 - The colours of the objects show 1 to 2 seconds after the count.
+- The captions of scenes 6, 11 and 18 are at the top, so that they do not cover the control. The pointer rests in the project panel: at the lower right it opens a tooltip.
