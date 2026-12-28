@@ -48,6 +48,31 @@ fn a_copy_keeps_the_voxel_size_and_drops_the_names() {
 }
 
 #[test]
+fn a_crop_reads_only_its_box_and_gives_the_same_voxels() {
+    let tmp = tempfile::tempdir().unwrap();
+    let scan = tmp.path().join("scan");
+    rvox_formats::write_bmp_stack(&scan, "scan_rec", &rvox_core::phantom::cube(32), &CancelToken::new(), &Progress::default()).unwrap();
+    // The same voxels as one file: this way reads all and crops after it.
+    let file = tmp.path().join("scan.nrrd");
+    rvox_formats::write_nrrd(&file, &rvox_core::phantom::cube(32)).unwrap();
+    // A slice outside the box that cannot be read does no harm.
+    std::fs::write(scan.join("scan_rec0002.bmp"), std::fs::read(scan.join("scan_rec0002.bmp")).unwrap()[..200].to_vec()).unwrap();
+    for (n, reduced, crop) in [(0, ["1", "1"], "5,19,8,30,10,31"), (1, ["1", "2"], "2,9,4,15,5,16"), (2, ["2", "2"], "1,8,0,8,3,8")] {
+        let make = |from: &std::path::Path, to: String| {
+            let to = tmp.path().join(to);
+            run(&args(&[from.to_str().unwrap(), to.to_str().unwrap(), "--step", reduced[0], "--average", reduced[1], "--crop", crop]).unwrap()).unwrap()
+        };
+        let a = make(&scan, format!("a{n}"));
+        if reduced[0] == "1" {
+            let b = make(&file, format!("b{n}"));
+            assert_eq!((a.dims(), a.as_bytes()), (b.dims(), b.as_bytes()), "crop {crop}");
+        }
+    }
+    let outside = args(&[scan.to_str().unwrap(), tmp.path().join("c").to_str().unwrap(), "--crop", "0,40,0,8,8,16"]).unwrap();
+    assert!(run(&outside).is_err(), "a crop outside the scan is refused");
+}
+
+#[test]
 fn averages_crops_and_stretches() {
     // Blocks of 2 x 2 x 2 with the values 10 and 20 give 15; the odd last column has one voxel in x.
     let d = Dims::new(5, 2, 2);

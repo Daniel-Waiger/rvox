@@ -6,7 +6,9 @@
 //!   <out>           new folder (BMP slices and a short log), or a new file *.nrrd
 //!   --step N        load each N-th voxel step as the program does it (default 1)
 //!   --average M     then average blocks of M x M x M voxels (default 1)
-//!   --crop X0,X1,Y0,Y1,Z0,Z1   keep this box, in voxels of the copy (after --step and --average)
+//!   --crop X0,X1,Y0,Y1,Z0,Z1   keep this box, in voxels of the copy (after --step and --average);
+//!                   of a folder only the slices of the box are read. With --step 1 and
+//!                   --average 1 (the start values) the copy has the full resolution.
 //!   --grey LO,HI    stretch the grey values LO..HI of the scan to 0..255 (default: whole range)
 //!   --spheres N,DIAMETER_UM,GREY   add N bright test spheres on the surface of the specimen, so
 //!                   that a count has a known right answer (every sixth one touches another)
@@ -26,7 +28,7 @@
 //! name that says it.
 
 use anyhow::{Context, Result, bail, ensure};
-use rvox_core::{CancelToken, Decimation, Dims, LoadOptions, Progress, Volume};
+use rvox_core::{CancelToken, Decimation, Dims, LoadOptions, Progress, Roi, Volume};
 use std::path::{Path, PathBuf};
 
 /// What to do with one scan.
@@ -79,8 +81,11 @@ pub fn run(r: &Reduce) -> Result<Volume> {
     let name = r.out.file_stem().context("the output needs a name")?.to_string_lossy().into_owned();
     let nrrd = r.out.extension().is_some_and(|e| e.eq_ignore_ascii_case("nrrd"));
     ensure!(!r.out.exists(), "{} exists already", r.out.display());
-    let source = load(r)?;
-    let mut copy = reduce(&source, r.average, r.crop, r.grey)?;
+    // Of a folder of slices only the box of the crop is read, so that a small region can be cut
+    // out of a scan that does not fit in memory.
+    let read_box = r.crop.filter(|_| !r.use_cache && !rvox_formats::is_volume_file(&r.scan));
+    let source = load(r, read_box)?;
+    let mut copy = reduce(&source, r.average, r.crop.filter(|_| read_box.is_none()), r.grey)?;
     drop(source);
     if let Some([n, diameter_um, grey]) = r.spheres {
         copy = add_spheres(&copy, n as usize, diameter_um, grey)?.0;
@@ -96,8 +101,11 @@ pub fn run(r: &Reduce) -> Result<Volume> {
     Ok(copy)
 }
 
-fn load(r: &Reduce) -> Result<Volume> {
-    let opts = LoadOptions { decimation: Decimation::Fixed(r.step), preview: false, threads: r.threads, use_cache: false, max_dim: u32::MAX, ..Default::default() };
+fn load(r: &Reduce, read_box: Option<[u32; 6]>) -> Result<Volume> {
+    // The crop is in voxels of the copy: one of them is step x average voxels of the scan.
+    let m = r.step * r.average;
+    let roi = read_box.map(|c| c.map(|v| v.saturating_mul(m))).map(|[x0, x1, y0, y1, z0, z1]| Roi { x0, y0, z0, x1, y1, z1 });
+    let opts = LoadOptions { roi, decimation: Decimation::Fixed(r.step), preview: false, threads: r.threads, use_cache: false, max_dim: u32::MAX, ..Default::default() };
     if r.use_cache && r.scan.is_dir() {
         let stack = rvox_dataset::open_stack(&r.scan)?;
         let dir = rvox_cache::Cache::default_dir().context("no cache folder")?;
@@ -108,6 +116,10 @@ fn load(r: &Reduce) -> Result<Volume> {
         }
     }
     let loaded = rvox_loader::load_blocking(&rvox_loader::LoadSource::Path(r.scan.clone()), &opts, None, &CancelToken::new(), &Progress::default(), &mut |_, _| {})?;
+    if let Some([x0, x1, y0, y1, z0, z1]) = read_box {
+        let (have, want) = (loaded.volume.dims().decimated(r.average), [x1.saturating_sub(x0), y1.saturating_sub(y0), z1.saturating_sub(z0)]);
+        ensure!(have.as_array() == want, "the crop is not inside the scan");
+    }
     Ok(loaded.volume)
 }
 
