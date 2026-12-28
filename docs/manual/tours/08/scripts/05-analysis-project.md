@@ -53,6 +53,10 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 
 ## Notes for the recorder
 
+- Recording tour: `05-analysis-project.tour`. The video has 2:41 minutes.
 - `RVOX_ANALYSIS_ADD_SCAN` puts the two scans into the list before the video starts: the file window cannot be recorded.
-- The window shows the text of **Folder**, and the section **Project** shows the full folder. Use a neutral folder (see PLAN.md) or close the section.
+- The window and the section **Project** show the full folder of the project. `make.sh` takes it from `RVOX_TUTORIAL_WORK`: use a neutral folder.
+- The diameter field starts at 25 µm. The video types 50 first.
+- Scene 8 points at the first of the three pictures (x1). The help id `project.new.picture` is one of them only.
 - The window becomes taller when the warning shows. The controls below it move.
+- The warning of scene 12 says: with 1 and 1 specimens a result below 0.05 is impossible.

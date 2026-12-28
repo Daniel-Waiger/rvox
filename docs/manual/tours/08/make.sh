@@ -9,7 +9,11 @@
 # Environment variables:
 #   RVOX_TUTORIAL_DATA  folder of the example data (PLAN.md, "The example data"); required
 #   RVOX                path of rvox.exe          (default: target/release/rvox.exe)
-#   OUT                 folder for the raw output (default: tour-out/manual/08)
+#   OUT                 folder for the raw output (default: tour-out/manual/08). It also keeps
+#                       the project states after tutorials 5 and 6 (OUT/projects).
+#   RVOX_TUTORIAL_WORK  folder for the projects and exports of tutorials 5 to 8; required for
+#                       them. The videos show this path: use a short name without a user name.
+#                       Its my_study.rvoxproj and export folder are written again.
 #
 # The pictures in docs/manual/img/08 are not made here. They came from the earlier tours of
 # chapter 8 (in the history of this folder). 02b-stills.tour, make_pictures.py and
@@ -31,15 +35,59 @@ ALL=(
   02-measure-a-structure
   03-make-a-movie
   04-light
+  05-analysis-project
   11-pick-by-hand
 )
+
+# Puts the project of an earlier tutorial back, so that each take starts from the same state.
+restore_project() {                       # $1 = 05 or 06: the state after that tutorial
+  local from="$OUT/projects/after$1.rvoxproj"
+  [ -d "$from" ] || { echo "no project state $from: record tutorial $1 first" >&2; exit 1; }
+  rm -rf "$RVOX_TUTORIAL_WORK/my_study.rvoxproj"
+  cp -r "$from" "$RVOX_TUTORIAL_WORK/my_study.rvoxproj"
+}
+
+keep_project() {                          # $1 = the number of the tutorial just recorded
+  mkdir -p "$OUT/projects"
+  rm -rf "$OUT/projects/after$1.rvoxproj"
+  cp -r "$RVOX_TUTORIAL_WORK/my_study.rvoxproj" "$OUT/projects/after$1.rvoxproj"
+}
+
+# The variables and the project of one tutorial. It runs in a subshell of record().
+prepare() {
+  case "$1" in
+    05-*|06-*|07-*|08-*)
+      : "${RVOX_TUTORIAL_WORK:?set RVOX_TUTORIAL_WORK to a folder with a neutral name for the projects}"
+      export RVOX_TOUR_WORK="$RVOX_TUTORIAL_WORK"
+      mkdir -p "$RVOX_TUTORIAL_WORK" ;;
+  esac
+  case "$1" in
+    05-*)
+      rm -rf "$RVOX_TUTORIAL_WORK/my_study.rvoxproj"
+      export RVOX_ANALYSIS_ADD_SCAN="$RVOX_TUTORIAL_DATA/specimen_01;$RVOX_TUTORIAL_DATA/specimen_02" ;;
+    06-*) restore_project 05 ;;
+    07-*) restore_project 06 ;;
+    08-*)
+      restore_project 06
+      rm -rf "$RVOX_TUTORIAL_WORK/export"
+      mkdir -p "$RVOX_TUTORIAL_WORK/export"
+      export RVOX_PREDICTION_EXPORT="$RVOX_TUTORIAL_WORK/export" ;;
+  esac
+  case "$1" in
+    06-*|07-*|08-*) export RVOX_ANALYSIS_PROJECT="$RVOX_TUTORIAL_WORK/my_study.rvoxproj" ;;
+  esac
+}
 
 record() {
   local name="$1" out="$OUT/${1%%-*}"
   rm -rf "$out"                           # a tour starts from clean settings
   mkdir -p "$out"
-  "$RVOX" --tour "$TOURS/$name.tour" --tour-check
-  "$RVOX" --tour "$TOURS/$name.tour" --tour-out "$out" 2>&1 | tee "$out/tour.log"
+  (
+    prepare "$name"
+    "$RVOX" --tour "$TOURS/$name.tour" --tour-check
+    "$RVOX" --tour "$TOURS/$name.tour" --tour-out "$out" 2>&1 | tee "$out/tour.log"
+    case "$name" in 05-*|06-*) keep_project "${name%%-*}" ;; esac
+  )
   cp "$out/$name.mp4" "$VID/"
 }
 
