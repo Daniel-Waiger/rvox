@@ -612,6 +612,11 @@ fn regions_of(app: &RvoxApp, which: Which) -> Vec<CropRegion> {
     }
 }
 
+/// The choice of the voxels is offered, and counts, only when a region needs interpolation.
+fn voxels_for(regions: &[CropRegion], choice: CutVoxels) -> CutVoxels {
+    if regions.iter().any(|r| r.permutation().is_none()) { choice } else { CutVoxels::Turned }
+}
+
 /// The files at full resolution, when the volume was loaded reduced and they can be used.
 fn full_source(app: &RvoxApp) -> Option<FullSource> {
     let stack = app.state.load_info.as_ref().and_then(|i| i.stack.as_deref());
@@ -682,7 +687,7 @@ fn save_window(app: &mut RvoxApp, ctx: &egui::Context) {
         let (mut bytes, mut good) = (0, true);
         egui::ScrollArea::vertical().max_height(180.0).show(ui, |ui| {
             for r in &regions {
-                let text = match plan(r, &volume, full, app.crop.voxels) {
+                let text = match plan(r, &volume, full, voxels_for(&regions, app.crop.voxels)) {
                     Ok(p) => {
                         bytes += plan_bytes(&p, volume.voxel_type());
                         let um = p.spacing_um();
@@ -741,7 +746,8 @@ fn start(app: &mut RvoxApp, ctx: &egui::Context, which: Which, folder: PathBuf) 
     };
     let full = full_source(app).filter(|_| app.crop.full);
     let count = regions.len();
-    let spec = SaveSpec { regions, volume, voxels: app.crop.voxels, full, folder };
+    let voxels = voxels_for(&regions, app.crop.voxels);
+    let spec = SaveSpec { regions, volume, voxels, full, folder };
     let (tx, rx) = channel();
     let (cancel, report) = (CancelToken::new(), Report::default());
     let (stop, progress, ctx) = (cancel.clone(), report.clone(), ctx.clone());
@@ -831,5 +837,10 @@ mod tests {
         assert_eq!((unit(&v, true).1, unit(&v, false)), (1.0, ("voxels", 2.0)));
         let r = CropRegion { name: "r".into(), shape: CropShape::Cylinder, centre_um: [3.0, 2.0, 4.0], size_um: [4.0, 4.0, 8.0], angles_deg: [0.0; 3] };
         assert!(is_round(&r) && !is_round(&CropRegion { shape: CropShape::Box, ..r.clone() }));
+        // The hidden choice of an earlier save does not change a region that lies upright.
+        let upright = CropRegion { angles_deg: [90.0, 0.0, 0.0], ..r.clone() };
+        let turned = CropRegion { angles_deg: [80.0, 0.0, 0.0], ..r.clone() };
+        assert_eq!(voxels_for(std::slice::from_ref(&upright), CutVoxels::Original), CutVoxels::Turned);
+        assert_eq!(voxels_for(&[upright, turned], CutVoxels::Original), CutVoxels::Original);
     }
 }
