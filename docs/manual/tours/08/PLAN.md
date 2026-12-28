@@ -4,31 +4,30 @@ Thirteen videos. The scripts are in `scripts/`. The trial tours in `trial/` do t
 scripts on the example data, without captions. They do not cover the title cards, the file windows of
 Windows, and pure highlight scenes. `FINDINGS.md` says what was found on the way.
 
-Tutorials 1 to 8 are recorded: 1 to 4 on `specimen_01` and `specimen_02`, 5 to 8 on regions with real particles.
-Tutorials 9 to 13 are not recorded in their present form. The recording tour and the video of tutorial 11 belong to an
-older version. No tutorial uses synthetic data.
+All 13 tutorials are recorded: 1 to 4 on `specimen_01` and `specimen_02`, 5 to 13 on regions with real
+particles. No tutorial uses synthetic data.
 
 ## The set
 
 | No. | Tutorial | Length | Data | Do first |
 |---|---|---|---|---|
-| 1 | [Look at a dataset](scripts/01-look-at-a-dataset.md) | 2:31 | `specimen_01` | none |
-| 2 | [Measure a structure](scripts/02-measure-a-structure.md) | 2:28 | `specimen_01` | 1 |
-| 3 | [Make a movie](scripts/03-make-a-movie.md) | 2:03 | `specimen_01` | 1 |
-| 4 | [Light in the 3D view](scripts/04-light.md) | 1:55 | `specimen_02` | 1 |
-| 5 | [Make an analysis project](scripts/05-analysis-project.md) | 2:43 | `specimen_03`, `specimen_04`, `specimen_05` | 1 |
-| 6 | [Train a classifier](scripts/06-train-a-classifier.md) | 3:12 | project `particle_study`, scan `specimen_03` | 5 |
-| 7 | [Check a classifier](scripts/07-check-a-classifier.md) | 3:33 | project `particle_study`, version 1 of Tutorial 6 | 6 |
-| 8 | [The prediction in 3D](scripts/08-prediction-in-3d.md) | 2:48 | project `particle_study`, version 1 of Tutorial 6 | 6 |
-| 9 | [Count with a classifier](scripts/09-count-with-a-classifier.md) | 3:04 | project `particle_study`, version 1 of Tutorial 6 | 6 |
-| 10 | [Count all scans and review](scripts/10-review-a-count.md) | 3:07 | project `particle_study` after Tutorial 9, with `specimen_06` to `specimen_14` added | 9 |
-| 11 | [Pick and count by hand](scripts/11-pick-by-hand.md) | 2:31 | `specimen_05` | 1 |
-| 12 | [Compare groups](scripts/12-compare-groups.md) | 3:35 | project `particle_study` after Tutorial 10 (12 scans) | 9 and 10 |
-| 13 | [Updates, sharing and speed](scripts/13-updates-sharing-speed.md) | 2:02 | project `particle_study` after Tutorial 12 | 5 |
+| 1 | [Look at a dataset](scripts/01-look-at-a-dataset.md) | 2:35 | `specimen_01` | none |
+| 2 | [Measure a structure](scripts/02-measure-a-structure.md) | 2:32 | `specimen_01` | 1 |
+| 3 | [Make a movie](scripts/03-make-a-movie.md) | 2:05 | `specimen_01` | 1 |
+| 4 | [Light in the 3D view](scripts/04-light.md) | 1:56 | `specimen_02` | 1 |
+| 5 | [Make an analysis project](scripts/05-analysis-project.md) | 3:03 | `specimen_03`, `specimen_04`, `specimen_05` | 1 |
+| 6 | [Train a classifier](scripts/06-train-a-classifier.md) | 4:05 | project `particle_study`, scan `specimen_03` | 5 |
+| 7 | [Check a classifier](scripts/07-check-a-classifier.md) | 4:23 | project `particle_study`, version 1 of Tutorial 6 | 6 |
+| 8 | [The prediction in 3D](scripts/08-prediction-in-3d.md) | 3:23 | project `particle_study`, version 1 of Tutorial 6 | 6 |
+| 9 | [Count with a classifier](scripts/09-count-with-a-classifier.md) | 3:38 | project `particle_study`, version 1 of Tutorial 6 | 6 |
+| 10 | [Count all scans and review](scripts/10-review-a-count.md) | 3:43 | project `particle_study` after Tutorial 9, with `specimen_06` to `specimen_14` added | 9 |
+| 11 | [Pick and count by hand](scripts/11-pick-by-hand.md) | 3:03 | `specimen_05` | 1 |
+| 12 | [Compare groups](scripts/12-compare-groups.md) | 4:05 | project `particle_study` after Tutorial 10 (12 scans) | 9 and 10 |
+| 13 | [Updates, sharing and speed](scripts/13-updates-sharing-speed.md) | 2:14 | project `particle_study` after Tutorial 12 | 5 |
 
-Total: 35:32 minutes. The longest one has 3:35 minutes. The limit is 5 minutes. The
-lengths are the sums of the scenes. In the recording the pointer moves add some time: plan
-up to 30 percent more (tutorials 5 to 8 got 12 to 28 percent longer).
+Total: 40:45 minutes. The longest one has 4:23 minutes. The limit is 5 minutes. The lengths are
+those of the videos in `docs/manual/video/`. A recording is longer than the sum of the scenes of
+its script, because the pointer moves and the waits add time.
 
 Tutorials 1 to 4 show the viewer. Tutorials 5 to 12 are one course about the analysis. Tutorial 13
 stands alone. A person who has only a few bright objects can go from 1 to 11.
@@ -187,22 +186,24 @@ a finding".
    thin sheet. Class names: Particle, Specimen, Background, Hair.
 9. The numbers in the captions come from the trial tours. Read them again in the recording. When a
    number differs, change the caption, not the picture.
-10. Waits: nothing is cut. **Find all like these** takes 2 to 3 seconds, a count about 1 second, a prediction of a whole
-    region 0.2 seconds, **Run on all** for 11 regions 11 seconds. In tutorial 12, cut while the groups are chosen.
+10. Waits are not cut. **Find all like these** takes 2 to 3 seconds, a count about 1 second, a prediction of a whole
+    region 0.2 seconds, **Run on all** for 11 regions 11 seconds. Two parts are left out with `record pause`: in tutorial
+    12 the choices of the groups that repeat, and in tutorial 10 the steps that set the 3D view again.
 11. The counts, the ids of the objects and the review queue follow from the strokes. Use exactly the strokes of the
     trial tours. The trials gave the same numbers in each run.
 
 ## Order of the work
 
-Tutorials 5 to 8 are recorded. Their projects after 05 and 06 are kept by `make.sh`.
+`make.sh` records the tutorials in the order of their numbers. It keeps the project after tutorials 5, 6, 9, 10
+and 12 in `OUT/projects`, so that each tutorial can be recorded again alone:
 
-1. 11 (no project).
-2. 9 from the project after 6.
-3. 10 from the project after 9, with `RVOX_ANALYSIS_ADD_SCAN` for `specimen_06` to `specimen_14`.
-4. 12 from the project after 10.
-5. 13 with the project after 12.
+1. 6 starts from the project after 5.
+2. 7, 8 and 9 start from the project after 6.
+3. 10 starts from the project after 9, with `specimen_06` to `specimen_14` in `RVOX_ANALYSIS_ADD_SCAN`.
+4. 12 starts from the project after 10, and 13 from the project after 12.
+5. 11 needs no project.
 
-`make.sh` does not prepare 9, 10, 12 and 13 yet.
+For 13, `make.sh` first starts a program that holds the project open.
 
 How to run a trial (the variables are in `docs/dev/tour-scripting.md`):
 
