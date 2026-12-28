@@ -1,172 +1,208 @@
 # Video tutorial 7: Check a classifier. Script: scripts/07-check-a-classifier.md.
 # Run it through make.sh. Output: 07-check-a-classifier.mp4. It needs the project of Tutorial 6
-# with classifier version 1 (RVOX_ANALYSIS_PROJECT). It writes test strokes on specimen_02.
+# with classifier version 1 (RVOX_ANALYSIS_PROJECT). It writes test strokes on specimen_04.
 window 1600 900
 text-scale 1.2
 panels timeline=off
 tab datasets
 section "Dataset" close
 section "Project" close
-click text[1]:"specimen_01"
+click text[1]:"specimen_03"
 wait loaded timeout=300
+wait settled
 tab slice
 wait settled
-slice xy 220
+slice xy 60
 section "Slice view" close
 section "Measure" close
 wait settled
-move win:0.97,0.955
+hold ctrl
+wheel slice.xy:0.50,0.42 5 dur=0.5
+release ctrl
+move win:0.2,0.75
 wait 4
 record start 07-check-a-classifier.mp4 fps=30 quality=60
-title "Check a classifier" sub="- Compare the prediction with the scan\n- See where the classifier is not sure\n- Read the out-of-bag check and the honest check\n- Test the classifier on another scan" dur=8
+title "Check a classifier" sub="- Compare the prediction with the scan\n- See where the classifier is not sure\n- Read the out-of-bag check and the honest check\n- Test the classifier on another region" dur=8
 
 # 1
 caption "The classifier gives a class to each voxel. How good is it? There are four ways to look."
 wait 8
-# 2
-caption "First: click Wipe line. Left of the line is the scan, right of it is the prediction."
+# 2. The captions are at the top: the handle of the line is low in the picture.
+caption "First: click Wipe line. Left of the line is the scan, right of it is the prediction." pos=top
 wait 1.5
 click train.overlay.wipe
-move win:0.97,0.955
+move win:0.2,0.75
 wait 6
 # 3
-caption "Drag the round handle. Compare the edges with the picture below."
+caption "Drag the round handle. Look at each spot: is it a hair or a particle?" pos=top
 wait 1
-drag wipe.handle.xy slice.xy:0.75,0.93 dur=3.0
-wait 0.8
-drag wipe.handle.xy slice.xy:0.20,0.93 dur=3.5
-wait 2.5
+drag wipe.handle.xy slice.xy:0.62,0.88 dur=3.5
+wait 1
+drag wipe.handle.xy slice.xy:0.42,0.88 dur=3.5
+move win:0.2,0.75
+wait 2
 # 4
-caption "Second: click Uncertainty. Strong colour means that the classifier is not sure."
+caption "Second: click Uncertainty. Strong yellow means that the classifier is not sure."
 wait 1
 click train.overlay.wipe
 wait 0.5
 click train.overlay.uncertainty
-move win:0.97,0.955
-wait 6.5
+move win:0.2,0.75
+wait 7
 # 5
-caption "Borders are always uncertain. A large uncertain area inside a material needs more strokes."
+caption "Outlines are always uncertain. A hair or a particle that is yellow all over needs more strokes."
 wait 8
 # 6
-caption "Third: the numbers. The out-of-bag check says 98 % right. This number is too high."
+caption "Third: the numbers. The out-of-bag check says 100 % right. This is too good to be true."
 wait 1
 click train.overlay.uncertainty
 wait 0.4
 section "Classifier" close
-move win:0.97,0.955
+move win:0.2,0.75
 wait 0.5
-highlight text:"Out-of-bag check" dur=5 wait=off
-highlight text:"98 % right on labelled voxels that each tree did not see" dur=5 wait=off
-wait 6.5
+highlight text:"Out-of-bag check" dur=6 wait=off
+highlight text:"100 % right on labelled voxels that each tree did not see" dur=6 wait=off
+wait 7
 # 7
 caption "It tests voxels next to the ones it learned from. Neighbours are almost equal, so the test is too easy."
-wait 10
+wait 9.5
 # 8
 caption "Click Check held-out strokes. This check leaves out whole strokes and then tests them."
 wait 2
 click train.check.strokes
-move win:0.97,0.955
+move win:0.2,0.75
 wait target train.check.confusion timeout=300
-wait 6
+highlight text:"Held-out strokes: 96 % right" dur=5 wait=off
+wait 7
 # 9
-caption "Now it is 88 %. This is closer to the truth."
-wait 0.8
-highlight text:"Held-out strokes: 88 % right" dur=5 wait=off
-wait 6.5
-# 10
-caption "Recall of Dense is 58 %: of the voxels painted as Dense, 58 % got the class Dense."
+caption "Look at the class Particle. Recall 97 %: of the voxels painted as Particle, 97 % got this class."
 wait 1
-# The first text "Dense" is the row of the table: the section Classifier is closed.
-highlight text[1]:"Dense" dur=6 wait=off
-highlight text:"58 %" dur=6 wait=off
+# The first text "Particle" is the row of the table: the section Classifier is closed.
+highlight text[1]:"Particle" dur=8 wait=off
+highlight text:"97 %" dur=8 wait=off
+wait 9
+# 10
+caption "Precision 72 %: of the voxels that the program calls Particle, only 72 % were painted as Particle."
+wait 1
+highlight text:"72 %" dur=8 wait=off
 wait 9
 # 11
-caption "The warning says why: Dense has only 2 strokes. Without one of them, half of the examples are gone."
+caption "The lower table says why: 24 voxels of the specimen wall got the class Particle."
 wait 1
-highlight text:"Dense: too few for a sure number (2 strokes)." dur=6 wait=off
-wait 9
+highlight text:"24" dur=7 wait=off
+wait 8.5
 # 12
-caption "What to do: paint 3 strokes or more of each class, at different places."
-wait 7
+caption "The warnings say that two classes have only 2 strokes. Three or more give a surer number."
+wait 1
+highlight text:"Particle: too few for a sure number (2 strokes)." dur=7 wait=off
+highlight text:"Background: too few for a sure number (2 strokes)." dur=7 wait=off
+wait 8.5
 # 13
-caption "Fourth, and best: open another scan. The classifier learned nothing from it."
+caption "Fourth, and best: another region, where the classifier learned nothing."
 wait 1
 section "Classifier" open
 wait 0.5
-click text[1]:"specimen_02"
-move win:0.97,0.955
+click text[1]:"specimen_04"
+move win:0.2,0.75
 wait loaded timeout=300
 wait settled
-slice xy 200
-wait 7.5
-# 14
-caption "The colours fit here too. The two scans have the same grey scale. This is necessary."
+slice xy 251
 wait 8
-# 15
-# The captions are at the top: the warning that shows is low in the side panel.
+# 14
 caption "To get a number, paint some strokes here. They are the right answers for the test." pos=top
-wait 1.5
+wait 2
 click train.paint
 wait 0.4
-click text:"Dense"
-drag slice.xy:0.45,0.70 slice.xy:0.55,0.85 dur=0.8
-drag slice.xy:0.42,0.80 slice.xy:0.50,0.76 dur=0.8
+hold shift
+wheel slice.xy:0.5,0.4 -4 dur=0.6
+release shift
+click text:"Particle"
+drag slice.xy:0.884,0.465 slice.xy:0.890,0.480 dur=0.6
+drag slice.xy:0.189,0.510 slice.xy:0.189,0.522 dur=0.6
+drag slice.xy:0.165,0.655 slice.xy:0.178,0.640 dur=0.6
+drag slice.xy:0.125,0.677 slice.xy:0.142,0.677 dur=0.6
 key 2
-wait 0.4
-drag slice.xy:0.12,0.45 slice.xy:0.17,0.62 dur=0.8
-drag slice.xy:0.30,0.22 slice.xy:0.42,0.26 dur=0.8
-drag slice.xy:0.33,0.50 slice.xy:0.42,0.52 dur=0.8
+wait 0.3
+drag slice.xy:0.35,0.55 slice.xy:0.55,0.545 dur=0.7
+drag slice.xy:0.42,0.715 slice.xy:0.60,0.720 dur=0.7
+drag slice.xy:0.80,0.76 slice.xy:0.90,0.74 dur=0.7
 key 3
-wait 0.4
-drag slice.xy:0.75,0.35 slice.xy:0.85,0.55 dur=0.8
-drag slice.xy:0.03,0.05 slice.xy:0.10,0.05 dur=0.8
-move win:0.97,0.955
+wait 0.3
+drag slice.xy:0.40,0.62 slice.xy:0.55,0.64 dur=0.7
+drag slice.xy:0.75,0.30 slice.xy:0.90,0.35 dur=0.7
+drag slice.xy:0.55,0.85 slice.xy:0.75,0.90 dur=0.7
+key 4
+wait 0.3
+drag slice.xy:0.37,0.322 slice.xy:0.42,0.355 dur=0.6
+drag slice.xy:0.31,0.385 slice.xy:0.38,0.435 dur=0.6
+drag slice.xy:0.555,0.40 slice.xy:0.59,0.455 dur=0.6
+drag slice.xy:0.45,0.455 slice.xy:0.48,0.490 dur=0.6
+move win:0.2,0.75
 wait 3
-# 15b
+# 15
 caption "These strokes are for the test only, so leave Live update off." pos=top
 wait 1
 highlight text:"The classifier does not include the latest strokes. Turn on Live update to train it." dur=5 wait=off
 wait 6
 # 16
-caption "Go back to the first scan. Choose specimen_02 in the list."
-wait 0.8
-click text[1]:"specimen_01"
-move win:0.97,0.955
+# Two short captions: a wide one at the top would hide the click in the project tree.
+caption "Go back to the first region." pos=top
+wait 1
+click text[1]:"specimen_03"
+move win:0.2,0.75
 wait loaded timeout=300
 wait settled
 section "Classifier" close
-slice xy 220
 wait target train.check.scan timeout=60
 wait 1
+caption "Choose specimen_04 in the list and click Score on this scan." pos=top
+wait 1.5
 click train.check.scan
 wait 1
-click text[2]:"specimen_02"
-move win:0.97,0.955
-wait 2.5
-# 17
-caption "Click Score on this scan." pos=top
-wait 1.2
+click text[2]:"specimen_04"
+wait 1
 click train.check.score
-move win:0.97,0.955
+move win:0.2,0.75
 wait target train.check.confusion timeout=300
-wait 5
-# 18
-caption "100 % sounds perfect. But these strokes were in the middle of each material, so they were easy." pos=top
+highlight text:"specimen_04: 95 % right" dur=5 wait=off
+wait 6
+# 17
+caption "95 % on a region that it never saw. For Particle: recall 94 %, precision 100 %." pos=top
 wait 0.8
-highlight text:"specimen_02: 100 % right" dur=5 wait=off
-wait 8.2
-# 19
+highlight text[1]:"Particle" dur=7 wait=off
+highlight text:"94 %" dur=7 wait=off
+highlight text[1]:"100 %" dur=7 wait=off
+wait 8.5
+# 18
 caption "A number is only as good as the strokes behind it. Paint test strokes at difficult places too." pos=top
 wait 8
-# 20
-caption "The column Grey values compares the scans. Here it says same. A warning shows when they differ."
-wait 0.8
-tab datasets
-move win:0.97,0.955
+# 19
+caption "The third region is a thin sheet." pos=top
 wait 1
-highlight text:"Grey values" dur=6 wait=off
-highlight text:"same (8 %)" dur=6 wait=off
+section "Classifier" open
+wait 0.5
+click text[1]:"specimen_05"
+move win:0.2,0.75
+wait loaded timeout=300
+wait settled
+wait 1
+caption "An amber line says that its grey values differ by 38 %." pos=top
+wait 0.5
+highlight train.grey dur=7 wait=off
 wait 8.5
+# 20
+caption "Here the scan is the same, but the region holds no thick wall. The warning compares the materials." pos=top
+wait 9
+# 21
+caption "So a warning is not proof. Look for the reason, then look at the prediction."
+wait 1
+tab datasets
+move win:0.2,0.75
+wait 0.8
+highlight text:"Grey values" dur=7 wait=off
+highlight text:"same (9 %)" dur=7 wait=off
+highlight text:"differs (38 %)" dur=7 wait=off
+wait 8
 caption
-title "Look at the picture first, then at the honest check, then at another scan." sub="Next: Tutorial 8, The prediction in 3D" dur=7
+title "Look at the picture first, then at the honest check, then at another region." sub="Next: Tutorial 8, The prediction in 3D" dur=7
 record stop

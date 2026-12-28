@@ -1,6 +1,6 @@
 # Tutorial 7: Check a classifier
 
-Length: 3:33 minutes. Data: project `particle_study`, version 1 of Tutorial 6. Trial tour: `trial/07.tour`.
+Length: 3:33 minutes by the scenes, 4:23 minutes as recorded. Data: project `particle_study`, version 1 of Tutorial 6. Trial tour: `trial/07.tour`.
 
 ## What this tutorial shows
 
@@ -36,10 +36,10 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 | 13 | Open the section **Classifier**. Click specimen_04 in the tree. Set slice 251. | Fourth, and best: another region, where the classifier learned nothing. | The slice of specimen_04 in four colours. Four yellow particles. | 9 |
 | 14 | Turn on **Paint**, radius 1.0. Paint 4 strokes of Particle, 3 of Specimen, 3 of Background, 4 of Hair. | To get a number, paint some strokes here. They are the right answers for the test. | 14 strokes. | 18 |
 | 15 | Highlight the warning below the save button. | These strokes are for the test only, so leave Live update off. | **The classifier does not include the latest strokes. Turn on Live update to train it.** | 7 |
-| 16 | Click specimen_03 in the tree. Close **Classifier**. Click the list **choose a scan**, then **specimen_04**. Click **Score on this scan**. | Go back to the first region. Choose specimen_04 in the list and click Score on this scan. | **specimen_04: 95 % right**. | 11 |
+| 16 | Click specimen_03 in the tree. Close **Classifier**. Click the list **choose a scan**, then **specimen_04**. Click **Score on this scan**. | Go back to the first region. (Then:) Choose specimen_04 in the list and click Score on this scan. | **specimen_04: 95 % right**. | 11 |
 | 17 | Highlight the row **Particle**. | 95 % on a region that it never saw. For Particle: recall 94 %, precision 100 %. | Particle: 94 % and 100 %. | 9 |
 | 18 | No action. | A number is only as good as the strokes behind it. Paint test strokes at difficult places too. | No change. | 8 |
-| 19 | Open **Classifier**. Click specimen_05 in the tree. | The third region is a thin sheet. An amber line says that its grey values differ by 38 %. | The slice shows one thin line. The amber warning. | 10 |
+| 19 | Open **Classifier**. Click specimen_05 in the tree. | The third region is a thin sheet. (Then:) An amber line says that its grey values differ by 38 %. | The slice shows one thin line. The amber warning. | 10 |
 | 20 | No action. | Here the scan is the same, but the region holds no thick wall. The warning compares the materials. | No change. | 9 |
 | 21 | Click the tab **Datasets**. Highlight **Grey values**. | So a warning is not proof. Look for the reason, then look at the prediction. | **same (9 %)** for specimen_04, **differs (38 %)** for specimen_05. | 9 |
 
@@ -57,6 +57,10 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 ## Notes for the recorder
 
 - The numbers follow from the strokes of Tutorial 6.
+- The recording tour is `../07-check-a-classifier.tour`. Scenes 16 and 19 show their caption in two parts,
+  so that the click in the project tree stays visible.
+- Scenes 2, 3, 14 to 20 have the caption at the top: the handle of the wipe line, the strokes and the
+  amber lines are low in the window.
 - Keep the section **Classifier** closed while a result table shows. Then the whole table is in the window.
 - The scene with the 14 strokes paints with **Live update** off, so the warning shows. That is correct.
 - Put the caption at the top when it talks about something low in the window.
