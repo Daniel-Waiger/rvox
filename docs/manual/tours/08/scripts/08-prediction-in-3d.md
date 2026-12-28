@@ -1,6 +1,6 @@
 # Tutorial 8: The prediction in 3D
 
-Length: 2:48 minutes. Data: project `particle_study`, version 1 of Tutorial 6. Trial tour: `trial/08.tour`.
+Length: 2:48 minutes by the scenes, 3:23 minutes as recorded. Data: project `particle_study`, version 1 of Tutorial 6. Trial tour: `trial/08.tour`.
 
 ## What this tutorial shows
 
@@ -54,7 +54,9 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 
 ## Notes for the recorder
 
-- The prediction needs about 0.2 seconds. The fill is hardly visible.
+- The recording tour is `../08-prediction-in-3d.tour`. In scenes 3, 7 and 8 the pointer goes to places in
+  the 3D view that are given in window pixels. They belong to the view of scene 1.
+- The prediction needs 0.2 to 0.4 seconds. The fill is hardly visible.
 - Type Z max first. The fields are `text[3]:"1.000"` and `text[3]:"0.000"`.
 - `text:"Hair"` and `text:"Specimen"`: the first one is in the legend while the class is checked, the second one is the check box.
 - After the export the status bar shows the folder. Use a neutral export folder and delete the files after the recording.
