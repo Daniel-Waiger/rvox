@@ -40,7 +40,7 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 | 17 | Click **Undo**. | Click Undo. One wrong stroke can spoil the result, so look at the picture after each stroke. | The picture from before. | 9 |
 | 18 | Click **Paint** to turn it off. Set slice 160. | Go to a slice without strokes. The hairs are green, the wall is blue, and one particle is yellow. | The colours fit. | 9 |
 | 19 | Click **Live update** to stop it. | Click Live update to stop. While it is off, the program only stores your strokes. | The button is grey. | 7 |
-| 20 | Click **Save as v1**. | Click Save. The classifier is now version 1 of this project. | The status bar says that version 1 is saved. The button says **Save as v2**. | 6 |
+| 20 | Click **Save as v1**. | Click Save as v1. The classifier is now version 1 of this project. | The status bar says that version 1 is saved. The button says **Save as v2**. | 6 |
 
 ## Closing card
 
