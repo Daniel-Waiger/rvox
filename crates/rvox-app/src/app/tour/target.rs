@@ -9,6 +9,8 @@ pub trait TargetSource {
     fn screen(&self) -> Rect;
     /// Rectangle of a topic / region id drawn recently.
     fn rect_of(&self, id: &str) -> Option<Rect>;
+    /// Where the pointer is.
+    fn pointer(&self) -> Pos2;
     /// All visible text items in reading order.
     fn texts(&self) -> &[(String, Rect)];
     /// Screen position of a point on a slice pane given in slice-image pixels fractions (0..1 of the image).
@@ -50,6 +52,7 @@ pub fn resolve_rect(t: &Target, src: &dyn TargetSource) -> Result<Rect, String> 
             let s = src.screen();
             Ok(Rect::from_center_size(pos2(s.min.x + s.width() * fx, s.min.y + s.height() * fy), vec2(1.0, 1.0)))
         }
+        TargetKind::By { dx, dy } => Ok(Rect::from_center_size(src.pointer() + vec2(*dx, *dy), vec2(1.0, 1.0))),
         TargetKind::Pixels { x, y } => Ok(Rect::from_center_size(pos2(*x, *y), vec2(1.0, 1.0))),
     }
 }
@@ -125,6 +128,9 @@ mod tests {
         fn rect_of(&self, id: &str) -> Option<Rect> {
             self.ids.get(id).copied()
         }
+        fn pointer(&self) -> Pos2 {
+            pos2(300.0, 400.0)
+        }
         fn texts(&self) -> &[(String, Rect)] {
             &self.texts
         }
@@ -173,6 +179,7 @@ mod tests {
         assert!(resolve_point(&Target::parse("slice.yz:0.5,0.5").unwrap(), &f).is_err());
         assert_eq!(resolve_point(&Target::parse("win:0.5,0.5").unwrap(), &f).unwrap(), pos2(800.0, 450.0));
         assert_eq!(resolve_point(&Target::parse("px:33,44").unwrap(), &f).unwrap(), pos2(33.0, 44.0));
+        assert_eq!(resolve_point(&Target::parse("by:40,-60").unwrap(), &f).unwrap(), pos2(340.0, 340.0));
         // clamped into the window
         assert_eq!(resolve_point(&Target::parse("px:5000,-9").unwrap(), &f).unwrap(), pos2(1599.0, 0.0));
     }

@@ -6,6 +6,8 @@ pub mod app;
 pub mod bench;
 pub mod cli;
 pub mod clipdrag;
+pub mod crophandles;
+pub mod croplist;
 pub mod export;
 pub mod gpu;
 pub mod headless;

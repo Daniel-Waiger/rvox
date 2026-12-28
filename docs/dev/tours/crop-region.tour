@@ -1,0 +1,211 @@
+# The section "Crop region" of the 3D view on the built-in phantom: box, cylinder and freeform
+# region, their handles, the inside-only view, a saved substack, and the substack opened.
+# No dataset is needed, and RVOX_ANALYSIS_PROJECT must not be set.
+# RVOX_CROP_EXPORT is the folder that the substacks go to (in place of the folder dialog); it
+# must exist and be empty.
+#
+#   RVOX_CROP_EXPORT=<folder> rvox --tour docs/dev/tours/crop-region.tour --tour-out out/crop
+#
+# Handles are targets: crop.handle.move, crop.handle.x-min ... z-max, crop.handle.turn-x, -y, -z.
+# "by:40,-20" is 40 pixels to the right of the pointer and 20 above it.
+
+window 1600 900
+phantom 128
+wait loaded
+panels timeline=off
+section "Dataset" close
+section "Render" close
+section "Transfer function" close
+section "Camera" close
+section "Crop region" open
+camera iso
+wait settled
+shot crop-01-empty caption=off cursor=off
+
+# ---- a box: sides, position, turn
+click crop.add.box
+wait settled
+shot crop-02-box caption=off cursor=off
+move crop.handle.x-max
+wait 0.3
+shot crop-03-hover caption=off cursor=on
+drag crop.handle.x-max by:70,30 dur=0.8
+move crop.handle.z-max
+mouse-down
+move by:0,-60 dur=0.6
+shot crop-04-drag-side caption=off cursor=on
+mouse-up
+# The round handle moves the region.
+drag crop.handle.move by:-40,10 dur=0.6
+wait settled
+move win:0.4,0.99
+shot crop-05-moved caption=off cursor=off
+# A ring turns it.
+move crop.handle.turn-z
+mouse-down
+move by:-70,30 dur=0.8
+shot crop-06-turning caption=off cursor=on
+mouse-up
+drag crop.handle.turn-x by:0,50 dur=0.6
+wait settled
+move win:0.4,0.99
+shot crop-07-turned caption=off cursor=off
+
+# ---- the outside: faint, then hidden
+click crop.look.dim
+wait settled
+shot crop-08-dim caption=off cursor=off
+click crop.look.inside
+wait settled
+shot crop-09-inside caption=off cursor=off
+# The view follows a handle.
+move crop.handle.y-min
+mouse-down
+move by:-50,-30 dur=0.8
+shot crop-10-inside-drag caption=off cursor=on
+mouse-up
+click crop.undo
+click crop.undo
+wait settled
+click crop.look.all
+
+# ---- exact numbers
+click crop.angles.x
+key Ctrl+A
+type "0"
+key Enter
+click crop.angles.y
+key Ctrl+A
+type "0"
+key Enter
+click crop.angles.z
+key Ctrl+A
+type "30"
+key Enter
+click crop.size.x
+key Ctrl+A
+type "60"
+key Enter
+click crop.size.y
+key Ctrl+A
+type "24"
+key Enter
+click crop.size.z
+key Ctrl+A
+type "40"
+key Enter
+move win:0.4,0.99
+wait settled
+shot crop-11-numbers caption=off cursor=off
+
+# ---- a cylinder
+click crop.add.cylinder
+wait settled
+drag crop.handle.x-max by:-30,-20 dur=0.6
+drag crop.handle.z-max by:0,-70 dur=0.6
+hold ctrl
+move crop.handle.turn-x
+mouse-down
+move by:60,40 dur=0.8
+shot crop-12-cylinder-steps caption=off cursor=on
+mouse-up
+release ctrl
+click crop.look.inside
+wait settled
+move win:0.4,0.99
+shot crop-13-cylinder-inside caption=off cursor=off
+click crop.look.all
+
+# ---- a freeform outline, drawn from another side
+camera front
+wait settled
+click crop.add.freeform
+move region.viewport@0.38,0.35
+wait 0.3
+shot crop-14-freeform-start caption=off cursor=on
+mouse-down
+move region.viewport@0.50,0.28 dur=0.4
+move region.viewport@0.62,0.36 dur=0.4
+move region.viewport@0.60,0.52 dur=0.4
+move region.viewport@0.50,0.46 dur=0.4
+move region.viewport@0.44,0.62 dur=0.4
+shot crop-15-freeform-drawing caption=off cursor=on
+move region.viewport@0.37,0.50 dur=0.4
+mouse-up
+wait settled
+shot crop-16-freeform caption=off cursor=off
+click crop.look.inside
+wait settled
+shot crop-17-freeform-inside-front caption=off cursor=off
+orbit 50 20
+wait settled
+move win:0.4,0.99
+shot crop-18-freeform-inside caption=off cursor=off
+# The far end comes nearer.
+drag crop.handle.z-max by:60,-22 dur=0.8
+wait settled
+move win:0.4,0.99
+shot crop-19-freeform-shorter caption=off cursor=off
+click crop.look.all
+
+# ---- save the first region, then all
+click text:"Region 1   (Box)"
+wait settled
+shot crop-20-list caption=off cursor=off
+click crop.save
+wait 0.5
+shot crop-21-save-window caption=off cursor=off
+click crop.window.start
+wait target crop.done.open timeout=60
+wait 0.5
+shot crop-22-saved caption=off cursor=off
+click crop.done.close
+click crop.save-all
+wait 0.5
+click crop.window.voxels.original
+wait 0.3
+shot crop-23-save-all caption=off cursor=off
+click crop.window.start
+wait target crop.done.open timeout=60
+wait 0.5
+shot crop-24-all-saved caption=off cursor=off
+
+# ---- the substack is a scan
+click crop.done.close
+click crop.save
+wait 0.5
+click crop.window.voxels.turned
+click crop.window.start
+wait target crop.done.open timeout=60
+load-options cache=off
+click crop.done.open
+wait loaded timeout=60
+wait settled
+move win:0.4,0.99
+section "Dataset" open
+wait 0.5
+shot crop-25-opened caption=off cursor=off
+tab slice
+wait settled
+shot crop-26-opened-slice caption=off cursor=off
+
+# ---- loaded at half the resolution: the choice of the files
+tab 3d
+section "Dataset" close
+load-options step=2
+reload
+wait loaded timeout=60
+wait settled
+click crop.add.cylinder
+wait settled
+click crop.save
+wait 0.5
+shot crop-27-reduced caption=off cursor=off
+click crop.window.resolution
+wait 0.3
+shot crop-28-full caption=off cursor=off
+click crop.window.start
+wait target crop.done.open timeout=60
+wait 0.5
+shot crop-29-full-saved caption=off cursor=off
+click crop.done.close

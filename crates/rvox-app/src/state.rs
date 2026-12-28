@@ -90,6 +90,8 @@ pub struct AppState {
     pub lut: TfLut,
     pub camera: CameraState,
     pub render: RenderSettings,
+    /// Crop regions of the loaded dataset.
+    pub crops: crate::croplist::CropList,
     pub anim: Animation,
     pub timeline: TimelineState,
     /// Playhead time last applied to the camera.
@@ -136,6 +138,7 @@ impl AppState {
             lut,
             camera: default_camera(),
             render,
+            crops: Default::default(),
             anim: Animation::default(),
             timeline: TimelineState::default(),
             applied_time: 0.0,
@@ -288,6 +291,7 @@ impl AppState {
         });
         self.settings.last_open_folder =
             Some(if path.is_dir() { path.clone() } else { path.parent().map(Path::to_path_buf).unwrap_or_else(|| path.clone()) });
+        self.crops.switch_dataset(self.dataset_path.take(), Some(path.clone()));
         self.dataset_path = Some(path.clone());
         self.info(format!("Opening {} ...", path.display()));
     }
@@ -427,7 +431,7 @@ impl AppState {
             }
         }
         let h = rvox_proc::histogram(&v);
-        self.dataset_path = None;
+        self.crops.switch_dataset(self.dataset_path.take(), None);
         self.install_volume(v, h, false);
         self.load_info = None;
     }
@@ -465,6 +469,7 @@ impl AppState {
             camera: self.camera,
             render: self.render,
             animation: self.anim.clone(),
+            regions: self.crops.regions().to_vec(),
         }
     }
 
@@ -502,6 +507,7 @@ impl AppState {
             self.settings.load_options = ds.load;
             self.start_load(ds.path, true);
         }
+        self.crops.replace(p.regions);
         self.last_key = None;
     }
 
