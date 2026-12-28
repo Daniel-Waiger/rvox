@@ -294,5 +294,5 @@ move text:"Export table..."@0.8,0.7 dur=1.0
 wait 5.5
 move win:0.1,0.75
 caption
-title "Group the scans, look at the dots first, then at the test." sub="Next: Tutorial 13, Updates, shared projects and speed" dur=7
+title "Group the scans, look at the dots first, then at the test." sub="Next: Tutorial 13, Updates, sharing and speed" dur=7
 record stop

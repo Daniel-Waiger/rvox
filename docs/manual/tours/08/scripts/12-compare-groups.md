@@ -45,7 +45,7 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 
 ## Closing card
 
-7 seconds. Title: "Group the scans, look at the dots first, then at the test." Second line: "Next: Tutorial 13, Updates, shared projects and speed"
+7 seconds. Title: "Group the scans, look at the dots first, then at the test." Second line: "Next: Tutorial 13, Updates, sharing and speed"
 
 ## Numbers and settings
 
