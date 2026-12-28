@@ -27,6 +27,7 @@ use std::time::{Duration, Instant};
 
 pub(crate) mod tour;
 mod analysis;
+mod crop;
 mod update_ui;
 
 const TARGET_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -255,6 +256,8 @@ pub struct RvoxApp {
     update: crate::update::Updater,
     /// The analysis screens (project, train, count, compare).
     analysis: analysis::Analysis,
+    /// Crop regions: the handles, the save window and the running save.
+    crop: crop::Screen,
 }
 
 impl RvoxApp {
@@ -387,6 +390,7 @@ impl RvoxApp {
             tour,
             update: crate::update::Updater::for_this_program(),
             analysis: analysis::Analysis::new(),
+            crop: crop::Screen::default(),
         };
         match cli.plane.as_deref() {
             Some("xy") | None => {}
@@ -708,6 +712,7 @@ impl RvoxApp {
         self.poll_task();
         self.pump_movie();
         analysis::poll(self, ctx);
+        crop::poll(self, ctx);
         if self.state.tick_interaction(now) {
             self.state.invalidate_render();
         }
@@ -1250,6 +1255,7 @@ impl RvoxApp {
                         self.state.plane_from_view();
                     }
                 });
+                crop::section(self, ui, force);
                 sections::section(ui, "Camera", true, force, |ui| {
                     let out = panels::camera_panel(ui, &mut self.state.camera);
                     if let Some(r) = out.request {
@@ -1452,10 +1458,11 @@ impl RvoxApp {
                 ctx.set_cursor_icon(egui::CursorIcon::Crosshair);
             }
 
-            // Camera input. A pick tool of the Count screen can take the left button.
-            let picking = analysis::count::viewport_input(self, &resp, rect, vp);
+            // Camera input. The handles of a crop region and the pick tools of the Count screen can
+            // take the left button.
+            let picking = crop::viewport_input(self, &resp, rect, vp) || analysis::count::viewport_input(self, &resp, rect, vp);
             if picking {
-                // The pick tool used the pointer.
+                // The tool used the pointer.
             } else if place_light {
                 if let Some(pos) = resp.interact_pointer_pos() {
                     self.state.place_light(panels::overlay::viewport_light_dir(pos, rect), now);
@@ -1492,6 +1499,7 @@ impl RvoxApp {
             }
 
             analysis::predict3d::sync_overlay(self);
+            crop::sync_view(self);
             self.render_viewport(full);
 
             let painter = ui.painter_at(rect);
@@ -1503,6 +1511,7 @@ impl RvoxApp {
                 painter.image(t.id, rect, uv, Color32::WHITE);
             }
             self.paint_overlays(&painter, rect, vp);
+            crop::paint_viewport(self, &painter, rect, vp);
             analysis::count::paint_viewport(self, &painter, rect, vp);
             analysis::predict3d::paint_viewport(self, &painter, rect);
             self.paint_welcome(ui, rect);
@@ -1994,6 +2003,7 @@ impl RvoxApp {
 
     fn windows(&mut self, ctx: &egui::Context) {
         analysis::windows(self, ctx);
+        crop::windows(self, ctx);
         self.export_done_window(ctx);
         self.clear_cache_window(ctx);
         // Error dialog.
@@ -2061,6 +2071,7 @@ impl RvoxApp {
                     ("Shift + left drag on a box face", "push that face in to cut into the volume"),
                     ("Shift + double-click", "undo all cuts"),
                     ("L + left drag", "move the light; a marker shows where it comes from"),
+                    ("Handles of a crop region", "square: move a side; round: move the region; ring: turn it (Ctrl: steps of 15 degrees)"),
                     ("Ctrl+O", "open folder"),
                     ("Esc", "cancel loading"),
                     ("Drop folder / file", "open it"),
@@ -2285,6 +2296,7 @@ impl eframe::App for RvoxApp {
 
     fn on_exit(&mut self) {
         analysis::on_exit(self);
+        crop::on_exit(self);
         self.update.shutdown();
         self.state.cancel_load();
         self.cancel_movie();

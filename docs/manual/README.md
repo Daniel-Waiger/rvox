@@ -15,7 +15,7 @@ RVox shows CT data in 3D and in slices. This manual tells you how to use each pa
 | No. | Chapter | Contents |
 |---|---|---|
 | 1 | [Get started](01-get-started.md) | The window, how to open a dataset, the Dataset and Load options sections |
-| 2 | [3D view](02-3d-view.md) | Mouse controls, Render, Clipping and Camera sections |
+| 2 | [3D view](02-3d-view.md) | Mouse controls, Render, Clipping, Crop region and Camera sections |
 | 3 | [Transfer function](03-transfer-function.md) | Colour and opacity, the curve editor, presets |
 | 4 | [Flight recorder and export](04-flight-recorder-and-export.md) | Keyframes, turntable, movies, pictures |
 | 5 | [Slice view](05-slice-view.md) | Planes, slices, the orthogonal views and the crosshair |

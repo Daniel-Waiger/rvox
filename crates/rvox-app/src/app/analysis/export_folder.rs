@@ -1,6 +1,6 @@
 //! The folder that an export makes: a new one with a mark that says "not complete" until all
 //! files are written, so that half an export is never taken for a whole one. Shared by the
-//! export of the prediction and the export of the object volume.
+//! export of the prediction, the export of the object volume and the substacks of crop regions.
 
 use rvox_core::{Error, Result};
 use rvox_ui_analysis::size_text;

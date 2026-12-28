@@ -7,12 +7,13 @@
 use egui::{Color32, CursorIcon, Frame, Margin, Pos2, Rect, Sense, Shape, Stroke, Ui, Vec2, epaint::CornerRadiusF32};
 
 /// Section name -> header colour (dim, matte, distinguishable also for colour-blind users).
-pub const PALETTE: [(&str, Color32); 20] = [
+pub const PALETTE: [(&str, Color32); 21] = [
     ("Dataset", Color32::from_rgb(56, 78, 132)),          // slate blue
     ("Load options", Color32::from_rgb(50, 112, 104)),    // teal grey
     ("Render", Color32::from_rgb(76, 110, 64)),           // moss green
     ("Transfer function", Color32::from_rgb(114, 96, 48)), // ochre
     ("Clipping", Color32::from_rgb(138, 70, 56)),         // clay
+    ("Crop region", Color32::from_rgb(93, 87, 150)),      // periwinkle (3D tab)
     ("Camera", Color32::from_rgb(112, 68, 118)),          // dusty plum
     ("Flight recorder", Color32::from_rgb(150, 70, 100)), // dusty rose
     ("Slice view", Color32::from_rgb(118, 90, 52)),       // amber brown (Slice tab only)
@@ -34,7 +35,7 @@ pub const PALETTE: [(&str, Color32); 20] = [
 
 /// Sections that are on screen at the same time. Colours only have to be told apart within a group.
 pub const GROUPS: [&[&str]; 4] = [
-    &["Dataset", "Load options", "Render", "Transfer function", "Clipping", "Camera", "Flight recorder", "Prediction", "Pick", "Count", "Review"], // 3D view tab
+    &["Dataset", "Load options", "Render", "Transfer function", "Clipping", "Crop region", "Camera", "Flight recorder", "Prediction", "Pick", "Count", "Review"], // 3D view tab
     &["Dataset", "Slice view", "Measure", "Classifier", "Features", "Training"], // Slice view tab
     &["Dataset", "Project", "Classifiers"],                                     // Datasets tab
     &["Dataset", "Compare", "Where the numbers come from"],                     // Compare tab
@@ -75,6 +76,7 @@ pub fn topic_of(title: &str) -> &'static str {
         "Render" => "render",
         "Transfer function" => "tf",
         "Clipping" => "clip",
+        "Crop region" => "crop",
         "Camera" => "camera",
         "Flight recorder" => "flight",
         "Slice view" => "slice",
@@ -207,7 +209,7 @@ mod tests {
         assert_eq!(
             names,
             [
-                "Dataset", "Load options", "Render", "Transfer function", "Clipping", "Camera", "Flight recorder", "Slice view", "Measure", "Prediction",
+                "Dataset", "Load options", "Render", "Transfer function", "Clipping", "Crop region", "Camera", "Flight recorder", "Slice view", "Measure", "Prediction",
                 "Pick", "Count", "Review", "Classifier", "Features", "Training", "Project", "Classifiers", "Compare", "Where the numbers come from"
             ]
         );

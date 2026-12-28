@@ -1,5 +1,6 @@
 //! The ray-marching volume renderer.
 
+use crate::crop::{CropView, MASK_EDGE, mask_texture};
 use crate::overlay::{Overlay, OverlayStyle, OverlayTexture};
 use rvox_core::{
     CameraState, Dims, Error, Frame, LightSpace, Lighting, Projection, RenderMode, RenderSettings, Result, Sampling, TfLut, Volume,
@@ -40,6 +41,12 @@ struct Uniforms {
     p2: [u32; 4],
     p3: [u32; 4],
     ov: [f32; 4],
+    crop_x: [f32; 4],
+    crop_y: [f32; 4],
+    crop_z: [f32; 4],
+    crop_lo: [f32; 4],
+    crop_hi: [f32; 4],
+    crop_eye: [f32; 4],
 }
 
 /// The light of one frame, in the form the shader uses.
@@ -112,8 +119,9 @@ pub struct VolumeRenderer {
     module: wgpu::ShaderModule,
     bgl: wgpu::BindGroupLayout,
     layout: wgpu::PipelineLayout,
-    /// One pipeline for each target format, without (false) and with (true) the label overlay.
-    pipelines: Vec<(wgpu::TextureFormat, bool, wgpu::RenderPipeline)>,
+    /// One pipeline for each target format, each without (false) and with (true) the label overlay
+    /// and the crop view.
+    pipelines: Vec<((wgpu::TextureFormat, bool, bool), wgpu::RenderPipeline)>,
     uniform: wgpu::Buffer,
     samp_lin: wgpu::Sampler,
     samp_nn: wgpu::Sampler,
@@ -125,6 +133,9 @@ pub struct VolumeRenderer {
     lut_len: u32,
     bind_group: Option<wgpu::BindGroup>,
     overlay: Overlay,
+    crop: Option<CropView>,
+    /// The outline of a freeform crop region (one texel until there is one).
+    crop_mask: (wgpu::Texture, wgpu::TextureView),
     headless: Option<Headless>,
 }
 
@@ -255,6 +266,7 @@ impl VolumeRenderer {
                 samp_entry(4),
                 load_entry(5, wgpu::TextureSampleType::Uint, wgpu::TextureViewDimension::D3),
                 load_entry(6, wgpu::TextureSampleType::Float { filterable: true }, wgpu::TextureViewDimension::D2),
+                tex_entry(7, wgpu::TextureViewDimension::D2),
             ],
         });
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -307,21 +319,24 @@ impl VolumeRenderer {
             lut_len,
             bind_group: None,
             overlay: Overlay::new(device),
+            crop: None,
+            crop_mask: mask_texture(device, 1),
             headless: None,
         };
-        this.pipeline_index(device, target_format, false);
-        this.pipeline_index(device, HEADLESS_FORMAT, false);
+        this.pipeline_index(device, target_format, false, false);
+        this.pipeline_index(device, HEADLESS_FORMAT, false, false);
         if let Some(e) = pollster::block_on(scope.pop()) {
             return Err(gpu_err("could not create the volume renderer pipeline", e));
         }
         Ok(this)
     }
 
-    fn pipeline_index(&mut self, device: &wgpu::Device, format: wgpu::TextureFormat, overlay: bool) -> usize {
-        if let Some(i) = self.pipelines.iter().position(|(f, o, _)| (*f, *o) == (format, overlay)) {
+    fn pipeline_index(&mut self, device: &wgpu::Device, format: wgpu::TextureFormat, overlay: bool, crop: bool) -> usize {
+        let key = (format, overlay, crop);
+        if let Some(i) = self.pipelines.iter().position(|(k, _)| *k == key) {
             return i;
         }
-        let constants = [("OVERLAY", if overlay { 1.0 } else { 0.0 })];
+        let constants = [("OVERLAY", f64::from(u8::from(overlay))), ("CROP", f64::from(u8::from(crop)))];
         let options = wgpu::PipelineCompilationOptions { constants: &constants, ..Default::default() };
         let p = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("rvox volume pipeline"),
@@ -344,8 +359,32 @@ impl VolumeRenderer {
             multiview_mask: None,
             cache: None,
         });
-        self.pipelines.push((format, overlay, p));
+        self.pipelines.push((key, p));
         self.pipelines.len() - 1
+    }
+
+    /// Hide or dim what is outside of a crop region; `None` shows all voxels. Takes effect with
+    /// the next picture and costs nothing.
+    pub fn set_crop(&mut self, crop: Option<CropView>) {
+        self.crop = crop;
+    }
+
+    /// The outline of a freeform region, made by [`crop_mask`](crate::crop_mask).
+    pub fn set_crop_mask(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, mask: &[u8]) -> Result<()> {
+        if mask.len() != (MASK_EDGE * MASK_EDGE) as usize {
+            return Err(Error::invalid("the mask of the crop region has a wrong size"));
+        }
+        if self.crop_mask.0.width() != MASK_EDGE {
+            self.crop_mask = mask_texture(device, MASK_EDGE);
+            self.bind_group = None;
+        }
+        queue.write_texture(
+            self.crop_mask.0.as_image_copy(),
+            mask,
+            wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(MASK_EDGE), rows_per_image: Some(MASK_EDGE) },
+            wgpu::Extent3d { width: MASK_EDGE, height: MASK_EDGE, depth_or_array_layers: 1 },
+        );
+        Ok(())
     }
 
     pub fn has_volume(&self) -> bool {
@@ -421,10 +460,10 @@ impl VolumeRenderer {
         // The overlay pipelines are made when they are first needed, so that a start without
         // an overlay does not compile them.
         let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
-        self.pipeline_index(device, self.target_format, true);
-        self.pipeline_index(device, HEADLESS_FORMAT, true);
+        self.pipeline_index(device, self.target_format, true, false);
+        self.pipeline_index(device, HEADLESS_FORMAT, true, false);
         if let Some(e) = pollster::block_on(scope.pop()) {
-            self.pipelines.retain(|(_, overlay, _)| !overlay);
+            self.pipelines.retain(|((_, overlay, _), _)| !overlay);
             return Err(gpu_err("could not create the overlay pipeline", e));
         }
         Ok(())
@@ -615,6 +654,7 @@ impl VolumeRenderer {
                 wgpu::BindGroupEntry { binding: 4, resource: wgpu::BindingResource::Sampler(&self.samp_nn) },
                 wgpu::BindGroupEntry { binding: 5, resource: wgpu::BindingResource::TextureView(label_view) },
                 wgpu::BindGroupEntry { binding: 6, resource: wgpu::BindingResource::TextureView(color_view) },
+                wgpu::BindGroupEntry { binding: 7, resource: wgpu::BindingResource::TextureView(&self.crop_mask.1) },
             ],
         }));
     }
@@ -657,6 +697,9 @@ impl VolumeRenderer {
             RenderMode::Average => 3,
             RenderMode::Isosurface => 4,
         };
+        // The outside is dimmed in composite mode only.
+        let outside = |c: &CropView| if s.mode == RenderMode::Composite { c.outside } else { 0.0 };
+        let [crop_x, crop_y, crop_z] = self.crop.map_or([[0.0; 4]; 3], |c| c.rows);
         let c3 = |c: [f32; 3]| [c[0].clamp(0.0, 1.0), c[1].clamp(0.0, 1.0), c[2].clamp(0.0, 1.0), 1.0];
         Uniforms {
             eye: v4(camera.eye(), ortho),
@@ -685,6 +728,12 @@ impl VolumeRenderer {
                 (s.clip_plane.enabled as u32) | ((has_vol as u32) << 1),
             ],
             ov: [self.overlay.opacity(), if self.overlay.labelled_only() { 1.0 } else { 0.0 }, 0.0, 0.0],
+            crop_x,
+            crop_y,
+            crop_z,
+            crop_lo: self.crop.map_or([0.0; 4], |c| v4(c.lo, c.shape)),
+            crop_hi: self.crop.map_or([0.0; 4], |c| v4(c.hi, outside(&c))),
+            crop_eye: self.crop.map_or([0.0; 4], |c| v4(c.eye, 0.0)),
         }
     }
 
@@ -713,7 +762,7 @@ impl VolumeRenderer {
     ) -> Result<()> {
         Self::check_size(device, size)?;
         self.ensure_bind_group(device);
-        let pi = self.pipeline_index(device, format, self.overlay.visible());
+        let pi = self.pipeline_index(device, format, self.overlay.visible(), self.crop.is_some());
         let u = self.uniforms(size, camera, settings, format.is_srgb());
         let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
         queue.write_buffer(&self.uniform, 0, bytemuck::bytes_of(&u));
@@ -734,7 +783,7 @@ impl VolumeRenderer {
             });
             pass.set_viewport(0.0, 0.0, size.0 as f32, size.1 as f32, 0.0, 1.0);
             pass.set_scissor_rect(0, 0, size.0, size.1);
-            pass.set_pipeline(&self.pipelines[pi].2);
+            pass.set_pipeline(&self.pipelines[pi].1);
             if let Some(bg) = &self.bind_group {
                 pass.set_bind_group(0, bg, &[]);
             }
@@ -864,7 +913,7 @@ mod tests {
         macro_rules! fields {
             ($($f:ident),*) => { vec![$((stringify!($f), offset_of!(Uniforms, $f))),*] };
         }
-        let rust = fields!(eye, fwd, rs, us, right, up, world_size, inv_dims, clip_min, clip_max, plane, light, light2, light_pos, bg_top, bg_bot, p0, p1, p2, p3, ov);
+        let rust = fields!(eye, fwd, rs, us, right, up, world_size, inv_dims, clip_min, clip_max, plane, light, light2, light_pos, bg_top, bg_bot, p0, p1, p2, p3, ov, crop_x, crop_y, crop_z, crop_lo, crop_hi, crop_eye);
         let wgsl: Vec<(&str, usize)> = members.iter().map(|m| (m.name.as_deref().unwrap_or(""), m.offset as usize)).collect();
         assert_eq!(wgsl, rust);
         assert_eq!(*span as usize, std::mem::size_of::<Uniforms>());

@@ -21,6 +21,7 @@
 pub mod analysis;
 pub mod anim;
 pub mod camera;
+pub mod crop;
 pub mod dataset;
 pub mod error;
 pub mod frame;
@@ -44,6 +45,7 @@ pub use analysis::{
 };
 pub use anim::{Animation, Easing, Keyframe};
 pub use camera::{CameraState, Projection};
+pub use crop::{CropRegion, CropShape, Outline};
 pub use dataset::{Roi, ScanInfo, SliceFormat, SliceInfo, SliceStack};
 pub use error::{Error, Result};
 pub use frame::Frame;

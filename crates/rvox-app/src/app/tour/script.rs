@@ -236,6 +236,8 @@ pub enum TargetKind {
     Window { fx: f32, fy: f32 },
     /// Window pixels.
     Pixels { x: f32, y: f32 },
+    /// This far from where the pointer is when the move starts.
+    By { dx: f32, dy: f32 },
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -273,6 +275,10 @@ impl Target {
             let (fx, fy) = pair(p, "window position")?;
             return Ok(Target { kind: TargetKind::Window { fx, fy }, rel: None });
         }
+        if let Some(p) = tok.strip_prefix("by:") {
+            let (dx, dy) = pair(p, "distance in pixels")?;
+            return Ok(Target { kind: TargetKind::By { dx, dy }, rel: None });
+        }
         if let Some(p) = tok.strip_prefix("px:") {
             let (x, y) = pair(p, "pixel position")?;
             return Ok(Target { kind: TargetKind::Pixels { x, y }, rel: None });
@@ -282,7 +288,7 @@ impl Target {
             None => (tok, None),
         };
         if id.is_empty() || !id.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '.' | '-' | '_')) {
-            return Err(format!("{tok:?} is not a target: use a topic id (render.mode), text:\"Label\", slice.xy:0.5,0.5, win:0.5,0.5 or px:100,200"));
+            return Err(format!("{tok:?} is not a target: use a topic id (render.mode), text:\"Label\", slice.xy:0.5,0.5, win:0.5,0.5, by:40,-20 or px:100,200"));
         }
         Ok(Target { kind: TargetKind::Id(id.to_string()), rel })
     }
@@ -979,6 +985,8 @@ mod tests {
         assert_eq!(Target::parse("text[2]:Line").unwrap().kind, TargetKind::Text { text: "Line".into(), nth: 2 });
         assert_eq!(Target::parse("slice.xz:0.25,0.75").unwrap().kind, TargetKind::Slice { plane: PlaneName::Xz, u: 0.25, v: 0.75 });
         assert_eq!(Target::parse("win:0.5,0.5").unwrap().kind, TargetKind::Window { fx: 0.5, fy: 0.5 });
+        assert_eq!(Target::parse("by:-15,20.5").unwrap().kind, TargetKind::By { dx: -15.0, dy: 20.5 });
+        assert!(Target::parse("by:15").is_err());
         assert_eq!(Target::parse("px:10,20").unwrap().kind, TargetKind::Pixels { x: 10.0, y: 20.0 });
         assert!(Target::parse("Render Mode").is_err());
         assert!(Target::parse("slice.xy:0.5").is_err());

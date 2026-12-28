@@ -78,6 +78,12 @@
 //! * The labels take one byte of GPU memory per voxel. Without a visible overlay the renderer
 //!   uses the pipeline that has no overlay code.
 //!
+//! ## Crop region
+//!
+//! [`VolumeRenderer::set_crop`] hides or dims what is outside of a [`CropView`]; a freeform region
+//! also needs its [`crop_mask`]. Moving, turning or resizing the region sends a few numbers only.
+//! Without a crop view the renderer uses the pipeline that has no crop code.
+//!
 //! ## Notes
 //!
 //! * 8-bit volumes are stored as `R8Unorm`; 16-bit as `R16Unorm` when the
@@ -93,9 +99,11 @@
 //!   matrix) for precision; they match `CameraState::view_proj` exactly.
 
 mod context;
+mod crop;
 mod overlay;
 mod renderer;
 
 pub use context::{BackendPref, GpuContext, adapter_score, device_descriptor, list_adapters, same_model_cards};
+pub use crop::{CropView, crop_mask};
 pub use overlay::{OverlayStyle, OverlayTexture};
 pub use renderer::{MAX_RAY_STEPS, VolumeRenderer, VolumeUpload};

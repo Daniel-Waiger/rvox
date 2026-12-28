@@ -453,3 +453,30 @@ heavy disk load (a fault of the RAID controller). Since then, and without a furt
   update window by hand, file dialogs and real mouse use.
 - Pictures of chapter 9 made before the newer controls; chapter 8 text still describes the
   old videos until the written tutorials are redone.
+
+## 16. Crop regions and substacks (2026-12-28)
+
+What exists: the section "Crop region" of the 3D view (box, cylinder, freeform outline; handles,
+numbers, undo, a view of the inside only, "Save substack", "Save all"). The design is in
+`DESIGN.md`, "How a part of the volume is cut out"; the manual text is in chapter 2.
+
+| Part | Where |
+|---|---|
+| The region, point test, bounds, spans of a row | `rvox-core/src/crop.rs` (part of the contract: `Project::regions` holds it) |
+| Cut and resampling | `rvox-proc/src/cut.rs` |
+| Inside-only view | `rvox-render/src/crop.rs`, `CROP` in `shader.wgsl` |
+| List, selection, undo | `rvox-app/src/croplist.rs` |
+| Handles | `rvox-app/src/crophandles.rs` |
+| Section, windows, drawing, files | `rvox-app/src/app/crop.rs`, `app/crop/paint.rs`, `app/crop/save.rs` |
+
+- Tours: `docs/dev/tours/crop-region.tour` (needs `RVOX_CROP_EXPORT=<empty folder>`) and
+  `crop-region-project.tour` (a new demo project for each run). Pictures of the manual:
+  `docs/manual/tours/02/crop.sh`, without a dataset. New tour target `by:dx,dy`.
+- Measured on a phantom of 1000 x 1000 x 1000 voxels, 8 bit: a turned region of the whole volume
+  is resampled and written in 6.5 s with 8 threads; a drag of a handle takes the same time per
+  frame with all voxels shown and with "Only inside".
+- Not tested: real scans, a scan of slices above 1 billion voxels at full resolution, a real
+  mouse, the folder dialog, "Show in folder", a graphics card with little memory.
+- Not written: regions in the analysis project (they are in the project file of the viewer and in
+  memory while the program runs), reading a region back from `crop-info.json`, the pick tools
+  together with "Only inside", more than one outline for a region.

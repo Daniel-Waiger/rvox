@@ -43,6 +43,9 @@ Every chapter of the manual obeys these rules. They follow ASD-STE100
 | id | The number of a measurement. Each measurement has a different id. |
 | label | The name that you give to a structure. Many measurements can have the same label. |
 | crosshair | The two lines in a pane that show where the other two planes cut it. |
+| crop region, region | A part of the volume that you mark with a box, a cylinder or an outline in the **Crop region** section. |
+| substack | The scan that the program saves from a crop region: a folder of slices with a voxel size. |
+| handle | A small shape in the 3D view that you drag to change a crop region. |
 | transfer function | The curves that change voxel values into colour and opacity. |
 | preset | A transfer function that the program supplies. |
 | keyframe | A stored camera position (and clipping) at a time in the flight recorder. |

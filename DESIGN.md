@@ -132,6 +132,48 @@ prediction, the count from a classifier and "Run on all".
 - **What stops it.** After an error of a card the others go on, and the general shader or the
   processor does what is left. A cancelled run says that it is not complete.
 
+### How a part of the volume is cut out (section "Crop region")
+
+A crop region is a named box, cylinder or freeform outline that can be turned. Its voxels are
+saved as a scan of their own, a *substack*.
+
+- **Units.** A region is stored in micrometres from the corner of voxel (0, 0, 0) of the volume
+  (`rvox_core::CropRegion`: centre, size, three angles, shape). So it stays in its place when the
+  scan is loaded again at another resolution. The turn is `Rz * Ry * Rx`: first about X, then Y,
+  then Z of the volume. The angles are the stored value, and the matrix is made from them, so the
+  numbers on the screen and in the info file repeat the region exactly.
+- **Freeform.** The outline is drawn on the screen and pushed along the lines of sight, between a
+  near and a far limit. In the frame of the region z is the view direction and the outline lies
+  in the middle plane. With a perspective camera the lines of sight meet in the eye: the shape
+  stores the eye, and the outline grows with the depth. So the region holds what was inside the
+  outline on the screen, at each depth.
+- **One geometry, two users.** `rvox-core/src/crop.rs` has the frame, the point test, the
+  bounding boxes and the spans of a straight row of voxels. The cut uses the spans, so the cost
+  does not grow with (voxels x outline points). The shader has its own short form of the point
+  test: three rows of a matrix, and for a freeform region a mask picture of the outline that
+  changes only when the outline does. A drag of a handle sends a few numbers to the graphics card
+  and never makes a texture. Without a region that hides something, a pipeline without this code
+  is used (as for the label overlay).
+- **Cut** (`rvox-proc/src/cut.rs`). A `CutPlan` says how each voxel of the substack is found:
+  - *Copy*: the axes of the region lie along the axes of the volume (no turn, or turns by 90
+    degrees). The edges go to the nearest voxel borders and voxels are copied without arithmetic.
+    "Keep the original voxels" is a copy too: the smallest upright box around the region.
+  - *Resample*: any other turn. The new stack has the axes of the region and the voxel size of the
+    source (the smallest edge, when the edges differ); each voxel is a trilinear mean of 8.
+  - Voxels outside the shape or outside the volume are 0. At most 8 threads take slices from one
+    counter; each slice is written once.
+- **Source.** The volume as loaded, or the slice files at full resolution when the volume was
+  loaded reduced. A copy reads the files in slabs of at most 1 GB. A resampled region needs its
+  upright box in memory; it is refused when the free memory is too small.
+- **Files.** One new folder for each region: TIFF slices, a short log with the voxel size, and
+  `crop-info.json` with the numbers that repeat the crop. An `Unfinished` folder, as in the other
+  exports: a cancel or an error deletes it. The info file has the name of the scan, never a path.
+- **Where regions live.** `rvox-app/src/croplist.rs` (list, selection, undo), saved in the project
+  file of the viewer (`Project::regions`). Regions belong to a dataset: opening another one puts
+  them aside, and they come back with their dataset while the program runs.
+- **Screen.** `rvox-app/src/crophandles.rs` picks and drags the handles, without a window;
+  `rvox-app/src/app/crop.rs` and `app/crop/` have the section, the drawing and the save job.
+
 ## 3. Conventions (see `rvox-core/src/lib.rs`)
 
 - Voxel index `x + nx * (y + ny * z)`; z = slice index, y = image row (0 = top).

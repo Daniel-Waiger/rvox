@@ -1,0 +1,143 @@
+# Chapter 2: the Crop region section, on the built-in phantom (a ball with a rod, a cube and a
+# dense ball in it). RVOX_CROP_EXPORT is an empty scratch folder; see crop.sh.
+window 1600 900
+phantom 256
+wait loaded
+panels timeline=off
+section "Dataset" close
+section "Render" close
+section "Transfer function" close
+section "Camera" close
+section "Prediction" close
+section "Pick" close
+section "Count" close
+section "Review" close
+section "Crop region" open
+camera iso
+wait settled
+
+# ---- a box and its handles
+click crop.add.box
+click crop.centre.x
+key Ctrl+A
+type "150"
+key Enter
+click crop.size.y
+key Ctrl+A
+type "90"
+key Enter
+click crop.size.x
+key Ctrl+A
+type "150"
+key Enter
+click crop.angles.z
+key Ctrl+A
+type "20"
+key Enter
+move win:0.4,0.99
+wait settled
+shot crop-all crop=region.viewport pad=0 caption=off cursor=off
+click crop.look.dim
+move win:0.4,0.99
+wait settled
+shot crop-dim crop=region.viewport pad=0 caption=off cursor=off
+click crop.look.inside
+move win:0.4,0.99
+wait settled
+shot crop-inside crop=region.viewport pad=0 caption=off cursor=off
+click crop.look.all
+
+# ---- a turn with a ring
+move crop.handle.turn-y
+mouse-down
+move by:-20,70 dur=0.8
+shot crop-turn crop=region.viewport pad=0 caption=off cursor=on
+mouse-up
+click crop.undo
+
+# ---- a cylinder around the rod
+click crop.add.cylinder
+click crop.centre.x
+key Ctrl+A
+type "82"
+key Enter
+click crop.centre.y
+key Ctrl+A
+type "128"
+key Enter
+click crop.centre.z
+key Ctrl+A
+type "92"
+key Enter
+click crop.size.x
+key Ctrl+A
+type "30"
+key Enter
+click crop.size.z
+key Ctrl+A
+type "170"
+key Enter
+click crop.angles.x
+key Ctrl+A
+type "90"
+key Enter
+click crop.name
+key Ctrl+A
+type "Rod"
+key Enter
+move win:0.4,0.99
+wait settled
+shot crop-section crop=region.section.crop-region,crop.save pad=44 caption=off cursor=off
+click crop.look.inside
+move win:0.4,0.99
+wait settled
+shot crop-rod crop=region.viewport pad=0 caption=off cursor=off
+click crop.look.all
+
+# ---- a freeform outline
+camera front
+wait settled
+click crop.add.freeform
+move region.viewport@0.42,0.40
+mouse-down
+move region.viewport@0.50,0.30 dur=0.5
+move region.viewport@0.60,0.36 dur=0.5
+move region.viewport@0.63,0.50 dur=0.5
+move region.viewport@0.55,0.56 dur=0.5
+move region.viewport@0.47,0.52 dur=0.5
+shot crop-outline crop=region.viewport pad=0 caption=off cursor=on
+move region.viewport@0.42,0.42 dur=0.5
+mouse-up
+click crop.look.inside
+orbit 40 25
+move win:0.4,0.99
+wait settled
+shot crop-freeform crop=region.viewport pad=0 caption=off cursor=off
+click crop.look.all
+
+# ---- the save window: a scan that is loaded at half its resolution
+click crop.fit-volume
+click crop.add.box
+click crop.fit-volume
+click crop.save
+wait 0.5
+click crop.window.start
+wait target crop.done.open timeout=60
+load-options step=2 cache=off
+click crop.done.open
+wait loaded timeout=60
+wait settled
+click crop.add.cylinder
+click crop.angles.x
+key Ctrl+A
+type "35"
+key Enter
+click crop.save
+move win:0.4,0.99
+wait 0.6
+shot crop-window crop=region.window.crop-save pad=34 caption=off cursor=off
+click crop.window.start
+wait target crop.done.open timeout=60
+move win:0.4,0.99
+wait 0.5
+shot crop-done crop=region.window.crop-done pad=0 caption=off cursor=off

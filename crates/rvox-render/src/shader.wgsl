@@ -22,6 +22,12 @@ struct U {
     p2: vec4<u32>,        // mode, jitter, lighting, srgb_target
     p3: vec4<u32>,        // width, height, linear_sampling, flags (1 plane, 2 has volume)
     ov: vec4<f32>,        // x = overlay opacity, y = 1: leave out voxels without a drawn label
+    crop_x: vec4<f32>,    // three rows: volume coordinates to the unit frame of the crop region
+    crop_y: vec4<f32>,
+    crop_z: vec4<f32>,
+    crop_lo: vec4<f32>,   // bounds in the unit frame, w = shape (0 box, 1 cylinder, 2 freeform)
+    crop_hi: vec4<f32>,   // w = factor for the opacity outside, 0 = hidden
+    crop_eye: vec4<f32>,  // xy = the eye across the view, z = growth from the middle to the far end
 };
 
 @group(0) @binding(0) var<uniform> u: U;
@@ -32,9 +38,13 @@ struct U {
 @group(0) @binding(5) var ovl: texture_3d<u32>;        // overlay: one label per voxel, 0 = none
 @group(0) @binding(6) var ovl_colors: texture_2d<f32>; // 256 x 1: texel k = colour of label k
 
+@group(0) @binding(7) var crop_mask: texture_2d<f32>;  // outline of a freeform region
+
 // True only in the pipeline that draws the label overlay. In the other pipeline it is false, so
 // that no overlay code is left in it and pictures without an overlay cost nothing extra.
 override OVERLAY: bool = false;
+// The same for the crop region.
+override CROP: bool = false;
 // Composite mode: the smallest opacity (per voxel edge) of a labelled sample at full strength.
 const OVERLAY_MIN_ALPHA: f32 = 0.25;
 
@@ -173,6 +183,66 @@ fn kept(p: vec3<f32>) -> bool {
     return dot(u.plane.xyz, (p - vec3<f32>(0.5)) * u.world_size.xyz) <= u.plane.w;
 }
 
+// The place of p (volume coordinates) in the unit frame of the crop region: -1..1 on each axis.
+fn crop_place(p: vec3<f32>) -> vec3<f32> {
+    let h = vec4<f32>(p, 1.0);
+    return vec3<f32>(dot(u.crop_x, h), dot(u.crop_y, h), dot(u.crop_z, h));
+}
+
+// True when p is in the crop region.
+fn in_crop(p: vec3<f32>) -> bool {
+    let q = crop_place(p);
+    if abs(q.z) > 1.0 {
+        return false;
+    }
+    if u.crop_lo.w < 0.5 {
+        return abs(q.x) <= 1.0 && abs(q.y) <= 1.0;
+    }
+    if u.crop_lo.w < 1.5 {
+        return dot(q.xy, q.xy) <= 1.0;
+    }
+    // Along the line of sight into the plane of the outline (see rvox-core/src/crop.rs).
+    let m = u.crop_eye.xy + (q.xy - u.crop_eye.xy) / (1.0 + q.z * u.crop_eye.z);
+    if abs(m.x) > 1.0 || abs(m.y) > 1.0 {
+        return false;
+    }
+    return textureSampleLevel(crop_mask, samp_lin, m * 0.5 + vec2<f32>(0.5), 0.0).r >= 0.5;
+}
+
+// The outside of the crop region is hidden (and not only dimmed).
+fn crop_hides() -> bool {
+    return u.crop_hi.w <= 0.0;
+}
+
+// With a hidden outside the ray is cut to the box or the cylinder before it starts, so that only
+// a freeform region needs a test for each sample.
+fn cropped(p: vec3<f32>) -> bool {
+    return crop_hides() && u.crop_lo.w > 1.5 && !in_crop(p);
+}
+
+// The part of the ray o + t * d (volume coordinates) that can be in the crop region.
+fn crop_range(o: vec3<f32>, d: vec3<f32>) -> vec2<f32> {
+    let a = crop_place(o);
+    var b = crop_place(o + d) - a;
+    b = select(b, vec3<f32>(1e-8), abs(b) < vec3<f32>(1e-8));
+    let p = (u.crop_lo.xyz - a) / b;
+    let q = (u.crop_hi.xyz - a) / b;
+    let lo = min(p, q);
+    let hi = max(p, q);
+    var r = vec2<f32>(max(max(lo.x, lo.y), lo.z), min(min(hi.x, hi.y), hi.z));
+    if u.crop_lo.w > 0.5 && u.crop_lo.w < 1.5 {
+        // |a.xy + t * b.xy| = 1
+        let aa = max(dot(b.xy, b.xy), 1e-12);
+        let bb = dot(a.xy, b.xy);
+        let root = bb * bb - aa * (dot(a.xy, a.xy) - 1.0);
+        if root < 0.0 {
+            return vec2<f32>(1.0, 0.0);
+        }
+        r = vec2<f32>(max(r.x, (-bb - sqrt(root)) / aa), min(r.y, (-bb + sqrt(root)) / aa));
+    }
+    return r;
+}
+
 // With "labelled only" (u.ov.y = 1) a voxel whose label is not drawn is left out of the picture.
 fn left_out(p: vec3<f32>) -> bool {
     return u.ov.y > 0.5 && label_color(p).a == 0.0;
@@ -264,6 +334,13 @@ fn trace(o: vec3<f32>, d: vec3<f32>, bg: vec3<f32>, pix: vec2<u32>) -> vec3<f32>
             if dn > 0.0 { t1 = min(t1, tc); } else { t0 = max(t0, tc); }
         }
     }
+    if CROP {
+        if crop_hides() {
+            let r = crop_range(o_uvw, d_uvw);
+            t0 = max(t0, r.x);
+            t1 = min(t1, r.y);
+        }
+    }
     if !(t1 > t0) {
         return bg;
     }
@@ -304,6 +381,13 @@ fn trace(o: vec3<f32>, d: vec3<f32>, bg: vec3<f32>, pix: vec2<u32>) -> vec3<f32>
                 a = mix(a, max(a, OVERLAY_MIN_ALPHA), s);
                 if u.ov.y > 0.5 && label.a == 0.0 { a = 0.0; }
             }
+            if CROP {
+                if u.crop_hi.w > 0.0 {
+                    if !in_crop(p) { a *= u.crop_hi.w; }
+                } else if cropped(p) {
+                    a = 0.0;
+                }
+            }
             if a > 0.002 {
                 let ac = 1.0 - pow(max(1.0 - a, 1e-6), ratio);
                 var c = rgb;
@@ -323,6 +407,9 @@ fn trace(o: vec3<f32>, d: vec3<f32>, bg: vec3<f32>, pix: vec2<u32>) -> vec3<f32>
             let p = o_uvw + d_uvw * t;
             if OVERLAY {
                 if left_out(p) { t += dt; continue; }
+            }
+            if CROP {
+                if cropped(p) { t += dt; continue; }
             }
             let v = sample_raw(p);
             if OVERLAY {
@@ -346,6 +433,9 @@ fn trace(o: vec3<f32>, d: vec3<f32>, bg: vec3<f32>, pix: vec2<u32>) -> vec3<f32>
             if OVERLAY {
                 if left_out(p) { t += dt; continue; }
             }
+            if CROP {
+                if cropped(p) { t += dt; continue; }
+            }
             sum += sample_raw(p);
             if OVERLAY {
                 if mark.a == 0.0 { mark = label_color(p); }
@@ -364,6 +454,9 @@ fn trace(o: vec3<f32>, d: vec3<f32>, bg: vec3<f32>, pix: vec2<u32>) -> vec3<f32>
             if OVERLAY {
                 if hit && u.ov.y > 0.5 { hit = surface_label(o_uvw + d_uvw * t).a > 0.0; }
             }
+            if CROP {
+                if hit && cropped(o_uvw + d_uvw * t) { hit = false; }
+            }
             if hit {
                 var lo = max(t - dt, t0);
                 var hi = t;
@@ -372,6 +465,9 @@ fn trace(o: vec3<f32>, d: vec3<f32>, bg: vec3<f32>, pix: vec2<u32>) -> vec3<f32>
                 var refine = i > 0;
                 if OVERLAY {
                     if refine && u.ov.y > 0.5 { refine = sample_win(o_uvw + d_uvw * lo) < iso; }
+                }
+                if CROP {
+                    if refine && cropped(o_uvw + d_uvw * lo) { refine = false; }
                 }
                 if refine {
                     for (var k = 0; k < 6; k++) {

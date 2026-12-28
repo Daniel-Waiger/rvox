@@ -96,6 +96,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <a class="sec" href="#mouse-and-keyboard">Mouse and keyboard</a>
 <a class="sec" href="#render-section">Render section</a>
 <a class="sec" href="#clipping-section">Clipping section</a>
+<a class="sec" href="#crop-region-section">Crop region section</a>
 <a class="sec" href="#camera-section">Camera section</a>
 <a class="sec" href="#see-also-3">See also</a>
 <a class="ch" href="#chapter-03">Transfer function</a>
@@ -203,7 +204,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <tr>
 <td>2</td>
 <td><a href="#chapter-02">3D view</a></td>
-<td>Mouse controls, Render, Clipping and Camera sections</td>
+<td>Mouse controls, Render, Clipping, Crop region and Camera sections</td>
 </tr>
 <tr>
 <td>3</td>
@@ -916,7 +917,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <tbody>
 <tr>
 <td><strong>3D view</strong></td>
-<td><strong>Dataset</strong>, <strong>Load options</strong>, <strong>Render</strong>, <strong>Transfer function</strong>, <strong>Clipping</strong>, <strong>Camera</strong>, <strong>Pick</strong>, <strong>Count</strong>, <strong>Review</strong>, and the <strong>Flight recorder</strong> at the bottom</td>
+<td><strong>Dataset</strong>, <strong>Load options</strong>, <strong>Render</strong>, <strong>Transfer function</strong>, <strong>Clipping</strong>, <strong>Crop region</strong>, <strong>Camera</strong>, <strong>Pick</strong>, <strong>Count</strong>, <strong>Review</strong>, and the <strong>Flight recorder</strong> at the bottom</td>
 </tr>
 <tr>
 <td><strong>Slice view</strong></td>
@@ -1081,22 +1082,23 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <p class="note"><strong>NOTE:</strong> The search is in the manual page <code>index.html</code> only. That is the page that the "i" buttons open. It does not use the internet. If you read the chapters as separate files, for example on the website of the project, use the search of your web browser (<code>Ctrl</code> + <code>F</code>).</p>
 <h2 id="see-also-2">See also</h2>
 <ul>
-<li><a href="#chapter-02">The 3D view</a> for the mouse, <strong>Render</strong>, <strong>Clipping</strong> and <strong>Camera</strong>.</li>
+<li><a href="#chapter-02">The 3D view</a> for the mouse, <strong>Render</strong>, <strong>Clipping</strong>, <strong>Crop region</strong> and <strong>Camera</strong>.</li>
 <li><a href="#chapter-03">Transfer function</a> for colours and opacity.</li>
 <li><a href="#chapter-05">Slice view</a> and <a href="#chapter-06">Measure</a> for the <strong>Slice view</strong> tab.</li>
 <li><a href="#chapter-07">Menus and tools</a> for the menus, the cache and the log.</li>
 <li><a href="#chapter-08">Tutorials</a> for complete examples.</li>
 </ul></section>
 <section id="chapter-02"><h1>The 3D view</h1>
-<p>This chapter explains the <strong>3D view</strong> tab. It shows how to move the volume with the mouse and what each setting of the <strong>Render</strong>, <strong>Clipping</strong> and <strong>Camera</strong> sections does. Each setting that changes the picture has a before and after picture of the same specimen.</p>
+<p>This chapter explains the <strong>3D view</strong> tab. It shows how to move the volume with the mouse and what each setting of the <strong>Render</strong>, <strong>Clipping</strong>, <strong>Crop region</strong> and <strong>Camera</strong> sections does. Each setting that changes the picture has a before and after picture of the same specimen.</p>
 <h2 id="in-this-chapter-2">In this chapter</h2>
 <ul>
 <li><a href="#viewport">Mouse and keyboard</a></li>
 <li><a href="#render">Render section</a></li>
 <li><a href="#clip">Clipping section</a></li>
+<li><a href="#crop">Crop region section</a></li>
 <li><a href="#camera">Camera section</a></li>
 </ul>
-<p>All pictures in this chapter use the example dataset (2016 x 2016 x 878 voxels, 7.08 µm). They use the <strong>Hot metal</strong> preset of the transfer function unless the text says other. See <a href="#tf.presets">Transfer function</a>. A pair of pictures differs in one setting only.</p>
+<p>All pictures in this chapter, except those of the crop region, use the example dataset (2016 x 2016 x 878 voxels, 7.08 µm). They use the <strong>Hot metal</strong> preset of the transfer function unless the text says other. See <a href="#tf.presets">Transfer function</a>. A pair of pictures differs in one setting only.</p>
 <p><a id="viewport"></a></p>
 <h2 id="mouse-and-keyboard">Mouse and keyboard</h2>
 <p class="short"><strong>In short:</strong> Drag with the left button to turn the volume. Drag with the right button to move it. Turn the wheel to zoom. Double-click to fit the volume to the window.</p>
@@ -1135,6 +1137,10 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <td>Moves the light. The volume does not turn. See <a href="#move-the-light">Move the light</a>.</td>
 </tr>
 <tr>
+<td>Left drag on a handle of a crop region</td>
+<td>Moves, resizes or turns the region. See <a href="#handles">Handles</a>.</td>
+</tr>
+<tr>
 <td><a id="viewport.drop"></a>Drop a folder or a file on the window</td>
 <td>Opens it as a dataset. A dark layer with <strong>Drop to open</strong> appears while the files are over the window.</td>
 </tr>
@@ -1158,7 +1164,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 </tr>
 <tr>
 <td><code>Esc</code></td>
-<td>Cancels a load that runs.</td>
+<td>Cancels a load that runs. Stops the drawing of an outline.</td>
 </tr>
 <tr>
 <td><code>Ctrl</code> + <code>1</code>, <code>Ctrl</code> + <code>2</code></td>
@@ -1765,6 +1771,417 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <li>Move the <strong>offset</strong> slider to cut more or less.</li>
 <li>Click <strong>Flip</strong> to remove the far half instead.</li>
 </ol>
+<p><a id="crop"></a></p>
+<h2 id="crop-region-section">Crop region section</h2>
+<p class="short"><strong>In short:</strong> A crop region marks a part of the volume with a box, a cylinder or an outline that you draw. You can turn the region. The program saves the part as a scan of its own: a substack. The original scan does not change.</p>
+<p><strong>Details</strong></p>
+<p>Use a crop region when you want to analyse one part of a large scan alone. A scan can have many regions. Each region has a name. You can save all of them together.</p>
+<p>The section is closed at first. The pictures of this section show the built-in phantom: a ball with a rod, a cube and a dense ball in it.</p>
+<p><img alt="The Crop region section with fourteen numbered controls and a cylinder with the name Rod" src="img/02/crop-section.png"></p>
+<p><em>The </em><em>Crop region</em><em> section with two regions. The cylinder </em><em>Rod</em><em> is selected.</em></p>
+<table>
+<thead>
+<tr>
+<th>No.</th>
+<th>Control</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><strong>Add</strong></td>
+<td>Adds a region. See <a href="#add-a-region">Add a region</a>.</td>
+</tr>
+<tr>
+<td>2</td>
+<td><a id="crop.undo"></a><strong>Undo</strong></td>
+<td>Takes back the last change of the regions. The program keeps 50 changes. One drag of a handle is one change.</td>
+</tr>
+<tr>
+<td>3</td>
+<td><a id="crop.list"></a>List of regions</td>
+<td>Shows all regions of the scan. Click a region to select it. The other regions show as thin lines in the 3D view.</td>
+</tr>
+<tr>
+<td>4</td>
+<td><a id="crop.name"></a><strong>Name</strong></td>
+<td>The name of the region. The folder of the substack gets this name.</td>
+</tr>
+<tr>
+<td>5</td>
+<td><a id="crop.remove"></a><strong>Remove</strong></td>
+<td>Removes the selected region from the list.</td>
+</tr>
+<tr>
+<td>6</td>
+<td><a id="crop.unit"></a><strong>Lengths in</strong></td>
+<td>Shows positions and lengths in voxels of the loaded volume, or in µm.</td>
+</tr>
+<tr>
+<td>7 to 10</td>
+<td>Number fields</td>
+<td>Set the region exactly. See <a href="#set-the-region-with-numbers">Set the region with numbers</a>.</td>
+</tr>
+<tr>
+<td>11</td>
+<td>Buttons</td>
+<td>Fit or turn the region with one click. See <a href="#fit-and-align">Fit and align</a>.</td>
+</tr>
+<tr>
+<td>12</td>
+<td><a id="crop.show"></a><strong>Show regions and handles</strong></td>
+<td>Shows the regions in the 3D view. When it is off, a drag in the 3D view cannot change a region.</td>
+</tr>
+<tr>
+<td>13</td>
+<td><strong>Voxels</strong></td>
+<td>Shows or hides the outside of the region. See <a href="#look-at-the-inside-only">Look at the inside only</a>.</td>
+</tr>
+<tr>
+<td>14</td>
+<td><strong>Save substack...</strong>, <strong>Save all...</strong></td>
+<td>Saves one region or all regions. See <a href="#save-a-substack">Save a substack</a>.</td>
+</tr>
+</tbody>
+</table>
+<p>The line above the buttons shows the size of the substack in voxels and in bytes.</p>
+<p>A crop region is not a clipping box. Clipping changes the picture only. It does not change what the program saves.</p>
+<p class="note"><strong>NOTE:</strong> <strong>File</strong> &gt; <strong>Save project...</strong> stores the regions with the view. When you open another dataset, the regions of the old dataset go away. They come back when you open the old dataset again, until you close the program.</p>
+<h3 id="add-a-region">Add a region</h3>
+<p><a id="crop.add"></a>
+<strong>In short:</strong> Click <strong>Box</strong> or <strong>Cylinder</strong> to add a region that you change with the handles. Click <strong>Freeform</strong> to draw an outline.</p>
+<p><strong>Details</strong></p>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a id="crop.add.box"></a><strong>Box</strong></td>
+<td>Adds a box. It has the size of the clipping box. When nothing is clipped, it has half the size of the volume.</td>
+</tr>
+<tr>
+<td><a id="crop.add.cylinder"></a><strong>Cylinder</strong></td>
+<td>Adds a cylinder along the Z axis, in the same place.</td>
+</tr>
+<tr>
+<td><a id="crop.add.freeform"></a><strong>Freeform</strong></td>
+<td>Lets you draw an outline in the 3D view.</td>
+</tr>
+<tr>
+<td><a id="crop.redraw"></a><strong>Draw again</strong></td>
+<td>Draws a new outline for the selected freeform region. The region keeps its name.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Freeform</strong> cuts along a line that you draw. You look at the volume and draw the line around the part that you want. The program pushes the outline through the volume, away from you. The region holds all that you see inside the outline, at each depth. It starts at the near side of the volume and ends at the far side. When you use a clipping box, the region starts and ends at the clipping box.</p>
+<p>To draw an outline:</p>
+<ol>
+<li>Turn the volume until you see the part from a good side.</li>
+<li>Click <strong>Freeform</strong>. The pointer becomes a cross in the 3D view.</li>
+<li>Press the left button and drag a line around the part.</li>
+<li>Release the button. The program joins the end of the line to its start and adds the region.</li>
+<li>Turn the volume to look at the region from another side.</li>
+<li>Drag the square handles at the two ends to make the region shorter.</li>
+</ol>
+<p><code>Esc</code> stops the drawing. While <strong>Freeform</strong> is on, you can turn the wheel to zoom and drag with the right button to move the volume.</p>
+<p><img alt="Two 3D views: an outline on the ball during the drawing, and the cut-out part from another side" src="img/02/crop-freeform.jpg"></p>
+<p><em>Before: the outline during the drag. After: the region from another side, with </em><em>Only inside</em><em>.</em></p>
+<p>With the perspective projection, the lines from your eye spread with the depth. The region is then wider at its far end. For sides that are parallel, set <strong>Projection</strong> to <strong>Orthographic</strong> before you draw. See <a href="#camera.projection">Projection</a>.</p>
+<h3 id="handles">Handles</h3>
+<p><a id="viewport.crop"></a>
+<strong>In short:</strong> Drag a square to move a side. Drag the round handle in the centre to move the region. Drag a coloured ring to turn the region.</p>
+<p><strong>Details</strong></p>
+<p><img alt="A box in the 3D view with three numbered handles: the centre, a side and the knob of a ring" src="img/02/crop-handles.jpg"></p>
+<p><em>The handles of a box.</em></p>
+<table>
+<thead>
+<tr>
+<th>No.</th>
+<th>Handle</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Round handle with a cross</td>
+<td>Moves the region in the plane of the screen.</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Square</td>
+<td>Moves one side. The opposite side stays in its place.</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Knob on a ring</td>
+<td>Turns the region about one of its axes. You can also drag any other part of the ring.</td>
+</tr>
+</tbody>
+</table>
+<p>The red ring turns about the X axis of the region, the green ring about Y and the blue ring about Z. The thin part of a ring is behind the region. During a drag, a text at the top shows the new value.</p>
+<p><img alt="Two 3D views: a box with three rings, and the box during the drag of the green ring" src="img/02/crop-turn.jpg"></p>
+<p><em>Before: a box. After: during the drag of the green ring. The text at the top shows the turn.</em></p>
+<table>
+<thead>
+<tr>
+<th>Action</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Drag a square of a cylinder side</td>
+<td>Changes the diameter. The axis stays in its place.</td>
+</tr>
+<tr>
+<td>Drag a square at the end of a cylinder</td>
+<td>Changes the length.</td>
+</tr>
+<tr>
+<td>Drag a square of a freeform side</td>
+<td>Makes the outline wider or narrower.</td>
+</tr>
+<tr>
+<td><code>Ctrl</code> + drag a ring</td>
+<td>Turns in steps of 15°.</td>
+</tr>
+<tr>
+<td><code>Ctrl</code> + drag a square</td>
+<td>Moves the whole region along this axis. Its size does not change.</td>
+</tr>
+</tbody>
+</table>
+<p>Observe these limits:</p>
+<ul>
+<li>A square is not shown when its axis points at you. Turn the volume a little to see it.</li>
+<li>A side cannot come closer to the opposite side than two voxels.</li>
+<li>The centre of the region stays in the volume. The sides can go out of the volume.</li>
+<li>The sides of a box that is not turned move in steps of one voxel.</li>
+<li><code>Shift</code> + drag cuts with the clipping box, also when the pointer is on a handle.</li>
+</ul>
+<h3 id="set-the-region-with-numbers">Set the region with numbers</h3>
+<p class="short"><strong>In short:</strong> Type numbers when you want an exact region, or the same region again.</p>
+<p><strong>Details</strong></p>
+<p>To type a value, click the number, type the value and press <code>Enter</code>. You can also drag on a number.</p>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a id="crop.centre"></a><strong>Centre X, Y, Z</strong></td>
+<td>The position of the centre of the region. It starts at the corner of the first voxel.</td>
+</tr>
+<tr>
+<td><a id="crop.size"></a><strong>Size X, Y, Z</strong></td>
+<td>The three edges of a box. For a cylinder the row is <strong>Diameters, length</strong>. For a freeform region it is <strong>Width, height</strong> of the outline, in the middle of its depth.</td>
+</tr>
+<tr>
+<td><a id="crop.circular"></a><strong>Circular</strong></td>
+<td>Cylinder only. Keeps the two diameters equal.</td>
+</tr>
+<tr>
+<td><a id="crop.depth"></a><strong>Near, far limit</strong></td>
+<td>Freeform only. Where the region starts and ends along the direction in which you looked. 0 is the middle of the volume.</td>
+</tr>
+<tr>
+<td><a id="crop.angles"></a><strong>Turn X, Y, Z</strong></td>
+<td>Three angles from -180° to 180°. The program turns the region about the X axis of the volume, then about the Y axis, then about the Z axis.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="fit-and-align">Fit and align</h3>
+<p class="short"><strong>In short:</strong> Use these buttons to give the region a known size or direction with one click.</p>
+<p><strong>Details</strong></p>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a id="crop.fit-volume"></a><strong>Fit to volume</strong></td>
+<td>Makes the region as large as the volume and removes the turn.</td>
+</tr>
+<tr>
+<td><a id="crop.fit-clip"></a><strong>Fit to clip box</strong></td>
+<td>Makes the region equal to the clipping box and removes the turn. The button is grey when nothing is clipped.</td>
+</tr>
+<tr>
+<td><a id="crop.align-view"></a><strong>Align to view</strong></td>
+<td>Turns the edges of the region to the edges of the screen, by the shortest way. The size stays the same.</td>
+</tr>
+<tr>
+<td><a id="crop.reset-turn"></a><strong>Reset turn</strong></td>
+<td>Sets the three angles to 0.</td>
+</tr>
+</tbody>
+</table>
+<p>A freeform region keeps its outline and its direction with the two <strong>Fit</strong> buttons. Only its near and far limits change.</p>
+<p>To mark a long part that lies at an angle:</p>
+<ol>
+<li>Turn the volume until the long part is level on the screen.</li>
+<li>Click <strong>Box</strong>. Then click <strong>Align to view</strong>.</li>
+<li>Drag the round handle to the part.</li>
+<li>Drag the squares until the box holds the part.</li>
+<li>Turn the volume by a quarter and correct the depth in the same way.</li>
+</ol>
+<h3 id="look-at-the-inside-only">Look at the inside only</h3>
+<p><a id="crop.look"></a>
+<strong>In short:</strong> Select <strong>Only inside</strong> to see what the program saves, before you save it.</p>
+<p><strong>Details</strong></p>
+<table>
+<thead>
+<tr>
+<th>Choice</th>
+<th>The 3D view shows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>All</strong></td>
+<td>All voxels.</td>
+</tr>
+<tr>
+<td><strong>Dim outside</strong></td>
+<td>The outside of the selected region is faint. In the render modes other than <strong>Composite</strong>, the outside is hidden.</td>
+</tr>
+<tr>
+<td><strong>Only inside</strong></td>
+<td>Only the voxels in the selected region.</td>
+</tr>
+</tbody>
+</table>
+<p><img alt="Three 3D views of one box: all voxels, a faint outside and only the inside" src="img/02/crop-look.jpg"></p>
+<p><em>From left to right: </em><em>All</em><em>, </em><em>Dim outside</em><em> and </em><em>Only inside</em><em>. The picture follows when you drag a handle.</em></p>
+<p>A clipping box or a cutting plane also cuts this picture. The program saves the whole region, also the part that the clipping hides. Exported pictures and movies show the same choice as the 3D view.</p>
+<p class="note"><strong>NOTE:</strong> The pick tools of the <strong>Pick</strong> section do not know this choice. They also find voxels that <strong>Only inside</strong> hides. Use the clipping box to keep them away from a part.</p>
+<h3 id="save-a-substack">Save a substack</h3>
+<p><a id="crop.save"></a>
+<strong>In short:</strong> Click <strong>Save substack...</strong> to save the selected region as a scan of its own.</p>
+<p><strong>Details</strong></p>
+<p><a id="crop.save-all"></a><strong>Save all...</strong> saves each region of the list, one after the other. Each region gets its own folder.</p>
+<p><img alt="The Save substack window for a turned region of a scan that is loaded at half its resolution, with three numbered controls" src="img/02/crop-window.png"></p>
+<p><em>The window for a turned region. The volume was loaded at half the resolution of the scan.</em></p>
+<table>
+<thead>
+<tr>
+<th>No.</th>
+<th>Control</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><a id="crop.window.resolution"></a>Resolution</td>
+<td>Cuts the substack from the loaded volume, or reads the slice files again at full resolution. You see this choice only when the program loaded the scan at a reduced resolution.</td>
+</tr>
+<tr>
+<td>2</td>
+<td><a id="crop.window.voxels"></a>Voxels of a turned region</td>
+<td>Turns the substack with the region, or keeps the original voxels. You see this choice only when a region is turned.</td>
+</tr>
+<tr>
+<td>3</td>
+<td><a id="crop.window.start"></a><strong>Choose folder and save...</strong></td>
+<td>Opens the folder window and starts the save.</td>
+</tr>
+<tr>
+<td></td>
+<td><a id="crop.window.close"></a><strong>Close</strong></td>
+<td>Closes the window. The program saves nothing.</td>
+</tr>
+</tbody>
+</table>
+<p>The program finds the voxels of the substack in one of these ways:</p>
+<table>
+<thead>
+<tr>
+<th>Region</th>
+<th>Choice</th>
+<th>Voxels of the substack</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Not turned, or turned by 90°, 180° or 270°</td>
+<td>none</td>
+<td>Copied. The values are the same as in the source.</td>
+</tr>
+<tr>
+<td>Turned by another angle</td>
+<td><strong>Turn the substack with the region</strong></td>
+<td>The slices lie along the region. The voxel size stays the same. The program calculates each voxel from the 8 voxels around its position (trilinear interpolation).</td>
+</tr>
+<tr>
+<td>Turned by another angle</td>
+<td><strong>Keep the original voxels</strong></td>
+<td>Copied. The substack is the smallest upright box around the region.</td>
+</tr>
+</tbody>
+</table>
+<p>Voxels outside of the shape have the value 0. Voxels outside of the volume also have the value 0. The sides of a region that is not turned go to the nearest border between two voxels.</p>
+<p>To save a substack:</p>
+<ol>
+<li>Select the region in the list.</li>
+<li>Click <strong>Save substack...</strong>. The window shows the size of the substack.</li>
+<li>Select the resolution and the voxels, when the window shows these choices.</li>
+<li>Click <strong>Choose folder and save...</strong> and select a folder. A bar shows the progress.</li>
+<li>Click <strong>Open the substack</strong> in the window that opens, or click <strong>Close</strong>.</li>
+</ol>
+<p><a id="crop.cancel"></a><strong>Cancel</strong> next to the progress bar stops the save. The program deletes the folder that is not complete. With <strong>Save all...</strong>, the substacks that are complete stay.</p>
+<p>The program makes a new folder with the name of the region. When the name is taken, the new folder gets a number, for example <code>Rod-2</code>. The folder holds:</p>
+<ul>
+<li>the slices as TIFF files, with the bit depth of the scan (8 or 16 bit);</li>
+<li>a short log file with the voxel size;</li>
+<li><code>crop-info.json</code>: the name of the scan, and the shape, the centre, the size, the angles and the choices. With these numbers you can make the same region again.</li>
+</ul>
+<p><img alt="The Substack saved window with the size of the substack and three buttons" src="img/02/crop-done.png"></p>
+<p><em>The window after a save.</em></p>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a id="crop.done.open"></a><strong>Open the substack</strong></td>
+<td>Loads the substack in place of the scan.</td>
+</tr>
+<tr>
+<td><a id="crop.done.show"></a><strong>Show in folder</strong></td>
+<td>Opens the folder of the substack.</td>
+</tr>
+<tr>
+<td><a id="crop.done.add"></a><strong>Add to the project</strong></td>
+<td>Adds the saved substacks to the analysis project as scans. You see it only when a project is open. See <a href="#chapter-09">Analysis</a>.</td>
+</tr>
+<tr>
+<td><a id="crop.done.close"></a><strong>Close</strong></td>
+<td>Closes the window. The substacks stay on the disk.</td>
+</tr>
+</tbody>
+</table>
+<p>Observe these limits:</p>
+<ul>
+<li>The full-resolution choice needs a scan of slice files. For one volume file, the window shows only that the substack has the resolution of the loaded volume.</li>
+<li>For a turned region at full resolution, the program reads the upright box around the region into the memory. When the free memory is too small, the program stops with a message. Select <strong>Keep the original voxels</strong> then: the program reads the box in parts.</li>
+<li>When the voxels of a volume file have three different edges, the substack is one NRRD file in place of the slices. A turned region then gets voxels with equal edges, of the size of the smallest edge.</li>
+</ul>
 <p><a id="camera"></a></p>
 <h2 id="camera-section">Camera section</h2>
 <p class="short"><strong>In short:</strong> The <strong>Camera</strong> section turns the camera to a standard view, fits the volume and sets the projection and the field of view.</p>
@@ -4207,6 +4624,7 @@ Click <strong>All</strong> for one table with all measurements. Click <strong>By
 <li>the transfer function, with the five curves;</li>
 <li>the camera;</li>
 <li>the render settings: mode, quality, window, opacity, lighting, clipping box, cutting plane, background and overlays;</li>
+<li>the crop regions of the dataset;</li>
 <li>the flight recorder: keyframes, <strong>fps</strong> and <strong>Loop</strong>.</li>
 </ul>
 <p>A project does <strong>not</strong> store the slice view (plane, slice number, window of the slice), the measurements and labels, the size of the window and the open sections.</p>

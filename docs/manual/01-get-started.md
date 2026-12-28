@@ -410,7 +410,7 @@ Both tabs share the loaded volume, the intensity window and the transfer functio
 
 | Tab | Sections |
 |---|---|
-| **3D view** | **Dataset**, **Load options**, **Render**, **Transfer function**, **Clipping**, **Camera**, **Pick**, **Count**, **Review**, and the **Flight recorder** at the bottom |
+| **3D view** | **Dataset**, **Load options**, **Render**, **Transfer function**, **Clipping**, **Crop region**, **Camera**, **Pick**, **Count**, **Review**, and the **Flight recorder** at the bottom |
 | **Slice view** | **Dataset**, **Slice view**, **Measure**, **Classifier**, **Features**, **Training** |
 
 With an analysis project open, the tab strip also has **Datasets** and **Compare**. The sections **Pick**, **Count**, **Review**, **Classifier**, **Features** and **Training** are for counting objects. See [Analysis](09-analysis.md).
@@ -508,7 +508,7 @@ NOTE: The search is in the manual page `index.html` only. That is the page that 
 
 ## See also
 
-- [The 3D view](02-3d-view.md) for the mouse, **Render**, **Clipping** and **Camera**.
+- [The 3D view](02-3d-view.md) for the mouse, **Render**, **Clipping**, **Crop region** and **Camera**.
 - [Transfer function](03-transfer-function.md) for colours and opacity.
 - [Slice view](05-slice-view.md) and [Measure](06-measure.md) for the **Slice view** tab.
 - [Menus and tools](07-menus-and-tools.md) for the menus, the cache and the log.
