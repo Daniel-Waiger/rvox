@@ -1,0 +1,193 @@
+# Video tutorial 6: Train a classifier. Script: scripts/06-train-a-classifier.md.
+# Run it through make.sh. Output: 06-train-a-classifier.mp4. It needs the project of Tutorial 5
+# (RVOX_ANALYSIS_PROJECT). It writes the strokes and classifier version 1 into that project.
+window 1600 900
+text-scale 1.2
+panels timeline=off
+tab datasets
+section "Dataset" close
+section "Project" close
+click text[1]:"specimen_01"
+wait loaded timeout=300
+tab slice
+wait settled
+slice xy 220
+section "Slice view" close
+section "Measure" close
+wait settled
+move win:0.97,0.955
+wait 1
+record start 06-train-a-classifier.mp4 fps=30 quality=60
+title "Train a classifier" sub="- What a class and a classifier are\n- Paint a few strokes of each class\n- Let the program learn while you paint\n- Correct mistakes at the borders\n- Save the classifier" dur=8
+
+# 1
+caption "You want to know which voxels are dense, which are soft, and which are background."
+wait 7
+# 2
+caption "A class is one kind of material. You paint examples. The classifier learns to tell them apart."
+wait 8
+# 3
+caption "Click a class and Rename. Here the classes are Dense, Soft and Background."
+wait 1
+click text:"Particle"
+wait 0.4
+click train.class.rename
+wait 0.3
+key Ctrl+A
+type "Dense" rate=8
+key Enter
+wait 0.6
+click text:"Specimen"
+wait 0.4
+click train.class.rename
+wait 0.3
+key Ctrl+A
+type "Soft" rate=8
+key Enter
+move win:0.97,0.955
+wait 3
+# 4
+caption "Turn on Paint. Paint two strokes of Dense in the bright structure."
+wait 1
+click train.paint
+wait 0.4
+click text:"Dense"
+wait 0.4
+drag slice.xy:0.27,0.24 slice.xy:0.33,0.38 dur=1.0
+wait 0.3
+drag slice.xy:0.36,0.50 slice.xy:0.42,0.40 dur=1.0
+wait 3
+# 5
+caption "Press 2 with the pointer on the slice. Paint two strokes of Soft."
+wait 1
+move slice.xy:0.50,0.20
+key 2
+wait 0.6
+drag slice.xy:0.50,0.20 slice.xy:0.66,0.24 dur=1.0
+drag slice.xy:0.68,0.68 slice.xy:0.84,0.60 dur=1.0
+wait 2.4
+# 6
+caption "Press 3. Paint Background: in the air, and outside the container too."
+wait 1
+key 3
+wait 0.6
+drag slice.xy:0.10,0.75 slice.xy:0.38,0.85 dur=1.0
+drag slice.xy:0.03,0.04 slice.xy:0.12,0.05 dur=1.0
+wait 3
+# 7
+caption "A few strokes at different places teach more than one large area. Similar voxels add nothing new."
+move win:0.97,0.955
+wait 8
+# 8
+caption "Click Live update. The program learns from the strokes and colours each voxel of the slice."
+wait 1.5
+click train.live
+move win:0.97,0.955
+wait 7
+wait settled
+# 9
+caption "This line says 100 % right. Do not trust it yet. Look at the border of the specimen."
+wait 0.8
+highlight text:"Out-of-bag check" dur=4 wait=off
+highlight text:"100 % right on labelled voxels that each tree did not see" dur=4 wait=off
+wait 7
+# 10
+caption "Zoom in. The border has a thin yellow line. The program calls it Dense, and that is wrong."
+wait 1
+move slice.xy:0.60,0.14
+hold ctrl
+wheel slice.xy:0.60,0.14 6 dur=1.2
+release ctrl
+wait 6
+# 11
+caption "Why? The edge is a little brighter than the inside, and you painted no edge."
+wait 7
+# 12
+caption "Make the brush small. Paint Soft along the border."
+wait 1
+hold shift
+wheel slice.xy:0.60,0.14 -3 dur=0.8
+release shift
+wait 0.6
+key 2
+wait 0.4
+drag slice.xy:0.55,0.112 slice.xy:0.67,0.197 via slice.xy:0.595,0.136 slice.xy:0.638,0.171 dur=2.0
+wait 5
+# 13
+caption "Paint Background right next to it. The two strokes show the program where the edge is."
+wait 1
+key 3
+wait 0.4
+drag slice.xy:0.565,0.102 slice.xy:0.685,0.183 via slice.xy:0.604,0.118 slice.xy:0.645,0.150 dur=2.0
+move win:0.97,0.955
+wait 4.5
+# 14
+caption "Fit the image again. Now see what one wrong stroke does."
+wait 0.5
+section "Slice view" open
+wait 0.5
+click text:"Fit image to view"
+wait 0.8
+section "Slice view" close
+move win:0.97,0.955
+wait 3.5
+# 15
+caption "This stroke of Soft goes into the air. Blue spreads to other places that are not soft."
+wait 1
+move slice.xy:0.45,0.60
+key 2
+wait 0.6
+drag slice.xy:0.45,0.60 slice.xy:0.30,0.65 dur=1.0
+wait 6.5
+# 16
+caption "Click Undo. The wrong stroke is gone, and the picture is right again."
+wait 1
+click train.undo
+move win:0.97,0.955
+wait 5
+# 17
+caption "Paint Soft on the yellow spots that are not dense."
+wait 0.8
+hold shift
+wheel slice.xy:0.60,0.14 3 dur=0.6
+release shift
+key 2
+wait 0.4
+drag slice.xy:0.49,0.50 slice.xy:0.52,0.55 dur=0.7
+drag slice.xy:0.60,0.67 slice.xy:0.60,0.71 dur=0.7
+drag slice.xy:0.72,0.585 slice.xy:0.76,0.57 dur=0.7
+wait 4
+# 18
+caption "Paint Background in the narrow gap too."
+wait 0.8
+key 3
+wait 0.4
+drag slice.xy:0.10,0.17 slice.xy:0.17,0.10 dur=0.8
+drag slice.xy:0.56,0.605 slice.xy:0.64,0.585 dur=0.8
+move win:0.97,0.955
+wait 4
+# 19
+caption "Go to a slice without strokes. This is where you see if the classifier is good."
+wait 1
+click train.paint
+move win:0.97,0.955
+wait 0.5
+slice xy 300
+wait 7
+# 20
+caption "Click Live update again to stop. While it is off, the program only stores your strokes."
+wait 1.5
+click train.live
+move win:0.97,0.955
+wait 5
+# 21
+caption "Click Save. The classifier is now version 1 of this project." pos=top
+wait 1.5
+click train.save
+wait 1
+highlight status.message dur=3 wait=off
+wait 4.5
+caption
+move win:0.97,0.955
+title "A classifier needs few strokes, at different places, and at the borders." sub="Next: Tutorial 7, Check a classifier" dur=7
+record stop

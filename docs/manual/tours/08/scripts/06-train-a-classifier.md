@@ -63,8 +63,11 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 
 ## Notes for the recorder
 
-- Use a new project for each take: the strokes are saved at once.
-- Save before you close the program: the names of the classes are kept only with a saved classifier (FINDINGS.md, F2).
+- Recording tour: `06-train-a-classifier.tour`. The video has 3:43 minutes.
+- Numbers of the take: 2 082 voxels after the two Dense strokes; out-of-bag 100 % before the corrections and 98 % after them.
+- `make.sh` puts the project of Tutorial 5 back before each take: the strokes are saved at once.
+- The names and colours of the classes are kept with the project.
+- Rest the pointer on an empty part of the window. On a control it opens the help text of the control.
 - While **Paint** is on, a double-click paints. It does not fit the image. Use **Fit image to view**.
 - The colours need 1 to 2 seconds after each stroke. Wait 3 seconds.
 - Stay on the inner side with the border stroke. A stroke that touches the air spoils the lesson.

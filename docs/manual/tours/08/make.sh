@@ -36,6 +36,7 @@ ALL=(
   03-make-a-movie
   04-light
   05-analysis-project
+  06-train-a-classifier
   11-pick-by-hand
 )
 
