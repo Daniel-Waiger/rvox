@@ -1,6 +1,6 @@
 # Tutorial 10: Count all scans and review
 
-Length: 3:07 minutes. Data: project `particle_study` after Tutorial 9, with `specimen_06` to `specimen_14` added. Trial tour: `trial/10.tour`.
+Length: 3:43 minutes (recorded). Data: project `particle_study` after Tutorial 9, with `specimen_06` to `specimen_14` added. Recording tour: `10-review-a-count.tour`.
 
 ## What this tutorial shows
 
@@ -31,9 +31,9 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 | 8 | Point at the row **#457 elongated**. Click **It is one**. | This object is long, so a limit rejected it. But it is a real particle with an odd shape. Click It is one. | #14 is selected. | 9 |
 | 9 | Press `A`, click **It is one**, press `A`. | Press A when the program is right. | #11 debris is selected. | 7 |
 | 10 | Go through the last 11 rows: `R`, `R`, `A`, `A`, `R`, **It is one**, `R`, **It is one**, `A`, `A`, `A`. | The last rows are small. Press R for a piece of a hair. Click It is one for a small particle that was rejected. | **Nothing to review.** | 18 |
-| 11 | Open the section **Count**. Highlight the number. Click **Save result**. | 53 particles, after 67 before the review. Click Save result: it stores the number and your decisions. | **53 particles**. The mark **R** is green. | 10 |
-| 12 | No action. | Compare with the count by eye of Tutorial 9: 40 of the 42 clear particles are now in the count. | No change. | 8 |
-| 13 | Set the start view again. Point at the object near (0.80, 0.38) of the 3D view. | This is one of the two that are missing. Its shape is long, so a limit rejects it, and the program is sure. | A grey object with no colour. | 9 |
+| 11 | Open the section **Count**. Highlight the number. Click **Save result**. | 53 particles, after 67 before the review. Click Save result: it stores the number and your decisions. | **53 particles**. | 10 |
+| 12 | No action. | Compare with the count by eye of Tutorial 9: 40 of the 42 clear particles are now in the count. | The mark **R** of the scan is green. | 8 |
+| 13 | Set the start view again (not in the video). Point at the object near (0.80, 0.38) of the 3D view. | This is one of the two that are missing. Its shape is long, so a limit rejects it, and the program is sure. | A grey object with no colour. | 9 |
 | 14 | No action. | So it was never in the review. An empty review does not mean that nothing is missed. | No change. | 8 |
 | 15 | Highlight **Export table...**, then **Export object volume...**. | Export table saves one line for each object. Export object volume gives each object its own number. | Both buttons. | 9 |
 | 16 | Click the tab **Datasets**. | The other 11 counts are not reviewed yet. In your own study, review them all before you use them. | 53 reviewed. The others: not yet. | 8 |
@@ -53,7 +53,8 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 ## Notes for the recorder
 
 - `RVOX_ANALYSIS_ADD_SCAN` holds specimen_06 to specimen_14. The program adds them when it starts, before the recording: the file window cannot be recorded.
-- The run needs about 11 seconds. Leave it in the video: the progress line shows each scan. Or cut it to 5 seconds, and keep the caption about the time.
+- The run needs about 11 seconds and stays in the video: the progress line shows each scan.
+- The review moves the camera. The tour sets the start view again with the recording paused: `camera fit`, `camera bottom`, `orbit`, `zoom`.
 - The ids are the same only when the strokes of Tutorials 6 and 9 are the same. Read the queue again in the recording.
 - The line **near a block border** moves the buttons down. Use the control ids, not window points.
 - The text of a row has two spaces around the dots: `text:"#3  clump ×3  ·  57.6 µm  ·  0.50"`.
