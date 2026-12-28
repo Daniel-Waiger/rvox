@@ -20,6 +20,7 @@ MANUAL = Path(__file__).resolve().parents[1]          # docs/manual
 ROOT = MANUAL.parents[1]                               # repository root
 CHAPTER = MANUAL / "08-tutorials.md"
 TOPICS = ROOT / "docs" / "dev" / "help-topics.md"
+VIDEOS = 13
 MAX_VIDEO_MB = 25
 MAX_STEP_WORDS = 20
 CAPTION_WARN_WORDS = 14
@@ -75,8 +76,8 @@ def check_links(text: str) -> None:
 
 def check_videos() -> None:
     vids = sorted((MANUAL / "video").glob("*.mp4"))
-    if len(vids) < 3:
-        err(f"expected 3 videos in docs/manual/video, found {len(vids)}")
+    if len(vids) != VIDEOS:
+        err(f"expected {VIDEOS} videos in docs/manual/video, found {len(vids)}")
     for v in vids:
         mb = v.stat().st_size / 1e6
         if mb >= MAX_VIDEO_MB:

@@ -1,110 +1,142 @@
-#!/usr/bin/env python3
-"""Pictures of chapter 8: numbered pointers (rvox annotate) and before / after pairs (rvox compose).
+"""Make the pictures of chapter 8 (docs/manual/img/08) from the video tutorials.
 
-Input: the screenshots and .json files that the tours wrote into --out.
-Output: PNG files in --img (width 1400 px or less, about 300 KB or less).
+Each picture is a frame of a video, or two frames side by side, cut to the part
+that the text talks about. The posters of the videos are made here too.
+
+Run:  python docs/manual/tours/08/make_pictures.py [folder of the videos]
+
+The default folder is docs/manual/video. The full-quality recordings give
+sharper pictures. Needs Pillow, and ffmpeg (the variable FFMPEG, the module
+imageio_ffmpeg, or "ffmpeg" on the PATH).
 """
-import argparse
-import json
+import io
+import os
 import subprocess
 import sys
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 
-ap = argparse.ArgumentParser()
-ap.add_argument("--rvox", required=True)
-ap.add_argument("--out", required=True, help="folder with the raw tour output")
-ap.add_argument("--img", required=True, help="folder for the final pictures")
-ap.add_argument("--specs", required=True, help="folder with the annotate spec files")
-a = ap.parse_args()
-OUT, IMG, SPECS = Path(a.out), Path(a.img), Path(a.specs)
-IMG.mkdir(parents=True, exist_ok=True)
-TMP = OUT / "tmp"
-TMP.mkdir(exist_ok=True)
+MANUAL = Path(__file__).resolve().parents[2]
+IMG = MANUAL / "img" / "08"
+VIDEOS = Path(sys.argv[1]) if len(sys.argv) > 1 else MANUAL / "video"
+LIMIT = 380_000                  # bytes
 
-# Before / after pairs: (result name, before picture, after picture, labels)
-PAIRS = [
-    ("t1-view-ba", "t1-fit", "t1-turned", ("Before", "After")),
-    ("t1-mode-ba", "t1-mode-before", "t1-mode-after", ("Composite", "Max intensity (MIP)")),
-    ("t1-preset-ba", "t1-preset-before", "t1-preset-after", ("Before", "After")),
-    ("t1-window-ba", "t1-preset-after", "t1-window", ("Before", "After")),
-    ("t1-cut-ba", "t1-cut-before", "t1-cut-after", ("Before", "After")),
-    ("t1-slice-ba", "t1-slice-before", "t1-slice-after", ("Before", "After")),
-    ("t1-plane-ba", "t1-slice-after", "t1-plane-xz", ("XY", "XZ")),
-    ("t1-ortho-ba", "t1-ortho-a", "t1-ortho-b", ("Before", "After")),
-    ("t2-zoom-ba", "t2-zoom-before", "t2-zoom-after", ("Before", "After")),
-    ("t2-tolerance-ba", "t2s-tol20", "t2s-tol7", ("Tolerance 20", "Tolerance 7")),
-    ("t2-merge-ba", "t2-bylabel", "t2-merged", ("Before", "After")),
-    ("t3-preset-ba", "t3-start", "t3-preset", ("Before", "After")),
-    ("t3-cut-ba", "t3-before-cut", "t3-after-cut", ("Before", "After")),
-    ("t3-timeline-ba", "t3-timeline-empty", "t3-timeline-turntable", ("Before", "After")),
-]
+# Parts of the 1600 x 900 window: left, top, right, bottom. The cuts leave out the
+# captions of the videos, which are near the top or the bottom of the window.
+FULL = (0, 0, 1600, 900)
+VIEW = (0, 40, 1120, 690)        # 3D view without a project tree
+PVIEW = (240, 55, 1120, 740)     # 3D view of a project
+SLICE = (240, 55, 742, 745)      # slice image of a project
+PANEL = (1130, 30, 1600, 750)    # side panel
 
 
-def run(*args):
-    print(">", " ".join(str(x) for x in args))
-    subprocess.run([str(x) for x in args], check=True)
+def ffmpeg() -> str:
+    if os.environ.get("FFMPEG"):
+        return os.environ["FFMPEG"]
+    try:
+        import imageio_ffmpeg
+        return imageio_ffmpeg.get_ffmpeg_exe()
+    except ImportError:
+        return "ffmpeg"
 
 
-def finish(path: Path):
-    """Width 1400 px or less; reduce the size of the file when it is over 300 KB."""
-    im = Image.open(path).convert("RGB")
-    if im.width > 1400:
-        im = im.resize((1400, round(im.height * 1400 / im.width)), Image.LANCZOS)
-    im.save(path, optimize=True)
-    if path.stat().st_size > 300_000:
-        im.quantize(colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).save(path, optimize=True)
-    print(f"  {path.name}: {Image.open(path).size}, {path.stat().st_size // 1000} KB")
+FF = ffmpeg()
 
 
-def text_rect(side, pred, pad=2):
-    """Rectangle [x, y, w, h] of the first text of a sidecar that satisfies pred."""
-    for t in side["texts"]:
-        if pred(t):
-            return [t["x"] - pad, t["y"] - pad, t["w"] + 2 * pad, t["h"] + 2 * pad]
-    raise SystemExit("text not found in sidecar")
+def frame(tutorial: int, seconds: float, box=FULL) -> Image.Image:
+    video = sorted(VIDEOS.glob(f"{tutorial:02d}-*.mp4"))[0]
+    raw = subprocess.run([FF, "-v", "error", "-threads", "2", "-ss", f"{seconds:.2f}", "-i", str(video), "-frames:v", "1",
+                          "-f", "image2pipe", "-c:v", "png", "-"], capture_output=True, check=True).stdout
+    return Image.open(io.BytesIO(raw)).convert("RGB").crop(box)
 
 
-# 1. Pointers from spec files.
-def resolved_spec(spec: Path) -> Path:
-    """An item with "union": [ids or text:...] gets the rectangle around all of them (from the sidecar of the picture)."""
-    data = json.load(open(spec, encoding="utf-8"))
-    if not any("union" in it for it in data["items"]):
-        return spec.resolve()
-    side = json.load(open(OUT / f"{spec.stem}.json", encoding="utf-8"))
-    boxes = {t["id"]: t for t in side["targets"]}
-    boxes.update({"text:" + t["text"]: t for t in side["texts"]})
-    for it in data["items"]:
-        if "union" in it:
-            rs = [boxes[k] for k in it.pop("union")]
-            x0 = min(r["x"] for r in rs); y0 = min(r["y"] for r in rs)
-            x1 = max(r["x"] + r["w"] for r in rs); y1 = max(r["y"] + r["h"] for r in rs)
-            it["rect"] = [x0, y0, x1 - x0, y1 - y0]
-    out = TMP / f"{spec.stem}.resolved.json"
-    json.dump(data, open(out, "w"))
-    return out.resolve()
+def beside(images, labels) -> Image.Image:
+    """Pictures side by side, each with a label above it."""
+    font = ImageFont.truetype("arial.ttf", 26)
+    gap, top = 12, 40
+    out = Image.new("RGB", (sum(i.width for i in images) + gap * (len(images) - 1), images[0].height + top), (255, 255, 255))
+    draw, x = ImageDraw.Draw(out), 0
+    for image, label in zip(images, labels):
+        draw.text((x + 4, 5), label, fill=(0, 0, 0), font=font)
+        out.paste(image, (x, top))
+        x += image.width + gap
+    return out
 
 
-for spec in sorted(Path(SPECS).glob("*.json")):
-    name = spec.stem
-    run(a.rvox, "annotate", OUT / f"{name}.png", "--spec", resolved_spec(spec), "--out", IMG / f"{name}-annot.png")
-    finish(IMG / f"{name}-annot.png")
+def save(name: str, image: Image.Image) -> None:
+    """Write a picture of 1400 pixels width or less, smaller than the limit."""
+    if image.width > 1400:
+        image = image.resize((1400, round(image.height * 1400 / image.width)), Image.LANCZOS)
+    path = IMG / name
+    if path.suffix == ".jpg":
+        image.save(path, quality=85, optimize=True)
+    else:
+        image.save(path, optimize=True)
+        if path.stat().st_size > LIMIT:
+            image.quantize(256, method=Image.MEDIANCUT, dither=Image.NONE).save(path, optimize=True)
+    size = path.stat().st_size
+    print(f"{name}: {image.width} x {image.height}, {size // 1024} KB{'  TOO LARGE' if size > LIMIT else ''}")
 
-# 2. The By label list: the pointers need the positions of texts that change with the data.
-side = json.load(open(OUT / "t2-bylabel.json", encoding="utf-8"))
-items = [
-    {"type": "callout", "target": "measure.view.by-label"},
-    {"type": "callout", "rect": text_rect(side, lambda t: t["text"] == "Oval" and t["x"] > 500)},
-    {"type": "callout", "rect": text_rect(side, lambda t: t["text"].startswith("volume"))},
-    {"type": "callout", "rect": text_rect(side, lambda t: t["text"] == "Merge into")},
-]
-spec = TMP / "t2-bylabel.json"
-json.dump({"sidecar": str((OUT / "t2-bylabel.json").resolve()), "accent": [255, 196, 40], "items": items}, open(spec, "w"))
-run(a.rvox, "annotate", OUT / "t2-bylabel.png", "--spec", spec, "--out", IMG / "t2-bylabel-annot.png")
-finish(IMG / "t2-bylabel-annot.png")
 
-# 3. Before / after pairs.
-for name, before, after, labels in PAIRS:
-    run(a.rvox, "compose", OUT / f"{before}.png", OUT / f"{after}.png", "--out", IMG / f"{name}.png", "--labels", *labels, "--arrow")
-    finish(IMG / f"{name}.png")
+def main() -> None:
+    IMG.mkdir(parents=True, exist_ok=True)
+    for n in range(1, 14):
+        save(f"video-{n:02d}.jpg", frame(n, 6).resize((1280, 720), Image.LANCZOS))
+
+    save("t01-window.jpg", beside([frame(1, 72, VIEW), frame(1, 83, VIEW)], ["Window from 1", "Window from 30"]))
+    save("t01-cut.jpg", frame(1, 108, (0, 40, 1600, 690)))
+    save("t01-ortho.png", frame(1, 145, (0, 0, 1600, 775)))
+
+    save("t02-wand.jpg", frame(2, 82, (0, 0, 1600, 765)))
+    save("t02-bylabel.png", frame(2, 126, (740, 100, 1600, 690)))
+
+    save("t03-turntable.png", frame(3, 24, (0, 690, 1600, 875)))
+    save("t03-light.jpg", frame(3, 72, (0, 140, 1120, 690)))
+    save("t03-export.png", frame(3, 108, (0, 15, 395, 262)))
+
+    save("t04-enabled.jpg", beside([frame(4, 24, VIEW), frame(4, 30, VIEW)], ["Enabled off", "Enabled on"]))
+    save("t04-lighting.png", frame(4, 66, PANEL))
+
+    save("t05-resolution.png", frame(5, 108, (470, 80, 1125, 765)))
+    save("t05-warning.png", frame(5, 141, (470, 80, 1125, 500)))
+    save("t05-datasets.png", frame(5, 163, (0, 0, 1125, 350)))
+
+    save("t06-strokes.png", frame(6, 87, (240, 30, 1600, 750)))
+    save("t06-hairs.jpg", beside([frame(6, 126, SLICE), frame(6, 162, SLICE)], ["Before the Hair strokes", "After"]))
+    save("t06-wrong.png", beside([frame(6, 192, SLICE), frame(6, 204, SLICE)], ["One wrong stroke", "After Undo"]))
+
+    save("t07-wipe.png", frame(7, 36, (240, 140, 742, 875)))
+    save("t07-uncertainty.png", frame(7, 50, SLICE))
+    save("t07-check.png", frame(7, 132, (745, 430, 1180, 790)))
+    save("t07-grey.png", frame(7, 234, (240, 280, 1600, 875)))
+
+    save("t08-mip.jpg", frame(8, 34, PVIEW))
+    save("t08-particles.jpg", frame(8, 76, PVIEW))
+    save("t08-clip.jpg", frame(8, 120, PVIEW))
+    save("t08-export.png", frame(8, 152, (578, 340, 1025, 560)))
+
+    save("t09-count.png", frame(9, 57, PANEL))
+    save("t09-small.png", beside([frame(9, 96, SLICE), frame(9, 126, SLICE)], ["Version 1", "After Train now"]))
+    save("t09-result.jpg", frame(9, 162, (240, 55, 1600, 750)))
+
+    save("t10-run.png", frame(10, 45, (0, 0, 1125, 660)))
+    save("t10-review.png", frame(10, 79, (1125, 350, 1600, 750)))
+    save("t10-clump.png", frame(10, 90, (240, 200, 740, 700)))
+    save("t10-missed.jpg", frame(10, 180, PVIEW))
+
+    save("t11-isosurface.png", frame(11, 42, (0, 40, 1120, 740)))
+    save("t11-found.png", frame(11, 78, (0, 0, 1600, 755)))
+    save("t11-count.png", frame(11, 145, (0, 40, 1600, 750)))
+
+    save("t12-warning.png", frame(12, 63, (240, 40, 1125, 660)))
+    save("t12-compare.png", frame(12, 96, (240, 30, 1600, 700)))
+    save("t12-pairs.png", frame(12, 204, (240, 55, 1125, 700)))
+
+    save("t13-inuse.png", frame(13, 24, (560, 290, 1070, 620)))
+    save("t13-readonly.png", frame(13, 37, (0, 0, 1125, 620)))
+    save("t13-whatsnew.png", frame(13, 84, (515, 205, 1080, 710)))
+
+
+if __name__ == "__main__":
+    main()

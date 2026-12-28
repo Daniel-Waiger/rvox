@@ -15,9 +15,8 @@
 #                       them. The videos show this path: use a short name without a user name.
 #                       Its particle_study.rvoxproj and export folder are written again.
 #
-# The pictures in docs/manual/img/08 are not made here. They came from the earlier tours of
-# chapter 8 (in the history of this folder). 02b-stills.tour, make_pictures.py and
-# make_frames.py belong to those.
+# The pictures in docs/manual/img/08 are not made here: make_pictures.py takes them from the
+# finished videos in docs/manual/video.
 set -euo pipefail
 cd "$(dirname "$0")/../../../.."          # repository root
 RVOX="${RVOX:-target/release/rvox.exe}"

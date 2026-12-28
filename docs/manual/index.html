@@ -154,10 +154,21 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <a class="sec" href="#if-something-goes-wrong">If something goes wrong</a>
 <a class="sec" href="#limits-2">Limits</a>
 <a class="ch" href="#chapter-08">Tutorials</a>
+<a class="sec" href="#the-13-tutorials">The 13 tutorials</a>
 <a class="sec" href="#before-you-start-2">Before you start</a>
 <a class="sec" href="#tutorial-1-look-at-a-dataset">Tutorial 1: Look at a dataset</a>
 <a class="sec" href="#tutorial-2-measure-a-structure">Tutorial 2: Measure a structure</a>
 <a class="sec" href="#tutorial-3-make-a-movie">Tutorial 3: Make a movie</a>
+<a class="sec" href="#tutorial-4-light-in-the-3d-view">Tutorial 4: Light in the 3D view</a>
+<a class="sec" href="#tutorial-5-make-an-analysis-project">Tutorial 5: Make an analysis project</a>
+<a class="sec" href="#tutorial-6-train-a-classifier">Tutorial 6: Train a classifier</a>
+<a class="sec" href="#tutorial-7-check-a-classifier">Tutorial 7: Check a classifier</a>
+<a class="sec" href="#tutorial-8-the-prediction-in-3d">Tutorial 8: The prediction in 3D</a>
+<a class="sec" href="#tutorial-9-count-with-a-classifier">Tutorial 9: Count with a classifier</a>
+<a class="sec" href="#tutorial-10-count-all-scans-and-review">Tutorial 10: Count all scans and review</a>
+<a class="sec" href="#tutorial-11-pick-and-count-by-hand">Tutorial 11: Pick and count by hand</a>
+<a class="sec" href="#tutorial-12-compare-groups">Tutorial 12: Compare groups</a>
+<a class="sec" href="#tutorial-13-updates-sharing-and-speed">Tutorial 13: Updates, sharing and speed</a>
 <a class="sec" href="#see-also-6">See also</a>
 <a class="ch" href="#chapter-09">Analysis: count objects and compare groups</a>
 <a class="sec" href="#what-an-analysis-project-is">What an analysis project is</a>
@@ -233,7 +244,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <tr>
 <td>8</td>
 <td><a href="#chapter-08">Tutorials</a></td>
-<td>Three tutorials with videos: look at a dataset, measure a structure, make a movie</td>
+<td>13 tutorials with videos: the viewer, the analysis from project to group comparison, updates and sharing</td>
 </tr>
 <tr>
 <td>9</td>
@@ -245,7 +256,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <h2 id="words-in-this-manual">Words in this manual</h2>
 <p>The manual uses one word for one thing. For example, a <strong>slice</strong> is one 2D picture of the volume, and a <strong>pane</strong> is one of the three pictures in the orthogonal views. The full list is in <a href="STYLE.md#2-glossary-use-these-words-only">the writing rules</a>.</p>
 <h2 id="the-example-data">The example data</h2>
-<p>The pictures in this manual show a micro-CT scan of a specimen. The loaded volume has 2016 x 2016 x 878 voxels. One voxel is 7.08 µm. Chapter 9 uses synthetic data.</p>
+<p>The pictures in this manual show a micro-CT scan of a specimen. The loaded volume has 2016 x 2016 x 878 voxels. One voxel is 7.08 µm. Chapter 8 uses its own example scans (<a href="#before-you-start">Before you start</a>). Chapter 9 uses synthetic data.</p>
 <h2 id="for-maintainers">For maintainers</h2>
 <ul>
 <li>The rules for the text and the pictures are in <a href="STYLE.md">STYLE.md</a>.</li>
@@ -4917,1191 +4928,1454 @@ From cache:   yes
 <li><a href="#chapter-08">Tutorials</a></li>
 </ul></section>
 <section id="chapter-08"><h1>Tutorials</h1>
-<p>This chapter has three tutorials. Each tutorial takes you from an empty window to a finished result. Each tutorial has a video that does the same steps.</p>
-<p>All tutorials use the example dataset: a specimen in a container, 2016 x 2016 x 878 voxels, 7.08 µm per voxel. You can use your own dataset, but the numbers in your window are then different.</p>
+<p>This chapter has 13 written tutorials, one for each video. Tutorials 1 to 4 show the viewer, and Tutorials 5 to 12 are one course about the analysis. Tutorial 13 is about updates, shared projects and speed.</p>
+<p>In this chapter:
+<a href="#tutorial.list">The 13 tutorials</a> -
+<a href="#before-you-start">Before you start</a> -
+<a href="#tutorial.1">1</a> -
+<a href="#tutorial.2">2</a> -
+<a href="#tutorial.3">3</a> -
+<a href="#tutorial.4">4</a> -
+<a href="#tutorial.5">5</a> -
+<a href="#tutorial.6">6</a> -
+<a href="#tutorial.7">7</a> -
+<a href="#tutorial.8">8</a> -
+<a href="#tutorial.9">9</a> -
+<a href="#tutorial.10">10</a> -
+<a href="#tutorial.11">11</a> -
+<a href="#tutorial.12">12</a> -
+<a href="#tutorial.13">13</a> -
+<a href="#see-also">See also</a></p>
+<p><a id="tutorial.list"></a></p>
+<h2 id="the-13-tutorials">The 13 tutorials</h2>
 <table>
 <thead>
 <tr>
 <th>No.</th>
 <th>Tutorial</th>
-<th>What you make</th>
-<th>Time</th>
 <th>Video</th>
+<th>Example data</th>
+<th>Do first</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>1</td>
 <td><a href="#tutorial.1">Look at a dataset</a></td>
-<td>Open a dataset. Use the <strong>3D view</strong> and the <strong>Slice view</strong> tabs.</td>
-<td>10 minutes</td>
-<td><a href="video/01-look-at-a-dataset.mp4">Video 1</a> (2 min)</td>
+<td>2:35</td>
+<td><code>specimen_01</code></td>
+<td>none</td>
 </tr>
 <tr>
 <td>2</td>
 <td><a href="#tutorial.2">Measure a structure</a></td>
-<td>Measure a structure on five slices. Read the volume. Export the tables.</td>
-<td>20 minutes</td>
-<td><a href="video/02-measure-a-structure.mp4">Video 2</a> (3 min)</td>
+<td>2:32</td>
+<td><code>specimen_01</code></td>
+<td>1</td>
 </tr>
 <tr>
 <td>3</td>
 <td><a href="#tutorial.3">Make a movie</a></td>
-<td>Make a turntable and your own camera path. Export an MP4 movie.</td>
-<td>15 minutes</td>
-<td><a href="video/03-make-a-movie.mp4">Video 3</a> (2.5 min)</td>
+<td>2:05</td>
+<td><code>specimen_01</code></td>
+<td>1</td>
+</tr>
+<tr>
+<td>4</td>
+<td><a href="#tutorial.4">Light in the 3D view</a></td>
+<td>1:56</td>
+<td><code>specimen_02</code></td>
+<td>1</td>
+</tr>
+<tr>
+<td>5</td>
+<td><a href="#tutorial.5">Make an analysis project</a></td>
+<td>3:03</td>
+<td><code>specimen_03</code>, <code>specimen_04</code>, <code>specimen_05</code></td>
+<td>1</td>
+</tr>
+<tr>
+<td>6</td>
+<td><a href="#tutorial.6">Train a classifier</a></td>
+<td>4:05</td>
+<td>project <code>particle_study</code>, <code>specimen_03</code></td>
+<td>5</td>
+</tr>
+<tr>
+<td>7</td>
+<td><a href="#tutorial.7">Check a classifier</a></td>
+<td>4:23</td>
+<td>project <code>particle_study</code></td>
+<td>6</td>
+</tr>
+<tr>
+<td>8</td>
+<td><a href="#tutorial.8">The prediction in 3D</a></td>
+<td>3:23</td>
+<td>project <code>particle_study</code></td>
+<td>6</td>
+</tr>
+<tr>
+<td>9</td>
+<td><a href="#tutorial.9">Count with a classifier</a></td>
+<td>3:38</td>
+<td>project <code>particle_study</code></td>
+<td>6</td>
+</tr>
+<tr>
+<td>10</td>
+<td><a href="#tutorial.10">Count all scans and review</a></td>
+<td>3:43</td>
+<td>project <code>particle_study</code>, with <code>specimen_06</code> to <code>specimen_14</code> added</td>
+<td>9</td>
+</tr>
+<tr>
+<td>11</td>
+<td><a href="#tutorial.11">Pick and count by hand</a></td>
+<td>3:03</td>
+<td><code>specimen_05</code></td>
+<td>1</td>
+</tr>
+<tr>
+<td>12</td>
+<td><a href="#tutorial.12">Compare groups</a></td>
+<td>4:05</td>
+<td>project <code>particle_study</code>, 12 scans</td>
+<td>9 and 10</td>
+</tr>
+<tr>
+<td>13</td>
+<td><a href="#tutorial.13">Updates, sharing and speed</a></td>
+<td>2:14</td>
+<td>project <code>particle_study</code></td>
+<td>5</td>
 </tr>
 </tbody>
 </table>
-<p>In this chapter:
-<a href="#before-you-start">Before you start</a> -
-<a href="#tutorial.1">Tutorial 1</a> -
-<a href="#tutorial.2">Tutorial 2</a> -
-<a href="#tutorial.3">Tutorial 3</a> -
-<a href="#see-also">See also</a></p>
+<p>Do the tutorials in the order of their numbers. If you have only a few bright objects in one scan, you can go from Tutorial 1 to Tutorial 11.</p>
 <p><a id="before-you-start"></a></p>
 <h2 id="before-you-start-2">Before you start</h2>
-<ul>
-<li>The windows in the pictures are 1280 x 720 pixels. Your window can be larger. Then more of the side panel is visible.</li>
-<li>A click is a click with the left button. Other buttons are named.</li>
-<li>The side panel has sections. Click the header of a section to open it or to close it. Close the sections that you do not need. Then the other sections fit in the window.</li>
-<li>To scroll the side panel, turn the wheel when the pointer is on the side panel.</li>
-<li>On the <strong>Slice view</strong> tab the <strong>Dataset</strong> section is closed at the start, and the side panel is 860 pixels wide.</li>
-</ul>
-<p class="note"><strong>NOTE:</strong> The videos show a pointer and subtitles. The program draws them only in the videos.</p>
+<p><strong>The example data.</strong> <code>specimen_01</code> and <code>specimen_02</code> are two scans at a quarter of their resolution: 14.17 µm for each voxel. <code>specimen_03</code> to <code>specimen_14</code> are 12 regions of one specimen, at 6.68 µm for each voxel. Each region is one scan of the project.</p>
+<p><strong>What a region is not.</strong> The 12 regions are not 12 specimens. A comparison of these regions is an example, not a finding.</p>
+<p><strong>Your numbers.</strong> If you use your own data, your numbers are different. A stroke that you paint by hand is never exactly the stroke of the video. Then the numbers of Tutorials 6 to 10 and 12 are different too.</p>
+<p><strong>The counts by eye.</strong> Some tutorials compare a count of the program with a count by eye. A software tool made these counts, not a person. A count by eye is not a known truth.</p>
+<p class="note"><strong>NOTE:</strong> The videos show a pointer and captions. The program draws them only in the videos. A click is a click with the left button.</p>
 <hr>
 <p><a id="tutorial.1"></a></p>
 <h2 id="tutorial-1-look-at-a-dataset">Tutorial 1: Look at a dataset</h2>
 <p><video controls preload="none" poster="img/08/video-01.jpg" aria-label="Video 1: Look at a dataset. A frame of the video with the title."><source src="video/01-look-at-a-dataset.mp4" type="video/mp4"></video></p>
-<p><em>Click the picture to play the video (2 minutes).</em></p>
-<p><strong>What you learn</strong></p>
+<p><em>Click the picture to play the video (2:35).</em></p>
+<p><strong>What this tutorial shows</strong></p>
 <ul>
-<li>How to open a dataset and read its size.</li>
-<li>How to turn, move and zoom the 3D view.</li>
-<li>How to choose a render mode, a preset and an intensity window.</li>
-<li>How to cut into the volume and how to undo the cut.</li>
-<li>How to use the <strong>Slice view</strong> tab with one plane and with <strong>Ortho</strong>.</li>
+<li>Open a dataset and read its size.</li>
+<li>Turn, move and zoom the 3D view.</li>
+<li>Choose a render mode, a preset and a window.</li>
+<li>Cut into the volume.</li>
+<li>Look at slices in three planes.</li>
 </ul>
-<p><strong>What you need</strong></p>
+<p><strong>Before you start</strong></p>
 <ul>
-<li>The example dataset (or your own dataset).</li>
-<li>About 10 minutes.</li>
+<li>You need a folder with the slices of a scan. The folder of <code>specimen_01</code> has 439 slices.</li>
 </ul>
-<h3 id="part-a-open-the-dataset">Part A: Open the dataset</h3>
+<h3 id="open-the-dataset">Open the dataset</h3>
 <ol>
 <li>Click <strong>File</strong>, then <strong>Open folder...</strong>.</li>
+<li>
+<p>Choose the folder that holds the slices.</p>
+<p>The <strong>3D view</strong> shows a grey block in a box. The status bar says that the dataset is loaded.</p>
+</li>
+<li>
+<p>Read the <strong>Dataset</strong> section.</p>
+<p><strong>Dimensions</strong> is 712 x 712 x 439 voxels, and <strong>Voxel size</strong> is 14.17 µm. The voxel size is the edge of one voxel. Sizes in µm depend on it.</p>
+</li>
+<li>
+<p>Click the header of the <strong>Dataset</strong> section to close it.</p>
+</li>
 </ol>
-<p>The program shows a Windows window where you choose a folder.</p>
-<ol start="2">
-<li>Choose the dataset folder. Click <strong>Select Folder</strong>.</li>
-</ol>
-<p>The program loads the dataset and shows the volume in the <strong>3D view</strong>.</p>
-<p><img alt="The window of RVox with the 3D view. Four pointers show the tab strip, the 3D view, the side panel and the flight recorder." src="img/08/t1-layout-annot.png"></p>
-<p><em>The window after the load.</em></p>
-<table>
-<thead>
-<tr>
-<th>No.</th>
-<th>Control</th>
-<th>Function</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>1</td>
-<td>Tab strip</td>
-<td><strong>3D view</strong> and <strong>Slice view</strong>.</td>
-</tr>
-<tr>
-<td>2</td>
-<td>3D view</td>
-<td>The picture of the volume.</td>
-</tr>
-<tr>
-<td>3</td>
-<td>Side panel</td>
-<td>The sections, for example <strong>Dataset</strong>.</td>
-</tr>
-<tr>
-<td>4</td>
-<td>Flight recorder</td>
-<td>The timeline for movies (Tutorial 3).</td>
-</tr>
-</tbody>
-</table>
-<ol start="3">
-<li>Read the <strong>Dataset</strong> section.</li>
-</ol>
-<p>The section shows <strong>Dimensions</strong>, <strong>Voxel size</strong> and <strong>Physical size</strong>.</p>
-<p><img alt="The Dataset section. Three pointers show Dimensions, Voxel size and Physical size." src="img/08/t1-dataset-annot.png"></p>
-<p><em>The Dataset section of the example dataset.</em></p>
-<table>
-<thead>
-<tr>
-<th>No.</th>
-<th>Control</th>
-<th>Function</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>1</td>
-<td><strong>Dimensions</strong></td>
-<td>The number of voxels in X, Y and Z: 2016 x 2016 x 878.</td>
-</tr>
-<tr>
-<td>2</td>
-<td><strong>Voxel size</strong></td>
-<td>The edge of one voxel: 7.08 µm.</td>
-</tr>
-<tr>
-<td>3</td>
-<td><strong>Physical size</strong></td>
-<td>The size of the volume: 14.279 mm x 14.279 mm x 6.219 mm.</td>
-</tr>
-</tbody>
-</table>
-<ol start="4">
-<li>Click the <strong>Dataset</strong> header.</li>
-</ol>
-<p>The section closes. The other sections move up.</p>
-<h3 id="part-b-the-3d-view">Part B: The 3D view</h3>
+<h3 id="use-the-3d-view">Use the 3D view</h3>
 <ol start="5">
-<li>Drag with the left button in the 3D view.</li>
-</ol>
-<p>The volume turns.</p>
-<ol start="6">
-<li>Drag with the right button in the 3D view.</li>
-</ol>
-<p>The volume moves.</p>
-<ol start="7">
-<li>Turn the wheel in the 3D view.</li>
-</ol>
-<p>The volume becomes larger or smaller.</p>
-<ol start="8">
-<li>Double-click the 3D view.</li>
-</ol>
-<p>The program shows the whole volume again.</p>
-<p><img alt="Two pictures of the 3D view: Before and After the turn, the move and the zoom." src="img/08/t1-view-ba.png"></p>
-<p><em>Before and after: turn, move and zoom.</em></p>
-<ol start="9">
+<li>Drag with the left button in the 3D view to turn the volume.</li>
+<li>Drag with the right button to move the volume.</li>
+<li>Turn the wheel to zoom.</li>
+<li>Double-click the view to fit the volume again.</li>
 <li>In the <strong>Render</strong> section, click the <strong>Mode</strong> list.</li>
-</ol>
-<p>The list shows five modes.</p>
-<p><img alt="The Render section with the Mode list open. Two pointers show the list and the entry Max intensity (MIP)." src="img/08/t1-mode-list-annot.png"></p>
-<p><em>The Mode list.</em></p>
-<table>
-<thead>
-<tr>
-<th>No.</th>
-<th>Control</th>
-<th>Function</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>1</td>
-<td><strong>Mode</strong></td>
-<td>The list of render modes.</td>
-</tr>
-<tr>
-<td>2</td>
-<td><strong>Max intensity (MIP)</strong></td>
-<td>Shows the brightest voxel on each ray.</td>
-</tr>
-</tbody>
-</table>
-<ol start="10">
 <li>
 <p>Click <strong>Max intensity (MIP)</strong>.</p>
-<p>The 3D view shows the brightest voxels. The picture looks like an X-ray.</p>
+<p>The view shows the brightest voxel on each line of sight. The specimen looks white and transparent.</p>
+</li>
+<li>
+<p>In the <strong>Mode</strong> list, click <strong>Composite</strong> again. This mode uses colour, opacity and light.</p>
+</li>
+<li>Click the header of the <strong>Render</strong> section to close it.</li>
+<li>In the <strong>Transfer function</strong> section, click <strong>Presets</strong>.</li>
+<li>
+<p>Click <strong>Hot metal</strong>. A preset sets the colour and the opacity for each grey value.</p>
+<p>The specimen is yellow and orange, with a red haze around it. The haze is the container and noise.</p>
+</li>
+<li>
+<p>Click the first <strong>Window</strong> value of the <strong>Transfer function</strong> section.</p>
+</li>
+<li>Type <code>30</code>.</li>
+<li>
+<p>Press <code>Enter</code>.</p>
+<p>The haze is gone. The window hides grey values. It does not change the data.</p>
 </li>
 </ol>
-<p><img alt="Two pictures of the 3D view. Before: Composite. After: Max intensity (MIP)." src="img/08/t1-mode-ba.png"></p>
-<p><em>Before and after: the render mode.</em></p>
-<ol start="11">
-<li>
-<p>Click the <strong>Mode</strong> list. Click <strong>Composite</strong>.</p>
-<p>The 3D view shows the volume with colour and opacity again.</p>
-</li>
-<li>
-<p>Click the <strong>Render</strong> header.</p>
-<p>The section closes. The <strong>Transfer function</strong> section moves up.</p>
-</li>
-<li>
-<p>Turn the wheel on the side panel to scroll down.</p>
-<p>The side panel shows the <strong>Presets</strong> list.</p>
-</li>
-<li>
-<p>Click the <strong>Presets</strong> list.</p>
-<p>The list shows the presets.</p>
-</li>
-</ol>
-<p><img alt="The Transfer function section with the Presets list open. Two pointers show the list and the entry Hot metal." src="img/08/t1-preset-list-annot.png"></p>
-<p><em>The Presets list.</em></p>
-<table>
-<thead>
-<tr>
-<th>No.</th>
-<th>Control</th>
-<th>Function</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>1</td>
-<td><strong>Presets</strong></td>
-<td>The list of presets.</td>
-</tr>
-<tr>
-<td>2</td>
-<td><strong>Hot metal</strong></td>
-<td>A preset with orange and yellow colours.</td>
-</tr>
-</tbody>
-</table>
-<ol start="15">
-<li>
-<p>Click <strong>Hot metal</strong>.</p>
-<p>The 3D view shows the container in orange and the specimen in yellow.</p>
-</li>
-</ol>
-<p><img alt="Two pictures of the 3D view. Before: grey. After: the Hot metal preset." src="img/08/t1-preset-ba.png"></p>
-<p><em>Before and after: the preset.</em></p>
-<ol start="16">
-<li>
-<p>Turn the wheel on the side panel to scroll up.</p>
-<p>The side panel shows the <strong>Window</strong> values and the histogram.</p>
-</li>
-</ol>
-<p><img alt="The Window values of the transfer function. Two pointers show the lower Window value and the histogram handles." src="img/08/t1-window-field-annot.png"></p>
-<p><em>The intensity window.</em></p>
-<table>
-<thead>
-<tr>
-<th>No.</th>
-<th>Control</th>
-<th>Function</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>1</td>
-<td>Lower <strong>Window</strong> value</td>
-<td>The lowest intensity that the 3D view shows.</td>
-</tr>
-<tr>
-<td>2</td>
-<td>Histogram handles</td>
-<td>Drag a handle to change the window.</td>
-</tr>
-</tbody>
-</table>
-<ol start="17">
-<li>
-<p>Click the lower <strong>Window</strong> value. Type 25. Press <code>Enter</code>.</p>
-<p>The container disappears. The 3D view shows the specimen.</p>
-</li>
-</ol>
-<p class="note"><strong>NOTE:</strong> The <strong>Window</strong> is shared with the <strong>Slice view</strong> tab. Tutorial 2 shows the effect.</p>
-<p><img alt="Two pictures of the 3D view. Before: window from 1. After: window from 25." src="img/08/t1-window-ba.png"></p>
-<p><em>Before and after: the lower value of the window is 25.</em></p>
+<p><img alt="The 3D view with the Hot metal preset, two times. Left, the window starts at 1 and a red haze surrounds the specimen. Right, the window starts at 30." src="img/08/t01-window.jpg"></p>
+<p><em>The window hides the haze of the container and the noise.</em></p>
+<h3 id="cut-into-the-volume">Cut into the volume</h3>
 <ol start="18">
+<li>Click the header of the <strong>Transfer function</strong> section to close it.</li>
+<li>In the <strong>Camera</strong> section, click <strong>Bottom</strong> to see the volume from below.</li>
+<li>Click <strong>Iso</strong>.</li>
+<li>Open the <strong>Clipping</strong> section.</li>
 <li>
-<p>Click the <strong>Transfer function</strong> header.</p>
-<p>The section closes. The <strong>Camera</strong> section is visible.</p>
-</li>
-<li>
-<p>In the <strong>Camera</strong> section, click <strong>Iso</strong>.</p>
-<p>The 3D view shows the standard isometric view. The cut in the next steps is then easy.</p>
-</li>
-<li>
-<p>Click the <strong>Clipping</strong> header.</p>
-<p>The section opens and shows the clipping box.</p>
-</li>
-<li>
-<p>Hold <code>Shift</code>. Drag the top face of the box down.</p>
-<p>The box face moves down. The program removes the volume above the face.</p>
-</li>
-<li>
-<p>Read the <strong>Z (slices)</strong> max value.</p>
-<p>The value is smaller than 1.000. The 3D view shows the cut.</p>
+<p>Hold <code>Shift</code> and drag the top face of the box down.</p>
+<p>The cut shows the inside. The bright yellow part is denser. <strong>Z (slices)</strong> shows a maximum of about 0.4.</p>
 </li>
 </ol>
-<p><img alt="Two pictures of the 3D view with the Clipping section. Before: no cut. After: the top face is pushed down and Z max is smaller." src="img/08/t1-cut-ba.png"></p>
-<p><em>Before and after: the cut.</em></p>
+<p><img alt="The 3D view with a cut through the specimen, next to the Clipping section." src="img/08/t01-cut.jpg"></p>
+<p><em>A cut with <code>Shift</code> and a drag. The Clipping section shows its position.</em></p>
 <ol start="23">
-<li>
-<p>Click <strong>Reset box</strong>.</p>
-<p>The 3D view shows the whole volume again.</p>
-</li>
+<li>Click <strong>Reset box</strong> to remove the cut.</li>
 </ol>
-<p class="note"><strong>NOTE:</strong> <code>Shift</code> + double-click in the 3D view also removes all cuts.</p>
-<h3 id="part-c-the-slice-view">Part C: The Slice view</h3>
+<h3 id="look-at-slices">Look at slices</h3>
 <ol start="24">
 <li>
 <p>Click the <strong>Slice view</strong> tab.</p>
-<p>The program shows one slice image in the left area. The <strong>Dataset</strong> section is closed on this tab. The <strong>Slice view</strong> and <strong>Measure</strong> sections are at the top.</p>
-</li>
-</ol>
-<p><img alt="The Slice view tab. Four pointers show the tab, the plane buttons, the Slice slider and the slice image." src="img/08/t1-slice-annot.png"></p>
-<p><em>The Slice view tab.</em></p>
-<table>
-<thead>
-<tr>
-<th>No.</th>
-<th>Control</th>
-<th>Function</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>1</td>
-<td><strong>Slice view</strong> tab</td>
-<td>Shows the slices.</td>
-</tr>
-<tr>
-<td>2</td>
-<td><strong>Plane</strong></td>
-<td><strong>XY</strong>, <strong>XZ</strong>, <strong>YZ</strong> and <strong>Ortho</strong>.</td>
-</tr>
-<tr>
-<td>3</td>
-<td><strong>Slice</strong></td>
-<td>The slice number. It starts at 0.</td>
-</tr>
-<tr>
-<td>4</td>
-<td>Slice image</td>
-<td>One slice of the volume.</td>
-</tr>
-</tbody>
-</table>
-<ol start="25">
-<li>
-<p>Turn the wheel towards you on the slice image.</p>
-<p>Each wheel step moves one slice on. The slice number gets higher.</p>
-</li>
-</ol>
-<p><img alt="Two slice images. Before: slice 439. After: slice 447." src="img/08/t1-slice-ba.png"></p>
-<p><em>Before and after: eight wheel steps.</em></p>
-<ol start="26">
-<li>
-<p>Drag the <strong>Slice</strong> slider to the right.</p>
-<p>The slice number gets higher. The slice image changes.</p>
+<p>The program shows one flat slice of the volume, in the XY plane.</p>
 </li>
 <li>
-<p>Click <strong>XZ</strong>.</p>
-<p>The slice image shows a slice across the Y axis.</p>
+<p>Turn the wheel over the slice image to change the slice.</p>
 </li>
-</ol>
-<p><img alt="Two slice images. Before: plane XY. After: plane XZ." src="img/08/t1-plane-ba.png"></p>
-<p><em>Before and after: the plane changes from XY to XZ.</em></p>
-<ol start="28">
+<li>Drag the <strong>Slice</strong> slider to go further.</li>
+<li>Click <strong>XZ</strong> to look in another direction.</li>
 <li>
-<p>Click <strong>Ortho</strong>.</p>
-<p>The program shows three panes (XY, YZ and XZ) and the crosshair read-out.</p>
+<p>Click <strong>Ortho</strong> to show the three planes together.</p>
+<p>Three panes and the <strong>Crosshair</strong> read-out show.</p>
 </li>
-</ol>
-<p><img alt="The Slice view tab in Ortho. Four pointers show the Ortho button, the XY pane, the XZ pane and the crosshair read-out." src="img/08/t1-ortho-annot.png"></p>
-<p><em>The Ortho layout.</em></p>
-<table>
-<thead>
-<tr>
-<th>No.</th>
-<th>Control</th>
-<th>Function</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>1</td>
-<td><strong>Ortho</strong></td>
-<td>Shows three planes together.</td>
-</tr>
-<tr>
-<td>2</td>
-<td>XY pane</td>
-<td>The slice across Z.</td>
-</tr>
-<tr>
-<td>3</td>
-<td>XZ pane</td>
-<td>The slice across Y.</td>
-</tr>
-<tr>
-<td>4</td>
-<td>Crosshair read-out</td>
-<td>The voxel under the crosshair.</td>
-</tr>
-</tbody>
-</table>
-<ol start="29">
 <li>
 <p>Drag in the XY pane.</p>
-<p>The crosshair moves. The other two panes show the slices under the crosshair.</p>
+<p>The other two panes follow the crosshair.</p>
 </li>
 </ol>
-<p><img alt="Two Ortho layouts. Before and After the crosshair moves." src="img/08/t1-ortho-ba.png"></p>
-<p><em>Before and after: the crosshair moves.</em></p>
-<p><strong>Check your result</strong></p>
-<ul>
-<li>The <strong>3D view</strong> shows the specimen in orange and yellow, without the container.</li>
-<li>After step 23 the whole volume is visible again.</li>
-<li>The <strong>Slice view</strong> tab shows three panes with a crosshair. The read-out shows new numbers after step 29.</li>
-</ul>
-<p><strong>Where to read more</strong></p>
-<p><a href="#dataset">Dataset</a> -
-<a href="#tabs">Tabs</a> -
-<a href="#viewport.orbit">Orbit</a> -
-<a href="#viewport.pan">Pan</a> -
-<a href="#viewport.zoom">Zoom</a> -
-<a href="#viewport.fit">Fit</a> -
-<a href="#render.mode">Mode</a> -
-<a href="#tf.presets">Presets</a> -
-<a href="#tf.window">Window</a> -
-<a href="#viewport.carve">Carving</a> -
-<a href="#clip.box">Clipping box</a> -
-<a href="#camera.view.iso">Iso</a> -
-<a href="#slice">Slice view</a> -
-<a href="#slice.ortho">Ortho</a> -
-<a href="#slice.crosshair">Crosshair</a></p>
+<p><img alt="The Slice view tab in Ortho: three panes with a crosshair and the Crosshair read-out." src="img/08/t01-ortho.png"></p>
+<p><em>The three planes with the linked crosshair.</em></p>
+<p class="note"><strong>NOTE:</strong> <code>Shift</code> and a drag does not cut in the view <strong>Bottom</strong>, because the face points to you. Click <strong>Iso</strong> first.</p>
+<p>For the controls, see <a href="#viewport.orbit">Mouse controls</a>, <a href="#render.mode">Mode</a>, <a href="#tf.presets">Presets</a>, <a href="#clip">Clipping</a> and <a href="#slice">Slice view</a>.</p>
 <hr>
 <p><a id="tutorial.2"></a></p>
 <h2 id="tutorial-2-measure-a-structure">Tutorial 2: Measure a structure</h2>
 <p><video controls preload="none" poster="img/08/video-02.jpg" aria-label="Video 2: Measure a structure. A frame of the video with the title."><source src="video/02-measure-a-structure.mp4" type="video/mp4"></video></p>
-<p><em>Click the picture to play the video (3 minutes).</em></p>
-<p><strong>What you learn</strong></p>
+<p><em>Click the picture to play the video (2:32).</em></p>
+<p><strong>What this tutorial shows</strong></p>
 <ul>
-<li>How to measure a distance with <strong>Line</strong>.</li>
-<li>How to outline a structure with <strong>Polygon</strong> and with <strong>Magic wand</strong>, and how <strong>Smoothing</strong> helps on noisy data.</li>
-<li>How to give measurements a label and how to use one label on many slices.</li>
-<li>How to read the totals and the volume in the <strong>By label</strong> list.</li>
-<li>How to rename and merge labels, and how to export the tables.</li>
+<li>Measure a distance with a line.</li>
+<li>Outline a structure with the magic wand.</li>
+<li>Measure the same structure on more slices.</li>
+<li>Read its volume and export the table.</li>
 </ul>
-<p><strong>What you need</strong></p>
+<p><strong>Before you start</strong></p>
 <ul>
-<li>The example dataset (or your own dataset).</li>
-<li>About 20 minutes.</li>
+<li>Do <a href="#tutorial.1">Tutorial 1</a> first. Open <code>specimen_01</code> and click the <strong>Slice view</strong> tab.</li>
 </ul>
-<p>The structure in this tutorial is a bright, dense structure with an oval shape. It is visible on the slices 450 to 520 of the example dataset.</p>
-<h3 id="part-a-prepare-the-slice">Part A: Prepare the slice</h3>
+<h3 id="measure-a-length-and-an-area">Measure a length and an area</h3>
 <ol>
-<li>Open the dataset: <strong>File</strong>, <strong>Open folder...</strong>. Choose the dataset folder.</li>
-</ol>
-<p>The program shows the volume in the <strong>3D view</strong>.</p>
-<ol start="2">
-<li>Click the <strong>Slice view</strong> tab.</li>
-</ol>
-<p>The program shows one slice image. The <strong>Dataset</strong> section is closed on this tab.</p>
-<ol start="3">
-<li>Click the slice number. Type 480. Press <code>Enter</code>.</li>
-</ol>
-<p>The slice image shows slice 480. The slice image has the text <strong>XY slice 480 / 877</strong>.</p>
-<p><img alt="The slice image and the Slice view section. Two pointers show the slice number and the slice image." src="img/08/t2-slice-annot.png"></p>
-<p><em>Slice 480.</em></p>
-<table>
-<thead>
-<tr>
-<th>No.</th>
-<th>Control</th>
-<th>Function</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>1</td>
-<td>Slice number</td>
-<td>Click it, type a number and press <code>Enter</code>.</td>
-</tr>
-<tr>
-<td>2</td>
-<td>Slice image</td>
-<td>Shows slice 480.</td>
-</tr>
-</tbody>
-</table>
-<ol start="4">
-<li>Click the <strong>Slice view</strong> header.</li>
-</ol>
-<p>The section closes. The <strong>Measure</strong> section moves up.</p>
-<ol start="5">
-<li>Hold <code>Ctrl</code>. Turn the wheel on the dense structure.</li>
-</ol>
-<p>The slice image becomes larger around the pointer.</p>
-<p><img alt="Two slice images. Before: the whole slice. After: zoomed in on the dense structure." src="img/08/t2-zoom-ba.png"></p>
-<p><em>Before and after: zoom.</em></p>
-<h3 id="part-b-measure-a-distance-with-line">Part B: Measure a distance with Line</h3>
-<ol start="6">
-<li>In the <strong>Measure</strong> section, click <strong>Line</strong>.</li>
-</ol>
-<p>The hint text changes. It says that you press, drag and release.</p>
-<ol start="7">
-<li>Drag across the dense structure.</li>
-</ol>
-<p>The program draws the line. It adds a row with id 1 to the list.</p>
-<p><img alt="The Measure section after the first measurement. Three pointers show the Line tool, the length and the xyz columns." src="img/08/t2-line-annot.png"></p>
-<p><em>The first measurement.</em></p>
-<table>
-<thead>
-<tr>
-<th>No.</th>
-<th>Control</th>
-<th>Function</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>1</td>
-<td><strong>Line</strong></td>
-<td>The tool for a straight line.</td>
-</tr>
-<tr>
-<td>2</td>
-<td><strong>length</strong></td>
-<td>The length of the line.</td>
-</tr>
-<tr>
-<td>3</td>
-<td><strong>x, y, z</strong></td>
-<td>The position of the measurement, in µm.</td>
-</tr>
-</tbody>
-</table>
-<h3 id="part-c-outline-with-polygon">Part C: Outline with Polygon</h3>
-<ol start="8">
-<li>Click <strong>Polygon</strong>.</li>
-</ol>
-<p>The hint text says that you click the corners.</p>
-<ol start="9">
+<li>Click the slice number.</li>
+<li>Type <code>245</code>.</li>
 <li>
-<p>Click the corners around the dense structure, one after the other.</p>
-<p>The program draws the sides of the shape.</p>
+<p>Press <code>Enter</code>.</p>
+<p>The slice 245 shows a large bright oval at the left.</p>
 </li>
 <li>
-<p>Double-click the last corner.</p>
-<p>The program closes the shape. It adds a row with id 2. The <strong>area</strong> column shows the area.</p>
+<p>Close the sections <strong>Slice view</strong>, <strong>Classifier</strong>, <strong>Features</strong> and <strong>Training</strong>.</p>
+<p>The <strong>Measure</strong> section is at the top.</p>
 </li>
+<li>
+<p>Hold <code>Ctrl</code> and turn the wheel to zoom to the bright structure.</p>
+</li>
+<li>Click <strong>Line</strong>.</li>
+<li>
+<p>Drag across the structure.</p>
+<p>Line 1 is in the list, with a length of 2.572 mm. The list also shows the mean grey value and the position in the scan.</p>
+</li>
+<li>
+<p>Click <strong>Magic wand</strong>. This tool selects the connected area with a similar grey value.</p>
+</li>
+<li>Click the <strong>Tolerance</strong> value.</li>
+<li>Type <code>18</code>.</li>
+<li>Press <code>Enter</code>.</li>
+<li>Click the <strong>Smoothing</strong> value.</li>
+<li>Type <code>5</code>.</li>
+<li>
+<p>Press <code>Enter</code>.</p>
+<p><strong>Tolerance</strong> sets how far a grey value can differ. <strong>Smoothing</strong> averages the noise before the comparison.</p>
+</li>
+<li>
+<p>Click inside the bright oval.</p>
+<p>An outline goes around the oval. Its area is 5.546 mm².</p>
+</li>
+<li>
+<p>Compare the outline with the picture.</p>
+</li>
+<li>If the outline runs into the next structure, use a lower <strong>Tolerance</strong>.</li>
 </ol>
-<p><img alt="The Measure section after the polygon. Three pointers show the Polygon tool, the polygon on the slice image and the area column." src="img/08/t2-polygon-annot.png"></p>
-<p><em>The polygon.</em></p>
-<table>
-<thead>
-<tr>
-<th>No.</th>
-<th>Control</th>
-<th>Function</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>1</td>
-<td><strong>Polygon</strong></td>
-<td>The tool for a closed shape.</td>
-</tr>
-<tr>
-<td>2</td>
-<td>Polygon</td>
-<td>The shape on the slice image.</td>
-</tr>
-<tr>
-<td>3</td>
-<td><strong>area</strong></td>
-<td>The area inside the shape.</td>
-</tr>
-</tbody>
-</table>
-<h3 id="part-d-outline-with-magic-wand">Part D: Outline with Magic wand</h3>
-<ol start="11">
+<p><img alt="A slice with the bright oval outlined by the magic wand. The Measure section at the right lists the line and the region." src="img/08/t02-wand.jpg"></p>
+<p><em>The outline of the magic wand on slice 245.</em></p>
+<h3 id="measure-on-more-slices">Measure on more slices</h3>
+<ol start="18">
+<li>Click the field <strong>Label new measurements as</strong>.</li>
+<li>Type <code>Dense</code>.</li>
 <li>
-<p>Click <strong>Magic wand</strong>.</p>
-<p>The section shows the <strong>Tolerance</strong> value.</p>
+<p>Press <code>Enter</code>.</p>
+<p>New measurements get this label.</p>
 </li>
 <li>
-<p>Click the <strong>Tolerance</strong> value. Type 7. Press <code>Enter</code>.</p>
-<p>The tolerance is 7 intensity units.</p>
+<p>Turn the wheel 2 notches towards you to go to slice 247.</p>
 </li>
+<li>Click inside the structure.</li>
 <li>
-<p>Click the <strong>Smoothing</strong> value. Type 5. Press <code>Enter</code>.</p>
-<p>The field shows 5 px. Smoothing averages the noise before the wand compares pixels.</p>
+<p>Do the same on the slices 249, 251 and 253.</p>
+<p>Four new rows have the label <strong>Dense</strong>.</p>
 </li>
-</ol>
-<p class="note"><strong>NOTE:</strong> 5 px is right here because the structure is large (more than 2 mm across, some hundred pixels wide). A radius of 5 px is small against it. See the table in <a href="#measure.smoothing">Smoothing</a>.</p>
-<ol start="14">
-<li>
-<p>Click inside the dense structure, away from its edge.</p>
-<p>The program marks the connected voxels of similar intensity. It adds a row with id 3.</p>
-</li>
-</ol>
-<p><img alt="The Measure section after the Magic wand. Five pointers show the Magic wand tool, Tolerance, Smoothing, the marked region and the area column." src="img/08/t2-wand-annot.png"></p>
-<p><em>The Magic wand region.</em></p>
-<table>
-<thead>
-<tr>
-<th>No.</th>
-<th>Control</th>
-<th>Function</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>1</td>
-<td><strong>Magic wand</strong></td>
-<td>The tool for a region of similar intensity.</td>
-</tr>
-<tr>
-<td>2</td>
-<td><strong>Tolerance</strong></td>
-<td>A pixel joins the region when it is within this value of the pixel that you click.</td>
-</tr>
-<tr>
-<td>3</td>
-<td><strong>Smoothing</strong></td>
-<td>The number of pixels that the program averages before it compares. 0 = off.</td>
-</tr>
-<tr>
-<td>4</td>
-<td>Region</td>
-<td>The pixels that the program selected.</td>
-</tr>
-<tr>
-<td>5</td>
-<td><strong>area</strong></td>
-<td>The area of the region.</td>
-</tr>
-</tbody>
-</table>
-<p class="note"><strong>NOTE:</strong> The structure is only a little brighter than its surroundings. The wand region is one outline around the structure. It has a few small holes. The holes are pixels that are outside the tolerance.</p>
-<p class="caution"><strong>CAUTION:</strong> Smoothing makes the wand less sensitive to the noise in the pixel that you click. A big <strong>Tolerance</strong> can still make the region too large. The region then covers the whole specimen. Click in the middle of the structure, and use a small <strong>Tolerance</strong>. If the region is too large, click <strong>x</strong> in its row, reduce <strong>Tolerance</strong> and try again.</p>
-<p><img alt="Two pictures of the Magic wand with the same click and Smoothing 5. Left: Tolerance 20, the region covers the whole specimen. Right: Tolerance 7, the region covers the structure." src="img/08/t2-tolerance-ba.png"></p>
-<p><em>Before and after: Tolerance 20 and Tolerance 7.</em></p>
-<h3 id="part-e-give-the-structure-a-label">Part E: Give the structure a label</h3>
-<ol start="15">
-<li>
-<p>Click the <strong>label</strong> field in the row of id 3. Type Oval. Press <code>Enter</code>.</p>
-<p>The program shows the label in the row. The row gets a colour. The structure on the slice image gets the same colour.</p>
-</li>
-<li>
-<p>Click the <strong>Label new measurements as</strong> field. Type Oval. Press <code>Enter</code>.</p>
-<p>Each new measurement gets the label Oval.</p>
-</li>
-</ol>
-<p><img alt="The label of the measurement and the Label new measurements as field. Two pointers show them." src="img/08/t2-label-annot.png"></p>
-<p><em>The label.</em></p>
-<table>
-<thead>
-<tr>
-<th>No.</th>
-<th>Control</th>
-<th>Function</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>1</td>
-<td><strong>label</strong> field</td>
-<td>The label of one measurement.</td>
-</tr>
-<tr>
-<td>2</td>
-<td><strong>Label new measurements as</strong></td>
-<td>The label for the next measurements.</td>
-</tr>
-</tbody>
-</table>
-<p class="note"><strong>NOTE:</strong> Measurements with the same label are one structure. The id of each measurement stays different.</p>
-<h3 id="part-f-the-same-structure-on-more-slices">Part F: The same structure on more slices</h3>
-<ol start="17">
-<li>
-<p>Turn the wheel towards you 5 steps on the slice image.</p>
-<p>The slice image shows slice 485.</p>
-</li>
-<li>
-<p>With <strong>Magic wand</strong>, click inside the structure.</p>
-<p>The program adds a measurement with id 4 and the label Oval.</p>
-</li>
-<li>
-<p>Turn the wheel towards you 5 steps. Click inside the structure.</p>
-<p>The program adds id 5 on slice 490.</p>
-</li>
-<li>
-<p>Click the <strong>Label new measurements as</strong> field. Type Oval B. Press <code>Enter</code>.</p>
-<p>The next measurements get the label Oval B.</p>
-</li>
-</ol>
-<p class="note"><strong>NOTE:</strong> When you click the <strong>Label new measurements as</strong> field or the <strong>label</strong> field of a row, the program selects the old name. Your text replaces it.</p>
-<ol start="21">
-<li>
-<p>Turn the wheel towards you 5 steps. Click inside the structure.</p>
-<p>The program adds id 6 on slice 495.</p>
-</li>
-<li>
-<p>Turn the wheel towards you 5 steps. Click inside the structure.</p>
-<p>The program adds id 7 on slice 500.</p>
-</li>
-</ol>
-<p class="note"><strong>NOTE:</strong> In the video the label Oval B shows how to merge two labels. In your work, use one label for one structure.</p>
-<p><img alt="The slice image and the list with seven measurements. The measurements of Oval and Oval B have different colours." src="img/08/t2-list-annot.png"></p>
-<p><em>Seven measurements.</em></p>
-<table>
-<thead>
-<tr>
-<th>No.</th>
-<th>Control</th>
-<th>Function</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>1</td>
-<td>Region on slice 500</td>
-<td>The newest measurement.</td>
-</tr>
-<tr>
-<td>2</td>
-<td><strong>label</strong> column</td>
-<td>Rows 3 to 5 have the label Oval. Rows 6 and 7 have the label Oval B.</td>
-</tr>
-<tr>
-<td>3</td>
-<td><strong>id</strong> column</td>
-<td>The ids 1 to 7.</td>
-</tr>
-</tbody>
-</table>
-<h3 id="part-g-read-the-totals">Part G: Read the totals</h3>
-<ol start="23">
 <li>
 <p>Click <strong>By label</strong>.</p>
-<p>The list shows one block for each label. The block shows the count, the area and the volume.</p>
-</li>
-<li>
-<p>Read the <strong>volume</strong> value of the label Oval.</p>
-<p>The value is the volume estimate. The program makes it from the areas on the slices.</p>
+<p>The group <strong>Dense</strong> shows 4 measurements, an area of 20.48 mm² and a volume of 0.5072 mm³.</p>
 </li>
 </ol>
-<p><img alt="The By label list. Four pointers show By label, the label name, the volume and the Merge into button." src="img/08/t2-bylabel-annot.png"></p>
-<p><em>The By label list.</em></p>
-<table>
-<thead>
-<tr>
-<th>No.</th>
-<th>Control</th>
-<th>Function</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>1</td>
-<td><strong>By label</strong></td>
-<td>Groups the measurements by label.</td>
-</tr>
-<tr>
-<td>2</td>
-<td>Label name</td>
-<td>The name of the structure.</td>
-</tr>
-<tr>
-<td>3</td>
-<td><strong>volume</strong></td>
-<td>The volume estimate of the label.</td>
-</tr>
-<tr>
-<td>4</td>
-<td><strong>Merge into</strong></td>
-<td>Moves the measurements to another label.</td>
-</tr>
-</tbody>
-</table>
-<p class="note"><strong>NOTE:</strong> The volume is the volume of the part between the first and the last outlined slice, with half a slice at each end. Here it is slice 480 to slice 500. It is not the volume of the whole structure. See <a href="#measure.group.volume">The volume estimate</a>.</p>
-<p class="note"><strong>NOTE:</strong> The program needs areas on two slices or more for a volume. A line has a length but no area. The line and the polygon in this tutorial have no label. They are in the block <strong>(no label)</strong>.</p>
-<h3 id="part-h-merge-and-rename">Part H: Merge and rename</h3>
+<p><img alt="The By label list: the group Dense with four measurements, its area and its volume, and the measurements without a label." src="img/08/t02-bylabel.png"></p>
+<p><em>The program adds the areas of one label.</em></p>
+<p>The volume is an estimate. The program fills the space between the slices that you measured. It covers only these slices, not the whole structure.</p>
+<h3 id="export-the-tables">Export the tables</h3>
 <ol start="25">
-<li>
-<p>In the block of Oval B, click <strong>Merge into</strong>.</p>
-<p>A menu shows the other labels.</p>
-</li>
-<li>
-<p>Click <strong>Oval</strong> in the menu.</p>
-<p>The program moves the two measurements to Oval. The block Oval has five measurements. The volume uses five slices.</p>
-</li>
+<li>Click <strong>Export CSV...</strong> to save each measurement.</li>
+<li>Click <strong>Export summary CSV...</strong> to save the totals of each label.</li>
 </ol>
-<p><img alt="Two By label lists. Before: Oval and Oval B. After: only Oval with five measurements." src="img/08/t2-merge-ba.png"></p>
-<p><em>Before and after: the merge.</em></p>
-<ol start="27">
-<li>
-<p>Click <strong>Rename</strong> in the block of Oval.</p>
-<p>A field opens. It shows the old name, and the old name is selected.</p>
-</li>
-<li>
-<p>Type Dense structure. Press <code>Enter</code>.</p>
-<p>The new name replaces the old name. The label has a new name in all five rows.</p>
-</li>
-</ol>
-<p class="note"><strong>NOTE:</strong> You can also tick two or more labels and click <strong>Merge</strong> in the bar that appears. Then you choose the label that stays.</p>
-<h3 id="part-i-export-the-tables">Part I: Export the tables</h3>
-<ol start="29">
-<li>
-<p>Turn the wheel on the side panel to scroll down.</p>
-<p>The buttons <strong>Export CSV...</strong> and <strong>Export summary CSV...</strong> are visible.</p>
-</li>
-</ol>
-<p><img alt="The buttons below the list. Three pointers show Export CSV, Export summary CSV and Copy table." src="img/08/t2-export-annot.png"></p>
-<p><em>The export buttons.</em></p>
-<table>
-<thead>
-<tr>
-<th>No.</th>
-<th>Control</th>
-<th>Function</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>1</td>
-<td><strong>Export CSV...</strong></td>
-<td>Saves one row for each measurement.</td>
-</tr>
-<tr>
-<td>2</td>
-<td><strong>Export summary CSV...</strong></td>
-<td>Saves one row for each label.</td>
-</tr>
-<tr>
-<td>3</td>
-<td><strong>Copy table</strong></td>
-<td>Copies the list. You can paste it into a spreadsheet.</td>
-</tr>
-</tbody>
-</table>
-<ol start="30">
-<li>
-<p>Click <strong>Export summary CSV...</strong>.</p>
-<p>Windows shows a window with the title <strong>Export per-label summary</strong>. The file name is the dataset name and <code>_measurement_summary.csv</code>.</p>
-</li>
-<li>
-<p>Choose a folder. Click <strong>Save</strong>.</p>
-<p>The program writes the CSV file. You can open it in a spreadsheet program.</p>
-</li>
-<li>
-<p>Click <strong>Export CSV...</strong>. Choose a folder. Click <strong>Save</strong>.</p>
-<p>The program writes the file. The default name is the dataset name and <code>_measurements.csv</code>.</p>
-</li>
-</ol>
-<p><strong>Check your result</strong></p>
-<ul>
-<li>The list has seven measurements. Five have the label Dense structure.</li>
-<li>The block Dense structure shows five measurements, an area (29.5 mm²) and a volume (0.8782 mm³ in the example dataset). The volume is for slices 480 to 500 only.</li>
-<li>The CSV files are in your folder.</li>
-</ul>
-<p><strong>Where to read more</strong></p>
-<p><a href="#measure">Measure</a> -
-<a href="#measure.tool.line">Line</a> -
-<a href="#measure.tool.polygon">Polygon</a> -
-<a href="#measure.tool.wand">Magic wand</a> -
-<a href="#measure.tolerance">Tolerance</a> -
-<a href="#measure.smoothing">Smoothing</a> -
-<a href="#measure.new-label">Label new measurements as</a> -
-<a href="#measure.view.by-label">By label</a> -
-<a href="#measure.group.volume">Volume</a> -
-<a href="#measure.group.rename">Rename</a> -
-<a href="#measure.group.merge-into">Merge into</a> -
-<a href="#measure.group.tick">Tick to merge</a> -
-<a href="#measure.export">Export CSV</a> -
-<a href="#measure.group.export">Export summary CSV</a> -
-<a href="#viewer.navigate">Zoom and step</a></p>
+<p class="note"><strong>NOTE:</strong> On this scan, the outline at <strong>Tolerance</strong> 18 runs into the next structure beyond slice 254. Stay between 245 and 253.</p>
+<p>For the controls, see <a href="#measure.tool.line">Line</a>, <a href="#measure.tool.wand">Magic wand</a>, <a href="#measure.view.by-label">By label</a> and <a href="#measure.export">Export</a>.</p>
 <hr>
 <p><a id="tutorial.3"></a></p>
 <h2 id="tutorial-3-make-a-movie">Tutorial 3: Make a movie</h2>
 <p><video controls preload="none" poster="img/08/video-03.jpg" aria-label="Video 3: Make a movie. A frame of the video with the title."><source src="video/03-make-a-movie.mp4" type="video/mp4"></video></p>
-<p><em>Click the picture to play the video (2.5 minutes).</em></p>
-<p><strong>What you learn</strong></p>
+<p><em>Click the picture to play the video (2:05).</em></p>
+<p><strong>What this tutorial shows</strong></p>
 <ul>
-<li>How to set up the picture: preset, window and cut.</li>
-<li>How to make a turntable and play it.</li>
-<li>How to make your own camera path with keyframes.</li>
-<li>How to export an MP4 movie and play it in your web browser.</li>
+<li>Make a full turn with one click.</li>
+<li>Make your own path with keyframes.</li>
+<li>Store a cut and the light in a keyframe.</li>
+<li>Export the movie as an MP4 file.</li>
 </ul>
-<p><strong>What you need</strong></p>
+<p><strong>Before you start</strong></p>
 <ul>
-<li>The example dataset (or your own dataset).</li>
-<li>About 15 minutes.</li>
+<li>Do <a href="#tutorial.1">Tutorial 1</a> first. Open <code>specimen_01</code>.</li>
+<li>Choose the preset <strong>Hot metal</strong>.</li>
+<li>In the <strong>Render</strong> section, set the <strong>Window</strong> to 0.12 and 0.90.</li>
+<li>Close all sections except <strong>Camera</strong>.</li>
 </ul>
-<h3 id="part-a-set-up-the-picture">Part A: Set up the picture</h3>
+<h3 id="make-a-turntable">Make a turntable</h3>
 <ol>
-<li>Open the dataset: <strong>File</strong>, <strong>Open folder...</strong>. Choose the dataset folder.</li>
-</ol>
-<p>The program shows the volume in the <strong>3D view</strong>.</p>
-<ol start="2">
-<li>Click the <strong>Dataset</strong> header. Click the <strong>Render</strong> header.</li>
-</ol>
-<p>Both sections close. The <strong>Transfer function</strong> section moves up.</p>
-<ol start="3">
-<li>Turn the wheel on the side panel to scroll down. Click the <strong>Presets</strong> list.</li>
-</ol>
-<p>The list shows the presets.</p>
-<ol start="4">
-<li>Click <strong>Hot metal</strong>.</li>
-</ol>
-<p>The 3D view shows the container in orange and the specimen in yellow.</p>
-<p><img alt="Two pictures of the 3D view. Before: grey. After: the Hot metal preset." src="img/08/t3-preset-ba.png"></p>
-<p><em>Before and after: the preset.</em></p>
-<ol start="5">
-<li>Turn the wheel on the side panel to scroll up.</li>
-</ol>
-<p>The side panel shows the <strong>Window</strong> values.</p>
-<ol start="6">
-<li>Click the lower <strong>Window</strong> value. Type 25. Press <code>Enter</code>.</li>
-</ol>
-<p>The container disappears. The 3D view shows the specimen.</p>
-<ol start="7">
-<li>Click the <strong>Transfer function</strong> header.</li>
-</ol>
-<p>The section closes.</p>
-<ol start="8">
-<li>In the <strong>Camera</strong> section, click <strong>Iso</strong>.</li>
-</ol>
-<p>The 3D view shows the isometric view.</p>
-<ol start="9">
-<li>Click the <strong>Clipping</strong> header.</li>
-</ol>
-<p>The section opens.</p>
-<ol start="10">
-<li>
-<p>Hold <code>Shift</code>. Drag the top face of the box down.</p>
-<p>The program removes the volume above the face.</p>
-</li>
-</ol>
-<p><img alt="Two pictures of the 3D view with the clipping box. Before: no cut. After: the top face is pushed down." src="img/08/t3-cut-ba.png"></p>
-<p><em>Before and after: the cut.</em></p>
-<h3 id="part-b-make-a-turntable">Part B: Make a turntable</h3>
-<ol start="11">
+<li>In the <strong>Camera</strong> section, click <strong>Iso</strong> for the start view.</li>
 <li>
 <p>In the <strong>Flight recorder</strong>, click <strong>Turntable</strong>.</p>
-<p>The timeline shows seven keyframes and 6.00 s (180 frames). The <strong>Loop</strong> box is on.</p>
+<p>The timeline holds one full turn of 6 seconds, in 7 keyframes. <strong>Loop</strong> is on.</p>
 </li>
+</ol>
+<p><img alt="The Flight recorder with seven keyframes on the timeline." src="img/08/t03-turntable.png"></p>
+<p><em>One full turn in 7 keyframes.</em></p>
+<ol start="3">
 <li>
 <p>Click <strong>Play</strong>.</p>
-<p>The view turns around the volume. The red line moves on the scrub bar. The cut stays.</p>
-</li>
-</ol>
-<p><img alt="Two pictures of the Flight recorder. Before: empty. After: the turntable, with seven markers on the scrub bar." src="img/08/t3-timeline-ba.png"></p>
-<p><em>Before and after: the turntable.</em></p>
-<ol start="13">
-<li>
-<p>Click <strong>Stop</strong>.</p>
-<p>The playback stops.</p>
-</li>
-</ol>
-<p class="note"><strong>NOTE:</strong> Turntable switches <strong>Loop</strong> on. The playback starts again at the end until you click <strong>Stop</strong>.</p>
-<h3 id="part-c-make-your-own-keyframes">Part C: Make your own keyframes</h3>
-<ol start="14">
-<li>
-<p>Click the rewind button <strong>|&lt;</strong>.</p>
-<p>The playhead goes to 0 s. The view goes back to the first view.</p>
-</li>
-<li>
-<p>Click <strong>Clear</strong>.</p>
-<p>The timeline has no keyframes.</p>
-</li>
-<li>
-<p>Click <strong>Add key</strong>.</p>
-<p>The program stores the view as a keyframe at 0.00 s.</p>
-</li>
-<li>
-<p>Drag with the left button in the 3D view.</p>
-<p>The volume turns.</p>
-</li>
-<li>
-<p>Click <strong>Add key</strong>.</p>
-<p>The program adds a keyframe 1 second after the first. The timeline has 2 keyframes.</p>
-</li>
-<li>
-<p>Hold <code>Shift</code>. Drag the top face of the box down.</p>
-<p>The cut becomes deeper.</p>
-</li>
-<li>
-<p>Click <strong>Add key</strong>.</p>
-<p>The program adds a third keyframe at 2.00 s. The timeline shows 2.00 s and 61 frames.</p>
-</li>
-</ol>
-<p><img alt="The Flight recorder with three keyframes. Nine pointers show the controls." src="img/08/t3-timeline-keys-annot.png"></p>
-<p><em>The Flight recorder with three keyframes.</em></p>
-<table>
-<thead>
-<tr>
-<th>No.</th>
-<th>Control</th>
-<th>Function</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>1</td>
-<td><strong>Play</strong> / <strong>Stop</strong></td>
-<td>Starts and stops the playback.</td>
-</tr>
-<tr>
-<td>2</td>
-<td><strong>|&lt;</strong></td>
-<td>Goes to the start.</td>
-</tr>
-<tr>
-<td>3</td>
-<td><strong>fps</strong></td>
-<td>Frames for each second.</td>
-</tr>
-<tr>
-<td>4</td>
-<td><strong>Loop</strong></td>
-<td>Plays the animation again at the end.</td>
-</tr>
-<tr>
-<td>5</td>
-<td>Scrub bar</td>
-<td>Click it to move the playhead. The markers are the keyframes.</td>
-</tr>
-<tr>
-<td>6</td>
-<td><strong>Add key</strong></td>
-<td>Stores the view as a keyframe.</td>
-</tr>
-<tr>
-<td>7</td>
-<td><strong>Turntable</strong></td>
-<td>Makes one full turn. It replaces all keyframes.</td>
-</tr>
-<tr>
-<td>8</td>
-<td><strong>Export movie</strong></td>
-<td>Opens the <strong>Export</strong> window.</td>
-</tr>
-<tr>
-<td>9</td>
-<td><strong>Clear</strong></td>
-<td>Deletes all keyframes.</td>
-</tr>
-</tbody>
-</table>
-<p class="note"><strong>NOTE:</strong> When the playhead is on a keyframe, <strong>Add key</strong> puts the new keyframe 1 second after the last one. To use other times, click the scrub bar first. Then click <strong>Add key</strong>. You can also drag a marker.</p>
-<ol start="21">
-<li>
-<p>Click the middle of the scrub bar.</p>
-<p>The playhead moves to about 1.25 s. The 3D view shows a view between two keyframes.</p>
-</li>
-<li>
-<p>Click the rewind button <strong>|&lt;</strong>. Click <strong>Play</strong>.</p>
-<p>The view turns and the cut moves in.</p>
+<p>The volume turns one time around.</p>
 </li>
 <li>
 <p>Click <strong>Stop</strong>.</p>
-<p>The playback stops.</p>
+</li>
+<li>Click the rewind button.</li>
+<li>Click <strong>Clear</strong> to remove the keyframes.</li>
+</ol>
+<h3 id="make-your-own-path">Make your own path</h3>
+<p>A keyframe stores what you see. The program fills the views between the keyframes.</p>
+<ol start="7">
+<li>
+<p>Click <strong>Add key</strong>.</p>
+<p>The timeline has 1 keyframe at 0 s.</p>
+</li>
+<li>
+<p>Hold <code>Shift</code> and drag the top face of the box down.</p>
+</li>
+<li>
+<p>Click <strong>Add key</strong>.</p>
+<p>The cut is now in the second keyframe.</p>
+</li>
+<li>
+<p>Drag with the left button to turn the view.</p>
+</li>
+<li>Click <strong>Add key</strong>.</li>
+<li>Hold <code>L</code> and drag in the 3D view to move the light.</li>
+<li>Release the mouse button and the <code>L</code> key.</li>
+<li>
+<p>Click <strong>Add key</strong>.</p>
+<p>A keyframe stores the light too. The timeline has 4 keyframes.</p>
 </li>
 </ol>
-<h3 id="part-d-export-the-movie">Part D: Export the movie</h3>
-<ol start="24">
+<p><img alt="The 3D view with the cut and the sun marker of the light." src="img/08/t03-light.jpg"></p>
+<p><em>While you hold <code>L</code>, a sun shows where the light comes from.</em></p>
+<ol start="15">
+<li>Click the rewind button.</li>
+<li>
+<p>Click <strong>Play</strong>.</p>
+<p>The cut moves in, the view turns and the light moves.</p>
+</li>
+</ol>
+<p class="note"><strong>NOTE:</strong> Make the cut before you turn the view. After the turn, the same drag can miss the top face.</p>
+<h3 id="export-the-movie">Export the movie</h3>
+<ol start="17">
 <li>
 <p>Click <strong>Export movie</strong>.</p>
-<p>The program shows the <strong>Export</strong> window. <strong>Movie</strong> is selected.</p>
+<p>The window <strong>Export</strong> opens with <strong>Movie</strong> selected.</p>
+</li>
+<li>
+<p>Click <strong>1920x1080</strong>. A larger size takes more time.</p>
+</li>
+<li>Set <strong>Movie quality</strong>. A higher quality makes a larger file.</li>
+<li>Click <strong>Choose file and start...</strong>.</li>
+<li>Choose a folder and a name.</li>
+<li>
+<p>Click <strong>Save</strong>.</p>
+<p>The program makes the movie. A message says when it is ready.</p>
 </li>
 </ol>
-<p><img alt="The Export window. Five pointers show the movie type, the size buttons, the movie quality and the Choose file and start button." src="img/08/t3-export-window-annot.png"></p>
-<p><em>The Export window.</em></p>
+<p><img alt="The window Export with Movie selected, the size buttons, Movie quality and the button Choose file and start." src="img/08/t03-export.png"></p>
+<p><em>The window </em><em>Export</em><em>.</em></p>
+<p>For the controls, see <a href="#flight.turntable">Turntable</a>, <a href="#flight.add-key">Add key</a> and <a href="#export">Export</a>.</p>
+<hr>
+<p><a id="tutorial.4"></a></p>
+<h2 id="tutorial-4-light-in-the-3d-view">Tutorial 4: Light in the 3D view</h2>
+<p><video controls preload="none" poster="img/08/video-04.jpg" aria-label="Video 4: Light in the 3D view. A frame of the video with the title."><source src="video/04-light.mp4" type="video/mp4"></video></p>
+<p><em>Click the picture to play the video (1:56).</em></p>
+<p><strong>What this tutorial shows</strong></p>
+<ul>
+<li>See what light does to a surface.</li>
+<li>Set the direction with one click or with a ball.</li>
+<li>Move the light in the picture with the <code>L</code> key.</li>
+<li>Fix the light to the specimen.</li>
+</ul>
+<p><strong>Before you start</strong></p>
+<ul>
+<li>Do <a href="#tutorial.1">Tutorial 1</a> first. Open <code>specimen_02</code>.</li>
+<li>Set the <strong>Render</strong> <strong>Window</strong> to 0.12 and 0.90. Use no preset, because grey shows the light best.</li>
+<li>Close all sections except <strong>Render</strong>. Turn the view until you see the specimen from below, a little at an angle.</li>
+</ul>
+<h3 id="set-the-light">Set the light</h3>
+<ol>
+<li>
+<p>In the <strong>Render</strong> section, click <strong>Lighting</strong>.</p>
+<p>The light controls and a light ball show.</p>
+</li>
+<li>
+<p>Clear <strong>Enabled</strong>.</p>
+<p>Without light the surface looks flat.</p>
+</li>
+<li>
+<p>Select <strong>Enabled</strong> again.</p>
+<p>Light makes edges and folds visible.</p>
+</li>
+</ol>
+<p><img alt="The 3D view two times. Left, Enabled is off and the surface looks flat. Right, Enabled is on." src="img/08/t04-enabled.jpg"></p>
+<p><em>The effect of the light.</em></p>
+<ol start="4">
+<li>Click <strong>Side</strong>. Light from the side shows small steps on the surface.</li>
+<li>Click <strong>Top left</strong>. This is the usual light for pictures of surfaces.</li>
+<li>
+<p>Drag on the light ball to choose a direction.</p>
+<p>The bright spot on the ball is the light. The spot and the picture change together.</p>
+</li>
+<li>
+<p>Hold <code>L</code> and drag in the 3D view.</p>
+<p>A sun on a line and the word <strong>Light</strong> show where the light comes from.</p>
+</li>
+</ol>
+<h3 id="fix-the-light-to-the-specimen">Fix the light to the specimen</h3>
+<p>At the start, <strong>Light moves with</strong> is <strong>Camera</strong>. The light comes from the same side of the screen.</p>
+<ol start="8">
+<li>Next to <strong>Light moves with</strong>, click <strong>Specimen</strong>.</li>
+<li>
+<p>Drag in the 3D view to turn the view.</p>
+<p>The light stays on the specimen. The lit side turns away.</p>
+</li>
+<li>
+<p>Click <strong>Camera</strong>.</p>
+</li>
+<li>
+<p>Select <strong>Point light</strong>.</p>
+<p>The light is near the volume. Near parts get other light than far parts. You can change the <strong>distance</strong>.</p>
+</li>
+<li>
+<p>Click <strong>Reset</strong> to set all light values back.</p>
+</li>
+</ol>
+<p><img alt="The Render section with the Lighting controls and the light ball." src="img/08/t04-lighting.png"></p>
+<p><em>The Lighting controls.</em></p>
+<p>The light changes only the picture. Measurements and counts do not use it. Light works in <strong>Composite</strong> and <strong>Isosurface</strong>. It has no effect in <strong>Max intensity (MIP)</strong>.</p>
+<p>For the controls, see <a href="#render.lighting">Lighting</a>, <a href="#render.light.ball">Light ball</a>, <a href="#render.light.space">Light moves with</a> and <a href="#render.light.point">Point light</a>.</p>
+<hr>
+<p><a id="tutorial.5"></a></p>
+<h2 id="tutorial-5-make-an-analysis-project">Tutorial 5: Make an analysis project</h2>
+<p><video controls preload="none" poster="img/08/video-05.jpg" aria-label="Video 5: Make an analysis project. A frame of the video with the title."><source src="video/05-analysis-project.mp4" type="video/mp4"></video></p>
+<p><em>Click the picture to play the video (3:03).</em></p>
+<p><strong>What this tutorial shows</strong></p>
+<ul>
+<li>What a project is and when you need one.</li>
+<li>Check if a scan can show your objects.</li>
+<li>Plan the number of specimens.</li>
+<li>Make the project.</li>
+</ul>
+<p><strong>Before you start</strong></p>
+<ul>
+<li>You need the folders of your scans. Reconstruct all scans with the same settings.</li>
+<li>The example scans are <code>specimen_03</code>, <code>specimen_04</code> and <code>specimen_05</code>.</li>
+</ul>
+<p>You want to count small particles on a specimen. For that you make an analysis project. A project holds scans, their groups, the classifiers and the results. It does not copy or change a scan.</p>
+<h3 id="start-the-project">Start the project</h3>
+<ol>
+<li>
+<p>Click <strong>Project</strong>, then <strong>New project...</strong>.</p>
+<p>The window <strong>New analysis project</strong> opens.</p>
+</li>
+<li>
+<p>Click <strong>Name</strong>.</p>
+</li>
+<li>Type <code>particle_study</code>.</li>
+<li>Click <strong>Folder</strong> and type the folder for the project files.</li>
+<li>
+<p>Click <strong>Add scans...</strong> and select the three scan folders.</p>
+<p>The list shows the three scans, with 6.68 µm for each voxel.</p>
+</li>
+</ol>
+<h3 id="check-the-voxel-size">Check the voxel size</h3>
+<p>The question is important: can these scans show the particles that you want to count? The window answers it in the table below <strong>Can these scans show what you want to count?</strong>.</p>
+<ol start="6">
+<li>Click the diameter field.</li>
+<li>Type <code>20</code>.</li>
+<li>
+<p>Press <code>Enter</code>.</p>
+<p>Only 3 voxels lie across a particle of 20 µm. All three rows say <strong>Too coarse</strong>. Such a particle is a few grey squares, like noise.</p>
+</li>
+<li>
+<p>Type <code>60</code> in the field.</p>
+</li>
+<li>
+<p>Press <code>Enter</code>.</p>
+<p>9 voxels lie across the particle. The first row says <strong>Good</strong>.</p>
+</li>
+<li>
+<p>Type <code>40</code> in the field.</p>
+</li>
+<li>
+<p>Press <code>Enter</code>.</p>
+<p>6 voxels lie across the particle. The first row says <strong>Count only: touching objects and sizes are not reliable</strong>.</p>
+</li>
+</ol>
+<p><strong>Count only</strong> is a warning. You can count such particles, but do not trust their sizes. The example keeps 40 µm, because many of its particles are smaller than 60 µm.</p>
+<p>The rule is: diameter divided by voxel size and load step. Here it is 40 ÷ (6.68 × 1) = 6. Below 4 voxels, do not count.</p>
+<p>Load step 2 keeps each second voxel. Then only 3 voxels are left: too coarse. Keep load step 1.</p>
+<p><img alt="The window New analysis project with the resolution table for a diameter of 40 µm and three pictures of one particle." src="img/08/t05-resolution.png"></p>
+<p><em>The resolution table and the pictures of one particle at each load step.</em></p>
+<h3 id="plan-the-number-of-specimens">Plan the number of specimens</h3>
+<ol start="13">
+<li>Click <strong>Planned specimens in each group</strong>.</li>
+<li>
+<p>Type <code>1, 1</code>.</p>
+<p>An amber warning says that a result below 0.05 is impossible.</p>
+</li>
+</ol>
+<p><img alt="The amber warning for one and one specimens." src="img/08/t05-warning.png"></p>
+<p><em>One specimen in each group is too few.</em></p>
+<ol start="15">
+<li>
+<p>Type <code>6, 6</code> in place of <code>1, 1</code>.</p>
+<p>The warning is gone. With 6 and 6 a test can give a small p-value. Plan this before you scan.</p>
+</li>
+</ol>
+<h3 id="make-the-project">Make the project</h3>
+<ol start="16">
+<li>
+<p>Click <strong>Create project</strong>.</p>
+<p>The <strong>Datasets</strong> tab shows one row for each scan, with <strong>6 across</strong> in <strong>Resolution</strong>.</p>
+</li>
+<li>
+<p>Look at the table and at the project tree at the left.</p>
+<p>The table shows the state of each scan. A click in the tree opens a scan.</p>
+</li>
+</ol>
+<p>In the tree, each scan has three marks. <strong>L</strong> means that you painted on the scan. <strong>S</strong> means that there is a result. <strong>R</strong> means that you reviewed the count.</p>
+<p><img alt="The Datasets tab with three scans and the project tree with its legend." src="img/08/t05-datasets.png"></p>
+<p><em>The new project.</em></p>
+<p>For the controls, see <a href="#project">Project</a>, <a href="#project.new.create">New project</a>, <a href="#project.new.resolution">Resolution check</a> and <a href="#project.groups.sizes">Group sizes</a>.</p>
+<hr>
+<p><a id="tutorial.6"></a></p>
+<h2 id="tutorial-6-train-a-classifier">Tutorial 6: Train a classifier</h2>
+<p><video controls preload="none" poster="img/08/video-06.jpg" aria-label="Video 6: Train a classifier. A frame of the video with the title."><source src="video/06-train-a-classifier.mp4" type="video/mp4"></video></p>
+<p><em>Click the picture to play the video (4:05).</em></p>
+<p><strong>What this tutorial shows</strong></p>
+<ul>
+<li>What a class and a classifier are.</li>
+<li>Paint a few strokes of each class.</li>
+<li>Teach the difference between a particle and a hair.</li>
+<li>Correct mistakes and save the classifier.</li>
+</ul>
+<p><strong>Before you start</strong></p>
+<ul>
+<li>Do <a href="#tutorial.5">Tutorial 5</a> first. The project <code>particle_study</code> is open.</li>
+<li>Click <code>specimen_03</code> in the tree and click the <strong>Slice view</strong> tab. Go to slice 90.</li>
+<li>Zoom to the two white spots with <code>Ctrl</code> and the wheel. Close the sections <strong>Slice view</strong> and <strong>Measure</strong>.</li>
+</ul>
+<p>The particles, the hairs and the specimen are all bright. Brightness alone does not tell them apart. So you train a classifier.</p>
+<p>A class is one kind of thing. You paint examples of each class, and the program learns from them. The classifier then gives a class to each voxel.</p>
+<h3 id="add-a-class">Add a class</h3>
+<p>Three classes are there: <strong>Particle</strong>, <strong>Specimen</strong> and <strong>Background</strong>.</p>
+<ol>
+<li>Click <strong>Add class...</strong>.</li>
+<li>Click <strong>Class 4</strong>, then click <strong>Rename</strong>.</li>
+<li>Type <code>Hair</code>.</li>
+<li>
+<p>Press <code>Enter</code>.</p>
+<p>Four classes show. <strong>Hair</strong> is number 4.</p>
+</li>
+</ol>
+<h3 id="paint-the-first-strokes">Paint the first strokes</h3>
+<ol start="5">
+<li>Select <strong>Paint</strong>.</li>
+<li>Set the brush radius to 2.0 voxels.</li>
+<li>Click <strong>Particle</strong>.</li>
+<li>
+<p>Paint one short stroke in each of the two white spots.</p>
+<p>Two yellow marks show.</p>
+</li>
+<li>
+<p>Press <code>2</code> with the pointer on the slice.</p>
+</li>
+<li>Paint two strokes of <strong>Specimen</strong> on the wall.</li>
+<li>Press <code>3</code>.</li>
+<li>Paint one stroke of <strong>Background</strong> in the air and one in the hollow part.</li>
+<li>Set the radius to 1.0.</li>
+<li>Press <code>4</code>.</li>
+<li>Paint two strokes of <strong>Hair</strong> along two long hairs.</li>
+</ol>
+<p>A few strokes at different places teach more than one large area. Similar voxels add nothing new.</p>
+<p><img alt="The slice with strokes of the four classes and the Classifier section with the number of painted voxels." src="img/08/t06-strokes.png"></p>
+<p><em>A few strokes of each class, at different places.</em></p>
+<h3 id="train-with-live-update">Train with Live update</h3>
+<ol start="16">
+<li>
+<p>Click <strong>Live update</strong>.</p>
+<p>The button is green: <strong>Live update: on</strong>. The program learns and gives a class to each voxel of the slice.</p>
+</li>
+<li>
+<p>Go to slice 60.</p>
+</li>
+<li>
+<p>Zoom in on the spots below the wall.</p>
+<p>You look along the hairs here. Each hair is a small bright spot. Some spots have a yellow core.</p>
+</li>
+</ol>
+<p>The program calls the middle of these hairs <strong>Particle</strong>, and that is wrong. In one slice, a hair that is cut across looks like a small particle. The slices above and below show the difference.</p>
+<ol start="19">
+<li>Zoom out again.</li>
+<li>Press <code>4</code>.</li>
+<li>
+<p>Paint <strong>Hair</strong> with short strokes on some of the spots.</p>
+<p>The yellow cores go away, also in spots that you did not paint. The large particle stays yellow. The program also looks at the voxels above and below.</p>
+</li>
+</ol>
+<p><img alt="The slice before and after the Hair strokes. Before, many hairs have a yellow core. After, they are green." src="img/08/t06-hairs.jpg"></p>
+<p><em>A particle against a hair: the yellow cores of the hairs go away.</em></p>
+<h3 id="correct-more-mistakes">Correct more mistakes</h3>
+<ol start="22">
+<li>Go back to slice 90.</li>
+<li>Press <code>2</code>.</li>
+<li>Paint two strokes of <strong>Specimen</strong> on the bright wall at the right.</li>
+<li>Press <code>4</code>.</li>
+<li>
+<p>Paint <strong>Hair</strong> on some short hairs.</p>
+<p>The wall is blue.</p>
+</li>
+</ol>
+<h3 id="see-what-one-wrong-stroke-does">See what one wrong stroke does</h3>
+<ol start="27">
+<li>Press <code>1</code>.</li>
+<li>
+<p>Paint one stroke of <strong>Particle</strong> along a hair.</p>
+<p>Yellow edges show on almost all hairs and on the wall.</p>
+</li>
+<li>
+<p>Click <strong>Undo</strong>.</p>
+<p>The picture from before is back. One wrong stroke can spoil the result, so look at the picture after each stroke.</p>
+</li>
+</ol>
+<p><img alt="The slice with one wrong stroke, and the same slice after Undo." src="img/08/t06-wrong.png"></p>
+<p><em>One wrong stroke changes the whole picture. </em><em>Undo</em><em> takes it back.</em></p>
+<h3 id="check-a-new-slice-and-save">Check a new slice and save</h3>
+<ol start="30">
+<li>Clear <strong>Paint</strong>.</li>
+<li>
+<p>Go to slice 160, where you painted no stroke.</p>
+<p>The hairs are green, the wall is blue and one particle is yellow.</p>
+</li>
+<li>
+<p>Click <strong>Live update</strong> to stop it.</p>
+<p>While <strong>Live update</strong> is off, the program only stores your strokes.</p>
+</li>
+<li>
+<p>Click <strong>Save as v1</strong>.</p>
+<p>The classifier is version 1 of the project. The button now says <strong>Save as v2</strong>.</p>
+</li>
+</ol>
+<p>Show the program what a particle is, and also what only looks like one.</p>
+<p>For the controls, see <a href="#train">Train</a>, <a href="#train.class.add">Add class</a>, <a href="#train.live">Live update</a> and <a href="#train.save">Save</a>.</p>
+<hr>
+<p><a id="tutorial.7"></a></p>
+<h2 id="tutorial-7-check-a-classifier">Tutorial 7: Check a classifier</h2>
+<p><video controls preload="none" poster="img/08/video-07.jpg" aria-label="Video 7: Check a classifier. A frame of the video with the title."><source src="video/07-check-a-classifier.mp4" type="video/mp4"></video></p>
+<p><em>Click the picture to play the video (4:23).</em></p>
+<p><strong>What this tutorial shows</strong></p>
+<ul>
+<li>Compare the prediction with the scan.</li>
+<li>See where the classifier is not sure.</li>
+<li>Read the out-of-bag check and the honest check.</li>
+<li>Test the classifier on another region.</li>
+</ul>
+<p><strong>Before you start</strong></p>
+<ul>
+<li>Do <a href="#tutorial.6">Tutorial 6</a> first. Version 1 of the classifier is saved.</li>
+<li>Open <code>specimen_03</code> on the <strong>Slice view</strong> tab and go to slice 60. Close the sections <strong>Slice view</strong> and <strong>Measure</strong>.</li>
+</ul>
+<p class="caution"><strong>CAUTION:</strong> This tutorial paints test strokes on <code>specimen_04</code>. The classifier also learns from the painted scans that are not open. Close the project and copy its folder <code>particle_study.rvoxproj</code>. Do this tutorial in the copy. Use the original project for Tutorials 8 and 9.</p>
+<p>The classifier gives a class to each voxel. This tutorial shows four ways to see how good it is.</p>
+<h3 id="first-way-the-wipe-line">First way: the wipe line</h3>
+<ol>
+<li>
+<p>Click <strong>Wipe line</strong>.</p>
+<p>Left of the line is the scan. Right of the line is the prediction.</p>
+</li>
+<li>
+<p>Drag the round handle across the picture.</p>
+</li>
+<li>Look at each spot: is it a hair or a particle?</li>
+<li>Click <strong>Wipe line</strong> again to remove the line.</li>
+</ol>
+<p><img alt="A slice with the wipe line: the scan at the left and the prediction at the right." src="img/08/t07-wipe.png"></p>
+<p><em>The wipe line compares the scan with the prediction.</em></p>
+<h3 id="second-way-uncertainty">Second way: uncertainty</h3>
+<ol start="5">
+<li>
+<p>Click <strong>Uncertainty</strong>.</p>
+<p>Strong yellow means that the classifier is not sure.</p>
+</li>
+</ol>
+<p>Outlines are always uncertain. A hair or a particle that is yellow all over needs more strokes.</p>
+<p><img alt="A slice with the Uncertainty overlay: yellow outlines around the hairs and the wall." src="img/08/t07-uncertainty.png"></p>
+<p><em>Yellow shows where the classifier is not sure.</em></p>
+<ol start="6">
+<li>Click <strong>Uncertainty</strong> again to turn it off.</li>
+</ol>
+<h3 id="third-way-the-numbers">Third way: the numbers</h3>
+<ol start="7">
+<li>Close the section <strong>Classifier</strong>.</li>
+<li>
+<p>Read the line <strong>Out-of-bag check</strong> in the <strong>Training</strong> section.</p>
+<p>It says 100 % right. This is too good to be true.</p>
+</li>
+</ol>
+<p>The out-of-bag check tests voxels next to the voxels that the classifier learned from. Neighbours are almost equal, so the test is too easy.</p>
+<ol start="9">
+<li>
+<p>Click <strong>Check held-out strokes</strong>.</p>
+<p>This check leaves out whole strokes and then tests them. It says <strong>Held-out strokes: 96 % right</strong>, with a table and two warnings.</p>
+</li>
+<li>
+<p>Read the row <strong>Particle</strong> of the table.</p>
+<p>Recall is 97 % and precision is 72 %.</p>
+</li>
+</ol>
+<p>Recall 97 % means: of the voxels painted as <strong>Particle</strong>, 97 % got this class. Precision 72 % means: of the voxels that the program calls <strong>Particle</strong>, only 72 % were painted as <strong>Particle</strong>.</p>
+<ol start="11">
+<li>
+<p>Read the lower table.</p>
+<p>It shows 24 voxels of the specimen wall with the class <strong>Particle</strong>. This is why the precision is low.</p>
+</li>
+<li>
+<p>Read the warnings.</p>
+<p>Two classes have only 2 strokes. Three or more strokes give a surer number.</p>
+</li>
+</ol>
+<p><img alt="The result of Check held-out strokes: 96 % right, a table with recall and precision, and a table of answers." src="img/08/t07-check.png"></p>
+<p><em>The honest check on held-out strokes.</em></p>
+<h3 id="fourth-way-another-region">Fourth way: another region</h3>
+<p>The fourth way is the best. You test the classifier on a region where it learned nothing.</p>
+<ol start="13">
+<li>Open the section <strong>Classifier</strong>.</li>
+<li>Click <code>specimen_04</code> in the tree.</li>
+<li>Go to slice 251.</li>
+<li>Keep <strong>Live update</strong> off.</li>
+<li>Select <strong>Paint</strong> and set the radius to 1.0.</li>
+<li>
+<p>Paint 4 strokes of <strong>Particle</strong>, 3 of <strong>Specimen</strong>, 3 of <strong>Background</strong> and 4 of <strong>Hair</strong>.</p>
+<p>A warning says that the classifier does not include the latest strokes. This is correct. These strokes are the right answers for the test.</p>
+</li>
+<li>
+<p>Click <code>specimen_03</code> in the tree.</p>
+</li>
+<li>Close the section <strong>Classifier</strong>.</li>
+<li>In the list next to <strong>Score on this scan</strong>, choose <code>specimen_04</code>.</li>
+<li>
+<p>Click <strong>Score on this scan</strong>.</p>
+<p>The result is <strong>specimen_04: 95 % right</strong>. For <strong>Particle</strong>, recall is 94 % and precision is 100 %.</p>
+</li>
+</ol>
+<p>A warning says that <strong>Particle</strong> has too few voxels for a sure number. A number is only as good as the strokes behind it. Paint test strokes at difficult places too.</p>
+<h3 id="a-warning-about-grey-values">A warning about grey values</h3>
+<ol start="23">
+<li>Open the section <strong>Classifier</strong>.</li>
+<li>
+<p>Click <code>specimen_05</code> in the tree.</p>
+<p>The region is a thin sheet. An amber line says that its grey values differ by 38 %.</p>
+</li>
+</ol>
+<p><img alt="A slice of the thin sheet and the amber line about other grey values." src="img/08/t07-grey.png"></p>
+<p><em>The warning about other grey values.</em></p>
+<p>The scan is the same here, but the region holds no thick wall. The warning compares the materials. So a warning is not proof: look for the reason, then look at the prediction.</p>
+<ol start="25">
+<li>Click the <strong>Datasets</strong> tab.</li>
+<li>
+<p>Read the column <strong>Grey values</strong>.</p>
+<p>It says <strong>same (9 %)</strong> for <code>specimen_04</code> and <strong>differs (38 %)</strong> for <code>specimen_05</code>.</p>
+</li>
+</ol>
+<p>Look at the picture first, then at the honest check, then at another region.</p>
+<p>For the controls, see <a href="#train.overlay.wipe">Wipe line</a>, <a href="#train.oob">Out-of-bag check</a>, <a href="#train.check">Honest check</a> and <a href="#train.grey">Grey values</a>.</p>
+<hr>
+<p><a id="tutorial.8"></a></p>
+<h2 id="tutorial-8-the-prediction-in-3d">Tutorial 8: The prediction in 3D</h2>
+<p><video controls preload="none" poster="img/08/video-08.jpg" aria-label="Video 8: The prediction in 3D. A frame of the video with the title."><source src="video/08-prediction-in-3d.mp4" type="video/mp4"></video></p>
+<p><em>Click the picture to play the video (3:23).</em></p>
+<p><strong>What this tutorial shows</strong></p>
+<ul>
+<li>See the particles before the training.</li>
+<li>Colour the whole scan by class.</li>
+<li>Show one class only.</li>
+<li>Export the class map and the masks.</li>
+</ul>
+<p><strong>Before you start</strong></p>
+<ul>
+<li>Do <a href="#tutorial.6">Tutorial 6</a> first. Version 1 of the classifier is saved.</li>
+<li>Open <code>specimen_03</code> on the <strong>3D view</strong> tab. Turn the view so that you see the hairs.</li>
+<li>Set the <strong>Window</strong> to 0.25 and 1. Close all sections except <strong>Prediction</strong>.</li>
+</ul>
+<p>This is a region with hairs in 3D. Particles sit between the hairs, but most of them are hard to see.</p>
+<h3 id="see-the-particles-in-max-intensity">See the particles in Max intensity</h3>
+<ol>
+<li>Open the section <strong>Render</strong>.</li>
+<li>
+<p>Set <strong>Mode</strong> to <strong>Max intensity (MIP)</strong>.</p>
+<p>The particles are white spots. In front of the white wall you cannot see them.</p>
+</li>
+</ol>
+<p><img alt="The region in Max intensity: white spots on grey hairs and a white wall." src="img/08/t08-mip.jpg"></p>
+<p><em>Before the training, the particles show as white spots.</em></p>
+<ol start="3">
+<li>Set <strong>Mode</strong> to <strong>Composite</strong> again.</li>
+<li>Close the section <strong>Render</strong>.</li>
+</ol>
+<h3 id="colour-the-scan-by-class">Colour the scan by class</h3>
+<ol start="5">
+<li>
+<p>Click <strong>Show prediction in 3D</strong>.</p>
+<p>Each voxel of the scan gets a class. The box at the top left says <strong>Colours: prediction</strong>. The hairs are green.</p>
+</li>
+<li>
+<p>Select <strong>Show only the checked classes</strong>.</p>
+<p>All other voxels are left out.</p>
+</li>
+<li>
+<p>Clear the check box <strong>Specimen</strong>.</p>
+</li>
+<li>
+<p>Clear the check box <strong>Hair</strong>.</p>
+<p>Only the class <strong>Particle</strong> is left: yellow pieces on black.</p>
+</li>
+</ol>
+<p><img alt="Only the class Particle in 3D: large yellow pieces and a column of very small pieces." src="img/08/t08-particles.jpg"></p>
+<p><em>Only the class </em><em>Particle</em><em>.</em></p>
+<p>The large pieces are particles. The program will count them. The column of very small pieces is not particles: these are bright places in the specimen wall. In 3D you see such mistakes at once. In the count, a size limit takes them out.</p>
+<h3 id="look-inside">Look inside</h3>
+<ol start="9">
+<li>Select <strong>Specimen</strong> and <strong>Hair</strong> again.</li>
+<li>Open the section <strong>Clipping</strong>.</li>
+<li>Set the maximum of <strong>Z (slices)</strong> to 0.6.</li>
+<li>
+<p>Set the minimum of <strong>Z (slices)</strong> to 0.3.</p>
+<p>A slab shows. The wall is blue, the hairs are green and one particle is yellow.</p>
+</li>
+<li>
+<p>Close the section <strong>Clipping</strong>.</p>
+</li>
+<li>
+<p>Click <strong>Make the prediction again</strong>.</p>
+<p><strong>Only inside the clip box</strong> is selected, so the program works on this part only. The section says that only the box has classes. Use this to test on a very large scan.</p>
+</li>
+</ol>
+<p><img alt="A slab of the region in class colours inside the orange clip box." src="img/08/t08-clip.jpg"></p>
+<p><em>The clip box shows the inside, and limits the prediction.</em></p>
+<ol start="15">
+<li>Open the section <strong>Clipping</strong> and click <strong>Reset box</strong>.</li>
+<li>Close the section.</li>
+<li>Click <strong>Make the prediction again</strong> to classify the whole scan again.</li>
+</ol>
+<h3 id="export-the-class-map-and-the-masks">Export the class map and the masks</h3>
+<ol start="18">
+<li>Click <strong>Export prediction...</strong>.</li>
+<li>Keep <strong>Class map</strong> selected. It is one volume, and each voxel holds its class number, from 1 to 4.</li>
+<li>Keep <strong>Masks</strong> selected. A mask is one volume for each class: 255 in the class and 0 elsewhere.</li>
+<li>
+<p>Under <strong>Format</strong>, choose <strong>TIFF slices</strong> or <strong>NRRD files</strong>.</p>
+<p>TIFF slices open in most programs. NRRD is one file for each volume and keeps the voxel size. The window shows the size: about 248 MB.</p>
+</li>
+</ol>
+<p><img alt="The window Export prediction with Class map, Masks and the two formats." src="img/08/t08-export.png"></p>
+<p><em>The window </em><em>Export prediction</em><em>.</em></p>
+<ol start="22">
+<li>
+<p>Click <strong>Choose folder and export...</strong>.</p>
+<p>The program makes a folder with the files and an info file. The status bar says <strong>Prediction exported</strong> (1650 files).</p>
+</li>
+</ol>
+<p>When you train again, this picture is not current. The section says so, and you make the prediction again.</p>
+<p>For the controls, see <a href="#predict">Prediction in 3D</a>, <a href="#predict.only">Show only the checked classes</a>, <a href="#predict.clip">Clip box</a> and <a href="#predict.export.start">Export</a>.</p>
+<hr>
+<p><a id="tutorial.9"></a></p>
+<h2 id="tutorial-9-count-with-a-classifier">Tutorial 9: Count with a classifier</h2>
+<p><video controls preload="none" poster="img/08/video-09.jpg" aria-label="Video 9: Count with a classifier. A frame of the video with the title."><source src="video/09-count-with-a-classifier.mp4" type="video/mp4"></video></p>
+<p><em>Click the picture to play the video (3:38).</em></p>
+<p><strong>What this tutorial shows</strong></p>
+<ul>
+<li>Count the particles of the whole region.</li>
+<li>What the size and shape limits do.</li>
+<li>Why small particles are missed.</li>
+<li>Compare with a count by eye.</li>
+</ul>
+<p><strong>Before you start</strong></p>
+<ul>
+<li>Do <a href="#tutorial.6">Tutorial 6</a> first. Version 1 of the classifier is saved.</li>
+<li>Use the project of Tutorial 6, without the test strokes of Tutorial 7.</li>
+<li>Open <code>specimen_03</code> on the <strong>3D view</strong> tab. Open the sections <strong>Count</strong> and <strong>Review</strong>.</li>
+</ul>
+<p>Look at the picture and guess how many particles there are. Then let the program count.</p>
+<h3 id="count-2">Count</h3>
+<ol>
+<li>
+<p>Click <strong>Count from the classifier result</strong>.</p>
+<p>Each voxel gets a class. Then touching <strong>Particle</strong> voxels become one object. The count is <strong>69 particles</strong>.</p>
+</li>
+<li>
+<p>Read <strong>Found by the program</strong> and <strong>Rejected</strong>.</p>
+<p>The program found 260 objects and rejected 221 of them.</p>
+</li>
+</ol>
+<p>The limits decide which objects count. An object counts as one particle from 28 to 50 µm. These limits come from the 40 µm of the project.</p>
+<h3 id="set-the-size-limits">Set the size limits</h3>
+<ol start="3">
+<li>Click the second field of <strong>One particle</strong>.</li>
+<li>Type <code>90</code>.</li>
+<li>
+<p>Press <code>Enter</code>.</p>
+<p>Some particles are larger than 50 µm. The count is <strong>62 particles</strong>.</p>
+</li>
+</ol>
+<p><img alt="The Count section: 62 particles, the objects found and rejected, and the histogram of diameters with two white lines." src="img/08/t09-count.png"></p>
+<p><em>The histogram of the diameters. An object between the white lines is one particle.</em></p>
+<ol start="6">
+<li>
+<p>Click <strong>Shape limits</strong>.</p>
+<p>Two histograms show: <strong>sphericity at least</strong> 0.60 and <strong>elongation at most</strong> 2.50.</p>
+</li>
+</ol>
+<p>Shape limits take out objects that are not round, or long and thin. A piece of a hair is long and thin.</p>
+<ol start="7">
+<li>Click <strong>Shape limits</strong> again to close it.</li>
+</ol>
+<p>A clump is an object much larger than a typical particle. The program counts it as more than one particle, from its volume.</p>
+<h3 id="find-what-is-missed">Find what is missed</h3>
+<ol start="8">
+<li>Click the <strong>Slice view</strong> tab and go to slice 57.</li>
+<li>
+<p>Zoom in on the small particle at the lower left.</p>
+<p>It is a small spot with a pale core and a green edge.</p>
+</li>
+</ol>
+<p>Only its core got the class <strong>Particle</strong>. The edge got the class <strong>Hair</strong>. So the object is too small, and the limit rejects it. The program saw only large particles before.</p>
+<ol start="10">
+<li>Select <strong>Paint</strong> and set the radius to 1.0.</li>
+<li>Click <strong>Particle</strong>.</li>
+<li>Paint over the whole small particle.</li>
+<li>Go to slice 160 and paint one more whole small particle.</li>
+<li>
+<p>Click <strong>Train now</strong>.</p>
+<p>It trains one time, without <strong>Live update</strong>.</p>
+</li>
+<li>
+<p>Go to slice 57.</p>
+<p>The whole small spot is yellow.</p>
+</li>
+</ol>
+<p><img alt="The slice before and after Train now. Before, only the core of a small particle is pale. After, the whole spot is yellow." src="img/08/t09-small.png"></p>
+<p><em>The classifier now knows a small particle.</em></p>
+<h3 id="count-again">Count again</h3>
+<ol start="16">
+<li>Click <strong>Save as v2</strong>.</li>
+<li>Click the <strong>3D view</strong> tab.</li>
+<li>
+<p>Click <strong>Count from the classifier result</strong>.</p>
+<p>The count is <strong>67 particles</strong>, made with version 2.</p>
+</li>
+</ol>
+<p>The number changed only a little, from 62 to 67. Is the count better? Look at the parts. Version 1 counted 39 objects, and version 2 counts 48.</p>
+<p>Version 2 has <strong>In 9 clumps</strong>: 28 particles. The other 19 particles of the difference come from clumps. The program thinks that a large object is many small ones.</p>
+<h3 id="compare-with-a-count-by-eye">Compare with a count by eye</h3>
+<p>A count by eye of this region gave 42 clear particles. A second look gave 53. Some small bright spots are doubtful, and this is normal for real data.</p>
+<p>Version 2 found 38 of the 42 clear particles. Version 1 found 30. Compare the places, not only the numbers.</p>
+<ol start="19">
+<li>
+<p>Click <strong>Save result</strong>.</p>
+<p>The count is a draft until you save it. The mark <strong>S</strong> of the scan turns green.</p>
+</li>
+</ol>
+<p><img alt="The 3D view with the coloured objects and the Count section with 67 particles." src="img/08/t09-result.jpg"></p>
+<p><em>The count of version 2.</em></p>
+<p>The same number does not mean the same objects. Look at what was counted.</p>
+<p>For the controls, see <a href="#count">Count</a>, <a href="#count.from-classifier">Count from the classifier</a>, <a href="#count.histogram">Histogram</a>, <a href="#count.shape">Shape limits</a> and <a href="#count.save">Save result</a>.</p>
+<hr>
+<p><a id="tutorial.10"></a></p>
+<h2 id="tutorial-10-count-all-scans-and-review">Tutorial 10: Count all scans and review</h2>
+<p><video controls preload="none" poster="img/08/video-10.jpg" aria-label="Video 10: Count all scans and review. A frame of the video with the title."><source src="video/10-review-a-count.mp4" type="video/mp4"></video></p>
+<p><em>Click the picture to play the video (3:43).</em></p>
+<p><strong>What this tutorial shows</strong></p>
+<ul>
+<li>Count all other scans with one click.</li>
+<li>Decide about the objects that the program is not sure about.</li>
+<li>What the review does not show.</li>
+<li>Export the objects.</li>
+</ul>
+<p><strong>Before you start</strong></p>
+<ul>
+<li>Do <a href="#tutorial.9">Tutorial 9</a> first. Version 2 of the classifier and one count are saved.</li>
+<li>On the <strong>Datasets</strong> tab, click <strong>Add scans...</strong> and add <code>specimen_06</code> to <code>specimen_14</code>. The project then has 12 scans.</li>
+</ul>
+<h3 id="run-on-all-2">Run on all</h3>
+<ol>
+<li>Click <strong>Run on all 12...</strong>.</li>
+<li>
+<p>Click <strong>Run</strong>.</p>
+<p>The program counts one scan after the other and saves each result. It says <strong>Counted 11 of 11 scans.</strong></p>
+</li>
+<li>
+<p>Read the column <strong>Count</strong>.</p>
+<p>The 11 new counts are 46, 66, 142, 195, 237, 228, 0, 15, 19, 41 and 2. All use the same classifier and the same limits.</p>
+</li>
+<li>
+<p>Read the amber lines above the table.</p>
+<p>Ten scans have other grey values than the training scan. These regions hold less thick material. See <a href="#tutorial.7">Tutorial 7</a>.</p>
+</li>
+</ol>
+<p class="caution"><strong>CAUTION:</strong> A warning about grey values tells you to check the count of that scan. Do not use an unchecked count.</p>
+<p><img alt="The Datasets tab after Run on all: the list of warnings and the count of each scan." src="img/08/t10-run.png"></p>
+<p><em>The counts and the warnings.</em></p>
+<ol start="5">
+<li>Click <strong>Close</strong>.</li>
+</ol>
+<h3 id="review-the-first-scan">Review the first scan</h3>
+<p>The <strong>Review</strong> section lists the objects that are clumps or are close to a limit. The least certain objects are first.</p>
+<ol start="6">
+<li>Click the <strong>3D view</strong> tab, with <code>specimen_03</code> open.</li>
+<li>
+<p>Close the section <strong>Count</strong>.</p>
+<p><strong>Review</strong> shows 24 rows. The first 9 rows are clumps.</p>
+</li>
+</ol>
+<p><img alt="The Review section: 24 rows, the first nine are clumps." src="img/08/t10-review.png"></p>
+<p><em>The review queue.</em></p>
+<ol start="8">
+<li>Click the first row, a clump.</li>
+<li>
+<p>Click the <strong>Slice view</strong> tab and zoom in on the object.</p>
+<p>It is one large white object.</p>
+</li>
+</ol>
+<p><img alt="A slice with one large particle that the program calls a clump." src="img/08/t10-clump.png"></p>
+<p><em>This clump is one large particle.</em></p>
+<ol start="10">
+<li>Click the <strong>3D view</strong> tab.</li>
+<li>
+<p>Click <strong>It is one</strong>.</p>
+<p>23 rows are left.</p>
+</li>
+<li>
+<p>Look at each other clump in the same way.</p>
+</li>
+<li>Click <strong>It is one</strong> for one particle.</li>
+<li>Click <strong>It is 2</strong> for two particles that touch.</li>
+<li>For a long object that is a real particle, click <strong>It is one</strong>.</li>
+<li>When the program is right, press <code>A</code> to accept.</li>
+<li>For a piece of a hair, press <code>R</code> to reject.</li>
+<li>
+<p>For a small particle that the program rejected, click <strong>It is one</strong>.</p>
+<p>At the end, <strong>Review</strong> says <strong>Nothing to review.</strong></p>
+</li>
+</ol>
+<p>The video makes these 24 decisions. Your objects have other numbers.</p>
 <table>
 <thead>
 <tr>
-<th>No.</th>
-<th>Control</th>
-<th>Function</th>
+<th>Decision</th>
+<th>Objects</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>1</td>
-<td><strong>Movie</strong></td>
-<td>The movie type.</td>
+<td><strong>It is 2</strong></td>
+<td>1 clump</td>
 </tr>
 <tr>
-<td>2</td>
-<td><strong>1280x720</strong></td>
-<td>Sets the size of the picture.</td>
+<td><strong>It is one</strong></td>
+<td>8 clumps and 4 other objects</td>
 </tr>
 <tr>
-<td>3</td>
-<td><strong>Movie quality</strong></td>
-<td>A high value gives a better picture and a larger file.</td>
+<td><code>A</code></td>
+<td>7 objects</td>
 </tr>
 <tr>
-<td>4</td>
-<td><strong>Choose file and start...</strong></td>
-<td>Opens the Windows window for the file name.</td>
+<td><code>R</code></td>
+<td>4 objects</td>
 </tr>
 </tbody>
 </table>
-<ol start="25">
+<h3 id="save-the-reviewed-count">Save the reviewed count</h3>
+<ol start="19">
 <li>
-<p>Click <strong>1280x720</strong>.</p>
-<p>The size changes to 1280 px x 720 px.</p>
+<p>Open the section <strong>Count</strong>.</p>
+<p>The count is <strong>53 particles</strong>, after 67 before the review.</p>
 </li>
 <li>
-<p>Leave <strong>Movie quality</strong> at 90, or drag the slider.</p>
-<p>The window shows the number of frames and the length, for example 61 frames, 2.0 s.</p>
-</li>
-<li>
-<p>Click <strong>Choose file and start...</strong>.</p>
-<p>Windows shows a window with the title <strong>Export movie</strong>. The file name is <code>rvox.mp4</code>.</p>
-</li>
-<li>
-<p>In the Windows window, check that the file type is <strong>MP4 movie (H.264)</strong>.</p>
-<p>The file name ends with <code>.mp4</code>.</p>
-</li>
-<li>
-<p>Keep the name <code>rvox.mp4</code>. Choose a folder. Click <strong>Save</strong>.</p>
-<p>The program renders the movie. The status bar shows the progress.</p>
-</li>
-<li>
-<p>Wait for the message <strong>Export finished</strong>.</p>
-<p>The message has the buttons <strong>Play in web browser</strong>, <strong>Show in folder</strong> and <strong>Close</strong>.</p>
-</li>
-<li>
-<p>Click <strong>Play in web browser</strong>.</p>
-<p>Your web browser opens a page that plays the movie. The movie plays again and again.</p>
+<p>Click <strong>Save result</strong> to store the number and your decisions.</p>
+<p>The mark <strong>R</strong> of the scan turns green.</p>
 </li>
 </ol>
-<p class="note"><strong>NOTE:</strong> The Windows window also offers the file type <strong>AVI movie (Motion JPEG)</strong>. A web browser does not play AVI files. Use MP4 for the web browser.</p>
-<p class="note"><strong>NOTE:</strong> A tour script cannot use the Windows file window. For this reason the video does not show steps 27 to 31. The pictures below come from the command <code>rvox turntable</code>. This command makes the same type of movie without a window.</p>
-<p><img alt="Three frames of the finished movie, at 0 s, 2 s and 4 s. The specimen turns inside the container." src="img/08/t3-result-frames.png"></p>
-<p><em>Three frames of a turntable movie, made on the command line.</em></p>
-<p><strong>Check your result</strong></p>
+<p>40 of the 42 clear particles of the count by eye are now in the count.</p>
+<h3 id="what-the-review-does-not-show">What the review does not show</h3>
+<p>One of the two missing particles is long. A limit rejects it, and the program is sure. So it was never in the review.</p>
+<p><img alt="The 3D view with the pointer at a grey object that has no colour." src="img/08/t10-missed.jpg"></p>
+<p><em>A particle that the program rejected and did not put into the review.</em></p>
+<p class="caution"><strong>CAUTION:</strong> An empty review does not mean that nothing is missed. Look at the picture.</p>
+<h3 id="export-the-objects">Export the objects</h3>
+<ol start="21">
+<li>Click <strong>Export table...</strong> to save one line for each object.</li>
+<li>Click <strong>Export object volume...</strong> to give each object its own number.</li>
+<li>
+<p>Click the <strong>Datasets</strong> tab.</p>
+<p>Only the first scan is <strong>reviewed</strong>. The other 11 counts are not reviewed yet.</p>
+</li>
+</ol>
+<p>In your own study, review all counts before you use them. The program counts fast. A person decides about the doubtful objects.</p>
+<p>For the controls, see <a href="#scans.add">Add scans</a>, <a href="#scans.run-all">Run on all</a>, <a href="#count.review">Review</a>, <a href="#count.review.one">It is one</a>, <a href="#count.export">Export</a> and <a href="#count.export.volume">Export object volume</a>.</p>
+<hr>
+<p><a id="tutorial.11"></a></p>
+<h2 id="tutorial-11-pick-and-count-by-hand">Tutorial 11: Pick and count by hand</h2>
+<p><video controls preload="none" poster="img/08/video-11.jpg" aria-label="Video 11: Pick and count by hand. A frame of the video with the title."><source src="video/11-pick-by-hand.mp4" type="video/mp4"></video></p>
+<p><em>Click the picture to play the video (3:03).</em></p>
+<p><strong>What this tutorial shows</strong></p>
 <ul>
-<li>The movie file is in your folder. It has the name <code>rvox.mp4</code>.</li>
-<li>The movie shows the specimen turn. In your own camera path the cut moves in at the end.</li>
-<li>The web browser plays the movie.</li>
+<li>Find a view that shows only the particles.</li>
+<li>Pick some particles with the wand.</li>
+<li>Let the program find the others.</li>
+<li>Set the size limits and correct the clumps.</li>
 </ul>
-<p><strong>Where to read more</strong></p>
-<p><a href="#flight">Flight recorder</a> -
-<a href="#flight.turntable">Turntable</a> -
-<a href="#flight.play">Play</a> -
-<a href="#flight.loop">Loop</a> -
-<a href="#flight.add-key">Add key</a> -
-<a href="#flight.export-movie">Export movie</a> -
-<a href="#export.size">Size</a> -
-<a href="#export.quality">Movie quality</a> -
-<a href="#export.go">Choose file and export</a> -
-<a href="#export.done.play">Play in web browser</a> -
-<a href="#tf.presets">Presets</a> -
-<a href="#viewport.carve">Carving</a></p>
+<p><strong>Before you start</strong></p>
+<ul>
+<li>Do <a href="#tutorial.1">Tutorial 1</a> first. You need no project and no classifier.</li>
+<li>Open <code>specimen_05</code> on the <strong>3D view</strong> tab. Click <strong>Front</strong> and zoom in.</li>
+<li>Set the <strong>Window</strong> to 0.25 and 1. Close all sections except <strong>Render</strong> and <strong>Pick</strong>.</li>
+</ul>
+<p>This region is a thin sheet with veins. Particles sit on it as bright spots.</p>
+<h3 id="show-only-the-particles">Show only the particles</h3>
+<ol>
+<li>
+<p>In the <strong>Render</strong> section, set <strong>Mode</strong> to <strong>Max intensity (MIP)</strong>.</p>
+<p>The particles are white.</p>
+</li>
+<li>
+<p>Set <strong>Mode</strong> to <strong>Isosurface</strong>.</p>
+</li>
+<li>
+<p>Set the lower <strong>Window</strong> value to <code>0.8</code>.</p>
+<p>Only the brightest objects stay. The sheet is gone.</p>
+</li>
+</ol>
+<p>Here the particles are brighter than all else. So you do not need a classifier.</p>
+<p><img alt="The 3D view in Isosurface with a high window: small grey objects on black." src="img/08/t11-isosurface.png"></p>
+<p><em>Only the brightest objects stay.</em></p>
+<h3 id="pick-then-find">Pick, then find</h3>
+<ol start="4">
+<li>Close the section <strong>Render</strong>.</li>
+<li>In the section <strong>Pick</strong>, click <strong>Wand</strong>.</li>
+<li>
+<p>Click three particles of a usual size.</p>
+<p>Each one turns amber. The count is <strong>3 particles</strong>.</p>
+</li>
+<li>
+<p>Click <strong>Find all like these</strong>.</p>
+<p>The program looks for objects with a similar size and grey value. It says <strong>97 particles</strong>. Found objects are pale blue, and clumps are violet.</p>
+</li>
+<li>
+<p>Read <strong>Found by the program</strong>.</p>
+<p>It found 110 more objects. Many are very small: tiny hairs or noise. At this voxel size nobody can tell.</p>
+</li>
+</ol>
+<p><img alt="The 3D view after Find all like these: amber picks, pale blue found objects and violet clumps." src="img/08/t11-found.png"></p>
+<p><em>The result of </em><em>Find all like these</em><em>.</em></p>
+<p class="note"><strong>NOTE:</strong> Pick particles of a usual size. A very large pick becomes a clump, and it is then not in the review queue.</p>
+<h3 id="set-the-limits-and-correct-the-clumps">Set the limits and correct the clumps</h3>
+<ol start="9">
+<li>Close the section <strong>Pick</strong>.</li>
+<li>
+<p>In the section <strong>Count</strong>, set <strong>One particle</strong> to <code>28</code> and <code>90</code> µm.</p>
+<p>These are the limits of Tutorial 9. The count is <strong>51 particles</strong>, with 29 particles in 10 clumps.</p>
+</li>
+<li>
+<p>Close the section <strong>Count</strong>.</p>
+</li>
+<li>
+<p>In the section <strong>Review</strong>, click the first clump.</p>
+<p>The violet objects are large single particles. The program calls them clumps because of their volume.</p>
+</li>
+<li>
+<p>Look at each clump.</p>
+</li>
+<li>
+<p>Click <strong>It is one</strong> for each clump.</p>
+<p>After 10 clicks, no clump is left in the queue.</p>
+</li>
+<li>
+<p>Open the section <strong>Count</strong>.</p>
+<p>The count is <strong>32 particles</strong>.</p>
+</li>
+</ol>
+<p><img alt="The count of 32 particles and the coloured objects." src="img/08/t11-count.png"></p>
+<p><em>The count after the decisions about the clumps.</em></p>
+<p>A count by eye gave 36 clear particles on this sheet. 30 of them are in the 32. Of the six missing particles, five are a little below 28 µm and one is too long. The limits decide.</p>
+<p>The queue still lists other objects that are close to a limit. Look at them too before you use a count.</p>
+<h3 id="keep-the-result">Keep the result</h3>
+<ol start="16">
+<li>
+<p>Click <strong>Export table...</strong> to save the table.</p>
+<p>Without a project, <strong>Save result</strong> is grey, with a reason below it. To save the count, open a scan of a project.</p>
+</li>
+</ol>
+<p>Picking is fast for one scan. For many scans, a classifier does the same work each time.</p>
+<p>For the controls, see <a href="#count.pick">Pick</a>, <a href="#count.pick.find">Find all like these</a>, <a href="#count.limit.min">Limits</a>, <a href="#count.review">Review</a> and <a href="#render.mode">Mode</a>.</p>
+<hr>
+<p><a id="tutorial.12"></a></p>
+<h2 id="tutorial-12-compare-groups">Tutorial 12: Compare groups</h2>
+<p><video controls preload="none" poster="img/08/video-12.jpg" aria-label="Video 12: Compare groups. A frame of the video with the title."><source src="video/12-compare-groups.mp4" type="video/mp4"></video></p>
+<p><em>Click the picture to play the video (4:05).</em></p>
+<p><strong>What this tutorial shows</strong></p>
+<ul>
+<li>Put the scans into groups.</li>
+<li>See when there are too few scans.</li>
+<li>Read the dot plot, the test and the pairs.</li>
+<li>Export the numbers with their origin.</li>
+</ul>
+<p><strong>Before you start</strong></p>
+<ul>
+<li>Do <a href="#tutorial.9">Tutorial 9</a> and <a href="#tutorial.10">Tutorial 10</a> first. All 12 scans have a count.</li>
+</ul>
+<p>The 12 scans are 12 regions of one specimen. They are grouped by the kind of part, to show how a comparison works. A real study needs separate specimens.</p>
+<p>Six regions are parts with hairs, and six are parts of a thin sheet. The question of the example is: do the parts with hairs hold more particles?</p>
+<h3 id="make-the-groups">Make the groups</h3>
+<ol>
+<li>Click the <strong>Datasets</strong> tab.</li>
+<li>Click <strong>Groups...</strong>.</li>
+<li>Type <code>Hairy part</code>.</li>
+<li>Press <code>Enter</code>.</li>
+<li>Type <code>Thin sheet</code>.</li>
+<li>Press <code>Enter</code>.</li>
+<li>Click <strong>Close</strong>.</li>
+<li>In the column <strong>Group</strong>, choose <strong>Hairy part</strong> for <code>specimen_03</code>, <code>04</code>, <code>06</code>, <code>07</code>, <code>08</code> and <code>09</code>.</li>
+<li>
+<p>Choose <strong>Thin sheet</strong> for <code>specimen_05</code>.</p>
+<p>An amber box says that with these sizes no test can give a result below 0.05.</p>
+</li>
+</ol>
+<p><img alt="The Datasets table with six scans in one group, one in the other, and the amber warning." src="img/08/t12-warning.png"></p>
+<p><em>Six scans in one group and one scan in the other group are not enough.</em></p>
+<ol start="10">
+<li>
+<p>Choose <strong>Thin sheet</strong> for <code>specimen_10</code> to <code>specimen_14</code>.</p>
+<p>The warning goes away when the group has three scans. The groups now have 6 and 6 scans.</p>
+</li>
+</ol>
+<h3 id="read-the-dot-plot-and-the-test">Read the dot plot and the test</h3>
+<ol start="11">
+<li>
+<p>Click the <strong>Compare</strong> tab.</p>
+<p>Each dot is one scan. The line is the median, the middle value of the group. The medians are 168.5 and 17 particles.</p>
+</li>
+</ol>
+<p><img alt="The Compare tab: two groups of dots with their medians, and the test at the right." src="img/08/t12-compare.png"></p>
+<p><em>Look at the dots first, then at the test.</em></p>
+<p>The test is <strong>Mann-Whitney U</strong>, with U 34 and <strong>p 0.00866 (exact)</strong>. The test asks how often chance alone would give a difference this large. Here it is less than 1 time in 100.</p>
+<p>The <strong>Effect</strong> is -0.89 (rank-biserial correlation). The effect says how clear the order is. Near -1, almost each sheet has fewer particles than each hairy part.</p>
+<ol start="12">
+<li>
+<p>In the section <strong>Compare</strong>, click <strong>Mean particle diameter (µm)</strong>.</p>
+<p>The medians are 35.24 and 34.05 µm, and <strong>p</strong> is 0.662.</p>
+</li>
+</ol>
+<p>A large p does not show that the groups are the same. It says only that this test found no difference.</p>
+<ol start="13">
+<li>Click <strong>Particles per specimen</strong>.</li>
+<li>
+<p>Select <strong>Only reviewed counts</strong>.</p>
+<p>One scan is left, and no test is possible. The list shows why each other scan is left out.</p>
+</li>
+<li>
+<p>Clear <strong>Only reviewed counts</strong>.</p>
+</li>
+</ol>
+<p class="caution"><strong>CAUTION:</strong> This is an example, not a finding. The regions are parts of one specimen and have different sizes. Eleven counts are not reviewed.</p>
+<h3 id="group-the-scans-in-a-second-way">Group the scans in a second way</h3>
+<ol start="16">
+<li>Click the <strong>Datasets</strong> tab.</li>
+<li>Click <strong>Add factor...</strong>.</li>
+<li>Type the name <code>Shape</code>.</li>
+<li>Type the groups <code>Narrow hairy, Wide hairy, Sheet</code>.</li>
+<li>Click <strong>Add factor</strong>.</li>
+<li>Click <strong>Close</strong>.</li>
+<li>In the column <strong>Shape</strong>, choose <strong>Narrow hairy</strong> for <code>specimen_03</code>, <code>04</code>, <code>06</code> and <code>07</code>.</li>
+<li>Choose <strong>Wide hairy</strong> for <code>specimen_08</code> and <code>09</code>.</li>
+<li>Choose <strong>Sheet</strong> for <code>specimen_05</code> and <code>specimen_10</code> to <code>specimen_14</code>.</li>
+<li>Click the <strong>Compare</strong> tab.</li>
+<li>
+<p>In <strong>Group by</strong>, choose <strong>Shape</strong>.</p>
+<p>Three groups need another test: <strong>Kruskal-Wallis</strong>, with H 7.82 and p 0.00519.</p>
+</li>
+</ol>
+<p>This p says that at least one group differs, not which one. For that, look at the table <strong>Pairs of groups</strong>.</p>
+<ol start="27">
+<li>
+<p>Read the column <strong>p (Holm)</strong>.</p>
+<p>The three values are 0.143, 0.114 and 0.143.</p>
+</li>
+</ol>
+<p><strong>p (Holm)</strong> is corrected, because three tests have more chances to be wrong by luck. The pair <strong>Narrow hairy</strong> and <strong>Sheet</strong> has p 0.0381, and 0.114 after the correction. No pair is below 0.05. The groups are too small: one of them has only 2 scans.</p>
+<p><img alt="The plot of three groups and the table Pairs of groups with the column p (Holm)." src="img/08/t12-pairs.png"></p>
+<p><em>Three groups and the corrected pairs.</em></p>
+<h3 id="export-the-numbers">Export the numbers</h3>
+<ol start="28">
+<li>
+<p>Read the section <strong>Where the numbers come from</strong>.</p>
+<p>It says which classifier, which limits and which scans made the numbers.</p>
+</li>
+<li>
+<p>Click <strong>Export table...</strong>.</p>
+<p>One CSV file gets the values, the test and all these lines.</p>
+</li>
+</ol>
+<p>Group the scans, look at the dots first, then at the test.</p>
+<p>For the controls, see <a href="#project.groups">Groups</a>, <a href="#project.groups.sizes">Group sizes</a>, <a href="#compare">Compare</a>, <a href="#compare.test">Test</a>, <a href="#compare.pairs">Pairs</a>, <a href="#compare.reviewed">Only reviewed counts</a> and <a href="#compare.sources">Where the numbers come from</a>.</p>
+<hr>
+<p><a id="tutorial.13"></a></p>
+<h2 id="tutorial-13-updates-sharing-and-speed">Tutorial 13: Updates, sharing and speed</h2>
+<p><video controls preload="none" poster="img/08/video-13.jpg" aria-label="Video 13: Updates, sharing and speed. A frame of the video with the title."><source src="video/13-updates-sharing-speed.mp4" type="video/mp4"></video></p>
+<p><em>Click the picture to play the video (2:14).</em></p>
+<p><strong>What this tutorial shows</strong></p>
+<ul>
+<li>Get a new version and go back.</li>
+<li>Share a project with another person.</li>
+<li>Test the speed of your computer.</li>
+</ul>
+<p><strong>Before you start</strong></p>
+<ul>
+<li>Do <a href="#tutorial.5">Tutorial 5</a> first for the part about projects.</li>
+</ul>
+<h3 id="share-a-project">Share a project</h3>
+<p>Two persons can use one project on a shared folder, but only one can change it at a time.</p>
+<ol>
+<li>
+<p>Open a project that another program has open.</p>
+<p>The window <strong>The project is in use</strong> opens. It says who has the project open, on which computer and since when.</p>
+</li>
+</ol>
+<p><img alt="The window The project is in use with the user, the computer, the time and the button Open read-only." src="img/08/t13-inuse.png"></p>
+<p><em>The window shows who has the project open.</em></p>
+<ol start="2">
+<li>
+<p>Click <strong>Open read-only</strong>.</p>
+<p>You can open scans, compare and export. Controls that change the project are grey.</p>
+</li>
+</ol>
+<p><img alt="The Datasets tab of a project that is open read-only." src="img/08/t13-readonly.png"></p>
+<p><em>A project that is open read-only.</em></p>
+<ol start="3">
+<li>To change the project, ask the other person to close it.</li>
+<li>Click <strong>Project</strong>, then <strong>Close project</strong>.</li>
+<li>Open the project again.</li>
+</ol>
+<p>After a crash, the lock ends by itself. It ends at once on the same computer, and after 1 hour on another computer.</p>
+<h3 id="updates-2">Updates</h3>
+<ol start="6">
+<li>
+<p>Click <strong>Help</strong>.</p>
+<p>RVox looks for a new version once a day. You can also click <strong>Check for updates...</strong>.</p>
+</li>
+</ol>
+<p>RVox shows what changed before it installs. It keeps the version that you had.</p>
+<ol start="7">
+<li>
+<p>Click <strong>What's new...</strong>.</p>
+<p>The window lists the changes of each version. It needs no network.</p>
+</li>
+</ol>
+<p><img alt="The window What's new with the changes of a version." src="img/08/t13-whatsnew.png"></p>
+<p><em>The window </em><em>What's new</em><em>.</em></p>
+<ol start="8">
+<li>Close the window.</li>
+<li>
+<p>Click <strong>Help</strong> and find <strong>Go back to the previous version...</strong>.</p>
+<p>After an update, this entry brings the old version back. It is grey when no update was made.</p>
+</li>
+</ol>
+<h3 id="test-the-speed">Test the speed</h3>
+<ol start="10">
+<li>Open a command window.</li>
+<li>
+<p>Type <code>rvox diagnostics --benchmark</code> and press <code>Enter</code>.</p>
+<p>The test needs less than a minute.</p>
+</li>
+<li>
+<p>Read the line <strong>Run over a whole scan</strong>.</p>
+<p>It says how many voxels get a class in one second.</p>
+</li>
+</ol>
+<p>The test computer of the video, with 2 graphics cards, did 822 million voxels per second. At that speed, a scan with 1000 million voxels needs a little more than 1 second. Your computer gives other numbers.</p>
+<p>For the controls, see <a href="#project.lock">Project lock</a>, <a href="#update">Update</a>, <a href="#update.go-back">Go back</a> and <a href="#diagnostics">Speed test</a>.</p>
 <hr>
 <p><a id="see-also"></a></p>
 <h2 id="see-also-6">See also</h2>
 <ul>
-<li><a href="#dataset">Get started</a></li>
-<li><a href="#viewport">3D view</a></li>
-<li><a href="#tf">Transfer function</a></li>
-<li><a href="#flight">Flight recorder and export</a></li>
-<li><a href="#slice">Slice view</a></li>
-<li><a href="#measure">Measure</a></li>
-<li><a href="#menu">Menus and tools</a></li>
+<li><a href="#chapter-01">Get started</a></li>
+<li><a href="#chapter-02">3D view</a></li>
+<li><a href="#chapter-06">Measure</a></li>
+<li><a href="#chapter-09">Analysis: count objects and compare groups</a></li>
 </ul></section>
 <section id="chapter-09"><h1>Analysis: count objects and compare groups</h1>
 <p>This chapter shows how to count particles in many scans and how to compare groups of specimens. You make a project, train a classifier, count the objects of each scan and compare the groups. You can also pick and count objects in one open dataset without a project.</p>
@@ -6693,7 +6967,7 @@ In the read-only mode the project tree shows <strong>Read-only: nothing can be c
 </tbody>
 </table>
 <p><a id="run-on-all"></a></p>
-<h3 id="run-on-all-2">Run on all</h3>
+<h3 id="run-on-all-3">Run on all</h3>
 <p class="short"><strong>In short:</strong> <strong>Run on all...</strong> counts one scan after the other, so that you do not open each scan yourself.</p>
 <p><img alt="The window Run on all scans over the table of the Datasets tab" src="img/09/run-all.png"></p>
 <p><em>The window </em><em>Run on all scans</em><em>. Two scans of the demo project have no result.</em></p>
