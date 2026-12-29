@@ -1,0 +1,49 @@
+# The four palettes of View > Palette, on the 3D view and on the Analysis tab. The program must
+# have sections with a warning, so a scan is loaded at half resolution. No dataset and no project
+# are needed: do NOT set RVOX_ANALYSIS_PROJECT.
+#
+#   rvox --tour docs/dev/tours/layout-palettes.tour --tour-out out/palettes
+
+window 1600 900
+phantom 96
+wait loaded
+camera iso
+wait settled
+section "Clipping" open
+section "Dataset" close
+wait 0.5
+shot palette-1-standard-3d caption=off cursor=off
+menu View
+click menu.view.palette
+wait 0.5
+shot palette-0-menu caption=off
+click menu.view.palette.safe
+wait 0.5
+shot palette-2-safe-3d caption=off cursor=off
+step train
+wait settled
+click train.paint
+wait 0.5
+shot palette-2-safe-analysis caption=off cursor=off
+key Esc
+menu View
+click menu.view.palette
+click menu.view.palette.contrast
+wait 0.5
+shot palette-3-contrast-analysis caption=off cursor=off
+tab 3d
+wait settled
+shot palette-3-contrast-3d caption=off cursor=off
+menu View
+click menu.view.palette
+click menu.view.palette.grey
+wait 0.5
+shot palette-4-grey-3d caption=off cursor=off
+step count
+wait settled
+shot palette-4-grey-analysis caption=off cursor=off
+menu View
+click menu.view.palette
+click menu.view.palette.standard
+wait 0.5
+shot palette-1-standard-analysis caption=off cursor=off

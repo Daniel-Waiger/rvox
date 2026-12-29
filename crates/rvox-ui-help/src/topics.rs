@@ -288,7 +288,7 @@ pub(crate) const ALL: &[Topic] = &[
     t("measure.new-label", "Label new measurements as", "Each new measurement gets this label. Measurements with one label form one structure."),
     t("measure.new-label.pick", "Labels in use", "Choose a label that you already use."),
     t("measure.new-label.clear", "Clear", "New measurements get no label."),
-    t("measure.tool.pointer", "Pointer", "Click a shape to select it. Drag with the middle button to move the slice."),
+    t("measure.tool.pointer", "Pointer", "No tool: drag to move the image. Click a shape to select it. Esc comes back to this."),
     t("measure.tool.line", "Line", "Press, drag and release to measure a straight line."),
     t("measure.tool.freehand", "Freehand", "Press and draw a free line. Release to finish."),
     t("measure.tool.polygon", "Polygon", "Click each corner. Double-click or press Enter to close the shape."),

@@ -149,6 +149,13 @@ pub fn tint(c: Color32) -> Color32 {
     Color32::from_rgb(l(c.r()), l(c.g()), l(c.b()))
 }
 
+/// The colour of the heading of a group: nearer to the group colour than [`tint`], 35 % of the way
+/// to white.
+pub fn heading(c: Color32) -> Color32 {
+    let l = |v: u8| (f32::from(v) + 0.35 * (255.0 - f32::from(v))).round() as u8;
+    Color32::from_rgb(l(c.r()), l(c.g()), l(c.b()))
+}
+
 /// Start colours of the classes, in the order in which new classes take them. The first three
 /// differ clearly in lightness, not only in hue. Colours that a project holds are never changed.
 pub fn class_colors(p: Palette) -> [Rgb; 9] {
@@ -279,10 +286,12 @@ mod tests {
     fn no_colour_comes_near_the_warning_colour_for_any_kind_of_colour_vision() {
         for p in Palette::ALL {
             let mut nearest = (f64::INFINITY, String::new());
-            for s in TABLE.iter().chain(&GROUPS) {
-                let c = s.color(p);
-                // The header, the pointed-at header, and the light version for text and bars.
-                for (what, c) in [("", c), (" under the pointer", crate::sections::hover_color(c)), (" as light text", tint(c))] {
+            // The header, the pointed-at header, and the light version for text and bars; of a
+            // group the bar and the heading.
+            let sections = TABLE.iter().map(|s| (s, [s.color(p), crate::sections::hover_color(s.color(p)), tint(s.color(p))]));
+            let groups = GROUPS.iter().map(|s| (s, [s.color(p), s.color(p), heading(s.color(p))]));
+            for (s, colors) in sections.chain(groups) {
+                for (what, c) in ["", " under the pointer", " as light text"].into_iter().zip(colors) {
                     let (d, vision) = worst(c, WARN);
                     assert!(d >= FAR_FROM_WARN, "{}: {}{what} is only {d:.1} from the warning colour with {vision}", p.label(), s.name);
                     if d < nearest.0 {

@@ -1,0 +1,122 @@
+# The rules for the tools that take the mouse: one tool at a time; it goes off on another tab, in
+# another step and when the section of another tool opens; it stays on when its own section is
+# folded; Esc switches it off; Space moves the view and keeps it. No dataset and no project are
+# needed: do NOT set RVOX_ANALYSIS_PROJECT.
+#
+#   rvox --tour docs/dev/tours/layout-tool-rules.tour --tour-out out/tools
+#
+# The tour fails when the chip in the status bar is there or not there against a rule.
+
+window 1600 900
+phantom 96
+wait loaded
+
+# ---- a measuring tool on the slices ---------------------------------------------------------
+tab slices
+wait settled
+click measure.tool.wand
+wait target text:"Magic wand on · Esc to stop" timeout=3
+move slice.xy:0.6,0.5
+wait 0.3
+shot tools-01-wand-chip caption=off
+# Its own section can be folded: the tool stays.
+click region.section.measure
+wait 0.5
+wait target status.tool timeout=3
+shot tools-02-folded-stays caption=off cursor=off
+click region.section.measure
+# Space: a left drag moves the picture, and nothing is measured.
+move slice.xy:0.5,0.5
+hold space
+wait target text:"Magic wand on · moving the view" timeout=3
+# (Places of the view, not of the slice: the slice moves with the drag.)
+drag region.slice@0.5,0.5 region.slice@0.58,0.54 dur=0.6
+shot tools-03-space-pans caption=off
+release space
+wait target text:"Magic wand on · Esc to stop" timeout=3
+wait target text:"No measurements yet. Pick Line, Freehand, Polygon or Magic wand above and draw on the slice." timeout=1
+# The tool is back: a click measures.
+click slice.xy:0.76,0.5
+wait gone text:"No measurements yet. Pick Line, Freehand, Polygon or Magic wand above and draw on the slice." timeout=5
+# Esc switches it off.
+key Esc
+wait gone status.tool timeout=3
+shot tools-04-esc caption=off cursor=off
+# Another tab switches it off, also when the user comes back.
+click measure.tool.line
+wait target text:"Line on · Esc to stop" timeout=3
+click region.tab.3d
+wait gone status.tool timeout=3
+click region.tab.slice
+wait 0.5
+wait gone status.tool timeout=1
+
+# ---- the outline of a crop region in the 3D view --------------------------------------------
+click region.tab.3d
+wait settled
+section "Dataset" close
+section "Render" close
+section "Colours" close
+section "Crop region" open
+wait 0.5
+click crop.add.freeform
+wait target text:"Outline on · Esc to stop" timeout=3
+move region.viewport@0.5,0.5
+wait 0.3
+shot tools-05-outline caption=off
+# Space turns the view; no line is drawn.
+hold space
+drag region.viewport@0.4,0.5 region.viewport@0.55,0.52 dur=0.6
+release space
+wait target text:"Outline on · Esc to stop" timeout=3
+# The section of another tool switches it off.
+click region.section.movie
+wait gone status.tool timeout=3
+shot tools-06-other-section caption=off cursor=off
+
+# ---- the tools of the Analysis steps --------------------------------------------------------
+step train
+wait settled
+click train.paint
+wait target text:"Brush on · Esc to stop" timeout=3
+move slice.xy:0.6,0.5
+wait 0.3
+shot tools-07-brush caption=off
+drag slice.xy:0.72,0.50 slice.xy:0.77,0.50 dur=0.5
+# The step folds: the brush stays on. A click opens it again.
+click region.section.train
+wait 0.5
+wait target status.tool timeout=1
+shot tools-08-step-folded caption=off cursor=off
+click region.section.train
+wait 0.5
+# One tool at a time: the wipe line takes over from the brush.
+fold train open
+wait 0.5
+wheel train.brush -8
+wait 0.5
+click train.overlay.wipe
+wait target text:"Wipe line on · Esc to stop" timeout=3
+shot tools-09-wipe caption=off
+# Another step switches it off.
+click region.section.count
+wait gone status.tool timeout=3
+fold train close
+# The pick tools of the step Count.
+fold count.by-hand open
+wait 0.5
+wait settled
+click count.pick.wand
+wait target text:"Wand on · Esc to stop" timeout=3
+move region.viewport@0.45,0.5
+wait 0.3
+shot tools-10-pick caption=off
+hold space
+drag region.viewport@0.4,0.5 region.viewport@0.55,0.52 dur=0.6
+wait target text:"Wand on · moving the view" timeout=1
+release space
+wait target count.pick.wand timeout=1
+wait target text:"No picks yet. Pick a few particles with Wand or Spray." timeout=1
+# The other picture of the same step: the wand works in 3D only.
+click text:"Slices" 
+wait gone status.tool timeout=3

@@ -6,7 +6,7 @@
 //! The colours are in `palette.rs`.
 
 pub use crate::palette::color_of;
-use crate::palette::tint;
+use crate::palette::{heading, tint};
 use egui::{Color32, CursorIcon, Frame, Margin, Pos2, Rect, Sense, Shape, Stroke, Ui, Vec2, epaint::CornerRadiusF32};
 
 /// Header text colour.
@@ -188,7 +188,7 @@ pub fn group<R>(ui: &mut Ui, name: &str, topic: &str, add_sections: impl FnOnce(
     let top = ui.cursor().top();
     let out = Frame::new().inner_margin(Margin { left: GROUP_INDENT as i8, ..Margin::ZERO }).show(ui, |ui| {
         ui.set_width(ui.available_width());
-        let heading = egui::RichText::new(name).size(13.5).strong().color(tint(color));
+        let heading = egui::RichText::new(name).size(14.0).strong().color(heading(color));
         rvox_ui_help::tip(ui.label(heading), topic);
         add_sections(ui)
     });
@@ -352,9 +352,8 @@ mod tests {
     #[test]
     fn result_lines_and_group_headings_are_readable_on_the_panel() {
         for p in Palette::ALL {
-            for s in TABLE.iter().chain(&GROUPS) {
-                let c = tint(s.color(p));
-                assert!(contrast(c, PANEL) >= 4.5, "{} {}: {}", p.label(), s.name, contrast(c, PANEL));
+            for c in TABLE.iter().map(|s| tint(s.color(p))).chain(GROUPS.iter().map(|s| heading(s.color(p)))) {
+                assert!(contrast(c, PANEL) >= 4.5, "{} {c:?}: {}", p.label(), contrast(c, PANEL));
             }
             // The group bars have no text on them, but they must be seen.
             for s in &GROUPS {

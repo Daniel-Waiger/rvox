@@ -60,6 +60,8 @@ pub struct CountView {
     pub class: Option<usize>,
     /// Why no class is counted; empty = nothing to say.
     pub class_warning: String,
+    /// Colour of the bars that count: the light colour of the step (transparent: light grey).
+    pub accent: Color32,
     /// Why the count cannot be stored in a project; `None` = it can.
     pub save_blocked: Option<String>,
     pub run: Option<RunView>,
@@ -299,7 +301,8 @@ struct Limits {
 
 /// The bars and limit lines of one histogram. A drag of a line moves that limit (a plain click
 /// does not, so that the count cannot change by accident). Returns true when a drag ended.
-fn limit_plot(ui: &mut Ui, bins: &[Bin], limits: &mut Limits, drag_upper: &mut Option<bool>, topic: &str) -> bool {
+fn limit_plot(ui: &mut Ui, bins: &[Bin], limits: &mut Limits, drag_upper: &mut Option<bool>, accent: Color32, topic: &str) -> bool {
+    let bar_color = if accent == Color32::TRANSPARENT { Color32::from_gray(225) } else { accent };
     let (area, resp) = ui.allocate_exact_size(vec2(ui.available_width().min(420.0), 96.0), Sense::click_and_drag());
     let resp = tip(resp, topic);
     let plot = Rect::from_min_max(area.min + vec2(4.0, 4.0), area.max - vec2(4.0, 16.0));
@@ -345,7 +348,7 @@ fn limit_plot(ui: &mut Ui, bins: &[Bin], limits: &mut Limits, drag_upper: &mut O
     let cut = beyond.zip(limits.upper).is_some_and(|(v, upper)| v > upper);
     for (i, (bar, inside)) in g.bars.iter().enumerate() {
         let inside = *inside && !(cut && i + 1 == g.bars.len());
-        p.rect_filled(*bar, 1.0, if inside { Color32::from_rgb(0xff, 0xb0, 0x20) } else { Color32::from_gray(106) });
+        p.rect_filled(*bar, 1.0, if inside { bar_color } else { Color32::from_gray(106) });
     }
     let lines = [limits.lower.map(|v| g.x_of(v)), limits.upper.map(|v| x_upper(&g, v))];
     for x in lines.into_iter().flatten() {
@@ -377,9 +380,9 @@ fn committed(r: &egui::Response) -> bool {
 
 fn histogram(ui: &mut Ui, view: &CountView, state: &mut CountState) -> Option<CountAction> {
     let mut action = None;
-    ui.add(egui::Label::new(egui::RichText::new("Diameter of every object, µm. Amber bars are counted as one particle.").small()).wrap());
+    ui.add(egui::Label::new(egui::RichText::new("Diameter of every object, µm. The bright bars are counted as one particle.").small()).wrap());
     let mut limits = Limits { lower: Some(state.min_um), upper: Some(state.max_um), beyond: None };
-    let released = limit_plot(ui, &view.histogram, &mut limits, &mut state.drag_upper, "count.histogram");
+    let released = limit_plot(ui, &view.histogram, &mut limits, &mut state.drag_upper, view.accent, "count.histogram");
     (state.min_um, state.max_um) = (limits.lower.unwrap_or(0.0), limits.upper.unwrap_or(f64::INFINITY));
     if released {
         action = Some(CountAction::SetLimits { min_um: state.min_um, max_um: state.max_um });
@@ -426,7 +429,7 @@ fn shape(ui: &mut Ui, view: &CountView, state: &mut CountState) -> Option<CountA
         ui.add_space(4.0);
         ui.add(egui::Label::new(egui::RichText::new("Sphericity of every object (1 = ball).").small()).wrap());
         let mut limits = Limits { lower: Some(state.min_sphericity), upper: None, beyond: None };
-        let released = limit_plot(ui, &view.sphericity, &mut limits, &mut state.drag_round, "count.shape.sphericity.plot");
+        let released = limit_plot(ui, &view.sphericity, &mut limits, &mut state.drag_round, view.accent, "count.shape.sphericity.plot");
         state.min_sphericity = limits.lower.unwrap_or(0.0);
         if released {
             action = changed(state);
@@ -443,7 +446,7 @@ fn shape(ui: &mut Ui, view: &CountView, state: &mut CountState) -> Option<CountA
         ui.add_space(4.0);
         ui.add(egui::Label::new(egui::RichText::new("Elongation of every object (1 = as long as wide).").small()).wrap());
         let mut limits = Limits { lower: None, upper: Some(state.max_elongation), beyond: Some(view.longest) };
-        let released = limit_plot(ui, &view.elongation, &mut limits, &mut state.drag_long, "count.shape.elongation.plot");
+        let released = limit_plot(ui, &view.elongation, &mut limits, &mut state.drag_long, view.accent, "count.shape.elongation.plot");
         state.max_elongation = limits.upper.unwrap_or(f64::INFINITY);
         if released {
             action = changed(state);

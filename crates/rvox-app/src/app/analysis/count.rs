@@ -1976,6 +1976,7 @@ fn view_of(app: &RvoxApp) -> CountView {
         out_round: s.lists.out_by_shape.0,
         out_long: s.lists.out_by_shape.1,
         surface,
+        accent: crate::palette::tint(crate::palette::color_of("Count")),
         clump_rule: app.analysis.settings.as_ref().map(CountSettings::clump_rule),
         shape_start: {
             let start = rvox_objects::ObjectRules::default();

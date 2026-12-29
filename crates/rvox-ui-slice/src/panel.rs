@@ -143,7 +143,7 @@ impl Default for MeasurePanelState {
 /// One-line hint on how a tool works.
 pub fn tool_hint(tool: Tool) -> &'static str {
     match tool {
-        Tool::Pointer => "Click a shape to select it. Drag with the middle or right button to pan, Ctrl + wheel to zoom, double-click to fit.",
+        Tool::Pointer => "Drag to move the image (Ortho: the crosshair). Click a shape to select it. Ctrl + wheel zooms, a double-click fits.",
         Tool::Line => "Press, drag and release to measure a straight line.",
         Tool::Freehand => "Press and draw a free line; release to finish.",
         Tool::Polygon => "Click the corners; double-click, Enter or the first corner closes it. Backspace undoes, Esc cancels.",
