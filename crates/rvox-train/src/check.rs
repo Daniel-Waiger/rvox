@@ -212,6 +212,13 @@ fn answer(forest: &Forest, row: &[f32]) -> Result<usize> {
     Ok(best)
 }
 
+/// The class that `forest` gives each of the named rows of `samples`.
+pub(crate) fn row_answers(forest: &Forest, samples: &ScanSamples, rows: &[usize], cancel: &CancelToken) -> Result<Vec<usize>> {
+    let features = forest.num_features as usize;
+    cancel.check()?;
+    rows.iter().map(|&row| answer(forest, &samples.x[row * features..(row + 1) * features])).collect()
+}
+
 /// Rows of one stroke of the open scan that the sample holds, and the class of the stroke.
 pub(crate) struct OwnRows<'a> {
     pub samples: &'a ScanSamples,
@@ -229,6 +236,8 @@ pub(crate) fn held_out(
     opts: &TrainOptions,
     cancel: &CancelToken,
     progress: &rvox_core::Progress,
+    // The class that a forest gives each of the named rows of this scan.
+    answers: &dyn Fn(&Forest, &[usize]) -> Result<Vec<usize>>,
 ) -> Result<Score> {
     let started = std::time::Instant::now();
     let strokes = own.stroke_of_row.iter().max().map_or(0, |&m| m as usize + 1);
@@ -260,11 +269,9 @@ pub(crate) fn held_out(
         }
         let set = TrainingSet { num_features: features, num_classes: classes, x, y };
         let forest = rvox_forest::train(&set, opts, cancel)?.forest;
-        for (row, &s) in own.stroke_of_row.iter().enumerate() {
-            if fold_of[s as usize] == Some(fold) {
-                let got = answer(&forest, &own.samples.x[row * features..(row + 1) * features])?;
-                confusion.add(usize::from(own.samples.y[row]), got);
-            }
+        let held: Vec<usize> = (0..own.stroke_of_row.len()).filter(|&row| fold_of[own.stroke_of_row[row] as usize] == Some(fold)).collect();
+        for (&row, got) in held.iter().zip(answers(&forest, &held)?) {
+            confusion.add(usize::from(own.samples.y[row]), got);
         }
         progress.add(1);
     }

@@ -2,9 +2,10 @@
 
 use crate::compute::Compute;
 use crate::scan::CardForest;
+use crate::smooth::{Votes, grow};
 use rvox_core::{
-    Block, BlockF32, BlockU8, CancelToken, Dims, Error, FeatureSet, Forest, IntensityWindow, PixelClassifier, Result,
-    Volume, VoxelBox,
+    BitMask, Block, BlockF32, BlockU8, CancelToken, Dims, Error, FeatureSet, Forest, IntensityWindow, Neighbours,
+    PixelClassifier, Result, Volume, VoxelBox,
 };
 use rvox_features_gpu::GpuFeatures;
 use rvox_forest_gpu::GpuForest;
@@ -51,6 +52,8 @@ pub struct Predictor {
     forest: Forest,
     set: FeatureSet,
     window: IntensityWindow,
+    /// "Use the neighbours" of the classifier.
+    neighbours: Neighbours,
     gpu: Option<GpuParts>,
     /// More cards for a run over a whole scan.
     helpers: Vec<(wgpu::Device, wgpu::Queue)>,
@@ -100,6 +103,7 @@ impl Predictor {
             forest: forest.clone(),
             set: set.clone(),
             window,
+            neighbours: classifier.neighbours,
             gpu: None,
             helpers: compute.helpers.clone(),
             cards: OnceLock::new(),
@@ -138,6 +142,17 @@ impl Predictor {
         self.tile_limit = Some(side.max(1));
     }
 
+    /// How far the smoothing of this classifier reaches on each axis; all 0 without it.
+    pub(crate) fn reach(&self) -> [u32; 3] {
+        self.neighbours.reach(self.set.neighbourhood)
+    }
+
+    /// The classes of `region` with a mask: with smoothing the voxels outside it do not vote
+    /// and get no class. Without smoothing the mask changes nothing here; the caller cuts.
+    pub fn classify_inside(&self, volume: &Volume, region: VoxelBox, mask: Option<&BitMask>, cancel: &CancelToken) -> Result<Prediction> {
+        self.run_inside(volume, region, mask, cancel, region.voxels() <= UNCERTAINTY_MAX_VOXELS)
+    }
+
     /// Classes of the voxels of `region` (inside the volume). Tiles inside as the limits need.
     pub fn classify(&self, volume: &Volume, region: VoxelBox, cancel: &CancelToken) -> Result<Prediction> {
         self.run(volume, region, cancel, region.voxels() <= UNCERTAINTY_MAX_VOXELS)
@@ -148,7 +163,9 @@ impl Predictor {
         let limit = self.tile_limit.unwrap_or(u32::MAX);
         let Some(gpu) = &self.gpu else { return CPU_TILE_SIDE.min(limit) };
         let mut side = GPU_RUN_SIDE.min(limit);
-        while side > 16 && !self.fits(gpu, [side; 3]) {
+        // With smoothing the card holds the voxels around the tile too.
+        let reach = self.reach();
+        while side > 16 && !self.fits(gpu, [0, 1, 2].map(|a| side + 2 * reach[a])) {
             side = side.div_ceil(2);
         }
         side
@@ -160,7 +177,7 @@ impl Predictor {
     pub(crate) fn cards(&self) -> &[CardForest] {
         self.cards.get_or_init(|| {
             let Some(main) = &self.gpu else { return Vec::new() };
-            let first = match CardForest::new(&main.device, &main.queue, main.features.clone(), &self.forest) {
+            let first = match CardForest::new(&main.device, &main.queue, main.features.clone(), &self.forest, self.neighbours) {
                 Ok(Some(c)) => c,
                 Ok(None) => {
                     log::info!("the classifier is too large for the fast shader, the general one is used");
@@ -173,7 +190,7 @@ impl Predictor {
             };
             let mut cards = vec![first];
             for (device, queue) in &self.helpers {
-                let made = GpuFeatures::new(device, queue).and_then(|f| CardForest::new(device, queue, Arc::new(f), &self.forest));
+                let made = GpuFeatures::new(device, queue).and_then(|f| CardForest::new(device, queue, Arc::new(f), &self.forest, self.neighbours));
                 match made {
                     Ok(Some(c)) => cards.push(c),
                     Ok(None) => {}
@@ -211,6 +228,18 @@ impl Predictor {
         cancel: &CancelToken,
         gpu_uncertainty: bool,
     ) -> Result<Prediction> {
+        self.run_inside(volume, region, None, cancel, gpu_uncertainty)
+    }
+
+    /// [`run`](Self::run) with the mask of [`classify_inside`](Self::classify_inside).
+    pub(crate) fn run_inside(
+        &self,
+        volume: &Volume,
+        region: VoxelBox,
+        mask: Option<&BitMask>,
+        cancel: &CancelToken,
+        gpu_uncertainty: bool,
+    ) -> Result<Prediction> {
         cancel.check()?;
         let dims = volume.dims().as_array();
         let inside = (0..3).all(|a| region.origin[a].checked_add(region.size[a]).is_some_and(|end| end <= dims[a]));
@@ -219,6 +248,9 @@ impl Predictor {
         }
         if region.is_empty() {
             return Ok(Prediction { labels: Block::new(region.size), uncertainty: None, used_gpu: false });
+        }
+        if self.neighbours.smoothing() > 0 {
+            return self.run_smoothed(volume, region, mask, cancel);
         }
         if let Some(gpu) = &self.gpu {
             match self.run_gpu(gpu, volume, region, cancel, gpu_uncertainty) {
@@ -311,6 +343,68 @@ impl Predictor {
             }
         }
         Ok(Prediction { labels, uncertainty: unsure, used_gpu: true })
+    }
+
+    /// The smoothed classes: the votes of each tile and the voxels around it, then the sums on
+    /// the processor. A run over a whole scan sums on the card (`scan/smooth.wgsl`); the two
+    /// give the same classes.
+    fn run_smoothed(&self, volume: &Volume, region: VoxelBox, mask: Option<&BitMask>, cancel: &CancelToken) -> Result<Prediction> {
+        let reach = self.reach();
+        let grown = |t: [u32; 3]| [0, 1, 2].map(|a| t[a] + 2 * reach[a]);
+        let limit = self.tile_limit.unwrap_or(u32::MAX);
+        let side = if self.gpu.is_some() { GPU_RUN_SIDE.min(limit) } else { CPU_TILE_SIDE.min(limit) };
+        let fits = |t: [u32; 3]| match &self.gpu {
+            Some(gpu) => self.fits(gpu, grown(t)),
+            None => rvox_features::largest_input(&self.set, grown(t)) <= CPU_MAX_INPUT_VOXELS,
+        };
+        let tiles = plan_tiles(region, side, fits)
+            .ok_or_else(|| Error::invalid("the largest feature scale is too large, choose smaller scales"))?;
+        let mut labels: BlockU8 = Block::new(region.size);
+        let mut unsure: BlockF32 = Block::new(region.size);
+        let mut used_gpu = self.gpu.is_some();
+        for tile in tiles {
+            cancel.check()?;
+            let at = grow(tile, reach, volume.dims());
+            let votes = match self.votes_gpu(volume, at, cancel) {
+                Some(Ok(v)) => v,
+                Some(Err(Error::Cancelled)) => return Err(Error::Cancelled),
+                other => {
+                    if let Some(Err(e)) = other {
+                        self.fell_back(&e);
+                    }
+                    used_gpu = false;
+                    let features = rvox_features::compute_region(volume, at, &self.set, self.window, cancel)?;
+                    let probs = rvox_forest::predict_blocks(&self.forest, &features, cancel)?;
+                    Votes::from_probs(at, probs.len(), |c, v| probs[c].data[v])
+                }
+            };
+            let (classes, u) = votes.smooth(tile, reach, mask);
+            paste(&mut labels, region, tile, &classes);
+            paste(&mut unsure, region, tile, &u);
+        }
+        Ok(Prediction { labels, uncertainty: Some(unsure), used_gpu })
+    }
+
+    /// The votes of a box from the graphics card: with the fast shader, else with the general
+    /// one. `None`: there is no card.
+    fn votes_gpu(&self, volume: &Volume, at: VoxelBox, cancel: &CancelToken) -> Option<Result<Votes>> {
+        let gpu = self.gpu.as_ref()?;
+        if let Some(card) = self.cards().first() {
+            return Some(card.votes(volume, at, &self.set, self.window, cancel));
+        }
+        Some((|| {
+            let features = if self.set.is_reduced() {
+                let levels = rvox_features::tile_levels(volume, at, &self.set, self.window)?;
+                gpu.features.compute_levels_to_buffer(&levels, self.window, &self.set)?
+            } else {
+                let raw = rvox_features::tile_input_raw(volume, at, &self.set);
+                gpu.features.compute_raw_to_buffer(&raw, self.window, &self.set)?
+            };
+            let prediction = gpu.forest.predict(&features.buffer, features.voxels, features.channels)?;
+            let probs = gpu.forest.read_probs(&prediction)?;
+            let n = at.voxels();
+            Ok(Votes::from_probs(at, prediction.classes as usize, |c, v| probs[c * n + v]))
+        })())
     }
 
     fn run_cpu(&self, volume: &Volume, region: VoxelBox, cancel: &CancelToken) -> Result<Prediction> {

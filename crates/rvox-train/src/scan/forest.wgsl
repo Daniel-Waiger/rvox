@@ -5,7 +5,11 @@
 // * a workgroup is a block of 4 x 4 x 4 neighbours, which walk down the trees alike,
 // * a voxel stops when the trees that are left cannot change its class any more.
 //
-// CHANNELS, CLASSES and TREES are written in front of this text by `forest.rs`.
+// CHANNELS, CLASSES, TREES, VOTES and WORDS are written in front of this text by `forest.rs`.
+//
+// With VOTES (for "Smooth the result") every tree is walked and the result is not one class but
+// the votes of each voxel: WORDS words of 4 bytes, byte 0 the class of the voxel (index + 1),
+// byte 1 + c the share of the trees for class c, `round(255 * sum[c] / TREES)`.
 
 struct Params {
     size: vec3<u32>,   // voxels of the tile
@@ -90,7 +94,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
                 second = sum[c];
             }
         }
-        clear = first - max(second, 0.0) > f32(TREES - t) * 1.002 + 0.05;
+        clear = !VOTES && first - max(second, 0.0) > f32(TREES - t) * 1.002 + 0.05;
     }
     if (!clear) {
         // Two classes are nearly equal: decide with the same division as the reference.
@@ -103,6 +107,21 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
                 best_p = p;
             }
         }
+    }
+    if (VOTES) {
+        var word = best + 1u;
+        var at_word = voxel * WORDS;
+        for (var c = 0u; c < CLASSES; c++) {
+            let byte = (c + 1u) % 4u;
+            if (byte == 0u) {
+                atomicStore(&labels[at_word], word);
+                at_word++;
+                word = 0u;
+            }
+            word |= u32(min(sum[c] / f32(TREES), 1.0) * 255.0 + 0.5) << (8u * byte);
+        }
+        atomicStore(&labels[at_word], word);
+        return;
     }
     // The buffer starts at zero; byte x of a row, lowest byte of a word first.
     let byte = at.x + params.pitch * (at.y + params.size.y * at.z);

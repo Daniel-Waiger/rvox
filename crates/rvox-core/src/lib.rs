@@ -37,7 +37,7 @@ pub mod tf;
 pub mod threshold;
 pub mod volume;
 
-pub use analysis::{
+pub use analysis::{NeighbourUse, Neighbours, smoothing_words, 
     ANALYSIS_PROJECT_VERSION, AnalysisProject, Block, BlockF32, BlockU8, BlockU32, BorderNote, CLASS_CLUMP, CLASS_DEBRIS, CLASS_ELONGATED,
     CLASS_PARTICLE, ClassDef, ClassifierRef, DatasetEntry,
     FEATURE_VERSION, Factor, FeatureKind, FeatureSet, FeatureSpec, Forest, ForestNode, IntensityWindow, LABEL_NONE, LEAF,

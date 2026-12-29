@@ -185,6 +185,12 @@ impl ObjectTable {
         self.summary.counted_class = class.to_string();
     }
 
+    /// The radius of "Smooth the result" when the classes were made
+    /// ([`ResultSummary::smoothing`]); 0: not smoothed.
+    pub fn set_smoothing(&mut self, radius: u32) {
+        self.summary.smoothing = radius;
+    }
+
     /// Surface area of the specimen in square millimetres. A value that is not a number or
     /// is negative is stored as "unknown".
     pub fn set_surface_mm2(&mut self, area: Option<f64>) {
@@ -380,6 +386,7 @@ impl ObjectTable {
         let mut summary = summarize(&objects, stored.method.clone(), stored.single_volume_um3, stored.surface_mm2);
         summary.checked = stored.checked;
         summary.counted_class = stored.counted_class.clone();
+        summary.smoothing = stored.smoothing;
         // Numbers with decimals are compared with a small slack: JSON reading can change the
         // last digit.
         let mean_differs = match (summary.mean_diameter_um, stored.mean_diameter_um) {
@@ -402,8 +409,10 @@ impl ObjectTable {
         let method = std::mem::take(&mut self.summary.method);
         let checked = self.summary.checked;
         let counted_class = std::mem::take(&mut self.summary.counted_class);
+        let smoothing = self.summary.smoothing;
         self.summary = summarize(&self.objects, method, self.summary.single_volume_um3, self.summary.surface_mm2);
         self.summary.checked = checked;
         self.summary.counted_class = counted_class;
+        self.summary.smoothing = smoothing;
     }
 }

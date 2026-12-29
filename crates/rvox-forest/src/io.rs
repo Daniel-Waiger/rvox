@@ -106,6 +106,7 @@ mod tests {
                 oob_accuracy: Some(0.875),
                 seconds: 0.25,
             },
+            neighbours: Default::default(),
         }
     }
 

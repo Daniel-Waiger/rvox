@@ -102,5 +102,6 @@ pub fn classifier(set: &FeatureSet, noise: i32, samples: u32, wrong: u32) -> Pix
         forest,
         trained_voxel_um: 1.0,
         training: Default::default(),
+        neighbours: Default::default(),
     }
 }

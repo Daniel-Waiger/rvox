@@ -6,6 +6,8 @@
 //! `mask=ball`: a ball in the middle that keeps 20 % of the scan. `mask=noise`: every fifth voxel
 //! at random, so that no tile can be skipped.
 //!
+//! `smooth=1` (to 3): "Smooth the result" with that radius; `flat` for the neighbourhood 2-D.
+//!
 //! `ways` is a list of: `file` (one card, tiles from the processor, to a file), `file2` (all
 //! cards), `picture` (one card, from the volume texture into the overlay), `picture2` (all
 //! cards), `both2` (all cards, picture and file: the 3-D view of the program).
@@ -53,7 +55,11 @@ fn main() {
     let noise = value("noise=", 60) as i32;
     let set = common::features(has("heavy"), value("version=", 1));
     let volume = common::scan(d, noise, has("u16"));
-    let classifier = common::classifier(&set, noise, value("samples=", 20000), value("wrong=", 5));
+    let mut classifier = common::classifier(&set, noise, value("samples=", 20000), value("wrong=", 5));
+    let smooth = value("smooth=", 0) as u8;
+    if smooth > 0 {
+        classifier.neighbours = rvox_core::Neighbours { mode: rvox_core::NeighbourUse::Smooth, radius: smooth };
+    }
     let g = GpuContext::new_headless(BackendPref::Auto).unwrap();
     let one = Compute::gpu(&g.device, &g.queue);
     let all = one.clone().with_helpers(same_model_cards(&g.adapter_info));
@@ -87,6 +93,16 @@ fn main() {
                 "{way:<9} run {run}: {:>6.2} s, {:>6.1} Mvoxel/s, first tile {:.3} s, {} cards, {} of {} tiles from the texture, {} skipped",
                 r.seconds, d.voxels() as f64 / f64::from(r.seconds) / 1e6, r.first_seconds, r.cards, r.from_texture, r.tiles, r.skipped
             );
+        }
+    }
+    if has("preview") {
+        // The classes of one XY slice, as the step Train asks for them.
+        let p = Predictor::new(&classifier, &one, IntensityWindow::default()).unwrap();
+        for run in 0..value("runs=", 3) + 1 {
+            let slice = VoxelBox::new([0, 0, d.z / 2 + run], [d.x, d.y, 1]);
+            let start = std::time::Instant::now();
+            p.classify(&volume, slice, &CancelToken::new()).unwrap();
+            println!("preview of a slice of {} x {}: {:.0} ms", d.x, d.y, start.elapsed().as_secs_f32() * 1000.0);
         }
     }
     let _ = std::fs::remove_dir_all(&folder);

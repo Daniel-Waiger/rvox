@@ -52,6 +52,7 @@ pub fn classifier(w: &mut Workspace, name: &str) -> ClassifierRef {
             },
             trained_voxel_um: 2.5,
             training: TrainingInfo::default(),
+            neighbours: Default::default(),
         })
         .unwrap()
 }

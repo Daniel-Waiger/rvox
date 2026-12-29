@@ -730,6 +730,7 @@ mod tests {
                 forest: rvox_core::Forest { num_classes: 1, num_features: 1, tree_roots: vec![], nodes: vec![], leaf_probs: vec![] },
                 trained_voxel_um: 2.5,
                 training: Default::default(),
+                neighbours: Default::default(),
             })
             .unwrap();
         let table = ObjectTable::new(objects(3), &settings().rules, "k");

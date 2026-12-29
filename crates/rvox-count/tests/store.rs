@@ -28,6 +28,7 @@ fn classifier(name: &str) -> PixelClassifier {
         },
         trained_voxel_um: VOXEL_UM,
         training: TrainingInfo::default(),
+        neighbours: Default::default(),
     }
 }
 
