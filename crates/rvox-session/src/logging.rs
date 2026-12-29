@@ -79,6 +79,16 @@ struct State {
     full: bool,
 }
 
+/// The first error lines of this run, for [`error_lines`].
+static ERRORS: Mutex<Vec<String>> = Mutex::new(Vec::new());
+const KEPT_ERRORS: usize = 20;
+
+/// The messages of the error lines that were logged since the program started (the first 20).
+/// A tour fails when there is one that it did not expect.
+pub fn error_lines() -> Vec<String> {
+    ERRORS.lock().map(|e| e.clone()).unwrap_or_default()
+}
+
 struct Logger {
     file: RunFile,
     level: LevelFilter,
@@ -116,6 +126,12 @@ impl Log for Logger {
             return;
         }
         let msg = r.args().to_string();
+        if r.level() == Level::Error
+            && let Ok(mut errors) = ERRORS.lock()
+            && errors.len() < KEPT_ERRORS
+        {
+            errors.push(msg.clone());
+        }
         let kept = matches!(r.target(), STEP | JOB) || r.level() <= Level::Warn;
         let line = format_line(now_millis(), r.level(), r.target(), &msg);
         {

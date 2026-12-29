@@ -29,6 +29,9 @@ rvox compose  out/phantom/phantom-before-carve.png out/phantom/phantom-after-car
               --labels Before After --arrow --out manual/carve.png
 ```
 
+A tour that runs to its end **fails** when the program logged an `ERROR` line while it ran. There
+is no list of allowed errors: no tour needs one.
+
 Command line of the tour:
 
 | Option | Meaning |

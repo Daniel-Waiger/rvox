@@ -602,7 +602,7 @@ fn sync_mask(app: &mut RvoxApp) {
     let color = crate::palette::mask_color(crate::palette::current());
     let s = &mut app.analysis.predict;
     let Some(g) = app.gpu.as_mut() else { return };
-    if g.upload.is_some() || !g.renderer.has_volume() {
+    if g.upload.is_some() || g.renderer.volume_dims() != Some(dims) {
         return;
     }
     let mut changed = false;
@@ -675,7 +675,8 @@ pub(in crate::app) fn sync_overlay(app: &mut RvoxApp) {
     };
     hand_over(app, want);
     let Some(g) = app.gpu.as_mut() else { return };
-    if app.state.volume.is_none() || g.upload.is_some() || !g.renderer.has_volume() {
+    let dims = app.state.volume.as_ref().map(|v| v.dims());
+    if dims.is_none() || g.upload.is_some() || g.renderer.volume_dims() != dims {
         return;
     }
     match want {

@@ -5,6 +5,14 @@
       "date": "2026-12-29",
       "items": [
         {
+          "title": "Smooth the result takes out speckle",
+          "text": [
+            "Step 2, Train: Use the neighbours: Smooth the result. Each voxel follows its neighbourhood.",
+            "Counts, Run on all, 3D and the honest check use it. A run takes about a fifth longer.",
+            "Also: the step Mask shows its limit as \"from\", and reopened scans show their objects again."
+          ]
+        },
+        {
           "title": "A log of each run, with crash reports",
           "text": [
             "RVox records your steps, jobs, errors and crashes in one file per run, kept for 7 days.",

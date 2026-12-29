@@ -8241,6 +8241,10 @@ A line below the table names the class that the shown results counted.</p>
 </thead>
 <tbody>
 <tr>
+<td><a id="train.neighbours"></a><strong>Use the neighbours</strong></td>
+<td>Off at the start. <strong>Smooth the result</strong> takes out speckle. See <a href="#train.neighbours.smooth">below</a>.</td>
+</tr>
+<tr>
 <td><a id="train.inside"></a><strong>Only inside the mask</strong></td>
 <td>Shows when the scan has a <a href="#mask.use">mask</a>. It is on at the start. Only painted voxels inside the mask train, and only voxels inside it get a class, on the slices and in the 3D view. Strokes outside the mask stay. A line says how many voxels they have. Clear the check box to use the whole scan.</td>
 </tr>
@@ -8310,6 +8314,54 @@ A line below the table names the class that the shown results counted.</p>
 <p>While the program works, a spinner turns on the button. <strong>Live update</strong> goes off when you open a scan or a classifier. A trained classifier colours each slice that you show, also when <strong>Live update</strong> is off.</p>
 <p>Training needs painted voxels of two classes or more. The classifier also learns from the labelled scans of the project that are not open. When their features or classes differ, a line names them.</p>
 <p><strong>Read the out-of-bag check with care.</strong> The classifier is a set of decision trees. Each tree learns from a part of the painted voxels and is tested on the rest. The line gives the share of right answers in these tests. It reads too high: painted voxels next to each other are very similar, so the test voxels are almost like the training voxels. For a more honest number, use the <a href="#train.check">Honest check</a>.</p>
+<p><a id="train.neighbours.smooth"></a></p>
+<h3 id="smooth-the-result">Smooth the result</h3>
+<p class="short"><strong>In short:</strong> When single voxels or thin specks have the wrong class, choose <strong>Use the neighbours: Smooth the result</strong>. Each voxel then takes the class that its neighbourhood supports most. Large objects keep their shape.</p>
+<p><img alt="One slice without and with the smoothing: the single wrong voxels are gone" src="img/09/smooth.png"></p>
+<p><em>One slice of a noisy test volume: </em><em>Off</em><em> on the left, </em><em>Smooth the result</em><em> with radius 1 on the right.</em></p>
+<ol>
+<li>Train the classifier.</li>
+<li>Open the list <strong>Use the neighbours</strong> in <strong>2 Train</strong>.</li>
+<li>Click <strong>Smooth the result</strong>. The colours of the slice change. You do not train again.</li>
+<li>To reach further, click <strong>Advanced</strong> and set <strong>Smoothing radius (voxels)</strong> to 2 or 3.</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>Choice or control</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a id="train.neighbours.off"></a><strong>Off</strong></td>
+<td>Each voxel gets its class on its own.</td>
+</tr>
+<tr>
+<td><a id="train.neighbours.later"></a><strong>Second pass</strong>, <strong>Both</strong></td>
+<td>They are grey. They come in a later version.</td>
+</tr>
+<tr>
+<td><a id="train.smooth-radius"></a><strong>Smoothing radius (voxels)</strong></td>
+<td>1 (start), 2 or 3. The neighbourhood is a box of 3, 5 or 7 voxels on a side.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Details</strong></p>
+<p>The trees of the classifier vote for each voxel. The vote of a class is the share of the asked trees that chose it. The program adds the votes of each class over the neighbourhood of the voxel. The voxel takes the class with the largest sum. All neighbours count the same. A voxel does not ask more trees than it needs for its own class.</p>
+<ul>
+<li>With the neighbourhood <strong>2-D</strong> of the <a href="#train.features">features</a>, the neighbourhood is a square in the XY slice. With <strong>3-D</strong> it is a box.</li>
+<li>Voxels outside the scan or outside the <a href="#mask.use">mask</a> do not vote. A voxel outside the mask has no class.</li>
+<li>When two classes have the same sum, the voxel keeps the class that it has on its own.</li>
+<li>The setting works on the slices, on the prediction in 3D, on counts, on <strong>Run on all</strong> and on the scores of <strong>3 Check</strong>.</li>
+<li>The setting is saved with the classifier. After you change it, click <strong>Save as v2</strong> (the next number) to keep it. A classifier that is not saved gives counts that the project does not keep.</li>
+<li>A classifier that an older version saved has <strong>Off</strong>.</li>
+<li>Each count records how its classes were made. The line above the result then says <strong>smoothed, radius 1 voxel</strong>.</li>
+<li>An older RVox opens the classifier, but does not smooth.</li>
+<li>The <strong>Out-of-bag check</strong> is always without smoothing.</li>
+</ul>
+<p><strong>Cost.</strong> A run over a whole scan takes about a fifth longer at radius 1. A slice takes longer too: the program computes the slices above and below it (with <strong>3-D</strong>).</p>
+<p class="note"><strong>NOTE:</strong> Smoothing also removes real objects that are only a few voxels across. Compare the slice with <strong>Off</strong> before you count small objects.</p>
 <p><a id="train.check"></a></p>
 <h2 id="step-3-check">Step 3, Check</h2>
 <p class="short"><strong>In short:</strong> The check leaves whole painted areas, or a whole scan, out of the training and then classifies them. The number that it shows is closer to what the classifier does on new data.</p>
@@ -8366,6 +8418,7 @@ A line below the table names the class that the shown results counted.</p>
 </table>
 <p>A warning shows when a number rests on little: a class with fewer than 3 strokes or fewer than 100 voxels. "Out of date" shows when you painted, or changed the features or the classifier, after the check.</p>
 <p class="note"><strong>NOTE:</strong> The check still uses voxels that you chose. It does not tell how good the classifier is where you painted nothing. Look at the prediction on such places.</p>
+<p>The title of a result says <strong>smoothing on</strong> or <strong>smoothing off</strong>. The check classifies with the setting of <a href="#train.neighbours">Use the neighbours</a>. With <strong>Smooth the result</strong>, <strong>Score on this scan</strong> loads that scan, which takes longer.</p>
 <p><a id="train.grey"></a></p>
 <h3 id="grey-scale-check">Grey-scale check</h3>
 <p class="short"><strong>In short:</strong> The program compares the grey scale of the open scan with the scans that the classifier learned from. When they differ, a warning shows with the numbers. The program changes no grey value.</p>

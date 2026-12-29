@@ -1643,7 +1643,8 @@ pub(in crate::app) fn sync_overlay(app: &mut RvoxApp) {
     }
     let nothing_new = s.draw.drawn_rev == s.draw.rev && !s.draw.remake;
     let picker_away = s.shown == Shown::Picks && s.picking.is_some();
-    if s.draw.failed || nothing_new || picker_away || g.upload.is_some() || !g.renderer.has_volume() {
+    // A scan that was opened just now is not on the card yet: its objects wait for it.
+    if s.draw.failed || nothing_new || picker_away || g.upload.is_some() || g.renderer.volume_dims() != Some(dims) {
         return;
     }
     let items = s.items(dims, volume.spacing_um());

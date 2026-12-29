@@ -387,6 +387,12 @@ impl VolumeRenderer {
         Ok(())
     }
 
+    /// Size of the volume that is on the card; `None` without one. While a new scan is on its way
+    /// this is still the size of the one before.
+    pub fn volume_dims(&self) -> Option<Dims> {
+        self.volume.as_ref().map(|v| Dims::new(v.dims[0], v.dims[1], v.dims[2]))
+    }
+
     pub fn has_volume(&self) -> bool {
         self.volume.is_some()
     }

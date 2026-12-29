@@ -683,3 +683,59 @@ Checks on 2026-12-29 (Windows): `cargo test --workspace --no-fail-fast` 1326 pas
 checks 0 problems; 27 developer tours passed (not run: the 3 lock tours, `demo-scan`, `intro`). `crop-region-project` writes an
 error line about the size of the 3D colours ("64x64x64 voxels but the volume is 32x32x32"), which the branch before this one
 wrote too.
+
+## 22. Use the neighbours: Smooth the result (2026-12-29, version 0.4.0)
+
+"Use the neighbours" of the layout brief, first half. **Second pass** and **Both** are grey in the
+list; `NeighbourUse` (`rvox-core/src/analysis.rs`) holds all four, and `AVAILABLE` in
+`rvox-ui-analysis/src/training.rs` says how many can be chosen. Manual: chapter 9, "Smooth the
+result".
+
+| Part | Where |
+|---|---|
+| Setting (`Neighbours`, radius 1 to 3), field `neighbours` of `PixelClassifier` | `rvox-core/src/analysis.rs` |
+| Votes, the sums on the processor, the definition in words | `rvox-train/src/smooth.rs` |
+| Votes on the card (`VOTES`), sums on the card for a run | `rvox-train/src/scan/forest.wgsl`, `scan/smooth.wgsl`, `scan/smooth.rs` |
+| Slice preview | `Predictor::classify_inside`: votes of the box around the slice from the card, sums on the processor |
+| Scores | `Session::check_strokes`, `score_scan` (loads the other scan through `ScanCheck::load`) |
+| Test | `rvox-train/tests/scan_smooth.rs`: CPU reference against the tiled run and the preview |
+
+- **Votes, not labels.** A vote is the share of the asked trees, one byte. The early stop of the
+  fast shader stays: without it the run over 1024^3 voxels took 4.6 s for 2.7 s (+70 %); with it
+  3.15 s (+17 %). So the share is over the trees that were asked, not over all trees.
+- The sums are whole numbers, so the card and the processor agree voxel for voxel.
+- The features are computed on the tile grown by the radius (x and y only with 2-D), which is
+  what makes the halo grow. `even_value` looks that much further too.
+- The setting is part of the classifier file (not written when Off, so old files and hashes stay).
+  A change of it on a saved classifier counts as "not saved" (`classifier_for_count`,
+  `saved_version_of`): **Save as vN** keeps it.
+- `ResultSummary::smoothing` records it for each count, also in drafts and in
+  `prediction-info.json`.
+
+Measured on a synthetic scan of 1024^3 voxels, 8 bit, 4 feature channels, radius 1
+(`scan_speed 1024 1024 1024 version=1 smooth=1 ways=file,file2,both2`):
+
+| Way | Off | Smooth |
+|---|---|---|
+| One card, to a file | 5.4 s | 6.7 s (+22 %) |
+| Two cards, to a file | 2.7 s | 3.15 s (+17 %) |
+| Two cards, picture and file | 2.75 s | 3.25 s (+18 %) |
+
+A slice preview takes about twice the time on a small scan (126 ms to 245 ms on 96^3 in a tour):
+it computes three slices and sums on the processor. Not measured on a large slice.
+
+Also in this change:
+
+- The step Mask said "above 106" where its field says "from 107". `ThresholdRule::range_words`
+  now says "from", "to" and "from ... to".
+- The error line of `crop-region-project` ("64x64x64 voxels but the volume is 32x32x32") was a
+  defect: the objects of a scan that was just opened were sent to the card while it still held
+  the volume of before, and they then stayed hidden. The overlays now wait for the volume
+  (`VolumeRenderer::volume_dims`).
+- A tour fails when the program logged an error (`rvox_session::error_lines`).
+- `rvox compose` and `rvox annotate` write a run log like any run: set `RVOX_LOG_DIR` for the
+  picture scripts when the log folder of the user must stay as it is.
+
+Not tested: a real scan, 16-bit data in the window, the radius slider with a real mouse, a second
+card of another model. Smoothing on the processor was tested on a small volume only.
+

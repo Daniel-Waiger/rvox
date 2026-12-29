@@ -61,6 +61,11 @@ if [ -f "$D/m09-count-draft.png" ]; then
   "$RVOX" compose "$D/m09-count-draft.png" "$D/m09-count-draft-table.png" --out "$D/draft.png" > /dev/null
   $PICS fit "$D/draft.png" $OUT/count-draft.png 1400
 fi
+D="$SHOTS/analysis-smooth"
+if [ -f "$D/m09-smooth-before.png" ]; then
+  "$RVOX" compose "$D/m09-smooth-before.png" "$D/m09-smooth-after.png" --labels "Off" "Smooth the result" --out "$D/smooth.png" > /dev/null
+  $PICS fit "$D/smooth.png" $OUT/smooth.png 1400
+fi
 RAW=$SHOTS
 ann $OUT/analysis-tab.png analysis-project m09-analysis-tab -- \
   "region.section.project;side=left" "region.section.train;side=left" "region.section.count;side=left" "region.section.all-scans;side=left" \
