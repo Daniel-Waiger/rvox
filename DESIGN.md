@@ -123,6 +123,12 @@ prediction, the count from a classifier and "Run on all".
   stops a voxel when the trees that are left cannot change its class. `rvox-forest-gpu` stays
   the reference (slices, probabilities, uncertainty, forests too large for the packed form);
   `crates/rvox-train/tests/scan.rs` checks that both give the same labels, voxel for voxel.
+- **Two passes.** With "Use the neighbours: Second pass" a tile has up to 256 voxels on a side and
+  2 are in flight. The first pass is made for the tile and up to 28 voxels around it: 32 trees give
+  the votes, which stay on the card. `compute_votes_to_buffer` of `rvox-features-gpu` smooths them
+  with the ordinary feature code, and the second forest (the same shader, with `scan/context.wgsl`)
+  sees these values and the image features that are there already. `tests/scan_second.rs` checks
+  the classes against an untiled reference. The training is in `rvox-train/src/second.rs`.
 - **The 3-D picture.** The card of the window reads the scan from the texture that the renderer
   draws (`textureLoad`, rounded back to the stored whole number, then the table of the
   processor) and copies the labels into the overlay texture. Other cards get their tiles from

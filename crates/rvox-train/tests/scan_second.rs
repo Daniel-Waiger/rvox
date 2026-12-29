@@ -39,8 +39,9 @@ fn context(features: Option<&GpuFeatures>, first: &Voted, second: &SecondPass, c
     };
     let share = smoothed(inside.iter().map(|&i| if i { 255 } else { 0 }).collect());
     let mut out = Vec::new();
-    for c in 0..SecondPass::images(classes) {
-        let of = |v: usize| first.votes[v][c];
+    let images: Vec<Vec<u8>> = (0..SecondPass::images(classes)).map(|c| first.votes.iter().map(|q| q[c]).collect()).collect();
+    for image in &images {
+        let of = |v: usize| image[v];
         out.push(BlockF32 { size: whole.size, data: (0..dims.voxels()).map(|v| f32::from(of(v)) * (1.0 / 255.0)).collect() });
         for (k, block) in smoothed((0..dims.voxels()).map(|v| if inside[v] { of(v) } else { 0 }).collect()).into_iter().enumerate() {
             // The largest step `n` with `(n - 0.5) * m <= 1024 * value`; `m` = the smoothed mask.

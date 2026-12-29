@@ -189,7 +189,7 @@ computed on the full volume as before. The definition is in `rvox-core/src/analy
 | margin on each side = max over the scales of (halo on the copy + 1) f + f | `context.rs`, `margin` | How far around a tile the first pass must be made: 28 voxels at most, 26 as a rule. |
 | 3 parts; a stroke with more than 1/3 of the voxels of its class is cut into slabs | `second.rs`, `parts` | Cross-fitting: the votes around the strokes of one part come from a forest that was trained on the other parts. |
 | held-out share = right answers on each part, by a second forest trained on the other parts | `second.rs`, `train_second` | The figure in the line "Second pass". Neither forest saw the strokes that it is tested on. |
-| bytes of a tile = first × (4 (channels + 3) + vote bytes) + tile × 4 × context channels | `predictor.rs`, `second_bytes` | The large buffers of one tile. The side of the tile (256 at most) shrinks in steps of 32 until this is at most 2.5 GiB. |
+| bytes of a tile = first × (4 (channels + 3) + vote bytes) + tile × 4 × context channels | `predictor.rs`, `second_bytes` | The large buffers of one tile. The side of the tile (256 at most) shrinks in steps of 32 until this is at most 3 GiB. |
 
 ## Honest checks (`rvox-train/src/check.rs`)
 

@@ -16,6 +16,8 @@ use std::time::{Duration, Instant};
 /// Tiles that a card has at a time: one in work, the others waiting. More would only make the
 /// window wait longer for its turn on the card.
 const IN_FLIGHT: usize = 3;
+/// The same for a second pass, whose tiles are 8 times as large: about 0.15 s each.
+const IN_FLIGHT_SECOND: usize = 2;
 /// Longest wait for one tile.
 const TIMEOUT: Duration = Duration::from_secs(120);
 /// Pause between two looks at the card. (Looking in place of a blocking wait: the wait of wgpu
@@ -136,6 +138,7 @@ impl CardForest {
     }
 
     /// The context features of the voxels of `core` with the votes of this one-pass classifier.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn context(&self, volume: &Volume, core: VoxelBox, set: &FeatureSet, window: IntensityWindow, context: &FeatureSet, mask: Option<&BitMask>, cancel: &CancelToken) -> Result<Vec<BlockF32>> {
         let at = votes_box(core, context, volume.dims());
         let (votes, smoothed) = self.votes_and(volume, at, set, window, mask, Some((core, context)), cancel)?;
@@ -290,8 +293,9 @@ impl<'a> Card<'a> {
     }
 
     fn work(&mut self, any: &mut bool) -> Result<()> {
+        let most = if self.parts.second.is_some() { IN_FLIGHT_SECOND } else { IN_FLIGHT };
         loop {
-            while self.flights.len() < IN_FLIGHT
+            while self.flights.len() < most
                 && let Some(tile) = self.shared.next()
             {
                 match self.even_tile(tile) {

@@ -124,6 +124,9 @@ pub struct ScanCheck {
     pub scan: Option<OtherScan>,
 }
 
+/// Scans that are not used, each with the reason.
+type Skipped = Vec<(String, String)>;
+
 type Loaded = Arc<(Volume, Option<Arc<BitMask>>)>;
 /// Scans of [`OtherScan`] that stay open, with the key that they were loaded with. Only those
 /// that are mapped from the cache file: they take no memory of their own.
@@ -228,7 +231,7 @@ impl Spatial {
     }
 
     /// The sources of other scans; those that cannot be used, with the reason.
-    fn sources_of(&self, others: &[OtherScan], cancel: &CancelToken) -> Result<(Vec<SecondSource>, Vec<(String, String)>)> {
+    fn sources_of(&self, others: &[OtherScan], cancel: &CancelToken) -> Result<(Vec<SecondSource>, Skipped)> {
         let (mut sources, mut skipped) = (Vec::new(), Vec::new());
         for other in others {
             match self.source_of(other, cancel) {
@@ -291,11 +294,14 @@ struct Predicted {
     outcome: Result<Prediction>,
 }
 
+/// A predictor, with the version of its classifier and its device.
+type Ready = (u64, Option<wgpu::Device>, Arc<Predictor>);
+
 /// The predictors of the newest classifier, kept between calls: of the whole classifier, and of
 /// its first pass alone when it has two.
 #[derive(Default)]
 struct PredictorCache {
-    ready: [Option<(u64, Option<wgpu::Device>, Arc<Predictor>)>; 2],
+    ready: [Option<Ready>; 2],
     pipelines: Option<(wgpu::Device, Arc<GpuFeatures>)>,
 }
 

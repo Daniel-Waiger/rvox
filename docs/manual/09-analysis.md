@@ -802,7 +802,7 @@ A larger scale of a [feature](#train.features) can sometimes do the same. Then y
 
 **With Live update.** After each stroke, the program trains the first pass and shows it. When you stop for about one second, it trains the second pass.
 
-**Cost.** A run over a whole scan takes about 2 times as long. The training takes a few seconds more. The graphics card needs about 5 to 8 GB of free memory for the run. With less, the program uses smaller parts, which takes longer.
+**Cost.** A run over a whole scan takes about 2 times as long. The training takes a few seconds more. The graphics card needs about 5 to 10 GB of free memory for the run. With less, the program uses smaller parts, which takes longer.
 
 NOTE: RVox 0.3.0 and older versions cannot open a classifier with a second pass. They show a message that says so.
 

@@ -157,6 +157,7 @@ fn context_rows(first: &Predictor, source: &SecondSource, which: &[usize], chann
 
 /// Train the second pass of a classifier whose first forest is trained on the points of all
 /// `sources` with the options `opts`. `progress` counts the forests (2 [`FOLDS`] + 1).
+#[allow(clippy::too_many_arguments)]
 pub fn train_second(
     sources: &[SecondSource],
     classes: &[ClassDef],

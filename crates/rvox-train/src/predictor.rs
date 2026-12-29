@@ -25,7 +25,7 @@ const GPU_RUN_SIDE: u32 = 128;
 /// 128 it is `(184 / 128)^3 = 3` times the work, with 256 1.8 times.
 const GPU_SECOND_SIDE: u32 = 256;
 /// Largest sum of the big buffers of one tile of a second pass, in bytes.
-const SECOND_BYTES: u128 = 5 << 29;
+const SECOND_BYTES: u128 = 3 << 30;
 /// A tile that a card cannot make is tried again in parts while a side is longer than this.
 const SMALLEST_RETRY: u32 = 64;
 /// Largest tile side of a second pass on the processor.
