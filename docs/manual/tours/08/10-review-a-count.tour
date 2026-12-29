@@ -1,0 +1,219 @@
+# Video tutorial 10: Count all scans and review. Script: scripts/10-review-a-count.md.
+# Run it through make.sh. Output: 10-review-a-count.mp4. It needs the project of Tutorial 9
+# (RVOX_ANALYSIS_PROJECT), and RVOX_ANALYSIS_ADD_SCAN with specimen_06 to specimen_14: they join
+# the project at the start. It saves the counts of 11 scans and the review of specimen_03.
+window 1600 900
+text-scale 1.2
+panels timeline=off
+tab datasets
+section "Dataset" close
+section "Project" close
+click text[1]:"specimen_03"
+wait loaded timeout=300
+wait settled
+# Set the 3D view and the sections now, so that the tab is ready when it shows.
+tab 3d
+section "Load options" close
+section "Render" close
+section "Transfer function" close
+section "Camera" close
+section "Prediction" close
+section "Pick" close
+section "Count" close
+section "Review" open
+camera bottom
+orbit 20 -20
+zoom 1.7
+intensity-window 0.25 1.0
+wait settled
+tab datasets
+move win:0.1,0.75
+wait 4
+record start 10-review-a-count.mp4 fps=30 quality=60
+title "Count all scans and review" sub="- Count all other scans with one click\n- Decide about the objects that the program is not sure about\n- What the review does not show\n- Export the objects" dur=8
+
+# 1
+caption "One region is counted. We added nine more regions with Add scans. Now the project has 12 scans."
+wait 1
+highlight text[1]:"Add scans..." dur=3
+wait 0.5
+move text:"specimen_04"@0.5,0.5 dur=0.8
+move px:300,578 dur=2.0
+move win:0.1,0.75
+wait 2
+# 2
+caption "Click Run on all, then Run. The program counts one scan after the other and saves each result."
+wait 2.5
+click scans.run-all
+wait target scans.run-all.run
+wait 2
+click scans.run-all.run
+move win:0.1,0.75
+wait target scans.run-all.close timeout=600
+wait 4
+# 3
+caption "Eleven scans in 11 seconds, with the same classifier and the same limits. The counts go from 0 to 237."
+wait 1
+move px:770,303 dur=1.0
+move px:770,578 dur=4.0
+wait 1
+move win:0.1,0.75
+wait 3
+# 4
+caption "Ten lines warn about other grey values. These regions hold less thick material. Tutorial 7 says why."
+wait 1
+move px:860,150 dur=1.0
+wait 1
+wheel px:860,150 -4 dur=1.5
+wait 1.5
+wheel px:860,150 -4 dur=1.5
+wait 3
+# 5
+caption "Open the first region. Review lists 24 objects that are clumps or are close to a limit."
+wait 0.8
+click scans.run-all.close
+wait 0.3
+click region.tab.3d
+wait settled
+highlight text:"Least certain first (24 left). Keys: A accept, R reject." dur=5 wait=off
+wait 1
+move px:1400,425 dur=1.0
+move px:1400,617 dur=3.0
+wait 1
+move win:0.1,0.75
+wait 1
+# 6
+caption "A clump is an object much larger than a typical particle. Look: this is one large particle. Click It is one."
+wait 1
+click text:"#3  clump ×3  ·  57.6 µm  ·  0.50"
+wait 1.5
+wait settled
+wait 1
+click region.tab.slice
+wait settled
+section "Slice view" close
+section "Measure" close
+hold ctrl
+wheel slice.xy:0.63,0.07 7 dur=1.0
+release ctrl
+wait 1
+move slice.xy:0.66,0.085 dur=1.0
+wait 4
+click region.tab.3d
+wait settled
+click count.review.one
+wait 2.5
+# 7
+caption "Decide about each clump in the same way. Most are one particle. One is two that touch: click It is 2."
+wait 1.5
+click count.review.one
+wait 0.9
+click count.review.one
+wait 0.9
+click count.review.one
+wait 0.9
+click count.review.one
+wait 0.9
+click count.review.one
+wait 0.9
+click count.review.one
+wait 1.5
+# #330 is two particles that touch.
+highlight text:"It is 2" dur=1.5
+click text:"It is 2"
+wait 0.9
+click count.review.one
+wait 2
+# 8
+caption "This object is long, so a limit rejected it. But it is a real particle with an odd shape. Click It is one."
+wait 0.5
+move text[1]:"#457  elongated  ·  63.3 µm  ·  0.54"@0.9,0.5 dur=1.0
+wait 4
+click count.review.one
+wait 3
+# 9
+caption "Press A when the program is right."
+wait 2.5
+key A
+wait 1.5
+click count.review.one
+wait 1
+key A
+wait 2
+# 10
+caption "The last rows are small. Press R for a piece of a hair. Click It is one for a small particle that was rejected."
+wait 3
+key R
+wait 1
+key R
+wait 1
+key A
+wait 1
+key A
+wait 1
+key R
+wait 1
+click count.review.one
+wait 1
+key R
+wait 1
+click count.review.one
+wait 1
+key A
+wait 1
+key A
+wait 1
+key A
+move win:0.1,0.75
+wait 3
+# 11
+caption "53 particles, after 67 before the review. Click Save result: it stores the number and your decisions." pos=top
+wait 0.5
+click region.section.count
+wait 1
+highlight count.total dur=3 wait=off
+wait 4
+click count.save
+move win:0.1,0.75
+wait 4
+# 12
+caption "Compare with the marked particles of Tutorial 9: 40 of the 42 clear ones are now in the count."
+wait 0.5
+highlight text[1]:"R" dur=4 wait=off
+wait 7.5
+# 13
+caption "This is one of the two that are missing. Its shape is long, so a limit rejects it, and the program is sure."
+wait 0.5
+# The review moved the camera. Set the start view again, without the steps in the video.
+record pause
+camera fit
+camera bottom
+orbit 20 -20
+zoom 1.7
+wait settled
+record resume
+wait 0.5
+move region.viewport@0.815,0.40 dur=1.2
+wait 7
+# 14
+caption "So it was never in the review. An empty review does not mean that nothing is missed."
+wait 8
+# 15
+caption "Export table saves one line for each object. Export object volume gives each object its own number." pos=top
+move win:0.1,0.75
+wait 0.8
+highlight count.export dur=3.5 wait=off
+wait 4
+highlight count.export.volume dur=3.5 wait=off
+wait 4.5
+# 16
+caption "The other 11 counts are not reviewed yet. In your own study, review them all before you use them."
+wait 0.8
+click region.tab.datasets
+move win:0.1,0.75
+wait 0.8
+highlight text:"reviewed" dur=5 wait=off
+wait 7
+caption
+title "The program counts fast. A person decides about the doubtful objects." sub="Next: Tutorial 11, Pick and count by hand" dur=7
+record stop

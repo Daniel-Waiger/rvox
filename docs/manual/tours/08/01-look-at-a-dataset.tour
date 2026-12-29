@@ -1,164 +1,155 @@
-# Manual chapter 8, tutorial 1: Look at a dataset (both tabs).
-# Run through make.sh. Output: video/01-look-at-a-dataset.mp4 and the pictures t1-*.
-window 1280 720
-record start 01-look-at-a-dataset.mp4 fps=15 quality=55
+# Video tutorial 1: Look at a dataset. Script: scripts/01-look-at-a-dataset.md.
+# Run it through make.sh. Output: 01-look-at-a-dataset.mp4.
+window 1600 900
+text-scale 1.2
+record start 01-look-at-a-dataset.mp4 fps=30 quality=60
+title "Look at a dataset" sub="- Open a dataset and read its size\n- Turn, move and zoom the 3D view\n- Choose a render mode, a preset and a window\n- Cut into the volume\n- Look at slices in three planes" dur=8
 
-title "Tutorial 1" sub="Look at a dataset" dur=3
-wait 0.5
-
-# ---------- Stage 1: open the dataset ----------
-title "Stage 1" sub="Open the dataset" dur=2.5
-caption "Click File, then Open folder."
+# 1
+caption "Click File, then Open folder. Choose the folder that holds the slices."
+wait 1
 menu File
-highlight text:"Open folder..." dur=1.5
-caption "Windows shows a folder window. Choose the dataset folder."
-wait 3
+highlight text:"Open folder..." dur=2.5
 close-menu
-caption "RVox opens the dataset."
-open ${RVOX_EXAMPLE_DATA}
-wait loaded timeout=600
+wait 0.6
+open ${RVOX_TUTORIAL_DATA}/specimen_01
+wait loaded timeout=300
 wait settled
-shot t1-layout caption=off cursor=off
-pause 2.5
-caption "The Dataset section shows the size of the volume."
-highlight dataset.dimensions dur=1.5
-shot t1-dataset crop=region.section.dataset,dataset.dimensions,text:"Physical size",dataset.voxel-size pad=10 caption=off cursor=off
-caption "The voxel size is the edge of one voxel."
-highlight dataset.voxel-size dur=1.5
-pause 1.5
-caption "Click the Dataset header to close the section."
+# 2
+caption "The example is a real scan at a quarter of its resolution: 14.17 µm for each voxel, not 3.54 µm."
+wait 8
+# 3
+caption "Read the Dataset section. Voxel size is the edge of one voxel. Sizes in µm depend on it."
+wait 1
+highlight dataset.dimensions dur=3
+highlight dataset.voxel-size dur=3
+wait 1
+# 4
+caption "Click the header of a section to close it."
+wait 1
 click region.section.dataset
-wait 2
-
-# ---------- Stage 2: the 3D view ----------
-title "Stage 2" sub="The 3D view" dur=2.5
-wait settled
-shot t1-fit crop=region.viewport pad=0 caption=off cursor=off
-caption "Left drag turns the volume."
+wait 1.7
+# 5
+caption "Left drag turns the volume. Right drag moves it. The wheel zooms."
+wait 0.8
 drag region.viewport@0.40,0.50 region.viewport@0.52,0.46 dur=1.6
-wait settled
-caption "Right drag moves the volume."
 drag region.viewport@0.50,0.50 region.viewport@0.44,0.52 dur=1.4 button=right
-wait settled
-caption "Turn the wheel to zoom in."
 wheel region.viewport@0.5,0.5 3 dur=1.2
 wait settled
-shot t1-turned crop=region.viewport pad=0 caption=off cursor=off
-pause 1.5
+wait 1
+# 6
 caption "Double-click the view to fit the volume again."
+wait 1.5
 double-click region.viewport@0.5,0.5
 wait settled
-pause 1.5
-
-caption "In the Render section, click the Mode list."
-shot t1-mode-before crop=region.viewport pad=0 caption=off cursor=off
+wait 2.3
+# 7
+caption "Click the Mode list. Max intensity shows the brightest voxel on each line of sight."
+wait 1.2
 click text:Composite
-wait 1
-shot t1-mode-list crop=region.side pad=0 caption=off cursor=off
-caption "Click Max intensity (MIP)."
+wait 0.9
 click text:"Max intensity (MIP)"
 wait settled
-shot t1-mode-after crop=region.viewport pad=0 caption=off cursor=off
-pause 2
-caption "Choose Composite again."
+wait 3.5
+# 8
+caption "Choose Composite again. It uses colour, opacity and light."
+wait 0.8
 click text:"Max intensity (MIP)"
+wait 0.4
 click text:Composite
 wait settled
-pause 1
-
-caption "Click the Render header to close the section."
+wait 1.8
+# 9
+caption "Click Presets, then Hot metal. A preset sets colour and opacity for each grey value."
+wait 0.8
 click region.section.render
-wait 1
-caption "Turn the wheel over the side panel to scroll it."
-wheel region.side -6 dur=0.8
-wait 1.5
-caption "Click the Presets list."
-highlight tf.presets dur=1.2
-shot t1-preset-before crop=region.viewport pad=0 caption=off cursor=off
 click text:Presets
-wait 1
-shot t1-preset-list crop=region.side,region.timeline pad=0 caption=off cursor=off
-caption "Click Hot metal."
+wait 0.8
 click text:"Hot metal"
 wait settled
-shot t1-preset-after crop=region.viewport pad=0 caption=off cursor=off
-pause 2.5
-
-caption "Scroll the side panel up again."
-wheel region.side 8 dur=0.8
-wait 1
-caption "Click the lower Window value and type 25."
-highlight text[1]:"1" dur=1.2
-shot t1-window-field crop=region.side pad=0 caption=off cursor=off
+wait 2.4
+# 10
+caption "The haze is the container and noise. Click the first Window value, type 30, press Enter."
+wait 2
 click text[1]:"1"
-type "25"
+key Ctrl+A
+type "30" rate=4
+wait 0.4
 key Enter
 wait settled
-shot t1-window crop=region.viewport pad=0 caption=off cursor=off
-pause 2.5
-
-caption "Click the Transfer function header to close it."
+wait 3.6
+# 11
+caption "The window hides grey values. It does not change the data."
+wait 5
+# 12
+caption "Click Bottom in the Camera section for a view from below."
+wait 0.8
 click region.section.transfer-function
-caption "In the Camera section, click Iso for a standard view."
-highlight camera.view.iso dur=1.2
-click camera.view.iso
+wait 0.4
+click text:"Bottom"
 wait settled
-pause 1
-caption "Click the Clipping header to open it."
+wait 2.4
+# 13
+caption "Click Iso. Then open the Clipping section."
+wait 0.8
+click text:"Iso"
+wait settled
+wait 0.4
 click region.section.clipping
-wait 1.5
-shot t1-cut-before crop=region.viewport,region.side pad=0 caption=off cursor=off
-caption "Hold Shift and drag the top face of the box down."
+wait 2.2
+# 14
+caption "Hold Shift and drag the top face of the box down. This cuts into the volume."
+wait 1.2
 hold shift
-move region.viewport@0.5,0.5
-wait 1.5
-drag region.viewport@0.5,0.5 region.viewport@0.5,0.66 dur=1.6
+move region.viewport@0.5,0.4
+wait 1
+drag region.viewport@0.5,0.4 region.viewport@0.5,0.6 dur=1.6
 release shift
 wait settled
-shot t1-cut-after crop=region.viewport,region.side pad=0 caption=off cursor=off
-caption "The Z max value shows how much you cut."
-highlight clip.z dur=1.5
-pause 1.5
+wait 2.5
+# 15
+caption "The bright yellow part inside is denser. The Clipping section shows the position of the cut."
+wait 2
+highlight clip.z dur=3.5
+wait 1.5
+# 16
 caption "Click Reset box to remove the cut."
+wait 1
 click text:"Reset box"
 wait settled
-shot t1-cut-reset crop=region.viewport,region.side pad=0 caption=off cursor=off
-pause 2
-
-# ---------- Stage 3: the Slice view ----------
-title "Stage 3" sub="The Slice view" dur=2.5
-caption "Click the Slice view tab."
+wait 1.8
+# 17
+caption "Click Slice view. It shows one flat slice of the volume."
+wait 1
 click region.tab.slice
 wait settled
-caption "The Dataset section is closed here. The Slice view section is at the top."
-wait 2.5
-shot t1-slice caption=off cursor=off
-shot t1-slice-before crop=region.slice pad=0 caption=off cursor=off
-pause 1.5
-caption "Turn the wheel over the slice image to change slice."
-wheel region.slice.xy -8 dur=1.4
+wait 3.8
+# 18
+caption "Turn the wheel to change the slice. Drag the slider to go further."
+wait 1
+wheel region.slice.xy -8 dur=1.6
+wait 0.5
+drag slice.index@0.5,0.5 slice.index@0.3,0.5 dur=1.4
 wait settled
-shot t1-slice-after crop=region.slice pad=0 caption=off cursor=off
-pause 1.5
-caption "Drag the Slice slider to go further."
-drag slice.index@0.34,0.5 slice.index@0.62,0.5 dur=1.2
-wait settled
-caption "Click XZ to change the plane."
+wait 1.5
+# 19
+caption "XZ is another direction through the same volume."
+wait 1
 click text:XZ
 wait settled
-shot t1-plane-xz crop=region.slice pad=0 caption=off cursor=off
-pause 2
-caption "Click Ortho to see three planes."
+wait 2.8
+# 20
+caption "Ortho shows the three directions together."
+wait 1
 click text:Ortho
 wait settled
-shot t1-ortho caption=off cursor=off
-shot t1-ortho-a crop=region.slice pad=0 caption=off cursor=off
-pause 2
-caption "Drag in a view to move the crosshair."
-drag slice.xy:0.35,0.5 slice.xy:0.6,0.4 dur=1.4
+wait 2.8
+# 21
+caption "Drag in one pane. The other two panes follow the crosshair."
+wait 1.5
+drag slice.xy:0.35,0.5 slice.xy:0.6,0.4 dur=3
 wait settled
-shot t1-ortho-b crop=region.slice pad=0 caption=off cursor=off
-pause 3
+wait 2.5
 caption
-title "You can now look at a dataset" sub="Next: Tutorial 2, Measure a structure" dur=3
+title "You can open a dataset, turn it, cut it, and look at its slices." sub="Next: Tutorial 2, Measure a structure" dur=7
 record stop

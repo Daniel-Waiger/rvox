@@ -1,40 +1,47 @@
-# Trial of tutorial 05: make an analysis project. No captions, no video: it checks each step of the script
+# Trial of tutorial 05: make an analysis project. No captions, no video: it does the actions of the script
 # scripts/05-*.md on the example data and takes a picture at each check point.
-# Run it as PLAN.md says. RVOX_ANALYSIS_ADD_SCAN holds specimen_01 and specimen_02.
-# RVOX_TOUR_WORK is an empty folder: the tour makes my_study.rvoxproj in it.
+# Run it as PLAN.md says. RVOX_ANALYSIS_ADD_SCAN holds specimen_03, specimen_04 and
+# specimen_05. RVOX_TOUR_WORK is an empty folder: the tour makes particle_study.rvoxproj in it.
 
 window 1600 900
 wait 1
 click menu.project
 wait 0.6
-shot a1
+shot menu
 click menu.project.new
 wait target project.new.create
 wait 1
 click project.new.name
-type "my_study" rate=30
+type "particle_study" rate=30
 click project.new.folder
-type "${RVOX_TOUR_WORK}/my_study" rate=60
+type "${RVOX_TOUR_WORK}/particle_study" rate=60
 click project.new.diameter
 key Ctrl+A
-type "50"
+type "20"
 key Enter
 wait 0.5
-shot a2
+shot d20
 click project.new.diameter
 key Ctrl+A
-type "200"
+type "60"
 key Enter
+wait 0.5
+shot d60
+click project.new.diameter
+key Ctrl+A
+type "40"
+key Enter
+wait 0.5
+shot d40
 click project.new.sizes
 type "1, 1" rate=30
 wait 1
-shot a3
-dump-targets a3.json
+shot sizes-1-1
 click project.new.sizes
 key Ctrl+A
 type "6, 6" rate=30
 wait 0.5
-shot a4
+shot sizes-6-6
 click project.new.create
 wait 1.5
-shot a5
+shot datasets

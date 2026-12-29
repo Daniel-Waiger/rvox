@@ -1,32 +1,58 @@
 # Tutorials
 
-This chapter has three tutorials. Each tutorial takes you from an empty window to a finished result. Each tutorial has a video that does the same steps.
-
-All tutorials use the example dataset: a specimen in a container, 2016 x 2016 x 878 voxels, 7.08 µm per voxel. You can use your own dataset, but the numbers in your window are then different.
-
-| No. | Tutorial | What you make | Time | Video |
-|---|---|---|---|---|
-| 1 | [Look at a dataset](#tutorial.1) | Open a dataset. Use the **3D view** and the **Slice view** tabs. | 10 minutes | [Video 1](video/01-look-at-a-dataset.mp4) (2 min) |
-| 2 | [Measure a structure](#tutorial.2) | Measure a structure on five slices. Read the volume. Export the tables. | 20 minutes | [Video 2](video/02-measure-a-structure.mp4) (3 min) |
-| 3 | [Make a movie](#tutorial.3) | Make a turntable and your own camera path. Export an MP4 movie. | 15 minutes | [Video 3](video/03-make-a-movie.mp4) (2.5 min) |
+This chapter has 13 written tutorials, one for each video. Tutorials 1 to 4 show the viewer, and Tutorials 5 to 12 are one course about the analysis. Tutorial 13 is about updates, sharing and speed.
 
 In this chapter:
+[The 13 tutorials](#tutorial.list) -
 [Before you start](#before-you-start) -
-[Tutorial 1](#tutorial.1) -
-[Tutorial 2](#tutorial.2) -
-[Tutorial 3](#tutorial.3) -
+[1](#tutorial.1) -
+[2](#tutorial.2) -
+[3](#tutorial.3) -
+[4](#tutorial.4) -
+[5](#tutorial.5) -
+[6](#tutorial.6) -
+[7](#tutorial.7) -
+[8](#tutorial.8) -
+[9](#tutorial.9) -
+[10](#tutorial.10) -
+[11](#tutorial.11) -
+[12](#tutorial.12) -
+[13](#tutorial.13) -
 [See also](#see-also)
+
+<a id="tutorial.list"></a>
+## The 13 tutorials
+
+| No. | Tutorial | Video | Example data | Do first |
+|---|---|---|---|---|
+| 1 | [Look at a dataset](#tutorial.1) | 2:35 | `specimen_01` | none |
+| 2 | [Measure a structure](#tutorial.2) | 2:32 | `specimen_01` | 1 |
+| 3 | [Make a movie](#tutorial.3) | 2:05 | `specimen_01` | 1 |
+| 4 | [Light in the 3D view](#tutorial.4) | 1:56 | `specimen_02` | 1 |
+| 5 | [Make an analysis project](#tutorial.5) | 3:03 | `specimen_03`, `specimen_04`, `specimen_05` | 1 |
+| 6 | [Train a classifier](#tutorial.6) | 4:05 | project `particle_study`, `specimen_03` | 5 |
+| 7 | [Check a classifier](#tutorial.7) | 4:23 | project `particle_study` | 6 |
+| 8 | [The prediction in 3D](#tutorial.8) | 3:23 | project `particle_study` | 6 |
+| 9 | [Count with a classifier](#tutorial.9) | 3:38 | project `particle_study` | 6 |
+| 10 | [Count all scans and review](#tutorial.10) | 3:42 | project `particle_study`, with `specimen_06` to `specimen_14` added | 9 |
+| 11 | [Pick and count by hand](#tutorial.11) | 3:03 | `specimen_05` | 1 |
+| 12 | [Compare groups](#tutorial.12) | 4:05 | project `particle_study`, 12 scans | 9 and 10 |
+| 13 | [Updates, sharing and speed](#tutorial.13) | 2:14 | project `particle_study` | 5 |
+
+Do the tutorials in the order of their numbers. If you have only a few bright objects in one scan, you can go from Tutorial 1 to Tutorial 11.
 
 <a id="before-you-start"></a>
 ## Before you start
 
-- The windows in the pictures are 1280 x 720 pixels. Your window can be larger. Then more of the side panel is visible.
-- A click is a click with the left button. Other buttons are named.
-- The side panel has sections. Click the header of a section to open it or to close it. Close the sections that you do not need. Then the other sections fit in the window.
-- To scroll the side panel, turn the wheel when the pointer is on the side panel.
-- On the **Slice view** tab the **Dataset** section is closed at the start, and the side panel is 860 pixels wide.
+**The example data.** `specimen_01` and `specimen_02` are two scans at a quarter of their resolution: 14.17 µm for each voxel. `specimen_03` to `specimen_14` are 12 regions of one specimen, at 6.68 µm for each voxel. Each region is one scan of the project.
 
-NOTE: The videos show a pointer and subtitles. The program draws them only in the videos.
+**What a region is not.** The 12 regions are not 12 specimens. A comparison of these regions is an example, not a finding.
+
+**Your numbers.** If you use your own data, your numbers are different. A stroke that you paint by hand is never exactly the stroke of the video. Then the numbers of Tutorials 6 to 10 and 12 are different too.
+
+**The marked particles.** Some tutorials compare a count of the program with particles that a software tool marked in a list of bright spots. A person did not count them. These marks are not a known truth.
+
+NOTE: The videos show a pointer and captions. The program draws them only in the videos. A click is a click with the left button.
 
 ---
 
@@ -35,272 +61,101 @@ NOTE: The videos show a pointer and subtitles. The program draws them only in th
 
 [![Video 1: Look at a dataset. A frame of the video with the title.](img/08/video-01.jpg)](video/01-look-at-a-dataset.mp4)
 
-*Click the picture to play the video (2 minutes).*
+*Click the picture to play the video (2:35).*
 
-**What you learn**
+**What this tutorial shows**
 
-- How to open a dataset and read its size.
-- How to turn, move and zoom the 3D view.
-- How to choose a render mode, a preset and an intensity window.
-- How to cut into the volume and how to undo the cut.
-- How to use the **Slice view** tab with one plane and with **Ortho**.
+- Open a dataset and read its size.
+- Turn, move and zoom the 3D view.
+- Choose a render mode, a preset and a window.
+- Cut into the volume.
+- Look at slices in three planes.
 
-**What you need**
+**Before you start**
 
-- The example dataset (or your own dataset).
-- About 10 minutes.
+- You need a folder with the slices of a scan. The folder of `specimen_01` has 439 slices.
 
-### Part A: Open the dataset
+### Open the dataset
 
 1. Click **File**, then **Open folder...**.
+2. Choose the folder that holds the slices.
 
-   The program shows a Windows window where you choose a folder.
-
-2. Choose the dataset folder. Click **Select Folder**.
-
-   The program loads the dataset and shows the volume in the **3D view**.
-
-![The window of RVox with the 3D view. Four pointers show the tab strip, the 3D view, the side panel and the flight recorder.](img/08/t1-layout-annot.png)
-
-*The window after the load.*
-
-| No. | Control | Function |
-|---|---|---|
-| 1 | Tab strip | **3D view** and **Slice view**. |
-| 2 | 3D view | The picture of the volume. |
-| 3 | Side panel | The sections, for example **Dataset**. |
-| 4 | Flight recorder | The timeline for movies (Tutorial 3). |
+    The **3D view** shows a grey block in a box. The status bar says that the dataset is loaded.
 
 3. Read the **Dataset** section.
 
-   The section shows **Dimensions**, **Voxel size** and **Physical size**.
+    **Dimensions** is 712 x 712 x 439 voxels, and **Voxel size** is 14.17 µm. The voxel size is the edge of one voxel. Sizes in µm depend on it.
 
-![The Dataset section. Three pointers show Dimensions, Voxel size and Physical size.](img/08/t1-dataset-annot.png)
+4. Click the header of the **Dataset** section to close it.
 
-*The Dataset section of the example dataset.*
+### Use the 3D view
 
-| No. | Control | Function |
-|---|---|---|
-| 1 | **Dimensions** | The number of voxels in X, Y and Z: 2016 x 2016 x 878. |
-| 2 | **Voxel size** | The edge of one voxel: 7.08 µm. |
-| 3 | **Physical size** | The size of the volume: 14.279 mm x 14.279 mm x 6.219 mm. |
-
-4. Click the **Dataset** header.
-
-   The section closes. The other sections move up.
-
-### Part B: The 3D view
-
-5. Drag with the left button in the 3D view.
-
-   The volume turns.
-
-6. Drag with the right button in the 3D view.
-
-   The volume moves.
-
-7. Turn the wheel in the 3D view.
-
-   The volume becomes larger or smaller.
-
-8. Double-click the 3D view.
-
-   The program shows the whole volume again.
-
-![Two pictures of the 3D view: Before and After the turn, the move and the zoom.](img/08/t1-view-ba.png)
-
-*Before and after: turn, move and zoom.*
-
+5. Drag with the left button in the 3D view to turn the volume.
+6. Drag with the right button to move the volume.
+7. Turn the wheel to zoom.
+8. Double-click the view to fit the volume again.
 9. In the **Render** section, click the **Mode** list.
-
-   The list shows five modes.
-
-![The Render section with the Mode list open. Two pointers show the list and the entry Max intensity (MIP).](img/08/t1-mode-list-annot.png)
-
-*The Mode list.*
-
-| No. | Control | Function |
-|---|---|---|
-| 1 | **Mode** | The list of render modes. |
-| 2 | **Max intensity (MIP)** | Shows the brightest voxel on each ray. |
-
 10. Click **Max intensity (MIP)**.
 
-    The 3D view shows the brightest voxels. The picture looks like an X-ray.
+    The view shows the brightest voxel on each line of sight. The specimen looks white and transparent.
 
-![Two pictures of the 3D view. Before: Composite. After: Max intensity (MIP).](img/08/t1-mode-ba.png)
+11. In the **Mode** list, click **Composite** again. This mode uses colour, opacity and light.
+12. Click the header of the **Render** section to close it.
+13. In the **Transfer function** section, click **Presets**.
+14. Click **Hot metal**. A preset sets the colour and the opacity for each grey value.
 
-*Before and after: the render mode.*
+    The specimen is yellow and orange, with a red haze around it. The haze is the container and noise.
 
-11. Click the **Mode** list. Click **Composite**.
+15. Click the first **Window** value of the **Transfer function** section.
+16. Type `30`.
+17. Press `Enter`.
 
-    The 3D view shows the volume with colour and opacity again.
+    The haze is gone. The window hides grey values. It does not change the data.
 
-12. Click the **Render** header.
+![The 3D view with the Hot metal preset, two times. Left, the window starts at 1 and a red haze surrounds the specimen. Right, the window starts at 30.](img/08/t01-window.jpg)
 
-    The section closes. The **Transfer function** section moves up.
+*The window hides the haze of the container and the noise.*
 
-13. Turn the wheel on the side panel to scroll down.
+### Cut into the volume
 
-    The side panel shows the **Presets** list.
+18. Click the header of the **Transfer function** section to close it.
+19. In the **Camera** section, click **Bottom** to see the volume from below.
+20. Click **Iso**.
+21. Open the **Clipping** section.
+22. Hold `Shift` and drag the top face of the box down.
 
-14. Click the **Presets** list.
+    The cut shows the inside. The bright yellow part is denser. **Z (slices)** shows a maximum of about 0.4.
 
-    The list shows the presets.
+![The 3D view with a cut through the specimen, next to the Clipping section.](img/08/t01-cut.jpg)
 
-![The Transfer function section with the Presets list open. Two pointers show the list and the entry Hot metal.](img/08/t1-preset-list-annot.png)
+*A cut with `Shift` and a drag. The Clipping section shows its position.*
 
-*The Presets list.*
+23. Click **Reset box** to remove the cut.
 
-| No. | Control | Function |
-|---|---|---|
-| 1 | **Presets** | The list of presets. |
-| 2 | **Hot metal** | A preset with orange and yellow colours. |
-
-15. Click **Hot metal**.
-
-    The 3D view shows the container in orange and the specimen in yellow.
-
-![Two pictures of the 3D view. Before: grey. After: the Hot metal preset.](img/08/t1-preset-ba.png)
-
-*Before and after: the preset.*
-
-16. Turn the wheel on the side panel to scroll up.
-
-    The side panel shows the **Window** values and the histogram.
-
-![The Window values of the transfer function. Two pointers show the lower Window value and the histogram handles.](img/08/t1-window-field-annot.png)
-
-*The intensity window.*
-
-| No. | Control | Function |
-|---|---|---|
-| 1 | Lower **Window** value | The lowest intensity that the 3D view shows. |
-| 2 | Histogram handles | Drag a handle to change the window. |
-
-17. Click the lower **Window** value. Type 25. Press `Enter`.
-
-    The container disappears. The 3D view shows the specimen.
-
-NOTE: The **Window** is shared with the **Slice view** tab. Tutorial 2 shows the effect.
-
-![Two pictures of the 3D view. Before: window from 1. After: window from 25.](img/08/t1-window-ba.png)
-
-*Before and after: the lower value of the window is 25.*
-
-18. Click the **Transfer function** header.
-
-    The section closes. The **Camera** section is visible.
-
-19. In the **Camera** section, click **Iso**.
-
-    The 3D view shows the standard isometric view. The cut in the next steps is then easy.
-
-20. Click the **Clipping** header.
-
-    The section opens and shows the clipping box.
-
-21. Hold `Shift`. Drag the top face of the box down.
-
-    The box face moves down. The program removes the volume above the face.
-
-22. Read the **Z (slices)** max value.
-
-    The value is smaller than 1.000. The 3D view shows the cut.
-
-![Two pictures of the 3D view with the Clipping section. Before: no cut. After: the top face is pushed down and Z max is smaller.](img/08/t1-cut-ba.png)
-
-*Before and after: the cut.*
-
-23. Click **Reset box**.
-
-    The 3D view shows the whole volume again.
-
-NOTE: `Shift` + double-click in the 3D view also removes all cuts.
-
-### Part C: The Slice view
+### Look at slices
 
 24. Click the **Slice view** tab.
 
-    The program shows one slice image in the left area. The **Dataset** section is closed on this tab. The **Slice view** and **Measure** sections are at the top.
+    The program shows one flat slice of the volume, in the XY plane.
 
-![The Slice view tab. Four pointers show the tab, the plane buttons, the Slice slider and the slice image.](img/08/t1-slice-annot.png)
+25. Turn the wheel over the slice image to change the slice.
+26. Drag the **Slice** slider to go further.
+27. Click **XZ** to look in another direction.
+28. Click **Ortho** to show the three planes together.
 
-*The Slice view tab.*
-
-| No. | Control | Function |
-|---|---|---|
-| 1 | **Slice view** tab | Shows the slices. |
-| 2 | **Plane** | **XY**, **XZ**, **YZ** and **Ortho**. |
-| 3 | **Slice** | The slice number. It starts at 0. |
-| 4 | Slice image | One slice of the volume. |
-
-25. Turn the wheel towards you on the slice image.
-
-    Each wheel step moves one slice on. The slice number gets higher.
-
-![Two slice images. Before: slice 439. After: slice 447.](img/08/t1-slice-ba.png)
-
-*Before and after: eight wheel steps.*
-
-26. Drag the **Slice** slider to the right.
-
-    The slice number gets higher. The slice image changes.
-
-27. Click **XZ**.
-
-    The slice image shows a slice across the Y axis.
-
-![Two slice images. Before: plane XY. After: plane XZ.](img/08/t1-plane-ba.png)
-
-*Before and after: the plane changes from XY to XZ.*
-
-28. Click **Ortho**.
-
-    The program shows three panes (XY, YZ and XZ) and the crosshair read-out.
-
-![The Slice view tab in Ortho. Four pointers show the Ortho button, the XY pane, the XZ pane and the crosshair read-out.](img/08/t1-ortho-annot.png)
-
-*The Ortho layout.*
-
-| No. | Control | Function |
-|---|---|---|
-| 1 | **Ortho** | Shows three planes together. |
-| 2 | XY pane | The slice across Z. |
-| 3 | XZ pane | The slice across Y. |
-| 4 | Crosshair read-out | The voxel under the crosshair. |
+    Three panes and the **Crosshair** read-out show.
 
 29. Drag in the XY pane.
 
-    The crosshair moves. The other two panes show the slices under the crosshair.
+    The other two panes follow the crosshair.
 
-![Two Ortho layouts. Before and After the crosshair moves.](img/08/t1-ortho-ba.png)
+![The Slice view tab in Ortho: three panes with a crosshair and the Crosshair read-out.](img/08/t01-ortho.png)
 
-*Before and after: the crosshair moves.*
+*The three planes with the linked crosshair.*
 
-**Check your result**
+NOTE: `Shift` and a drag does not cut in the view **Bottom**, because the face points to you. Click **Iso** first.
 
-- The **3D view** shows the specimen in orange and yellow, without the container.
-- After step 23 the whole volume is visible again.
-- The **Slice view** tab shows three panes with a crosshair. The read-out shows new numbers after step 29.
-
-**Where to read more**
-
-[Dataset](01-get-started.md#dataset) -
-[Tabs](01-get-started.md#tabs) -
-[Orbit](02-3d-view.md#viewport.orbit) -
-[Pan](02-3d-view.md#viewport.pan) -
-[Zoom](02-3d-view.md#viewport.zoom) -
-[Fit](02-3d-view.md#viewport.fit) -
-[Mode](02-3d-view.md#render.mode) -
-[Presets](03-transfer-function.md#tf.presets) -
-[Window](03-transfer-function.md#tf.window) -
-[Carving](02-3d-view.md#viewport.carve) -
-[Clipping box](02-3d-view.md#clip.box) -
-[Iso](02-3d-view.md#camera.view.iso) -
-[Slice view](05-slice-view.md#slice) -
-[Ortho](05-slice-view.md#slice.ortho) -
-[Crosshair](05-slice-view.md#slice.crosshair)
+For the controls, see [Mouse controls](02-3d-view.md#viewport.orbit), [Mode](02-3d-view.md#render.mode), [Presets](03-transfer-function.md#tf.presets), [Clipping](02-3d-view.md#clip) and [Slice view](05-slice-view.md#slice).
 
 ---
 
@@ -309,303 +164,90 @@ NOTE: `Shift` + double-click in the 3D view also removes all cuts.
 
 [![Video 2: Measure a structure. A frame of the video with the title.](img/08/video-02.jpg)](video/02-measure-a-structure.mp4)
 
-*Click the picture to play the video (3 minutes).*
+*Click the picture to play the video (2:32).*
 
-**What you learn**
+**What this tutorial shows**
 
-- How to measure a distance with **Line**.
-- How to outline a structure with **Polygon** and with **Magic wand**, and how **Smoothing** helps on noisy data.
-- How to give measurements a label and how to use one label on many slices.
-- How to read the totals and the volume in the **By label** list.
-- How to rename and merge labels, and how to export the tables.
+- Measure a distance with a line.
+- Outline a structure with the magic wand.
+- Measure the same structure on more slices.
+- Read its volume and export the table.
 
-**What you need**
+**Before you start**
 
-- The example dataset (or your own dataset).
-- About 20 minutes.
+- Do [Tutorial 1](#tutorial.1) first. Open `specimen_01` and click the **Slice view** tab.
 
-The structure in this tutorial is a bright, dense structure with an oval shape. It is visible on the slices 450 to 520 of the example dataset.
+### Measure a length and an area
 
-### Part A: Prepare the slice
+1. Click the slice number.
+2. Type `245`.
+3. Press `Enter`.
 
-1. Open the dataset: **File**, **Open folder...**. Choose the dataset folder.
+    The slice 245 shows a large bright oval at the left.
 
-   The program shows the volume in the **3D view**.
+4. Close the sections **Slice view**, **Classifier**, **Features** and **Training**.
 
-2. Click the **Slice view** tab.
+    The **Measure** section is at the top.
 
-   The program shows one slice image. The **Dataset** section is closed on this tab.
+5. Hold `Ctrl` and turn the wheel to zoom to the bright structure.
+6. Click **Line**.
+7. Drag across the structure.
 
-3. Click the slice number. Type 480. Press `Enter`.
+    Line 1 is in the list, with a length of 2.572 mm. The list also shows the mean grey value and the position in the scan.
 
-   The slice image shows slice 480. The slice image has the text **XY slice 480 / 877**.
+8. Click **Magic wand**. This tool selects the connected area with a similar grey value.
+9. Click the **Tolerance** value.
+10. Type `18`.
+11. Press `Enter`.
+12. Click the **Smoothing** value.
+13. Type `5`.
+14. Press `Enter`.
 
-![The slice image and the Slice view section. Two pointers show the slice number and the slice image.](img/08/t2-slice-annot.png)
+    **Tolerance** sets how far a grey value can differ. **Smoothing** averages the noise before the comparison.
 
-*Slice 480.*
+15. Click inside the bright oval.
 
-| No. | Control | Function |
-|---|---|---|
-| 1 | Slice number | Click it, type a number and press `Enter`. |
-| 2 | Slice image | Shows slice 480. |
+    An outline goes around the oval. Its area is 5.546 mm².
 
-4. Click the **Slice view** header.
+16. Compare the outline with the picture.
+17. If the outline runs into the next structure, use a lower **Tolerance**.
 
-   The section closes. The **Measure** section moves up.
+![A slice with the bright oval outlined by the magic wand. The Measure section at the right lists the line and the region.](img/08/t02-wand.jpg)
 
-5. Hold `Ctrl`. Turn the wheel on the dense structure.
+*The outline of the magic wand on slice 245.*
 
-   The slice image becomes larger around the pointer.
+### Measure on more slices
 
-![Two slice images. Before: the whole slice. After: zoomed in on the dense structure.](img/08/t2-zoom-ba.png)
+18. Click the field **Label new measurements as**.
+19. Type `Dense`.
+20. Press `Enter`.
 
-*Before and after: zoom.*
+    New measurements get this label.
 
-### Part B: Measure a distance with Line
+21. Turn the wheel 2 notches towards you to go to slice 247.
+22. Click inside the structure.
+23. Do the same on the slices 249, 251 and 253.
 
-6. In the **Measure** section, click **Line**.
+    Four new rows have the label **Dense**.
 
-   The hint text changes. It says that you press, drag and release.
+24. Click **By label**.
 
-7. Drag across the dense structure.
+    The group **Dense** shows 4 measurements, an area of 20.48 mm² and a volume of 0.5072 mm³.
 
-   The program draws the line. It adds a row with id 1 to the list.
+![The By label list: the group Dense with four measurements, its area and its volume, and the measurements without a label.](img/08/t02-bylabel.png)
 
-![The Measure section after the first measurement. Three pointers show the Line tool, the length and the xyz columns.](img/08/t2-line-annot.png)
+*The program adds the areas of one label.*
 
-*The first measurement.*
+The volume is an estimate. The program fills the space between the slices that you measured. It covers only these slices, not the whole structure.
 
-| No. | Control | Function |
-|---|---|---|
-| 1 | **Line** | The tool for a straight line. |
-| 2 | **length** | The length of the line. |
-| 3 | **x, y, z** | The position of the measurement, in µm. |
+### Export the tables
 
-### Part C: Outline with Polygon
+25. Click **Export CSV...** to save each measurement.
+26. Click **Export summary CSV...** to save the totals of each label.
 
-8. Click **Polygon**.
+NOTE: On this scan, the outline at **Tolerance** 18 runs into the next structure beyond slice 254. Stay between 245 and 253.
 
-   The hint text says that you click the corners.
-
-9. Click the corners around the dense structure, one after the other.
-
-    The program draws the sides of the shape.
-
-10. Double-click the last corner.
-
-    The program closes the shape. It adds a row with id 2. The **area** column shows the area.
-
-![The Measure section after the polygon. Three pointers show the Polygon tool, the polygon on the slice image and the area column.](img/08/t2-polygon-annot.png)
-
-*The polygon.*
-
-| No. | Control | Function |
-|---|---|---|
-| 1 | **Polygon** | The tool for a closed shape. |
-| 2 | Polygon | The shape on the slice image. |
-| 3 | **area** | The area inside the shape. |
-
-### Part D: Outline with Magic wand
-
-11. Click **Magic wand**.
-
-    The section shows the **Tolerance** value.
-
-12. Click the **Tolerance** value. Type 7. Press `Enter`.
-
-    The tolerance is 7 intensity units.
-
-13. Click the **Smoothing** value. Type 5. Press `Enter`.
-
-    The field shows 5 px. Smoothing averages the noise before the wand compares pixels.
-
-NOTE: 5 px is right here because the structure is large (more than 2 mm across, some hundred pixels wide). A radius of 5 px is small against it. See the table in [Smoothing](06-measure.md#measure.smoothing).
-
-14. Click inside the dense structure, away from its edge.
-
-    The program marks the connected voxels of similar intensity. It adds a row with id 3.
-
-![The Measure section after the Magic wand. Five pointers show the Magic wand tool, Tolerance, Smoothing, the marked region and the area column.](img/08/t2-wand-annot.png)
-
-*The Magic wand region.*
-
-| No. | Control | Function |
-|---|---|---|
-| 1 | **Magic wand** | The tool for a region of similar intensity. |
-| 2 | **Tolerance** | A pixel joins the region when it is within this value of the pixel that you click. |
-| 3 | **Smoothing** | The number of pixels that the program averages before it compares. 0 = off. |
-| 4 | Region | The pixels that the program selected. |
-| 5 | **area** | The area of the region. |
-
-NOTE: The structure is only a little brighter than its surroundings. The wand region is one outline around the structure. It has a few small holes. The holes are pixels that are outside the tolerance.
-
-CAUTION: Smoothing makes the wand less sensitive to the noise in the pixel that you click. A big **Tolerance** can still make the region too large. The region then covers the whole specimen. Click in the middle of the structure, and use a small **Tolerance**. If the region is too large, click **x** in its row, reduce **Tolerance** and try again.
-
-![Two pictures of the Magic wand with the same click and Smoothing 5. Left: Tolerance 20, the region covers the whole specimen. Right: Tolerance 7, the region covers the structure.](img/08/t2-tolerance-ba.png)
-
-*Before and after: Tolerance 20 and Tolerance 7.*
-
-### Part E: Give the structure a label
-
-15. Click the **label** field in the row of id 3. Type Oval. Press `Enter`.
-
-    The program shows the label in the row. The row gets a colour. The structure on the slice image gets the same colour.
-
-16. Click the **Label new measurements as** field. Type Oval. Press `Enter`.
-
-    Each new measurement gets the label Oval.
-
-![The label of the measurement and the Label new measurements as field. Two pointers show them.](img/08/t2-label-annot.png)
-
-*The label.*
-
-| No. | Control | Function |
-|---|---|---|
-| 1 | **label** field | The label of one measurement. |
-| 2 | **Label new measurements as** | The label for the next measurements. |
-
-NOTE: Measurements with the same label are one structure. The id of each measurement stays different.
-
-### Part F: The same structure on more slices
-
-17. Turn the wheel towards you 5 steps on the slice image.
-
-    The slice image shows slice 485.
-
-18. With **Magic wand**, click inside the structure.
-
-    The program adds a measurement with id 4 and the label Oval.
-
-19. Turn the wheel towards you 5 steps. Click inside the structure.
-
-    The program adds id 5 on slice 490.
-
-20. Click the **Label new measurements as** field. Type Oval B. Press `Enter`.
-
-    The next measurements get the label Oval B.
-
-NOTE: When you click the **Label new measurements as** field or the **label** field of a row, the program selects the old name. Your text replaces it.
-
-21. Turn the wheel towards you 5 steps. Click inside the structure.
-
-    The program adds id 6 on slice 495.
-
-22. Turn the wheel towards you 5 steps. Click inside the structure.
-
-    The program adds id 7 on slice 500.
-
-NOTE: In the video the label Oval B shows how to merge two labels. In your work, use one label for one structure.
-
-![The slice image and the list with seven measurements. The measurements of Oval and Oval B have different colours.](img/08/t2-list-annot.png)
-
-*Seven measurements.*
-
-| No. | Control | Function |
-|---|---|---|
-| 1 | Region on slice 500 | The newest measurement. |
-| 2 | **label** column | Rows 3 to 5 have the label Oval. Rows 6 and 7 have the label Oval B. |
-| 3 | **id** column | The ids 1 to 7. |
-
-### Part G: Read the totals
-
-23. Click **By label**.
-
-    The list shows one block for each label. The block shows the count, the area and the volume.
-
-24. Read the **volume** value of the label Oval.
-
-    The value is the volume estimate. The program makes it from the areas on the slices.
-
-![The By label list. Four pointers show By label, the label name, the volume and the Merge into button.](img/08/t2-bylabel-annot.png)
-
-*The By label list.*
-
-| No. | Control | Function |
-|---|---|---|
-| 1 | **By label** | Groups the measurements by label. |
-| 2 | Label name | The name of the structure. |
-| 3 | **volume** | The volume estimate of the label. |
-| 4 | **Merge into** | Moves the measurements to another label. |
-
-NOTE: The volume is the volume of the part between the first and the last outlined slice, with half a slice at each end. Here it is slice 480 to slice 500. It is not the volume of the whole structure. See [The volume estimate](06-measure.md#measure.group.volume).
-
-NOTE: The program needs areas on two slices or more for a volume. A line has a length but no area. The line and the polygon in this tutorial have no label. They are in the block **(no label)**.
-
-### Part H: Merge and rename
-
-25. In the block of Oval B, click **Merge into**.
-
-    A menu shows the other labels.
-
-26. Click **Oval** in the menu.
-
-    The program moves the two measurements to Oval. The block Oval has five measurements. The volume uses five slices.
-
-![Two By label lists. Before: Oval and Oval B. After: only Oval with five measurements.](img/08/t2-merge-ba.png)
-
-*Before and after: the merge.*
-
-27. Click **Rename** in the block of Oval.
-
-    A field opens. It shows the old name, and the old name is selected.
-
-28. Type Dense structure. Press `Enter`.
-
-    The new name replaces the old name. The label has a new name in all five rows.
-
-NOTE: You can also tick two or more labels and click **Merge** in the bar that appears. Then you choose the label that stays.
-
-### Part I: Export the tables
-
-29. Turn the wheel on the side panel to scroll down.
-
-    The buttons **Export CSV...** and **Export summary CSV...** are visible.
-
-![The buttons below the list. Three pointers show Export CSV, Export summary CSV and Copy table.](img/08/t2-export-annot.png)
-
-*The export buttons.*
-
-| No. | Control | Function |
-|---|---|---|
-| 1 | **Export CSV...** | Saves one row for each measurement. |
-| 2 | **Export summary CSV...** | Saves one row for each label. |
-| 3 | **Copy table** | Copies the list. You can paste it into a spreadsheet. |
-
-30. Click **Export summary CSV...**.
-
-    Windows shows a window with the title **Export per-label summary**. The file name is the dataset name and `_measurement_summary.csv`.
-
-31. Choose a folder. Click **Save**.
-
-    The program writes the CSV file. You can open it in a spreadsheet program.
-
-32. Click **Export CSV...**. Choose a folder. Click **Save**.
-
-    The program writes the file. The default name is the dataset name and `_measurements.csv`.
-
-**Check your result**
-
-- The list has seven measurements. Five have the label Dense structure.
-- The block Dense structure shows five measurements, an area (29.5 mm²) and a volume (0.8782 mm³ in the example dataset). The volume is for slices 480 to 500 only.
-- The CSV files are in your folder.
-
-**Where to read more**
-
-[Measure](06-measure.md#measure) -
-[Line](06-measure.md#measure.tool.line) -
-[Polygon](06-measure.md#measure.tool.polygon) -
-[Magic wand](06-measure.md#measure.tool.wand) -
-[Tolerance](06-measure.md#measure.tolerance) -
-[Smoothing](06-measure.md#measure.smoothing) -
-[Label new measurements as](06-measure.md#measure.new-label) -
-[By label](06-measure.md#measure.view.by-label) -
-[Volume](06-measure.md#measure.group.volume) -
-[Rename](06-measure.md#measure.group.rename) -
-[Merge into](06-measure.md#measure.group.merge-into) -
-[Tick to merge](06-measure.md#measure.group.tick) -
-[Export CSV](06-measure.md#measure.export) -
-[Export summary CSV](06-measure.md#measure.group.export) -
-[Zoom and step](05-slice-view.md#viewer.navigate)
+For the controls, see [Line](06-measure.md#measure.tool.line), [Magic wand](06-measure.md#measure.tool.wand), [By label](06-measure.md#measure.view.by-label) and [Export](06-measure.md#measure.export).
 
 ---
 
@@ -614,233 +256,1166 @@ NOTE: You can also tick two or more labels and click **Merge** in the bar that a
 
 [![Video 3: Make a movie. A frame of the video with the title.](img/08/video-03.jpg)](video/03-make-a-movie.mp4)
 
-*Click the picture to play the video (2.5 minutes).*
+*Click the picture to play the video (2:05).*
 
-**What you learn**
+**What this tutorial shows**
 
-- How to set up the picture: preset, window and cut.
-- How to make a turntable and play it.
-- How to make your own camera path with keyframes.
-- How to export an MP4 movie and play it in your web browser.
+- Make a full turn with one click.
+- Make your own path with keyframes.
+- Store a cut and the light in a keyframe.
+- Export the movie as an MP4 file.
 
-**What you need**
+**Before you start**
 
-- The example dataset (or your own dataset).
-- About 15 minutes.
+- Do [Tutorial 1](#tutorial.1) first. Open `specimen_01`.
+- Choose the preset **Hot metal**.
+- In the **Render** section, set the **Window** to 0.12 and 0.90.
+- Close all sections except **Camera**.
 
-### Part A: Set up the picture
+### Make a turntable
 
-1. Open the dataset: **File**, **Open folder...**. Choose the dataset folder.
+1. In the **Camera** section, click **Iso** for the start view.
+2. In the **Flight recorder**, click **Turntable**.
 
-   The program shows the volume in the **3D view**.
+    The timeline holds one full turn of 6 seconds, in 7 keyframes. **Loop** is on.
 
-2. Click the **Dataset** header. Click the **Render** header.
+![The Flight recorder with seven keyframes on the timeline.](img/08/t03-turntable.png)
 
-   Both sections close. The **Transfer function** section moves up.
+*One full turn in 7 keyframes.*
 
-3. Turn the wheel on the side panel to scroll down. Click the **Presets** list.
+3. Click **Play**.
 
-   The list shows the presets.
+    The volume turns one time around.
 
-4. Click **Hot metal**.
+4. Click **Stop**.
+5. Click the rewind button.
+6. Click **Clear** to remove the keyframes.
 
-   The 3D view shows the container in orange and the specimen in yellow.
+### Make your own path
 
-![Two pictures of the 3D view. Before: grey. After: the Hot metal preset.](img/08/t3-preset-ba.png)
+A keyframe stores what you see. The program fills the views between the keyframes.
 
-*Before and after: the preset.*
+7. Click **Add key**.
 
-5. Turn the wheel on the side panel to scroll up.
+    The timeline has 1 keyframe at 0 s.
 
-   The side panel shows the **Window** values.
+8. Hold `Shift` and drag the top face of the box down.
+9. Click **Add key**.
 
-6. Click the lower **Window** value. Type 25. Press `Enter`.
+    The cut is now in the second keyframe.
 
-   The container disappears. The 3D view shows the specimen.
+10. Drag with the left button to turn the view.
+11. Click **Add key**.
+12. Hold `L` and drag in the 3D view to move the light.
+13. Release the mouse button and the `L` key.
+14. Click **Add key**.
 
-7. Click the **Transfer function** header.
+    A keyframe stores the light too. The timeline has 4 keyframes.
 
-   The section closes.
+![The 3D view with the cut and the sun marker of the light.](img/08/t03-light.jpg)
 
-8. In the **Camera** section, click **Iso**.
+*While you hold `L`, a sun shows where the light comes from.*
 
-   The 3D view shows the isometric view.
+15. Click the rewind button.
+16. Click **Play**.
 
-9. Click the **Clipping** header.
+    The cut moves in, the view turns and the light moves.
 
-   The section opens.
+NOTE: Make the cut before you turn the view. After the turn, the same drag can miss the top face.
 
-10. Hold `Shift`. Drag the top face of the box down.
+### Export the movie
 
-    The program removes the volume above the face.
+17. Click **Export movie**.
 
-![Two pictures of the 3D view with the clipping box. Before: no cut. After: the top face is pushed down.](img/08/t3-cut-ba.png)
+    The window **Export** opens with **Movie** selected.
 
-*Before and after: the cut.*
+18. Click **1920x1080**. A larger size takes more time.
+19. Set **Movie quality**. A higher quality makes a larger file.
+20. Click **Choose file and start...**.
+21. Choose a folder and a name.
+22. Click **Save**.
 
-### Part B: Make a turntable
+    The program makes the movie. A message says when it is ready.
 
-11. In the **Flight recorder**, click **Turntable**.
+![The window Export with Movie selected, the size buttons, Movie quality and the button Choose file and start.](img/08/t03-export.png)
 
-    The timeline shows seven keyframes and 6.00 s (180 frames). The **Loop** box is on.
+*The window **Export**.*
 
-12. Click **Play**.
+For the controls, see [Turntable](04-flight-recorder-and-export.md#flight.turntable), [Add key](04-flight-recorder-and-export.md#flight.add-key) and [Export](04-flight-recorder-and-export.md#export).
 
-    The view turns around the volume. The red line moves on the scrub bar. The cut stays.
+---
 
-![Two pictures of the Flight recorder. Before: empty. After: the turntable, with seven markers on the scrub bar.](img/08/t3-timeline-ba.png)
+<a id="tutorial.4"></a>
+## Tutorial 4: Light in the 3D view
 
-*Before and after: the turntable.*
+[![Video 4: Light in the 3D view. A frame of the video with the title.](img/08/video-04.jpg)](video/04-light.mp4)
 
-13. Click **Stop**.
+*Click the picture to play the video (1:56).*
 
-    The playback stops.
+**What this tutorial shows**
 
-NOTE: Turntable switches **Loop** on. The playback starts again at the end until you click **Stop**.
+- See what light does to a surface.
+- Set the direction with one click or with a ball.
+- Move the light in the picture with the `L` key.
+- Fix the light to the specimen.
 
-### Part C: Make your own keyframes
+**Before you start**
 
-14. Click the rewind button **|<**.
+- Do [Tutorial 1](#tutorial.1) first. Open `specimen_02`.
+- Set the **Render** **Window** to 0.12 and 0.90. Use no preset, because grey shows the light best.
+- Close all sections except **Render**. Turn the view until you see the specimen from below, a little at an angle.
 
-    The playhead goes to 0 s. The view goes back to the first view.
+### Set the light
 
-15. Click **Clear**.
+1. In the **Render** section, click **Lighting**.
 
-    The timeline has no keyframes.
+    The light controls and a light ball show.
 
-16. Click **Add key**.
+2. Clear **Enabled**.
 
-    The program stores the view as a keyframe at 0.00 s.
+    Without light the surface looks flat.
 
-17. Drag with the left button in the 3D view.
+3. Select **Enabled** again.
 
-    The volume turns.
+    Light makes edges and folds visible.
 
-18. Click **Add key**.
+![The 3D view two times. Left, Enabled is off and the surface looks flat. Right, Enabled is on.](img/08/t04-enabled.jpg)
 
-    The program adds a keyframe 1 second after the first. The timeline has 2 keyframes.
+*The effect of the light.*
 
-19. Hold `Shift`. Drag the top face of the box down.
+4. Click **Side**. Light from the side shows small steps on the surface.
+5. Click **Top left**. This is the usual light for pictures of surfaces.
+6. Drag on the light ball to choose a direction.
 
-    The cut becomes deeper.
+    The bright spot on the ball is the light. The spot and the picture change together.
 
-20. Click **Add key**.
+7. Hold `L` and drag in the 3D view.
 
-    The program adds a third keyframe at 2.00 s. The timeline shows 2.00 s and 61 frames.
+    A sun on a line and the word **Light** show where the light comes from.
 
-![The Flight recorder with three keyframes. Nine pointers show the controls.](img/08/t3-timeline-keys-annot.png)
+### Fix the light to the specimen
 
-*The Flight recorder with three keyframes.*
+At the start, **Light moves with** is **Camera**. The light comes from the same side of the screen.
 
-| No. | Control | Function |
-|---|---|---|
-| 1 | **Play** / **Stop** | Starts and stops the playback. |
-| 2 | **\|<** | Goes to the start. |
-| 3 | **fps** | Frames for each second. |
-| 4 | **Loop** | Plays the animation again at the end. |
-| 5 | Scrub bar | Click it to move the playhead. The markers are the keyframes. |
-| 6 | **Add key** | Stores the view as a keyframe. |
-| 7 | **Turntable** | Makes one full turn. It replaces all keyframes. |
-| 8 | **Export movie** | Opens the **Export** window. |
-| 9 | **Clear** | Deletes all keyframes. |
+8. Next to **Light moves with**, click **Specimen**.
+9. Drag in the 3D view to turn the view.
 
-NOTE: When the playhead is on a keyframe, **Add key** puts the new keyframe 1 second after the last one. To use other times, click the scrub bar first. Then click **Add key**. You can also drag a marker.
+    The light stays on the specimen. The lit side turns away.
 
-21. Click the middle of the scrub bar.
+10. Click **Camera**.
+11. Select **Point light**.
 
-    The playhead moves to about 1.25 s. The 3D view shows a view between two keyframes.
+    The light is near the volume. Near parts get other light than far parts. You can change the **distance**.
 
-22. Click the rewind button **|<**. Click **Play**.
+12. Click **Reset** to set all light values back.
 
-    The view turns and the cut moves in.
+![The Render section with the Lighting controls and the light ball.](img/08/t04-lighting.png)
 
-23. Click **Stop**.
+*The Lighting controls.*
 
-    The playback stops.
+The light changes only the picture. Measurements and counts do not use it. Light works in **Composite** and **Isosurface**. It has no effect in **Max intensity (MIP)**.
 
-### Part D: Export the movie
+For the controls, see [Lighting](02-3d-view.md#render.lighting), [Light ball](02-3d-view.md#render.light.ball), [Light moves with](02-3d-view.md#render.light.space) and [Point light](02-3d-view.md#render.light.point).
 
-24. Click **Export movie**.
+---
 
-    The program shows the **Export** window. **Movie** is selected.
+<a id="tutorial.5"></a>
+## Tutorial 5: Make an analysis project
 
-![The Export window. Five pointers show the movie type, the size buttons, the movie quality and the Choose file and start button.](img/08/t3-export-window-annot.png)
+[![Video 5: Make an analysis project. A frame of the video with the title.](img/08/video-05.jpg)](video/05-analysis-project.mp4)
 
-*The Export window.*
+*Click the picture to play the video (3:03).*
 
-| No. | Control | Function |
-|---|---|---|
-| 1 | **Movie** | The movie type. |
-| 2 | **1280x720** | Sets the size of the picture. |
-| 3 | **Movie quality** | A high value gives a better picture and a larger file. |
-| 4 | **Choose file and start...** | Opens the Windows window for the file name. |
+**What this tutorial shows**
 
-25. Click **1280x720**.
+- What a project is and when you need one.
+- Check if a scan can show your objects.
+- Plan the number of specimens.
+- Make the project.
 
-    The size changes to 1280 px x 720 px.
+**Before you start**
 
-26. Leave **Movie quality** at 90, or drag the slider.
+- You need the folders of your scans. Reconstruct all scans with the same settings.
+- The example scans are `specimen_03`, `specimen_04` and `specimen_05`.
 
-    The window shows the number of frames and the length, for example 61 frames, 2.0 s.
+You want to count small particles on a specimen. For that you make an analysis project. A project holds scans, their groups, the classifiers and the results. It does not copy or change a scan.
 
-27. Click **Choose file and start...**.
+### Start the project
 
-    Windows shows a window with the title **Export movie**. The file name is `rvox.mp4`.
+1. Click **Project**, then **New project...**.
 
-28. In the Windows window, check that the file type is **MP4 movie (H.264)**.
+    The window **New analysis project** opens.
 
-    The file name ends with `.mp4`.
+2. Click **Name**.
+3. Type `particle_study`.
+4. Click **Folder** and type the folder for the project files.
+5. Click **Add scans...** and select the three scan folders.
 
-29. Keep the name `rvox.mp4`. Choose a folder. Click **Save**.
+    The list shows the three scans, with 6.68 µm for each voxel.
 
-    The program renders the movie. The status bar shows the progress.
+### Check the voxel size
 
-30. Wait for the message **Export finished**.
+The question is important: can these scans show the particles that you want to count? The window answers it in the table below **Can these scans show what you want to count?**.
 
-    The message has the buttons **Play in web browser**, **Show in folder** and **Close**.
+6. Click the diameter field.
+7. Type `20`.
+8. Press `Enter`.
 
-31. Click **Play in web browser**.
+    Only 3 voxels lie across a particle of 20 µm. All three rows say **Too coarse**. Such a particle is a few grey squares, like noise.
 
-    Your web browser opens a page that plays the movie. The movie plays again and again.
+9. Type `60` in the field.
+10. Press `Enter`.
 
-NOTE: The Windows window also offers the file type **AVI movie (Motion JPEG)**. A web browser does not play AVI files. Use MP4 for the web browser.
+    9 voxels lie across the particle. The first row says **Good**.
 
-NOTE: A tour script cannot use the Windows file window. For this reason the video does not show steps 27 to 31. The pictures below come from the command `rvox turntable`. This command makes the same type of movie without a window.
+11. Type `40` in the field.
+12. Press `Enter`.
 
-![Three frames of the finished movie, at 0 s, 2 s and 4 s. The specimen turns inside the container.](img/08/t3-result-frames.png)
+    6 voxels lie across the particle. The first row says **Count only: touching objects and sizes are not reliable**.
 
-*Three frames of a turntable movie, made on the command line.*
+**Count only** is a warning. You can count such particles, but do not trust their sizes. The example keeps 40 µm, because many of its particles are smaller than 60 µm.
 
-**Check your result**
+The rule is: diameter divided by voxel size and load step. Here it is 40 ÷ (6.68 × 1) = 6. Below 4 voxels, do not count.
 
-- The movie file is in your folder. It has the name `rvox.mp4`.
-- The movie shows the specimen turn. In your own camera path the cut moves in at the end.
-- The web browser plays the movie.
+Load step 2 keeps each second voxel. Then only 3 voxels are left: too coarse. Keep load step 1.
 
-**Where to read more**
+![The window New analysis project with the resolution table for a diameter of 40 µm and three pictures of one particle.](img/08/t05-resolution.png)
 
-[Flight recorder](04-flight-recorder-and-export.md#flight) -
-[Turntable](04-flight-recorder-and-export.md#flight.turntable) -
-[Play](04-flight-recorder-and-export.md#flight.play) -
-[Loop](04-flight-recorder-and-export.md#flight.loop) -
-[Add key](04-flight-recorder-and-export.md#flight.add-key) -
-[Export movie](04-flight-recorder-and-export.md#flight.export-movie) -
-[Size](04-flight-recorder-and-export.md#export.size) -
-[Movie quality](04-flight-recorder-and-export.md#export.quality) -
-[Choose file and export](04-flight-recorder-and-export.md#export.go) -
-[Play in web browser](04-flight-recorder-and-export.md#export.done.play) -
-[Presets](03-transfer-function.md#tf.presets) -
-[Carving](02-3d-view.md#viewport.carve)
+*The resolution table and the pictures of one particle at each load step.*
+
+### Plan the number of specimens
+
+13. Click **Planned specimens in each group**.
+14. Type `1, 1`.
+
+    An amber warning says that a result below 0.05 is impossible.
+
+![The amber warning for one and one specimens.](img/08/t05-warning.png)
+
+*One specimen in each group is too few.*
+
+15. Type `6, 6` in place of `1, 1`.
+
+    The warning is gone. With 6 and 6 a test can give a small p-value. Plan this before you scan.
+
+### Make the project
+
+16. Click **Create project**.
+
+    The **Datasets** tab shows one row for each scan, with **6 across** in **Resolution**.
+
+17. Look at the table and at the project tree at the left.
+
+    The table shows the state of each scan. A click in the tree opens a scan.
+
+In the tree, each scan has three marks. **L** means that you painted on the scan. **S** means that there is a result. **R** means that you reviewed the count.
+
+![The Datasets tab with three scans and the project tree with its legend.](img/08/t05-datasets.png)
+
+*The new project.*
+
+For the controls, see [Project](09-analysis.md#project), [New project](09-analysis.md#project.new.create), [Resolution check](09-analysis.md#project.new.resolution) and [Group sizes](09-analysis.md#project.groups.sizes).
+
+---
+
+<a id="tutorial.6"></a>
+## Tutorial 6: Train a classifier
+
+[![Video 6: Train a classifier. A frame of the video with the title.](img/08/video-06.jpg)](video/06-train-a-classifier.mp4)
+
+*Click the picture to play the video (4:05).*
+
+**What this tutorial shows**
+
+- What a class and a classifier are.
+- Paint a few strokes of each class.
+- Teach the difference between a particle and a hair.
+- Correct mistakes and save the classifier.
+
+**Before you start**
+
+- Do [Tutorial 5](#tutorial.5) first. The project `particle_study` is open.
+- Click `specimen_03` in the tree and click the **Slice view** tab. Go to slice 90.
+- Zoom to the two white spots with `Ctrl` and the wheel. Close the sections **Slice view** and **Measure**.
+
+The particles, the hairs and the specimen are all bright. Brightness alone does not tell them apart. So you train a classifier.
+
+A class is one kind of thing. You paint examples of each class, and the program learns from them. The classifier then gives a class to each voxel.
+
+### Add a class
+
+Three classes are there: **Particle**, **Specimen** and **Background**.
+
+1. Click **Add class...**.
+2. Click **Class 4**, then click **Rename**.
+3. Type `Hair`.
+4. Press `Enter`.
+
+    Four classes show. **Hair** is number 4.
+
+### Paint the first strokes
+
+5. Select **Paint**.
+6. Set the brush radius to 2.0 voxels.
+7. Click **Particle**.
+8. Paint one short stroke in each of the two white spots.
+
+    Two yellow marks show.
+
+9. Press `2` with the pointer on the slice.
+10. Paint two strokes of **Specimen** on the wall.
+11. Press `3`.
+12. Paint one stroke of **Background** in the air and one in the hollow part.
+13. Set the radius to 1.0.
+14. Press `4`.
+15. Paint two strokes of **Hair** along two long hairs.
+
+A few strokes at different places teach more than one large area. Similar voxels add nothing new.
+
+![The slice with strokes of the four classes and the Classifier section with the number of painted voxels.](img/08/t06-strokes.png)
+
+*A few strokes of each class, at different places.*
+
+### Train with Live update
+
+16. Click **Live update**.
+
+    The button is green: **Live update: on**. The program learns and gives a class to each voxel of the slice.
+
+17. Go to slice 60.
+18. Zoom in on the spots below the wall.
+
+    You look along the hairs here. Each hair is a small bright spot. Some spots have a yellow core.
+
+The program calls the middle of these hairs **Particle**, and that is wrong. In one slice, a hair that is cut across looks like a small particle. The slices above and below show the difference.
+
+19. Zoom out again.
+20. Press `4`.
+21. Paint **Hair** with short strokes on some of the spots.
+
+    The yellow cores go away, also in spots that you did not paint. The large particle stays yellow. The program also looks at the voxels above and below.
+
+![The slice before and after the Hair strokes. Before, many hairs have a yellow core. After, they are green.](img/08/t06-hairs.jpg)
+
+*A particle against a hair: the yellow cores of the hairs go away.*
+
+### Correct more mistakes
+
+22. Go back to slice 90.
+23. Press `2`.
+24. Paint two strokes of **Specimen** on the bright wall at the right.
+25. Press `4`.
+26. Paint **Hair** on some short hairs.
+
+    The wall is blue.
+
+### See what one wrong stroke does
+
+27. Press `1`.
+28. Paint one stroke of **Particle** along a hair.
+
+    Yellow edges show on almost all hairs and on the wall.
+
+29. Click **Undo**.
+
+    The picture from before is back. One wrong stroke can spoil the result, so look at the picture after each stroke.
+
+![The slice with one wrong stroke, and the same slice after Undo.](img/08/t06-wrong.png)
+
+*One wrong stroke changes the whole picture. **Undo** takes it back.*
+
+### Check a new slice and save
+
+30. Clear **Paint**.
+31. Go to slice 160, where you painted no stroke.
+
+    The hairs are green, the wall is blue and one particle is yellow.
+
+32. Click **Live update** to stop it.
+
+    While **Live update** is off, the program only stores your strokes.
+
+33. Click **Save as v1**.
+
+    The classifier is version 1 of the project. The button now says **Save as v2**.
+
+Show the program what a particle is, and also what only looks like one.
+
+For the controls, see [Train](09-analysis.md#train), [Add class](09-analysis.md#train.class.add), [Live update](09-analysis.md#train.live) and [Save](09-analysis.md#train.save).
+
+---
+
+<a id="tutorial.7"></a>
+## Tutorial 7: Check a classifier
+
+[![Video 7: Check a classifier. A frame of the video with the title.](img/08/video-07.jpg)](video/07-check-a-classifier.mp4)
+
+*Click the picture to play the video (4:23).*
+
+**What this tutorial shows**
+
+- Compare the prediction with the scan.
+- See where the classifier is not sure.
+- Read the out-of-bag check and the honest check.
+- Test the classifier on another region.
+
+**Before you start**
+
+- Do [Tutorial 6](#tutorial.6) first. Version 1 of the classifier is saved.
+- Open `specimen_03` on the **Slice view** tab and go to slice 60. Close the sections **Slice view** and **Measure**.
+
+CAUTION: This tutorial paints test strokes on `specimen_04`. The classifier also learns from the painted scans that are not open. Close the project and copy its folder `particle_study.rvoxproj`. Do this tutorial in the copy. Use the original project for Tutorials 8 and 9.
+
+The classifier gives a class to each voxel. This tutorial shows four ways to see how good it is.
+
+### First way: the wipe line
+
+1. Click **Wipe line**.
+
+    Left of the line is the scan. Right of the line is the prediction.
+
+2. Drag the round handle across the picture.
+3. Look at each spot: is it a hair or a particle?
+4. Click **Wipe line** again to remove the line.
+
+![A slice with the wipe line: the scan at the left and the prediction at the right.](img/08/t07-wipe.png)
+
+*The wipe line compares the scan with the prediction.*
+
+### Second way: uncertainty
+
+5. Click **Uncertainty**.
+
+    Strong yellow means that the classifier is not sure.
+
+Outlines are always uncertain. A hair or a particle that is yellow all over needs more strokes.
+
+![A slice with the Uncertainty overlay: yellow outlines around the hairs and the wall.](img/08/t07-uncertainty.png)
+
+*Yellow shows where the classifier is not sure.*
+
+6. Click **Uncertainty** again to turn it off.
+
+### Third way: the numbers
+
+7. Close the section **Classifier**.
+8. Read the line **Out-of-bag check** in the **Training** section.
+
+    It says 100 % right. This is too good to be true.
+
+The out-of-bag check tests voxels next to the voxels that the classifier learned from. Neighbours are almost equal, so the test is too easy.
+
+9. Click **Check held-out strokes**.
+
+    This check leaves out whole strokes and then tests them. It says **Held-out strokes: 96 % right**, with a table and two warnings.
+
+10. Read the row **Particle** of the table.
+
+    Recall is 97 % and precision is 72 %.
+
+Recall 97 % means: of the voxels painted as **Particle**, 97 % got this class. Precision 72 % means: of the voxels that the program calls **Particle**, only 72 % were painted as **Particle**.
+
+11. Read the lower table.
+
+    It shows 24 voxels of the specimen wall with the class **Particle**. This is why the precision is low.
+
+12. Read the warnings.
+
+    Two classes have only 2 strokes. Three or more strokes give a surer number.
+
+![The result of Check held-out strokes: 96 % right, a table with recall and precision, and a table of answers.](img/08/t07-check.png)
+
+*The honest check on held-out strokes.*
+
+### Fourth way: another region
+
+The fourth way is the best. You test the classifier on a region where it learned nothing.
+
+13. Open the section **Classifier**.
+14. Click `specimen_04` in the tree.
+15. Go to slice 251.
+16. Keep **Live update** off.
+17. Select **Paint** and set the radius to 1.0.
+18. Paint 4 strokes of **Particle**, 3 of **Specimen**, 3 of **Background** and 4 of **Hair**.
+
+    A warning says that the classifier does not include the latest strokes. This is correct. These strokes are the right answers for the test.
+
+19. Click `specimen_03` in the tree.
+20. Close the section **Classifier**.
+21. In the list next to **Score on this scan**, choose `specimen_04`.
+22. Click **Score on this scan**.
+
+    The result is **specimen_04: 95 % right**. For **Particle**, recall is 94 % and precision is 100 %.
+
+A warning says that **Particle** has too few voxels for a sure number. A number is only as good as the strokes behind it. Paint test strokes at difficult places too.
+
+### A warning about grey values
+
+23. Open the section **Classifier**.
+24. Click `specimen_05` in the tree.
+
+    The region is a thin sheet. An amber line says that its grey values differ by 38 %.
+
+![A slice of the thin sheet and the amber line about other grey values.](img/08/t07-grey.png)
+
+*The warning about other grey values.*
+
+The scan is the same here, but the region holds no thick wall. The warning compares the materials. So a warning is not proof: look for the reason, then look at the prediction.
+
+25. Click the **Datasets** tab.
+26. Read the column **Grey values**.
+
+    It says **same (9 %)** for `specimen_04` and **differs (38 %)** for `specimen_05`.
+
+Look at the picture first, then at the honest check, then at another region.
+
+For the controls, see [Wipe line](09-analysis.md#train.overlay.wipe), [Out-of-bag check](09-analysis.md#train.oob), [Honest check](09-analysis.md#train.check) and [Grey values](09-analysis.md#train.grey).
+
+---
+
+<a id="tutorial.8"></a>
+## Tutorial 8: The prediction in 3D
+
+[![Video 8: The prediction in 3D. A frame of the video with the title.](img/08/video-08.jpg)](video/08-prediction-in-3d.mp4)
+
+*Click the picture to play the video (3:23).*
+
+**What this tutorial shows**
+
+- See the particles before the training.
+- Colour the whole scan by class.
+- Show one class only.
+- Export the class map and the masks.
+
+**Before you start**
+
+- Do [Tutorial 6](#tutorial.6) first. Version 1 of the classifier is saved.
+- Open `specimen_03` on the **3D view** tab. Turn the view so that you see the hairs.
+- Set the **Window** to 0.25 and 1. Close all sections except **Prediction**.
+
+This is a region with hairs in 3D. Particles sit between the hairs, but most of them are hard to see.
+
+### See the particles in Max intensity
+
+1. Open the section **Render**.
+2. Set **Mode** to **Max intensity (MIP)**.
+
+    The particles are white spots. In front of the white wall you cannot see them.
+
+![The region in Max intensity: white spots on grey hairs and a white wall.](img/08/t08-mip.jpg)
+
+*Before the training, the particles show as white spots.*
+
+3. Set **Mode** to **Composite** again.
+4. Close the section **Render**.
+
+### Colour the scan by class
+
+5. Click **Show prediction in 3D**.
+
+    Each voxel of the scan gets a class. The box at the top left says **Colours: prediction**. The hairs are green.
+
+6. Select **Show only the checked classes**.
+
+    All other voxels are left out.
+
+7. Clear the check box **Specimen**.
+8. Clear the check box **Hair**.
+
+    Only the class **Particle** is left: yellow pieces on black.
+
+![Only the class Particle in 3D: large yellow pieces and a column of very small pieces.](img/08/t08-particles.jpg)
+
+*Only the class **Particle**.*
+
+The large pieces are particles. The program will count them. The column of very small pieces is not particles: these are bright places in the specimen wall. In 3D you see such mistakes at once. In the count, a size limit takes them out.
+
+### Look inside
+
+9. Select **Specimen** and **Hair** again.
+10. Open the section **Clipping**.
+11. Set the maximum of **Z (slices)** to 0.6.
+12. Set the minimum of **Z (slices)** to 0.3.
+
+    A slab shows. The wall is blue, the hairs are green and one particle is yellow.
+
+13. Close the section **Clipping**.
+14. Click **Make the prediction again**.
+
+    **Only inside the clip box** is selected, so the program works on this part only. The section says that only the box has classes. Use this to test on a very large scan.
+
+![A slab of the region in class colours inside the orange clip box.](img/08/t08-clip.jpg)
+
+*The clip box shows the inside, and limits the prediction.*
+
+15. Open the section **Clipping** and click **Reset box**.
+16. Close the section.
+17. Click **Make the prediction again** to classify the whole scan again.
+
+### Export the class map and the masks
+
+18. Click **Export prediction...**.
+19. Keep **Class map** selected. It is one volume, and each voxel holds its class number, from 1 to 4.
+20. Keep **Masks** selected. A mask is one volume for each class: 255 in the class and 0 elsewhere.
+21. Under **Format**, choose **TIFF slices** or **NRRD files**.
+
+    TIFF slices open in most programs. NRRD is one file for each volume and keeps the voxel size. The window shows the size: about 248 MB.
+
+![The window Export prediction with Class map, Masks and the two formats.](img/08/t08-export.png)
+
+*The window **Export prediction**.*
+
+22. Click **Choose folder and export...**.
+
+    The program makes a folder with the files and an info file. The status bar says **Prediction exported** (1650 files).
+
+When you train again, this picture is not current. The section says so, and you make the prediction again.
+
+For the controls, see [Prediction in 3D](09-analysis.md#predict), [Show only the checked classes](09-analysis.md#predict.only), [Clip box](09-analysis.md#predict.clip) and [Export](09-analysis.md#predict.export.start).
+
+---
+
+<a id="tutorial.9"></a>
+## Tutorial 9: Count with a classifier
+
+[![Video 9: Count with a classifier. A frame of the video with the title.](img/08/video-09.jpg)](video/09-count-with-a-classifier.mp4)
+
+*Click the picture to play the video (3:38).*
+
+**What this tutorial shows**
+
+- Count the particles of the whole region.
+- What the size and shape limits do.
+- Why small particles are missed.
+- Check the count against a list of marked particles.
+
+**Before you start**
+
+- Do [Tutorial 6](#tutorial.6) first. Version 1 of the classifier is saved.
+- Use the project of Tutorial 6, without the test strokes of Tutorial 7.
+- Open `specimen_03` on the **3D view** tab. Open the sections **Count** and **Review**.
+
+Look at the picture and guess how many particles there are. Then let the program count.
+
+### Count
+
+1. Click **Count from the classifier result**.
+
+    Each voxel gets a class. Then touching **Particle** voxels become one object. The count is **69 particles**.
+
+2. Read **Found by the program** and **Rejected**.
+
+    The program found 260 objects and rejected 221 of them.
+
+The limits decide which objects count. An object counts as one particle from 28 to 50 µm. These limits come from the 40 µm of the project.
+
+### Set the size limits
+
+3. Click the second field of **One particle**.
+4. Type `90`.
+5. Press `Enter`.
+
+    Some particles are larger than 50 µm. The count is **62 particles**.
+
+![The Count section: 62 particles, the objects found and rejected, and the histogram of diameters with two white lines.](img/08/t09-count.png)
+
+*The histogram of the diameters. An object between the white lines is one particle.*
+
+6. Click **Shape limits**.
+
+    Two histograms show: **sphericity at least** 0.60 and **elongation at most** 2.50.
+
+Shape limits take out objects that are not round, or long and thin. A piece of a hair is long and thin.
+
+7. Click **Shape limits** again to close it.
+
+A clump is an object much larger than a typical particle. The program counts it as more than one particle, from its volume.
+
+### Find what is missed
+
+8. Click the **Slice view** tab and go to slice 57.
+9. Zoom in on the small particle at the lower left.
+
+    It is a small spot with a pale core and a green edge.
+
+Only its core got the class **Particle**. The edge got the class **Hair**. So the object is too small, and the limit rejects it. The program saw only large particles before.
+
+10. Select **Paint** and set the radius to 1.0.
+11. Click **Particle**.
+12. Paint over the whole small particle.
+13. Go to slice 160 and paint one more whole small particle.
+14. Click **Train now**.
+
+    It trains one time, without **Live update**.
+
+15. Go to slice 57.
+
+    The whole small spot is yellow.
+
+![The slice before and after Train now. Before, only the core of a small particle is pale. After, the whole spot is yellow.](img/08/t09-small.png)
+
+*The classifier now knows a small particle.*
+
+### Count again
+
+16. Click **Save as v2**.
+17. Click the **3D view** tab.
+18. Click **Count from the classifier result**.
+
+    The count is **67 particles**, made with version 2.
+
+The number changed only a little, from 62 to 67. Is the count better? Look at the parts. Version 1 counted 39 objects, and version 2 counts 48.
+
+Version 2 has **In 9 clumps**: 28 particles. The other 19 particles of the difference come from clumps. The program thinks that a large object is many small ones.
+
+### Check against the marked particles
+
+A software tool marked 42 clear particles of this region, from a list of bright spots. A second look gave 53. Some small bright spots are doubtful, and this is normal for real data.
+
+Version 2 found 38 of the 42 clear particles. Version 1 found 30. Compare the places, not only the numbers.
+
+19. Click **Save result**.
+
+    The count is a draft until you save it. The mark **S** of the scan turns green.
+
+![The 3D view with the coloured objects and the Count section with 67 particles.](img/08/t09-result.jpg)
+
+*The count of version 2.*
+
+The same number does not mean the same objects. Look at what was counted.
+
+For the controls, see [Count](09-analysis.md#count), [Count from the classifier](09-analysis.md#count.from-classifier), [Histogram](09-analysis.md#count.histogram), [Shape limits](09-analysis.md#count.shape) and [Save result](09-analysis.md#count.save).
+
+---
+
+<a id="tutorial.10"></a>
+## Tutorial 10: Count all scans and review
+
+[![Video 10: Count all scans and review. A frame of the video with the title.](img/08/video-10.jpg)](video/10-review-a-count.mp4)
+
+*Click the picture to play the video (3:42).*
+
+**What this tutorial shows**
+
+- Count all other scans with one click.
+- Decide about the objects that the program is not sure about.
+- What the review does not show.
+- Export the objects.
+
+**Before you start**
+
+- Do [Tutorial 9](#tutorial.9) first. Version 2 of the classifier and one count are saved.
+- On the **Datasets** tab, click **Add scans...** and add `specimen_06` to `specimen_14`. The project then has 12 scans.
+
+### Run on all
+
+1. Click **Run on all 12...**.
+2. Click **Run**.
+
+    The program counts one scan after the other and saves each result. It says **Counted 11 of 11 scans.**
+
+3. Read the column **Count**.
+
+    The 11 new counts are 46, 66, 142, 195, 237, 228, 0, 15, 19, 41 and 2. All use the same classifier and the same limits.
+
+4. Read the amber lines above the table.
+
+    Ten scans have other grey values than the training scan. These regions hold less thick material. See [Tutorial 7](#tutorial.7).
+
+CAUTION: A warning about grey values tells you to check the count of that scan. Do not use an unchecked count.
+
+![The Datasets tab after Run on all: the list of warnings and the count of each scan.](img/08/t10-run.png)
+
+*The counts and the warnings.*
+
+5. Click **Close**.
+
+### Review the first scan
+
+The **Review** section lists the objects that are clumps or are close to a limit. The least certain objects are first.
+
+6. Click the **3D view** tab, with `specimen_03` open.
+7. Close the section **Count**.
+
+    **Review** shows 24 rows. The first 9 rows are clumps.
+
+![The Review section: 24 rows, the first nine are clumps.](img/08/t10-review.png)
+
+*The review queue.*
+
+8. Click the first row, a clump.
+9. Click the **Slice view** tab and zoom in on the object.
+
+    It is one large white object.
+
+![A slice with one large particle that the program calls a clump.](img/08/t10-clump.png)
+
+*This clump is one large particle.*
+
+10. Click the **3D view** tab.
+11. Click **It is one**.
+
+    23 rows are left.
+
+12. Look at each other clump in the same way.
+13. Click **It is one** for one particle.
+14. Click **It is 2** for two particles that touch.
+15. For a long object that is a real particle, click **It is one**.
+16. When the program is right, press `A` to accept.
+17. For a piece of a hair, press `R` to reject.
+18. For a small particle that the program rejected, click **It is one**.
+
+    At the end, **Review** says **Nothing to review.**
+
+The video makes these 24 decisions. Your objects have other numbers.
+
+| Decision | Objects |
+|---|---|
+| **It is 2** | 1 clump |
+| **It is one** | 8 clumps and 4 other objects |
+| `A` | 7 objects |
+| `R` | 4 objects |
+
+### Save the reviewed count
+
+19. Open the section **Count**.
+
+    The count is **53 particles**, after 67 before the review.
+
+20. Click **Save result** to store the number and your decisions.
+
+    The mark **R** of the scan turns green.
+
+40 of the 42 clear particles that the tool marked for Tutorial 9 are now in the count.
+
+### What the review does not show
+
+One of the two missing particles is long. A limit rejects it, and the program is sure. So it was never in the review.
+
+![The 3D view with the pointer at a grey object that has no colour.](img/08/t10-missed.jpg)
+
+*A particle that the program rejected and did not put into the review.*
+
+CAUTION: An empty review does not mean that nothing is missed. Look at the picture.
+
+### Export the objects
+
+21. Click **Export table...** to save one line for each object.
+22. Click **Export object volume...** to give each object its own number.
+23. Click the **Datasets** tab.
+
+    Only the first scan is **reviewed**. The other 11 counts are not reviewed yet.
+
+In your own study, review all counts before you use them. The program counts fast. A person decides about the doubtful objects.
+
+For the controls, see [Add scans](09-analysis.md#scans.add), [Run on all](09-analysis.md#scans.run-all), [Review](09-analysis.md#count.review), [It is one](09-analysis.md#count.review.one), [Export](09-analysis.md#count.export) and [Export object volume](09-analysis.md#count.export.volume).
+
+---
+
+<a id="tutorial.11"></a>
+## Tutorial 11: Pick and count by hand
+
+[![Video 11: Pick and count by hand. A frame of the video with the title.](img/08/video-11.jpg)](video/11-pick-by-hand.mp4)
+
+*Click the picture to play the video (3:03).*
+
+**What this tutorial shows**
+
+- Find a view that shows only the particles.
+- Pick some particles with the wand.
+- Let the program find the others.
+- Set the size limits and correct the clumps.
+
+**Before you start**
+
+- Do [Tutorial 1](#tutorial.1) first. You need no project and no classifier.
+- Open `specimen_05` on the **3D view** tab. Click **Front** and zoom in.
+- Set the **Window** to 0.25 and 1. Close all sections except **Render** and **Pick**.
+
+This region is a thin sheet. Particles sit on it as bright spots.
+
+### Show only the particles
+
+1. In the **Render** section, set **Mode** to **Max intensity (MIP)**.
+
+    The particles are white.
+
+2. Set **Mode** to **Isosurface**.
+3. Set the lower **Window** value to `0.8`.
+
+    Only the brightest objects stay. The sheet is gone.
+
+Here the particles are brighter than all else. So you do not need a classifier.
+
+![The 3D view in Isosurface with a high window: small grey objects on black.](img/08/t11-isosurface.png)
+
+*Only the brightest objects stay.*
+
+### Pick, then find
+
+4. Close the section **Render**.
+5. In the section **Pick**, click **Wand**.
+6. Click three particles of a usual size.
+
+    Each one turns amber. The count is **3 particles**.
+
+7. Click **Find all like these**.
+
+    The program looks for objects with a similar size and grey value. It says **97 particles**. Found objects are pale blue, and clumps are violet.
+
+8. Read **Found by the program**.
+
+    It found 110 more objects. Many are very small: tiny hairs or noise. At this voxel size nobody can tell.
+
+![The 3D view after Find all like these: amber picks, pale blue found objects and violet clumps.](img/08/t11-found.png)
+
+*The result of **Find all like these**.*
+
+NOTE: Pick particles of a usual size. A very large pick becomes a clump, and it is then not in the review queue.
+
+### Set the limits and correct the clumps
+
+9. Close the section **Pick**.
+10. In the section **Count**, set **One particle** to `28` and `90` µm.
+
+    These are the limits of Tutorial 9. The count is **51 particles**, with 29 particles in 10 clumps.
+
+11. Close the section **Count**.
+12. In the section **Review**, click the first clump.
+
+    The violet objects are large single particles. The program calls them clumps because of their volume.
+
+13. Look at each clump.
+14. Click **It is one** for each clump.
+
+    After 10 clicks, no clump is left in the queue.
+
+15. Open the section **Count**.
+
+    The count is **32 particles**.
+
+![The count of 32 particles and the coloured objects.](img/08/t11-count.png)
+
+*The count after the decisions about the clumps.*
+
+A software tool marked 36 clear particles on this sheet. 30 of them are in the 32. Of the six missing particles, five are a little below 28 µm and one is too long. The limits decide.
+
+The queue still lists other objects that are close to a limit. Look at them too before you use a count.
+
+### Keep the result
+
+16. Click **Export table...** to save the table.
+
+    Without a project, **Save result** is grey, with a reason below it. To save the count, open a scan of a project.
+
+Picking is fast for one scan. For many scans, a classifier does the same work each time.
+
+For the controls, see [Pick](09-analysis.md#count.pick), [Find all like these](09-analysis.md#count.pick.find), [Limits](09-analysis.md#count.limit.min), [Review](09-analysis.md#count.review) and [Mode](02-3d-view.md#render.mode).
+
+---
+
+<a id="tutorial.12"></a>
+## Tutorial 12: Compare groups
+
+[![Video 12: Compare groups. A frame of the video with the title.](img/08/video-12.jpg)](video/12-compare-groups.mp4)
+
+*Click the picture to play the video (4:05).*
+
+**What this tutorial shows**
+
+- Put the scans into groups.
+- See when there are too few scans.
+- Read the dot plot, the test and the pairs.
+- Export the numbers with their origin.
+
+**Before you start**
+
+- Do [Tutorial 9](#tutorial.9) and [Tutorial 10](#tutorial.10) first. All 12 scans have a count.
+
+The 12 scans are 12 regions of one specimen. They are grouped by the kind of part, to show how a comparison works. A real study needs separate specimens.
+
+Six regions are parts with hairs, and six are parts of a thin sheet. The question of the example is: do the parts with hairs hold more particles?
+
+### Make the groups
+
+1. Click the **Datasets** tab.
+2. Click **Groups...**.
+3. Type `Hairy part`.
+4. Press `Enter`.
+5. Type `Thin sheet`.
+6. Press `Enter`.
+7. Click **Close**.
+8. In the column **Group**, choose **Hairy part** for `specimen_03`, `04`, `06`, `07`, `08` and `09`.
+9. Choose **Thin sheet** for `specimen_05`.
+
+    An amber box says that with these sizes no test can give a result below 0.05.
+
+![The Datasets table with six scans in one group, one in the other, and the amber warning.](img/08/t12-warning.png)
+
+*Six scans in one group and one scan in the other group are not enough.*
+
+10. Choose **Thin sheet** for `specimen_10` to `specimen_14`.
+
+    The warning goes away when the group has three scans. The groups now have 6 and 6 scans.
+
+### Read the dot plot and the test
+
+11. Click the **Compare** tab.
+
+    Each dot is one scan. The line is the median, the middle value of the group. The medians are 168.5 and 17 particles.
+
+![The Compare tab: two groups of dots with their medians, and the test at the right.](img/08/t12-compare.png)
+
+*Look at the dots first, then at the test.*
+
+The test is **Mann-Whitney U**, with U 34 and **p 0.00866 (exact)**. The test asks how often chance alone would give a difference this large. Here it is less than 1 time in 100.
+
+The **Effect** is -0.89 (rank-biserial correlation). The effect says how clear the order is. Near -1, almost each sheet has fewer particles than each hairy part.
+
+12. In the section **Compare**, click **Mean particle diameter (µm)**.
+
+    The medians are 35.24 and 34.05 µm, and **p** is 0.662.
+
+A large p does not show that the groups are the same. It says only that this test found no difference.
+
+13. Click **Particles per specimen**.
+14. Select **Only reviewed counts**.
+
+    One scan is left, and no test is possible. The list shows why each other scan is left out.
+
+15. Clear **Only reviewed counts**.
+
+CAUTION: This is an example, not a finding. The regions are parts of one specimen and have different sizes. Eleven counts are not reviewed.
+
+### Group the scans in a second way
+
+16. Click the **Datasets** tab.
+17. Click **Add factor...**.
+18. Type the name `Shape`.
+19. Type the groups `Narrow hairy, Wide hairy, Sheet`.
+20. Click **Add factor**.
+21. Click **Close**.
+22. In the column **Shape**, choose **Narrow hairy** for `specimen_03`, `04`, `06` and `07`.
+23. Choose **Wide hairy** for `specimen_08` and `09`.
+24. Choose **Sheet** for `specimen_05` and `specimen_10` to `specimen_14`.
+25. Click the **Compare** tab.
+26. In **Group by**, choose **Shape**.
+
+    Three groups need another test: **Kruskal-Wallis**, with H 7.82 and p 0.00519.
+
+This p says that at least one group differs, not which one. For that, look at the table **Pairs of groups**.
+
+27. Read the column **p (Holm)**.
+
+    The three values are 0.143, 0.114 and 0.143.
+
+**p (Holm)** is corrected, because three tests have more chances to be wrong by luck. The pair **Narrow hairy** and **Sheet** has p 0.0381, and 0.114 after the correction. No pair is below 0.05. The groups are too small: one of them has only 2 scans.
+
+![The plot of three groups and the table Pairs of groups with the column p (Holm).](img/08/t12-pairs.png)
+
+*Three groups and the corrected pairs.*
+
+### Export the numbers
+
+28. Read the section **Where the numbers come from**.
+
+    It says which classifier, which limits and which scans made the numbers.
+
+29. Click **Export table...**.
+
+    One CSV file gets the values, the test and all these lines.
+
+Group the scans, look at the dots first, then at the test.
+
+For the controls, see [Groups](09-analysis.md#project.groups), [Group sizes](09-analysis.md#project.groups.sizes), [Compare](09-analysis.md#compare), [Test](09-analysis.md#compare.test), [Pairs](09-analysis.md#compare.pairs), [Only reviewed counts](09-analysis.md#compare.reviewed) and [Where the numbers come from](09-analysis.md#compare.sources).
+
+---
+
+<a id="tutorial.13"></a>
+## Tutorial 13: Updates, sharing and speed
+
+[![Video 13: Updates, sharing and speed. A frame of the video with the title.](img/08/video-13.jpg)](video/13-updates-sharing-speed.mp4)
+
+*Click the picture to play the video (2:14).*
+
+**What this tutorial shows**
+
+- Get a new version and go back.
+- Share a project with another person.
+- Test the speed of your computer.
+
+**Before you start**
+
+- Do [Tutorial 5](#tutorial.5) first for the part about projects.
+
+### Share a project
+
+Two persons can use one project on a shared folder, but only one can change it at a time.
+
+1. Open a project that another program has open.
+
+    The window **The project is in use** opens. It says who has the project open, on which computer and since when.
+
+![The window The project is in use with the user, the computer, the time and the button Open read-only.](img/08/t13-inuse.png)
+
+*The window shows who has the project open.*
+
+2. Click **Open read-only**.
+
+    You can open scans, compare and export. Controls that change the project are grey.
+
+![The Datasets tab of a project that is open read-only.](img/08/t13-readonly.png)
+
+*A project that is open read-only.*
+
+3. To change the project, ask the other person to close it.
+4. Click **Project**, then **Close project**.
+5. Open the project again.
+
+After a crash, the lock ends by itself. It ends at once on the same computer, and after 1 hour on another computer.
+
+### Updates
+
+6. Click **Help**.
+
+    RVox looks for a new version once a day. You can also click **Check for updates...**.
+
+RVox shows what changed before it installs. It keeps the version that you had.
+
+7. Click **What's new...**.
+
+    The window lists the changes of each version. It needs no network.
+
+![The window What's new with the changes of a version.](img/08/t13-whatsnew.png)
+
+*The window **What's new**.*
+
+8. Close the window.
+9. Click **Help** and find **Go back to the previous version...**.
+
+    After an update, this entry brings the old version back. It is grey when no update was made.
+
+### Test the speed
+
+10. Open a command window.
+11. Type `rvox diagnostics --benchmark` and press `Enter`.
+
+    The test needs less than a minute.
+
+12. Read the line **Run over a whole scan**.
+
+    It says how many voxels get a class in one second.
+
+The test computer of the video, with 2 graphics cards, did 822 million voxels per second. At that speed, a scan with 1000 million voxels needs a little more than 1 second. Your computer gives other numbers.
+
+For the controls, see [Project lock](09-analysis.md#project.lock), [Update](07-menus-and-tools.md#update), [Go back](07-menus-and-tools.md#update.go-back) and [Speed test](07-menus-and-tools.md#diagnostics).
 
 ---
 
 <a id="see-also"></a>
 ## See also
 
-- [Get started](01-get-started.md#dataset)
-- [3D view](02-3d-view.md#viewport)
-- [Transfer function](03-transfer-function.md#tf)
-- [Flight recorder and export](04-flight-recorder-and-export.md#flight)
-- [Slice view](05-slice-view.md#slice)
-- [Measure](06-measure.md#measure)
-- [Menus and tools](07-menus-and-tools.md#menu)
+- [Get started](01-get-started.md)
+- [3D view](02-3d-view.md)
+- [Measure](06-measure.md)
+- [Analysis: count objects and compare groups](09-analysis.md)

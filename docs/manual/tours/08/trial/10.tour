@@ -1,81 +1,130 @@
-# Trial of tutorial 10: count all scans and review. No captions, no video: it checks each step of the script
+# Trial of tutorial 10: count all scans and review. No captions, no video: it does the actions of the script
 # scripts/10-*.md on the example data and takes a picture at each check point.
 # Run it as PLAN.md says. The project is opened with RVOX_ANALYSIS_PROJECT. Run 09 first.
+# RVOX_ANALYSIS_ADD_SCAN holds specimen_06 to specimen_14: they join the project at the start.
 # RVOX_OBJECTS_EXPORT is an empty folder.
 
 window 1600 900
+panels timeline=off
 tab datasets
 section "Dataset" close
+section "Project" close
+click text[1]:"specimen_03"
+wait loaded timeout=300
+wait settled
+tab datasets
 wait 0.5
+shot scans
 click scans.run-all
 wait target scans.run-all.run
 wait 0.5
+shot run-all-window
 click scans.run-all.run
 wait target scans.run-all.close timeout=600
 wait 1
-shot y1
+shot run-all
 click scans.run-all.close
-click text[1]:"specimen_02_spheres"
-wait loaded timeout=300
-wait settled
 tab 3d
-panels timeline=off
 section "Load options" close
 section "Render" close
 section "Transfer function" close
 section "Camera" close
 section "Prediction" close
 section "Pick" close
-camera bottom
-orbit 30 -30
-zoom 1.2
-intensity-window 0.12 0.9
-wait 3
-wait settled
-shot y2
 section "Count" close
-wait 0.5
-shot y3
-click text:"#21  debris  ·  204.8 µm  ·  0.70"
-wait 2
+section "Review" open
+camera bottom
+orbit 20 -20
+zoom 1.7
+intensity-window 0.25 1.0
 wait settled
-shot j1
+wait 2
+shot queue
+# The nine clumps. The first one is one large particle.
+click text:"#3  clump ×3  ·  57.6 µm  ·  0.50"
+wait 1.5
+wait settled
+shot clump-3
 tab slice
 wait settled
 section "Slice view" close
 section "Measure" close
+hold ctrl
+wheel slice.xy:0.63,0.07 7 dur=0.6
+release ctrl
 wait 1
-shot j1s
+shot clump-3-slice
 tab 3d
+wait settled
 click count.review.one
 wait 1
-shot j2
-# #52 is a sheet, #42 is a sphere, the other four are thin sheets.
-key R
-wait 1
-shot next-is-42
+shot after-3
+# #8, #21, #33, #123, #140 and #187 are one particle each.
+click count.review.one
+wait 0.7
+click count.review.one
+wait 0.7
+click count.review.one
+wait 0.7
+click count.review.one
+wait 0.7
+click count.review.one
+wait 0.7
+click count.review.one
+wait 1.5
+wait settled
+shot clump-330
+dump-targets clump-330.json
+# #330 is two particles that touch.
+click text:"It is 2"
+wait 0.7
+# #752 one; #457 one (long, but a real particle); #14 yes; #188 one; #854 yes.
+click count.review.one
+wait 1.5
+shot el-457
+click count.review.one
+wait 0.7
 key A
-wait 0.6
-key R
-wait 0.6
-key R
-wait 0.6
-key R
-wait 0.6
-key R
+wait 0.7
+click count.review.one
+wait 0.7
+key A
 wait 1
-shot j3
+shot debris
+key R
+wait 0.7
+key R
+wait 0.7
+key A
+wait 0.7
+key A
+wait 0.7
+key R
+wait 0.7
+click count.review.one
+wait 0.7
+key R
+wait 0.7
+click count.review.one
+wait 0.7
+key A
+wait 0.7
+key A
+wait 0.7
+key A
+wait 0.7
+shot reviewed
 section "Count" open
 wait 0.5
+shot count-reviewed
 click count.save
-wait 1
-shot j4
+wait 1.5
+shot saved
 click count.export.volume
 wait 0.7
 shot volume-window
 click count.export.volume.start
-wait 8
-shot volume-done
+wait 5
 tab datasets
 wait 1
 shot datasets

@@ -21,7 +21,7 @@ RVox shows CT data in 3D and in slices. This manual tells you how to use each pa
 | 5 | [Slice view](05-slice-view.md) | Planes, slices, the orthogonal views and the crosshair |
 | 6 | [Measure](06-measure.md) | Line, freehand, polygon and magic wand; labels; totals; export |
 | 7 | [Menus and tools](07-menus-and-tools.md) | Each menu item, updates, diagnostics, the command line, problems |
-| 8 | [Tutorials](08-tutorials.md) | Three tutorials with videos: look at a dataset, measure a structure, make a movie |
+| 8 | [Tutorials](08-tutorials.md) | 13 tutorials with videos: the viewer, the analysis from project to group comparison, updates and sharing |
 | 9 | [Analysis: count objects and compare groups](09-analysis.md) | Projects, train a classifier, count particles, review, compare groups |
 
 ## Words in this manual
@@ -30,7 +30,7 @@ The manual uses one word for one thing. For example, a **slice** is one 2D pictu
 
 ## The example data
 
-The pictures in this manual show a micro-CT scan of a specimen. The loaded volume has 2016 x 2016 x 878 voxels. One voxel is 7.08 µm. Chapter 9 uses synthetic data.
+The pictures in this manual show a micro-CT scan of a specimen. The loaded volume has 2016 x 2016 x 878 voxels. One voxel is 7.08 µm. Chapter 8 uses its own example scans ([Before you start](08-tutorials.md#before-you-start)). Chapter 9 uses synthetic data.
 
 ## For maintainers
 

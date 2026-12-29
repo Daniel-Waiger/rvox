@@ -1,32 +1,165 @@
-# Trial of tutorial 12: compare groups. No captions, no video: it checks each step of the script
+# Trial of tutorial 12: compare groups. No captions, no video: it does the actions of the script
 # scripts/12-*.md on the example data and takes a picture at each check point.
-# Run it as PLAN.md says. RVOX_ANALYSIS_PROJECT is a new demo project of make_analysis_demo.
+# Run it as PLAN.md says. The project is opened with RVOX_ANALYSIS_PROJECT. Run 10 first. It makes groups in the project.
 
 window 1600 900
-tab compare
+panels timeline=off
+tab datasets
 section "Dataset" close
-wait 3
-shot start
-wheel region.compare -40 dur=0.8
-wait 1
-shot start-table
-wheel region.compare 40 dur=0.8
-click compare.reviewed
+section "Project" close
+click project.groups
+wait 0.5
+click project.groups.level-name
+type "Hairy part" rate=60
+key Enter
+click project.groups.level-name
+type "Thin sheet" rate=60
+key Enter
+wait 0.5
+shot groups-window
+click project.groups.close
+wait 0.5
+click px:405,126
+wait 0.4
+click px:405,177
+wait 0.4
+click px:405,151
+wait 0.4
+click px:405,202
+wait 0.4
+click px:405,201
+wait 0.4
+click px:405,252
+wait 0.4
+click px:405,226
+wait 0.4
+click px:405,277
+wait 0.4
+click px:405,251
+wait 0.4
+click px:405,302
+wait 0.4
+click px:405,276
+wait 0.4
+click px:405,327
+wait 0.4
+shot groups-6-0
+click px:405,176
+wait 0.4
+click px:405,251
+wait 0.4
+wait 0.5
+shot groups-6-1
+# The amber warning moves the table down while the second group has 1 or 2 scans.
+click px:405,349
+wait 0.4
+click px:405,424
+wait 0.4
+click px:405,374
+wait 0.4
+click px:405,449
+wait 0.4
+click px:405,351
+wait 0.4
+click px:405,426
+wait 0.4
+click px:405,376
+wait 0.4
+click px:405,451
+wait 0.4
+click px:405,401
+wait 0.4
+click px:405,476
+wait 0.4
+wait 0.5
+shot groups-6-6
+tab compare
 wait 2
+shot compare
+click text:"Mean particle diameter (µm)"
+wait 1.5
+shot diameter
+click text:"Particles per specimen"
+wait 0.5
+click compare.reviewed
+wait 1.5
 shot reviewed-only
 click compare.reviewed
-tab datasets
-section "Project" close
-wait 0.5
-click scans.run-all
-wait target scans.run-all.run
-click scans.run-all.run
-wait target scans.run-all.close timeout=600
 wait 1
-shot run-all
+tab datasets
+click scans.add-factor
+wait 0.5
+click project.groups.factor-name
+type "Shape" rate=60
+click project.groups.factor-levels
+type "Narrow hairy, Wide hairy, Sheet" rate=60
+shot new-factor
+click project.groups.add-factor
+wait 0.7
+click project.groups.close
+wait 0.5
+shot second-factor
+click px:530,176
+wait 0.4
+click px:530,275
+wait 0.4
+click px:530,301
+wait 0.4
+click px:530,400
+wait 0.4
+click px:530,326
+wait 0.4
+click px:530,425
+wait 0.4
+click px:530,351
+wait 0.4
+click px:530,450
+wait 0.4
+click px:530,376
+wait 0.4
+click px:530,475
+wait 0.4
+click px:530,401
+wait 0.4
+click px:530,500
+wait 0.4
+# The warning moves the table while the second group has 1 or 2 scans.
+click px:530,126
+wait 0.4
+click px:530,177
+wait 0.4
+click px:530,199
+wait 0.4
+click px:530,250
+wait 0.4
+click px:530,249
+wait 0.4
+click px:530,300
+wait 0.4
+click px:530,226
+wait 0.4
+click px:530,277
+wait 0.4
+click px:530,251
+wait 0.4
+click px:530,326
+wait 0.4
+click px:530,276
+wait 0.4
+click px:530,351
+wait 0.4
+wait 0.5
+shot shape-set
 tab compare
-wait 3
-shot complete
+wait 1
+click compare.group-by
+wait 0.5
+shot group-by-list
+click text:"Shape"
+wait 2
+shot compare-shape
 wheel region.compare -40 dur=0.8
 wait 1
-shot complete-table
+shot compare-shape-table
+wheel region.compare 40 dur=0.8
+wait 0.5

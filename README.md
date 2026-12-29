@@ -161,7 +161,7 @@ Use `rvox <command> --help` for all options. The global option `--backend auto|v
 - [Website](https://daniel-waiger.github.io/rvox/) - what the program does, the tutorials, the manual with a search, and what changed in each version.
 - [User manual](docs/manual/README.md) - every menu and tool in nine chapters, with before and after pictures. In the program, an **i** button opens the manual at the topic. The manual page has a search field.
 - [Intro video](docs/video/rvox-intro.mp4) - RVox in 30 seconds, without sound.
-- [Tutorials](docs/manual/08-tutorials.md) - three step-by-step tutorials, each with a video: look at a dataset, measure a structure, make a movie.
+- [Tutorials](docs/manual/08-tutorials.md) - 13 step-by-step tutorials, each with a video: the viewer, the analysis from project to group comparison, and updates, sharing and speed.
 - [Analysis chapter](docs/manual/09-analysis.md) - projects, training, counting, review and group comparison, with their limits.
 - [docs/dev/analysis-math.md](docs/dev/analysis-math.md) - every formula of the analysis tools in plain words, with its place in the code.
 - [DESIGN.md](DESIGN.md) - goals, conventions and structure.

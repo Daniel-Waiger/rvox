@@ -41,7 +41,7 @@ Command line of the tour:
 A run ends by itself when the script ends. The exit code is **0** when every step worked. If a step
 fails or times out, the message names the line and what was being waited for, for example
 `tour failed at line 75 (click text:Pointer): the text "Pointer" is not on the screen`, and the exit
-code is not 0. Progress is printed to the console (`[tour] line 12: ...`).
+code is not 0. Progress is printed to the console (`[tour] line 12: ...`). While a recording runs, the line also gives the time in the video (`[tour] line 12 @34.5s: ...`).
 
 ## How it works
 
@@ -198,6 +198,7 @@ These change the program directly, without clicking. Use them for things not wor
 |---|---|
 | `shot <name> [crop=<t>[,<t>...]] [pad=N] [cursor=on\|off] [caption=on\|off]` | Save `<name>.png` and `<name>.json` in the output folder. Without `crop`: the whole window. With `crop`: the bounding box of the listed targets plus `pad` pixels (default 12). `cursor=off` / `caption=off` hide the fake cursor / the caption in this picture. |
 | `record start <file.mp4> [fps=30] [quality=85]` | Start recording the window to an H.264 MP4 (Windows). Frames include cursor, captions and highlights. `fps` also sets the tour clock from now on. `quality` (1 - 100) sets the bitrate: 85 is sharp, 50 - 60 gives a much smaller file that is still easy to read. |
+| `record pause`, `record resume` | Leave frames out, to cut a long wait from the video. The tour goes on. |
 | `record stop` | Finish the file. (If the script ends first the recording is closed with a warning.) |
 | `fps <n>` | Set the tour clock (5 - 60 fps) without recording. |
 | `dump-targets <file.json>` | Write every target available right now (see below). |

@@ -1,166 +1,119 @@
-# Manual chapter 8, tutorial 3: Make a movie (3D view tab, flight recorder, Export).
-# Run through make.sh. Output: video/03-make-a-movie.mp4 and the pictures t3-*.
-window 1280 720
-record start 03-make-a-movie.mp4 fps=15 quality=55
-
-title "Tutorial 3" sub="Make a movie" dur=3
-wait 0.5
-
-# ---------- Stage 1: open the dataset ----------
-title "Stage 1" sub="Open the dataset" dur=2.5
-caption "Click File, then Open folder."
-menu File
-highlight text:"Open folder..." dur=1.5
-caption "Windows shows a folder window. Choose the dataset folder."
-wait 3
-close-menu
-caption "RVox opens the dataset."
-open ${RVOX_EXAMPLE_DATA}
-wait loaded timeout=600
+# Video tutorial 3: Make a movie. Script: scripts/03-make-a-movie.md.
+# Run it through make.sh. Output: 03-make-a-movie.mp4.
+window 1600 900
+text-scale 1.2
+open ${RVOX_TUTORIAL_DATA}/specimen_01
+wait loaded timeout=300
+section "Dataset" close
+section "Render" close
+section "Transfer function" close
+section "Prediction" close
+section "Pick" close
+section "Count" close
+section "Review" close
+preset "Hot metal"
+intensity-window 0.12 0.9
 wait settled
-shot t3-start crop=region.viewport pad=0 caption=off cursor=off
-shot t3-layout caption=off cursor=off
-pause 2
+record start 03-make-a-movie.mp4 fps=30 quality=60
+title "Make a movie" sub="- Make a full turn with one click\n- Make your own path with keyframes\n- Store a cut and the light in a keyframe\n- Export the movie as an MP4 file" dur=8
 
-# ---------- Stage 2: set up the picture ----------
-title "Stage 2" sub="Set up the picture" dur=2.5
-caption "Click the Dataset header to close the section."
-click region.section.dataset
-wait 1.5
-caption "Click the Render header to close the section."
-click region.section.render
-wait 1.5
-caption "Turn the wheel over the side panel to scroll it."
-wheel region.side -6 dur=0.8
-wait 1.5
-caption "Click the Presets list."
-highlight tf.presets dur=1.2
-click text:Presets
-wait 1.5
-caption "Click Hot metal."
-click text:"Hot metal"
-wait settled
-shot t3-preset crop=region.viewport pad=0 caption=off cursor=off
-pause 1.5
-caption "Scroll the side panel up again."
-wheel region.side 8 dur=0.8
-wait 1.5
-caption "Click the lower Window value and type 25."
-highlight text[1]:"1" dur=1.2
-click text[1]:"1"
-type "25"
-key Enter
-wait settled
-pause 1.5
-caption "Click the Transfer function header to close it."
-click region.section.transfer-function
+# 1
+caption "The example is a real scan at a quarter of its resolution: 14.17 µm for each voxel, not 3.54 µm." pos=top
+wait 8
+# 2
+caption "Click Iso in the Camera section for the start view." pos=top
 wait 1
-caption "Click Iso in the Camera section."
-highlight camera.view.iso dur=1.2
-click camera.view.iso
+click text:"Iso"
 wait settled
-caption "Click the Clipping header to open it."
-click region.section.clipping
+wait 2.5
+# 3
+caption "Click Turntable. The timeline now holds one full turn of 6 seconds." pos=top
 wait 1.5
-shot t3-before-cut crop=region.viewport,region.side pad=0 caption=off cursor=off
-caption "Hold Shift and drag the top face of the box down."
-hold shift
-move region.viewport@0.5,0.5
-wait 1.5
-drag region.viewport@0.5,0.5 region.viewport@0.5,0.60 dur=1.4
-release shift
-wait settled
-shot t3-after-cut crop=region.viewport,region.side pad=0 caption=off cursor=off
-pause 2
-
-# ---------- Stage 3: turntable ----------
-title "Stage 3" sub="Make a turntable" dur=2.5
-caption "Click Turntable in the Flight recorder." pos=top
-highlight flight.turntable dur=1.2
-shot t3-timeline-empty crop=region.timeline pad=0 caption=off cursor=off
 click flight.turntable
-wait 1.5
-shot t3-timeline-turntable crop=region.timeline pad=0 caption=off cursor=off
-caption "The timeline now holds one full turn. It lasts 6 seconds." pos=top
-pause 3
-caption "Click Play." pos=top
-highlight flight.play dur=1.0
+wait 4.5
+# 4
+caption "Click Play. The volume turns one time around." pos=top
+wait 0.8
 click flight.play
-caption "The view turns. Turntable switches Loop on." pos=top
-wait 7
-caption "Click Stop to end the loop." pos=top
+wait 7.2
+# 5
+caption "Click Stop. Clear removes the keyframes. Now make your own path." pos=top
+wait 0.6
 click flight.play
-wait settled
-pause 1.5
-
-# ---------- Stage 4: own keyframes ----------
-title "Stage 4" sub="Make your own keyframes" dur=2.5
-caption "Click the rewind button." pos=top
+wait 1.2
 click flight.rewind
-wait settled
-caption "Click Clear to delete all keyframes." pos=top
+wait 1.2
 click flight.clear
+wait 2.5
+# 6
+caption "A keyframe stores what you see. Click Add key." pos=top
 wait 1.5
-caption "Click Add key to store this view." pos=top
 click flight.add-key
-wait 1.5
-shot t3-timeline-key1 crop=region.timeline pad=0 caption=off cursor=off
-caption "Left drag turns the volume." pos=top
-drag region.viewport@0.40,0.50 region.viewport@0.52,0.50 dur=1.4
-wait settled
-caption "Click Add key again. The new key is 1 second later." pos=top
-click flight.add-key
-wait 1.5
-caption "Hold Shift and drag the top face down." pos=top
+wait 3
+# 7
+caption "Hold Shift and drag the top face down. Click Add key. The cut is now in the second keyframe." pos=top
+wait 1
 hold shift
-move region.viewport@0.5,0.5
-wait 1.5
-drag region.viewport@0.5,0.5 region.viewport@0.5,0.57 dur=1.4
+move region.viewport@0.5,0.4
+wait 1
+drag region.viewport@0.5,0.4 region.viewport@0.5,0.6 dur=1.8
 release shift
 wait settled
-caption "Click Add key a third time." pos=top
+wait 0.8
 click flight.add-key
-wait 1.5
-shot t3-timeline-keys crop=region.timeline pad=0 caption=off cursor=off
-caption "Click the scrub bar to move in time." pos=top
-click flight.scrub@0.5,0.5
+wait 3
+# 8
+caption "Turn the view. Click Add key." pos=top
+wait 0.8
+drag region.viewport@0.40,0.70 region.viewport@0.55,0.65 dur=1.6
 wait settled
-pause 1.5
-caption "Click the rewind button." pos=top
+click flight.add-key
+wait 2
+# 9
+caption "Hold L and drag to move the light. Click Add key. A keyframe stores the light too." pos=top
+wait 1.2
+hold l
+drag region.viewport@0.5,0.5 region.viewport@0.75,0.35 dur=2.4
+release l
+wait settled
+wait 0.8
+click flight.add-key
+wait 3
+# 10
+caption "Go to the start and click Play. The program fills the views between the keyframes." pos=top
+wait 1
 click flight.rewind
 wait settled
-caption "Click Play." pos=top
+wait 0.6
 click flight.play
-wait 5.5
-caption "The view turns and the cut moves in. Click Stop." pos=top
-click flight.play
-wait settled
-pause 1.5
-
-# ---------- Stage 5: export ----------
-title "Stage 5" sub="Export the movie" dur=2.5
+wait 3.4
+wait 1.6
+# 11
 caption "Click Export movie." pos=top
+wait 1
 click flight.export-movie
 wait target text:"Choose file and start..."
-wait settled
-shot t3-export-window crop=export.kind.image,export.kind.frames,export.go,export.size pad=45 caption=off cursor=off
-caption "In the Export window, click 1280x720." pos=top
-highlight text:"1280x720" dur=1.2
-click text:"1280x720"
-wait 1
-caption "Set the movie quality with the slider." pos=top
-highlight export.quality dur=1.5
-wait 1.5
-caption "Click Choose file and start." pos=top
-highlight export.go dur=1.5
-caption "Windows asks for a file name. Keep rvox.mp4 and click Save." pos=top
+wait 2
+# 12
+caption "Choose the size. A larger size takes more time."
+wait 1.2
+click text:"1920x1080"
 wait 4
-caption "The program renders the movie. A message tells you when it is ready." pos=top
-wait 3.5
-caption "In that message, click Play in web browser." pos=top
-wait 3.5
-close-windows
+# 13
+caption "A higher quality makes a larger file."
+wait 0.8
+highlight export.quality dur=3.5
+wait 0.7
+# 14
+caption "Click Choose file and start. Choose a folder and a name, and click Save."
 wait 1
+highlight export.go dur=4.5
+wait 1.5
+# 15
+caption "The program makes the movie. A message says when it is ready."
+wait 1.5
+close-windows
+wait 4.5
 caption
-title "You have made a movie" sub="The movie plays in your web browser" dur=3
+title "You can make a turntable and your own path, and export both." sub="Next: Tutorial 4, Light in the 3D view" dur=7
 record stop

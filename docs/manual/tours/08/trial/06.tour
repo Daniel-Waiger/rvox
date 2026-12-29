@@ -1,92 +1,96 @@
-# Trial of tutorial 06: train a classifier. No captions, no video: it checks each step of the script
+# Trial of tutorial 06: train a classifier. No captions, no video: it does the actions of the script
 # scripts/06-*.md on the example data and takes a picture at each check point.
-# Run it as PLAN.md says. The project is opened with RVOX_ANALYSIS_PROJECT. It writes labels and version 1.
+# Run it as PLAN.md says. The project is opened with RVOX_ANALYSIS_PROJECT. It writes strokes and version 1.
 
 window 1600 900
+panels timeline=off
 tab datasets
-click text[1]:"specimen_01"
+section "Dataset" close
+section "Project" close
+click text[1]:"specimen_03"
 wait loaded timeout=300
+wait settled
 tab slice
 wait settled
-slice xy 220
+slice xy 90
 section "Slice view" close
 section "Measure" close
 wait settled
-click text:"Particle"
-click train.class.rename
-wait 0.3
-key Ctrl+A
-type "Dense" rate=60
-key Enter
-click text:"Specimen"
-click train.class.rename
-wait 0.3
-key Ctrl+A
-type "Soft" rate=60
-key Enter
-wait 0.5
-click train.paint
-click text:"Dense"
-drag slice.xy:0.27,0.24 slice.xy:0.33,0.38 dur=0.6
-drag slice.xy:0.36,0.50 slice.xy:0.42,0.40 dur=0.6
-key 2
-drag slice.xy:0.50,0.20 slice.xy:0.66,0.24 dur=0.6
-drag slice.xy:0.68,0.68 slice.xy:0.84,0.60 dur=0.6
-key 3
-drag slice.xy:0.10,0.75 slice.xy:0.38,0.85 dur=0.6
-drag slice.xy:0.03,0.04 slice.xy:0.12,0.05 dur=0.6
-click train.live
-wait 3
-wait settled
-shot o1
-move slice.xy:0.60,0.14
 hold ctrl
-wheel slice.xy:0.60,0.14 6 dur=0.6
+wheel slice.xy:0.50,0.42 5 dur=0.5
 release ctrl
 wait 0.5
-shot o2
+shot slice-90
+click train.class.add
+wait 0.3
+click text:"Class 4"
+click train.class.rename
+wait 0.3
+key Ctrl+A
+type "Hair" rate=60
+key Enter
+click train.paint
 hold shift
-wheel slice.xy:0.60,0.14 -3 dur=0.4
+wheel slice.xy:0.45,0.5 -3 dur=0.3
 release shift
-wait 0.5
+click text:"Particle"
+drag slice.xy:0.441,0.304 slice.xy:0.447,0.318 dur=0.3
+drag slice.xy:0.480,0.560 slice.xy:0.480,0.572 dur=0.3
 key 2
-drag slice.xy:0.55,0.112 slice.xy:0.67,0.197 via slice.xy:0.595,0.136 slice.xy:0.638,0.171 dur=1.2
-wait 3
-shot o3
+drag slice.xy:0.525,0.18 slice.xy:0.565,0.36 dur=0.5
+drag slice.xy:0.62,0.55 slice.xy:0.65,0.62 dur=0.5
 key 3
-drag slice.xy:0.565,0.102 slice.xy:0.685,0.183 via slice.xy:0.604,0.118 slice.xy:0.645,0.150 dur=1.2
+drag slice.xy:0.35,0.35 slice.xy:0.37,0.65 dur=0.5
+drag slice.xy:0.595,0.15 slice.xy:0.61,0.28 dur=0.5
+hold shift
+wheel slice.xy:0.45,0.5 -1 dur=0.2
+release shift
+key 4
+drag slice.xy:0.43,0.148 slice.xy:0.50,0.207 dur=0.5
+drag slice.xy:0.43,0.200 slice.xy:0.50,0.272 dur=0.5
+drag slice.xy:0.712,0.290 slice.xy:0.724,0.252 dur=0.4
+shot strokes
+click train.live
 wait 3
-shot o4
-section "Slice view" open
-wait 0.5
-click text:"Fit image to view"
-section "Slice view" close
+shot live
+slice xy 60
+wait 3
+shot slice-60
+# The cores of the hairs near the specimen are called Particle: seven short strokes of Hair.
+key 4
+drag slice.xy:0.562,0.150 slice.xy:0.570,0.168 dur=0.3
+drag slice.xy:0.579,0.120 slice.xy:0.585,0.138 dur=0.3
+drag slice.xy:0.583,0.170 slice.xy:0.587,0.190 dur=0.3
+drag slice.xy:0.602,0.175 slice.xy:0.608,0.195 dur=0.3
+drag slice.xy:0.638,0.115 slice.xy:0.638,0.135 dur=0.3
+drag slice.xy:0.620,0.085 slice.xy:0.622,0.100 dur=0.3
+drag slice.xy:0.688,0.415 slice.xy:0.689,0.450 dur=0.3
+wait 3
+shot slice-60-corrected
+slice xy 90
 wait 1
 key 2
-# a wrong stroke: soft in the air
-drag slice.xy:0.45,0.60 slice.xy:0.30,0.65 dur=0.6
+drag slice.xy:0.655,0.14 slice.xy:0.668,0.30 dur=0.5
+drag slice.xy:0.66,0.50 slice.xy:0.672,0.56 dur=0.5
+key 4
+drag slice.xy:0.690,0.420 slice.xy:0.693,0.435 dur=0.3
+drag slice.xy:0.694,0.485 slice.xy:0.697,0.505 dur=0.3
+drag slice.xy:0.512,0.365 slice.xy:0.519,0.380 dur=0.3
 wait 3
-shot w1
+shot slice-90-corrected
+# A wrong stroke: Particle on a hair. Then Undo.
+key 1
+drag slice.xy:0.46,0.440 slice.xy:0.485,0.462 dur=0.4
+wait 3
+shot wrong-stroke
 click train.undo
 wait 3
-shot w2
-hold shift
-wheel slice.xy:0.60,0.14 3 dur=0.4
-release shift
-key 2
-drag slice.xy:0.49,0.50 slice.xy:0.52,0.55 dur=0.5
-drag slice.xy:0.60,0.67 slice.xy:0.60,0.71 dur=0.5
-drag slice.xy:0.72,0.585 slice.xy:0.76,0.57 dur=0.5
-key 3
-drag slice.xy:0.10,0.17 slice.xy:0.17,0.10 dur=0.5
-drag slice.xy:0.56,0.605 slice.xy:0.64,0.585 dur=0.5
-wait 4
-shot o5
+shot undone
 click train.paint
-slice xy 300
-wait 4
-shot slice-300
+slice xy 160
+wait 3
+shot slice-160
 click train.live
 click train.save
-wait 2
+wait 1
 shot saved

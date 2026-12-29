@@ -36,7 +36,7 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 | 13 | Turn the wheel 2 notches towards you. Click at (0.36, 0.32). Do this four times (slices 247, 249, 251, 253). | Go 2 slices further and click again. Do this on four slices. | Four new rows with the label Dense. | 18 |
 | 14 | Click **By label**. | Click By label. The program adds the areas of one label. | The group Dense: 4 measurements, the area and the volume. | 7 |
 | 15 | Highlight the volume of the group. | The volume is an estimate: it fills the space between the slices that you measured. | **volume** in mm³. | 8 |
-| 16 | No action. | It covers only these slices, not the whole structure. Tutorial 6 shows a way for the whole scan. | No change. | 8 |
+| 16 | No action. | It covers only these slices, not the whole structure. | No change. | 8 |
 | 17 | Highlight **Export CSV...**, then **Export summary CSV...**. | Export CSV saves each measurement. Export summary CSV saves the totals of each label. | Both buttons are visible. | 8 |
 
 ## Closing card

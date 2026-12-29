@@ -515,6 +515,9 @@ pub enum Cmd {
     Shot { name: String, crop: Vec<Target>, pad: f32, cursor: bool, caption: bool },
     RecordStart { file: PathBuf, fps: Option<f32>, quality: Option<u8> },
     RecordStop,
+    /// Leave frames out of the recording (a cut), until `RecordResume`.
+    RecordPause,
+    RecordResume,
     DumpTargets(PathBuf),
 }
 
@@ -853,7 +856,7 @@ fn parse_line(tokens: &[String]) -> PResult<Cmd> {
             };
             Cmd::Shot { name, crop, pad: a.opt_num("pad")?.unwrap_or(12.0).max(0.0), cursor: a.opt_onoff("cursor")?.unwrap_or(true), caption: a.opt_onoff("caption")?.unwrap_or(true) }
         }
-        "record" => match a.word("start or stop")?.as_str() {
+        "record" => match a.word("start, stop, pause or resume")?.as_str() {
             "start" => {
                 let file = PathBuf::from(a.word("output file (.mp4)")?);
                 if !file.to_string_lossy().to_ascii_lowercase().ends_with(".mp4") {
@@ -862,7 +865,9 @@ fn parse_line(tokens: &[String]) -> PResult<Cmd> {
                 Cmd::RecordStart { file, fps: a.opt_num("fps")?.map(|f| f.clamp(5.0, 60.0)), quality: a.opt_num("quality")?.map(|q| q.clamp(1.0, 100.0) as u8) }
             }
             "stop" => Cmd::RecordStop,
-            o => return Err(format!("record needs start <file.mp4> or stop, got {o:?}")),
+            "pause" => Cmd::RecordPause,
+            "resume" => Cmd::RecordResume,
+            o => return Err(format!("record needs start <file.mp4>, stop, pause or resume, got {o:?}")),
         },
         "dump-targets" => Cmd::DumpTargets(PathBuf::from(a.word("output file (.json)")?)),
         other => {
@@ -945,6 +950,9 @@ pub fn parse_script(text: &str) -> Result<Vec<Step>, Vec<ParseError>> {
                     errors.push(ParseError { line: s.line, message: "record stop without record start".into() });
                 }
                 recording = false;
+            }
+            Cmd::RecordPause | Cmd::RecordResume if !recording => {
+                errors.push(ParseError { line: s.line, message: "record pause and resume need a running recording".into() });
             }
             _ => {}
         }
@@ -1118,6 +1126,8 @@ mod tests {
         assert!(matches!(one("shot whole"), Cmd::Shot { .. }));
         assert!(matches!(one("record start out/demo.mp4 fps=25"), Cmd::RecordStart { fps: Some(f), quality: None, .. } if f == 25.0));
         assert!(matches!(one("record start a.mp4 fps=15 quality=55"), Cmd::RecordStart { fps: Some(f), quality: Some(55), .. } if f == 15.0));
+        let cut = parse_script("record start a.mp4\nrecord pause\nrecord resume\nrecord stop").unwrap();
+        assert_eq!((&cut[1].cmd, &cut[2].cmd), (&Cmd::RecordPause, &Cmd::RecordResume));
         assert_eq!(one("dump-targets t.json"), Cmd::DumpTargets("t.json".into()));
         assert_eq!(one("fps 24"), Cmd::Fps(24.0));
     }
@@ -1139,6 +1149,7 @@ mod tests {
         assert!(err("key Banana").message.contains("unknown key"));
         assert!(err("record start x.avi").message.contains(".mp4"));
         assert!(err("record stop").message.contains("without"));
+        assert!(err("record pause").message.contains("running recording"));
         assert!(err("record start a.mp4\nrecord start b.mp4").line == 2);
         assert!(err("window 100 100").message.contains("between"));
         assert!(err("tool-option").message.contains("needs"));

@@ -1,0 +1,171 @@
+# Video tutorial 11: Pick and count by hand. Script: scripts/11-pick-by-hand.md.
+# Run it through make.sh. Output: 11-pick-by-hand.mp4. It needs no project.
+# The picks are those of trial/11.tour: window points for a window of 1600 x 900 with the side
+# panel at its start width. Do not change the view before them.
+window 1600 900
+text-scale 1.2
+panels timeline=off
+open ${RVOX_TUTORIAL_DATA}/specimen_05
+wait loaded timeout=300
+tab 3d
+section "Dataset" close
+section "Load options" close
+section "Transfer function" close
+section "Camera" close
+section "Prediction" close
+camera front
+zoom 2.1
+intensity-window 0.25 1.0
+wait settled
+move win:0.62,0.93
+wait 4
+record start 11-pick-by-hand.mp4 fps=30 quality=60
+title "Pick and count by hand" sub="- Find a view that shows only the particles\n- Pick some particles with the wand\n- Let the program find the others\n- Set the size limits and correct the clumps" dur=8
+
+# 1
+caption "This region is a thin sheet. Particles sit on it as bright spots."
+wait 8
+# 2
+caption "Set Mode to Max intensity. The particles are white."
+wait 1.2
+click render.mode
+wait 0.7
+click text:"Max intensity (MIP)"
+move win:0.62,0.93
+wait settled
+wait 4
+# 3
+caption "Set Mode to Isosurface, and the lower Window value to 0.8. Now only the brightest objects stay."
+wait 1.2
+click render.mode
+wait 0.7
+click text:"Isosurface"
+wait settled
+wait 1.2
+click text:"0.250"
+key Ctrl+A
+type "0.8" rate=5
+key Enter
+move win:0.62,0.93
+wait settled
+wait 5
+# 4
+caption "Here the particles are brighter than all else. So you do not need a classifier."
+wait 8
+# 5
+caption "In the Pick section, click Wand."
+wait 0.8
+click region.section.render
+wait 0.6
+click count.pick.wand
+wait 3.5
+# 6
+caption "Click three particles of a usual size. Each one turns amber."
+wait 1.2
+click px:768,481
+wait 1.5
+click px:504,659
+wait 1.5
+click px:404,655
+move win:0.62,0.93
+wait 1
+highlight count.total dur=3 wait=off
+wait 3.5
+# 7
+caption "Click Find all like these. The program looks for objects with a similar size and grey value."
+wait 1.5
+click count.pick.find
+move win:0.62,0.93
+wait 4
+wait settled
+highlight count.total dur=3 wait=off
+wait 4.5
+# 8
+caption "It found 110 more objects. Many are very small: tiny hairs, or noise. At this voxel size nobody can tell."
+wait 0.8
+highlight text:"Found by the program" dur=8 wait=off
+highlight text:"110" dur=8 wait=off
+wait 1.5
+move px:442,400 dur=1.2
+wait 1.5
+move px:672,408 dur=1.0
+wait 1.5
+move px:891,645 dur=1.0
+wait 2
+move win:0.62,0.93
+# 9
+caption "Use the same limits as in Tutorial 9: 28 and 90 µm."
+wait 1
+section "Pick" close
+wait 1
+click count.limit.min
+key Ctrl+A
+type "28" rate=5
+key Enter
+wait 0.8
+click count.limit.max
+key Ctrl+A
+type "90" rate=5
+key Enter
+move win:0.62,0.93
+wait 1.5
+highlight count.total dur=3 wait=off
+highlight text:"In 10 clumps" dur=3 wait=off
+highlight text:"29 particles, from the clump volume" dur=3 wait=off
+wait 4
+# 10
+caption "The violet objects are large single particles. The program calls them clumps, because of their volume."
+wait 1
+section "Count" close
+wait 1.5
+click text:"#30  clump ×2  ·  41 µm  ·  0.50"
+wait 6
+# 11
+caption "Look at each one and click It is one."
+wait 2
+click count.review.one
+wait 1.1
+click count.review.one
+wait 1.1
+click count.review.one
+wait 1.1
+click count.review.one
+wait 1.1
+click count.review.one
+wait 1.1
+click count.review.one
+wait 1.1
+click count.review.one
+wait 1.1
+click count.review.one
+wait 1.1
+click count.review.one
+wait 1.1
+click count.review.one
+move win:0.62,0.93
+wait 3
+# 12
+caption "32 particles. A tool marked 36 clear ones on this sheet, and 30 of them are in the 32."
+wait 0.8
+click region.section.count
+move win:0.62,0.93
+wait 1
+highlight count.total dur=6 wait=off
+wait 8
+# 13
+caption "Of the six missing ones, five are a little below 28 µm and one is too long. The limits decide."
+wait 9
+# 14
+caption "Picking is fast for one scan. For many scans, a classifier does the same work each time."
+wait 8
+# 15
+caption "Without a project you can export the table. To save the count, open a scan of a project." pos=top
+wait 0.8
+highlight count.export dur=7 wait=off
+highlight count.save dur=7 wait=off
+move count.save@0.5,0.5 dur=1.0
+wait 8
+move win:0.62,0.93
+caption
+title "You can count bright objects in one scan without training." sub="Next: Tutorial 12, Compare groups" dur=7
+record stop

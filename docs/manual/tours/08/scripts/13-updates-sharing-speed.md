@@ -1,6 +1,6 @@
 # Tutorial 13: Updates, sharing and speed
 
-Length: 2:02 minutes. Data: the synthetic demo project (12 scans). Trial tour: `trial/13.tour`.
+Length: 2:14 minutes (recorded). Data: project `particle_study` after Tutorial 12 (12 scans). Recording tour: `13-updates-sharing-speed.tour`.
 
 ## What this tutorial shows
 
@@ -48,7 +48,9 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 
 ## Notes for the recorder
 
-- Start `docs/dev/tours/analysis-lock-hold.tour` first, and this tour a few seconds later.
+- `make.sh` starts `docs/dev/tours/analysis-lock-hold.tour` first, and this tour a few seconds later, both with the same project.
+- A title card covers the captions. So scenes 12 to 14 are title cards: the large line is the command or the result, and the caption text is below it.
+- The dialog shows the file name of the project. Use `particle_study.rvoxproj`.
 - Do not show **Tools** > **Diagnostics...** or the folder of the project: they show folders and a user name.
 - The window that offers a new version cannot be shown while `RVOX_NO_UPDATE` is set (FINDINGS.md, F8).
 - The command window cannot be recorded by a tour. Use title cards.

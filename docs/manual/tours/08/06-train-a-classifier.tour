@@ -1,0 +1,213 @@
+# Video tutorial 6: Train a classifier. Script: scripts/06-train-a-classifier.md.
+# Run it through make.sh. Output: 06-train-a-classifier.mp4. It needs the project of Tutorial 5
+# (RVOX_ANALYSIS_PROJECT). It writes strokes on specimen_03 and classifier version 1.
+# The strokes are those of trial/06.tour. Tutorials 7 to 10 use the numbers that follow from them.
+# One Hair stroke of the trial is not here: it lies outside the slice pane, so it paints nothing.
+# Some strokes lie at the right edge of the pane and paint only in part. Keep them as they are.
+# The strokes must be painted at the zoom of the start: another zoom moves them by a voxel.
+window 1600 900
+text-scale 1.2
+panels timeline=off
+tab datasets
+section "Dataset" close
+section "Project" close
+click text[1]:"specimen_03"
+wait loaded timeout=300
+wait settled
+tab slice
+wait settled
+slice xy 90
+section "Slice view" close
+section "Measure" close
+wait settled
+hold ctrl
+wheel slice.xy:0.50,0.42 5 dur=0.5
+release ctrl
+move win:0.2,0.75
+wait 4
+record start 06-train-a-classifier.mp4 fps=30 quality=60
+title "Train a classifier" sub="- What a class and a classifier are\n- Paint a few strokes of each class\n- Teach the difference between a particle and a hair\n- Correct mistakes and save the classifier" dur=8
+
+# 1
+caption "This is one slice of a hairy specimen. The two white spots are particles that sit on the hairs."
+wait 1.5
+move slice.xy:0.450,0.318 dur=1.0
+wait 2
+move slice.xy:0.486,0.574 dur=1.0
+wait 2.5
+# 2
+caption "The particles, the hairs and the specimen are all bright. Brightness alone does not tell them apart."
+wait 0.5
+move slice.xy:0.450,0.318 dur=1.0
+wait 1.8
+move slice.xy:0.468,0.180 dur=1.0
+wait 1.8
+move slice.xy:0.548,0.275 dur=1.0
+wait 1.9
+# 3
+move win:0.2,0.75
+caption "So you train a classifier. A class is one kind of thing. You paint examples, and the program learns."
+wait 8.5
+# 4
+caption "Three classes are there: Particle, Specimen, Background. Add a class and call it Hair."
+wait 2
+click train.class.add
+wait 0.8
+click text:"Class 4"
+wait 0.4
+click train.class.rename
+wait 0.4
+key Ctrl+A
+type "Hair" rate=6
+key Enter
+wait 3
+# 5
+caption "Turn on Paint. Make the brush small. Paint Particle in the two white spots."
+wait 1.2
+click train.paint
+wait 0.4
+hold shift
+wheel slice.xy:0.45,0.5 -3 dur=0.8
+release shift
+wait 0.6
+click text:"Particle"
+drag slice.xy:0.441,0.304 slice.xy:0.447,0.318 dur=0.8
+wait 0.6
+drag slice.xy:0.480,0.560 slice.xy:0.480,0.572 dur=0.8
+wait 2.5
+# 6
+caption "Press 2 with the pointer on the slice. Paint Specimen on the wall."
+wait 1.2
+move slice.xy:0.525,0.18
+key 2
+wait 0.4
+drag slice.xy:0.525,0.18 slice.xy:0.565,0.36 dur=1.2
+drag slice.xy:0.62,0.55 slice.xy:0.65,0.62 dur=1.0
+wait 2.5
+# 7
+caption "Press 3. Paint Background: in the air, and in the hollow part."
+wait 1.2
+key 3
+wait 0.4
+drag slice.xy:0.35,0.35 slice.xy:0.37,0.65 dur=1.2
+drag slice.xy:0.595,0.15 slice.xy:0.61,0.28 dur=1.0
+wait 2.5
+# 8
+caption "Press 4. Paint Hair along two long hairs."
+wait 1.2
+hold shift
+wheel slice.xy:0.45,0.5 -1 dur=0.3
+release shift
+key 4
+wait 0.4
+drag slice.xy:0.43,0.148 slice.xy:0.50,0.207 dur=1.2
+drag slice.xy:0.43,0.200 slice.xy:0.50,0.272 dur=1.2
+wait 2.5
+# 9
+move win:0.2,0.75
+caption "A few strokes at different places teach more than one large area. Similar voxels add nothing new."
+wait 9
+# 10
+caption "Click Live update. The program learns, and gives a class to each voxel of the slice."
+wait 1.5
+click train.live
+move win:0.2,0.75
+wait 7.5
+# 11
+caption "Go to another slice. Here you look along the hairs, so each hair is a small bright spot."
+wait 1.5
+slice xy 60
+wait 2
+# Zoom in, so that the small spots are large enough to see.
+hold ctrl
+wheel slice.xy:0.60,0.17 3 dur=1.0
+release ctrl
+wait 5.5
+# 12
+caption "Look at the yellow cores. The program calls the middle of these hairs Particle. That is wrong."
+wait 1
+move slice.xy:0.566,0.162 dur=1.0
+wait 1.2
+move slice.xy:0.588,0.190 dur=0.8
+wait 1.2
+move slice.xy:0.642,0.128 dur=0.8
+wait 1.2
+move slice.xy:0.625,0.096 dur=0.8
+wait 2
+# 13
+move win:0.2,0.75
+caption "Why? In one slice, a hair that is cut across looks like a small particle. The slices above and below show the difference."
+wait 11
+# 14
+caption "Paint Hair on some of these spots. The program also looks at the voxels above and below."
+wait 0.5
+hold ctrl
+wheel slice.xy:0.60,0.17 -3 dur=0.8
+release ctrl
+wait 0.7
+move slice.xy:0.562,0.150
+key 4
+wait 0.4
+drag slice.xy:0.562,0.150 slice.xy:0.570,0.168 dur=0.6
+drag slice.xy:0.579,0.120 slice.xy:0.585,0.138 dur=0.6
+drag slice.xy:0.583,0.170 slice.xy:0.587,0.190 dur=0.6
+drag slice.xy:0.602,0.175 slice.xy:0.608,0.195 dur=0.6
+drag slice.xy:0.638,0.115 slice.xy:0.638,0.135 dur=0.6
+drag slice.xy:0.620,0.085 slice.xy:0.622,0.100 dur=0.6
+drag slice.xy:0.688,0.415 slice.xy:0.689,0.450 dur=0.6
+move win:0.2,0.75
+wait 5
+# 15
+caption "Go back. The bright wall at the right was yellow too. Paint Specimen there, and Hair on some short hairs."
+wait 1
+slice xy 90
+wait 2.5
+move slice.xy:0.655,0.14
+key 2
+wait 0.4
+drag slice.xy:0.655,0.14 slice.xy:0.668,0.30 dur=1.0
+drag slice.xy:0.66,0.50 slice.xy:0.672,0.56 dur=0.8
+key 4
+wait 0.4
+drag slice.xy:0.690,0.420 slice.xy:0.693,0.435 dur=0.6
+drag slice.xy:0.694,0.485 slice.xy:0.697,0.505 dur=0.6
+drag slice.xy:0.512,0.365 slice.xy:0.519,0.380 dur=0.6
+move win:0.2,0.75
+wait 4.5
+# 16
+caption "See what one wrong stroke does. This one says that a hair is a particle."
+wait 1.5
+move slice.xy:0.46,0.440
+key 1
+wait 0.4
+drag slice.xy:0.46,0.440 slice.xy:0.485,0.462 dur=1.0
+move win:0.2,0.75
+wait 6.5
+# 17
+caption "Click Undo. One wrong stroke can spoil the result, so look at the picture after each stroke."
+wait 1.5
+click train.undo
+move win:0.2,0.75
+wait 7.5
+# 18
+caption "Go to a slice without strokes. The hairs are green, the wall is blue, and one particle is yellow."
+wait 0.8
+click train.paint
+move win:0.2,0.75
+slice xy 160
+wait 8.5
+# 19
+caption "Click Live update to stop. While it is off, the program only stores your strokes."
+wait 1.5
+click train.live
+move win:0.2,0.75
+wait 5.5
+# 20
+caption "Click Save as v1. The classifier is now version 1 of this project." pos=top
+wait 1.2
+click train.save
+move win:0.2,0.75
+wait 5.5
+caption
+title "Show the program what a particle is, and also what only looks like one." sub="Next: Tutorial 7, Check a classifier" dur=7
+record stop

@@ -1,212 +1,142 @@
-# Manual chapter 8, tutorial 2: Measure a structure (Slice view tab).
-# Run through make.sh. Output: video/02-measure-a-structure.mp4 and the pictures t2-*.
-window 1280 720
-record start 02-measure-a-structure.mp4 fps=15 quality=48
-
-title "Tutorial 2" sub="Measure a structure" dur=3
-wait 0.5
-
-# ---------- Stage 1: prepare the slice ----------
-title "Stage 1" sub="Prepare the slice" dur=2.5
-caption "Click File, then Open folder."
-menu File
-highlight text:"Open folder..." dur=1.5
-caption "Windows shows a folder window. Choose the dataset folder."
-wait 3
-close-menu
-caption "RVox opens the dataset."
-open ${RVOX_EXAMPLE_DATA}
-wait loaded timeout=600
+# Video tutorial 2: Measure a structure. Script: scripts/02-measure-a-structure.md.
+# Run it through make.sh. Output: 02-measure-a-structure.mp4.
+window 1600 900
+text-scale 1.2
+open ${RVOX_TUTORIAL_DATA}/specimen_01
+wait loaded timeout=300
+tab slice
 wait settled
-pause 1.5
-caption "Click the Slice view tab."
-click region.tab.slice
-wait settled
-caption "The Dataset section is closed here. The Slice view section is at the top."
-wait 2.5
-caption "Click the slice number and type 480."
-highlight slice.index dur=1.2
-click text:"439"
-type "480"
+move slice.xy:0.55,0.6
+record start 02-measure-a-structure.mp4 fps=30 quality=60
+title "Measure a structure" sub="- Measure a distance with a line\n- Outline a structure with the magic wand\n- Measure the same structure on more slices\n- Read its volume and export the table" dur=8
+
+# 1
+caption "The example is a real scan at a quarter of its resolution: 14.17 µm for each voxel, not 3.54 µm."
+wait 8
+# 2
+caption "Click the slice number, type 245 and press Enter."
+wait 0.8
+click text:"219"
+key Ctrl+A
+type "245" rate=4
+wait 0.3
 key Enter
 wait settled
-shot t2-slice crop=region.slice,region.section.slice-view pad=0 caption=off cursor=off
-pause 2
-caption "Click the Slice view header to close the section."
-click region.section.slice-view
 wait 2
-shot t2-zoom-before crop=region.slice.xy pad=0 caption=off cursor=off
-caption "Hold Ctrl and turn the wheel to zoom in."
+# 3
+caption "Close the sections that you do not need."
+wait 0.5
+click region.section.slice-view
+click region.section.classifier
+click region.section.training
+wait 0.8
+# 4
+caption "Hold Ctrl and turn the wheel to zoom to the bright structure."
+wait 1.2
 hold ctrl
-wheel slice.xy:0.40,0.45 4 dur=1.0
+wheel slice.xy:0.30,0.34 3 dur=1.5
 release ctrl
 wait settled
-shot t2-zoom-after crop=region.slice.xy pad=0 caption=off cursor=off
-pause 1.5
-
-# ---------- Stage 2: Line ----------
-title "Stage 2" sub="Measure a distance" dur=2.5
-caption "Click Line."
-highlight measure.tool.line dur=1.2
+wait 1.8
+# 5
+caption "Click Line. Drag across the structure."
+wait 1
 click measure.tool.line
-wait 1
-caption "Drag across the dense structure."
-drag slice.xy:0.275,0.38 slice.xy:0.48,0.38 dur=1.5
-wait settled
-pause 1.5
-caption "The list shows the length and the xyz position."
-shot t2-line crop=region.slice.xy,region.side pad=0 caption=off cursor=off
-pause 3
-
-# ---------- Stage 3: Polygon ----------
-title "Stage 3" sub="Outline with Polygon" dur=2.5
-caption "Click Polygon."
-click measure.tool.polygon
-wait 1
-caption "Click each corner of the structure."
-click slice.xy:0.29,0.31
-click slice.xy:0.36,0.26
-click slice.xy:0.44,0.29
-click slice.xy:0.48,0.38
-click slice.xy:0.44,0.47
-click slice.xy:0.37,0.51
-click slice.xy:0.30,0.46
 wait 0.5
-caption "Double-click the last corner to close the shape."
-double-click slice.xy:0.275,0.385
-wait settled
-pause 1
-shot t2-polygon crop=region.slice.xy,region.side pad=0 caption=off cursor=off
-pause 2
-
-# ---------- Stage 4: Magic wand ----------
-title "Stage 4" sub="Outline with Magic wand" dur=2.5
-caption "Click Magic wand."
+drag slice.xy:0.205,0.34 slice.xy:0.46,0.34 dur=2
+wait 3
+# 6
+caption "The list shows the length, the mean grey value, and the position in the scan."
+wait 1
+highlight text:"2.572 mm" dur=3
+wait 3
+# 7
+caption "Click Magic wand. It selects the connected area with a similar grey value."
+wait 1
 click measure.tool.wand
+wait 5
+# 8
+caption "Set Tolerance to 18 and Smoothing to 5."
 wait 1
-caption "Click the Tolerance value and type 7."
-highlight text:"16" dur=1.2
 click text:"16"
-type "7"
+key Ctrl+A
+type "18" rate=4
+wait 0.3
 key Enter
-wait 1
-caption "Click the Smoothing value and type 5."
-highlight measure.smoothing dur=1.2
-click measure.smoothing
-type "5"
-key Enter
-wait 1
-caption "Smoothing averages the noise before the wand compares pixels."
-pause 3
-caption "Click inside the dense structure, away from its edge."
-click slice.xy:0.32,0.36
-wait settled
-shot t2-wand crop=region.slice.xy,region.side pad=0 caption=off cursor=off
-pause 3
-
-# ---------- Stage 5: labels ----------
-title "Stage 5" sub="Give the structure a label" dur=2.5
-caption "Click the label field of measurement 3."
-click measure.label
-wait 0.6
-type "Oval"
-key Enter
-wait 1
-shot t2-label crop=region.slice.xy,region.side pad=0 caption=off cursor=off
-caption "The label Oval joins measurement 3 to a structure."
-pause 3
-caption "Click the Label new measurements as field."
-click measure.new-label
-wait 0.6
-type "Oval"
-key Enter
-wait 1
-caption "New measurements now get the label Oval."
-pause 3
-
-# ---------- Stage 6: more slices ----------
-title "Stage 6" sub="The same structure on more slices" dur=2.5
-caption "Turn the wheel towards you 5 notches. The slice number goes to 485."
-wheel slice.xy:0.5,0.5 -5 dur=0.8
-wait settled
-caption "Click inside the structure with Magic wand."
-click slice.xy:0.32,0.36
-wait settled
-pause 1.5
-caption "Turn the wheel towards you 5 notches. Click inside the structure."
-wheel slice.xy:0.5,0.5 -5 dur=0.8
-wait settled
-click slice.xy:0.32,0.36
-wait settled
-pause 1.5
-shot t2-slices crop=region.slice.xy,region.side pad=0 caption=off cursor=off
-caption "Click the field. Type Oval B. Press Enter."
-click measure.new-label
-wait 0.6
-type "Oval B"
-key Enter
-wait 1
-caption "Turn the wheel towards you 5 notches. Click inside the structure."
-wheel slice.xy:0.5,0.5 -5 dur=0.8
-wait settled
-click slice.xy:0.32,0.36
-wait settled
-pause 1
-caption "Turn the wheel towards you 5 notches. Click inside the structure."
-wheel slice.xy:0.5,0.5 -5 dur=0.8
-wait settled
-click slice.xy:0.32,0.36
-wait settled
-pause 1.5
-shot t2-list crop=region.slice.xy,region.side pad=0 caption=off cursor=off
-
-# ---------- Stage 7: By label ----------
-title "Stage 7" sub="Read the totals of each label" dur=2.5
-caption "Click By label."
-click measure.view.by-label
-wait settled
-shot t2-bylabel crop=region.slice.xy,region.side pad=0 caption=off cursor=off
-caption "Each label shows its count, area and volume."
-highlight measure.group.volume dur=2
-pause 2
-
-# ---------- Stage 8: merge and rename ----------
-title "Stage 8" sub="Merge and rename labels" dur=2.5
-caption "Click Merge into on the line of Oval B."
-click text[2]:"Merge into"
-wait 1
-shot t2-merge-menu crop=region.slice.xy,region.side pad=0 caption=off cursor=off
-caption "Click Oval in the menu."
-click text[5]:"Oval"
-wait settled
-shot t2-merged crop=region.slice.xy,region.side pad=0 caption=off cursor=off
-caption "The two labels are now one. The volume uses five slices."
-highlight measure.group.volume dur=2
-pause 2
-caption "Click Rename."
-click text:"Rename"
 wait 0.8
-dump-targets t2-targets-e.json
-shot t2-rename-field crop=region.slice.xy,region.side pad=0 caption=off cursor=off
-caption "The old name is selected. Type Dense structure and press Enter."
-type "Dense structure"
+click measure.smoothing
+key Ctrl+A
+type "5" rate=4
+wait 0.3
 key Enter
+wait 2
+# 9
+caption "Tolerance is how far a grey value can differ. Smoothing averages the noise before the comparison."
+wait 8
+# 10
+caption "Click inside the structure."
+wait 1
+click slice.xy:0.36,0.32
 wait settled
-shot t2-renamed crop=region.slice.xy,region.side pad=0 caption=off cursor=off
-pause 3
-
-# ---------- Stage 9: export ----------
-title "Stage 9" sub="Export the tables" dur=2.5
-caption "Turn the wheel over the side panel to scroll it." pos=top
-wheel region.section.measure -20 dur=1.0
+wait 4.5
+# 11
+caption "Compare the outline with the picture. When it runs into the next structure, use a lower Tolerance."
+wait 1
+move slice.xy:0.36,0.26 dur=1
+move slice.xy:0.43,0.32 dur=1.2
+move slice.xy:0.36,0.39 dur=1.2
+move slice.xy:0.27,0.34 dur=1.2
 wait 1.5
-dump-targets t2-targets-f.json
-shot t2-export crop=region.side pad=0 caption=off cursor=off
-caption "Export summary CSV saves the totals of each label." pos=top
-highlight measure.group.export dur=2
-caption "Export CSV saves the list of all measurements." pos=top
-highlight measure.export dur=2
-caption "Windows asks for a file name. Choose a folder, click Save." pos=top
-wait 4
+# 12
+caption "Type a label. New measurements get this name."
+wait 1
+click measure.new-label
+type "Dense" rate=5
+wait 0.4
+key Enter
+wait 3
+# 13
+caption "Go 2 slices further and click again. Do this on four slices."
+wait 1
+wheel slice.xy:0.36,0.32 -2 dur=1
+wait settled
+wait 0.4
+click slice.xy:0.36,0.32
+wait 1.8
+wheel slice.xy:0.36,0.32 -2 dur=1
+wait settled
+wait 0.4
+click slice.xy:0.36,0.32
+wait 1.8
+wheel slice.xy:0.36,0.32 -2 dur=1
+wait settled
+wait 0.4
+click slice.xy:0.36,0.32
+wait 1.8
+wheel slice.xy:0.36,0.32 -2 dur=1
+wait settled
+wait 0.4
+click slice.xy:0.36,0.32
+wait 2.5
+# 14
+caption "Click By label. The program adds the areas of one label."
+wait 1
+click measure.view.by-label
+wait 4.5
+# 15
+caption "The volume is an estimate: it fills the space between the slices that you measured."
+wait 1
+highlight text:"volume 0.5072 mm³" dur=4
+wait 3
+# 16
+caption "It covers only these slices, not the whole structure."
+wait 8
+# 17
+caption "Export CSV saves each measurement. Export summary CSV saves the totals of each label."
+wait 1
+highlight text:"Export CSV..." dur=3
+highlight text:"Export summary CSV..." dur=3
+wait 1
 caption
+title "You can measure lengths, areas and a volume, and save them." sub="Next: Tutorial 3, Make a movie" dur=7
 record stop
