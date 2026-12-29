@@ -158,10 +158,11 @@ pub fn count() -> CountView {
         classes: vec!["background".into(), "particle".into()],
         class: Some(1),
         class_warning: String::new(),
+        clump_rule: Some(true),
         save_blocked: None,
         volume_blocked: None,
         volume_run: None,
-        draft: Some(DraftView { line: "Draft, not saved.".into(), load: false, discard: true, needs_decision: true }),
+        draft: Some(DraftView { line: "Draft, not saved.".into(), load: false, discard: true, needs_decision: false }),
         run: None,
     }
 }

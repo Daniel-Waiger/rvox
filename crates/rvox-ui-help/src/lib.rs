@@ -340,7 +340,9 @@ mod tests {
         "viewer", "viewer.navigate", "viewer.ortho",
         "status", "status.message", "status.stats", "status.gpu",
         // Section topics of the analysis chapter: anchors of the manual, no control has them.
-        "project", "scans", "train", "count", "compare",
+        "project", "scans", "train", "count", "compare", "predict", "analysis", "layout",
+        // Used by this crate itself.
+        "layout.advanced",
     ];
 
     fn rust_sources() -> Vec<(String, String)> {

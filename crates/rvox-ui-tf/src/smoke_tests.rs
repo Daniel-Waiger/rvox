@@ -46,9 +46,10 @@ fn hist(n: usize) -> Histogram {
 fn editor_frame(h: &mut Harness, ed: &mut TfEditor, tf: &mut TransferFunction, events: Vec<Event>, hg: Option<&Histogram>, lut: Option<&TfLut>) -> TfEditorOutput {
     let mut out = TfEditorOutput::default();
     h.frame(events, |ui| {
-        let o = ed.show(ui, tf, hg, lut, &["A", "B"]);
+        let preset = ed.show_presets(ui, tf, &["A", "B"]);
+        let o = ed.show(ui, tf, hg, lut);
         out.changed |= o.changed;
-        out.action = out.action.or(o.action);
+        out.action = out.action.or(o.action).or(preset);
     });
     out
 }
@@ -103,7 +104,7 @@ fn zero_size_rect() {
         let mut w = [0.1, 0.9];
         for _ in 0..2 {
             h.frame(vec![], |ui| {
-                ed.show(ui, &mut tf, Some(&hg), Some(&lut), &[]);
+                ed.show(ui, &mut tf, Some(&hg), Some(&lut));
                 hv.show(ui, &hg, &mut w);
             });
         }

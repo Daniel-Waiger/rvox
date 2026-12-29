@@ -1399,3 +1399,72 @@ fn without_a_brush_the_handle_still_wins_over_the_tools() {
     p.drag(&mut f, &[again, pos2(handle.x + 40.0, handle.y)]);
     assert!(f.picks.is_empty(), "the crosshair did not move");
 }
+
+// ---- moving the view while a tool is on -------------------------------------------
+
+/// With `hand` a left drag pans, and no tool, brush or wipe line sees it. A polygon in progress
+/// is still there afterwards.
+#[test]
+fn the_hand_moves_the_view_and_no_tool_works() {
+    for tool in Tool::ALL {
+        let mut f = Fixture::new(500.0, 400.0, true);
+        f.tool = tool;
+        f.run(vec![]);
+        f.extras.hand = true;
+        let from = f.at(40.0, 40.0);
+        f.drag(&[from, from + vec2(20.0, 0.0), from + vec2(60.0, 10.0)]);
+        let moved = f.at(40.0, 40.0) - from;
+        assert!(moved.x > 30.0 && moved.y > 3.0, "{tool:?}: {moved:?}");
+        assert!(f.finished.is_empty() && f.picks.is_empty() && !f.viewer.has_draft(), "{tool:?}");
+    }
+    let mut f = Fixture::new(500.0, 400.0, true);
+    f.tool = Tool::Polygon;
+    f.run(vec![]);
+    for (u, v) in [(20.0, 20.0), (60.0, 20.0)] {
+        let p = f.at(u, v);
+        f.click(p);
+    }
+    f.extras.hand = true;
+    let p = f.at(50.0, 50.0);
+    f.drag(&[p, p + vec2(40.0, 0.0)]);
+    f.extras.hand = false;
+    assert!(f.viewer.has_draft(), "the shape in progress stays");
+    let p = f.at(40.0, 60.0);
+    f.click(p);
+    f.run(vec![key(Key::Enter)]);
+    let [Draft::Polygon { points }] = f.finished.as_slice() else { panic!("{:?}", f.finished) };
+    assert_eq!(points.len(), 3);
+}
+
+#[test]
+fn the_hand_keeps_the_brush_and_the_wipe_line_still() {
+    let (mut f, mut p) = brush_fixture(5.0);
+    p.wipe = Some(0.5);
+    f.extras.hand = true;
+    p.run(&mut f, vec![]);
+    let middle = pos2(250.0, 200.0);
+    let before = f.at(50.0, 50.0);
+    p.drag(&mut f, &[middle, middle + vec2(20.0, 0.0), middle + vec2(50.0, 0.0)]);
+    assert!(p.events.is_empty() && f.last.wipe.is_none(), "{:?}", p.events);
+    assert!(f.at(50.0, 50.0).x > before.x + 20.0);
+    // Let go of the key: the same drag paints again.
+    f.extras.hand = false;
+    p.wipe = None;
+    let q = f.at(50.0, 50.0);
+    p.drag(&mut f, &[q, q + vec2(20.0, 0.0)]);
+    assert!(matches!(p.events.first(), Some(BrushEvent::Begin(_))));
+}
+
+/// Without a tool a left drag moves a single slice; in the linked views it picks a place.
+#[test]
+fn without_a_tool_a_left_drag_moves_the_slice() {
+    for left_pans in [true, false] {
+        let mut f = Fixture::new(500.0, 400.0, true);
+        f.extras.left_pans = left_pans;
+        f.run(vec![]);
+        let from = f.at(40.0, 40.0);
+        f.drag(&[from, from + vec2(20.0, 0.0), from + vec2(60.0, 0.0)]);
+        assert_eq!(f.at(40.0, 40.0).x > from.x + 30.0, left_pans);
+        assert_eq!(f.picks.is_empty(), left_pans);
+    }
+}

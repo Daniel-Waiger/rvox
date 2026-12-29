@@ -642,7 +642,7 @@ fn parse_line(tokens: &[String]) -> PResult<Cmd> {
             let m = match w.as_deref() {
                 None | Some("all") if name == "release" => None,
                 Some(w) => Some(one_of(w, "modifier", &[("shift", ModKey::Shift), ("ctrl", ModKey::Ctrl), ("alt", ModKey::Alt), ("l", ModKey::L), ("space", ModKey::Space)])?),
-                None => return Err("hold needs a key: shift, ctrl, alt, l or space".into()),
+                None => return Err("hold needs a modifier or a key: shift, ctrl, alt, l or space".into()),
             };
             if name == "hold" { Cmd::Hold(m.ok_or("hold needs a modifier")?) } else { Cmd::Release(m) }
         }
