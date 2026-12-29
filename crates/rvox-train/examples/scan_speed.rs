@@ -1,7 +1,10 @@
 //! Speed of a run over a whole scan, in the ways that the program uses.
 //!
 //! `cargo run --release -p rvox-train --example scan_speed -- 1008 1008 439 [heavy] [u16]
-//! [version=1] [noise=60] [wrong=5] [samples=20000] [runs=3] [side=128] [ways=...]`
+//! [version=1] [noise=60] [wrong=5] [samples=20000] [runs=3] [side=128] [ways=...] [mask=ball|noise]`
+//!
+//! `mask=ball`: a ball in the middle that keeps 20 % of the scan. `mask=noise`: every fifth voxel
+//! at random, so that no tile can be skipped.
 //!
 //! `ways` is a list of: `file` (one card, tiles from the processor, to a file), `file2` (all
 //! cards), `picture` (one card, from the volume texture into the overlay), `picture2` (all
@@ -9,9 +12,36 @@
 
 mod common;
 
-use rvox_core::{CancelToken, Dims, IntensityWindow, VoxelBox};
+use rvox_core::{BitMask, CancelToken, Dims, IntensityWindow, LabelReduction, VoxelBox};
 use rvox_render::{BackendPref, GpuContext, VolumeRenderer, same_model_cards};
-use rvox_train::{Compute, Focus, Predictor, ScanRequest, Show, classify_scan};
+use rvox_train::{Compute, Focus, Inside, Predictor, ScanRequest, Show, classify_scan_inside};
+
+fn mask(d: Dims, kind: &str) -> BitMask {
+    let mut m = BitMask::new(d);
+    let mut state = 1u64;
+    let from_middle = |c: u32, n: u32| (f64::from(c) + 0.5) / f64::from(n) - 0.5;
+    for z in 0..d.z {
+        for y in 0..d.y {
+            if kind == "noise" {
+                for x in 0..d.x {
+                    state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                    if (state >> 33) % 5 == 0 {
+                        m.set(x, y, z, true);
+                    }
+                }
+            } else {
+                // Volume 4/3 pi r^3 = 0.2 of the box: r = 0.3628 of its edges.
+                let rest = 0.3628f64.powi(2) - from_middle(y, d.y).powi(2) - from_middle(z, d.z).powi(2);
+                if rest > 0.0 {
+                    let half = rest.sqrt() * f64::from(d.x);
+                    let middle = f64::from(d.x) / 2.0;
+                    m.set_run(y, z, (middle - half) as u32, (middle + half) as u32);
+                }
+            }
+        }
+    }
+    m
+}
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -27,6 +57,10 @@ fn main() {
     let g = GpuContext::new_headless(BackendPref::Auto).unwrap();
     let one = Compute::gpu(&g.device, &g.queue);
     let all = one.clone().with_helpers(same_model_cards(&g.adapter_info));
+    let mask = text("mask=").map(|kind| mask(d, kind));
+    if let Some(m) = &mask {
+        println!("mask keeps {:.1} %", 100.0 * m.fraction());
+    }
     println!("{}x{}x{} on {} ({:?}), {} channels, {} nodes", d.x, d.y, d.z, g.adapter_info.name, g.adapter_info.backend, set.channels(), classifier.forest.nodes.len());
     let folder = std::env::temp_dir().join("rvox-scan-speed");
     std::fs::create_dir_all(&folder).unwrap();
@@ -47,10 +81,11 @@ fn main() {
             let whole = VoxelBox::of_dims(d);
             let focus = Focus::new(whole, [d.x as f32 / 2.0, d.y as f32 / 2.0, d.z as f32]);
             let request = ScanRequest { volume: &volume, region: whole, file: (!way.starts_with("picture")).then_some(&file), show: show.as_ref(), focus: shows.then_some(&focus) };
-            let r = classify_scan(&p, request, &CancelToken::new(), None).unwrap();
+            let inside = mask.as_ref().map(|mask| Inside { mask, skipped: None });
+            let r = classify_scan_inside(&p, request, LabelReduction::new(1), inside, &CancelToken::new(), None).unwrap();
             println!(
-                "{way:<9} run {run}: {:>6.2} s, {:>6.1} Mvoxel/s, first tile {:.3} s, {} cards, {} of {} tiles from the texture",
-                r.seconds, d.voxels() as f64 / f64::from(r.seconds) / 1e6, r.first_seconds, r.cards, r.from_texture, r.tiles
+                "{way:<9} run {run}: {:>6.2} s, {:>6.1} Mvoxel/s, first tile {:.3} s, {} cards, {} of {} tiles from the texture, {} skipped",
+                r.seconds, d.voxels() as f64 / f64::from(r.seconds) / 1e6, r.first_seconds, r.cards, r.from_texture, r.tiles, r.skipped
             );
         }
     }

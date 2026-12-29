@@ -118,6 +118,31 @@ pub fn read_slabs(path: PathBuf, dims: Dims, reduce: LabelReduction) -> Receiver
     receive
 }
 
+/// The slices `at` of a mask, reduced by `f`, as one byte per voxel. Several threads share the
+/// slices. The bits are reduced before they become bytes: that is much less to unpack.
+fn unpack(mask: &BitMask, at: VoxelBox, f: u32) -> Result<BlockU8> {
+    let threads = std::thread::available_parallelism().map_or(4, |n| n.get()).min(16) as u32;
+    // Whole blocks in each part.
+    let part = at.size[2].div_ceil(f).div_ceil(threads).max(1) * f;
+    let parts: Vec<Result<BlockU8>> = std::thread::scope(|s| {
+        let running: Vec<_> = (0..at.size[2])
+            .step_by(part as usize)
+            .map(|z| {
+                let slices = VoxelBox::new([at.origin[0], at.origin[1], at.origin[2] + z], [at.size[0], at.size[1], part.min(at.size[2] - z)]);
+                s.spawn(move || mask.sub_box(slices).map(|m| m.reduced(f)).and_then(|m| m.block_u8(VoxelBox::of_dims(m.dims()))))
+            })
+            .collect();
+        running.into_iter().map(|r| r.join().unwrap_or_else(|_| Err(rvox_core::Error::other("a thread stopped")))).collect()
+    });
+    let mut out = BlockU8 { size: [at.size[0].div_ceil(f), at.size[1].div_ceil(f), 0], data: Vec::new() };
+    for p in parts {
+        let p = p?;
+        out.size[2] += p.size[2];
+        out.data.extend_from_slice(&p.data);
+    }
+    Ok(out)
+}
+
 /// The voxels of a mask as slabs of labels (1 = kept), in the form of [`read_slabs`].
 pub fn mask_slabs(mask: Arc<BitMask>, reduce: LabelReduction) -> Receiver<Result<Slab>> {
     let (send, receive) = sync_channel(0);
@@ -128,8 +153,7 @@ pub fn mask_slabs(mask: Arc<BitMask>, reduce: LabelReduction) -> Receiver<Result
         let mut z = 0;
         while z < dims.z {
             let region = VoxelBox::new([0, 0, z], [dims.x, dims.y, depth.min(dims.z - z)]);
-            // The bits are reduced before they become bytes: that is much less to unpack.
-            let slab = mask.sub_box(region).map(|m| m.reduced(f)).and_then(|m| m.block_u8(VoxelBox::of_dims(m.dims())));
+            let slab = unpack(&mask, region, f);
             let failed = slab.is_err();
             if send.send(slab.map(|labels| Slab { z: z / f, labels })).is_err() || failed {
                 return;
@@ -138,4 +162,32 @@ pub fn mask_slabs(mask: Arc<BitMask>, reduce: LabelReduction) -> Receiver<Result
         }
     });
     receive
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn slabs_of_a_mask_are_the_reduced_mask() {
+        let dims = Dims::new(70, 33, 301);
+        let mut mask = BitMask::new(dims);
+        for z in 0..dims.z {
+            for y in 0..dims.y {
+                mask.set_run(y, z, z % 60, z % 60 + y % 9);
+            }
+        }
+        let mask = Arc::new(mask);
+        for f in [1, 2, 3] {
+            let want = mask.reduced(f);
+            let (mut data, mut next) = (Vec::new(), 0);
+            for slab in mask_slabs(mask.clone(), LabelReduction::new(f)) {
+                let slab = slab.unwrap();
+                assert_eq!(slab.z, next);
+                next += slab.labels.size[2];
+                data.extend(slab.labels.data);
+            }
+            assert_eq!(data, want.block_u8(VoxelBox::of_dims(want.dims())).unwrap().data, "factor {f}");
+        }
+    }
 }

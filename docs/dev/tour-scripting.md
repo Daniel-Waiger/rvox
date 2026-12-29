@@ -104,11 +104,11 @@ Text inside a scrolled panel counts only while it is visible.
 | `region.start-page` | The start page of the **Analysis** tab (no project). |
 | `region.datasets`, `region.compare` | The picture area with the table of all scans, and with the comparison. |
 | `region.picture-bar` | The bar over the picture of the steps that work on the voxels. |
-| `region.result.<step>` | The line of a closed, finished step: `project`, `train`, `check`, `count`, `review`, `compare`. |
+| `region.result.<step>` | The line of a closed, finished step: `project`, `mask`, `train`, `check`, `count`, `review`, `compare`. |
 | `region.tool-mark` | The round mark of the active tool beside the pointer. |
 | `region.side` | The side panel. `region.status`: the status bar. `region.timeline`: the wide timeline below the 3D view (**View** > **Wide timeline**). |
 | `region.section.<name>` | The bar of a section or of a step: `dataset`, `render`, `colours`, `clipping`, `camera`, `measure`, `crop-region`, `movie`, `slice-view`; `project`, `mask`, `train`, `check`, `count`, `review`, `compare`, `all-scans`. |
-| `advanced.<name>`, `count.by-hand` | The bar of a fold: `dataset`, `render`, `colours`, `clip`, `camera`, `crop`, `movie`, `slices`, `train`, `count`, `compare`, `project`. |
+| `advanced.<name>`, `count.by-hand` | The bar of a fold: `dataset`, `render`, `colours`, `clip`, `camera`, `crop`, `movie`, `slices`, `mask`, `train`, `count`, `compare`, `project`. |
 | `region.central` | The area right of / above the panels. |
 | `region.viewport` | The 3-D picture (tab 3D view, or a step that shows it). |
 | `region.slice` | The slice area (tab Slices, or a step that shows slices). `region.slice.xy`, `.xz`, `.yz`: one slice pane (in the ortho layout, the three panes). `region.slice.readout`: the crosshair read-out of the ortho layout. |
@@ -388,6 +388,10 @@ These tours drive the analysis screens. Each says at its top how to run it:
 built-in phantom and need no project.
 Their `m09-` shots are the pictures of chapter 9 of the manual: `docs/manual/tours/09.sh` copies
 them to `docs/manual/img/09/`, joins the two draft shots and puts the numbers on `analysis-tab.png`.
+
+`analysis-mask.tour` (methods, preview, clean-up, mask in use, 3D, clear) and `analysis-mask-train.tour`
+(train and predict inside a mask) use the phantom. `analysis-mask-count.tour` counts the objects of a
+mask, saves, runs all scans inside the mask and compares, on a new demo project.
 
 `analysis-count-controls.tour` counts with a classifier that is not saved, on the phantom, and
 drives the shape limits and the export of the object volume. `analysis-count-project.tour`

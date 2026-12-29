@@ -20,6 +20,14 @@
           ]
         },
         {
+          "title": "Step 1, Mask: a threshold with a live preview",
+          "text": [
+            "Drag the limits or choose a method: Otsu, 2 levels, Triangle, Li, Yen or Clusters.",
+            "Train, predict and count only inside the mask. Or count its objects without a classifier.",
+            "A project keeps the rule. Run on all makes the mask of each scan."
+          ]
+        },
+        {
           "title": "Tools that do not stay on by accident",
           "text": [
             "One tool is on at a time. It goes off on another tab or in another step. Esc stops it.",

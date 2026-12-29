@@ -324,7 +324,27 @@ Each id is also the anchor of its section in the user manual (`index.html#<id>`)
 | `analysis.start.recent` | Recent project | Open this project again. |
 | `analysis.start.back` | Back to the start page | Show the start page again. The strokes and the count of this scan stay. |
 | `analysis.picture` | Slices or 3D | The picture follows the open step. Click to look at the other picture in this step. |
-| `analysis.mask` | Step 1, Mask | A threshold that leaves out what is not of interest. It comes in the next version. |
+| `analysis.mask` | Step 1, Mask | Keep the voxels of some grey values. Use them as a mask, or count them as objects. |
+| `mask` | The controls of step 1 | The histogram, the method, what is kept, and what to do with it. |
+| `mask.histogram` | Histogram | The number of voxels of each grey value. Drag a white line to move a limit. The coloured bars are kept. |
+| `mask.limit` | Limit | The first or the last grey value that is kept. A change sets the method to Manual. |
+| `mask.method` | Method | How the limit is found. Manual: you set it. The others find it from the histogram of the scan. |
+| `mask.clusters` | Number of clusters | Into how many classes of grey values the histogram is divided, 2 to 6. |
+| `mask.keep` | Keep | Keep the voxels above the limit, below it, or between two limits. |
+| `mask.classes` | Class | Which classes of the method are kept. Class 1 is the darkest. |
+| `mask.kept` | Kept | The share of all voxels of the scan that is kept. |
+| `mask.each` | For each scan | Method again: each scan gets its own limits. Same numbers: each scan gets the limits of this one. |
+| `mask.use` | Use as mask | Make the mask of the whole scan. Training, prediction and the count then skip the voxels outside. |
+| `mask.count` | Count these objects | Make objects of the kept voxels and count them in step 4. No classifier is needed. |
+| `mask.clear` | Clear mask | Remove the mask of this scan and the mask rule of the project. |
+| `mask.again` | Make the mask of the project | Make the mask of this scan with the rule that the project holds. |
+| `mask.show` | Show in 3D | Show the kept voxels in the 3D view. Clear the box to go back to the slices. |
+| `mask.state` | The mask in use | The method, the limits and the kept share of the mask that is in force. |
+| `mask.cancel` | Cancel | Stop making the mask. The plain threshold stays on the slices. |
+| `mask.log` | Log scale | Show the logarithm of the numbers, so that small groups of voxels can be seen. |
+| `mask.specks` | Remove specks | Remove groups of fewer voxels than this. 0 removes nothing. |
+| `mask.holes` | Fill holes | Add the voxels that are closed in on all sides by kept voxels, in 3-D. |
+| `mask.grow` | Grow by | Add all voxels within this distance of a kept voxel. 0 adds nothing. |
 | `analysis.train` | Step 2, Train | Paint some voxels of each class and train the classifier. Show the result in 3D. |
 | `project` | Analysis project | The scans of one study of groups, with their labels, classifiers and results. |
 | `project.scan` | Scan | Open this scan. Marks: L has labels, S segmented, R count reviewed. |
@@ -433,6 +453,7 @@ Each id is also the anchor of its section in the user manual (`index.html#<id>`)
 | `train.feature.texture` | Texture | How strong and how aligned the changes of the grey value are. |
 | `train.features-on` | Features in use | More features can tell more apart, but take longer. |
 | `train.features-old` | Large sizes | Sizes above 4 voxels are computed on a smaller copy. Old classifiers keep their way. |
+| `train.inside` | Only inside the mask | Train, colour and predict only the voxels of the mask. Strokes outside it stay, but do not train. |
 | `train.live` | Live update | Click to train now and after each stroke. Click again to stop. |
 | `train.now` | Train now | Train once with the painted voxels. |
 | `train.trained` | Trained on | Painted voxels and scans that went into the classifier. |
@@ -488,6 +509,7 @@ Each id is also the anchor of its section in the user manual (`index.html#<id>`)
 | `count.draft.discard` | Discard draft | Remove the draft of this scan. The saved result stays. |
 | `count.tiling` | Block borders | The count runs in blocks. This line says how many objects the borders affect. |
 | `count.cancel` | Cancel | Stop the count. |
+| `count.mask` | Mask | What the mask of step 1 does to the count from the classifier. |
 | `count.from-classifier` | Count from the classifier result | Give every voxel a class, then make objects of the counted class. No saved classifier or project is needed. |
 | `count.class` | Count the class | The class whose voxels are the objects. Check it before you count. It is kept for the classifier. |
 | `count.save` | Save result | Store the objects and the count in the project. It needs a project and a saved classifier or picks. |

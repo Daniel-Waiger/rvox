@@ -944,7 +944,11 @@ fn start_export(app: &mut RvoxApp, ctx: &egui::Context, folder: PathBuf) {
 /// of the two overlays is drawn when both could be.
 pub(in crate::app) fn paint_viewport(app: &RvoxApp, painter: &egui::Painter, rect: egui::Rect) {
     if super::mask::in_3d(app) {
-        let (colored, words) = super::mask::legend(app);
+        let (mut colored, mut words) = super::mask::legend(app);
+        if let Some(up) = app.analysis.predict.upload.as_ref().filter(|_| colored) {
+            colored = false;
+            words = format!("Sending the mask to the graphics card: {} %", percent(up.next_z as f32 / up.dims.z.max(1) as f32));
+        }
         let c = crate::palette::mask_color(crate::palette::current());
         paint_legend(painter, rect, vec![(colored.then_some([c.r(), c.g(), c.b()]), words, Color32::WHITE)]);
         return;
