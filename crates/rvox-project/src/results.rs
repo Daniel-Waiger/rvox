@@ -11,6 +11,41 @@ use std::path::{Path, PathBuf};
 /// picked: a "classifier name" with version 0 that no classifier may use.
 pub const PICKS_NAME: &str = "picks";
 
+/// The name under which [`ProjectStore::begin_mask_result`] stores the objects of a mask, like
+/// [`PICKS_NAME`].
+pub const MASK_NAME: &str = "from the mask";
+/// Folder of such a result. A classifier run folder always ends in "-v<version>".
+const MASK_FOLDER: &str = "mask";
+
+/// What stands before the rule of the mask in force in a rules text.
+const MASK_LINE: &str = "\nmask=";
+
+/// A rules text with the mask in force as its last line. `mask`: the text of its rule, empty
+/// without a mask. The functions of the results take the line off again and keep the mask apart
+/// from the rules ([`ResultRef::mask`]).
+pub fn with_mask(rules_text: &str, mask: &str) -> String {
+    if mask.is_empty() {
+        return rules_text.to_string();
+    }
+    format!("{rules_text}{MASK_LINE}{mask}")
+}
+
+/// The rules and the mask of a text made by [`with_mask`].
+fn split_mask(text: &str) -> (&str, &str) {
+    text.rsplit_once(MASK_LINE).unwrap_or((text, ""))
+}
+
+/// The lines of a rules text that act on the objects of a mask: a mask has no classes, so the
+/// classes and the surface rule say nothing about them.
+fn mask_rules(rules: &str) -> String {
+    let of_classes = ["particle_class=", "specimen_class=", "shell_um=", "shell_side="];
+    rules.lines().filter(|l| !of_classes.iter().any(|k| l.starts_with(k))).collect::<Vec<_>>().join("\n")
+}
+
+fn is_mask_result(r: &ResultRef) -> bool {
+    r.classifier_name == MASK_NAME && r.classifier_version == 0 && r.classifier_hash.is_empty()
+}
+
 /// A result that no classifier made (version 0, no hash).
 fn is_pick_result(r: &ResultRef) -> bool {
     r.classifier_name == PICKS_NAME && r.classifier_version == 0 && r.classifier_hash.is_empty()
@@ -33,6 +68,8 @@ pub enum StaleReason {
     ClassifierFileChanged,
     /// The object rules differ.
     RulesChanged,
+    /// Made with another mask than the one in force, or one of the two without a mask.
+    MaskChanged,
 }
 
 /// Content of `provenance.json`: where a result came from.
@@ -49,6 +86,11 @@ struct Provenance<'a> {
     rules_hash: &'a str,
     /// The rules themselves, when the result was begun by this program run.
     rules: Option<&'a str>,
+    /// The rule of the mask, and the same in words. Not there without a mask.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    mask: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    mask_words: Option<String>,
     labels_file: &'a Path,
     objects_file: &'a Path,
     app_version: &'a str,
@@ -81,6 +123,9 @@ impl ProjectStore {
         }
         if classifier.name == PICKS_NAME {
             return Err(Error::invalid(format!("the name {PICKS_NAME:?} is kept for picked objects; use another name")));
+        }
+        if classifier.name == MASK_NAME {
+            return Err(Error::invalid(format!("the name {MASK_NAME:?} is kept for the objects of a mask; use another name")));
         }
         let latest = self.latest_classifier(&classifier.name).map_or(0, |c| c.version);
         let version = latest.checked_add(1).ok_or_else(|| Error::invalid("no free classifier version number"))?;
@@ -154,7 +199,7 @@ impl ProjectStore {
     ///
     /// A result of the same dataset and classifier version uses the same folder, so
     /// writing the files replaces the old ones; a warning is added when that result was
-    /// under review.
+    /// under review. `rules_text` can hold the mask in force, see [`with_mask`].
     pub fn begin_result(&mut self, dataset_id: &str, classifier: &ClassifierRef, rules_text: &str) -> Result<ResultRef> {
         if self.dataset(dataset_id).is_none() || !is_safe_id(dataset_id) {
             return Err(Error::NotFound(format!("no dataset {dataset_id:?} in the project")));
@@ -190,6 +235,18 @@ impl ProjectStore {
         self.new_result(dataset_id, PICKS_NAME, (PICKS_NAME.to_string(), 0, String::new()), rules_text)
     }
 
+    /// Prepare a result of the objects of a mask, counted without a classifier. Like
+    /// [`begin_pick_result`](Self::begin_pick_result), with the name [`MASK_NAME`]. The rules of
+    /// `rules_text` that speak of classes are left out, and its mask says which mask it was.
+    pub fn begin_mask_result(&mut self, dataset_id: &str, rules_text: &str) -> Result<ResultRef> {
+        if self.dataset(dataset_id).is_none() || !is_safe_id(dataset_id) {
+            return Err(Error::NotFound(format!("no dataset {dataset_id:?} in the project")));
+        }
+        let (rules, mask) = split_mask(rules_text);
+        let text = with_mask(&mask_rules(rules), mask);
+        self.new_result(dataset_id, MASK_FOLDER, (MASK_NAME.to_string(), 0, String::new()), &text)
+    }
+
     /// Make the folder `results/<dataset id>/<run>` and describe the result in it. The
     /// caller has checked the dataset id.
     fn new_result(
@@ -200,6 +257,7 @@ impl ProjectStore {
         rules_text: &str,
     ) -> Result<ResultRef> {
         self.writable()?;
+        let (rules_text, mask) = split_mask(rules_text);
         let relative = format!("results/{dataset_id}/{run}");
         let labels_file = PathBuf::from(format!("{relative}/labels.rvseg"));
         let objects_file = PathBuf::from(format!("{relative}/objects.csv"));
@@ -223,6 +281,7 @@ impl ProjectStore {
             classifier_version: version,
             classifier_hash: hash,
             rules_hash: hash_text(rules_text),
+            mask: mask.to_string(),
             labels_file,
             objects_file,
             review: ReviewStatus::NotStarted,
@@ -253,6 +312,8 @@ impl ProjectStore {
             classifier_hash: &result.classifier_hash,
             rules_hash: &result.rules_hash,
             rules: self.rules.get(&key).filter(|t| hash_text(t) == result.rules_hash).map(String::as_str),
+            mask: Some(result.mask.as_str()).filter(|m| !m.is_empty()),
+            mask_words: rvox_core::ThresholdRule::from_text(&result.mask).map(|r| r.words()),
             labels_file: &result.labels_file,
             objects_file: &result.objects_file,
             app_version: &result.app_version,
@@ -291,7 +352,9 @@ impl ProjectStore {
 
     /// Compare the newest result of a dataset that was made with `classifier_name` with the
     /// latest version of that classifier and with the given rules. The first reason that
-    /// applies is reported: older version, changed classifier file, changed rules.
+    /// applies is reported: older version, changed classifier file, changed rules, changed mask.
+    /// `rules_text` can hold the mask in force ([`with_mask`]). It says nothing about picked
+    /// objects, and without a mask in force the objects of a mask stay current.
     pub fn result_status(&self, dataset_id: &str, classifier_name: &str, rules_text: &str) -> ResultStatus {
         let Some(result) = self
             .project
@@ -302,6 +365,16 @@ impl ProjectStore {
         else {
             return ResultStatus::None;
         };
+        let (rules_text, mask) = split_mask(rules_text);
+        if is_mask_result(result) {
+            return if hash_text(&mask_rules(rules_text)) != result.rules_hash {
+                ResultStatus::Stale(StaleReason::RulesChanged)
+            } else if !mask.is_empty() && mask != result.mask {
+                ResultStatus::Stale(StaleReason::MaskChanged)
+            } else {
+                ResultStatus::Current
+            };
+        }
         // Picked objects depend on no classifier: only the rules can make them old.
         if is_pick_result(result) {
             return if hash_text(rules_text) == result.rules_hash {
@@ -329,6 +402,9 @@ impl ProjectStore {
         }
         if hash_text(rules_text) != result.rules_hash {
             return ResultStatus::Stale(StaleReason::RulesChanged);
+        }
+        if mask != result.mask {
+            return ResultStatus::Stale(StaleReason::MaskChanged);
         }
         ResultStatus::Current
     }
@@ -385,6 +461,47 @@ mod tests {
         assert!(e.to_string().contains("changed"), "{e}");
         std::fs::remove_file(&file).unwrap();
         assert!(matches!(s.load_classifier("c", 1), Err(Error::Io { .. })));
+    }
+
+    #[test]
+    fn results_know_their_mask() {
+        let (_d, mut s) = project_with(&["a"]);
+        let c = s.add_classifier(&classifier("c")).unwrap();
+        let mask = rvox_core::ThresholdRule::manual(rvox_core::Keep::Above, 97, 0).text();
+        let rules = "particle_class=1\nmin_diameter_um=3\n";
+        let masked = with_mask(rules, &mask);
+        assert_eq!((split_mask(&masked), split_mask(rules)), ((rules, mask.as_str()), (rules, "")));
+        let stale = |why| ResultStatus::Stale(why);
+
+        // A classifier count inside the mask: the hash of the rules is that without a mask.
+        let r = s.begin_result("a", &c, &masked).unwrap();
+        assert_eq!((r.rules_hash.as_str(), r.mask.as_str()), (hash_text(rules).as_str(), mask.as_str()));
+        s.commit_result(r.clone()).unwrap();
+        assert_eq!(s.result_status("a", "c", &masked), ResultStatus::Current);
+        assert_eq!(s.result_status("a", "c", rules), stale(StaleReason::MaskChanged));
+        let file = s.resolve_file(&r.objects_file).unwrap().with_file_name("provenance.json");
+        let p: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        assert_eq!((p["rules"].as_str(), p["mask"].as_str(), p["mask_words"].as_str()), (Some(rules), Some(mask.as_str()), Some("Manual, above 96")));
+
+        // The objects of the mask itself: the classes of the settings do not matter.
+        let r = s.begin_mask_result("a", &masked).unwrap();
+        assert_eq!((r.classifier_name.as_str(), r.classifier_version), (MASK_NAME, 0));
+        s.commit_result(r).unwrap();
+        let other_class = "particle_class=2\nspecimen_class=1\nmin_diameter_um=3\n";
+        assert_eq!(s.result_status("a", MASK_NAME, other_class), ResultStatus::Current, "no mask in force");
+        assert_eq!(s.result_status("a", MASK_NAME, &with_mask(other_class, &mask)), ResultStatus::Current);
+        assert_eq!(s.result_status("a", MASK_NAME, &with_mask(rules, "x")), stale(StaleReason::MaskChanged));
+        assert_eq!(s.result_status("a", MASK_NAME, "min_diameter_um=4\n"), stale(StaleReason::RulesChanged));
+        assert!(s.add_classifier(&classifier(MASK_NAME)).is_err());
+
+        // Picks do not depend on a mask, and a result without a mask writes no field.
+        let r = s.begin_pick_result("a", rules).unwrap();
+        s.commit_result(r).unwrap();
+        assert_eq!(s.result_status("a", PICKS_NAME, &masked), ResultStatus::Current);
+        s.save().unwrap();
+        let text = std::fs::read_to_string(s.folder().join("project.json")).unwrap();
+        assert_eq!(text.matches("\"mask\"").count(), 2, "{text}");
+        assert_eq!(ProjectStore::open(s.folder()).unwrap().project(), s.project());
     }
 
     #[test]

@@ -122,6 +122,55 @@ impl BitMask {
         Ok(())
     }
 
+    /// The bits of the words `first..=last` of a row that lie in `from..to` (`from < to`).
+    fn row_bits(row: &[u64], from: u32, to: u32) -> impl Iterator<Item = u64> + '_ {
+        let (first, last) = (from as usize / 64, (to - 1) as usize / 64);
+        (first..=last).map(move |i| {
+            let low = if i == first { u64::MAX << (from % 64) } else { u64::MAX };
+            let high = if i == last { u64::MAX >> (63 - (to - 1) % 64) } else { u64::MAX };
+            row[i] & low & high
+        })
+    }
+
+    /// Number of set voxels in the box `b`. The part of the box outside the mask counts nothing.
+    pub fn count_in(&self, b: VoxelBox) -> u64 {
+        let b = b.intersect(&VoxelBox::of_dims(self.dims));
+        if b.is_empty() {
+            return 0;
+        }
+        let rows = (b.origin[2]..b.end()[2]).flat_map(|z| (b.origin[1]..b.end()[1]).map(move |y| (y, z)));
+        rows.map(|(y, z)| Self::row_bits(self.row(y, z), b.origin[0], b.end()[0]).map(|w| u64::from(w.count_ones())).sum::<u64>()).sum()
+    }
+
+    /// Is any voxel of the box `b` set? It stops at the first one.
+    pub fn any_in(&self, b: VoxelBox) -> bool {
+        let b = b.intersect(&VoxelBox::of_dims(self.dims));
+        !b.is_empty()
+            && (b.origin[2]..b.end()[2])
+                .any(|z| (b.origin[1]..b.end()[1]).any(|y| Self::row_bits(self.row(y, z), b.origin[0], b.end()[0]).any(|w| w != 0)))
+    }
+
+    /// Set the labels of the voxels of the box `at` that are not in the mask to 0. `labels` has
+    /// one byte per voxel of the box, x fastest.
+    pub fn clear_outside(&self, at: VoxelBox, labels: &mut [u8]) -> Result<()> {
+        self.check_box(at)?;
+        if labels.len() != at.voxels() {
+            return Err(Error::invalid(format!("{} labels given for the box {at:?}", labels.len())));
+        }
+        if labels.is_empty() {
+            return Ok(());
+        }
+        let [nx, ny, _] = at.size;
+        for (i, line) in labels.chunks_mut(nx as usize).enumerate() {
+            let row = self.row(at.origin[1] + i as u32 % ny, at.origin[2] + i as u32 / ny);
+            for (x, v) in (at.origin[0]..).zip(line) {
+                // 0 - 1 = all bits, 0 - 0 = none.
+                *v &= 0u8.wrapping_sub((row[x as usize / 64] >> (x % 64) & 1) as u8);
+            }
+        }
+        Ok(())
+    }
+
     /// The part of the mask inside `b`, as a mask of the size of the box.
     pub fn sub_box(&self, b: VoxelBox) -> Result<BitMask> {
         self.check_box(b)?;
@@ -280,6 +329,29 @@ mod tests {
             }
         }
         assert!(m.sub_box(VoxelBox::new([100, 0, 0], [51, 1, 1])).is_err());
+    }
+
+    #[test]
+    fn boxes_are_counted_and_cleared() {
+        let dims = Dims::new(150, 5, 4);
+        let m = noise(dims, 20, 3);
+        for b in [VoxelBox::of_dims(dims), VoxelBox::new([3, 1, 1], [70, 3, 2]), VoxelBox::new([63, 0, 0], [2, 5, 4]), VoxelBox::new([64, 2, 3], [64, 1, 1])] {
+            let bytes = m.block_u8(b).unwrap();
+            let want = bytes.data.iter().filter(|&&v| v != 0).count() as u64;
+            assert_eq!((m.count_in(b), m.any_in(b)), (want, want > 0), "{b:?}");
+            let mut labels: Vec<u8> = (0..b.voxels()).map(|i| (i % 250) as u8 + 1).collect();
+            let before = labels.clone();
+            m.clear_outside(b, &mut labels).unwrap();
+            for ((l, o), k) in labels.iter().zip(&before).zip(&bytes.data) {
+                assert_eq!(*l, if *k != 0 { *o } else { 0 });
+            }
+        }
+        let mut one = BitMask::new(dims);
+        one.set(100, 2, 2, true);
+        assert!(one.any_in(VoxelBox::new([100, 2, 2], [1, 1, 1])) && !one.any_in(VoxelBox::new([101, 0, 0], [49, 5, 4])));
+        assert!(!one.any_in(VoxelBox::new([0, 0, 0], [100, 5, 4])));
+        assert_eq!(one.count_in(VoxelBox::new([90, 0, 0], [500, 500, 500])), 1, "cut to the mask");
+        assert!(one.clear_outside(VoxelBox::of_dims(dims), &mut [0; 3]).is_err());
     }
 
     #[test]

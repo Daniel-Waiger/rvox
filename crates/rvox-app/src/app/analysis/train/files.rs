@@ -42,6 +42,8 @@ pub(super) struct SampleJob {
     pub features: FeatureSet,
     pub window: IntensityWindow,
     pub labels: LabelVolume,
+    /// The mask whose voxels train.
+    pub inside: Option<std::sync::Arc<rvox_core::BitMask>>,
     pub path: PathBuf,
 }
 
@@ -72,6 +74,7 @@ fn save(job: SampleJob) -> Result<(), String> {
     // A session of its own computes the rows exactly as the open one does.
     let mut session = Session::new(&job.scan, job.volume, job.classes, job.features, job.window);
     *session.labels_mut() = job.labels;
+    session.set_inside(job.inside).map_err(|e| e.to_string())?;
     let rows = session.samples(&CancelToken::new()).map_err(|e| e.to_string())?;
     rows.save(&job.path).map_err(|e| e.to_string())
 }

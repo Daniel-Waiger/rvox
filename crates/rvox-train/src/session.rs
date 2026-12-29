@@ -5,7 +5,7 @@ use crate::compute::Compute;
 use crate::predictor::{Prediction, Predictor};
 use crate::samples::{ScanSamples, features_key};
 use rvox_core::{
-    CancelToken, ClassDef, Error, FeatureSet, IntensityWindow, PixelClassifier, Progress, Result, TrainingInfo, Volume,
+    BitMask, Block, CancelToken, ClassDef, Error, FeatureSet, IntensityWindow, PixelClassifier, Progress, Result, TrainingInfo, Volume,
     VoxelBox,
 };
 use rvox_features_gpu::GpuFeatures;
@@ -139,6 +139,8 @@ pub struct Session {
     features: FeatureSet,
     window: IntensityWindow,
     labels: LabelVolume,
+    /// Only voxels of the mask train and get a class.
+    inside: Option<Arc<BitMask>>,
     /// Goes up whenever the rows of this scan may have changed.
     version: u64,
     rows: Option<(u64, ScanSamples)>,
@@ -170,6 +172,7 @@ impl Session {
             features,
             window,
             labels,
+            inside: None,
             version: 0,
             rows: None,
             classifier: None,
@@ -304,9 +307,33 @@ impl Session {
         self.labels.save(path)
     }
 
+    /// Use only the voxels of a mask of the size of the volume from now on: painted voxels
+    /// outside it stay but do not train, and [`predict`](Self::predict) gives the voxels outside
+    /// no class. `None`: the whole scan. The classifier stays.
+    pub fn set_inside(&mut self, mask: Option<Arc<BitMask>>) -> Result<()> {
+        if let Some(m) = mask.as_ref().filter(|m| m.dims() != self.volume.dims()) {
+            return Err(Error::invalid(format!("the mask has the size {:?}, the scan {:?}", m.dims(), self.volume.dims())));
+        }
+        self.inside = mask;
+        self.version += 1;
+        self.predict_job = None;
+        self.check_job = None;
+        Ok(())
+    }
+
+    /// Number of painted voxels outside the mask; 0 without a mask.
+    pub fn labels_outside(&self) -> u64 {
+        let Some(m) = &self.inside else { return 0 };
+        self.labels.labelled().into_iter().filter(|&([x, y, z], _)| !m.get(x, y, z)).count() as u64
+    }
+
+    fn is_inside(&self, [x, y, z]: [u32; 3]) -> bool {
+        self.inside.as_ref().is_none_or(|m| m.get(x, y, z))
+    }
+
     /// The labelled voxels that training uses, at most 20 000 of each class.
     fn points(&self) -> Vec<([u32; 3], u8)> {
-        let mut points = self.labels.sample(MAX_PER_CLASS, SAMPLE_SEED);
+        let mut points = self.labels.sample_where(MAX_PER_CLASS, SAMPLE_SEED, |p| self.is_inside(p));
         points.retain(|&(_, class)| usize::from(class) < self.classes.len());
         points
     }
@@ -392,6 +419,7 @@ impl Session {
         // The same choice of voxels as a training; rows kept from one are in this order.
         let points = self.points();
         let labels = self.labels.clone();
+        let inside = self.inside.clone();
         let progress = Progress::default();
         self.check_progress = progress.clone();
         self.start_check(move |cancel| {
@@ -405,7 +433,11 @@ impl Session {
             // Strokes are found on all painted voxels, not only on the sample: a sample of a
             // large stroke would fall apart into several.
             let voxels: Vec<([u32; 3], u8)> =
-                labels.labelled().into_iter().filter(|&(_, c)| usize::from(c) < source.classes).collect();
+                labels
+                    .labelled()
+                    .into_iter()
+                    .filter(|&([x, y, z], c)| usize::from(c) < source.classes && inside.as_ref().is_none_or(|m| m.get(x, y, z)))
+                    .collect();
             cancel.check().map_err(check_failed)?;
             let groups = stroke_groups(&voxels);
             let of: std::collections::HashMap<[u32; 3], u32> = voxels.iter().zip(&groups).map(|(v, &g)| (v.0, g)).collect();
@@ -593,6 +625,7 @@ impl Session {
         let window = self.window;
         let compute = compute.clone();
         let predictors = self.predictors.clone();
+        let inside = self.inside.clone();
         let version = self.classifier_version;
 
         let cancel = CancelToken::new();
@@ -600,7 +633,17 @@ impl Session {
         let (send, result) = channel();
         let spawned = std::thread::Builder::new().name("rvox-predict".into()).spawn(move || {
             let outcome = predictor_for(&predictors, &classifier, version, &compute, window)
-                .and_then(|p| p.classify(&volume, region, &stop));
+                .and_then(|p| match &inside {
+                    // Nothing to do for a slice without a voxel of the mask.
+                    Some(m) if !m.any_in(region) => Ok(Prediction { labels: Block::new(region.size), uncertainty: None, used_gpu: p.is_gpu() }),
+                    _ => p.classify(&volume, region, &stop),
+                })
+                .and_then(|mut p| {
+                    if let Some(m) = &inside {
+                        m.clear_outside(region, &mut p.labels.data)?;
+                    }
+                    Ok(p)
+                });
             let _ = send.send(Predicted { classifier: version, region, outcome });
         });
         match spawned {

@@ -1,8 +1,8 @@
 //! A count from a bit mask gives the same table as a count from a label file of the same voxels.
 
 use rvox_core::{BitMask, CancelToken, Dims, Volume, VoxelBox};
-use rvox_count::{CountSettings, count_from_labels, count_from_mask};
-use rvox_labels::DenseWriter;
+use rvox_count::{CountSettings, count_from_labels, count_from_mask, write_mask_labels};
+use rvox_labels::{DenseReader, DenseWriter};
 
 #[test]
 fn a_mask_counts_as_a_label_file_does() {
@@ -39,6 +39,9 @@ fn a_mask_counts_as_a_label_file_does() {
     let from_labels = count_from_labels(&path, &volume, &settings, &cancel, None).unwrap();
     assert_eq!(from_mask.table.objects(), from_labels.table.objects());
     assert_eq!(from_mask.tiling_line, from_labels.tiling_line);
+    // The label file that the program writes for the mask holds the same voxels.
+    write_mask_labels(&mask, &path, &cancel, None).unwrap();
+    assert_eq!(DenseReader::<u8>::open(&path).unwrap().read_box(whole).unwrap(), labels);
 
     // A mask of another size and settings with a specimen class are refused.
     assert!(count_from_mask(&BitMask::new(Dims::new(8, 8, 8)), &volume, &settings, &cancel, None).is_err());

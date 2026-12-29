@@ -46,6 +46,8 @@
 //!
 //! Objects that the user picked, with no classifier, are stored in the same way with
 //! [`ProjectStore::begin_pick_result`] (classifier name [`PICKS_NAME`], version 0).
+//! The objects of a mask, counted without a classifier, go through
+//! [`ProjectStore::begin_mask_result`] (name [`MASK_NAME`], version 0).
 //!
 //! ## Rules
 //! * Nothing changes on disk in `project.json` until [`ProjectStore::save`]. Classifier
@@ -73,7 +75,7 @@ pub use datasets::SourceStatus;
 pub use files::{hash_text, safe_id};
 pub use fingerprint::fingerprint;
 pub use lock::LockInfo;
-pub use results::{PICKS_NAME, ResultStatus, StaleReason};
+pub use results::{MASK_NAME, PICKS_NAME, ResultStatus, StaleReason, with_mask};
 pub use store::ProjectStore;
 pub use time::{now_rfc3339, rfc3339_from_unix};
 

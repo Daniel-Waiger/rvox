@@ -210,12 +210,71 @@ pub fn apply_rule(
     let range = rule.kept_range(&thresholds, voxel.max_value());
     let at = region.unwrap_or_else(|| VoxelBox::of_dims(volume.dims()));
     let mut mask = threshold_mask(volume, at, range, cancel)?;
-    remove_small_objects(&mut mask, rule.min_object_voxels, Connectivity::TwentySix, cancel)?;
-    if rule.fill_holes {
-        fill_holes(&mut mask, cancel)?;
-    }
-    grow(&mut mask, rule.grow_voxels, cancel)?;
+    clean_up(&mut mask, rule, cancel, &|_| {})?;
     Ok(RuleOutcome { mask, thresholds, range })
+}
+
+/// The steps of [`build_mask`], for a line about the work that goes on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MaskStage {
+    Threshold,
+    Specks,
+    Holes,
+    Grow,
+}
+
+/// The mask of a whole scan as the program shows it.
+#[derive(Clone, Debug)]
+pub struct BuiltMask {
+    pub outcome: RuleOutcome,
+    /// Why the clean-up steps were left out: they gave an error, and the mask is the plain
+    /// threshold. `None`: the mask is that of the whole rule.
+    pub plain_because: Option<String>,
+}
+
+/// [`apply_rule`] for the whole scan, in which an error of a clean-up step (for example a mask of
+/// too many pieces) gives the plain threshold and a word about it, not an error. A cancel is an
+/// error as always. `stage` hears of each step before it starts.
+pub fn build_mask(
+    volume: &Volume,
+    rule: &ThresholdRule,
+    histogram: Option<&Histogram>,
+    cancel: &CancelToken,
+    stage: &dyn Fn(MaskStage),
+) -> Result<BuiltMask> {
+    stage(MaskStage::Threshold);
+    let plain = ThresholdRule { min_object_voxels: 0, fill_holes: false, grow_voxels: 0, ..*rule };
+    rule.check()?;
+    let mut outcome = apply_rule(volume, &plain, histogram, None, cancel)?;
+    let cleaned = clean_up(&mut outcome.mask, rule, cancel, stage);
+    let plain_because = match cleaned {
+        Ok(()) => None,
+        Err(Error::Cancelled) => return Err(Error::Cancelled),
+        Err(e) => {
+            cancel.check()?;
+            // A step before the one that failed may have changed the mask.
+            stage(MaskStage::Threshold);
+            outcome.mask = threshold_mask(volume, VoxelBox::of_dims(volume.dims()), outcome.range, cancel)?;
+            Some(e.to_string())
+        }
+    };
+    Ok(BuiltMask { outcome, plain_because })
+}
+
+fn clean_up(mask: &mut BitMask, rule: &ThresholdRule, cancel: &CancelToken, stage: &dyn Fn(MaskStage)) -> Result<()> {
+    if rule.min_object_voxels > 1 {
+        stage(MaskStage::Specks);
+        remove_small_objects(mask, rule.min_object_voxels, Connectivity::TwentySix, cancel)?;
+    }
+    if rule.fill_holes {
+        stage(MaskStage::Holes);
+        fill_holes(mask, cancel)?;
+    }
+    if rule.grow_voxels > 0 {
+        stage(MaskStage::Grow);
+        grow(mask, rule.grow_voxels, cancel)?;
+    }
+    Ok(())
 }
 
 /// Set every voxel of the box `b` of a mask (for tests and tools).
@@ -231,6 +290,22 @@ pub fn fill_box(mask: &mut BitMask, b: VoxelBox) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn built_mask_is_that_of_the_rule() {
+        let v = phantom::cube(40);
+        let mut rule = ThresholdRule::auto(ThresholdMethod::Otsu, Keep::Above);
+        (rule.min_object_voxels, rule.fill_holes, rule.grow_voxels) = (30, true, 1);
+        let stages = std::cell::RefCell::new(Vec::new());
+        let built = build_mask(&v, &rule, None, &CancelToken::new(), &|s| stages.borrow_mut().push(s)).unwrap();
+        let want = apply_rule(&v, &rule, None, None, &CancelToken::new()).unwrap();
+        assert!(built.plain_because.is_none() && built.outcome.mask == want.mask && built.outcome.range == want.range);
+        assert_eq!(*stages.borrow(), [MaskStage::Threshold, MaskStage::Specks, MaskStage::Holes, MaskStage::Grow]);
+        // A cancel in the middle is an error, not a plain mask.
+        let cancel = CancelToken::new();
+        let stop = |s| if s == MaskStage::Holes { cancel.cancel() };
+        assert!(matches!(build_mask(&v, &rule, None, &cancel, &stop), Err(Error::Cancelled)));
+    }
     use rvox_core::{Keep, ThresholdMethod, phantom};
 
     fn noise(dims: Dims, per_thousand: u64, seed: u64) -> BitMask {

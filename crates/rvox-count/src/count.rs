@@ -5,7 +5,7 @@ use rvox_pick::Region;
 use rvox_core::{
     BitMask, Block, BlockU8, BorderNote, CancelToken, Dims, Error, ObjectRecord, Progress, Result, Volume, VoxelBox,
 };
-use rvox_labels::DenseReader;
+use rvox_labels::{DenseReader, DenseWriter};
 use rvox_objects::{Connectivity, FnMask, Runs, keep_near, label_components, objects_tiled, objects_tiled_runs, tiling_summary};
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
@@ -13,6 +13,8 @@ use std::path::Path;
 /// Objects whose boxes start in the same cube of this edge are tested for the shell rule
 /// together, so the label file is read once for all of them.
 const GROUP_EDGE: u32 = 64;
+/// Edge of the tiles of [`write_mask_labels`].
+const LABEL_TILE: u32 = 128;
 /// Voxels of one slab read for the surface area (the slab has at least one slice).
 const SLAB_VOXELS: usize = 32 * 1024 * 1024;
 
@@ -131,6 +133,38 @@ pub fn count_from_mask(
     let table = ObjectTable::new(outcome.objects, &settings.rules, "threshold");
     cancel.check()?;
     Ok(CountResult { table, tiling_line, dropped: Vec::new() })
+}
+
+/// Write the voxels of a mask into a label file with the value 1, so that a count from a mask has
+/// its voxels on the disk like that of a classifier: for the pictures, the export of the objects
+/// and a stored result. Parts without a set voxel are left out of the file (they read as 0).
+/// `progress` counts the tiles.
+pub fn write_mask_labels(mask: &BitMask, path: &Path, cancel: &CancelToken, progress: Option<&Progress>) -> Result<()> {
+    let tiles = VoxelBox::tiles(mask.dims(), [LABEL_TILE; 3]);
+    if let Some(p) = progress {
+        p.set_done(0);
+        p.set_total(tiles.len() as u64);
+    }
+    let threads = std::thread::available_parallelism().map_or(4, |n| n.get()).min(16);
+    let mut writer = DenseWriter::<u8>::create(path, mask.dims())?;
+    for group in tiles.chunks(threads) {
+        cancel.check()?;
+        // Unpacking the bits is the slow part: one thread for each tile of a group.
+        let blocks: Vec<Option<Result<BlockU8>>> = std::thread::scope(|s| {
+            let running: Vec<_> = group.iter().map(|&t| s.spawn(move || mask.any_in(t).then(|| mask.block_u8(t)))).collect();
+            running.into_iter().map(|r| r.join().unwrap_or_else(|_| Some(Err(Error::other("a thread stopped"))))).collect()
+        });
+        for (&tile, block) in group.iter().zip(blocks) {
+            if let Some(block) = block {
+                writer.write_tile(tile, &block?)?;
+            }
+            if let Some(p) = progress {
+                p.add(1);
+            }
+        }
+    }
+    writer.finish()?;
+    Ok(())
 }
 
 /// The voxels of the objects of a table that was counted from `labels`, for an id volume:

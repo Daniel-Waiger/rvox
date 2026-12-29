@@ -312,3 +312,40 @@ fn keys_and_scales() {
     assert_eq!(pairs, [(k, 10.0), (k, 0.3), (FeatureKind::GradientMagnitude, 0.3)]);
     assert!(feature_set_um(&[(k, 25.0)], 0.0, Neighbourhood::Volume3D).features.is_empty());
 }
+
+#[test]
+fn only_the_voxels_of_a_mask_train_and_get_a_class() {
+    let mut s = trained();
+    let dims = s.volume().dims();
+    let all = s.samples(&CancelToken::new()).unwrap();
+    assert_eq!((s.labels_outside(), all.len() as u64), (0, s.labels().counts().iter().sum::<u64>()));
+
+    // The half with the smaller x.
+    let mut mask = rvox_core::BitMask::new(dims);
+    for z in 0..dims.z {
+        for y in 0..dims.y {
+            mask.set_run(y, z, 0, dims.x / 2);
+        }
+    }
+    let mask = std::sync::Arc::new(mask);
+    s.set_inside(Some(mask.clone())).unwrap();
+    assert!(s.classifier().is_some(), "the classifier stays");
+    let outside = s.labels().labelled().iter().filter(|(p, _)| p[0] >= dims.x / 2).count() as u64;
+    assert!(outside > 0);
+    assert_eq!(s.labels_outside(), outside);
+    let inside = s.samples(&CancelToken::new()).unwrap();
+    assert_eq!(inside.len() as u64 + outside, all.len() as u64, "painted voxels stay but do not train");
+
+    let slice = VoxelBox::new([0, 0, dims.z / 2], [dims.x, dims.y, 1]);
+    s.predict(slice, &Compute::cpu());
+    let cut = wait(&mut s);
+    let [SessionEvent::Predicted { prediction: cut, .. }] = cut.as_slice() else { panic!("{cut:?}") };
+    s.set_inside(None).unwrap();
+    s.predict(slice, &Compute::cpu());
+    let free = wait(&mut s);
+    let [SessionEvent::Predicted { prediction: free, .. }] = free.as_slice() else { panic!("{free:?}") };
+    for (i, (&c, &f)) in cut.labels.data.iter().zip(&free.labels.data).enumerate() {
+        assert_eq!(c, if (i as u32 % dims.x) < dims.x / 2 { f } else { 0 });
+    }
+    assert!(s.set_inside(Some(std::sync::Arc::new(rvox_core::BitMask::new(rvox_core::Dims::new(1, 1, 1))))).is_err());
+}

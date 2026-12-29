@@ -15,6 +15,9 @@
 //! An overlay that is reduced ([`classify_scan_reduced`]) gets no label straight from the card:
 //! each tile comes back, is reduced on the processor and sent. The tiles are then a multiple
 //! of the factor on a side, so that each block of the overlay lies in one tile.
+//!
+//! With a mask ([`classify_scan_inside`]) the tiles without a voxel of the mask are left out, and
+//! the labels of the others are cut on the processor: `tests/scan_mask.rs`.
 
 mod card;
 mod focus;
@@ -26,11 +29,12 @@ pub use focus::Focus;
 use crate::predictor::Predictor;
 use card::Card;
 use focus::Tiles;
-use rvox_core::{Block, BlockU8, CancelToken, Dims, Error, LabelReduction, Progress, Result, Volume, VoxelBox};
+use rvox_core::{BitMask, Block, BlockU8, CancelToken, Dims, Error, LabelReduction, Progress, Result, Volume, VoxelBox};
 use rvox_labels::DenseWriter;
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 use std::time::Instant;
 
@@ -64,11 +68,25 @@ pub struct ScanRequest<'a> {
     pub focus: Option<&'a Focus>,
 }
 
+/// A mask for a run: only its voxels get a class.
+#[derive(Clone, Copy, Debug)]
+pub struct Inside<'a> {
+    /// Of the size of the scan. The features still see the voxels around it, so the class of a
+    /// voxel inside is that of a run without a mask.
+    pub mask: &'a BitMask,
+    /// Gets the number of tiles that are left out because they hold no voxel of the mask, as
+    /// soon as it is known: before the first tile is classified.
+    pub skipped: Option<&'a AtomicU32>,
+}
+
 /// What a run did.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ScanRun {
-    /// Voxels that got a class.
+    /// Voxels of the tiles that got a class. With a mask, voxels outside it are counted here when
+    /// their tile holds a voxel of the mask.
     pub voxels: u64,
+    /// Tiles without a voxel of the mask: they were not classified.
+    pub skipped: u32,
     /// Every voxel of the region got a class (false after a cancel).
     pub complete: bool,
     /// Tiles that got a class.
@@ -96,6 +114,8 @@ struct Done {
 struct Shared<'a> {
     p: &'a Predictor,
     request: ScanRequest<'a>,
+    /// All other voxels get the label 0.
+    mask: Option<&'a BitMask>,
     /// How the labels for the overlay are reduced.
     reduce: LabelReduction,
     tiles: Mutex<Tiles>,
@@ -126,6 +146,11 @@ impl Shared<'_> {
         if let Ok(mut t) = self.tiles.lock() {
             t.give_back(tile);
         }
+    }
+
+    /// Set the labels of the voxels outside the mask to 0.
+    fn cut(&self, tile: VoxelBox, labels: &mut BlockU8) -> Result<()> {
+        self.mask.map_or(Ok(()), |m| m.clear_outside(tile, &mut labels.data))
     }
 
     /// The labels of `tile` are where they belong (on the way to the file is enough).
@@ -162,11 +187,32 @@ pub fn classify_scan_reduced(
     cancel: &CancelToken,
     progress: Option<&Progress>,
 ) -> Result<ScanRun> {
+    classify_scan_inside(p, request, reduce, None, cancel, progress)
+}
+
+/// [`classify_scan_reduced`] with a mask. Tiles without a voxel of the mask are left out (the
+/// progress does not count them), and voxels outside it get the label 0, "no class", in the file
+/// and in the overlay. With `None` it is the run without a mask.
+///
+/// The labels of the card go through the processor then, also for the picture: that is where the
+/// mask is.
+pub fn classify_scan_inside(
+    p: &Predictor,
+    request: ScanRequest,
+    reduce: LabelReduction,
+    inside: Option<Inside>,
+    cancel: &CancelToken,
+    progress: Option<&Progress>,
+) -> Result<ScanRun> {
     let started = Instant::now();
     let dims = request.volume.dims();
     let region = request.region;
     if VoxelBox::of_dims(dims).intersect(&region) != region || region.is_empty() {
         return Err(Error::invalid(format!("the box {region:?} is empty or outside the scan")));
+    }
+    let mask = inside.map(|i| i.mask);
+    if let Some(m) = mask.filter(|m| m.dims() != dims) {
+        return Err(Error::invalid(format!("the mask has the size {:?}, the scan {dims:?}", m.dims())));
     }
     if let Some(show) = request.show {
         check_overlay(show, dims.decimated(reduce.factor))?;
@@ -176,7 +222,11 @@ pub fn classify_scan_reduced(
     if request.show.is_some() && reduce.factor > 1 {
         side = (side - side % reduce.factor).max(reduce.factor);
     }
-    let tiles = Tiles::new(dims, region, side, request.volume.spacing_um());
+    let mut tiles = Tiles::new(dims, region, side, request.volume.spacing_um());
+    let left_out = mask.map_or((0, 0), |m| tiles.keep(|t| m.any_in(*t)));
+    if let Some(s) = inside.and_then(|i| i.skipped) {
+        s.store(left_out.0, Ordering::Relaxed);
+    }
     if let Some(progress) = progress {
         progress.set_done(0);
         progress.set_total(tiles.len() as u64);
@@ -184,6 +234,7 @@ pub fn classify_scan_reduced(
     let writer = request.file.map(|path| DenseWriter::<u8>::create(path, dims)).transpose()?;
     let nothing = ScanRun {
         voxels: 0,
+        skipped: left_out.0,
         complete: false,
         tiles: 0,
         even_tiles: 0,
@@ -196,6 +247,7 @@ pub fn classify_scan_reduced(
     let shared = Shared {
         p,
         request,
+        mask,
         reduce,
         tiles: Mutex::new(tiles),
         cancel,
@@ -249,7 +301,7 @@ pub fn classify_scan_reduced(
     if request.file.is_some() {
         writer.ok_or_else(|| Error::other("the label file was not written"))?.finish()?;
     }
-    run.complete = run.voxels == region.voxels() as u64;
+    run.complete = run.voxels + left_out.1 == region.voxels() as u64;
     if !run.complete && !cancel.is_cancelled() {
         return Err(Error::other("some tiles were not classified"));
     }
@@ -288,7 +340,8 @@ fn write(mut w: DenseWriter<u8>, labels: Receiver<Done>, shared: &Shared) -> Opt
 
 /// One tile on the way that `Predictor::run` chooses: the reference shader or the processor.
 fn on_processor(shared: &Shared, tile: VoxelBox, to_file: Option<&SyncSender<Done>>) -> Result<()> {
-    let p = shared.p.run(shared.request.volume, tile, shared.cancel, false)?;
+    let mut p = shared.p.run(shared.request.volume, tile, shared.cancel, false)?;
+    shared.cut(tile, &mut p.labels)?;
     if let Some(show) = shared.request.show
         && let Some(queue) = shared.p.main_queue()
     {
