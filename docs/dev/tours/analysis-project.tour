@@ -35,12 +35,14 @@ move win:0.75,0.99
 wait 0.5
 shot m09-datasets crop=region.tab.3d,region.section.all-scans,scans.search,text[12]:"Remove" pad=8 cursor=off
 # The project line, opened: the scans by group, the smallest object. The folder is under Advanced.
-step project
+click region.section.project@0.3,0.5
 wait 0.5
 move win:0.75,0.99
 wait 0.5
 shot m09-project-line crop=region.section.project,text:"Groups...",advanced.project pad=14 cursor=off
 shot project-line
+# A second click folds it.
+click region.section.project@0.3,0.5
 step scans
 wait 0.5
 click text[1]:"specimen_07"
@@ -53,7 +55,7 @@ shot demo-open
 step train
 wait settled
 wait 1
-move win:0.75,0.99
+move region.tabs@0.7,0.5
 wait 0.5
 shot m09-analysis-tab cursor=off
 step scans
@@ -148,7 +150,7 @@ wait 0.8
 shot datasets
 
 # Rename and delete groups and factors. Group A has 2 scans here, group B has 1.
-step project
+click region.section.project@0.3,0.5
 wait 0.5
 click project.groups
 wait 0.5
@@ -205,8 +207,6 @@ wait 0.5
 shot groups-after
 
 # A click on a scan in the project line opens it.
-step project
-wait 0.5
 click text[1]:"specimen_05"
 wait loaded
 wait settled

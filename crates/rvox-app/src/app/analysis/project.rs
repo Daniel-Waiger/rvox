@@ -273,9 +273,7 @@ pub(super) fn project_step(app: &mut RvoxApp, ui: &mut egui::Ui) {
     if let Some(v) = &screen.views {
         screen.tree_state.selected = selected;
         rvox_ui_help::record_rect(ui.ctx(), "region.project", ui.available_rect_before_wrap().intersect(ui.clip_rect()));
-        egui::ScrollArea::vertical().id_salt("analysis_tree").max_height(330.0).auto_shrink([false, true]).show(ui, |ui| {
-            action = ui_analysis::project_tree(ui, &v.tree, &mut screen.tree_state);
-        });
+        action = ui_analysis::project_tree(ui, &v.tree, &mut screen.tree_state);
     }
     let ctx = ui.ctx().clone();
     match action {

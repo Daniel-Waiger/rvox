@@ -1013,7 +1013,10 @@ impl Tour {
             ("crop-done", "crop_done"),
             ("load-options", "Load options"),
         ] {
-            if let Some(r) = ctx.memory(|m| m.area_rect(egui::Id::unique(title))) {
+            // egui makes the id of a window from the text of its title atoms; the crop windows set
+            // their own id.
+            let by_title = egui::Id::unique(egui::IntoAtoms::into_atoms(title).text());
+            if let Some(r) = ctx.memory(|m| m.area_rect(by_title).or_else(|| m.area_rect(egui::Id::unique(title)))) {
                 rec(&format!("region.window.{id}"), r);
             }
         }

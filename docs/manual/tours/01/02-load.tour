@@ -10,7 +10,7 @@ section "Render" close
 wait settled
 
 # the window, with its controls
-click load.line
+click text:"Load options..."
 wait 0.5
 shot load-options crop=region.window.load-options pad=40 caption=off cursor=off
 
@@ -53,7 +53,7 @@ wait loaded timeout=600
 camera fit
 wait settled
 shot roi-before crop=region.viewport pad=0 caption=off cursor=off
-click load.line
+click text:"Load options..."
 wait 0.5
 click load.roi
 wait 0.5

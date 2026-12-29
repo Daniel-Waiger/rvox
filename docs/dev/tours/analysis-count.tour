@@ -41,7 +41,7 @@ wait settled timeout=60
 click count.pick.visible
 shot count-find
 # Manual pictures (the "m09-" shots) go to docs/manual/img/09 without that prefix.
-move win:0.4,0.99
+move region.tabs@0.7,0.5
 wait 0.5
 shot m09-count cursor=off
 

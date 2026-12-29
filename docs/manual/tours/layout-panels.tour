@@ -7,7 +7,7 @@ wait loaded
 wait settled
 
 # ---- chapter 1: the load options. (A scan of slice files, so that the window shows the result.)
-click load.line
+click text:"Load options..."
 wait 0.5
 move win:0.5,0.95
 wait 0.3
@@ -120,7 +120,7 @@ section "Colours" open
 # ---- chapter 7: the menus and the panels
 move region.tabs@0.6,0.5
 wait 0.3
-shot m-bar crop=region.menu.file,region.menu.help,region.tab.slice pad=26 caption=off cursor=off
+shot m-bar crop=region.menu.file,region.menu.help,region.tab.analysis pad=26 caption=off cursor=off
 menu File
 wait 0.5
 shot m-file crop=region.menu.file,text:Quit,text:"Play last movie in web browser" pad=40 caption=off cursor=off

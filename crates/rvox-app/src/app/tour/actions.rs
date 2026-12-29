@@ -239,6 +239,7 @@ pub fn run_action(app: &mut RvoxApp, ctx: &Context, cmd: &Cmd) -> Result<(), Str
             app.show_log = false;
             app.show_help = false;
             app.show_about = false;
+            app.show_load_options = false;
             app.export.open = false;
             app.diag.open = false;
             app.export_done = None;

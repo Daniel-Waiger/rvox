@@ -83,7 +83,7 @@ type "Rod"
 key Enter
 move win:0.4,0.99
 wait settled
-shot crop-section crop=region.section.crop-region,crop.reset-turn pad=44 caption=off cursor=off
+shot crop-section crop=region.section.crop-region,crop.reset-turn pad=74 caption=off cursor=off
 click crop.look.inside
 move win:0.4,0.99
 wait settled

@@ -69,7 +69,7 @@ shot m09-count-draft crop=region.panel.side pad=0 cursor=off caption=off
 step scans
 wait 2
 shot cp-datasets caption=off cursor=off
-shot m09-count-draft-table crop=region.datasets pad=0 cursor=off caption=off
+shot m09-count-draft-table crop=scans.add,scans.search,text[12]:"Remove" pad=10 cursor=off caption=off
 step compare
 wait 4
 shot cp-compare caption=off cursor=off

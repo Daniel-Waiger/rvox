@@ -16,28 +16,28 @@ I="python docs/manual/tours/03/imgtool.py"
 
 # ---- chapter 1
 ann $IMG/01/window-3d.jpg layout window-3d -- \
-  "rect:8/2/206/20;side=bottom" "rect:6/27/238/24;side=bottom" "rect:300/160/600/500;side=top;box=0" \
+  "rect:8/2/206/20;side=right" "rect:6/27/238/24;side=right" "rect:300/160/600/500;side=top;box=0" \
   "rect:1248/34/344/696;side=left" "rect:1248/740/344/126;side=left" "status.message;dx=-2;dy=-2;dw=4;dh=4;side=top"
 ann $IMG/01/window-slice.jpg layout window-slice -- \
-  "rect:8/2/206/20;side=bottom" "rect:6/27/238/24;side=bottom" "rect:200/250/330/330;side=top;box=0" \
+  "rect:8/2/206/20;side=right" "rect:6/27/238/24;side=right" "rect:200/250/330/330;side=top;box=0" \
   "region.section.dataset;side=left" "status.message;dx=-2;dy=-2;dw=4;dh=4;side=top"
 ann $IMG/01/tabs.png layout tabs crop 0 0.3 1 1 -- "region.tab.3d;side=bottom" "region.tab.slice;side=bottom" "region.tab.analysis;side=bottom" "tabs.3d.info;side=bottom"
-ann $IMG/01/dataset.png layout dataset crop 0 0.04 1 0.94 -- \
-  "text:Name;side=left" "dataset.dimensions;side=left" "dataset.voxel-size;side=left" 'text:"Physical size";side=left' "load.line;side=right" "advanced.dataset;side=left"
+ann $IMG/01/dataset.png layout dataset -- \
+  "text:Name;side=left" "dataset.dimensions;side=right" "dataset.voxel-size;side=right" 'text:"Physical size";side=left' "load.line;side=right" "advanced.dataset;side=left"
 ann $IMG/01/load-options.png layout load-options -- \
-  "load.decimation;side=right" "load.quality;side=right" "load.memory;side=left" "load.max-dim;side=right" "load.threads;side=right" \
+  "load.decimation;side=right" "text:Fast+load.quality;side=right" "load.memory;side=right" "load.max-dim;side=right" "load.threads;side=right" \
   "load.preview+load.cache;side=right" "load.preview-size;side=right" "load.roi;side=right" "load.outcome;side=right" "load.reload;side=right"
 ann $IMG/01/roi-fields.png layout roi-fields -- \
-  "load.roi;side=right" "load.roi.z;side=right" "load.roi.x;side=right" "load.roi.y;side=right" "load.roi.reset;side=right" "load.outcome;side=right" "load.reload;side=right"
+  "load.roi;side=right" "text:\"Z (slices)\"+load.roi.z;side=right" "text:\"X (columns)\"+load.roi.x;side=right" "text:\"Y (rows)\"+load.roi.y;side=right" "load.roi.reset;side=right" "load.outcome;side=right" "load.reload;side=right"
 
 # ---- chapter 2
 ann $IMG/02/render-section.png layout render-section -- \
   "render.mode;side=right" "render.quality;side=right" "render.opacity;side=right" "render.light.enabled;side=right" "advanced.render;side=left" \
-  "text:Sampling+render.sampling;side=right" "text:Window+render.window;side=right" "render.lighting;side=left" "render.background;side=left" \
+  "text:Sampling+render.sampling;side=right" "text:Window+render.window;side=right" "render.lighting;side=left" "render.background;side=right" \
   "render.jitter+render.scale-bar;side=left" "render.interactive-quality;side=right"
 ann $IMG/02/render-iso-level.png layout render-iso -- "render.iso;side=right"
 ann $IMG/02/clip-section.png layout clip-plane -- \
-  "clip.box;side=right" "clip.x;side=right" "clip.y;side=right" "clip.z;side=right" "clip.reset;side=right" "clip.plane;side=right" \
+  "clip.box;side=right" "text:\"X (columns)\"+clip.x;side=right" "text:\"Y (rows)\"+clip.y;side=right" "text:\"Z (slices)\"+clip.z;side=right" "clip.reset;side=right" "clip.plane;side=right" \
   "text:Normal+clip.plane.axis;side=left" "clip.plane.from-view;side=right" "clip.plane.offset;side=right" "clip.plane.flip;side=right"
 single $IMG/02/clip-section-box.png layout clip-box
 ann $IMG/02/camera-section.png layout camera-section -- \
