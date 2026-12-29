@@ -158,7 +158,7 @@ impl MaskState {
         }
     }
 
-    fn to_manual(&mut self, range: (u32, u32)) {
+    fn set_manual(&mut self, range: (u32, u32)) {
         if self.method != MaskMethod::Manual {
             self.method = MaskMethod::Manual;
             (self.lower, self.upper) = range;
@@ -283,7 +283,7 @@ fn histogram(ui: &mut Ui, view: &MaskView, state: &mut MaskState) {
                 (Some(_), None) => Some(MaskEnd::Lower),
                 _ => Some(MaskEnd::Upper),
             };
-            state.to_manual(range);
+            state.set_manual(range);
         }
         if let Some(end) = state.drag {
             dragged(state, view, end, (p.x - plot.left()) / plot.width().max(1.0));
@@ -334,14 +334,14 @@ fn limit_fields(ui: &mut Ui, view: &MaskView, state: &mut MaskState) {
         if state.keep != MaskKeep::Below {
             ui.label("from");
             if let Some(v) = field(ui, shown.0) {
-                state.to_manual(range);
+                state.set_manual(range);
                 state.lower = if state.keep == MaskKeep::Between { v.min(state.upper) } else { v };
             }
         }
         if state.keep != MaskKeep::Above {
             ui.label("to");
             if let Some(v) = field(ui, shown.1) {
-                state.to_manual(range);
+                state.set_manual(range);
                 state.upper = if state.keep == MaskKeep::Between { v.max(state.lower) } else { v };
             }
         }
@@ -356,7 +356,7 @@ fn method_row(ui: &mut Ui, view: &MaskView, state: &mut MaskState) {
                 if ui.selectable_label(state.method == m, m.label()).clicked() && state.method != m {
                     if m == MaskMethod::Manual {
                         // The numbers of now are the start.
-                        state.to_manual(view.range.unwrap_or((state.lower, state.upper)));
+                        state.set_manual(view.range.unwrap_or((state.lower, state.upper)));
                     } else {
                         state.method = m;
                         state.choose_classes();
@@ -573,7 +573,7 @@ mod tests {
         s.method = MaskMethod::Otsu;
         s.repair();
         assert_eq!((s.keep, s.first_class), (MaskKeep::Above, 2));
-        s.to_manual((97, 255));
+        s.set_manual((97, 255));
         assert_eq!((s.method, s.lower, s.upper), (MaskMethod::Manual, 97, 255));
     }
 

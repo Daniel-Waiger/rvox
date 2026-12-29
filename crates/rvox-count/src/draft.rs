@@ -298,6 +298,8 @@ mod tests {
                 table: TableDraft { objects: Vec::new(), checked: true, single_volume_um3: None, surface_mm2: Some(0.5) },
                 dropped: Vec::new(),
                 surface_um: Some(30.0),
+                from_mask: true,
+                mask: "rule".into(),
                 surface_away: true,
             }),
             settings: "count-settings 1".into(),

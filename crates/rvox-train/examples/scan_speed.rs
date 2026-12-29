@@ -25,7 +25,7 @@ fn mask(d: Dims, kind: &str) -> BitMask {
             if kind == "noise" {
                 for x in 0..d.x {
                     state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-                    if (state >> 33) % 5 == 0 {
+                    if (state >> 33).is_multiple_of(5) {
                         m.set(x, y, z, true);
                     }
                 }
