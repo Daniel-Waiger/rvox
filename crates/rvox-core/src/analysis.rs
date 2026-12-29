@@ -516,6 +516,16 @@ pub struct Forest {
     pub leaf_probs: Vec<f32>,
 }
 
+impl Forest {
+    /// The forest of the first `n` trees (at least one, at most all). Each tree is trained on its
+    /// own, so this is an ordinary forest too. The nodes of the other trees stay in the arrays.
+    pub fn first_trees(&self, n: u32) -> Forest {
+        let mut out = self.clone();
+        out.tree_roots.truncate(n.max(1) as usize);
+        out
+    }
+}
+
 /// One class of a classifier.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ClassDef {
@@ -541,7 +551,9 @@ pub struct TrainingInfo {
 /// voxel AND the votes of the first forest around it.
 ///
 /// **Vote images.** The vote of class `c` at a voxel is one byte, `round(255 * share)`, the share
-/// of the trees asked (`rvox-train`, module `smooth`). There is one image for each class; with two
+/// of the trees asked (`rvox-train`, module `smooth`) among the first [`SecondPass::first_trees`]
+/// trees of the first forest. A part of the trees is enough to see what lies around a voxel, and
+/// it takes less time. There is one image for each class; with two
 /// classes only that of the first class, because the other one is its mirror
 /// ([`SecondPass::images`]).
 ///
@@ -555,6 +567,8 @@ pub struct TrainingInfo {
 /// features of the first image, of the second one, and so on.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SecondPass {
+    /// Trees of the first forest that give the votes.
+    pub first_trees: u32,
     /// The features of the vote images. [`FeatureKind::Smoothed`] only.
     pub context: FeatureSet,
     pub forest: Forest,
@@ -567,6 +581,10 @@ pub struct SecondPass {
 }
 
 impl SecondPass {
+    /// [`first_trees`](Self::first_trees) of a new second pass.
+    pub const FIRST_TREES: u32 = 32;
+    /// Most trees of a new second forest.
+    pub const TREES: u32 = 64;
     /// Scales of the context in voxels of the scan that is open during the training.
     pub const SCALES: [f32; 3] = [2.0, 4.0, 8.0];
 

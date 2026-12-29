@@ -171,6 +171,8 @@ pub fn train_second(
     let Some(open) = sources.first() else { return Err(Error::invalid("no painted voxels for the second pass")) };
     let channels = open.features.channels();
     let folds = FOLDS;
+    let first_trees = SecondPass::FIRST_TREES.min(opts.trees);
+    let opts = &TrainOptions { trees: SecondPass::TREES.min(opts.trees), ..opts.clone() };
     if let Some(p) = progress {
         p.set_done(0);
         p.set_total(2 * folds as u64 + 1);
@@ -214,7 +216,7 @@ pub fn train_second(
                 }
             }
         }
-        let forest = rvox_forest::train(&set, &TrainOptions { seed: opts.seed.wrapping_add(1000 * (part as u64 + 1)), ..opts.clone() }, cancel)?.forest;
+        let forest = rvox_forest::train(&set, &TrainOptions { trees: first_trees, seed: opts.seed.wrapping_add(1000 * (part as u64 + 1)), ..opts.clone() }, cancel)?.forest;
         spent[0] += start.elapsed();
         let start = Instant::now();
         for (source, &first) in sources.iter().zip(&first_of) {
@@ -261,6 +263,7 @@ pub fn train_second(
     spent[2] = start.elapsed();
     log::debug!("second pass: first forests {:.2} s, votes and context {:.2} s, second forests {:.2} s", spent[0].as_secs_f32(), spent[1].as_secs_f32(), spent[2].as_secs_f32());
     let second = SecondPass {
+        first_trees,
         context: open.context.clone(),
         forest: trained.forest,
         held_out_accuracy: confusion.accuracy(),

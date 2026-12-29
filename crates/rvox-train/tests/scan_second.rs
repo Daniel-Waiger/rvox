@@ -61,8 +61,9 @@ fn context(features: Option<&GpuFeatures>, first: &Voted, second: &SecondPass, c
 
 /// The votes of both passes for the whole scan.
 fn two_passes(g: &GpuContext, c: &PixelClassifier, v: &Volume, mask: Option<&BitMask>) -> [Voted; 2] {
-    let first = voted(g, &c.features, &c.forest, v, &[]);
     let second = c.second.as_ref().unwrap();
+    assert_eq!((second.first_trees, c.forest.tree_roots.len(), second.forest.tree_roots.len()), (32, 100, 64));
+    let first = voted(g, &c.features, &c.forest.first_trees(32), v, &[]);
     let features = GpuFeatures::new(&g.device, &g.queue).unwrap();
     let votes_with = |f| voted(g, &c.features, &second.forest, v, &context(f, &first, second, c.classes.len(), v.dims(), mask));
     let votes = votes_with(Some(&features));

@@ -63,8 +63,10 @@ pub struct Predictor {
     window: IntensityWindow,
     /// "Use the neighbours" of the classifier.
     neighbours: Neighbours,
-    /// The second pass, when the setting asks for it.
+    /// The second pass, when the setting asks for it, and the trees of the first forest that give
+    /// its votes.
     second: Option<SecondPass>,
+    voting: Option<Forest>,
     gpu: Option<GpuParts>,
     /// More cards for a run over a whole scan.
     helpers: Vec<(wgpu::Device, wgpu::Queue)>,
@@ -129,6 +131,7 @@ impl Predictor {
             set: set.clone(),
             window,
             neighbours: classifier.neighbours,
+            voting: second.as_ref().map(|s| forest.first_trees(s.first_trees)),
             second,
             gpu: None,
             helpers: compute.helpers.clone(),
@@ -211,7 +214,7 @@ impl Predictor {
         self.cards.get_or_init(|| {
             let Some(main) = &self.gpu else { return Vec::new() };
             let model = Model {
-                forest: &self.forest,
+                forest: self.voting.as_ref().unwrap_or(&self.forest),
                 second: self.second.as_ref().map(|s| (&s.forest, &s.context)),
                 smooth: self.neighbours.smoothing() > 0,
             };
@@ -450,7 +453,7 @@ impl Predictor {
         }
         let first_at = self.second.as_ref().map_or(at, |s| votes_box(at, &s.context, volume.dims()));
         let features = rvox_features::compute_region(volume, first_at, &self.set, self.window, cancel)?;
-        let first = Votes::from_features(first_at, &self.forest, &features);
+        let first = Votes::from_features(first_at, self.voting.as_ref().unwrap_or(&self.forest), &features);
         Ok((
             match &self.second {
                 None => first,
