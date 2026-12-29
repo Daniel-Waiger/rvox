@@ -844,7 +844,7 @@ pub(in crate::app) fn paint_viewport(app: &RvoxApp, painter: &egui::Painter, rec
                     return;
                 }
                 let of = if s.whole() { "scan" } else { "clip box" };
-                lines.push((None, format!("Prediction: {} % of the {of}", percent(run.progress.fraction())), amber));
+                lines.push((None, format!("Prediction: {} % of the {of}", percent(run.progress.fraction())), Color32::WHITE));
             } else if !s.on_gpu {
                 return;
             } else {
@@ -876,7 +876,7 @@ pub(in crate::app) fn paint_viewport(app: &RvoxApp, painter: &egui::Painter, rec
         .into_iter()
         .map(|(swatch, text, colour)| (swatch, painter.layout_no_wrap(text, font.clone(), colour), colour))
         .collect();
-    let width = galleys.iter().map(|(sw, g, _)| g.size().x + if sw.is_some() { 18.0 } else { 0.0 }).fold(0.0, f32::max);
+    let width = galleys.iter().map(|(sw, g, colour)| g.size().x + if sw.is_some() || *colour == amber { 18.0 } else { 0.0 }).fold(0.0, f32::max);
     let height: f32 = galleys.iter().map(|(_, g, _)| g.size().y + 3.0).sum();
     // Below the line that the pick tools write at the top.
     let top_left = rect.left_top() + egui::vec2(12.0, 40.0);
@@ -888,6 +888,11 @@ pub(in crate::app) fn paint_viewport(app: &RvoxApp, painter: &egui::Painter, rec
         if let Some(c) = swatch {
             let square = egui::Rect::from_center_size(egui::pos2(x + 6.0, y + h / 2.0), egui::vec2(11.0, 11.0));
             painter.rect_filled(square, 2.0, Color32::from_rgb(c[0], c[1], c[2]));
+            x += 18.0;
+        } else if colour == amber {
+            // A warning has its sign, not only its colour.
+            let place = egui::Rect::from_center_size(egui::pos2(x + 6.5, y + h / 2.0), egui::vec2(13.0, 13.0));
+            rvox_ui_help::paint_warn_sign(painter, place, amber);
             x += 18.0;
         }
         painter.galley(egui::pos2(x, y), galley, colour);

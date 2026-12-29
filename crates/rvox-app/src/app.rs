@@ -223,6 +223,8 @@ pub struct RvoxApp {
     show_side: bool,
     /// The timeline of the section Movie lies below the 3D view, over its whole width.
     show_timeline: bool,
+    /// The timeline was drawn in this frame.
+    timeline_drawn: bool,
     show_about: bool,
     /// The user chose Tools > Clear volume cache and must confirm.
     confirm_clear_cache: bool,
@@ -379,6 +381,7 @@ impl RvoxApp {
             demo_pending: cli.demo_measurements,
             show_side: true,
             show_timeline: false,
+            timeline_drawn: false,
             show_about: false,
             confirm_clear_cache: false,
             show_help: false,
@@ -2091,6 +2094,7 @@ impl eframe::App for RvoxApp {
             self.side_panel(ui);
         }
         probe.note(ui, "region.side");
+        self.play_without_timeline(&ctx);
         self.tab_strip(ui);
         probe.note(ui, "region.tabs");
         if self.tab == Tab::Analysis && !self.analysis.on_start_page() {

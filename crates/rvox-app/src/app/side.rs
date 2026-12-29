@@ -147,12 +147,9 @@ impl RvoxApp {
                 ui.label("The timeline is below the 3D view.");
                 return None;
             }
+            self.timeline_drawn = true;
             panels::timeline_panel(ui, &mut self.state.anim, &mut self.state.timeline)
         });
-        if shown.is_none() && !self.show_timeline {
-            // The timeline advances playback itself, so a closed section cannot play.
-            self.state.timeline.playing = false;
-        }
         self.movie_action(shown.flatten());
         if to_slices {
             self.set_tab(Tab::Slice);
@@ -163,9 +160,22 @@ impl RvoxApp {
     pub(super) fn wide_timeline(&mut self, ui: &mut egui::Ui) {
         egui::Panel::bottom("timeline").resizable(false).show(ui, |ui| {
             rvox_ui_help::record_rect(ui.ctx(), "region.panel.timeline", ui.max_rect().expand(8.0));
+            self.timeline_drawn = true;
             let action = panels::timeline_panel(ui, &mut self.state.anim, &mut self.state.timeline);
             self.movie_action(action);
         });
+    }
+
+    /// The timeline moves the playhead while it is drawn. With the section closed or the side panel
+    /// hidden the movie plays on, and the playhead is moved here.
+    pub(super) fn play_without_timeline(&mut self, ctx: &egui::Context) {
+        let drawn = std::mem::take(&mut self.timeline_drawn);
+        let t = &mut self.state.timeline;
+        if t.playing && !drawn {
+            let dt = ctx.input(|i| i.stable_dt);
+            (t.time, t.playing) = panels::timeline::advance_time(t.time, dt, self.state.anim.duration(), self.state.anim.looped);
+            ctx.request_repaint();
+        }
     }
 
     fn movie_action(&mut self, action: Option<TimelineAction>) {
