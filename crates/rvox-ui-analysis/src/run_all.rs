@@ -7,7 +7,8 @@ use rvox_ui_help::tip;
 /// What the confirm window shows.
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct RunAllView {
-    /// The classifier with its version, for example "demo v1".
+    /// The classifier with its version, for example "demo v1". Empty: the objects of the mask are
+    /// counted, without a classifier.
     pub classifier: String,
     /// All scans of the project.
     pub all: u32,
@@ -54,7 +55,12 @@ pub fn run_all_dialog(ctx: &Context, view: &RunAllView, state: &mut RunAllState)
         .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
         .show(ctx, |ui| {
             ui.set_width((ctx.content_rect().width() - 40.0).clamp(200.0, 400.0));
-            ui.label(format!("Count the scans with the classifier {}, one after the other.", view.classifier));
+            let with = if view.classifier.is_empty() {
+                "Count the objects of the mask in the scans, one after the other.".to_string()
+            } else {
+                format!("Count the scans with the classifier {}, one after the other.", view.classifier)
+            };
+            ui.add(egui::Label::new(with).wrap());
             ui.add_space(4.0);
             let all = format!("All {}", counted(view.all.into(), "scan", "scans"));
             if tip(ui.radio(!state.only_without_current, all), "scans.run-all.all").clicked() {

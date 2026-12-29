@@ -662,6 +662,10 @@ pub struct ResultRef {
     pub classifier_hash: String,
     /// Hash of the object rules (size limits, shell distance, ...) that made the result.
     pub rules_hash: String,
+    /// The rule of the mask that the result was made with
+    /// ([`ThresholdRule::text`](crate::ThresholdRule::text)); empty without a mask.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub mask: String,
     /// Files inside the project folder.
     pub labels_file: PathBuf,
     pub objects_file: PathBuf,
@@ -704,6 +708,9 @@ pub struct AnalysisProject {
     /// name -> class name. A classifier without an entry uses the default class of the program.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub count_classes: BTreeMap<String, String>,
+    /// The rule of the mask that every scan gets. The voxels of a mask are not stored.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mask: Option<crate::MaskRule>,
 }
 
 impl Default for AnalysisProject {
@@ -718,6 +725,7 @@ impl Default for AnalysisProject {
             target: None,
             blind: false,
             count_classes: BTreeMap::new(),
+            mask: None,
         }
     }
 }

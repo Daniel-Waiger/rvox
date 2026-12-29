@@ -14,6 +14,7 @@
 
 use super::super::RvoxApp;
 use crate::sections::{StepLine, StepState};
+use rvox_project::{MASK_NAME, PICKS_NAME};
 use rvox_ui_analysis::{CompareAction, CompareGroupView, ComparePointView, CompareState, CompareView, compare_view};
 use rvox_ui_help::tip;
 use rvox_workspace::{CompareOptions, Comparison, CountSource, Metric, Workspace, comparison_csv};
@@ -72,6 +73,8 @@ struct Request {
     classifier: Option<(String, u32)>,
     /// The text of the counting settings in force; None when there are none.
     rules: Option<String>,
+    /// The text of the rule of the mask in force; empty without one.
+    mask: String,
 }
 
 /// One finished comparison.
@@ -162,6 +165,7 @@ fn refresh(app: &mut RvoxApp, ctx: &egui::Context) {
         current_only: analysis.compare.state.current_only,
         classifier: analysis.classifier.as_ref().map(|(r, _)| (r.name.clone(), r.version)),
         rules: analysis.settings.as_ref().map(|s| s.text()),
+        mask: analysis.mask_text(),
     };
     let screen = &mut analysis.compare;
     if screen.asked.as_ref() == Some(&request) {
@@ -211,14 +215,18 @@ fn newest_rules(w: &Workspace, classifier: Option<&str>) -> Option<String> {
 fn compute(w: &Workspace, request: &Request) -> Computed {
     let classifier = request.classifier.as_ref().map(|(name, _)| name.as_str());
     // Without counting settings the rules of the newest result of the compared kind hold.
-    let of_kind = if request.source == CountSource::Picked { Some("picks") } else { classifier };
+    let of_kind = match request.source {
+        CountSource::Picked => Some(PICKS_NAME),
+        CountSource::Mask => Some(MASK_NAME),
+        _ => classifier,
+    };
     let rules = request.rules.clone().or_else(|| newest_rules(w, of_kind)).unwrap_or_default();
     let options = CompareOptions {
         source: request.source,
         reviewed_only: request.reviewed_only,
         current_only: request.current_only,
         classifier: classifier.map(str::to_string),
-        rules_text: rules.clone(),
+        rules_text: rvox_project::with_mask(&rules, &request.mask),
     };
     let comparison = w.compare(request.metric, &request.factor, &options);
     let provenance = provenance(w, request, &rules, &comparison);
@@ -226,9 +234,13 @@ fn compute(w: &Workspace, request: &Request) -> Computed {
     Computed { view, comparison, provenance }
 }
 
-/// "demo v1", or "picked by hand".
+/// "demo v1", "picked by hand" or "from the mask".
 fn made_by(name: &str, version: u32) -> String {
-    if version == 0 { "picked by hand".to_string() } else { format!("{name} v{version}") }
+    match (name, version) {
+        (MASK_NAME, 0) => MASK_NAME.to_string(),
+        (_, 0) => "picked by hand".to_string(),
+        _ => format!("{name} v{version}"),
+    }
 }
 
 /// The comparison as the plain view struct of the UI piece.
@@ -336,6 +348,9 @@ fn provenance(w: &Workspace, request: &Request, rules: &str, c: &Comparison) -> 
         lines.push("No counting settings are open: the rules of the newest result are used".to_string());
     }
     lines.extend(rule_lines(rules));
+    if let Some(rule) = rvox_core::ThresholdRule::from_text(&request.mask) {
+        lines.push(format!("Mask: {}", rule.words()));
+    }
     if picked > 0 && lines.iter().any(|l| l.starts_with("Surface rule: only")) {
         lines.push("The surface rule does not act on the counts that were picked by hand.".to_string());
     }
@@ -649,6 +664,7 @@ mod tests {
             reviewed_only: false,
             current_only: false,
             classifier: None,
+            mask: String::new(),
             rules,
         }
     }
@@ -665,7 +681,7 @@ mod tests {
         let by = "picked by hand";
         assert_eq!(points, [("a", 0, 5.0, false, by), ("b", 0, 7.0, false, by), ("c", 1, 2.0, false, by)]);
         assert!(v.points.iter().all(|p| p.picked));
-        assert_eq!(v.sources.len(), 3);
+        assert_eq!(v.sources.len(), 4);
         assert_eq!(v.missing, [("d".to_string(), "no result".to_string())]);
         assert_eq!(c.provenance[0], "Counts: Picked results only");
         assert!(c.provenance.iter().any(|l| l == "Values made by: picked by hand (3 scans)"), "{:?}", c.provenance);

@@ -7,7 +7,7 @@
 use crate::Workspace;
 use crate::rows::StatusCache;
 use rvox_core::{ResultRef, ResultSummary, ReviewStatus};
-use rvox_project::{PICKS_NAME, ResultStatus, StaleReason};
+use rvox_project::{MASK_NAME, PICKS_NAME, ResultStatus, StaleReason};
 use rvox_stats::{Axis, Dot, Group, GroupSummary, PairResult, TestResult};
 use std::fmt::Write as _;
 
@@ -84,6 +84,8 @@ pub enum CountSource {
     Classifier,
     /// Only objects that the user picked by hand.
     Picked,
+    /// Only the objects of a mask (a threshold), counted without a classifier.
+    Mask,
     /// The result of the classifier; for a scan without one, the picked result. The values
     /// then are of two kinds: [`Comparison::kinds`] counts them.
     #[default]
@@ -91,13 +93,14 @@ pub enum CountSource {
 }
 
 impl CountSource {
-    pub const ALL: [CountSource; 3] = [CountSource::Classifier, CountSource::Picked, CountSource::PreferClassifier];
+    pub const ALL: [CountSource; 4] = [CountSource::Classifier, CountSource::Picked, CountSource::Mask, CountSource::PreferClassifier];
 
     /// The name for the menu and for the origin of the numbers.
     pub fn label(self) -> &'static str {
         match self {
             CountSource::Classifier => "Classifier results only",
             CountSource::Picked => "Picked results only",
+            CountSource::Mask => "Results from the mask only",
             CountSource::PreferClassifier => "Classifier, else picked (mixed)",
         }
     }
@@ -130,9 +133,10 @@ pub struct ComparePoint {
     /// The result is not current.
     pub stale: bool,
     pub reviewed: bool,
-    /// The classifier of the result; [`PICKS_NAME`] for objects picked by hand.
+    /// The classifier of the result; [`PICKS_NAME`] for objects picked by hand, [`MASK_NAME`]
+    /// for the objects of a mask.
     pub method: String,
-    /// The classifier version; 0 for picked objects.
+    /// The classifier version; 0 for picked objects and those of a mask.
     pub version: u32,
     /// The class that was counted; empty for picked objects and when it was not recorded.
     pub class: String,
@@ -146,7 +150,11 @@ impl ComparePoint {
 
     /// How the value was made, in words: "picked by hand" or "classifier demo v1".
     pub fn counted_by(&self) -> String {
-        if self.picked() { "picked by hand".to_string() } else { format!("classifier {} v{}", self.method, self.version) }
+        match self.method.as_str() {
+            PICKS_NAME => "picked by hand".to_string(),
+            MASK_NAME => MASK_NAME.to_string(),
+            name => format!("classifier {name} v{}", self.version),
+        }
     }
 }
 
@@ -186,6 +194,7 @@ fn why_stale(reason: StaleReason) -> String {
         }
         StaleReason::ClassifierFileChanged => "the classifier file changed or is gone".to_string(),
         StaleReason::RulesChanged => "the object rules changed".to_string(),
+        StaleReason::MaskChanged => "it was made with another mask, or without the mask".to_string(),
     }
 }
 
@@ -202,12 +211,23 @@ pub fn mixed_note(picked: usize, classified: usize) -> String {
     format!("Mixed counts: {picked} value(s) were picked by hand and {classified} made by a classifier. These are two different measurements.")
 }
 
+/// A classifier made the result.
+fn is_classified(r: &ResultRef) -> bool {
+    r.classifier_name != PICKS_NAME && r.classifier_name != MASK_NAME
+}
+
 impl Workspace {
     /// The source that a comparison starts with: classifier results when there is a
-    /// classifier (one in use, or a stored result of one), else picked results.
+    /// classifier (one in use, or a stored result of one), else the kind of the newest result.
     pub fn default_source(&self, classifier_in_use: bool) -> CountSource {
-        let classified = self.store().project().results.iter().any(|r| r.classifier_name != PICKS_NAME);
-        if classifier_in_use || classified { CountSource::Classifier } else { CountSource::Picked }
+        let results = &self.store().project().results;
+        if classifier_in_use || results.iter().any(is_classified) {
+            return CountSource::Classifier;
+        }
+        match results.last() {
+            Some(r) if r.classifier_name == MASK_NAME => CountSource::Mask,
+            _ => CountSource::Picked,
+        }
     }
 
     /// The result of a scan that takes part in a comparison, or why there is none. A result
@@ -216,18 +236,22 @@ impl Workspace {
     fn compared_result(&self, scan: &str, opts: &CompareOptions) -> Result<&ResultRef, String> {
         let of_scan = || self.store().project().results.iter().rev().filter(|r| r.dataset_id == scan);
         let classifier = opts.classifier.as_deref();
-        let classified = of_scan().find(|r| r.classifier_name != PICKS_NAME && classifier.is_none_or(|c| r.classifier_name == c));
+        let classified = of_scan().find(|r| is_classified(r) && classifier.is_none_or(|c| r.classifier_name == c));
         let picked = of_scan().find(|r| r.classifier_name == PICKS_NAME);
+        let from_mask = of_scan().find(|r| r.classifier_name == MASK_NAME);
         let found = match opts.source {
             CountSource::Classifier => classified,
             CountSource::Picked => picked,
+            CountSource::Mask => from_mask,
             CountSource::PreferClassifier => classified.or(picked),
         };
         found.ok_or_else(|| match (opts.source, classifier) {
             (CountSource::Classifier, Some(c)) if picked.is_some() => format!("no result of classifier \"{c}\", only a picked count"),
+            (CountSource::Classifier, _) if from_mask.is_some() => "no classifier result, only a count from the mask".to_string(),
+            (CountSource::Mask, _) if of_scan().next().is_some() => "no count from the mask".to_string(),
             (CountSource::Classifier, Some(c)) => format!("no result of classifier \"{c}\""),
             (CountSource::Classifier, None) if picked.is_some() => "no classifier result, only a picked count".to_string(),
-            (CountSource::Picked, _) if of_scan().next().is_some() => "no picked count, only a classifier result".to_string(),
+            (CountSource::Picked, _) if of_scan().next().is_some() => (if of_scan().any(is_classified) { "no picked count, only a classifier result" } else { "no picked count" }).to_string(),
             (CountSource::PreferClassifier, Some(c)) => format!("no result of classifier \"{c}\" and no picked count"),
             _ => "no result".to_string(),
         })
@@ -563,6 +587,34 @@ mod tests {
         assert!(c.points.iter().all(|p| p.display.starts_with("Scan ")));
         assert_eq!(c.groups[0].name, "A");
         assert_eq!(c.missing.len(), 4);
+    }
+
+    #[test]
+    fn counts_from_the_mask_are_a_kind_of_their_own() {
+        let (_d, mut w) = workspace(&["a", "b"]);
+        for id in ["a", "b"] {
+            w.set_level(id, "Group", "A").unwrap();
+        }
+        let store = w.store_mut();
+        let r = store.begin_mask_result("a", &rvox_project::with_mask("r", "one")).unwrap();
+        let file = store.resolve_file(&r.objects_file).unwrap().with_file_name(rvox_core::RESULT_SUMMARY_FILE);
+        std::fs::write(file, serde_json::to_string(&summary(8)).unwrap()).unwrap();
+        store.commit_result(r).unwrap();
+        assert_eq!((w.default_source(false), w.default_source(true)), (CountSource::Mask, CountSource::Classifier));
+
+        let of = |source, rules: String| CompareOptions { source, rules_text: rules, ..options() };
+        let c = w.compare(Metric::Count, "Group", &of(CountSource::Mask, "r".into()));
+        let p = &c.points[0];
+        assert_eq!((p.value, p.counted_by(), p.stale, p.picked()), (8.0, "from the mask".to_string(), false, false));
+        assert_eq!(c.missing, [("b".to_string(), "no result".to_string())]);
+        // Another mask is in force now.
+        let c = w.compare(Metric::Count, "Group", &of(CountSource::Mask, rvox_project::with_mask("r", "two")));
+        assert!(c.points[0].stale);
+        for source in [CountSource::Classifier, CountSource::PreferClassifier, CountSource::Picked] {
+            assert!(w.compare(Metric::Count, "Group", &of(source, "r".into())).points.is_empty());
+        }
+        let c = w.compare(Metric::Count, "Group", &of(CountSource::Classifier, "r".into()));
+        assert_eq!(c.missing[0].1, "no classifier result, only a count from the mask");
     }
 
     #[test]

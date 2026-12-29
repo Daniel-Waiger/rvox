@@ -76,6 +76,8 @@ struct Other {
     method: Option<Method>,
     /// The trees of that classifier, to know it again when it is saved later.
     forest: Option<Box<rvox_core::Forest>>,
+    /// The text of the rule of the mask that the count was made with; empty without one.
+    mask: String,
     /// Read back from the project.
     stored: bool,
     /// Not (or not only) what the project holds as a result: it belongs in the draft.
@@ -119,6 +121,9 @@ fn settings_of_table(app: &RvoxApp) -> Option<CountSettings> {
         (Shown::Other, Some(o)) => o.surface,
         _ => (None, ShellSide::Near),
     };
+    if s.is_from_mask() {
+        settings = job::settings_of_mask(settings);
+    }
     Some(settings)
 }
 
@@ -187,6 +192,10 @@ struct CountJob {
     /// Only the objects are made again; the settings of before are restored when this does not
     /// end well.
     recount: Option<CountSettings>,
+    /// The text of the rule of the mask; empty without one.
+    mask: String,
+    /// The objects are those of the mask, without a classifier.
+    from_mask: bool,
 }
 
 struct LoadJob {
@@ -196,6 +205,7 @@ struct LoadJob {
     surface: Surface,
     /// The counted class that the record of the result names.
     particle: Option<u8>,
+    mask: String,
 }
 
 /// The whole overlay being made in a thread.
@@ -305,6 +315,11 @@ impl Screen {
             Shown::Picks => self.picks.as_ref(),
             Shown::Other => self.other.as_ref().map(|o| &o.table),
         }
+    }
+
+    /// The table that is shown holds the objects of the mask.
+    fn is_from_mask(&self) -> bool {
+        self.shown == Shown::Other && self.other.as_ref().is_some_and(|o| matches!(o.method, Some(Method::Mask)))
     }
 
     fn table_mut(&mut self) -> Option<&mut ObjectTable> {
@@ -811,6 +826,9 @@ fn start_count(app: &mut RvoxApp, ctx: &egui::Context) {
         .and_then(|w| w.store().project().target)
         .map(|t| t.diameter_um);
 
+    // Only the voxels of the mask of step 1 get a class.
+    let (mask, mask_text) = (app.analysis.mask.mask(), app.analysis.mask.text().unwrap_or_default());
+
     // Where the label file goes: into the result folder of the scan, else a temporary file.
     // Without a saved classifier, or in a read-only project, there is no result folder.
     let mut labels = None;
@@ -820,7 +838,7 @@ fn start_count(app: &mut RvoxApp, ctx: &egui::Context) {
         && writable
         && let Some(w) = app.analysis.workspace.as_mut()
     {
-        let text = settings.map(|s| s.text()).unwrap_or_default();
+        let text = rvox_project::with_mask(&settings.map(|s| s.text()).unwrap_or_default(), &mask_text);
         let store = w.store_mut();
         match store.begin_result(&scan, classifier_ref, &text).and_then(|r| store.resolve_file(&r.labels_file)) {
             Ok(path) => labels = Some(path),
@@ -839,6 +857,7 @@ fn start_count(app: &mut RvoxApp, ctx: &egui::Context) {
     let input = CountInput {
         volume,
         classifier: Some((classifier, super::compute(app))),
+        mask,
         labels: labels.clone(),
         settings,
         surface,
@@ -846,8 +865,57 @@ fn start_count(app: &mut RvoxApp, ctx: &egui::Context) {
         split,
         classes,
     };
-    let job = CountJob { rx: channel().1, cancel: CancelToken::new(), progress: CountProgress::default(), labels, temp, classifier: classifier_ref, forest, recount: None };
+    let job = CountJob { rx: channel().1, cancel: CancelToken::new(), progress: CountProgress::default(), labels, temp, classifier: classifier_ref, forest, recount: None, mask: mask_text, from_mask: false };
     run_job(app, ctx, job, input);
+}
+
+/// "Count these objects" of the step Mask: the voxels of a mask are the objects. `rule`: the text
+/// of its rule. The step Count opens and shows the progress.
+pub(super) fn start_mask_count(app: &mut RvoxApp, ctx: &egui::Context, mask: Arc<rvox_core::BitMask>, rule: String) {
+    if !ready(app) {
+        return;
+    }
+    if app.analysis.count.counting.is_some() || app.analysis.predict.is_running() || app.analysis.batch.is_running() {
+        app.state.info("Wait until the work on the scan has ended. Then click Count these objects again.");
+        return;
+    }
+    let Some(volume) = app.state.volume.clone() else { return };
+    let settings = app.analysis.settings;
+    let diameter_um = app.analysis.workspace.as_ref().and_then(|w| w.store().project().target).map(|t| t.diameter_um);
+    let writable = !app.analysis.read_only();
+    let mut labels = None;
+    if let Some(scan) = app.analysis.scan.clone().filter(|_| writable)
+        && let Some(w) = app.analysis.workspace.as_mut()
+    {
+        let text = rvox_project::with_mask(&settings.map(|s| s.text()).unwrap_or_default(), &rule);
+        let store = w.store_mut();
+        match store.begin_mask_result(&scan, &text).and_then(|r| store.resolve_file(&r.labels_file)) {
+            Ok(path) => labels = Some(path),
+            Err(e) => app.state.warn(format!("The voxels of the objects are kept in a temporary file: {e}")),
+        }
+    }
+    let s = &mut app.analysis.count;
+    let temp = labels.is_none();
+    let labels = labels.unwrap_or_else(|| {
+        s.temp_runs += 1;
+        temp_folder().join(format!("labels-{}.rvseg", s.temp_runs))
+    });
+    let split = s.pick.split;
+    let input = CountInput { volume, classifier: None, mask: Some(mask), labels: labels.clone(), settings, surface: None, diameter_um, split, classes: (0, None) };
+    let job = CountJob {
+        rx: channel().1,
+        cancel: CancelToken::new(),
+        progress: CountProgress::default(),
+        labels,
+        temp,
+        classifier: None,
+        forest: None,
+        recount: None,
+        mask: rule,
+        from_mask: true,
+    };
+    run_job(app, ctx, job, input);
+    super::steps::open(app, super::Step::Count);
 }
 
 /// Start the thread of a count; `job` gets its channel and tokens.
@@ -877,7 +945,7 @@ fn surface_choice(limits: &CountState) -> Option<(f64, ShellSide)> {
 fn can_recount(s: &Screen, settings: &CountSettings) -> bool {
     s.shown == Shown::Other
         && s.other.as_ref().is_some_and(|o| {
-            !matches!(o.method, Some(Method::Picks)) && o.labels.is_some() && o.particle == settings.particle_class + 1
+            !matches!(o.method, Some(Method::Picks | Method::Mask)) && o.labels.is_some() && o.particle == settings.particle_class + 1
         })
 }
 
@@ -916,18 +984,19 @@ fn recount(app: &mut RvoxApp, ctx: &egui::Context, before: CountSettings) {
         return;
     }
     let Some(volume) = app.state.volume.clone() else { return };
-    let Some((Some(labels), classifier, forest)) = s.other.as_ref().map(|o| {
+    let Some((Some(labels), classifier, forest, mask)) = s.other.as_ref().map(|o| {
         let reference = match &o.method {
             Some(Method::Classifier(c)) => Some(c.clone()),
             _ => None,
         };
-        (o.labels.clone(), reference, o.forest.clone())
+        (o.labels.clone(), reference, o.forest.clone(), o.mask.clone())
     }) else {
         return;
     };
     let input = CountInput {
         volume,
         classifier: None,
+        mask: None,
         labels: labels.clone(),
         settings: Some(settings),
         surface: choice,
@@ -935,7 +1004,7 @@ fn recount(app: &mut RvoxApp, ctx: &egui::Context, before: CountSettings) {
         split: settings.split.is_some(),
         classes: (settings.particle_class, settings.specimen_class),
     };
-    let job = CountJob { rx: channel().1, cancel: CancelToken::new(), progress: CountProgress::default(), labels, temp: false, classifier, forest, recount: Some(before) };
+    let job = CountJob { rx: channel().1, cancel: CancelToken::new(), progress: CountProgress::default(), labels, temp: false, classifier, forest, recount: Some(before), mask, from_mask: false };
     run_job(app, ctx, job, input);
 }
 
@@ -967,6 +1036,12 @@ fn finish_count(app: &mut RvoxApp, done: CountJob, result: rvox_core::Result<Cou
     };
     let CountOutput { result, settings, settings_made, used_gpu } = out;
     if settings_made {
+        let mut settings = settings;
+        if done.from_mask {
+            // The size limits are for all counts; the classes are those of the classifier.
+            let classes = classifier_for_count(&app.analysis).map(|(c, _)| app.analysis.classes_of(c));
+            (settings.particle_class, settings.specimen_class) = classes.unwrap_or((1, None));
+        }
         set_settings(app, settings, true);
     }
     let labels = usable_labels(app, &done.labels);
@@ -974,6 +1049,7 @@ fn finish_count(app: &mut RvoxApp, done: CountJob, result: rvox_core::Result<Cou
         Some(c) => format!("{} v{}", c.name, c.version),
         None => "the classifier of this session".to_string(),
     };
+    let name = if done.mask.is_empty() { name } else { format!("{name} inside the mask") };
     let mut table = result.table;
     let s = &mut app.analysis.count;
     let (mut temp, mut decided) = (done.temp, Decided::new());
@@ -1003,7 +1079,8 @@ fn finish_count(app: &mut RvoxApp, done: CountJob, result: rvox_core::Result<Cou
         temp,
         particle: settings.particle_class + 1,
         tiling_line: result.tiling_line,
-        method: done.classifier.map(Method::Classifier),
+        method: if done.from_mask { Some(Method::Mask) } else { done.classifier.map(Method::Classifier) },
+        mask: done.mask,
         forest: done.forest,
         stored: false,
         changed: true,
@@ -1020,7 +1097,9 @@ fn finish_count(app: &mut RvoxApp, done: CountJob, result: rvox_core::Result<Cou
     let device = if used_gpu { "graphics card" } else { "processor" };
     let sizes = if settings_made { " Size limits were set from the middle object size." } else { "" };
     let noun = if total == 1 { "particle" } else { "particles" };
-    if done.recount.is_some() {
+    if done.from_mask {
+        app.state.info(format!("Counted {total} {noun} from the mask.{sizes}"));
+    } else if done.recount.is_some() {
         app.state.info(format!("The surface rule leaves out {}. The count is {total} {noun}.", plural(left_out, "object", "objects")));
     } else {
         app.state.info(format!("Counted {total} {noun} with {name} on the {device}.{sizes}"));
@@ -1064,6 +1143,8 @@ fn start_load(app: &mut RvoxApp, ctx: &egui::Context) {
     let Some(folder) = folder else { return };
     let (method, labels) = if result.classifier_name == "picks" {
         (Method::Picks, None)
+    } else if result.classifier_name == rvox_project::MASK_NAME {
+        (Method::Mask, store.resolve_file(&result.labels_file).ok())
     } else {
         let known = store.project().classifiers.iter().find(|c| {
             c.name == result.classifier_name && c.version == result.classifier_version
@@ -1086,14 +1167,16 @@ fn start_load(app: &mut RvoxApp, ctx: &egui::Context) {
         .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
         .and_then(|j| j.get("rules")?.as_str().map(str::to_string));
     let surface = origin.as_deref().map_or((None, ShellSide::Near), surface_in_text);
-    let particle = origin.as_deref().and_then(class_in_text);
+    // The voxels of a mask have the label 1, that of class 0.
+    let particle = if matches!(method, Method::Mask) { Some(0) } else { origin.as_deref().and_then(class_in_text) };
+    let mask = result.mask.clone();
     let (tx, rx) = channel();
     let ctx = ctx.clone();
     std::thread::spawn(move || {
         let _ = tx.send(ObjectTable::load(&folder, &rules));
         ctx.request_repaint();
     });
-    app.analysis.count.loading = Some(LoadJob { rx, method, labels, surface, particle });
+    app.analysis.count.loading = Some(LoadJob { rx, method, labels, surface, particle, mask });
 }
 
 fn finish_load(app: &mut RvoxApp, done: LoadJob, result: rvox_core::Result<ObjectTable>) {
@@ -1131,6 +1214,7 @@ fn finish_load(app: &mut RvoxApp, done: LoadJob, result: rvox_core::Result<Objec
         particle,
         tiling_line: String::new(),
         method: Some(done.method),
+        mask: done.mask,
         forest: None,
         stored: true,
         changed: false,
@@ -1176,7 +1260,8 @@ fn save(app: &mut RvoxApp) {
             settings.specimen_class = settings.specimen_class.filter(|&c| c != class);
         }
     }
-    let saved = rvox_count::save_result(w.store_mut(), &scan, &method, &settings, table).and_then(|result| {
+    let mask = s.other.as_ref().filter(|_| s.shown == Shown::Other).map_or("", |o| o.mask.as_str());
+    let saved = rvox_count::save_result_in_mask(w.store_mut(), &scan, &method, &settings, mask, table).and_then(|result| {
         // The classes of a count without a result folder of their own are copied into it.
         if let Some((from, _)) = s.label_source() {
             let to = w.store().resolve_file(&result.labels_file)?;
@@ -1842,11 +1927,18 @@ fn method_line(s: &Screen, chosen: Option<&str>) -> String {
         (Shown::Other, Some(o)) => {
             let made = match &o.method {
                 Some(Method::Picks) => "picks in the 3-D view".to_string(),
+                Some(Method::Mask) => "the mask".to_string(),
                 Some(Method::Classifier(c)) => format!("the classifier {} v{}", c.name, c.version),
                 None => "the classifier of this session, which is not saved".to_string(),
             };
+            let made = match rvox_core::ThresholdRule::from_text(&o.mask) {
+                Some(rule) if matches!(o.method, Some(Method::Mask)) => format!("{made} ({})", rule.words()),
+                Some(rule) => format!("{made}, inside the mask ({})", rule.words()),
+                None => made,
+            };
             let balls = if o.labels.is_none() { " Objects show as balls of their volume." } else { "" };
             let stored = if o.stored { "Stored result, from " } else { "Counted from " };
+            let chosen = chosen.filter(|_| !matches!(o.method, Some(Method::Mask)));
             // Said only when the count is of another class than the one that is chosen now.
             let counted = &o.table.summary().counted_class;
             let other = match chosen {
@@ -1865,6 +1957,7 @@ fn method_line(s: &Screen, chosen: Option<&str>) -> String {
 fn surface_view(s: &Screen, settings: Option<&CountSettings>, specimen: Option<Option<u8>>) -> SurfaceView {
     // `specimen`: None = no classifier; Some(None) = the classifier has no specimen class.
     let why_not = match specimen {
+        _ if s.is_from_mask() => Some("Off: the objects come from the mask, and a mask has no class for the specimen."),
         None => Some("Needs a classifier with a class for the specimen. It does not act on picked objects alone."),
         Some(None) => {
             Some("The classifier has no class with \"specimen\" in its name, so the program does not know where the specimen is.")
@@ -1931,6 +2024,7 @@ fn view_of(app: &RvoxApp) -> CountView {
         None => (Vec::new(), None, String::new()),
     };
     let save_blocked = save_blocked(&app.analysis);
+    let mask_line = if has_classifier { super::mask::count_line(app) } else { String::new() };
     let draft_view = draft::view(app);
     let (volume_blocked, volume_run) = (export::why_not(app).map(str::to_string), export::run_view(app));
     let s = &app.analysis.count;
@@ -1953,12 +2047,14 @@ fn view_of(app: &RvoxApp) -> CountView {
     };
     let run = s.counting.as_ref().map(|j| {
         let second = j.progress.second.load(Ordering::Relaxed);
+        let skipped = j.progress.skipped.load(Ordering::Relaxed);
         let (label, p) = if second {
             ("Step 2 of 2: making objects", &j.progress.objects)
         } else {
-            ("Step 1 of 2: giving every voxel a class", &j.progress.classify)
+            (if j.from_mask { "Step 1 of 2: writing the voxels of the mask" } else { "Step 1 of 2: giving every voxel a class" }, &j.progress.classify)
         };
-        RunView { label: label.to_string(), fraction: (p.total() > 0).then(|| p.fraction()) }
+        let label = if !second && skipped > 0 { format!("{label} ({})", super::skipped_words(skipped, p.total())) } else { label.to_string() };
+        RunView { label, fraction: (p.total() > 0).then(|| p.fraction()) }
     });
     CountView {
         scan,
@@ -1988,6 +2084,8 @@ fn view_of(app: &RvoxApp) -> CountView {
         classes,
         class,
         class_warning,
+        from_mask: s.is_from_mask() || s.counting.as_ref().is_some_and(|j| j.from_mask),
+        mask_line,
         save_blocked,
         draft: draft_view,
         volume_blocked,

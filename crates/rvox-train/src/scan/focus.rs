@@ -51,6 +51,20 @@ impl Tiles {
         self.left.len()
     }
 
+    /// Leave out the tiles that `keep` refuses. Gives their number and their voxels.
+    pub(super) fn keep(&mut self, keep: impl Fn(&VoxelBox) -> bool) -> (u32, u64) {
+        let (mut tiles, mut voxels) = (0, 0);
+        self.left.retain(|t| {
+            let stays = keep(t);
+            if !stays {
+                tiles += 1;
+                voxels += t.voxels() as u64;
+            }
+            stays
+        });
+        (tiles, voxels)
+    }
+
     pub(super) fn give_back(&mut self, tile: VoxelBox) {
         self.left.push(tile);
     }

@@ -30,6 +30,13 @@ take analysis-project group-sizes group-sizes
 take analysis-project new-project new-project
 take analysis-project groups groups-window
 take analysis-project groups-delete groups-delete
+take analysis-mask mask mask
+take analysis-mask mask-methods mask-methods
+take analysis-mask mask-advanced mask-advanced
+take analysis-mask mask-in-use mask-in-use
+take analysis-mask mask-3d mask-3d
+take analysis-mask-train mask-train mask-train
+take analysis-mask-count mask-count mask-count
 take analysis-runall run-all run-all
 take analysis-runall run-all-done run-all-done
 take analysis-lock lock lock

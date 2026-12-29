@@ -48,7 +48,7 @@ The steps are in the order of the work:
 
 | Step | What you do | The picture |
 |---|---|---|
-| **1 Mask** | This step comes in the next version. | Slices |
+| **1 Mask** | [Keep the voxels of some grey values](#analysis.mask). Use them as a mask, or count them as objects. You can leave this step out. | Slices |
 | **2 Train** | [Paint some voxels of each class and train a classifier](#train). [Show the result in 3D](#predict). | Slices |
 | **3 Check** | [Score the classifier](#train.check) on voxels that it did not learn from. [Compare the grey scales](#train.grey). | Slices |
 | **4 Count** | [Count the objects](#count) from the classifier, or pick them by hand. | 3D |
@@ -75,11 +75,6 @@ The colours of the prediction and of the counted objects also show on the tabs *
 | <a id="analysis.start.try"></a>**Try on this scan, no project** | Shows the steps for the loaded scan. You can train, check, count, review and export tables. The program does not store the strokes, the classifier or the count. The steps **6 Compare** and **All scans** need a project. |
 | <a id="analysis.start.recent"></a>**Recent projects** | Opens a project that you opened before. The tooltip shows its folder. |
 | <a id="analysis.start.back"></a>**Back to the start page** | In the project line, while you work without a project. Your strokes and your count stay until you open another scan or close the program. |
-
-<a id="analysis.mask"></a>
-### Step 1, Mask
-
-This step has no controls in this version. A later version adds a threshold there, which leaves out the voxels that are not of interest.
 
 <a id="project"></a>
 ## What an analysis project is
@@ -400,7 +395,7 @@ A line below the table names the class that the shown results counted.
 
 *The window **Run on all scans**. Two scans of the demo project have no result.*
 
-It needs a saved classifier in use and the smallest object of the project. It counts the class of [Count the class](#count.class), and the small window names it. A small window asks which scans to count. Each scan is counted with the same size limits, and each result is saved as with **Save result**. While the run goes, the progress shows above the table and the step **Count** is off. The closed bar **All scans** shows which scan is in work. A scan that fails does not stop the run. The reason shows at the end.
+It needs the smallest object of the project, and a saved classifier in use or a [mask](#mask.use). When the project has a mask rule, the program makes the mask of each scan and counts inside it. Without a classifier in use, it counts the [objects of the mask](#mask.count). A small window asks which scans to count. With a classifier, the run counts the class of [Count the class](#count.class), and the window names it. Each scan is counted with the same size limits, and each result is saved as with **Save result**. While the run goes, the progress shows above the table and the step **Count** is off. The closed bar **All scans** shows which scan is in work. A scan that fails does not stop the run. The reason shows at the end.
 
 | Control | Function |
 |---|---|
@@ -439,6 +434,124 @@ When you know the group, you can paint or decide in favour of the result that yo
 - The **Dataset** section and the status bar use the neutral name too.
 
 CAUTION: The step **Compare** still shows the groups. An exported comparison table, the project folder and the log file hold the real names.
+
+<a id="analysis.mask"></a>
+## Step 1, Mask
+
+**In short:** A threshold keeps the voxels of some grey values. Use them as a mask, so that training, prediction and the count skip all other voxels. Or count them as objects without a classifier. The step is optional.
+
+**Details**
+
+![The step Mask: the kept voxels are blue on the slice, and the panel shows the histogram, the method and the kept share](img/09/mask.png)
+
+*The step **1 Mask** on the built-in phantom. The kept voxels are blue.*
+
+1. Open the step **1 Mask**. The program finds a limit with the method **Otsu**.
+2. Select another **Method**, or drag the white line in the histogram. The colour on the slice follows at once.
+3. Select what to **Keep**.
+4. Click **Use as mask** or **Count these objects**.
+
+The program changes nothing in the scan. A mask is there only after you click **Use as mask**. The controls of this step do not take the mouse from the picture: you can move and enlarge the slice as always.
+
+<a id="mask"></a>
+### The limits and the method
+
+![The histogram and the open list of the methods](img/09/mask-methods.png)
+
+*The methods. The blue bars are kept.*
+
+| Control | Function |
+|---|---|
+| <a id="mask.histogram"></a>Histogram | The number of voxels of each grey value of the loaded scan. The bars in colour are kept. Drag a white line to move a limit. A bar that is much higher than all others is cut at the top. |
+| <a id="mask.limit"></a>**Grey values from**, **to** | The first and the last grey value that is kept. A change sets the method to **Manual**. |
+| <a id="mask.method"></a>**Method** | How the program finds the limits. See the table below. |
+| <a id="mask.clusters"></a>Field after **Clusters** | The number of classes, 2 to 6. |
+| <a id="mask.keep"></a>**Keep** | **Above** keeps the bright side, **Below** the dark side, **Between** the values between two limits. **Between** is grey when the method has one limit only. |
+| <a id="mask.classes"></a>**Class** | For a method with more than two classes: which classes are kept. Class 1 is the darkest. |
+| <a id="mask.kept"></a>Percent **kept** | The share of the voxels of the scan that is kept. |
+| <a id="mask.each"></a>**For each scan** | What the other scans of the project get. **Method again**: each scan gets its own limits from the method. **Same numbers**: each scan gets the limits of this scan. Limits that you set by hand are always the same numbers. |
+
+| Method | Use it when |
+|---|---|
+| **Manual** | you know the limit, or no method fits |
+| **Otsu** | the histogram has two groups, one dark and one bright |
+| **2 levels** | the histogram has three groups, for example air, the specimen and dense particles |
+| **Triangle** | there is one very large group and a long tail |
+| **Li** | the bright part is small |
+| **Yen** | the bright part is small and clearly brighter |
+| **Clusters** | there are more groups. The program divides the grey values into this number of classes. |
+
+Look at the slices before you use a limit. A method uses only the numbers of voxels, not their place.
+
+<a id="mask.advanced"></a>
+### Clean the mask
+
+![The fold Advanced of the step Mask with four controls](img/09/mask-advanced.png)
+
+*The fold **Advanced**.*
+
+| Control | Function |
+|---|---|
+| <a id="mask.log"></a>**Log scale** | Shows the logarithm of the numbers in the histogram. Small groups of voxels are then visible. |
+| <a id="mask.specks"></a>**Remove specks under** | Removes groups of fewer voxels than this number. 0 turns it off. |
+| <a id="mask.holes"></a>**Fill holes** | Adds voxels that kept voxels close in on all sides, in 3D. |
+| <a id="mask.grow"></a>**Grow by** | Adds all voxels within this distance of a kept voxel, at most 64 voxels. 0 turns it off. |
+| <a id="mask.cancel"></a>**Cancel** | Stops the work. |
+
+The steps run in the order of the table, on the whole scan. They start when you let go of a control. While they run, a line shows the work and the slice shows the threshold without them.
+
+A mask with very many separate pieces, for example noise in a very large scan, cannot be cleaned. The program then keeps the threshold without the clean-up, and a warning says so. Use narrower limits.
+
+<a id="mask.use"></a>
+### Use the mask
+
+**In short:** **Use as mask** makes the mask of the whole scan in the background. The closed step then shows the method, the limits and the kept share in one line.
+
+![The panel after Use as mask: a line names the mask in use, with the button Clear mask](img/09/mask-in-use.png)
+
+*A mask is in use.*
+
+| Control or line | Function |
+|---|---|
+| <a id="mask.state"></a>**In use** | The mask that is in force. It stays when you change the controls. Click **Use as mask** again to replace it. |
+| <a id="mask.clear"></a>**Clear mask** | Removes the mask, and its rule from the project. |
+| <a id="mask.show"></a>**Show in 3D** | Shows the kept voxels in the 3D view. Clear the check box to go back to the slices. When the graphics card has too little free memory, the colour has [a lower resolution](#predict.reduced). The mask does not change. |
+| <a id="mask.again"></a>**Make the mask of the project** | Shows when the project has a rule and the open scan has no mask yet. |
+
+![The kept voxels of the phantom in the 3D view](img/09/mask-3d.png)
+
+*The kept voxels in the 3D view.*
+
+With a mask:
+
+- [Training](#train.inside) uses only the painted voxels inside the mask, and the slices have classes only there.
+- [The prediction in 3D](#predict) skips the parts without a voxel of the mask. A voxel outside the mask has no class. Inside the mask, the classes are the same as without a mask.
+- **Count from the classifier result** counts only inside the mask.
+
+CAUTION: The classifier gives the voxels outside the mask no class. When the mask leaves out the specimen, the [surface rule](#count.surface) and the surface area do not see the specimen.
+
+**In a project.** The project keeps the rule, not the voxels of the mask. When you open another scan, the program makes its mask at once if this takes less than about one second. For a larger scan, click **Make the mask of the project**. **Run on all** makes the mask of each scan. A stored result records the rule of its mask. When you use another mask or clear it, the older results show as older.
+
+**Without a project.** The mask stays until you close the program or open another scan.
+
+NOTE: When the scan is loaded at reduced resolution, the mask has this resolution too. A line at the top of the step says so.
+
+<a id="mask.count"></a>
+### Count the objects of the mask
+
+**In short:** **Count these objects** makes objects of the kept voxels and counts them. You need no classifier and no training.
+
+1. Set the limits so that only the objects have the colour. Remove small specks under **Advanced**.
+2. Click **Count these objects**. The step **4 Count** opens and shows the progress.
+3. Set the size limits, [review](#count.review) the objects and click **Save result**, as for a count with a classifier.
+
+![The step Count with the objects of a mask: a line says that they are from the mask](img/09/mask-count.png)
+
+*Two particles, counted from the mask. No classifier was used for this count.*
+
+The step **Count** says that the objects are from the mask and names the rule. A mask has no classes, so the controls that need a class for the specimen are off. The step **Compare** has the choice **Results from the mask only**. To count all scans in this way, click **Use as mask**, and use [Run on all](#run-on-all) without a classifier in use.
+
+You can use **Count these objects** without **Use as mask**.
 
 <a id="train"></a>
 ## Step 2, Train
@@ -572,6 +685,7 @@ NOTE: Large sizes still take more time than small sizes.
 
 | Control or line | Function |
 |---|---|
+| <a id="train.inside"></a>**Only inside the mask** | Shows when the scan has a [mask](#mask.use). It is on at the start. Only painted voxels inside the mask train, and only voxels inside it get a class, on the slices and in the 3D view. Strokes outside the mask stay. A line says how many voxels they have. Clear the check box to use the whole scan. |
 | <a id="train.live"></a>**Live update** | Starts and stops training. It is off at the start. See below. |
 | <a id="train.now"></a>**Train now** | Shows when **Live update** is off. Trains one time. |
 | <a id="train.trained"></a>**Trained on** | The painted voxels, the number of scans and the time. |
@@ -585,6 +699,10 @@ NOTE: Large sizes still take more time than small sizes.
 | <a id="predict.show"></a>**Show in 3D** | Shows the classes in the 3D view. See [Show the prediction in 3D](#predict). |
 | <a id="project.classifier"></a>**Saved versions** | With a project: the saved classifiers, the newest first. The words "in use" mark the one that the program uses. |
 | <a id="project.classifier.row"></a>Name and version | A click makes this version the classifier in use. |
+
+![The part Training with Only inside the mask on, and a line about painted voxels outside the mask](img/09/mask-train.png)
+
+*One stroke is in the air, outside the mask. The program keeps it and does not use it.*
 
 **Strokes that are not trained.** Strokes that you paint while **Live update** is off are not in the classifier. A warning below the save button then says: **The classifier does not include the latest strokes. Turn on Live update to train it.** When you save the classifier at that time, the status bar says that the saved version does not include the latest strokes. The program does not keep this warning after you close it.
 
@@ -711,7 +829,7 @@ The parts inside the clip box come first, and of these the parts near the middle
 | <a id="predict.run"></a>**Show prediction in 3D** | Shows after **Show in 3D** when there is no prediction yet. Classifies the loaded scan, or the part in the clip box, and shows the result. After the first time, the button is **Make the prediction again**. |
 | <a id="predict.cancel"></a>**Cancel** | Stops the work. The voxels that have a class keep it. The step shows **Not complete** and how much is done. You cannot export this result. |
 | <a id="predict.part"></a>**Only the box ...** or **Not complete** | Shows which part of the scan has classes. This line is not there when the whole scan has classes. |
-| <a id="predict.state"></a>**Current** or **Not current** | **Not current** shows when the classifier changed after the prediction was made. Make the prediction again. |
+| <a id="predict.state"></a>**Current** or **Not current** | **Not current** shows when the classifier or the mask changed after the prediction was made. Make the prediction again. |
 | <a id="predict.layer"></a>**Colours in 3D** | Selects the colours of the picture: **Prediction**, **Objects** (picked or counted objects) or **None**. |
 | <a id="predict.class"></a>Check box of a class | Shows or hides the colour of the class. |
 | <a id="predict.only"></a>**Show only the checked classes** | Leaves out all voxels that are not in a checked class. Use it to see objects inside other material. |
@@ -731,7 +849,9 @@ The program classifies again only when you click. A scan that you open removes t
 
 The work runs on the graphics card. When the computer has more than one graphics card of the same model, the program uses all of them. The line below **Current** then shows, for example, **made in 9.0 s on 2 graphics cards**. Cards of different models can round numbers differently, so the program does not mix them. Without a usable graphics card the processor does the work, which takes much longer.
 
-NOTE: [Count from the classifier result](#count) always classifies the whole scan again. It does not use a prediction of a part.
+**With a mask.** When [Only inside the mask](#train.inside) is on, the program leaves out each part of the scan without a voxel of the mask. The progress line says how many of these parts (tiles) it skipped, for example **32 of 125 tiles skipped, outside the mask**.
+
+NOTE: [Count from the classifier result](#count) always classifies the whole scan again, or all of the mask when there is one. It does not use a prediction of a part.
 
 NOTE: The prediction has the resolution of the loaded volume. With a decimation above 1, it is coarser than the scan.
 
@@ -850,12 +970,13 @@ While a pick tool is on, hold `Space` and drag to turn the view (`Alt` + left dr
 | <a id="count.limit.max"></a>**One particle:** second field | The largest diameter of one particle. Larger objects are clumps. An object below this limit can be a clump too: see [How the program classes an object](#count.classes). |
 | <a id="count.tiling"></a>Block line (under **Advanced**) | The classifier count works in blocks. The line says how many objects are near block borders or are very large. Nothing is counted twice. |
 | <a id="count.from-classifier"></a>**Count from the classifier result** | Counts the whole scan. There are two steps: a class for each voxel, then the objects. See [Which classifier counts](#count.which). |
+| <a id="count.mask"></a>Mask line | Says that the count from the classifier goes only inside the [mask](#mask.use). It also says when the project has a mask rule and this scan has no mask yet. |
 | <a id="count.class"></a>**Count the class** | The class whose voxels are the objects. See [The class that is counted](#count.class-choice). |
 | <a id="count.cancel"></a>**Cancel** | Stops the count. |
 | <a id="count.save"></a>**Save result** | Stores the objects and the count in the project. It needs a project scan. The button is grey when the count cannot be stored, and a line says why. |
 | <a id="count.export"></a>**Export table...** | Writes the object table as a CSV file. The last columns hold the limits of the count. |
 | <a id="count.export.volume"></a>**Export object volume...** (under **Advanced**) | Writes a volume with the id of the object in each voxel. See [Export the object volume](#count.objects-volume). |
-| <a id="count.method"></a>Method line | Says if the table comes from picks or from a classifier version. |
+| <a id="count.method"></a>Method line | Says if the table comes from picks, from a classifier version or from the mask, and names the rule of the mask. |
 | <a id="count.legend"></a>Colours | Amber: picked. Pale blue: found. Violet: clump. Grey: rejected. White: selected. Another [palette](07-menus-and-tools.md#menu.view.palette) has other colours. The legend shows them. |
 
 CAUTION: Only **Save result** makes a count a result. Compare uses results only. After a decision in the review, click **Save result** again. Without a project, the program does not keep a count at all.
@@ -1117,9 +1238,10 @@ The choices are above the plot and in the side panel.
 |---|---|
 | **Classifier results only** | Scans with a result of the classifier in use. Without a classifier in use: of any classifier. |
 | **Picked results only** | Scans with a saved picked count. |
+| **Results from the mask only** | Scans with a saved count of the [objects of a mask](#mask.count). |
 | **Classifier, else picked (mixed)** | The classifier result. For a scan without one, the picked count. |
 
-RVox starts with **Classifier results only** when a classifier is in use or a classifier result is stored. Else it starts with **Picked results only**. The list **Scans without a value** names each scan that is left out, and why.
+RVox starts with **Classifier results only** when a classifier is in use or a classifier result is stored. Else it starts with the kind of the newest result: **Results from the mask only** or **Picked results only**. The list **Scans without a value** names each scan that is left out, and why.
 
 In the mixed choice:
 
@@ -1171,6 +1293,7 @@ The column **p (Holm)** corrects each p-value for the number of pairs. Use that 
 ## Limits
 
 - The scans of one project must have the same grey scale. The classifier uses the stored grey values. Reconstruct all scans of a project with the same settings. The program [warns](#train.grey) when they differ, but it does not correct them.
+- A mask is a threshold for the whole scan. It cannot follow grey values that change from one side of the scan to the other.
 - There are no regions of a specimen. The column **Region** of the object table is empty.
 - The shape limits use two simple measures. They cannot tell every shape apart.
 - Touching particles are split only when they have enough voxels. At 7 voxels across, the split is not reliable.

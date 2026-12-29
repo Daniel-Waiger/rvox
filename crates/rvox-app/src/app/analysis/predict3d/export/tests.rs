@@ -43,6 +43,8 @@ fn predicted_in(volume: &Volume, folder: &Path, region: VoxelBox) -> (PathBuf, V
         classifier,
         compute: Compute::cpu(),
         path: labels.clone(),
+        inside: None,
+        skipped: Default::default(),
         region,
         show: None,
         reduce: Default::default(),

@@ -29,6 +29,7 @@ use rvox_ui_analysis::{
 use rvox_ui_help::tip;
 use rvox_ui_slice::{Brush, BrushEvent, OverlayLayer, SlicePaint, SliceViewOutput};
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 /// A slice must stay this long before a running prediction of another slice is replaced.
@@ -69,6 +70,10 @@ pub(in crate::app) struct Screen {
     features_ui: FeaturesState,
     training_ui: TrainingState,
     paint_on: bool,
+    /// `mask::Screen::rev` of the mask that the session has; `None`: a new session.
+    inside_rev: Option<u64>,
+    /// Painted voxels outside the mask, for this state of the labels and of the mask.
+    outside: std::cell::Cell<Option<(u64, u64, u64)>>,
     /// Classes and features of the last session, the start of the next one.
     carried: Option<(Vec<ClassDef>, FeatureSet)>,
     /// The classifier of the project that the session has taken: name, version, hash.
@@ -135,6 +140,8 @@ impl Default for Screen {
             features_ui: setup::default_features_state(1.0),
             training_ui: TrainingState::default(),
             paint_on: false,
+            inside_rev: None,
+            outside: Default::default(),
             carried: None,
             in_use: None,
             labels_rev: 0,
@@ -234,6 +241,7 @@ impl Screen {
     /// Forget the session and everything that belongs to it.
     fn close(&mut self) {
         self.session = None;
+        self.inside_rev = None;
         self.target = None;
         self.read_only = false;
         self.labels_dirty = false;
@@ -407,6 +415,47 @@ impl Screen {
         }
     }
 
+    /// Train and colour only the voxels of a mask from now on (`None`: all). `rev`: its number.
+    fn set_inside(&mut self, mask: Option<Arc<rvox_core::BitMask>>, rev: u64) {
+        let first = self.inside_rev.replace(rev).is_none();
+        let Some(session) = &mut self.session else { return };
+        if first && mask.is_none() {
+            return;
+        }
+        if let Err(e) = session.set_inside(mask) {
+            self.message = Some(format!("The mask is not used: {e}"));
+            return;
+        }
+        // The colours of the slices were made for the other voxels.
+        self.predicting = None;
+        self.failed.clear();
+        for pane in &mut self.panes {
+            pane.stored = None;
+        }
+        self.forget_checks();
+        if !session_is_empty(self.session.as_ref()) {
+            // Other voxels train now. With live update on this trains again; the stored rows of
+            // the scan are written again.
+            self.input_rev += 1;
+            self.mark_unsaved();
+        }
+        self.repaint();
+    }
+
+    /// Painted voxels outside the mask. Not counted again while a stroke is painted.
+    fn painted_outside(&self, rev: u64) -> u64 {
+        let known = self.outside.get();
+        if let Some((labels, mask, n)) = known
+            && mask == rev
+            && (labels == self.labels_rev || self.stroke.is_some())
+        {
+            return n;
+        }
+        let n = self.session.as_ref().map_or(0, Session::labels_outside);
+        self.outside.set(Some((self.labels_rev, rev, n)));
+        n
+    }
+
     /// Keep the classes and features for the next session.
     fn remember(&mut self) {
         if let Some(s) = &self.session {
@@ -479,6 +528,7 @@ impl Screen {
                     features: session.features().clone(),
                     window: session.window(),
                     labels: session.labels().clone(),
+                    inside: session.inside(),
                     path: target.samples.clone(),
                 });
             }
@@ -786,6 +836,10 @@ impl Screen {
     }
 }
 
+fn session_is_empty(session: Option<&Session>) -> bool {
+    session.is_none_or(|s| s.labels().is_empty())
+}
+
 /// The project scan that is loaded, as a place to save to.
 fn target_of(app: &RvoxApp) -> Option<Target> {
     let workspace = app.analysis.workspace.as_ref()?;
@@ -946,6 +1000,11 @@ fn other_scans(app: &mut RvoxApp) {
 pub(in crate::app) fn poll(app: &mut RvoxApp, ctx: &egui::Context) {
     app.analysis.train.ctx = Some(ctx.clone());
     follow_project(app);
+    let rev = app.analysis.mask.rev();
+    if app.analysis.train.inside_rev != Some(rev) && app.analysis.train.session.is_some() {
+        let mask = app.analysis.mask.inside();
+        app.analysis.train.set_inside(mask, rev);
+    }
     other_scans(app);
     app.analysis.train.receive();
     grey::poll(app);
@@ -1157,6 +1216,11 @@ fn view_of(app: &RvoxApp) -> TrainingView {
         app.analysis.workspace.as_ref().map_or(0, |w| w.store().latest_classifier(&save_name(app)).map_or(1, |c| c.version.saturating_add(1)));
     let mut view = app.analysis.train.training_view(compute.describe(), compute.is_gpu(), next_version, group_cover(app));
     view.accent = crate::sections::color_of("Train");
+    view.inside = app.analysis.mask.in_words().map(|(words, on)| rvox_ui_analysis::InsideView {
+        on,
+        mask: words.to_string(),
+        outside: if on { app.analysis.train.painted_outside(app.analysis.mask.rev()) } else { 0 },
+    });
     view.check = app.analysis.train.check_view(|id| display_name(app, id));
     view.grey_warning = app.analysis.train.grey.warning.clone();
     view.grey_note = app.analysis.train.grey.note.clone();
@@ -1192,6 +1256,7 @@ fn act(app: &mut RvoxApp, action: Option<TrainingAction>) {
                 app.analysis.train.start_scan_check(&scan, labels);
             }
         }
+        Some(TrainingAction::OnlyInside(on)) => app.analysis.mask.set_only_inside(on),
         Some(TrainingAction::CancelCheck) => app.analysis.train.cancel_check(),
         None => {}
     }

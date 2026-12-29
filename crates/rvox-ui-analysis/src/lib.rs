@@ -15,6 +15,7 @@
 //! | [`run_all_dialog`] | [`RunAllView`] | [`RunAllState`] | [`RunAllAction`] |
 //! | [`run_all_progress`] | [`RunProgressView`] | - | [`RunProgressAction`] |
 //! | [`new_project_dialog`] | [`NewProjectView`] | [`NewProjectState`] | [`NewProjectAction`] |
+//! | [`mask_panel`], [`mask_advanced`] | [`MaskView`] | [`MaskState`] | [`MaskAction`] |
 //! | [`classifier_panel`], [`classifier_advanced`] | [`ClassifierView`] | [`ClassifierState`] | [`ClassifierAction`] |
 //! | [`features_panel`] | - | [`FeaturesState`] | `bool` changed |
 //! | [`training_panel`], [`check_panel`] | [`TrainingView`] | [`TrainingState`] | [`TrainingAction`] |
@@ -40,6 +41,7 @@ pub mod count;
 pub mod features;
 pub mod groups;
 pub mod lock;
+pub mod mask;
 pub mod new_project;
 pub mod objects_export;
 pub mod pick;
@@ -59,6 +61,7 @@ pub use count::{Bin, CountAction, CountState, CountView, DraftView, SurfaceMode,
 pub use features::{FeaturesState, SCALE_COUNT, features_panel};
 pub use groups::{FactorGroupsView, GroupRowView, GroupsAction, GroupsState, GroupsView, groups_panel};
 pub use lock::{LockHolderView, LockedAction, LockedView, locked_dialog};
+pub use mask::{MaskAction, MaskEnd, MaskKeep, MaskMethod, MaskState, MaskView, mask_advanced, mask_panel};
 pub use new_project::{NewProjectAction, NewProjectState, NewProjectView, NewScanView, ResolutionRow, new_project_dialog, resolution_rows};
 pub use objects_export::{
     ObjectsExportAction, ObjectsExportState, ObjectsExportView, objects_export_bytes, objects_export_dialog,
@@ -72,7 +75,7 @@ pub use project_tree::{ProjectAction, ProjectTreeState, ProjectTreeView, TreeGro
 pub use review::{ObjectColumn, ObjectRow, ObjectTableAction, ObjectTableState, ReviewAction, ReviewItem, ReviewState, ReviewView, object_table, review_panel, sort_rows};
 pub use run_all::{RunAllAction, RunAllState, RunAllView, RunProgressAction, RunProgressView, run_all_dialog, run_all_progress};
 pub use scan_table::{FactorView, GreyMark, LevelView, ScanRowView, ScanTableAction, ScanTableState, ScanTableView, SourceMark, scan_table};
-pub use training::{GroupCoverView, TrainingAction, TrainingState, TrainingView, training_panel};
+pub use training::{GroupCoverView, InsideView, TrainingAction, TrainingState, TrainingView, training_panel};
 
 // The smoke tests share the sample data of the gallery, which names this crate.
 #[cfg(test)]

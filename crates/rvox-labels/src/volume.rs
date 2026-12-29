@@ -213,8 +213,13 @@ impl LabelVolume {
     ///
     /// The choice for one class does not depend on the other classes.
     pub fn sample(&self, max_per_class: usize, seed: u64) -> Vec<([u32; 3], u8)> {
+        self.sample_where(max_per_class, seed, |_| true)
+    }
+
+    /// [`sample`](Self::sample) of the voxels that `keep` takes.
+    pub fn sample_where(&self, max_per_class: usize, seed: u64, keep: impl Fn([u32; 3]) -> bool) -> Vec<([u32; 3], u8)> {
         let mut per_class: Vec<Vec<[u32; 3]>> = vec![Vec::new(); 256];
-        for (p, class) in self.labelled() {
+        for (p, class) in self.labelled().into_iter().filter(|l| keep(l.0)) {
             per_class[class as usize].push(p);
         }
         let mut out = Vec::new();

@@ -2,7 +2,7 @@
 
 use crate::{CountSettings, ObjectTable};
 use rvox_core::{ClassifierRef, Error, Result, ResultRef};
-use rvox_project::{PICKS_NAME, ProjectStore};
+use rvox_project::{MASK_NAME, PICKS_NAME, ProjectStore, with_mask};
 use std::path::{Path, PathBuf};
 
 /// How the objects of a result were made.
@@ -12,6 +12,8 @@ pub enum Method {
     Classifier(ClassifierRef),
     /// Picked in the 3-D view.
     Picks,
+    /// The objects of a mask, without a classifier.
+    Mask,
 }
 
 /// The folder of a result: where its object table lies.
@@ -35,10 +37,25 @@ pub fn save_result(
     settings: &CountSettings,
     table: &ObjectTable,
 ) -> Result<ResultRef> {
-    let text = settings.text();
+    save_result_in_mask(store, scan, method, settings, "", table)
+}
+
+/// [`save_result`] for a count that was made with a mask: the count of a classifier inside it, or
+/// the objects of the mask itself. `mask` is the text of its rule
+/// ([`ThresholdRule::text`](rvox_core::ThresholdRule::text)), empty without a mask.
+pub fn save_result_in_mask(
+    store: &mut ProjectStore,
+    scan: &str,
+    method: &Method,
+    settings: &CountSettings,
+    mask: &str,
+    table: &ObjectTable,
+) -> Result<ResultRef> {
+    let text = with_mask(&settings.text(), mask);
     let (mut result, name) = match method {
         Method::Classifier(c) => (store.begin_result(scan, c, &text)?, format!("classifier {} v{}", c.name, c.version)),
         Method::Picks => (store.begin_pick_result(scan, &text)?, PICKS_NAME.to_string()),
+        Method::Mask => (store.begin_mask_result(scan, &text)?, MASK_NAME.to_string()),
     };
     let mut stored = table.clone();
     stored.set_method(&name);

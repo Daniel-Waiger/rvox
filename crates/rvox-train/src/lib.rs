@@ -57,7 +57,7 @@ pub use check::{Confusion, FEW_STROKES, FEW_VOXELS, MAX_FOLDS, Score, plan_folds
 pub use compute::Compute;
 pub use grey::{GREY_LIMIT, GreyDifference, GreyProfile, grey_difference, grey_profile};
 pub use predictor::{Prediction, Predictor};
-pub use run::classify_volume;
-pub use scan::{Focus, ScanRequest, ScanRun, Show, classify_scan, classify_scan_reduced};
+pub use run::{classify_volume, classify_volume_inside};
+pub use scan::{Focus, Inside, ScanRequest, ScanRun, Show, classify_scan, classify_scan_inside, classify_scan_reduced};
 pub use samples::{ScanSamples, feature_set_um, features_key};
 pub use session::{CheckKind, CheckReport, Retrain, ScanCheck, Session, SessionEvent, TrainReport};

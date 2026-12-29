@@ -5,7 +5,7 @@ use rvox_core::{
     BorderNote, CLASS_CLUMP, CLASS_DEBRIS, CLASS_ELONGATED, CLASS_PARTICLE, DatasetEntry, Dims, ObjectRecord,
     ObjectState, RESULT_SUMMARY_FILE, ResolutionCheck, ResultRef, ResultSummary, ReviewStatus, resolution_check,
 };
-use rvox_project::{PICKS_NAME, ResultStatus, SourceStatus};
+use rvox_project::{MASK_NAME, PICKS_NAME, ResultStatus, SourceStatus};
 use std::collections::BTreeMap;
 
 /// The state of one scan, for the scan table.
@@ -29,7 +29,8 @@ pub struct ScanRow {
     pub review: ReviewStatus,
     /// The count of a draft: work on the scan that is not saved. It is not a result.
     pub draft: Option<u32>,
-    /// Name and version of what made the result ("picks" and 0 for picked objects).
+    /// Name and version of what made the result ("picks" and 0 for picked objects,
+    /// "from the mask" and 0 for those of a mask).
     pub classifier: Option<(String, u32)>,
     pub source: SourceStatus,
 }
@@ -42,8 +43,9 @@ pub struct TreeGroup {
 }
 
 /// Result states already looked up, so that a classifier file is read once and not once per
-/// scan. The state depends only on the classifier (name, version, hash) and the rules hash.
-pub(crate) type StatusCache = BTreeMap<(String, u32, String, String), ResultStatus>;
+/// scan. The state depends only on the classifier (name, version, hash), the rules hash and the
+/// mask.
+pub(crate) type StatusCache = BTreeMap<(String, u32, String, String, String), ResultStatus>;
 
 /// The numbers of an object table, counted as the object rules count them.
 fn summary_of(objects: &[ObjectRecord], result: &ResultRef) -> ResultSummary {
@@ -78,6 +80,8 @@ fn summary_of(objects: &[ObjectRecord], result: &ResultRef) -> ResultSummary {
     s.mean_diameter_um = (s.particles > 0).then(|| diameters / f64::from(s.particles));
     s.method = if result.classifier_name == PICKS_NAME && result.classifier_version == 0 {
         PICKS_NAME.to_string()
+    } else if result.classifier_name == MASK_NAME {
+        MASK_NAME.to_string()
     } else {
         format!("classifier {} v{}", result.classifier_name, result.classifier_version)
     };
@@ -96,7 +100,7 @@ impl Workspace {
     }
 
     pub(crate) fn status_of_result(&self, r: &ResultRef, rules_text: &str, cache: &mut StatusCache) -> ResultStatus {
-        let key = (r.classifier_name.clone(), r.classifier_version, r.classifier_hash.clone(), r.rules_hash.clone());
+        let key = (r.classifier_name.clone(), r.classifier_version, r.classifier_hash.clone(), r.rules_hash.clone(), r.mask.clone());
         cache
             .entry(key)
             .or_insert_with(|| self.store().result_status(&r.dataset_id, &r.classifier_name, rules_text))

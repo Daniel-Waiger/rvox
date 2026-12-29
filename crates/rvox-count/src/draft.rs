@@ -141,6 +141,12 @@ pub struct ClassifiedDraft {
     /// the objects away from the specimen.
     pub surface_um: Option<f64>,
     pub surface_away: bool,
+    /// The objects are those of a mask, counted without a classifier.
+    #[serde(default)]
+    pub from_mask: bool,
+    /// The text of the rule of the mask that the count was made with; empty without one.
+    #[serde(default)]
+    pub mask: String,
 }
 
 /// The working count of one scan.
@@ -292,6 +298,8 @@ mod tests {
                 table: TableDraft { objects: Vec::new(), checked: true, single_volume_um3: None, surface_mm2: Some(0.5) },
                 dropped: Vec::new(),
                 surface_um: Some(30.0),
+                from_mask: true,
+                mask: "rule".into(),
                 surface_away: true,
             }),
             settings: "count-settings 1".into(),

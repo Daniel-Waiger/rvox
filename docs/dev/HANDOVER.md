@@ -590,3 +590,56 @@ the window and of the panels without it.
 
 Not verified: a real mouse and a real space bar (key repeat of Windows), the file dialogs, a real
 colour-blind user, the settings of a real user after the update.
+
+## 20. Step 1, Mask (2026-12-29, version 0.4.0)
+
+The step that section 19 left empty. Manual: chapter 9, "Step 1, Mask".
+
+| Part | Where |
+|---|---|
+| Panel (no files, no engine types) | `rvox-ui-analysis/src/mask.rs` |
+| State, preview, background work, mask in force, rule of the project | `rvox-app/src/app/analysis/mask.rs` |
+| Pictures of a slice, `build_mask` (clean-up that falls back to the plain threshold) | `rvox-proc/src/maskops.rs` |
+| Rule of a project (`MaskRule`, "Method again" or "Same numbers"), words of a rule | `rvox-core/src/threshold.rs`; field `mask` of `AnalysisProject` and of `ResultRef` |
+| Prediction inside a mask | `rvox-train/src/scan/` (`classify_scan_inside`, `classify_volume_inside`), `Session::set_inside` |
+| Results from a mask, status with a mask | `rvox-project/src/results.rs` (`begin_mask_result`, `with_mask`), `rvox-count` (`Method::Mask`, `save_result_in_mask`) |
+
+How it works:
+
+- **Preview.** A slice is compared with the limits on the processor, for the slices on the screen only.
+  While a limit is dragged, a large slice takes fewer pixels. The mask of the whole scan is made in a
+  thread when something needs it: the clean-up, the 3D view, "Use as mask", "Count these objects".
+- **Prediction.** Tiles without a voxel of the mask are left out. The labels of the others come back to
+  the processor, which cuts them, also for the 3D picture. `tests/scan_mask.rs` proves: inside, the
+  classes of the run without a mask; outside, label 0.
+- **"Only inside the mask"** acts on training, on the slice colours and on the prediction in 3D. A count
+  from the classifier always goes inside the mask when there is one.
+- **Results.** The rule of the mask is kept apart from the counting rules, so the results of older
+  versions stay current. `Analysis::status_text` is the text that results are compared with; it holds
+  the mask in force. Another mask makes a classifier result "older" (`StaleReason::MaskChanged`).
+  Picked results do not depend on the mask.
+- **A count from the mask** writes the voxels of the mask into a label file with the value 1, so the
+  views, the export of the objects and drafts work as for a classifier count.
+- **3D.** The overlay of the renderer has a third owner, the mask, while the step shows the 3D view.
+
+Tests: `rvox-train/tests/scan_mask.rs`, `rvox-app/tests/old_project.rs` (a project of 0.3.0 opens
+unchanged), and unit tests in each file. Tours: `analysis-mask`, `analysis-mask-train`,
+`analysis-mask-count`. Speed: `cargo run --release -p rvox-train --example scan_speed -- 1600 1600 1600
+ways=file2 mask=ball` and `cargo run --release -p rvox-proc --example bench_threshold 1600`.
+
+Measured on a synthetic scan of 1600 x 1600 x 1600 voxels, 8 bit (two cards, 40 threads):
+
+| What | Time |
+|---|---|
+| Preview of one slice, all pixels; every second pixel (drag) | 10 to 17 ms; 4 to 5 ms |
+| "Use as mask", plain threshold | 0.4 s |
+| "Use as mask" with Fill holes, a mask with noise | 9 s |
+| Remove specks or Fill holes in pure noise (the worst case) | 39 s each |
+| The mask to the 3D view (4 GB) | 8.6 s, at most 31 ms in one frame |
+| Prediction to a file, no mask; a ball of 20 % | 10.1 s; 4.1 s |
+| The same with 20 % of the voxels at random | 33 s: no tile is left out, and the label file is much larger |
+
+Limits: a stored row of painted voxels (`labels/<scan>.samples.json`) follows the mask that was in
+force when it was written. RVox 0.3.0 ignores the mask of a project, and when it saves such a project
+the rule is lost. "Same numbers" of an automatic method shows as Manual on the other scans.
+Not tested: a real scan, a real mouse, a scan of the largest size in the window.

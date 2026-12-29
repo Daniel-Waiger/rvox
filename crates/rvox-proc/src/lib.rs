@@ -61,7 +61,7 @@ mod threshold;
 
 pub use cut::{CutPlan, CutVoxels, MAX_CUT_THREADS, Pixels, SliceWriter, cut, cut_volume};
 pub use hist::{Stats, accumulate_u8, accumulate_u16, auto_window, histogram, otsu_threshold, percentile, stats};
-pub use maskops::{RuleOutcome, apply_rule, fill_box, grow, threshold_mask};
+pub use maskops::{BuiltMask, MaskStage, RuleOutcome, apply_rule, build_mask, fill_box, grow, mask_slice, range_slice, threshold_mask};
 pub use resample::{
     average_into_u8, average_into_u16, crop, downsample, downsample_to_fit, finish_average_u8, finish_average_u16, to_u8,
 };

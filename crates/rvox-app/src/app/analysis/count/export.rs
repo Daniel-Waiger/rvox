@@ -170,6 +170,7 @@ fn spec(app: &RvoxApp, folder: PathBuf, format: ExportFormat) -> Option<Spec> {
     let counted_by = match (s.shown, &s.other) {
         (Shown::Other, Some(o)) => match &o.method {
             Some(Method::Classifier(c)) => format!("classifier {} v{}", c.name, c.version),
+            Some(Method::Mask) => rvox_project::MASK_NAME.to_string(),
             _ => "a classifier that is not saved".to_string(),
         },
         _ => "picked by hand".to_string(),

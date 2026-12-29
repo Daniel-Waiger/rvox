@@ -5,7 +5,7 @@
 use rayon::prelude::*;
 use rvox_core::{CancelToken, Dims, Keep, ThresholdMethod, ThresholdRule, Volume, VoxelBox};
 use rvox_objects::Connectivity;
-use rvox_proc::{apply_rule, auto_thresholds, fill_holes, grow, histogram, remove_small_objects, threshold_mask};
+use rvox_proc::{Axis, apply_rule, auto_thresholds, fill_holes, grow, histogram, mask_slice, range_slice, remove_small_objects, threshold_mask};
 use std::time::Instant;
 
 /// Noisy air (about 30), a noisy ball (about 100) with small bright cubes (about 200) and holes.
@@ -74,6 +74,15 @@ fn main() -> rvox_core::Result<()> {
     for r in [1, 3, 8] {
         let mut m = clean.clone();
         timed(&format!("grow by {r}"), || grow(&mut m, r, &cancel))?;
+    }
+    // What the step Mask draws for one slice, from the scan and from a mask that was made.
+    let kept = ThresholdRule::manual(Keep::Above, 65, 255).kept_range(&[], 255);
+    for (name, axis) in [("XY", Axis::Z), ("XZ", Axis::Y), ("YZ", Axis::X)] {
+        for step in [1, 2] {
+            let picture = timed(&format!("preview of a slice {name}, every {step}"), || range_slice(&volume, axis, edge / 2, kept, step, ([80u8, 140, 255, 255], [0; 4])));
+            println!("    {} x {} pixels", picture.1[0], picture.1[1]);
+        }
+        timed(&format!("the same from the mask, {name}"), || mask_slice(&clean, axis, edge / 2, 1, ([80u8, 140, 255, 255], [0; 4])));
     }
     timed("fraction kept", || clean.fraction());
     timed("reduced by 4 for an overlay", || clean.reduced(4));

@@ -50,7 +50,8 @@ struct Flight {
 pub(super) struct Card<'a> {
     parts: &'a CardForest,
     shared: &'a Shared<'a>,
-    /// The overlay is on this card, at full resolution: the card copies the labels into it.
+    /// The overlay is on this card, at full resolution and without a mask: the card copies the
+    /// labels into it.
     shows: bool,
     /// The scan is on this card.
     texture: Option<TextureVolume>,
@@ -67,7 +68,7 @@ impl<'a> Card<'a> {
             .and_then(|s| s.volume.as_ref())
             .map(|(view, max)| parts.features.texture_volume(view, shared.request.volume.dims(), *max, shared.p.window()))
             .transpose()?;
-        let shows = show.is_some() && shared.reduce.factor == 1;
+        let shows = show.is_some() && shared.reduce.factor == 1 && shared.mask.is_none();
         Ok(Self { parts, shared, shows, texture, to_file, flights: VecDeque::new(), spent: [Duration::ZERO; 2] })
     }
 
@@ -200,6 +201,9 @@ impl<'a> Card<'a> {
     fn deliver(&self, flight: &Flight) -> Result<()> {
         let Some(staging) = &flight.staging else { return Ok(()) };
         let pitch = row_pitch(flight.tile.size[0]);
+        if self.shared.mask.is_some() {
+            return self.deliver_cut(flight, staging, pitch);
+        }
         let labels = {
             let data = staging.slice(..).get_mapped_range().map_err(|e| Error::Gpu(format!("could not map the labels: {e}")))?;
             if !self.shows
@@ -212,6 +216,25 @@ impl<'a> Card<'a> {
         };
         staging.unmap();
         if let (Some(file), Some(labels)) = (&self.to_file, labels) {
+            let _ = file.send(Done { tile: flight.tile, labels });
+        }
+        Ok(())
+    }
+
+    /// [`deliver`](Self::deliver) with a mask: its voxels are cut out first.
+    fn deliver_cut(&self, flight: &Flight, staging: &wgpu::Buffer, pitch: u32) -> Result<()> {
+        let mut labels = {
+            let data = staging.slice(..).get_mapped_range().map_err(|e| Error::Gpu(format!("could not map the labels: {e}")))?;
+            block_of(flight.tile.size, &data, pitch)
+        };
+        staging.unmap();
+        self.shared.cut(flight.tile, &mut labels)?;
+        if let Some(show) = self.shared.request.show
+            && let Some(queue) = self.shared.p.main_queue()
+        {
+            show_labels(queue, &show.labels, &self.shared.reduce, flight.tile, &labels.data, flight.tile.size[0]);
+        }
+        if let Some(file) = &self.to_file {
             let _ = file.send(Done { tile: flight.tile, labels });
         }
         Ok(())
@@ -241,7 +264,8 @@ impl<'a> Card<'a> {
                 l
             }
         };
-        let labels = Block { size: tile.size, data: vec![label; tile.voxels()] };
+        let mut labels = Block { size: tile.size, data: vec![label; tile.voxels()] };
+        self.shared.cut(tile, &mut labels)?;
         if let Some(show) = request.show
             && let Some(queue) = p.main_queue()
         {

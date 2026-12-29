@@ -219,6 +219,120 @@ impl ThresholdRule {
     }
 }
 
+/// What each scan of a project gets from the stored rule.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ForEachScan {
+    /// The method is run again, so each scan gets its own numbers.
+    #[default]
+    MethodAgain,
+    /// The limits of the scan where the rule was made.
+    SameNumbers,
+}
+
+/// The mask of an analysis project: the rule, not the voxels.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct MaskRule {
+    /// The rule as the user made it.
+    pub rule: ThresholdRule,
+    #[serde(default)]
+    pub each: ForEachScan,
+    /// The raw values that the rule kept in the scan where it was made, both included.
+    pub lower: u32,
+    pub upper: u32,
+}
+
+impl MaskRule {
+    /// The rule that a scan gets.
+    pub fn for_scan(&self) -> ThresholdRule {
+        match self.each {
+            ForEachScan::MethodAgain => self.rule,
+            ForEachScan::SameNumbers => {
+                ThresholdRule { source: ThresholdSource::Manual { lower: self.lower, upper: self.upper }, ..self.rule }
+            }
+        }
+    }
+}
+
+impl ThresholdRule {
+    /// A stable text of the rule, for the origin of a result: two scans have equal texts when
+    /// they had the same rule.
+    pub fn text(&self) -> String {
+        serde_json::to_string(self).unwrap_or_default()
+    }
+
+    /// The rule of a [`text`](Self::text).
+    pub fn from_text(text: &str) -> Option<Self> {
+        serde_json::from_str(text).ok()
+    }
+
+    /// There is a step after the threshold.
+    pub fn has_clean_up(&self) -> bool {
+        self.min_object_voxels > 1 || self.fill_holes || self.grow_voxels > 0
+    }
+
+    /// The method in words: "Manual", "Otsu", "2 levels", "Clusters 3".
+    pub fn method_words(&self) -> String {
+        match self.source {
+            ThresholdSource::Manual { .. } => "Manual".into(),
+            ThresholdSource::Auto { method: ThresholdMethod::MultiOtsu, .. } => "2 levels".into(),
+            ThresholdSource::Auto { method: ThresholdMethod::KMeans { k }, .. } => format!("Clusters {k}"),
+            ThresholdSource::Auto { method, .. } => method.name().into(),
+        }
+    }
+
+    /// The kept values in words. Values above 96 are 97 and more: "above 96".
+    pub fn range_words(&self, range: KeptRange) -> String {
+        if range.min > range.max {
+            return "nothing".into();
+        }
+        match self.keep {
+            Keep::Above if range.min == 0 => "all values".into(),
+            Keep::Above => format!("above {}", range.min - 1),
+            Keep::Below => format!("below {}", range.max.saturating_add(1)),
+            Keep::Between => format!("{} to {}", range.min, range.max),
+        }
+    }
+
+    /// The whole rule in words, without the numbers of an automatic method, for the origin of a
+    /// result: "Otsu, above, specks under 20 voxels removed".
+    pub fn words(&self) -> String {
+        let mut text = match self.source {
+            ThresholdSource::Manual { lower, upper } => {
+                format!("Manual, {}", self.range_words(KeptRange {
+                    min: if self.keep == Keep::Below { 0 } else { lower },
+                    max: if self.keep == Keep::Above { u32::MAX } else { upper },
+                }))
+            }
+            ThresholdSource::Auto { method, lower, upper } => {
+                let side = match self.keep {
+                    Keep::Above => "above",
+                    Keep::Below => "below",
+                    Keep::Between => "between",
+                };
+                // Class 1 is the darkest; threshold number i ends class i + 1.
+                let some = |a: usize, b: usize| if a == b { format!(", class {a}") } else { format!(", classes {a} to {b}") };
+                let classes = match (method.thresholds(), self.keep) {
+                    (1, _) => String::new(),
+                    (n, Keep::Above) => some(usize::from(lower) + 2, n + 1),
+                    (_, Keep::Below) => some(1, usize::from(upper) + 1),
+                    (_, Keep::Between) => some(usize::from(lower) + 2, usize::from(upper) + 1),
+                };
+                format!("{}, {side}{classes}", self.method_words())
+            }
+        };
+        if self.min_object_voxels > 1 {
+            text.push_str(&format!(", specks under {} voxels removed", self.min_object_voxels));
+        }
+        if self.fill_holes {
+            text.push_str(", holes filled");
+        }
+        if self.grow_voxels > 0 {
+            text.push_str(&format!(", grown by {} voxels", self.grow_voxels));
+        }
+        text
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -236,6 +350,36 @@ mod tests {
         // Fields that may be missing take their defaults.
         let short = r#"{"version":1,"source":{"Manual":{"lower":7,"upper":9}}}"#;
         assert_eq!(serde_json::from_str::<ThresholdRule>(short).unwrap(), ThresholdRule::manual(Keep::Above, 7, 9));
+    }
+
+    #[test]
+    fn the_rule_of_a_project_gives_each_scan_its_rule() {
+        let mut rule = ThresholdRule::auto(ThresholdMethod::Otsu, Keep::Above);
+        rule.fill_holes = true;
+        let mut m = MaskRule { rule, each: ForEachScan::MethodAgain, lower: 97, upper: 255 };
+        assert_eq!(m.for_scan(), rule);
+        m.each = ForEachScan::SameNumbers;
+        let same = m.for_scan();
+        assert_eq!((same.source, same.keep, same.fill_holes), (ThresholdSource::Manual { lower: 97, upper: 255 }, Keep::Above, true));
+        assert_eq!(serde_json::from_str::<MaskRule>(&serde_json::to_string(&m).unwrap()).unwrap(), m);
+        assert_eq!(ThresholdRule::from_text(&same.text()), Some(same));
+        assert_eq!(ThresholdRule::from_text(""), None);
+    }
+
+    #[test]
+    fn rules_in_words() {
+        let otsu = ThresholdRule::auto(ThresholdMethod::Otsu, Keep::Above);
+        assert_eq!((otsu.method_words(), otsu.range_words(KeptRange { min: 97, max: 255 }), otsu.words()), ("Otsu".into(), "above 96".into(), "Otsu, above".into()));
+        let mut k = ThresholdRule::auto(ThresholdMethod::KMeans { k: 4 }, Keep::Between);
+        assert_eq!(k.words(), "Clusters 4, between, classes 2 to 3");
+        (k.min_object_voxels, k.grow_voxels) = (20, 2);
+        assert_eq!(k.words(), "Clusters 4, between, classes 2 to 3, specks under 20 voxels removed, grown by 2 voxels");
+        assert_eq!(ThresholdRule::auto(ThresholdMethod::MultiOtsu, Keep::Above).words(), "2 levels, above, class 3");
+        assert_eq!(ThresholdRule::manual(Keep::Above, 10, 20).words(), "Manual, above 9");
+        assert_eq!(ThresholdRule::manual(Keep::Below, 10, 20).words(), "Manual, below 21");
+        assert_eq!(ThresholdRule::manual(Keep::Between, 10, 20).words(), "Manual, 10 to 20");
+        assert_eq!(otsu.range_words(KeptRange::NOTHING), "nothing");
+        assert!(!otsu.has_clean_up() && k.has_clean_up());
     }
 
     #[test]

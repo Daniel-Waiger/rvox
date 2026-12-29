@@ -8,7 +8,7 @@ use rvox_core::{
     CancelToken, ClassDef, Dims, FeatureSet, Forest, ForestNode, LEAF, ObjectState, PixelClassifier, ReviewStatus,
     TrainingInfo, Volume, VoxelBox,
 };
-use rvox_count::{CountSettings, Method, ObjectTable, Picker, count_from_labels, load_result, save_result};
+use rvox_count::{CountSettings, Method, ObjectTable, Picker, count_from_labels, load_result, save_result, save_result_in_mask};
 use rvox_pick::{Ray, Visibility, WandOptions};
 use rvox_project::{PICKS_NAME, ProjectStore, ResultStatus, StaleReason};
 
@@ -92,6 +92,14 @@ fn classifier_and_pick_results_are_stored() {
     assert_eq!((result.classifier_name.as_str(), result.classifier_version), ("picks", 0));
     assert_eq!(store.result_status("b", "picks", &settings.text()), ResultStatus::Current);
     assert_eq!(store.result_status("b", "picks", &wider.text()), ResultStatus::Stale(StaleReason::RulesChanged));
+
+    // From a mask: the rule goes with the result, and the classes of the settings do not matter.
+    let rule = rvox_core::ThresholdRule::manual(rvox_core::Keep::Above, 100, 0).text();
+    let result = save_result_in_mask(&mut store, "a", &Method::Mask, &settings, &rule, &table).unwrap();
+    assert_eq!((result.classifier_name.as_str(), result.mask.as_str()), (rvox_project::MASK_NAME, rule.as_str()));
+    assert_eq!(load_result(&store, "a", &settings).unwrap().unwrap().1.summary().method, "from the mask");
+    let other = CountSettings { particle_class: 7, ..settings };
+    assert_eq!(store.result_status("a", rvox_project::MASK_NAME, &other.text()), ResultStatus::Current);
 
     // All of it is there after the project is saved and opened again.
     store.save().unwrap();

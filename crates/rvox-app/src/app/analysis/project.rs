@@ -1385,7 +1385,7 @@ fn refresh(app: &mut RvoxApp) {
     if app.analysis.project.views.as_ref().is_some_and(|v| v.changes == changes) {
         return;
     }
-    let text = app.analysis.rules_text();
+    let text = app.analysis.status_text();
     let Some(w) = app.analysis.workspace.as_ref() else {
         app.analysis.project.views = None;
         return;

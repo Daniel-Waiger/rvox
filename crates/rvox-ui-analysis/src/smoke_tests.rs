@@ -877,3 +877,73 @@ fn lock_dialog_clicks() {
         }
     }
 }
+
+fn mask_sample() -> MaskView {
+    MaskView {
+        bars: (0..64).map(|i| 1000 / (i + 1)).collect(),
+        from: 0,
+        to: 255,
+        max_value: 255,
+        range: Some((97, 255)),
+        kept: 0.18,
+        in_use: "Otsu \u{b7} above 96 \u{b7} 18 % kept".into(),
+        offer: "Otsu, above".into(),
+        warning: "The clean-up was not possible.".into(),
+        run: Some(RunView { label: "Filling holes".into(), fraction: None }),
+        ..Default::default()
+    }
+}
+
+#[test]
+fn the_mask_step_gives_its_actions() {
+    for width in [NARROW, WIDE] {
+        let mut view = mask_sample();
+        let cases = [("mask.clear", MaskAction::Clear), ("mask.use", MaskAction::Use), ("mask.count", MaskAction::Count), ("mask.show", MaskAction::Show3d(true)), ("mask.cancel", MaskAction::Cancel)];
+        for (id, want) in cases {
+            assert_eq!(actions_of(width, id, &mut |ui| mask_panel(ui, &view, &mut Default::default())), [want], "{id}");
+        }
+        view.run = None;
+        assert_eq!(actions_of(width, "mask.again", &mut |ui| mask_panel(ui, &view, &mut Default::default())), [MaskAction::MakeAgain]);
+        // The mask that is in use already, and an empty one, cannot be used.
+        view.same_as_in_use = true;
+        assert!(actions_of(width, "mask.use", &mut |ui| mask_panel(ui, &view, &mut Default::default())).is_empty());
+        (view.range, view.kept) = (None, 0.0);
+        assert!(actions_of(width, "mask.count", &mut |ui| mask_panel(ui, &view, &mut Default::default())).is_empty());
+let mut state = MaskState { method: MaskMethod::Clusters, keep: MaskKeep::Between, clusters: 5, ..Default::default() };
+        state.choose_classes();
+        let mut w = Window::new(width);
+        view.why_not = None;
+        w.settle(&mut |ui| {
+            mask_panel(ui, &view, &mut state);
+            mask_advanced(ui, &view, &mut state);
+        });
+        assert_eq!((state.first_class, state.last_class), (2, 4));
+    }
+}
+
+#[test]
+fn a_click_on_the_mask_histogram_moves_the_limit() {
+    let view = MaskView { run: None, ..mask_sample() };
+    let mut state = MaskState::default();
+    let mut w = Window::new(NARROW);
+    let mut f = |ui: &mut Ui| {
+        mask_panel(ui, &view, &mut state);
+    };
+    w.click("mask.histogram", &mut f);
+    assert_eq!(state.method, MaskMethod::Manual);
+    assert!((state.lower as i32 - 128).abs() <= 1 && state.upper == 255, "{state:?}");
+    assert_eq!(state.drag, None);
+}
+
+#[test]
+fn the_switch_of_the_mask_shows_only_with_a_mask() {
+    let mut view = TrainingView { inside: Some(InsideView { on: true, mask: "Otsu".into(), outside: 12 }), ..Default::default() };
+    let click = |view: &TrainingView| actions_of(NARROW, "train.inside", &mut |ui| training_panel(ui, view, &mut Default::default()));
+    assert_eq!(click(&view), [TrainingAction::OnlyInside(false)]);
+    view.inside = None;
+    let mut w = Window::new(NARROW);
+    w.settle(&mut |ui| {
+        training_panel(ui, &view, &mut Default::default());
+    });
+    assert!(rvox_ui_help::rect_of(&w.ctx, "train.inside").is_none());
+}

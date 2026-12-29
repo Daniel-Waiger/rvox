@@ -185,6 +185,11 @@ impl Predictor {
     }
 
     /// The queue of the first card.
+    /// The graphics card does the work (as long as it gives no error).
+    pub(crate) fn is_gpu(&self) -> bool {
+        self.gpu.is_some()
+    }
+
     pub(crate) fn main_queue(&self) -> Option<&wgpu::Queue> {
         self.gpu.as_ref().map(|g| &g.queue)
     }
