@@ -28,7 +28,7 @@ wait target count.total timeout=120
 wait settled
 wait 1
 shot mask-count-02-counted caption=off cursor=off
-move win:0.75,0.99
+move win:0.3,0.5
 wait 0.5
 shot m09-mask-count crop=region.window pad=0 cursor=off
 # The surface rule needs classes: it is off, with the reason.
