@@ -733,7 +733,13 @@ Also in this change:
   defect: the objects of a scan that was just opened were sent to the card while it still held
   the volume of before, and they then stayed hidden. The overlays now wait for the volume
   (`VolumeRenderer::volume_dims`).
-- A tour fails when the program logged an error (`rvox_session::error_lines`).
+- A tour fails when the program logged an error (`rvox_session::error_lines`). A cancelled job is
+  logged as "cancelled", not as an error.
+- The logger test of `rvox-session` failed now and then when a line of another test came between
+  its repeated lines; it now tries again.
+- Checks on 2026-12-29: `cargo test --workspace --no-fail-fast` 1332 passed, 0 failed, 15
+  ignored; clippy 0; manual and site checks 0 problems; 28 developer tours passed (`run-log` ends
+  in a crash on purpose). Not run: the 3 lock tours, `demo-scan`, `intro`.
 - `rvox compose` and `rvox annotate` write a run log like any run: set `RVOX_LOG_DIR` for the
   picture scripts when the log folder of the user must stay as it is.
 

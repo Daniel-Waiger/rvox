@@ -886,7 +886,7 @@ fn mask_sample() -> MaskView {
         max_value: 255,
         range: Some((97, 255)),
         kept: 0.18,
-        in_use: "Otsu \u{b7} above 96 \u{b7} 18 % kept".into(),
+        in_use: "Otsu \u{b7} from 97 \u{b7} 18 % kept".into(),
         offer: "Otsu, above".into(),
         warning: "The clean-up was not possible.".into(),
         run: Some(RunView { label: "Filling holes".into(), fraction: None }),

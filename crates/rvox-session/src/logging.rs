@@ -369,20 +369,28 @@ mod tests {
         install_panic_hook();
         install_panic_hook();
         log::info!("hello from test");
-        for _ in 0..5 {
-            log::info!("again and again");
-        }
+        // The other tests of this crate log into the same logger, and a line of one of them
+        // between two of these starts the count again: try until none came between.
+        let counted = (0..50).any(|attempt| {
+            let message = format!("again and again {attempt}.");
+            for _ in 0..5 {
+                log::info!("{message}");
+            }
+            log::info!("after {attempt}");
+            let text = std::fs::read_to_string(&p).unwrap();
+            text.matches(&message).count() == 3
+        });
         Job::start("sum").ok("3");
         drop(Job::start("left"));
         let _ = std::thread::Builder::new().name("boom".into()).spawn(|| panic!("kaboom")).unwrap().join();
-        let lines = recent_log_lines(20);
+        let lines = recent_log_lines(1000);
         assert!(lines.iter().any(|l| l.contains("hello from test") && l.contains(" INFO ")));
         assert!(lines.iter().any(|l| l.contains("kaboom") && l.contains("'boom'")));
         let text = std::fs::read_to_string(&p).unwrap();
         assert!(text.contains("thread 'boom' panicked at") && text.contains("logging.rs") && text.contains("kaboom"), "{text}");
         assert!(text.contains("call stack addresses:") && text.contains("call stack:\n"), "{text}");
         assert!(!cfg!(windows) || text.contains(".exe+0x"), "{text}");
-        assert!(text.contains("came 2 more times") && text.matches("again and again").count() == 3, "{text}");
+        assert!(counted && text.contains("came 2 more times"), "{text}");
         assert!(text.contains("JOB   done, 3: sum") && text.contains("JOB   ended: left"), "{text}");
         assert!(!runlog::ended_normally(&p) && runlog::is_running(&p));
         end_log(Ok(()));
