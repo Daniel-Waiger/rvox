@@ -3,11 +3,11 @@ window 1600 900
 open ${RVOX_EXAMPLE_DATA}
 wait loaded timeout=600
 preset "Hot metal"
-section "Flight recorder" close
 section "Dataset" close
-section "Transfer function" close
+section "Colours" close
 section "Render" close
 section "Camera" open
+fold camera open
 wait settled
 camera iso
 camera fit

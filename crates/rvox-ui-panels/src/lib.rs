@@ -11,13 +11,13 @@
 //! | Function | Edits | Returns |
 //! |---|---|---|
 //! | [`load_options_panel`]`(ui, &mut LoadOptions, Option<&SliceStack>)` | decimation, quality, budget, ROI, preview, cache, threads | `bool` changed |
-//! | [`render_panel`]`(ui, &mut RenderSettings)` | mode, sampling, quality, window, opacity, iso, lighting, background, jitter, overlay toggles | `bool` changed |
-//! | [`render_panel_in_view`]`(ui, &mut RenderSettings, camera_rotation)` | the same; the light controls show directions as seen by this camera | `bool` changed |
+//! | [`render_panel`]`(ui, &mut RenderSettings)` | mode, iso, quality, opacity, light on or off | `bool` changed |
+//! | [`render_panel_advanced`]`(ui, &mut RenderSettings, camera_rotation)` | sampling, window, lighting (directions as seen by this camera), background, jitter, overlay toggles | `bool` changed |
 //! | [`light::light_ball`]`(ui, view_dir)` | nothing | `(Response, Option<Vec3>)` picked light direction |
 //! | [`clip_panel`]`(ui, &mut ClipBox, &mut ClipPlane)` | box ranges (cannot cross), plane | [`ClipPanelOutput`] `{ changed, request }` (`ClipRequest::PlaneFromView`: the app sets the plane normal from the camera) |
 //! | [`camera_panel`]`(ui, &mut CameraState)` | projection, field of view | [`CameraPanelOutput`] `{ changed, request: Option<ViewRequest> }`; the app maps `ViewRequest` onto the camera crate |
 //! | [`timeline_panel`]`(ui, &mut Animation, &mut TimelineState)` | keyframe times (drag), fps, loop, playback clock | `Option<`[`TimelineAction`]`>` |
-//! | [`info_panel`]`(ui, Option<&Volume>, Option<&SliceStack>, &[(String, String)])` | read-only | nothing |
+//! | [`info_panel`], [`info_panel_advanced`] | read-only | nothing |
 //! | [`progress_row`]`(ui, label, &Progress)` | read-only | `bool` cancel clicked |
 //! | [`slice_view`]`(ui, Option<&TextureHandle>, title, &mut u32, count)` | slice index (slider / mouse wheel) | `bool` index changed |
 //!
@@ -63,11 +63,11 @@ pub mod util;
 
 pub use camera_panel::{CameraPanelOutput, ViewRequest, camera_panel};
 pub use clip_panel::{ClipPanelOutput, ClipRequest, clip_panel};
-pub use info_panel::info_panel;
+pub use info_panel::{info_panel, info_panel_advanced};
 pub use load_options::{LoadOutcome, load_options_panel, load_outcome};
 pub use overlay::{paint_axes_gizmo, paint_bounding_box, paint_light_marker, paint_scale_bar};
 pub use progress::progress_row;
-pub use render_panel::{render_panel, render_panel_in_view};
+pub use render_panel::{render_panel, render_panel_advanced};
 pub use slice_view::slice_view;
 pub use timeline::{TimelineAction, TimelineState, timeline_panel};
 

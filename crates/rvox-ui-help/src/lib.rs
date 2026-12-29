@@ -23,9 +23,11 @@
 //! let rect = rvox_ui_help::rect_of(ctx, "render.quality");
 //! ```
 
+mod look;
 mod place;
 mod topics;
 
+pub use look::{ERROR, WARN, advanced, fold, force_folds, open_folds, paint_warn_line, paint_warn_sign, set_open_folds, warn_line, warn_sign};
 pub use place::{GAP, Prefer, Region, place_tooltip, prefer_for_region};
 
 use egui::{Context, Id, Rect, Response, Sense, Ui, vec2};
@@ -91,6 +93,16 @@ pub fn record_rect(ctx: &Context, id: &str, rect: Rect) {
     });
 }
 
+fn scroll_request_id() -> Id {
+    Id::unique("rvox_ui_help_scroll_request")
+}
+
+/// Ask that the control of topic `id` scrolls into view when it is drawn next. For the scripted
+/// tours: a pointer can only reach a control that is in view.
+pub fn scroll_into_view(ctx: &Context, id: &str) {
+    ctx.data_mut(|d| d.insert_temp(scroll_request_id(), id.to_string()));
+}
+
 /// Screen rectangle of the control for topic `id`, if it was drawn in this
 /// or the previous frame.
 pub fn rect_of(ctx: &Context, id: &str) -> Option<Rect> {
@@ -151,6 +163,10 @@ pub fn tip_with(resp: Response, id: &str, extra: &str) -> Response {
         return resp;
     }
     record_rect(&resp.ctx, id, resp.rect);
+    if resp.ctx.data(|d| d.get_temp::<String>(scroll_request_id())).is_some_and(|wanted| wanted == id) {
+        resp.ctx.data_mut(|d| d.remove::<String>(scroll_request_id()));
+        resp.scroll_to_me(Some(egui::Align::Center));
+    }
     if let Some(t) = topic(id) {
         let text = if extra.is_empty() { t.tip.to_string() } else { format!("{}\n{extra}", t.tip) };
         show_tip(&resp, id, &text);
@@ -338,7 +354,9 @@ mod tests {
         "viewer", "viewer.navigate", "viewer.ortho",
         "status", "status.message", "status.stats", "status.gpu",
         // Section topics of the analysis chapter: anchors of the manual, no control has them.
-        "project", "scans", "train", "count", "compare",
+        "project", "scans", "train", "count", "compare", "predict", "analysis", "layout",
+        // Used by this crate itself.
+        "layout.advanced",
     ];
 
     fn rust_sources() -> Vec<(String, String)> {

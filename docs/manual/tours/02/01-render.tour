@@ -6,12 +6,13 @@ wait loaded timeout=600
 preset "Hot metal"
 camera iso
 zoom 1.1
-section "Flight recorder" close
 section "Dataset" close
-section "Transfer function" close
+section "Colours" close
 section "Camera" close
 section "Render" open
 wait settled
+fold render open
+wait 0.5
 click render.lighting
 click render.background
 wait settled

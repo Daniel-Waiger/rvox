@@ -193,6 +193,13 @@ pub struct CountLimits {
     /// The surface rule: the distance, and whether it keeps the objects away from the specimen.
     pub surface_um: Option<f64>,
     pub surface_away: bool,
+    /// The rule for clumps of one-particle size. Files of version 0.3 do not have it: on.
+    #[serde(default = "rule_on")]
+    pub clump_rule: bool,
+}
+
+fn rule_on() -> bool {
+    true
 }
 
 impl CountLimits {
@@ -207,6 +214,7 @@ impl CountLimits {
             split: s.split.is_some(),
             surface_um: s.shell_um,
             surface_away: s.shell_side == ShellSide::Away,
+            clump_rule: s.clump_rule(),
         }
     }
 
@@ -229,6 +237,7 @@ impl CountLimits {
         if !self.split {
             s.split = None;
         }
+        s.set_clump_rule(self.clump_rule);
         // Also before the classifier is loaded (no specimen class yet): the count itself takes
         // the rule away when there is no specimen class.
         s.shell_um = self.surface_um;

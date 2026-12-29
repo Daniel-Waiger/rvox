@@ -1,18 +1,18 @@
 # Chapter 1: load options. Decimation pictures, the loading state (preview, then full resolution),
-# the Load options section and a region of interest.
+# the window Load options and a region of interest.
 window 1600 900
 open ${RVOX_EXAMPLE_DATA}
 wait loaded timeout=600
 preset "Bone"
 camera iso
-section "Flight recorder" close
 section "Dataset" close
-section "Load options" open
 section "Render" close
 wait settled
 
-# the section, with its controls
-shot load-options crop=region.section.load-options,load.reload pad=40 caption=off cursor=off
+# the window, with its controls
+click text:"Load options..."
+wait 0.5
+shot load-options crop=region.window.load-options pad=40 caption=off cursor=off
 
 # the decimation list
 click load.decimation
@@ -20,6 +20,7 @@ wait 0.6
 shot decimation-list crop=load.decimation,text:"1/8" pad=24 caption=off cursor=off
 key Escape
 wait 0.4
+close-windows
 
 # decimation 2 against 4 against 8, same view
 zoom 2.2
@@ -52,9 +53,11 @@ wait loaded timeout=600
 camera fit
 wait settled
 shot roi-before crop=region.viewport pad=0 caption=off cursor=off
+click text:"Load options..."
+wait 0.5
 click load.roi
 wait 0.5
-shot roi-fields crop=region.section.load-options,load.reload pad=40 caption=off cursor=off
+shot roi-fields crop=region.window.load-options pad=40 caption=off cursor=off
 
 # set the region: Z 700 to 1300, X 1500 to 2900, Y 1100 to 2900 (source voxels); end values first
 click px:1273,321
@@ -76,8 +79,9 @@ click px:1210,369
 type "1100"
 key Enter
 wait 0.5
-shot roi-set crop=region.section.load-options,load.reload pad=40 caption=off cursor=off
+shot roi-set crop=region.window.load-options pad=40 caption=off cursor=off
 click load.reload
+close-windows
 wait loaded timeout=600
 camera fit
 wait settled

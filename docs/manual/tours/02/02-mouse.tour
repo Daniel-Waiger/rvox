@@ -5,9 +5,8 @@ wait loaded timeout=600
 preset "Hot metal"
 camera iso
 zoom 1.1
-section "Flight recorder" close
 section "Dataset" close
-section "Transfer function" close
+section "Colours" close
 wait settled
 shot start crop=region.viewport pad=0 caption=off cursor=off
 

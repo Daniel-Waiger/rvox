@@ -38,8 +38,10 @@ what is open.
   parallel branch.
 - `crates/rvox-measure/src/model.rs`: the measuring model, also a contract.
 - `crates/rvox-ui-help`: help topics. A topic id is also a manual anchor.
-- `crates/rvox-app`: the program. `app.rs` (window and panels), `slicetab.rs` (Slice view
-  state, no GUI), `sections.rs` (coloured sections), `app/tour/` (tour engine),
+- `crates/rvox-app`: the program. `app.rs` (window), `app/side.rs` (side panels of the tabs 3D
+  view and Slices), `app/analysis/steps.rs` (the Analysis tab), `slicetab.rs` (state of the
+  slices, no GUI), `sections.rs` (coloured sections, groups, steps), `palette.rs` (all colours),
+  `tools.rs` and `app/tool_rules.rs` (which tool has the mouse), `app/tour/` (tour engine),
   `manual.rs` (finds the manual for the "i" buttons).
 - `docs/manual`: chapters `01-…` to `08-…`, `STYLE.md` (writing rules), `build_html.py`
   (makes and checks `index.html`), `img/`, `video/`, `tours/` (the scripts that make the
@@ -355,8 +357,7 @@ Open, in the order of use:
 - No regions of a specimen (the column Region is empty). No export of an object-id volume.
 - The label overlay of the 3-D view is uploaded on the window thread.
 - The pictures of chapter 9 come from the tours in `docs/dev/tours/analysis-*.tour`
-  (`shot m09-...`); they have no numbered pointers and there is no `docs/manual/tours/09/`.
-  `img/07/menu-bar.png` and the window pictures of chapter 1 are from before the Project menu.
+  (`shot m09-...`); `docs/manual/tours/09.sh` collects them.
 - Rule 10: tests, comments, tours and docs/dev use neutral words. Two transfer-function presets
   still have the names "Bone" and "Soft tissue": users type them, so the owner decides.
 
@@ -541,3 +542,51 @@ There is NO interface: no screen, no command, no help topic, no manual text, no 
   a whole scan in `rvox-train/src/scan/` does not read a mask (it can be limited to a box only);
   there is no overlay of the mask in the views; `apply_rule` has a cancel but no progress.
 - Time: `cargo run --release -p rvox-proc --example bench_threshold`.
+
+## 19. The layout with three tabs (2026-12-29, version 0.4.0)
+
+The owner decided the layout (a brief and a mock-up, kept outside the repository). Sections 11 to 17
+use the names of before: read them with this table.
+
+| Before | Now |
+|---|---|
+| Tab Slice view | Tab **Slices** (Slice view and Measure only) |
+| Tabs Datasets, Compare | **Analysis** > All scans, step 6 Compare |
+| Slice tab: Classifier, Features, Training | **Analysis** > step 2 Train (features, name, wipe line and more under Advanced) |
+| Honest check, grey-scale check | step 3 Check |
+| 3D tab: Prediction | step 2 Train, button "Show in 3D" |
+| 3D tab: Pick, Count, Review | step 4 Count (Pick is the fold "By hand"), step 5 Review |
+| Project tree at the left, sections Project and Classifiers | the project line; "Saved versions" in step 2 Train |
+| Transfer function, Flight recorder | sections **Colours**, **Movie** |
+| Load options section | a window: File > Load options, and a button in Dataset |
+
+Rules that hold from now on:
+
+- **No analysis controls on the tabs 3D view and Slices.** Their pictures still show the colours of
+  the prediction and of the objects, so that movies and exports can show them.
+- **One tool at a time.** A tool belongs to a place and to a section (`tools.rs`). It goes off on
+  another tab, in another step, on the other picture of the step, and when the section of another
+  tool opens; not when its own section folds. `Esc` stops it, `Space` moves the view. The tour
+  `layout-tool-rules.tour` fails when a rule is broken.
+- **Three or four main controls in a section, the rest under Advanced.** The open folds are kept in
+  the settings (`open_folds`).
+- **One warning colour** (`rvox_ui_help::WARN`), always with a sign and a text. The tests of
+  `palette.rs` measure its distance (dE*ab of 1976, at least 20) from every colour of the interface
+  in all four palettes, for normal vision and three kinds of colour-blindness. The smallest
+  distance is 22.1. The simulation is that of Machado and others (2009).
+- **New classes take the colours of the palette; stored ones are never changed.**
+
+Not done, for later jobs: step 1 Mask has a line of text only (the engine is in section 18); no
+"Only inside the mask", no "Use the neighbours", no "Propose classes". The number of trees has no
+control. The section Measure has no fold.
+
+Out of date until they are made again: chapter 8 with all tutorial videos and its tour scripts,
+the walkthrough in `docs/workshop/`, the intro video, the pictures of `docs/img/` and of the
+website that show the side panel. The pictures of the example dataset in chapters 1 to 7 are from
+before. Most of them show the data only; some show old names or the old tab bar: `01/status-loading`,
+`05/colours`, `06/ortho-measure`, `06/bylabel`, `06/coords`. The tours `docs/manual/tours/01` to `07` have the new names, but
+they were not run (they need the example dataset); `docs/manual/tours/layout.sh` makes the pictures of
+the window and of the panels without it.
+
+Not verified: a real mouse and a real space bar (key repeat of Windows), the file dialogs, a real
+colour-blind user, the settings of a real user after the update.

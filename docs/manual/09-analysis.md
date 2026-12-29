@@ -1,25 +1,85 @@
 # Analysis: count objects and compare groups
 
-This chapter shows how to count particles in many scans and how to compare groups of specimens. You make a project, train a classifier, count the objects of each scan and compare the groups. You can also pick and count objects in one open dataset without a project.
+This chapter describes the **Analysis** tab. It shows how to count particles in many scans and how to compare groups of specimens. You make a project, train a classifier, count the objects of each scan and compare the groups. You can also count objects in one open dataset without a project.
 
 The pictures in this chapter do not show the example dataset. They show a synthetic demo project (12 small scans in the groups A, B and C) and the built-in phantom. The numbers in the pictures are examples only.
 
 **In this chapter**
 
+- [The Analysis tab](#analysis)
 - [What an analysis project is](#project)
 - [The Project menu](#menu.project)
 - [Make a project](#project.new.create)
 - [Two programs on one project](#project.lock)
-- [The project tree and the groups](#project.legend)
-- [The Datasets tab](#scans)
+- [The project line and the groups](#project.info)
+- [All scans](#scans)
 - [Hide the group names](#scans.blind)
-- [Train a classifier](#train)
+- [Step 1, Mask](#analysis.mask)
+- [Step 2, Train](#train)
 - [Show the prediction in 3D](#predict)
 - [Export the prediction](#predict.export.start)
-- [Count objects](#count)
-- [Review a count](#count.review)
-- [Compare groups](#compare)
+- [Step 3, Check](#train.check)
+- [Step 4, Count](#count)
+- [Step 5, Review](#count.review)
+- [Step 6, Compare](#compare)
 - [Limits](#limits-09)
+
+<a id="analysis"></a>
+## The Analysis tab
+
+**In short:** The side panel of the **Analysis** tab has six numbered steps. One step is open at a time. The picture shows what the open step needs.
+
+**Details**
+
+![The Analysis tab with the step Train open: numbers point to the project line, a finished step, the open step, All scans and the bar over the picture](img/09/analysis-tab.png)
+
+*The **Analysis** tab with a project. The step **2 Train** is open.*
+
+| No. | Part | Function |
+|---|---|---|
+| 1 | Project line | The open project and the open scan. Click it to see the scans and the facts of the project. See [The project line](#project.info). |
+| 2 | <a id="analysis.train"></a>Step **2 Train** | The open step. Click the bar to fold it. |
+| 3 | A closed step | A click opens it and closes the step before. When the step is finished, a line below the bar shows its result in the colour of the step. When it is not finished, words at the right end of the bar say so. |
+| 4 | <a id="scans.all"></a>**All scans** | Shows the [table of all scans](#scans) in the picture area, with **Run on all...**. |
+| 5 | <a id="analysis.picture"></a>**Slices** / **3D** | Selects the other picture for the open step. |
+| 6 | Bar over the picture | For slices: the plane, the slice and the window. They are the same as on the **Slices** tab. |
+
+The steps are in the order of the work:
+
+| Step | What you do | The picture |
+|---|---|---|
+| **1 Mask** | This step comes in the next version. | Slices |
+| **2 Train** | [Paint some voxels of each class and train a classifier](#train). [Show the result in 3D](#predict). | Slices |
+| **3 Check** | [Score the classifier](#train.check) on voxels that it did not learn from. [Compare the grey scales](#train.grey). | Slices |
+| **4 Count** | [Count the objects](#count) from the classifier, or pick them by hand. | 3D |
+| **5 Review** | [Decide about the objects](#count.review) that the program is not sure about. | 3D |
+| **6 Compare** | [Compare the groups](#compare) of the project. | The plot |
+
+You can open the steps in any order. When you open another step, the tool of the step before goes off. When you fold a step, its picture and its tool stay. See [Tools and the mouse](02-3d-view.md#tools-and-the-mouse).
+
+The colours of the prediction and of the counted objects also show on the tabs **3D view** and **Slices**, so that you can make pictures and movies of them. Their controls are on the **Analysis** tab only.
+
+<a id="analysis.start"></a>
+### The start page
+
+**In short:** Without a project, the tab shows a start page. Make a project, open one, or work on the loaded scan without a project.
+
+![The start page of the Analysis tab with three buttons](img/09/start.png)
+
+*The start page.*
+
+| Control | Function |
+|---|---|
+| <a id="analysis.start.new"></a>**New project...** | Opens the dialog [New analysis project](#project.new.create). |
+| <a id="analysis.start.open"></a>**Open project...** | Asks for the folder of a project and opens it. |
+| <a id="analysis.start.try"></a>**Try on this scan, no project** | Shows the steps for the loaded scan. You can train, check, count, review and export tables. The program does not store the strokes, the classifier or the count. The steps **6 Compare** and **All scans** need a project. |
+| <a id="analysis.start.recent"></a>**Recent projects** | Opens a project that you opened before. The tooltip shows its folder. |
+| <a id="analysis.start.back"></a>**Back to the start page** | In the project line, while you work without a project. Your strokes and your count stay until you open another scan or close the program. |
+
+<a id="analysis.mask"></a>
+### Step 1, Mask
+
+This step has no controls in this version. A later version adds a threshold there, which leaves out the voxels that are not of interest.
 
 <a id="project"></a>
 ## What an analysis project is
@@ -67,7 +127,7 @@ NOTE: **File** > **Save project...** is a different thing. It stores one view of
 |---|---|
 | <a id="menu.project.new"></a>**New project...** | Opens the dialog [New analysis project](#project.new.create). |
 | <a id="menu.project.open"></a>**Open project...** | Asks for the folder of a project and opens it. The program loads the newest stored classifier. |
-| <a id="menu.project.close"></a>**Close project** | Saves and closes the project. The loaded scan stays on the screen. The **Datasets** and **Compare** tabs go away. |
+| <a id="menu.project.close"></a>**Close project** | Saves and closes the project. The loaded scan stays on the screen. The **Analysis** tab shows its start page. |
 | <a id="menu.project.add-scans"></a>**Add scans...** | Asks for one or more scan folders and adds them. |
 | <a id="menu.project.add-volumes"></a>**Add volume files...** | Asks for scans that are one file each (NRRD, MHD, TIFF, RAW) and adds them. |
 | <a id="menu.project.blind"></a>**Hide group names** | See [Hide the group names](#scans.blind). |
@@ -92,7 +152,7 @@ A scan gets the name of its folder or file. A scan that is in the project alread
 5. Optional: type the planned number of specimens of each group. See [Small groups](#project.groups.sizes).
 6. Type the diameter of the smallest object in **Smallest object to find, diameter**.
 7. Read the resolution table.
-8. Click **Create project**. The program opens the **Datasets** tab.
+8. Click **Create project**. The program shows the table [All scans](#scans).
 
 | Control | Function |
 |---|---|
@@ -134,7 +194,7 @@ Example: the smallest object is 40 µm and the voxel size is 5 µm.
 
 When the voxel sizes of the scans differ, the table uses the largest one. The limits of 4 and 8 voxels are a rule of thumb.
 
-CAUTION: Training and counting use the volume that is loaded. **Auto** decimation can load a large scan at a reduced size. Before you paint or count, open **Load options** and set **Decimation** to **1**. Click **Reload with these options**.
+CAUTION: Training and counting use the volume that is loaded. **Auto** decimation can load a large scan at a reduced size. Before you paint or count, click **Load options...** in the **Dataset** section and set **Decimation** to **1**. Click **Reload with these options**.
 
 <a id="project.lock"></a>
 ## Two programs on one project
@@ -155,7 +215,7 @@ When you open a project, RVox locks it. When you close the project or the progra
 | <a id="project.lock.cancel"></a>**Cancel** | Does not open the project. `Esc` does the same. |
 
 <a id="project.lock.note"></a>
-In the read-only mode the project tree shows **Read-only: nothing can be changed.** Each control that changes the project is grey, and its tooltip gives the reason. You can open scans, look at results, count, compare and export tables. You cannot paint, save, or change groups.
+In the read-only mode the project line shows **Read-only: nothing can be changed.** Each control that changes the project is grey, and its tooltip gives the reason. You can open scans, look at results, count, compare and export tables. You cannot paint, save, or change groups.
 
 To change the project, close it in the other program. Then open it again with **Project** > **Open project...**.
 
@@ -163,24 +223,27 @@ To change the project, close it in the other program. Then open it again with **
 
 CAUTION: The lock is a file in the project folder. A program that does not use it, or a person, can still change the files. A folder that shows new files late, for example a synchronised cloud folder, can let two programs in.
 
+<a id="project.info"></a>
 <a id="project.legend"></a>
-## The project tree and the groups
+## The project line and the groups
 
-**In short:** With a project open, a panel at the left lists the scans by group. Three marks show the state of each scan. A click on a scan opens it.
+**In short:** The first bar of the side panel is the project. The line below it shows the name, the number of scans and groups, and the open scan. Click the bar to see the scans by group. A click on a scan opens it.
 
 **Details**
 
-![The project tree at the left and the table of the Datasets tab](img/09/datasets.png)
+![The Project line, opened: the scans by group with their marks, the smallest object and the voxel size](img/09/project-line.png)
 
-*The project tree (left) and the table of the **Datasets** tab (right).*
+*The project line of the demo project, opened.*
+
+Three marks show the state of each scan.
 
 | Mark | Meaning |
 |---|---|
 | **L** filled | The scan has voxels that you painted. |
 | **S** filled | The scan has a current result. |
-| **S!** amber | The result is older: another classifier version or other rules made it. |
+| **S!** yellow | The result is older: another classifier version or other rules made it. |
 | **R** filled | You reviewed the count. |
-| **R…** amber | A review is in progress. |
+| **R…** yellow | A review is in progress. |
 | A mark that is not filled | Not done. |
 
 The legend also lists **S…** (running). This version does not show it on a scan.
@@ -191,6 +254,11 @@ The legend also lists **S…** (running). This version does not show it on a sca
 | <a id="project.group"></a>Row of a group | Folds or unfolds the scans of the group. |
 | <a id="project.add-scans"></a>**Add scans...** | Adds scans to the project. |
 | <a id="project.groups"></a>**Groups...** | Opens the window **Groups and factors**. |
+| <a id="project.info.diameter"></a>**Smallest object** | Its diameter. When you change it, the size limits change, and stored results show as "older". |
+| <a id="project.info.voxel"></a>**Its voxel size** | The voxel size of the open scan at full resolution. Set it when the files do not give it. |
+| <a id="project.info.folder"></a>**Folder** (under **Advanced**) | The project folder. |
+| <a id="project.info.open"></a>**Open...** (under **Advanced**) | Opens another project. |
+| <a id="project.info.save"></a>**Save** (under **Advanced**) | Writes the project file. The program also saves each change of the project at once. |
 
 ### Groups and factors
 
@@ -203,7 +271,7 @@ A **factor** is one way to group the scans, for example "Treatment". Its levels 
 1. Click **Groups...**.
 2. Type the name of a group in the field below the factor. Press `Enter`.
 3. Do this for each group, then click **Close**.
-4. In the **Datasets** tab, choose the group of each scan.
+4. In the table **All scans**, choose the group of each scan.
 
 You can also rename and delete groups and factors in this window.
 
@@ -214,7 +282,7 @@ You can also rename and delete groups and factors in this window.
 | <a id="project.groups.factor-name"></a>**Name** (New factor) | The name of a new factor. |
 | <a id="project.groups.factor-levels"></a>**Groups** (New factor) | The names of its groups, with commas between them. |
 | <a id="project.groups.add-factor"></a>**Add factor** | Adds the factor. |
-| <a id="project.groups.group-by"></a>**Group the scans by** | Shows only with two factors or more. It selects the factor of the project tree and of **Compare**. |
+| <a id="project.groups.group-by"></a>**Group the scans by** | Shows only with two factors or more. It selects the factor of the project line and of **Compare**. |
 | <a id="project.groups.close"></a>**Close** | Closes the window. |
 
 ### Rename a group or a factor
@@ -268,7 +336,7 @@ A group without scans goes away at once. **Delete factor...** removes the factor
 
 **Details**
 
-![An amber warning about small groups under the planned group sizes](img/09/group-sizes.png)
+![A warning about small groups under the planned group sizes](img/09/group-sizes.png)
 
 *Three planned groups of 3. No pair of them can reach an adjusted p below 0.05.*
 
@@ -276,21 +344,24 @@ The warning shows in three places:
 
 - In the dialog **New analysis project**, for the planned sizes that you type.
 - In the window **Groups and factors**, for the scans in each group now.
-- Above the table of the **Datasets** tab, for the scans in each group now.
+- Above the table **All scans**, for the scans in each group now.
 
-With two groups, the limit is 0.05 or more when both have 3 specimens or fewer. With three groups or more, the program uses the adjusted p-value of the pairs. These are the notes of the [Compare](#compare) tab, from the same calculation. [The test](#compare.test) explains the limit.
+With two groups, the limit is 0.05 or more when both have 3 specimens or fewer. With three groups or more, the program uses the adjusted p-value of the pairs. These are the notes of the step [Compare](#compare), from the same calculation. [The test](#compare.test) explains the limit.
 
 NOTE: **Compare** counts only the scans that have a value. A group can then be smaller than it is here.
 
-<a id="tabs.datasets"></a>
 <a id="scans"></a>
-## The Datasets tab
+## All scans
 
-**In short:** The **Datasets** tab shows one row for each scan: its group, its voxel size, its state and its count.
+**In short:** **All scans**, the last bar of the side panel, shows a table in the picture area. The table has one row for each scan: its group, its voxel size, its state and its count.
 
 **Details**
 
-The tab shows when a project is open. Click a scan name to open the scan. Then use the **3D view** and **Slice view** tabs.
+![The table of all scans in the picture area, and the steps in the side panel](img/09/datasets.png)
+
+*The table **All scans** of the demo project.*
+
+Click a scan name to open the scan. Then open the step that you want to work on.
 
 | Control | Function |
 |---|---|
@@ -303,7 +374,7 @@ The tab shows when a project is open. Click a scan name to open the scan. Then u
 |---|---|
 | <a id="scans.open"></a>**Scan** | The name. A click opens the scan. |
 | <a id="scans.level"></a>**Group** | A list. Choose the group of the scan. There is one column for each factor. |
-| <a id="scans.voxel"></a>**Voxel µm** | The edge of one voxel. "-" means that the files do not give it. Set it in the [Project section](#project.info.voxel). |
+| <a id="scans.voxel"></a>**Voxel µm** | The edge of one voxel. "-" means that the files do not give it. Set it in the [project line](#project.info.voxel). |
 | <a id="scans.resolution"></a>**Resolution** | The voxels across the smallest object at load step 1. See [The resolution check](#resolution-check). |
 | <a id="scans.labels"></a>**Labels** | "yes" when you painted voxels on this scan. |
 | <a id="scans.result"></a>**Segmentation** | The classifier version of the stored result, and "current" or "older". |
@@ -325,11 +396,11 @@ A line below the table names the class that the shown results counted.
 
 **In short:** **Run on all...** counts one scan after the other, so that you do not open each scan yourself.
 
-![The window Run on all scans over the table of the Datasets tab](img/09/run-all.png)
+![The window Run on all scans over the table of all scans](img/09/run-all.png)
 
 *The window **Run on all scans**. Two scans of the demo project have no result.*
 
-It needs a saved classifier in use and the smallest object of the project. It counts the class of [Count the class](#count.class), and the small window names it. A small window asks which scans to count. Each scan is counted with the same size limits, and each result is saved as with **Save result**. While the run goes, the progress shows above the table and the **Count** section is off. A scan that fails does not stop the run. The reason shows at the end.
+It needs a saved classifier in use and the smallest object of the project. It counts the class of [Count the class](#count.class), and the small window names it. A small window asks which scans to count. Each scan is counted with the same size limits, and each result is saved as with **Save result**. While the run goes, the progress shows above the table and the step **Count** is off. The closed bar **All scans** shows which scan is in work. A scan that fails does not stop the run. The reason shows at the end.
 
 | Control | Function |
 |---|---|
@@ -340,7 +411,7 @@ It needs a saved classifier in use and the smallest object of the project. It co
 | <a id="scans.run-all.stop"></a>**Cancel** (progress) | Stops the run. The scans that are finished stay saved. |
 | <a id="scans.run-all.close"></a>**Close** | Takes away the lines about the last run. |
 
-![The Datasets tab after a run: a line with the number of counted scans above the table](img/09/run-all-done.png)
+![The table of all scans after a run: a line with the number of counted scans above the table](img/09/run-all-done.png)
 
 *After a run of all scans. Each scan has a current result, and no count is reviewed.*
 
@@ -349,30 +420,6 @@ CAUTION: A new count replaces the stored result of the scan. The review decision
 A run does not change [drafts](#count.draft). A scan with a draft still shows the draft when you open it. Click **Discard draft** to see the new result.
 
 NOTE: The scans are loaded with your **Load options**. Set **Decimation** to **1** before the run, as for a single count.
-
-<a id="project.info"></a>
-### Project section
-
-**In short:** The **Project** section of the side panel shows the facts of the project.
-
-| Control | Function |
-|---|---|
-| <a id="project.info.folder"></a>**Folder** | The project folder. |
-| <a id="project.info.diameter"></a>**Smallest object** | Its diameter. When you change it, the size limits change, and stored results show as "older". |
-| <a id="project.info.voxel"></a>**Its voxel size** | The voxel size of the open scan at full resolution. Set it when the files do not give it. |
-| <a id="project.info.open"></a>**Open...** | Opens another project. |
-| <a id="project.info.save"></a>**Save** | Writes the project file. The program also saves each change of the project at once. |
-
-<a id="project.classifier"></a>
-### Classifiers section
-
-**In short:** The **Classifiers** section lists the saved classifiers, the newest first.
-
-| Control | Function |
-|---|---|
-| <a id="project.classifier.row"></a>Name and version | A click makes this version the classifier in use. |
-
-The word "in use" marks the classifier that the **Slice view** tab and the count use.
 
 <a id="scans.blind"></a>
 ## Hide the group names
@@ -383,48 +430,51 @@ The word "in use" marks the classifier that the **Slice view** tab and the count
 
 When you know the group, you can paint or decide in favour of the result that you expect. With hidden names, you cannot.
 
-![The project tree and the table with hidden group names](img/09/datasets-hidden.png)
+![The table with hidden group names](img/09/datasets-hidden.png)
 
 *Hidden group names. The scans have the names **Scan 01** to **Scan 12**, and the group column is gone.*
 
-- Turn it on or off with the check box in the **Datasets** tab, or with **Project** > **Hide group names**.
+- Turn it on or off with the check box above the table **All scans**, or with **Project** > **Hide group names**.
 - The neutral names are the same each time. Their order does not follow the groups.
 - The **Dataset** section and the status bar use the neutral name too.
 
-CAUTION: The **Compare** tab still shows the groups. An exported comparison table, the project folder and the log file hold the real names.
+CAUTION: The step **Compare** still shows the groups. An exported comparison table, the project folder and the log file hold the real names.
 
 <a id="train"></a>
-## Train a classifier
+## Step 2, Train
 
-**In short:** A classifier gives a class to each voxel. You paint some voxels of each class on slice images, and the program learns from them. The controls are on the **Slice view** tab.
+**In short:** A classifier gives a class to each voxel. You paint some voxels of each class on slice images, and the program learns from them.
 
 **Details**
 
-![The Slice view tab after training: painted strokes and the prediction on a slice, with the sections Classifier and Training](img/09/train.png)
+![The step Train after a training: painted strokes and the prediction on a slice](img/09/train.png)
 
 *Three classes after some strokes. The strong colours are painted voxels. The light colours are the prediction.*
 
 NOTE: The classifier uses the grey values as they are stored. Reconstruct all scans of a project with the same settings, so that one material has the same grey value in each scan. The program [checks the grey scales](#train.grey) and warns you.
 
-1. Open a scan of the project.
-2. In the **Classifier** section, turn on **Paint**.
+1. Open a scan of the project, then open the step **2 Train**.
+2. Click **Paint** or **Brush**. The brush is on until you press `Esc`, open another step or select another tab.
 3. Click the class **Particle** and drag on some particles.
 4. Press `2` with the pointer on the slice image. Paint some voxels of the specimen.
 5. Press `3`. Paint some background. Include places near the particles and near the specimen.
-6. Look at the prediction. Paint more where it is wrong.
-7. Move to other slices and to other scans, and paint there too.
-8. Click **Save as new version**, or **Save as v2** and so on.
+6. Click **Live update** or **Train now**. Training never starts by itself.
+7. Look at the prediction. Paint more where it is wrong.
+8. Move to other slices and to other scans, and paint there too.
+9. Click **Save as new version**, or **Save as v2** and so on.
 
 The program saves the painted voxels, the class names and the class colours in the project by itself. It does not save the classifier by itself.
 
 NOTE: A classifier can count before you save it, and without a project. To store that count in a project, save the classifier.
 
 <a id="train.classifier"></a>
-### Classifier section
+### Classes, brush and overlays
+
+The controls **Name**, **This slice** / **3-D ball**, **Uncertainty**, **Wipe line** and **overlay opacity** are under **Advanced**.
 
 | Control | Function |
 |---|---|
-| <a id="train.paint"></a>**Paint** | On: the left button paints on the slice. Off: the measuring tools work. |
+| <a id="train.paint"></a>**Paint** | On: the left button paints on the slice. Off: the mouse moves the picture. |
 | <a id="train.name"></a>**Name** | The name under which the classifier is saved. |
 | <a id="train.class"></a>Class row | A click makes the class active. The number keys `1` to `9` do the same while the pointer is on the slice image. |
 | <a id="train.class.color"></a>Colour square | The colour of the class. |
@@ -432,7 +482,7 @@ NOTE: A classifier can count before you save it, and without a project. To store
 | <a id="train.class.add"></a>**Add class...** | Adds a class. |
 | <a id="train.class.rename"></a>**Rename** | Gives the active class a new name. |
 | <a id="train.class.remove"></a>**Remove** | Removes the active class and its painted voxels. The program asks first. |
-| <a id="train.tool"></a>**Brush** / **Eraser** | The brush paints the active class. The eraser removes labels. |
+| <a id="train.tool"></a>**Brush** / **Eraser** | The brush paints the active class. The eraser removes labels. A click on one of them also turns **Paint** on. |
 | <a id="train.brush"></a>**brush radius, voxels** | 0.5 to 60. `Shift` + wheel on the slice image changes it too. |
 | <a id="train.paint-in"></a>**This slice** / **3-D ball** | A flat disc on one slice, or a ball through several slices. |
 | <a id="train.overlay.labels"></a>**Labels** | Shows the painted voxels. |
@@ -459,7 +509,7 @@ Use it to compare the prediction with the data below it, at the same place and t
 
 *The line has a round handle near the bottom. The painted voxels stay on both sides.*
 
-1. In the **Overlay** row of the **Classifier** section, click **Wipe line**. The program turns **Prediction** on when **Prediction** and **Uncertainty** are both off.
+1. Click **Advanced**. In the **Overlay** row, click **Wipe line**. The brush goes off: one tool is on at a time. The program turns **Prediction** on when **Prediction** and **Uncertainty** are both off.
 2. Put the pointer on the round handle. The pointer changes into a double arrow.
 3. Drag the handle to the left or to the right. The line follows.
 
@@ -469,7 +519,7 @@ Use it to compare the prediction with the data below it, at the same place and t
 
 The line works in the XY, XZ and YZ planes and in each pane of the **Ortho** layout. Each plane has its own line. The line stays at the same place of the view when you step through the slices, zoom or move the image.
 
-A press on the handle always moves the line. It does not paint, measure or move the crosshair, also while **Paint** is on. Everywhere else, also on the line itself, the brush and the tools work as usual. A stroke that starts next to the handle goes on across it.
+A press on the handle moves the line. A drag on another place moves the picture. `Esc`, another step or another tab takes the line away.
 
 The classes have a function in the count:
 
@@ -477,13 +527,13 @@ The classes have a function in the count:
 - A class with "specimen" in its name gives the surface area of the specimen.
 
 <a id="train.features"></a>
-### Features section
+### Features
 
-**In short:** A feature is one measurement around each voxel, for example the grey value after smoothing. The classifier uses the features to tell the classes apart. The start selection is a good first choice.
+**In short:** The features are under **Advanced**. A feature is one measurement around each voxel, for example the grey value after smoothing. The classifier uses the features to tell the classes apart. The start selection is a good first choice.
 
-![The Features section with its grid of kinds and sizes](img/09/train-features.png)
+![The features with their grid of kinds and sizes](img/09/train-features.png)
 
-*The **Features** section: kinds in the rows, sizes in micrometres in the columns.*
+*The features: kinds in the rows, sizes in micrometres in the columns.*
 
 | Control | Function |
 |---|---|
@@ -505,20 +555,20 @@ The classes have a function in the count:
 
 The program averages blocks of 2, 4, 8 or 16 voxels on each axis, computes the feature on this copy and enlarges the result again. The values are close to the values on the full volume, but not equal.
 
-![The Features section with sizes of 16 voxels turned on](img/09/train-large.png)
+![The features with sizes of 16 voxels turned on](img/09/train-large.png)
 
 *On this scan the last column is 160 µm, that is 16 voxels. These features are computed on a copy of a quarter of the size on each axis.*
 
-A classifier that was saved before this rule keeps the old computation, so it gives the same classes as before. The **Features** section then says so. To use the new computation, change a feature and train again.
+A classifier that was saved before this rule keeps the old computation, so it gives the same classes as before. A line below the grid then says so. To use the new computation, change a feature and train again.
 
 NOTE: A classifier that uses large sizes and was saved by this version gives slightly different classes in an older RVox version.
 
-NOTE: Painted voxels of scans with different voxel sizes are not mixed for a large size when only one of the sizes is computed on a copy. The line in the **Training** section then names these scans.
+NOTE: Painted voxels of scans with different voxel sizes are not mixed for a large size when only one of the sizes is computed on a copy. A line below **Training** then names these scans.
 
 NOTE: Large sizes still take more time than small sizes.
 
 <a id="train.training"></a>
-### Training section
+### Training
 
 | Control or line | Function |
 |---|---|
@@ -530,8 +580,11 @@ NOTE: Large sizes still take more time than small sizes.
 | <a id="train.weakest"></a>**Weakest class** | The class that is wrong most often. Paint more of it. |
 | <a id="train.device"></a>**Runs on** | The graphics card or the processor, and the time for one slice. |
 | <a id="train.cancel"></a>**Cancel** | Stops a long training. **Live update** stays on. |
-| <a id="train.predict"></a>**Count this scan (3D tab)** | Goes to the **3D view** tab. There, use [Count from the classifier result](#count.from-classifier). |
+| <a id="train.predict"></a>**Count this scan** | Opens the step **4 Count**. There, use [Count from the classifier result](#count.from-classifier). |
 | <a id="train.save"></a>**Save as new version** | Stores the classifier as the next version. The button shows the number, for example **Save as v2**. Older versions stay. See the warning below. |
+| <a id="predict.show"></a>**Show in 3D** | Shows the classes in the 3D view. See [Show the prediction in 3D](#predict). |
+| <a id="project.classifier"></a>**Saved versions** | With a project: the saved classifiers, the newest first. The words "in use" mark the one that the program uses. |
+| <a id="project.classifier.row"></a>Name and version | A click makes this version the classifier in use. |
 
 **Strokes that are not trained.** Strokes that you paint while **Live update** is off are not in the classifier. A warning below the save button then says: **The classifier does not include the latest strokes. Turn on Live update to train it.** When you save the classifier at that time, the status bar says that the saved version does not include the latest strokes. The program does not keep this warning after you close it.
 
@@ -548,20 +601,20 @@ Training needs painted voxels of two classes or more. The classifier also learns
 **Read the out-of-bag check with care.** The classifier is a set of decision trees. Each tree learns from a part of the painted voxels and is tested on the rest. The line gives the share of right answers in these tests. It reads too high: painted voxels next to each other are very similar, so the test voxels are almost like the training voxels. For a more honest number, use the [Honest check](#train.check).
 
 <a id="train.check"></a>
-### Honest check
+## Step 3, Check
 
 **In short:** The check leaves whole painted areas, or a whole scan, out of the training and then classifies them. The number that it shows is closer to what the classifier does on new data.
 
 **Details**
 
-![The Honest check with the scores of held-out strokes: a line with the share of right answers, the number of voxels and strokes, a table by class and a table of answers](img/09/train-check.png)
+![The step Check with the scores of held-out strokes: a line with the share of right answers, the number of voxels and strokes, a table by class and a table of answers](img/09/train-check.png)
 
 *The score on held-out strokes, with the numbers of each class below it.*
 
 A **stroke** here is a group of painted voxels of one class that touch each other. Two brush strokes that touch count as one, because their voxels are almost the same.
 
 1. Paint two or more separate strokes of each class. Three or more are better.
-2. In the **Training** section, click **Check held-out strokes**. A progress bar shows. You can use the program during the check.
+2. Open the step **3 Check** and click **Check held-out strokes**. A progress bar shows. You can use the program during the check.
 3. Read the line with the share of right answers, and the number of voxels and strokes below it.
 
 The program makes up to 5 trainings. Each one leaves out some strokes and then classifies them. So each stroke is tested one time. A class with one stroke cannot be tested; a warning names it.
@@ -590,11 +643,11 @@ NOTE: The check still uses voxels that you chose. It does not tell how good the 
 <a id="train.grey"></a>
 ### Grey-scale check
 
-**In short:** The program compares the grey scale of the open scan with the scans that the classifier learned from. When they differ, an amber warning shows with the numbers. The program changes no grey value.
+**In short:** The program compares the grey scale of the open scan with the scans that the classifier learned from. When they differ, a warning shows with the numbers. The program changes no grey value.
 
 **Details**
 
-![An amber warning about other grey values in the Training section](img/09/train-grey.png)
+![A warning about other grey values in the step Check](img/09/train-grey.png)
 
 *The open scan has higher grey values than the scans that the classifier learned from.*
 
@@ -604,11 +657,11 @@ When the log file of the scanner gives the grey window of the reconstruction, th
 
 The warning shows:
 
-- in the **Training** section,
-- in the **Prediction** section of the **3D view** tab,
+- in the step **Check**, and in the line below its bar when the step is closed,
+- in the step **Train** while it shows the 3D view,
 - in the status bar, also when a count starts,
 - in the window **Run on all scans** and in its list after the run,
-- in the column [Grey values](#scans.grey) of the **Datasets** tab.
+- in the column [Grey values](#scans.grey) of the table **All scans**.
 
 When it warns, check that the scans were reconstructed with the same settings. When the settings differ, reconstruct them again. A count on a scan with another grey scale can be wrong.
 
@@ -617,23 +670,24 @@ NOTE: A warning is not proof. A specimen with denser material also moves the mat
 <a id="predict"></a>
 ## Show the prediction in 3D
 
-**In short:** The classifier can give a class to each voxel of the whole scan. The **3D view** tab then shows the classes in their colours. You can export the classes and a mask of each class. The section **Prediction** is below the **Camera** section.
+**In short:** The classifier can give a class to each voxel of the whole scan. Click **Show in 3D** in the step **2 Train**. The 3D view then shows the classes in their colours. You can export the classes and a mask of each class.
 
 **Details**
 
-![The 3D view with the classes of the prediction in their colours, and the section Prediction](img/09/predict-3d.png)
+![The step Train with the 3D view: the classes of the prediction in their colours](img/09/predict-3d.png)
 
 *The built-in phantom, cut in half by the clip box. The classes of the prediction are in their colours. A box at the top left of the picture names them.*
 
 You need a classifier that is trained in this session, or a saved classifier of the project. You do not need a project. You do not need to save the classifier.
 
-1. Train a classifier. See [Train a classifier](#train).
-2. Open the **3D view** tab.
-3. In the **Prediction** section, click **Show prediction in 3D**. The picture fills with the class colours, from the front. A progress bar shows. You can use the program during the work.
+1. Train a classifier. See [Step 2, Train](#train).
+2. Click **Show in 3D**. The program starts the prediction when there is none of this classifier.
+3. Look at the picture. It fills with the class colours, from the front. A progress bar shows. You can use the program during the work.
 4. Wait until the box at the top left of the picture shows **Colours: prediction**.
 5. Clear the check box of a class to hide its colour.
    To see objects inside other material, turn on **Show only the checked classes** and clear the check box of the outer class.
-6. Change the clip box, or carve the volume, to look inside. The colours are cut away with the data.
+6. Change the clip box on the **3D view** tab, or carve the volume, to look inside. The colours are cut away with the data.
+7. Click **Back to the slices** to paint again.
 
 The program starts this work only when you click.
 
@@ -645,7 +699,7 @@ The parts inside the clip box come first, and of these the parts near the middle
 
 *The box at the top left shows how much of the scan has a class.*
 
-**A part of the scan.** Make the clip box smaller to look at one part of the scan. Then keep **Only inside the clip box** selected. The program classifies only the voxels in the box. This takes less time. The **Prediction** section shows which box has classes. All other voxels have no class. If you make the clip box larger later, make the prediction again.
+**A part of the scan.** Make the clip box smaller to look at one part of the scan. Then keep **Only inside the clip box** selected. The program classifies only the voxels in the box. This takes less time. A line shows which box has classes. All other voxels have no class. If you make the clip box larger later, make the prediction again.
 
 ![The same phantom with Show only the checked classes: three objects in the colour of their class](img/09/predict-only.png)
 
@@ -654,8 +708,8 @@ The parts inside the clip box come first, and of these the parts near the middle
 | Control or line | Function |
 |---|---|
 | <a id="predict.clip"></a>**Only inside the clip box** | Classifies only the voxels in the clip box. It is selected at the start. It is grey while the clip box has the size of the scan: the program then classifies the whole scan. |
-| <a id="predict.run"></a>**Show prediction in 3D** | Classifies the loaded scan, or the part in the clip box, and shows the result. After the first time, the button is **Make the prediction again**. |
-| <a id="predict.cancel"></a>**Cancel** | Stops the work. The voxels that have a class keep it. The section shows **Not complete** and how much is done. You cannot export this result. |
+| <a id="predict.run"></a>**Show prediction in 3D** | Shows after **Show in 3D** when there is no prediction yet. Classifies the loaded scan, or the part in the clip box, and shows the result. After the first time, the button is **Make the prediction again**. |
+| <a id="predict.cancel"></a>**Cancel** | Stops the work. The voxels that have a class keep it. The step shows **Not complete** and how much is done. You cannot export this result. |
 | <a id="predict.part"></a>**Only the box ...** or **Not complete** | Shows which part of the scan has classes. This line is not there when the whole scan has classes. |
 | <a id="predict.state"></a>**Current** or **Not current** | **Not current** shows when the classifier changed after the prediction was made. Make the prediction again. |
 | <a id="predict.layer"></a>**Colours in 3D** | Selects the colours of the picture: **Prediction**, **Objects** (picked or counted objects) or **None**. |
@@ -664,12 +718,12 @@ The parts inside the clip box come first, and of these the parts near the middle
 | <a id="predict.opacity"></a>**Opacity** | How strongly the colours cover the volume. |
 | <a id="predict.export"></a>**Export prediction...** | Opens the window [Export the prediction](#predict.export.start). |
 
-The colours are those of the classes on the **Slice view** tab. A class with "background" or the word "air" in its name is not checked at the start. A class that is not checked has no colour. Its voxels still show as the transfer function gives them. **Show only the checked classes** removes these voxels from the picture.
+The colours are those of the classes in the step **Train**. A class with "background" or the word "air" in its name is not checked at the start. A class that is not checked has no colour. Its voxels still show as the transfer function gives them. **Show only the checked classes** removes these voxels from the picture.
 
 In the modes MIP, minimum and average, the first coloured class on each line of sight gives the colour. Clear the check box of an outer class to see the colour of an inner class.
 
 <a id="predict.reduced"></a>
-**A large scan and a full graphics card.** The colours need one byte of graphics memory for each voxel, in addition to the scan. When the card has no room for that, the program makes the colours at half the resolution, or less. A line in the section and the status line say so. A block of voxels takes one colour. When the block holds several classes, the class of [Count the class](#count.class) wins, then the other classes, then the specimen, then the background. So small objects do not vanish, but they can look a little larger. The slice view, the counts, the measurements and the exports keep the full resolution. The same applies to the colours of counted and picked objects. There, the selected object wins, then a clump, a picked, a found and a rejected object.
+**A large scan and a full graphics card.** The colours need one byte of graphics memory for each voxel, in addition to the scan. When the card has no room for that, the program makes the colours at half the resolution, or less. A line in the step and the status line say so. A block of voxels takes one colour. When the block holds several classes, the class of [Count the class](#count.class) wins, then the other classes, then the specimen, then the background. So small objects do not vanish, but they can look a little larger. The slices, the counts, the measurements and the exports keep the full resolution. The same applies to the colours of counted and picked objects. There, the selected object wins, then a clump, a picked, a found and a rejected object.
 
 The picture has room for one set of colours. The newest action decides: a new prediction shows the prediction, and a pick or a count shows the objects. The box at the top left of the picture says which colours you see.
 
@@ -688,7 +742,7 @@ NOTE: The prediction has the resolution of the loaded volume. With a decimation 
 
 **Details**
 
-1. Click **Export prediction...** in the **Prediction** section.
+1. In the step **2 Train**, click **Show in 3D**, then click **Export prediction...**.
 2. Select **Class map**, **Masks** or both.
 3. Select the **Format**.
 4. Read the size of the files.
@@ -704,7 +758,7 @@ NOTE: The prediction has the resolution of the loaded volume. With a decimation 
 | <a id="predict.export.masks"></a>**Masks** | One volume for each class. A voxel is 255 when it has the class, else 0. |
 | <a id="predict.export.format"></a>**Format** | **TIFF slices**: one 8-bit file for each XY slice. **NRRD files**: one file for each volume. |
 | <a id="predict.export.close"></a>**Close** | Closes the window. No file is written. |
-| <a id="predict.export.cancel"></a>**Cancel** | In the **Prediction** section, during an export. Stops the export and deletes its unfinished folder. |
+| <a id="predict.export.cancel"></a>**Cancel** | In the step **Train**, during an export. Stops the export and deletes its unfinished folder. |
 
 With **TIFF slices**, the folder holds these files. The slices have the numbers of the program, from 0.
 
@@ -729,34 +783,34 @@ NOTE: The files are not compressed. A large scan needs much space. The program c
 NOTE: The program does not export class probabilities.
 
 <a id="count"></a>
-## Count objects
+## Step 4, Count
 
-**In short:** Count the particles of the open scan on the **3D view** tab. Pick them with the mouse, or count them from the classifier result. The sections **Pick**, **Count** and **Review** are below the **Camera** section.
+**In short:** The step **4 Count** counts the particles of the open scan. Count them from the classifier result, or pick them with the mouse in the 3D view.
 
 **Details**
 
-![The 3D view with three picked objects and the sections Pick and Count](img/09/count.png)
+![The step Count with three picked objects in the 3D view](img/09/count.png)
 
 *The built-in phantom in **Isosurface** mode: three objects are picked (amber).*
 
 There are two ways to count:
 
-- **Pick**: click some particles, then let the program find the others. This needs no classifier and no project.
 - **Classifier**: the program gives a class to each voxel of the scan and makes objects of one class. You [choose the class](#count.class). This needs a trained classifier.
+- **By hand**: pick some particles, then let the program find the others. This needs no classifier and no project.
 
 <a id="count.pick"></a>
-### Pick section
+### Pick by hand
 
-**In short:** Pick particles in the 3D view with the wand or the spray. Then **Find all like these** finds more.
+**In short:** Click **By hand** in the step **Count**. Pick particles in the 3D view with the wand or the spray. Then **Find all like these** finds more.
 
-1. Set **Render** > **Mode** so that you see the particles. **Isosurface** works well. See [Mode](02-3d-view.md#render.mode).
+1. On the **3D view** tab, set **Mode** in the **Render** section so that you see the particles. Then go back to the **Analysis** tab. **Isosurface** works well. See [Mode](02-3d-view.md#render.mode).
 2. Click **Wand** and click a few particles. Or click **Spray** and drag over many particles.
 3. Click **Find all like these**.
 4. Click **Erase** and click the objects that are wrong.
 
 | Control | Function |
 |---|---|
-| <a id="count.pick.orbit"></a>**Orbit** | The left button turns the view. |
+| <a id="count.pick.orbit"></a>**Orbit** | No tool is on: the left button turns the view. `Esc` does the same. |
 | <a id="count.pick.wand"></a>**Wand** | A click picks one particle. It starts at the brightest voxel behind the surface that you click. |
 | <a id="count.pick.spray"></a>**Spray** | A drag picks all particles under the brush. |
 | <a id="count.pick.erase"></a>**Erase** | A click takes a picked or found object away. |
@@ -770,7 +824,7 @@ There are two ways to count:
 | <a id="count.pick.clear"></a>**Clear** | Removes all picked and found objects. The program asks first. |
 | <a id="count.pick.cancel"></a>**Cancel** | Stops a search. |
 
-While a pick tool is on, `Alt` + left drag turns the view. The right and middle buttons move it. `Shift` still carves and `L` still moves the light.
+While a pick tool is on, hold `Space` and drag to turn the view (`Alt` + left drag does the same). The right and middle buttons move it. `Shift` still carves and `L` still moves the light.
 
 **Where the search looks.** With **Pick and find only what I can see** on, **Find all like these** takes an object only when its centre is visible: inside the clip box, in front of the cutting plane, and shown by the transfer function. An object that is taken is taken whole, also when a part of it is clipped. Turn the option off to search the whole scan. The status line says how many objects the program found and where it looked.
 
@@ -779,30 +833,30 @@ While a pick tool is on, `Alt` + left drag turns the view. The right and middle 
 *The volume is clipped. The program found objects only in the part that is visible.*
 
 <a id="count.result"></a>
-### Count section
+### The count
 
 **In short:** The large number is the number of particles. The lines below it say where the number comes from.
 
-![The Count section with the size histogram, and the Review section with the object table](img/09/count-panel.png)
+![The step Count with the size histogram and the tools under By hand](img/09/count-panel.png)
 
-*The **Count** and **Review** sections after a search of the whole scan. The program found 4 more objects, which this view does not show. The shape rules reject them, so the count stays 3.*
+*The step **Count** after a search of the whole scan, with **By hand** open. The program found 4 more objects, which this view does not show. The shape rules reject them, so the count stays 3.*
 
 | Control or line | Function |
 |---|---|
 | <a id="count.total"></a>Large number | The particles. A clump counts as its estimated number. |
 | <a id="count.lines"></a>**Picked by you**, **Found by the program**, **In n clumps**, **Rejected**, **To review** | Where the number comes from. |
-| <a id="count.histogram"></a>Histogram | The diameter of each object. Amber bars are in the limits for one particle. Drag the two white lines to set the limits. |
+| <a id="count.histogram"></a>Histogram | The diameter of each object. The bright bars are in the limits for one particle. Drag the two white lines to set the limits. |
 | <a id="count.limit.min"></a>**One particle:** first field | The smallest diameter of one particle. Smaller objects are debris and do not count. |
 | <a id="count.limit.max"></a>**One particle:** second field | The largest diameter of one particle. Larger objects are clumps. An object below this limit can be a clump too: see [How the program classes an object](#count.classes). |
-| <a id="count.tiling"></a>Block line | The classifier count works in blocks. The line says how many objects are near block borders or are very large. Nothing is counted twice. |
+| <a id="count.tiling"></a>Block line (under **Advanced**) | The classifier count works in blocks. The line says how many objects are near block borders or are very large. Nothing is counted twice. |
 | <a id="count.from-classifier"></a>**Count from the classifier result** | Counts the whole scan. There are two steps: a class for each voxel, then the objects. See [Which classifier counts](#count.which). |
 | <a id="count.class"></a>**Count the class** | The class whose voxels are the objects. See [The class that is counted](#count.class-choice). |
 | <a id="count.cancel"></a>**Cancel** | Stops the count. |
 | <a id="count.save"></a>**Save result** | Stores the objects and the count in the project. It needs a project scan. The button is grey when the count cannot be stored, and a line says why. |
 | <a id="count.export"></a>**Export table...** | Writes the object table as a CSV file. The last columns hold the limits of the count. |
-| <a id="count.export.volume"></a>**Export object volume...** | Writes a volume with the id of the object in each voxel. See [Export the object volume](#count.objects-volume). |
+| <a id="count.export.volume"></a>**Export object volume...** (under **Advanced**) | Writes a volume with the id of the object in each voxel. See [Export the object volume](#count.objects-volume). |
 | <a id="count.method"></a>Method line | Says if the table comes from picks or from a classifier version. |
-| <a id="count.legend"></a>Colours | Amber: picked. Pale blue: found. Violet: clump. Grey: rejected. White: selected. |
+| <a id="count.legend"></a>Colours | Amber: picked. Pale blue: found. Violet: clump. Grey: rejected. White: selected. Another [palette](07-menus-and-tools.md#menu.view.palette) has other colours. The legend shows them. |
 
 CAUTION: Only **Save result** makes a count a result. Compare uses results only. After a decision in the review, click **Save result** again. Without a project, the program does not keep a count at all.
 
@@ -813,9 +867,9 @@ CAUTION: Only **Save result** makes a count a result. Compare uses results only.
 
 The list shows the classes of the classifier that counts. At the start it shows the class **Particle**. Without a class of that name, it shows a class with "particle", "grain" or "object" in its name, else the second class. Choose another class when your objects are in that class.
 
-The program keeps the choice for the classifier, with all its versions. In a project, the choice is in the project. **Run on all** uses it. A saved result records the name of the class. The **Datasets** tab and [Where the numbers come from](#compare.sources) show it.
+The program keeps the choice for the classifier, with all its versions. In a project, the choice is in the project. **Run on all** uses it. A saved result records the name of the class. The table **All scans** and [Where the numbers come from](#compare.sources) show it.
 
-- When the class is renamed or removed in a newer version, an amber line says so. The program counts nothing until you choose a class.
+- When the class is renamed or removed in a newer version, a warning says so. The program counts nothing until you choose a class.
 - After you choose another class, the stored results of the other class show as older. Count those scans again.
 - Without a project, the size limits that the program took from the objects of the other class do not fit. The next count takes new limits. Limits that you set stay.
 
@@ -826,17 +880,17 @@ The program keeps the choice for the classifier, with all its versions. In a pro
 
 **Details**
 
-![The Count section with the line about the draft and the button Discard draft, and the Datasets table with the word draft in the Count column](img/09/count-draft.png)
+![The step Count with the line about the draft and the button Discard draft, and the table All scans with the word draft in the Count column](img/09/count-draft.png)
 
-*Left: the **Count** section of a scan with a draft. Right: the **Datasets** tab marks the scan.*
+*Left: the step **Count** of a scan with a draft, with **Advanced** open. Right: the table **All scans** marks the scan.*
 
 The program writes the draft after each step: a pick, a search, a decision in the review, a changed limit, a finished count. A draft holds the picked objects, the decisions and the mark **I checked this count**. When you open the scan again, the draft comes back. **Undo** cannot take back the steps from before.
 
 | Control or line | Function |
 |---|---|
-| Line **Draft, not saved** | Says that the count is kept but is not a result. It gives the count of the saved result, when there is one. |
+| Line **Draft, not saved** (under **Advanced**) | Says that the count is kept but is not a result. It gives the count of the saved result, when there is one. |
 | <a id="count.draft.discard"></a>**Discard draft** | Removes the draft after a question. The saved result of the scan shows again. |
-| <a id="count.draft.load"></a>**Load draft** | Shows when objects are on the screen and the scan has a draft too. It drops those objects and shows the draft. |
+| <a id="count.draft.load"></a>**Load draft** | Shows when objects are on the screen and the scan has a draft too. It drops those objects and shows the draft. This line is at the top of the step, because your new work is not kept until you decide. |
 
 **Save result** stores the count and removes the draft. **Compare**, **Run on all** and the marks of the scan never use a draft as a result.
 
@@ -846,9 +900,9 @@ The program writes the draft after each step: a pick, a search, a decision in th
 - The limits that you set are kept for the whole project, not for each scan.
 
 <a id="count.which"></a>
-**Which classifier counts.** The count uses the classifier of this session: the one that you trained on the **Slice view** tab, also when it is not saved. Without one, it uses the classifier in use from the project. The line under the button says which one counts.
+**Which classifier counts.** The count uses the classifier of this session: the one that you trained in the step **Train**, also when it is not saved. Without one, it uses the classifier in use from the project. The line under the button says which one counts.
 
-![The Count section after a count with a classifier that is not saved: a line names the classifier, Save result is grey and a line says why](img/09/count-unsaved.png)
+![The step Count after a count with a classifier that is not saved: a line names the classifier, Save result is grey and a line says why](img/09/count-unsaved.png)
 
 *A count without a project. **Save result** is grey, and the line below says why.*
 
@@ -872,18 +926,21 @@ The volume of one particle is the middle value of the volumes of the single part
 
 An object below the second size limit is a clump when its volume is above 1.6 times the volume of one particle. In the example, that is above 4000 µm³. A larger second limit does not change this.
 
+<a id="count.clump-rule"></a>
+**Clump rule.** The switch **Clump rule** under **Advanced** turns the rule about 1.6 times the volume off. Then only the second size limit makes a clump. The rule is on at the start. The project keeps your choice, and the origin of the numbers says when the rule is off.
+
 An object that you pick counts as a particle, or as a clump when it is one.
 
 <a id="count.shape"></a>
 ### Shape limits
 
-**In short:** Two limits on the shape decide which objects are not a single particle. Click **Shape limits** in the **Count** section to see them and to change them.
+**In short:** Two limits on the shape decide which objects are not a single particle. Click **Advanced** in the step **Count**, then **Shape limits**, to see them and to change them.
 
 **Details**
 
-![The Shape limits part of the Count section: a histogram of sphericity and one of elongation, each with a white limit line](img/09/count-shape.png)
+![The Shape limits in the step Count: a histogram of sphericity and one of elongation, each with a white limit line](img/09/count-shape.png)
 
-*The two shape limits. Amber bars are inside the limit. Grey bars are objects that the limit takes out.*
+*The two shape limits. Bright bars are inside the limit. Grey bars are objects that the limit takes out.*
 
 The heading shows both limits also when the part is closed, because they always act.
 
@@ -903,7 +960,7 @@ The number after each field says how many objects that limit takes out. That num
 
 The limits act on the objects that the program found. An object that you picked stays a particle or a clump. An object that you accepted or rejected keeps your decision.
 
-The limits are stored with the result. They show in **Where the numbers come from** on the **Compare** tab, and in each exported table. An exported object table has one column for each limit.
+The limits are stored with the result. They show in **Where the numbers come from** in the step **Compare**, and in each exported table. An exported object table has one column for each limit.
 
 <a id="count.surface"></a>
 ### Surface rule
@@ -912,12 +969,12 @@ The limits are stored with the result. They show in **Where the numbers come fro
 
 **Details**
 
-![The 3D view with the objects of a classifier count: objects that the surface rule leaves out are red, and the Surface rule part of the Count section is open](img/09/count-surface.png)
+![The 3D view with the objects of a classifier count: objects that the surface rule leaves out are red, and the Surface rule in the step Count is open](img/09/count-surface.png)
 
 *The rule **Only objects near the specimen**. The object that floats away from the specimen is red: it does not count.*
 
 1. Train a classifier with a class that has "specimen" in its name. Paint the surface of the specimen too.
-2. Open **Surface rule** in the **Count** section.
+2. In the step **Count**, click **Advanced**, then **Surface rule**.
 3. Select **Only objects near the specimen** or **Only objects away from the specimen**.
 4. Set the **distance**.
 5. Click **Count from the classifier result**. When a count is on the screen already, the program makes its objects again at once.
@@ -951,7 +1008,7 @@ When the program makes the objects again, it keeps your review decisions for the
 *The window says the size of the files and their bits.*
 
 1. Count or pick the objects.
-2. Click **Export object volume...** in the **Count** section.
+2. In the step **Count**, click **Advanced**, then **Export object volume...**.
 3. Select the **Format**.
 4. Read the size of the files.
 5. Click **Choose folder and export...** and select a folder. The program makes a new folder **objects-volume** in it.
@@ -961,7 +1018,7 @@ When the program makes the objects again, it keeps your review decisions for the
 | <a id="count.export.volume.format"></a>**Format** | **TIFF slices**: one file for each XY slice. **NRRD file**: one file for the volume. |
 | <a id="count.export.volume.start"></a>**Choose folder and export...** | Asks for the folder and writes the files. |
 | <a id="count.export.volume.close"></a>**Close** | Closes the window. No file is written. |
-| <a id="count.export.volume.cancel"></a>**Cancel** | In the **Count** section, during an export. Stops it and deletes its unfinished folder. |
+| <a id="count.export.volume.cancel"></a>**Cancel** | In the step **Count**, during an export. Stops it and deletes its unfinished folder. |
 
 ```text
 objects-volume/
@@ -977,9 +1034,13 @@ The files have the size of the loaded volume. With a decimation above 1, they ar
 The voxels of a classifier count are made again from the classes of the count, so the export takes about as long as the object step of a count. A stored picked result keeps no voxels: pick the objects again to export them. The program writes the info file last. A folder with the file `EXPORT-NOT-COMPLETE.txt` is not complete.
 
 <a id="count.review"></a>
-### Review section
+## Step 5, Review
 
 **In short:** The review queue holds the objects that the program is not sure about: clumps and objects near a limit. Decide about each one.
+
+![The step Review with the queue and the table of all objects](img/09/review.png)
+
+*The step **Review**. The table lists all objects of the count.*
 
 1. Click an object in the queue. The views move to it.
 2. Press `A` to accept it, or `R` to reject it.
@@ -1001,15 +1062,15 @@ A count is **reviewed** when no object waits and you decided about at least one 
 
 NOTE: The mark **I checked this count** goes away when you change the size limits or add or remove objects, because the count is then another one. Click **Save result** to keep the mark.
 
-<a id="tabs.compare"></a>
+<a id="compare.step"></a>
 <a id="compare"></a>
-## Compare groups
+## Step 6, Compare
 
-**In short:** The **Compare** tab shows one dot for each specimen, the middle value of each group, and a test.
+**In short:** The step **6 Compare** shows one dot for each specimen, the middle value of each group, and a test.
 
 **Details**
 
-![The Compare tab: dot plot, test, pair table and the side panel](img/09/compare.png)
+![The step Compare: dot plot, test, pair table and the side panel](img/09/compare.png)
 
 *Particles per specimen in three groups. The hollow dot comes from an older result. Two scans of group C have no result.*
 
@@ -1023,15 +1084,15 @@ Each scan is one specimen and gives one value. Two scans of the same specimen ar
 | <a id="compare.reviewed"></a>**Only reviewed counts** | Leaves out the scans whose count you did not review. |
 | <a id="compare.current"></a>**Only current results** | Leaves out the results of an older classifier or other rules. |
 | <a id="compare.export"></a>**Export table...** | Writes the values, the group numbers, the test and the origin of the numbers as a CSV file. |
-| <a id="compare.stale"></a>Amber warning | Some values are older. Count those scans again before you compare. |
+| <a id="compare.stale"></a>Warning | Some values are older. Count those scans again before you compare. |
 | <a id="compare.plot"></a>Dot plot | One dot for each specimen. The line is the middle value (median) of the group. A click on a dot opens the scan. |
 | <a id="compare.legend"></a>Legend | Filled dot: current result. Hollow dot: older result. Diamond: picked by hand. |
-| <a id="compare.sources"></a>**Where the numbers come from** | The kind of count, the classifier, the counted class, the rules, the filters and the scans. Each exported table holds these lines. |
+| <a id="compare.sources"></a>**Where the numbers come from** (under **Advanced**) | The kind of count, the classifier, the counted class, the rules, the filters and the scans. Each exported table holds these lines. |
 
-The same controls are also in the **Compare** section of the side panel.
+The choices are above the plot and in the side panel.
 
 <a id="compare.drafts"></a>
-**Drafts.** When a scan has a [draft](#count.draft), an amber line above the plot says how many scans have one. The plot and the test use saved results only. An exported table says the same.
+**Drafts.** When a scan has a [draft](#count.draft), a warning above the plot says how many scans have one. The plot and the test use saved results only. An exported table says the same.
 
 | Measure | Meaning |
 |---|---|
@@ -1048,7 +1109,7 @@ The same controls are also in the **Compare** section of the side panel.
 
 **Details**
 
-![The Compare tab in the mixed choice: a warning above the plot and diamonds for picked counts](img/09/compare-mixed.png)
+![The step Compare in the mixed choice: a warning above the plot and diamonds for picked counts](img/09/compare-mixed.png)
 
 *Two scans of group C have a picked count. Their dots are diamonds, and a warning is above the plot.*
 
@@ -1064,7 +1125,7 @@ In the mixed choice:
 
 - A picked value has a diamond in the plot, and a circle stays a classifier value.
 - The column **Result** of the table says **picked by hand** or the classifier version.
-- An amber warning gives the number of values of each kind.
+- A warning gives the number of values of each kind.
 - **Where the numbers come from** and the exported table name the scans with a picked count. The column `counted_by` says for each value how it was made.
 
 A classifier result that the filters leave out is not replaced by the picked count of the scan.
@@ -1124,5 +1185,5 @@ The column **p (Holm)** corrects each p-value for the number of pairs. Use that 
 
 - [Get started](01-get-started.md)
 - [3D view](02-3d-view.md)
-- [Slice view](05-slice-view.md)
+- [Slices](05-slice-view.md)
 - [Menus and tools](07-menus-and-tools.md)

@@ -12,12 +12,11 @@
 window 1600 900
 phantom 128
 wait loaded
-panels timeline=off
 section "Dataset" close
 section "Render" close
-section "Transfer function" close
-section "Camera" close
+section "Colours" close
 section "Crop region" open
+fold crop open
 camera iso
 wait settled
 shot crop-01-empty caption=off cursor=off

@@ -11,10 +11,8 @@
 window 1600 900
 phantom 96
 wait loaded
-tab slice
+step train
 wait settled
-section "Slice view" close
-section "Measure" close
 wait 0.5
 
 # Paint three classes on the middle XY slice. Live update trains after the strokes.
@@ -31,19 +29,13 @@ move win:0.75,0.99
 wait 4
 shot p3d-00-slice caption=off cursor=off
 
-tab 3d
 camera iso
-panels timeline=off
-section "Dataset" close
-section "Load options" close
-section "Render" close
-section "Transfer function" close
-section "Camera" close
+picture 3d
 wait settled
 # Before the click the 3D view shows the data only.
 shot p3d-01-before caption=off cursor=off
-
-click predict.run
+picture slices
+click predict.show
 wait target predict.state timeout=300
 wait settled timeout=60
 move win:0.4,0.99
@@ -116,11 +108,13 @@ wait settled timeout=60
 move win:0.4,0.99
 wait 0.5
 shot p3d-09-none caption=off cursor=off
-# (The first "Prediction" is the title of the section.)
-click text[2]:"Prediction"
+click text:"Prediction"
 wait settled timeout=60
 
 # A pick shows the counted objects in place of the prediction.
+step count
+fold count.by-hand open
+wait 0.5
 click count.pick.wand
 click region.viewport@0.5,0.55
 wait 3
@@ -128,21 +122,22 @@ wait settled timeout=60
 move win:0.4,0.99
 wait 1
 shot p3d-10-objects caption=off cursor=off
-# The user goes back to the prediction.
-wheel region.panel.side 30 dur=0.5
-click text[2]:"Prediction"
+# The user goes back to the prediction: it is current, so "Show in 3D" shows it at once.
+step train
+click predict.show
 wait settled timeout=60
 move win:0.4,0.99
 wait 1
 shot p3d-11-back caption=off cursor=off
 
 # Another stroke trains the classifier again: the prediction is then not current.
-tab slice
+picture slices
 wait settled
+click train.paint
 drag slice.xy:0.20,0.80 slice.xy:0.30,0.90 dur=0.8
 move win:0.75,0.99
 wait 4
-tab 3d
+picture 3d
 wait settled timeout=60
 wait 1
 shot p3d-12-not-current caption=off cursor=off

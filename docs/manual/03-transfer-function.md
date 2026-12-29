@@ -1,12 +1,12 @@
-# Transfer function
+# Colours: the transfer function
 
-This chapter explains the **Transfer function** section of the side panel. The transfer function decides which structures you see in the 3D view and what colour they have. You edit it with a histogram, five curves and a set of presets.
+This chapter explains the **Colours** section of the side panel on the **3D view** tab. The section holds the transfer function, which decides which structures you see in the 3D view and what colour they have. You edit it with a histogram, five curves and a set of presets.
 
 **In this chapter**
 
 - [What a transfer function is](#tf)
 - [Window histogram and intensity window](#tf.histogram)
-- [Curve editor](#tf.canvas)
+- [Curve editor](#tf.canvas) (under **Advanced**)
 - [Channels](#tf-channels)
 - [Linear and Smooth](#tf.interp.linear)
 - [Presets](#tf.presets)
@@ -35,22 +35,24 @@ The final colour is (red, green, blue) multiplied by luminance. The final opacit
 
 NOTE: The horizontal axis of the curves is the intensity **inside the intensity window**. The left end is the lower window handle. The right end is the upper window handle. Voxels below the lower handle use the left end of each curve. Voxels above the upper handle use the right end.
 
+The section shows a list of presets and the window histogram. The curves and the buttons for files are under **Advanced**. For most work, a preset and the window are enough.
+
 The picture shows the section as it looks after you open a dataset. The numbers in the table below it point to the controls.
 
-![The Transfer function section with the window histogram, the curve editor and the buttons](img/03/tf-histogram.png)
+![The Colours section with the preset list, the window histogram and the fold Advanced](img/03/tf-histogram.png)
 
-*The Transfer function section after loading. The pointers show the window histogram (3), its Log box (1) and the two window fields (2).*
+*The **Colours** section after loading. The pointers show the window histogram (3), its **Log** box (1), the two window fields (2), the presets (4) and **Advanced** (5).*
 
 <a id="tf.histogram"></a>
 ## Window histogram and intensity window
 
-**In short:** The histogram at the top of the section shows how many voxels have each intensity. Drag the two handles to set the intensity window. The 3D view and the slice image both use this window.
+**In short:** The histogram in the section shows how many voxels have each intensity. Drag the two handles to set the intensity window. The 3D view and the slice image both use this window.
 
 **Details**
 
-The histogram at the top is a bar chart of the whole volume. Low intensities are on the left. The two vertical lines with round handles mark the lower and the upper end of the **intensity window**. Voxels below the window are treated as the lowest value. Voxels above it are treated as the highest value. The window gives more contrast to the range between the handles.
+The window histogram is a bar chart of the whole volume. Low intensities are on the left. The two vertical lines with round handles mark the lower and the upper end of the **intensity window**. Voxels below the window are treated as the lowest value. Voxels above it are treated as the highest value. The window gives more contrast to the range between the handles.
 
-The window is shared. It is the same window as the **Window** slider in the Render section. It is also the window of the slice image. See [Slice view](05-slice-view.md#slice.window).
+The window is shared. It is the same window as the **Window** slider in the Render section. It is also the window of the slice image. See [Slices](05-slice-view.md#slice.window).
 
 When you open a dataset, the program sets the window automatically, from 0.5 % to 99.9 % of the histogram. If you move a handle yourself, the program keeps your window when you open the next dataset in the same session.
 
@@ -91,7 +93,7 @@ The next picture shows the **Log** box switched on. The bars of the high intensi
 <a id="tf.canvas"></a>
 ## Curve editor
 
-**In short:** The large canvas below the histogram shows one curve at a time. Click to add a point, drag a point to move it, double-click a point to delete it.
+**In short:** Click **Advanced** to see the curve editor. Its large canvas shows one curve at a time. Click to add a point, drag a point to move it, double-click a point to delete it.
 
 **Details**
 
@@ -204,7 +206,7 @@ Press **Reset**. Select **Luminance**. Drag the first point (x = 0) down to y = 
 <a id="tf.presets"></a>
 ## Presets
 
-**In short:** **Presets** replaces all five curves with a ready-made transfer function. Use it as a start and then edit the curves.
+**In short:** **Preset** replaces all five curves with a ready-made transfer function. Use it as a start and then edit the curves.
 
 **Details**
 
@@ -212,11 +214,11 @@ The program has 13 presets. A preset replaces the whole transfer function. It do
 
 ![The list of presets, opened](img/03/tf-preset-list.png)
 
-*The Presets list. It shows 8 names. Turn the wheel to see the others.*
+*The list **Preset**. It shows 8 names. Turn the wheel to see the others.*
 
 To use a preset:
 
-1. Click **Presets**. A list opens.
+1. Click the list **Preset**. It shows the name of the preset in use.
 2. Click a name. Turn the wheel to see the last names.
 3. Look at the 3D view.
 
@@ -261,17 +263,16 @@ NOTE: A preset that uses a colour map has 33 points on each colour curve. Greysc
 
 **Details**
 
-![The buttons Presets, Load, Save, Import .tf and Reset](img/03/tf-buttons.png)
+![The buttons Load, Save, Import .tf and Reset](img/03/tf-buttons.png)
 
-*The button row: Presets (1), Load (2), Save (3), Import .tf (4), Reset (5).*
+*The button row under **Advanced**: Load (1), Save (2), Import .tf (3), Reset (4).*
 
 | No. | Control | Function |
 |---|---|---|
-| 1 | **Presets** | See [Presets](#tf.presets). |
-| 2 | **Load** | Reads a `.json` transfer function. A file dialog opens. |
-| 3 | <a id="tf.save"></a>**Save** | Writes the transfer function to a `.json` file. The default name is `transfer.json`. |
-| 4 | <a id="tf.import"></a>**Import .tf** | Reads a transfer function from a `.tf` file that another viewer saved. |
-| 5 | <a id="tf.reset"></a>**Reset** | Sets all curves to the default: a grey ramp, opacity rising from 0 to 1, luminance 1. |
+| 1 | **Load** | Reads a `.json` transfer function. A file dialog opens. |
+| 2 | <a id="tf.save"></a>**Save** | Writes the transfer function to a `.json` file. The default name is `transfer.json`. |
+| 3 | <a id="tf.import"></a>**Import .tf** | Reads a transfer function from a `.tf` file that another viewer saved. |
+| 4 | <a id="tf.reset"></a>**Reset** | Sets all curves to the default: a grey ramp, opacity rising from 0 to 1, luminance 1. |
 
 NOTE: The program opens native file dialogs. The manual describes them in words only.
 
@@ -333,7 +334,7 @@ An edit of the opacity curve in MIP mode changes nothing:
 <a id="tf-limits"></a>
 ## Facts and limits
 
-- The curves work on the intensity inside the window. The histogram **behind the curves** shows the same range as the window. The histogram at the top shows the whole range. Move the window handles to change what the canvas shows.
+- The curves work on the intensity inside the window. The histogram **behind the curves** shows the same range as the window. The window histogram shows the whole range. Move the window handles to change what the canvas shows.
 - A curve has at least 2 points. The end points have x = 0 and x = 1.
 - The program bakes the curves into a table each time you edit. The 3D view changes while you drag.
 - Presets do not change the window. **Reset** does not change the window.
@@ -342,5 +343,5 @@ An edit of the opacity curve in MIP mode changes nothing:
 **See also**
 
 - [Render section: mode, opacity, window](02-3d-view.md#render.mode)
-- [Slice view: the window and the transfer-function colours](05-slice-view.md#slice.colours)
+- [Slices: the window and the colours of the 3D view](05-slice-view.md#slice.colours)
 - [Tutorials](08-tutorials.md)

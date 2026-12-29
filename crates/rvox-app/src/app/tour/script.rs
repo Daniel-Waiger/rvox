@@ -321,6 +321,8 @@ pub enum ModKey {
     Alt,
     /// The L key: held during a left drag, it moves the light in the 3-D view.
     L,
+    /// The space bar: held while a tool is on, the mouse moves the view.
+    Space,
 }
 
 /// A key with the modifiers held while it is pressed.
@@ -369,8 +371,23 @@ pub fn parse_key_combo(s: &str) -> PResult<KeyCombo> {
 pub enum TabName {
     View3d,
     Slice,
+    Analysis,
+    /// The Analysis tab with the step "All scans".
     Datasets,
+    /// The Analysis tab with the step Compare.
     Compare,
+}
+
+/// A step of the Analysis tab.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StepName {
+    Mask,
+    Train,
+    Check,
+    Count,
+    Review,
+    Compare,
+    Scans,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -459,6 +476,8 @@ pub enum Cmd {
     WaitLoaded { timeout: f32 },
     WaitSettled { timeout: f32 },
     WaitTarget { t: Target, timeout: f32 },
+    /// Wait until the target is not on the screen.
+    WaitGone { t: Target, timeout: f32 },
     WaitFrames(u32),
     // state actions
     WindowSize { w: u32, h: u32 },
@@ -468,6 +487,10 @@ pub enum Cmd {
     LoadOptions { step: Option<Option<u32>>, cache: Option<bool> },
     Reload,
     Tab(TabName),
+    /// Open a step of the Analysis tab.
+    Step(StepName),
+    /// The picture of the open step: slices (true) or 3D.
+    Picture(bool),
     Plane(PlaneSel),
     Slice { plane: PlaneName, index: IndexSpec },
     Crosshair { x: IndexSpec, y: IndexSpec, z: IndexSpec },
@@ -495,6 +518,8 @@ pub enum Cmd {
     Projection(rvox_core::Projection),
     Overlays { bbox: Option<bool>, axes: Option<bool>, scale_bar: Option<bool> },
     Section { name: String, open: bool },
+    /// Open or close the fold Advanced of a section, or another fold by its id.
+    Fold { key: String, open: bool },
     Menu(String),
     CloseMenu,
     Show(WindowName),
@@ -532,9 +557,9 @@ pub struct Step {
 
 /// All commands, for the error message of an unknown name and for the documentation.
 pub const COMMAND_NAMES: &[&str] = &[
-    "move", "click", "double-click", "right-click", "mouse-down", "mouse-up", "drag", "wheel", "key", "hold", "release", "type", "wait", "pause", "window", "open", "phantom", "load-options", "reload", "tab", "plane", "slice",
+    "move", "click", "double-click", "right-click", "mouse-down", "mouse-up", "drag", "wheel", "key", "hold", "release", "type", "wait", "pause", "window", "open", "phantom", "load-options", "reload", "tab", "step", "picture", "plane", "slice",
     "crosshair", "tool", "tool-option", "list-view", "label", "clear-measurements", "render-mode", "quality", "sampling", "intensity-window", "preset", "opacity", "lighting", "light", "background", "clip-box", "clip-reset", "cutting-plane",
-    "camera", "orbit", "zoom", "projection", "overlays", "section", "menu", "close-menu", "show", "close-windows", "recorder", "caption", "title", "highlight", "fps", "shot", "record", "dump-targets",
+    "camera", "orbit", "zoom", "projection", "overlays", "section", "fold", "menu", "close-menu", "show", "close-windows", "recorder", "caption", "title", "highlight", "fps", "shot", "record", "dump-targets",
 ];
 
 fn rgb(w: &str) -> PResult<[f32; 3]> {
@@ -616,8 +641,8 @@ fn parse_line(tokens: &[String]) -> PResult<Cmd> {
             let w = a.maybe_word();
             let m = match w.as_deref() {
                 None | Some("all") if name == "release" => None,
-                Some(w) => Some(one_of(w, "modifier", &[("shift", ModKey::Shift), ("ctrl", ModKey::Ctrl), ("alt", ModKey::Alt), ("l", ModKey::L)])?),
-                None => return Err("hold needs a modifier: shift, ctrl, alt or l".into()),
+                Some(w) => Some(one_of(w, "modifier", &[("shift", ModKey::Shift), ("ctrl", ModKey::Ctrl), ("alt", ModKey::Alt), ("l", ModKey::L), ("space", ModKey::Space)])?),
+                None => return Err("hold needs a modifier or a key: shift, ctrl, alt, l or space".into()),
             };
             if name == "hold" { Cmd::Hold(m.ok_or("hold needs a modifier")?) } else { Cmd::Release(m) }
         }
@@ -625,12 +650,16 @@ fn parse_line(tokens: &[String]) -> PResult<Cmd> {
             let text = a.word("text")?;
             Cmd::Type { text, rate: a.opt_num("rate")?.unwrap_or(14.0).max(1.0) }
         }
-        "wait" => match a.word("what to wait for (seconds, loaded, settled, target <t>, frames <n>)")?.as_str() {
+        "wait" => match a.word("what to wait for (seconds, loaded, settled, target <t>, gone <t>, frames <n>)")?.as_str() {
             "loaded" => Cmd::WaitLoaded { timeout: a.opt_secs("timeout")?.unwrap_or(300.0) },
             "settled" => Cmd::WaitSettled { timeout: a.opt_secs("timeout")?.unwrap_or(30.0) },
             "target" => {
                 let t = a.target()?;
                 Cmd::WaitTarget { t, timeout: a.opt_secs("timeout")?.unwrap_or(10.0) }
+            }
+            "gone" => {
+                let t = a.target()?;
+                Cmd::WaitGone { t, timeout: a.opt_secs("timeout")?.unwrap_or(5.0) }
             }
             "frames" => Cmd::WaitFrames(uint(&a.word("number of frames")?, "frames")?),
             s => Cmd::Wait(secs(s, "wait time")?),
@@ -669,7 +698,7 @@ fn parse_line(tokens: &[String]) -> PResult<Cmd> {
             Cmd::LoadOptions { step, cache }
         }
         "reload" => Cmd::Reload,
-        "tab" => Cmd::Tab(one_of(&a.word("tab")?, "tab", &[("3d", TabName::View3d), ("view3d", TabName::View3d), ("slice", TabName::Slice), ("datasets", TabName::Datasets), ("compare", TabName::Compare)])?),
+        "tab" => Cmd::Tab(one_of(&a.word("tab")?, "tab", &[("3d", TabName::View3d), ("view3d", TabName::View3d), ("slice", TabName::Slice), ("slices", TabName::Slice), ("analysis", TabName::Analysis), ("datasets", TabName::Datasets), ("compare", TabName::Compare)])?),
         "plane" => Cmd::Plane(one_of(&a.word("plane")?, "plane", &[("xy", PlaneSel::Xy), ("xz", PlaneSel::Xz), ("yz", PlaneSel::Yz), ("ortho", PlaneSel::Ortho)])?),
         "slice" => {
             let plane = one_of(&a.word("plane")?, "plane", &[("xy", PlaneName::Xy), ("xz", PlaneName::Xz), ("yz", PlaneName::Yz)])?;
@@ -787,6 +816,25 @@ fn parse_line(tokens: &[String]) -> PResult<Cmd> {
                 return Err("overlays needs bbox=, axes= and / or scale-bar= (on or off)".into());
             }
             Cmd::Overlays { bbox, axes, scale_bar }
+        }
+        "step" => Cmd::Step(one_of(
+            &a.word("step")?,
+            "step",
+            &[
+                ("mask", StepName::Mask),
+                ("train", StepName::Train),
+                ("check", StepName::Check),
+                ("count", StepName::Count),
+                ("review", StepName::Review),
+                ("compare", StepName::Compare),
+                ("scans", StepName::Scans),
+            ],
+        )?),
+        "picture" => Cmd::Picture(one_of(&a.word("picture")?, "picture", &[("slices", true), ("3d", false)])?),
+        "fold" => {
+            let key = a.word("section, such as render, or the id of a fold")?;
+            let open = one_of(&a.word("open or close")?, "state", &[("open", true), ("close", false)])?;
+            Cmd::Fold { key, open }
         }
         "section" => {
             let name = a.word("section title")?;
@@ -1030,6 +1078,7 @@ mod tests {
         assert_eq!(one("release"), Cmd::Release(None));
         assert_eq!(one("release ctrl"), Cmd::Release(Some(ModKey::Ctrl)));
         assert_eq!(one("hold L"), Cmd::Hold(ModKey::L));
+        assert_eq!(one("hold space"), Cmd::Hold(ModKey::Space));
         assert_eq!(one("release l"), Cmd::Release(Some(ModKey::L)));
         assert_eq!(one(r#"type "fibre" rate=20"#), Cmd::Type { text: "fibre".into(), rate: 20.0 });
     }
@@ -1049,6 +1098,10 @@ mod tests {
         assert_eq!(one("load-options step=2 cache=off"), Cmd::LoadOptions { step: Some(Some(2)), cache: Some(false) });
         assert_eq!(one("load-options step=auto"), Cmd::LoadOptions { step: Some(None), cache: None });
         assert_eq!(one("tab slice"), Cmd::Tab(TabName::Slice));
+        assert_eq!(one("tab analysis"), Cmd::Tab(TabName::Analysis));
+        assert_eq!(one("step count"), Cmd::Step(StepName::Count));
+        assert_eq!(one("picture 3d"), Cmd::Picture(false));
+        assert_eq!(one("fold render open"), Cmd::Fold { key: "render".into(), open: true });
         assert_eq!(one("plane ortho"), Cmd::Plane(PlaneSel::Ortho));
         assert_eq!(one("slice xy 40%"), Cmd::Slice { plane: PlaneName::Xy, index: IndexSpec::Frac(0.4) });
         assert_eq!(one("slice yz 12"), Cmd::Slice { plane: PlaneName::Yz, index: IndexSpec::Abs(12) });
@@ -1091,7 +1144,7 @@ mod tests {
         assert_eq!(one("zoom 1.5"), Cmd::Zoom(1.5));
         assert_eq!(one("projection orthographic"), Cmd::Projection(rvox_core::Projection::Orthographic));
         assert_eq!(one("overlays bbox=off axes=on"), Cmd::Overlays { bbox: Some(false), axes: Some(true), scale_bar: None });
-        assert_eq!(one(r#"section "Transfer function" open"#), Cmd::Section { name: "Transfer function".into(), open: true });
+        assert_eq!(one(r#"section "Crop region" open"#), Cmd::Section { name: "Crop region".into(), open: true });
         assert_eq!(one("menu File"), Cmd::Menu("File".into()));
         assert_eq!(one("show export"), Cmd::Show(WindowName::Export));
         assert_eq!(one("recorder turntable 4"), Cmd::Recorder(RecorderOp::Turntable(4.0)));

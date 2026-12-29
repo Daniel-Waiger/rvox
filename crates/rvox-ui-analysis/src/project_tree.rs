@@ -1,4 +1,4 @@
-//! The left panel of a project: its scans, grouped by level, with three status marks each.
+//! The scans of a project, grouped by level, with three status marks each.
 
 use crate::common::{AMBER, BLUE, DONE_FILL, GREY, ResultMark, ReviewMark, counted, hint, read_only, rgb, write_control};
 use egui::{Align2, Color32, FontId, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Ui, vec2};
@@ -183,7 +183,7 @@ fn legend(ui: &mut Ui) {
     tip(r, "project.legend");
 }
 
-/// The left panel of a project.
+/// The scans of a project by group, with the buttons to add scans and to edit the groups.
 pub fn project_tree(ui: &mut Ui, view: &ProjectTreeView, state: &mut ProjectTreeState) -> Option<ProjectAction> {
     let mut action = None;
     let scans: usize = view.groups.iter().map(|g| g.scans.len()).sum();
@@ -201,44 +201,46 @@ pub fn project_tree(ui: &mut Ui, view: &ProjectTreeView, state: &mut ProjectTree
     };
     ui.label(egui::RichText::new(summary).small());
     if read_only(ui.ctx()) {
-        let text = egui::RichText::new("Read-only: nothing can be changed.").color(AMBER);
-        tip(ui.add(egui::Label::new(text).wrap()), "project.lock.note");
+        tip(rvox_ui_help::warn_line(ui, "Read-only: nothing can be changed."), "project.lock.note");
     }
     ui.add_space(4.0);
 
     if scans == 0 {
         hint(ui, "No scans yet. Use \"Add scans...\" to begin.");
     }
-    if view.blind {
-        let mut all: Vec<&TreeScanView> = view.groups.iter().flat_map(|g| &g.scans).collect();
-        all.sort_by(|a, b| a.name.cmp(&b.name).then_with(|| a.id.cmp(&b.id)));
-        for scan in all {
-            if scan_row(ui, scan, state.selected.as_deref() == Some(&scan.id)) {
-                state.selected = Some(scan.id.clone());
-                action = Some(ProjectAction::OpenScan(scan.id.clone()));
-            }
-        }
-    } else {
-        for group in &view.groups {
-            let is_open = !state.closed.contains(&group.level);
-            if group_row(ui, group, is_open) {
-                if is_open {
-                    state.closed.insert(group.level.clone());
-                } else {
-                    state.closed.remove(&group.level);
-                }
-            }
-            if !is_open {
-                continue;
-            }
-            for scan in &group.scans {
+    // The list scrolls by itself, so that the buttons below stay in view with many scans.
+    egui::ScrollArea::vertical().id_salt("project_tree").max_height(260.0).auto_shrink([false, true]).show(ui, |ui| {
+        if view.blind {
+            let mut all: Vec<&TreeScanView> = view.groups.iter().flat_map(|g| &g.scans).collect();
+            all.sort_by(|a, b| a.name.cmp(&b.name).then_with(|| a.id.cmp(&b.id)));
+            for scan in all {
                 if scan_row(ui, scan, state.selected.as_deref() == Some(&scan.id)) {
                     state.selected = Some(scan.id.clone());
                     action = Some(ProjectAction::OpenScan(scan.id.clone()));
                 }
             }
+        } else {
+            for group in &view.groups {
+                let is_open = !state.closed.contains(&group.level);
+                if group_row(ui, group, is_open) {
+                    if is_open {
+                        state.closed.insert(group.level.clone());
+                    } else {
+                        state.closed.remove(&group.level);
+                    }
+                }
+                if !is_open {
+                    continue;
+                }
+                for scan in &group.scans {
+                    if scan_row(ui, scan, state.selected.as_deref() == Some(&scan.id)) {
+                        state.selected = Some(scan.id.clone());
+                        action = Some(ProjectAction::OpenScan(scan.id.clone()));
+                    }
+                }
+            }
         }
-    }
+    });
 
     if scans > 0 {
         ui.separator();

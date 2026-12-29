@@ -127,14 +127,31 @@ impl TfEditor {
         tf: &mut TransferFunction,
         histogram: Option<&Histogram>,
         preview: Option<&TfLut>,
-        preset_names: &[&str],
     ) -> TfEditorOutput {
         let mut out = TfEditorOutput::default();
         out.changed |= self.canvas(ui, tf, histogram);
         self.preview_strip(ui, preview);
         self.point_row(ui, tf, &mut out);
-        self.controls(ui, tf, preset_names, &mut out);
+        self.controls(ui, tf, &mut out);
         out
+    }
+
+    /// The list of the presets, for the main part of the section.
+    pub fn show_presets(&self, ui: &mut Ui, tf: &TransferFunction, preset_names: &[&str]) -> Option<TfAction> {
+        let mut action = None;
+        ui.horizontal(|ui| {
+            tip(ui.label("Preset"), "tf.presets");
+            let now = if tf.name.is_empty() { "Presets" } else { tf.name.as_str() };
+            let combo = egui::ComboBox::from_id_salt("rvox_tf_presets").selected_text(now).show_ui(ui, |ui| {
+                for (i, name) in preset_names.iter().enumerate() {
+                    if ui.selectable_label(tf.name == *name, *name).clicked() {
+                        action = Some(TfAction::PresetChosen(i));
+                    }
+                }
+            });
+            tip(combo.response, "tf.presets");
+        });
+        action
     }
 
     fn canvas(&mut self, ui: &mut Ui, tf: &mut TransferFunction, histogram: Option<&Histogram>) -> bool {
@@ -335,7 +352,7 @@ impl TfEditor {
         });
     }
 
-    fn controls(&mut self, ui: &mut Ui, tf: &mut TransferFunction, preset_names: &[&str], out: &mut TfEditorOutput) {
+    fn controls(&mut self, ui: &mut Ui, tf: &mut TransferFunction, out: &mut TfEditorOutput) {
         ui.horizontal_wrapped(|ui| {
             for ch in Channel::ALL {
                 let topic = match ch {
@@ -369,16 +386,6 @@ impl TfEditor {
             tip(ui.checkbox(&mut self.log_scale, "Log histogram"), "tf.log-histogram");
         });
         ui.horizontal_wrapped(|ui| {
-            if !preset_names.is_empty() {
-                let combo = egui::ComboBox::from_id_salt("rvox_tf_presets").selected_text("Presets").show_ui(ui, |ui| {
-                    for (i, name) in preset_names.iter().enumerate() {
-                        if ui.selectable_label(tf.name == *name, *name).clicked() {
-                            out.action = Some(TfAction::PresetChosen(i));
-                        }
-                    }
-                });
-                tip(combo.response, "tf.presets");
-            }
             if tip(ui.button("Load"), "tf.load").clicked() {
                 out.action = Some(TfAction::LoadRequested);
             }

@@ -396,7 +396,9 @@ pub(super) fn view(app: &RvoxApp) -> Option<DraftView> {
     if current_home(app).as_ref() != Some(home) {
         return None;
     }
-    let line = |line: String, load: bool, discard: bool| Some(DraftView { line, load, discard });
+    // While something blocks the draft, new work is not kept: the user must see that at once.
+    let needs_decision = s.draft.blocked.is_some();
+    let line = |line: String, load: bool, discard: bool| Some(DraftView { line, load, discard, needs_decision });
     let writable = !app.analysis.read_only();
     match &s.draft.blocked {
         Some(Blocked::OtherSize(d)) => line(

@@ -86,7 +86,10 @@ A *target* says where to point. Wherever a command takes `<target>`, use one of 
 | `by:dx,dy` | This many pixels to the right of and below the place where the pointer is when the move starts. Use it to drag a handle by a distance: `drag crop.handle.x-max by:60,20`. | `by:40,-20` |
 | `px:x,y` | Window pixels. Last resort. | `px:120,40` |
 
-A target that is not on the screen (hidden by another tab, scrolled out of sight, not drawn yet) is an
+The id of a control in the side panel that is scrolled out of sight comes into view first: the tour
+turns the panel to it. A text does not.
+
+A target that is not on the screen (hidden by another tab, a text that is scrolled out of sight, not drawn yet) is an
 error that says so. Use `wait target <t>` first when something takes a moment to appear.
 Text inside a scrolled panel counts only while it is visible.
 
@@ -96,17 +99,22 @@ Text inside a scrolled panel counts only while it is visible.
 |---|---|
 | `region.window` | The whole window. |
 | `region.menu`, `region.menu.file`, `.view`, `.tools`, `.help` | The menu bar and its buttons. |
-| `region.tabs`, `region.tab.3d`, `region.tab.slice`, `region.tab.datasets`, `region.tab.compare` | The tab strip and its buttons. The last two exist only with an analysis project. |
-| `region.project` | The project tree at the left (only with an analysis project). |
-| `region.datasets`, `region.compare` | The central area of the **Datasets** tab and of the **Compare** tab. |
-| `region.side` | The side panel. `region.status`: the status bar. `region.timeline`: the flight recorder panel. |
-| `region.section.<name>` | The header bar of a side-panel section: `dataset`, `load-options`, `render`, `transfer-function`, `clipping`, `crop-region`, `camera`, `flight-recorder`, `slice-view`, `measure`, `prediction`, `pick`, `count`, `review`, `classifier`, `features`, `training`, `project`, `classifiers`, `compare`, `where-the-numbers-come-from`. |
+| `region.tabs`, `region.tab.3d`, `region.tab.slice`, `region.tab.analysis` | The tab strip and its buttons. |
+| `region.project` | The scans by group in the opened project line of the **Analysis** tab. |
+| `region.start-page` | The start page of the **Analysis** tab (no project). |
+| `region.datasets`, `region.compare` | The picture area with the table of all scans, and with the comparison. |
+| `region.picture-bar` | The bar over the picture of the steps that work on the voxels. |
+| `region.result.<step>` | The line of a closed, finished step: `project`, `train`, `check`, `count`, `review`, `compare`. |
+| `region.tool-mark` | The round mark of the active tool beside the pointer. |
+| `region.side` | The side panel. `region.status`: the status bar. `region.timeline`: the wide timeline below the 3D view (**View** > **Wide timeline**). |
+| `region.section.<name>` | The bar of a section or of a step: `dataset`, `render`, `colours`, `clipping`, `camera`, `measure`, `crop-region`, `movie`, `slice-view`; `project`, `mask`, `train`, `check`, `count`, `review`, `compare`, `all-scans`. |
+| `advanced.<name>`, `count.by-hand` | The bar of a fold: `dataset`, `render`, `colours`, `clip`, `camera`, `crop`, `movie`, `slices`, `train`, `count`, `compare`, `project`. |
 | `region.central` | The area right of / above the panels. |
-| `region.viewport` | The 3-D viewport (3D tab). |
-| `region.slice` | The slice area (Slice tab). `region.slice.xy`, `.xz`, `.yz`: one slice pane (in the ortho layout, the three panes). `region.slice.readout`: the crosshair read-out of the ortho layout. |
+| `region.viewport` | The 3-D picture (tab 3D view, or a step that shows it). |
+| `region.slice` | The slice area (tab Slices, or a step that shows slices). `region.slice.xy`, `.xz`, `.yz`: one slice pane (in the ortho layout, the three panes). `region.slice.readout`: the crosshair read-out of the ortho layout. |
 | `region.tooltip` | The tooltip that is open at this moment. |
 | `crop.handle.move`, `crop.handle.x-min` ... `crop.handle.z-max`, `crop.handle.turn-x`, `-y`, `-z` | The handles of the selected crop region that are in the 3-D view: the centre, the six sides, the knobs of the three rings. A `move` follows a target that moves, so do not drag one handle to another: use `by:`. |
-| `region.window.export`, `.diagnostics`, `.log`, `.about`, `.help`, `.export-done`, `.error`, `.crop-save`, `.crop-done` | Open windows. |
+| `region.window.export`, `.diagnostics`, `.log`, `.about`, `.help`, `.export-done`, `.error`, `.crop-save`, `.crop-done`, `.load-options` | Open windows. |
 
 Every control that has a help topic is also addressable by its topic id (for example `render.mode`,
 see `rvox_ui_help::TOPICS`). `dump-targets` lists what exists right now.
@@ -128,8 +136,8 @@ the distance; `dur=` sets it) and then rest briefly, like a person would.
 | `drag <from> <to> [via <p1> <p2> ...] [dur=s] [button=...]` | Move to `from`, press, move to `to` (through the `via` points on a smooth curve, for freehand shapes), release. `->` between the targets is allowed. | `drag slice.xy:0.2,0.5 slice.xy:0.8,0.5 dur=1.2` |
 | `wheel [<target>] <notches> [dur=s]` | Turn the wheel. Positive = away from you (zoom in; previous slice), negative = towards you. Whole notches, evenly spread over `dur`. Without a target the cursor stays. | `wheel region.viewport 3 dur=0.8` |
 | `key <combo> [count=n]` | Press a key: `Enter`, `Esc`, `Backspace`, `Delete`, `Tab`, `Space`, `Up`/`Down`/`Left`/`Right`, `PageUp`, `PageDown`, `F`, `1`, `F5`, ... with modifiers: `Ctrl+2`, `Shift+F`, `Alt+X`. | `key PageDown count=5` |
-| `hold shift\|ctrl\|alt\|l` | Keep a modifier or the L key down (Shift-drag carves the 3-D volume, L-drag moves the light). | `hold shift` |
-| `release [shift\|ctrl\|alt\|l\|all]` | Let it go. | `release shift` |
+| `hold shift\|ctrl\|alt\|l\|space` | Keep a modifier, the L key or the space bar down (Shift-drag carves the 3-D volume, L-drag moves the light, Space moves the view while a tool is on). | `hold shift` |
+| `release [shift\|ctrl\|alt\|l\|space\|all]` | Let it go. | `release shift` |
 | `type "text" [rate=n]` | Type text into the focused field, `rate` characters per second (default 14). Click the field first. | `type "Left region"` |
 
 ### Waits
@@ -141,6 +149,7 @@ the distance; `dur=` sets it) and then rest briefly, like a person would.
 | `wait loaded [timeout=s]` | The dataset has finished loading **and** its GPU upload is complete (default time-out 300 s). Fails with the load error if the load fails. | `wait loaded timeout=600` |
 | `wait settled [timeout=s]` | No re-render is pending: nothing moves, the draft quality has gone back to final quality (default 30 s). Use it before a `shot`. | `wait settled` |
 | `wait target <target> [timeout=s]` | The target exists (default 10 s). | `wait target text:"Export screenshot..."` |
+| `wait gone <target> [timeout=s]` | The target is not on the screen (default 5 s). | `wait gone status.tool` |
 | `wait frames <n>` | n frames. | `wait frames 3` |
 
 ### State actions
@@ -154,11 +163,14 @@ These change the program directly, without clicking. Use them for things not wor
 | `phantom <n> [noise=<grey values>]` | Open the built-in phantom volume (n x n x n voxels, 8 to 1600; a size of 1500 needs 3.4 GB). `noise` adds noise of at most this many grey values, the same on every run. |
 | `load-options [step=<n\|auto>] [cache=on\|off]` | Decimation step and cache use for the next load. |
 | `reload` | Reload with the current load options. |
-| `tab 3d\|slice\|datasets\|compare` | Switch tab. `datasets` and `compare` need an open analysis project. |
+| `tab 3d\|slices\|analysis` | Switch tab. `datasets` and `compare` stand for the **Analysis** tab with the step **All scans** and **Compare**. |
+| `step mask\|train\|check\|count\|review\|compare\|scans` | Show the **Analysis** tab with this step open. Without a project it leaves the start page. |
+| `picture slices\|3d` | The picture of the open step. |
+| `fold <name> open\|close` | Open or close the fold **Advanced** of a section or step (`fold render open`), or another fold by its id (`fold count.by-hand open`). |
 | `plane xy\|xz\|yz\|ortho` | Slice plane or the orthogonal layout. |
 | `slice <xy\|xz\|yz> <index>` | Slice index: a number, a percentage (`40%`) or `mid`. |
 | `crosshair <x> <y> <z>` | Crosshair voxel (numbers, percentages or `mid`). |
-| `tool pointer\|line\|freehand\|polygon\|wand` | Measuring tool. |
+| `tool pointer\|line\|freehand\|polygon\|wand` | Measuring tool. Go to the tab `slices` first: a tool goes off when its tab is not on the screen. |
 | `tool-option [wand-tolerance=<n>] [wand-smoothing=<px>] [eight-connected=on\|off]` | Magic-wand options. Smoothing is 0 (off) to 10 pixels. |
 | `list-view all\|label` | Measurement list view. |
 | `label ["text"]` | Label for new measurements (no text clears it). |
@@ -176,10 +188,10 @@ These change the program directly, without clicking. Use them for things not wor
 | `zoom <factor>` | Zoom about the middle of the viewport (2 = twice as big). |
 | `projection perspective\|orthographic` | Camera projection. |
 | `overlays [bbox=on\|off] [axes=...] [scale-bar=...]` | Overlays. |
-| `section "<title>" open\|close` | Open or close a side-panel section by its title (`"Transfer function"`). The section must be on screen, so switch to its tab first. |
+| `section "<title>" open\|close` | Open or close a side-panel section by its title (`"Crop region"`). The section must be on screen, so switch to its tab first. For the steps of the **Analysis** tab use `step`. |
 | `menu <File\|View\|Tools\|Help>` | Click a menu button (shown with the cursor). Then click an entry with `click text:"..."`; `close-menu` presses Esc. |
 | `show export\|export-movie\|diagnostics\|log\|help\|about` | Open one of the program's windows. `close-windows` closes them all. |
-| `recorder add-keyframe\|turntable [s]\|clear\|play\|stop\|time <s>` | The flight recorder. |
+| `recorder add-keyframe\|turntable [s]\|clear\|play\|stop\|time <s>` | The section **Movie**. |
 
 ### Presentation
 
@@ -189,7 +201,7 @@ These change the program directly, without clicking. Use them for things not wor
 | `title "text" [sub="text"] [dur=s]` | A centred title card over the window, fades in and out (default 3 s). |
 | `${NAME}` in any line | Replaced by the environment variable `NAME` before the line is read (backslashes become `/`). Use it for folders of one machine: `open ${RVOX_EXAMPLE_DATA}`. A variable that is not set is an error, also with `--tour-check`. Comment lines are not changed. |
 | `text-scale <f>` | Size factor for captions and title cards from now on (0.5 to 3, start value 1). Use about 1.6 for a video that people see small, for example in a social media feed. |
-| `panels [side=on\|off] [timeline=on\|off]` | Show or hide the side panel and the flight recorder panel (the two items of the View menu). With both off the 3D view fills the window. |
+| `panels [side=on\|off] [timeline=on\|off]` | Show or hide the side panel and the wide timeline (two items of the View menu). The wide timeline is off at the start. |
 | `highlight <target> [dur=s] [wait=on\|off]` | An amber outline that pulses around a control or region (default 1.5 s, the script waits; `wait=off` continues at once). |
 
 ### Capture
@@ -367,12 +379,15 @@ rvox annotate out/side.png --spec spec.json --out manual/side-annotated.png
 
 ## Tours of the analysis screens
 
+`layout-tool-rules.tour` proves the rules for the tools (it fails when a tool is on or off against a
+rule), and `layout-palettes.tour` shows the four palettes. Neither needs data.
+
 These tours drive the analysis screens. Each says at its top how to run it:
 `docs/dev/tours/analysis-project.tour`, `analysis-train.tour`, `analysis-count.tour`,
 `analysis-compare.tour` and `analysis-predict3d.tour`. The train, count and predict3d tours use the
 built-in phantom and need no project.
-Their `m09-` shots are the pictures of chapter 9 of the manual: copy them to
-`docs/manual/img/09/` without the prefix (and make pictures wider than 1400 pixels smaller).
+Their `m09-` shots are the pictures of chapter 9 of the manual: `docs/manual/tours/09.sh` copies
+them to `docs/manual/img/09/`, joins the two draft shots and puts the numbers on `analysis-tab.png`.
 
 `analysis-count-controls.tour` counts with a classifier that is not saved, on the phantom, and
 drives the shape limits and the export of the object volume. `analysis-count-project.tour`
@@ -411,18 +426,18 @@ start does not need them.
 | `RVOX_OVERLAY_FACTOR` | For tests and tours only: make the colours of the 3-D view (the label overlay) with 1 voxel for this many voxels on each axis (2 to 8), as a full graphics card would. |
 
 `analysis-project.tour` also uses `RVOX_TOUR_WORK`: the folder of the demo project. It makes a
-second project in it. The project side panel shows the full path of the project folder, so keep
-that panel out of pictures that go into the repository.
+second project in it. The project line shows the full path of the project folder under **Advanced**,
+so keep that fold closed in pictures that go into the repository.
 
 ## Troubleshooting
 
 | Message / problem | Cause and fix |
 |---|---|
-| `target "x.y" is not on the screen (use dump-targets ...)` | The id does not exist or its control is not drawn now (other tab, closed section, collapsed). Run `dump-targets` at that moment, or use `text:"..."`. |
+| `target "x.y" is not on the screen (use dump-targets ...)` | The id does not exist or its control is not drawn now (other tab, closed section, closed step, closed fold **Advanced**). Run `dump-targets` at that moment, or use `text:"..."`. |
 | `the text "X" is not on the screen` | The text is scrolled out of the panel (only visible text counts) or has another spelling. Check `texts` in `dump-targets`. Close sections (`section "Dataset" close`) to bring controls into view. |
 | `a text target that contains spaces needs quotes` | Write `text:"Magic wand"`, not `text:Magic wand`. |
-| `the XY slice pane is not shown` | Slice targets only work on the Slice tab, for the plane that is shown (`plane xy` or `plane ortho`). Give the tab one frame to switch: `wait settled`. |
-| `timed out after N s waiting for the dataset to finish loading and uploading` | The load is slow, or the 3-D upload did not finish. Raise `timeout=`. On the Slice tab the GPU upload is not needed. |
+| `the XY slice pane is not shown` | Slice targets only work where slices are on the screen (`tab slices`, `step train`), for the plane that is shown (`plane xy` or `plane ortho`). Give the tab one frame to switch: `wait settled`. The target follows the slice: for a drag that moves the slice itself, use `region.slice@x,y`. |
+| `timed out after N s waiting for the dataset to finish loading and uploading` | The load is slow, or the 3-D upload did not finish. Raise `timeout=`. Where slices are on the screen, the GPU upload is not needed. |
 | `the window could not be set to 1600x900` | The screen is smaller than the window. Use a smaller `window` size or a bigger screen. |
 | A drag with the Pointer tool does not move the crosshair | The press started on a measurement (it selects it). Start on empty image. |
 | Shift-drag does not carve | The start point must be on the box (the highlighted face). With a rotated camera a vertical drag may not move the face; orbit first or drag along the face's screen direction. Use `hold shift`, `move`, `shot` to see the highlighted face. |

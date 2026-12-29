@@ -13,7 +13,9 @@ pub(super) mod grey;
 mod overlay;
 pub(super) mod setup;
 
-use super::super::{RvoxApp, Tab};
+use super::super::RvoxApp;
+use super::{Picture, Step};
+use crate::sections::{StepLine, StepState};
 use crate::slicetab::{ORTHO_PANES, axis_slot};
 use files::{Done, SampleJob, Worker};
 use overlay::{Pane, Stored};
@@ -22,8 +24,9 @@ use rvox_measure::SliceRef;
 use rvox_train::{Compute, ScanSamples, Session, SessionEvent, TrainReport};
 use rvox_ui_analysis::{
     BrushTool, ClassView, ClassifierAction, ClassifierState, ClassifierView, FeaturesState, GroupCoverView, PaintIn, RunView, TrainingAction, TrainingState, TrainingView,
-    classifier_panel, features_panel, training_panel,
+    check_panel, classifier_panel, features_panel, training_panel,
 };
+use rvox_ui_help::tip;
 use rvox_ui_slice::{Brush, BrushEvent, OverlayLayer, SlicePaint, SliceViewOutput};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -198,6 +201,28 @@ impl Screen {
     pub(in crate::app) fn model(&self) -> (Option<&PixelClassifier>, u64, &[ClassDef]) {
         let session = self.session.as_ref();
         (session.and_then(Session::classifier), self.model_rev, session.map_or(&[][..], Session::classes))
+    }
+
+    pub(in crate::app) fn is_paint_on(&self) -> bool {
+        self.paint_on
+    }
+
+    pub(in crate::app) fn is_wipe_on(&self) -> bool {
+        self.classifier_ui.wipe
+    }
+
+    /// Switch the brush off. A stroke in progress is kept as it is.
+    pub(in crate::app) fn paint_off(&mut self) {
+        self.paint_on = false;
+        self.brush_events(&[BrushEvent::End], SliceRef { axis: rvox_measure::Axis::Z, index: 0 });
+    }
+
+    pub(in crate::app) fn wipe_off(&mut self) {
+        self.classifier_ui.wipe = false;
+    }
+
+    pub(in crate::app) fn brush_name(&self) -> &'static str {
+        if self.classifier_ui.tool == BrushTool::Eraser { "Eraser" } else { "Brush" }
     }
 
     fn repaint(&self) {
@@ -925,7 +950,7 @@ pub(in crate::app) fn poll(app: &mut RvoxApp, ctx: &egui::Context) {
     app.analysis.train.receive();
     grey::poll(app);
     app.analysis.train.train_if_due();
-    if app.tab == Tab::Slice {
+    if app.shows_slices() {
         let slices = if app.slice.is_ortho() { ORTHO_PANES.map(|a| app.slice.slice_of(a)).to_vec() } else { vec![app.slice.slice_ref()] };
         let gpu = super::compute(app);
         app.analysis.train.predict_next(slices, || gpu);
@@ -956,22 +981,103 @@ fn missing(app: &RvoxApp) -> Option<&'static str> {
     }
 }
 
-/// The sections of the side panel on the Slice tab, after Slice view and Measure.
-pub(in crate::app) fn sections(app: &mut RvoxApp, ui: &mut egui::Ui, force: Option<bool>) {
-    crate::sections::section(ui, "Classifier", true, force, |ui| classifier_section(app, ui));
-    crate::sections::section(ui, "Features", false, force, |ui| features_section(app, ui));
-    crate::sections::section(ui, "Training", true, force, |ui| training_section(app, ui));
+/// The step Train.
+pub(super) fn step(app: &mut RvoxApp, ui: &mut egui::Ui) {
+    if let Some(text) = missing(app) {
+        ui.weak(text);
+        saved_versions(app, ui);
+        return;
+    }
+    if let Some(step) = app.state.volume.as_ref().map(|v| v.meta.decimation).filter(|&s| s > 1) {
+        rvox_ui_help::warn_line(ui, &super::reduced_words(step));
+    }
+    if app.analysis.picture() == Picture::Volume {
+        // The prediction in the 3D view, and the way back to the brush.
+        super::predict3d::panel(app, ui);
+        ui.separator();
+        if tip(ui.button("Back to the slices"), "analysis.picture").clicked() {
+            super::steps::look_at(app, Picture::Slices);
+        }
+        return;
+    }
+    classes_part(app, ui);
+    ui.separator();
+    training_part(app, ui);
+    if tip(ui.button("Show in 3D"), "predict.show").clicked() {
+        super::steps::look_at(app, Picture::Volume);
+        super::predict3d::show(app, ui.ctx());
+    }
+    saved_versions(app, ui);
+    rvox_ui_help::advanced(ui, "train", |ui| {
+        rvox_ui_analysis::classifier_advanced(ui, &mut app.analysis.train.classifier_ui);
+        ui.separator();
+        tip(ui.label(egui::RichText::new("Features").strong()), "train.features");
+        features_part(app, ui);
+    });
 }
 
-fn classifier_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
+/// The stored versions of the classifiers of the project.
+fn saved_versions(app: &mut RvoxApp, ui: &mut egui::Ui) {
+    if app.analysis.has_project() {
+        ui.separator();
+        tip(ui.label(egui::RichText::new("Saved versions").strong()), "project.classifier");
+        super::project::classifier_part(app, ui);
+    }
+}
+
+/// The step Check.
+pub(super) fn check_step(app: &mut RvoxApp, ui: &mut egui::Ui) {
     if let Some(text) = missing(app) {
         ui.weak(text);
         return;
     }
-    if let Some(step) = app.state.volume.as_ref().map(|v| v.meta.decimation).filter(|&s| s > 1) {
-        let text = egui::RichText::new(super::reduced_words(step)).color(egui::Color32::from_rgb(0xf0, 0xb4, 0x29));
-        ui.add(egui::Label::new(text).wrap());
+    let view = view_of(app);
+    let action = check_panel(ui, &view, &mut app.analysis.train.training_ui);
+    act(app, action);
+}
+
+/// "particles v2 \u{b7} 4 classes", or that the classifier is not saved.
+fn classifier_line(classifier: &PixelClassifier, saved: Option<&rvox_core::ClassifierRef>) -> String {
+    let n = classifier.classes.len();
+    let classes = format!("{n} {}", if n == 1 { "class" } else { "classes" });
+    match saved {
+        Some(r) => format!("{} v{} \u{b7} {classes}", r.name, r.version),
+        None => format!("trained, not saved \u{b7} {classes}"),
     }
+}
+
+pub(super) fn step_state(app: &RvoxApp) -> StepState {
+    let train = &app.analysis.train;
+    if train.training.is_some() {
+        return StepState { todo: "training".into(), ..Default::default() };
+    }
+    let Some((c, saved)) = super::count::classifier_for_count(&app.analysis) else {
+        let painted = train.session.as_ref().is_some_and(|s| !s.labels().is_empty());
+        return StepState { todo: if painted { "painted, not trained" } else { "not trained" }.into(), ..Default::default() };
+    };
+    let mut lines = vec![StepLine { text: classifier_line(c, saved), warn: false }];
+    if train.strokes_not_trained() && !train.training_ui.live_update {
+        lines.push(StepLine { text: "The latest strokes are not in it.".into(), warn: true });
+    }
+    StepState { lines, todo: String::new() }
+}
+
+pub(super) fn check_state(app: &RvoxApp) -> StepState {
+    let train = &app.analysis.train;
+    let mut lines: Vec<StepLine> = Vec::new();
+    for r in train.check_view(|id| display_name(app, id)).results {
+        if let Some(a) = r.accuracy {
+            // Formula: percent = share of right answers * 100, rounded.
+            lines.push(StepLine { text: format!("{}: {:.0} % right", r.title, a * 100.0), warn: false });
+        }
+    }
+    if train.grey.warning.is_some() {
+        lines.push(StepLine { text: "The grey values differ from the training scans.".into(), warn: true });
+    }
+    StepState { lines, todo: "not checked".into() }
+}
+
+fn classes_part(app: &mut RvoxApp, ui: &mut egui::Ui) {
     let frozen = app.analysis.read_only();
     let saved = if app.analysis.workspace.is_none() {
         Some("No project is open: labels and classifier are not saved.")
@@ -985,15 +1091,9 @@ fn classifier_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
     let train = &mut app.analysis.train;
     // Painted voxels would be lost: the brush stays off.
     train.paint_on &= !frozen;
-    ui.horizontal_wrapped(|ui| {
-        rvox_ui_analysis::common::write_control(ui, true, egui::Checkbox::new(&mut train.paint_on, "Paint"), "train.paint");
-        ui.label(egui::RichText::new(if train.paint_on { "drag on the slice with the left button" } else { "off: the measuring tools work" }).small());
-    });
-    if let Some(text) = saved {
-        ui.add(egui::Label::new(egui::RichText::new(text).weak().small()).wrap());
-    }
+    tip(ui.label(egui::RichText::new("Classes").strong()), "train.classifier");
     let view = train.classifier_view();
-    if let Some(action) = classifier_panel(ui, &view, &mut train.classifier_ui) {
+    if let Some(action) = classifier_panel(ui, &view, &mut train.classifier_ui, &mut train.paint_on) {
         // Removing a class renumbers the labels: they are written with the new list at once.
         let renumbers = matches!(action, ClassifierAction::RemoveClass(_));
         train.classifier_action(action);
@@ -1001,13 +1101,12 @@ fn classifier_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
             save_now(app);
         }
     }
+    if let Some(text) = saved {
+        ui.add(egui::Label::new(egui::RichText::new(text).weak().small()).wrap());
+    }
 }
 
-fn features_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
-    if let Some(text) = missing(app) {
-        ui.weak(text);
-        return;
-    }
+fn features_part(app: &mut RvoxApp, ui: &mut egui::Ui) {
     let train = &mut app.analysis.train;
     if let Some(session) = &train.session {
         train.features_ui.voxel_um = setup::voxel_um(session.volume());
@@ -1051,30 +1150,38 @@ fn save_name(app: &RvoxApp) -> String {
     }
 }
 
-fn training_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
-    if let Some(text) = missing(app) {
-        ui.weak(text);
-        return;
-    }
+/// What the training part and the step Check show.
+fn view_of(app: &RvoxApp) -> TrainingView {
     let compute = super::compute(app);
     let next_version =
         app.analysis.workspace.as_ref().map_or(0, |w| w.store().latest_classifier(&save_name(app)).map_or(1, |c| c.version.saturating_add(1)));
     let mut view = app.analysis.train.training_view(compute.describe(), compute.is_gpu(), next_version, group_cover(app));
-    view.accent = crate::sections::color_of("Training");
+    view.accent = crate::sections::color_of("Train");
     view.check = app.analysis.train.check_view(|id| display_name(app, id));
     view.grey_warning = app.analysis.train.grey.warning.clone();
     view.grey_note = app.analysis.train.grey.note.clone();
     if view.message.is_none() {
         view.message = app.analysis.train.skipped_line(|id| display_name(app, id));
     }
-    match training_panel(ui, &view, &mut app.analysis.train.training_ui) {
+    view
+}
+
+fn training_part(app: &mut RvoxApp, ui: &mut egui::Ui) {
+    tip(ui.label(egui::RichText::new("Training").strong()), "train.training");
+    let view = view_of(app);
+    let action = training_panel(ui, &view, &mut app.analysis.train.training_ui);
+    act(app, action);
+}
+
+fn act(app: &mut RvoxApp, action: Option<TrainingAction>) {
+    match action {
         Some(TrainingAction::LiveUpdate(on)) => app.analysis.train.set_live(on),
         Some(TrainingAction::TrainNow) => app.analysis.train.train(),
         Some(TrainingAction::Cancel) => app.analysis.train.cancel_training(),
-        // The whole scan is run by the Count section of the 3D tab.
+        // The whole scan is run by the step Count.
         Some(TrainingAction::Predict) => {
-            app.set_tab(Tab::View3d);
-            app.state.info("To run the whole scan, use \"Count from the classifier result\" in the Count section.");
+            super::steps::open(app, Step::Count);
+            app.state.info("To run the whole scan, click \"Count from the classifier result\".");
         }
         Some(TrainingAction::SaveVersion) => save_version(app),
         Some(TrainingAction::CheckStrokes) => app.analysis.train.start_stroke_check(),

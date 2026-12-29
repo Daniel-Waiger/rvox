@@ -1,4 +1,4 @@
-# "Run on all" on the Datasets tab of the demo project: the confirm window, a run of the scans
+# "Run on all" on the table of All scans of the demo project: the confirm window, a run of the scans
 # without a current result, a run of all scans with one scan open, and Cancel.
 #
 # 1. Make the demo project (scans 11 and 12 have no result):
@@ -17,11 +17,10 @@
 
 window 1600 900
 
-tab datasets
+step scans
 # The newest classifier of the project is loaded in the background. No scan is open yet, so the
 # tour waits for controls here, not with "wait settled".
-wait target text:"in use" timeout=120
-section "Dataset" close
+wait target region.result.train timeout=120
 wait 1
 shot runall-before caption=off cursor=off
 
@@ -30,6 +29,7 @@ click scans.run-all
 wait target scans.run-all.run
 wait 0.5
 shot runall-confirm caption=off cursor=off
+shot m09-run-all crop=scans.add,scans.run-all.run,text[12]:"Remove",scans.run-all.cancel,text:"The open scan stays open. The results of the chosen scans are replaced.",text:"Run on all scans" pad=60 caption=off cursor=off
 click scans.run-all.run
 wait target scans.run-all.close timeout=600
 wait 1
@@ -41,38 +41,35 @@ wait 0.5
 click text[1]:"specimen_02"
 wait loaded
 wait settled
-panels timeline=off
-tab 3d
-section "Render" close
-section "Transfer function" close
-section "Pick" close
+step count
 wait settled
 wait 1
 shot runall-open-before caption=off cursor=off
 
 # All 12 scans, the open one among them.
-tab datasets
+step scans
 click scans.run-all
 wait target scans.run-all.run
 click scans.run-all.all
 wait 0.5
 shot runall-confirm-all caption=off cursor=off
 click scans.run-all.run
-# While the run goes, the Count section of the open scan is off.
-tab 3d
+# While the run goes, the step Count of the open scan is off.
+step count
 shot runall-count-off caption=off cursor=off
-tab datasets
+step scans
 shot runall-all-during caption=off cursor=off
 wait target scans.run-all.close timeout=900
 wait 1
 shot runall-all-after caption=off cursor=off
-tab 3d
+shot m09-run-all-done crop=scans.run-all.close,scans.add,scans.search,text[12]:"Remove",scans.counted-class pad=34 caption=off cursor=off
+step count
 wait settled
 wait 1
 shot runall-open-after caption=off cursor=off
 
 # Cancel: the scans that are finished stay stored.
-tab datasets
+step scans
 click scans.run-all.close
 click scans.run-all
 wait target scans.run-all.run

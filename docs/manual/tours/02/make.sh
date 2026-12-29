@@ -2,6 +2,7 @@
 # Makes the pictures of chapter 2 (docs/manual/img/02). Run from the repository root:
 #   RVOX=/path/to/rvox.exe RAW=/path/to/scratch bash docs/manual/tours/02/make.sh
 # Needs Python with Pillow. Set SKIP_TOURS=1 to rebuild the pictures from an earlier tour run.
+# The pictures of the window, the panels and the menus come from docs/manual/tours/layout.sh.
 set -e
 . docs/manual/tours/lib.sh
 OUT=docs/manual/img/02
@@ -27,13 +28,6 @@ pair $OUT/mouse-zoom.jpg 02b start zoom-after "Before" "After 5 wheel notches" $
 pair $OUT/mouse-fit.jpg 02b zoom-after fit-after "Zoomed in" "After a double-click" $FIT
 
 # ---- render ------------------------------------------------------------------------------
-ann $OUT/render-section.png 02a render-section -- \
-  "render.mode;side=right" "text:Sampling+render.sampling;side=right" "render.quality;side=left" "render.opacity;side=left" "text:Window+render.window;side=right" \
-  "render.lighting;side=left" "render.light.enabled;side=right" \
-  "render.light.ambient+render.light.diffuse+render.light.specular+render.light.shininess;side=right" \
-  "render.light.azimuth+render.light.elevation;side=right" "render.background;side=left" "render.jitter;side=right" \
-  "render.box+render.axes+render.scale-bar;side=right" "render.interactive-quality;side=right"
-ann $OUT/render-iso-level.png 02a mode-iso-side crop 0 0 1 0.62 -- "render.iso;side=right"
 gallery $OUT/render-modes.jpg 02a 3 \
   "Composite|Max intensity (MIP)|Average (X-ray)|Isosurface|Min intensity, whole volume|Min intensity, slab Z 44 % to 56 %" \
   "0.12 0.03 0.88 0.97" base mode-mip mode-average mode-iso mode-minip mode-minip-slab
@@ -55,10 +49,6 @@ gallery $OUT/render-light-b.jpg 02a 3 \
   "$SPEC" ls-shin6 ls-shin24 ls-shin128 ls-az-left ls-default ls-az-right ls-el-down ls-default ls-el-up
 
 # ---- clipping ----------------------------------------------------------------------------
-ann $OUT/clip-section.png 02c clip-section-plane -- \
-  "clip.box;side=right" "clip.x;side=right" "clip.y;side=right" "clip.z;side=right" "clip.reset;side=right" "clip.plane;side=right" \
-  "text:Normal+clip.plane.axis;side=left" "clip.plane.from-view;side=right" "clip.plane.offset;side=right" "clip.plane.flip;side=right"
-single $OUT/clip-section-box.png 02c clip-section-box
 pair $OUT/clip-box.jpg 02c base box-after "Full volume" "X 0 to 0.55, Z 0 to 0.70" $FIT
 pair $OUT/carve-steps.jpg 02c carve-hover carve-drag "Shift held, pointer on a face" "During the drag" $FIT
 pair $OUT/carve.jpg 02c base carve-after "Before" "After the Shift + drag" $FIT
@@ -66,9 +56,6 @@ pair $OUT/carve-headon.jpg 02c headon-before headon-after "Top view, before" "Af
 gallery $OUT/clip-plane.jpg 02c 3 "No cutting plane|Plane from view|After Flip" "$FIT" base plane-after plane-flipped
 
 # ---- camera ------------------------------------------------------------------------------
-ann $OUT/camera-section.png 02d camera-section -- \
-  "camera.view.front+camera.view.back+camera.view.left+camera.view.right+camera.view.top+camera.view.bottom;side=right" \
-  "camera.view.iso;side=right" "camera.view.slice;side=right" "camera.view.fit;side=right" "text:Projection+camera.projection;side=right" "camera.fov;side=right"
 gallery $OUT/camera-views.jpg 02d 4 "Front|Back|Left|Right|Top|Bottom|Iso|Slice" "0.15 0.08 0.85 0.92" \
   v-front v-back v-left v-right v-top v-bottom v-iso v-slice
 pair $OUT/camera-projection.jpg 02d proj-persp proj-ortho "Perspective" "Orthographic" $ALL

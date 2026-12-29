@@ -7,14 +7,11 @@
 //! |---|---|---|
 //! | [`poll`] | `begin_frame` | finished background work, the change of the loaded volume |
 //! | [`project::menu`] | the menu bar | the Project menu |
-//! | [`project::left_panel`] | before the side panel | the project tree |
 //! | `batch::poll` | `poll` | "Run on all": store what the background thread counted |
-//! | [`project::central`], [`compare::central`] | the Datasets and Compare tabs | the scan table, the comparison |
-//! | [`project::side`], [`compare::side`] | the side panel of those tabs | their sections |
-//! | [`train::sections`] | the side panel of the Slice tab | Classifier, Features, Training |
+//! | [`steps::side`] | the side panel of the Analysis tab | the project line, the steps, All scans |
+//! | [`steps::start_page`], [`steps::picture_bar`] | the picture area of the Analysis tab | the page without a project, the choice of the picture |
+//! | [`project::central`], [`compare::central`] | the picture area of All scans and Compare | the scan table, the comparison |
 //! | [`slice_paint`], [`train::prepare_slice`], [`train::after_slice`] | the slice viewer | overlays, the brush |
-//! | [`count::sections`] | the side panel of the 3D tab | Pick, Count, Review |
-//! | [`predict3d::section`] | the side panel of the 3D tab | Prediction |
 //! | [`count::viewport_input`], [`count::paint_viewport`], [`predict3d::paint_viewport`] | the 3-D viewport | picking, legends |
 //! | [`predict3d::sync_overlay`] | before the 3-D picture | the one overlay: the objects or the prediction |
 //! | [`windows`] | `windows` | dialogs of the screens |
@@ -31,7 +28,10 @@ pub(super) mod count;
 pub(super) mod export_folder;
 pub(super) mod predict3d;
 pub(super) mod project;
+pub(super) mod steps;
 pub(super) mod train;
+
+pub(super) use steps::{Picture, Step};
 
 /// What the analysis screens share.
 pub(super) struct Analysis {
@@ -56,8 +56,18 @@ pub(super) struct Analysis {
     told_reduced: Option<u64>,
     /// Volume generation that the screens were told about.
     volume_gen: u64,
+    /// The step of the Analysis tab that is open, or that was open before it was folded.
+    pub step: Step,
+    /// The current step is folded. Its picture and its tool stay.
+    pub folded: bool,
+    /// The picture that the user chose in place of the one of the step.
+    pub view: Option<Picture>,
+    /// The project line is open.
+    pub project_open: bool,
+    /// The user chose to work on the loaded scan without a project.
+    pub without_project: bool,
     pub project: project::Screen,
-    /// "Run on all" of the Datasets tab.
+    /// "Run on all" of the step All scans.
     batch: batch::Screen,
     pub train: train::Screen,
     pub count: count::Screen,
@@ -78,6 +88,11 @@ impl Analysis {
             changes: 0,
             told_reduced: None,
             volume_gen: u64::MAX,
+            step: Step::default(),
+            folded: false,
+            view: None,
+            project_open: false,
+            without_project: false,
             project: Default::default(),
             batch: Default::default(),
             train: Default::default(),
@@ -90,6 +105,11 @@ impl Analysis {
     /// True when an analysis project is open.
     pub fn has_project(&self) -> bool {
         self.workspace.is_some()
+    }
+
+    /// A dialog of the screens is open. It takes the keyboard.
+    pub fn has_dialog(&self) -> bool {
+        self.project.has_dialog() || self.batch.has_dialog()
     }
 
     /// True when the open project is read-only: another program holds it. Nothing is written.
@@ -191,7 +211,7 @@ impl Analysis {
 /// The warning of the screens that paint and count when the scan is loaded reduced.
 pub(super) fn reduced_words(step: u32) -> String {
     format!(
-        "The scan is loaded at reduced resolution (1/{step}). For work that you keep: set Load options > Decimation to 1 and click Reload with these options."
+        "The scan is loaded at reduced resolution (1/{step}). For work that you keep: click Load options in the section Dataset, set Decimation to 1 and reload."
     )
 }
 

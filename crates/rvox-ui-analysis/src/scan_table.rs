@@ -287,6 +287,7 @@ pub fn scan_table(ui: &mut Ui, view: &ScanTableView, state: &mut ScanTableState)
                     ui.spacing_mut().item_spacing.x = 4.0;
                     ui.label(row.count.map_or_else(|| "-".to_string(), |c| c.to_string()));
                     if let Some(draft) = row.draft {
+                        icon(ui, Icon::Warn);
                         tip(ui.colored_label(AMBER, format!("draft {draft}")), "scans.draft");
                     }
                 });

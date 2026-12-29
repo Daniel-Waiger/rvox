@@ -1,4 +1,4 @@
-# The Compare tab on the demo project: dot plot, test, pairs, table and side sections.
+# The step Compare on the demo project: dot plot, test, pairs, table and side sections.
 #
 # 1. Make the demo project (one result of it is "not current"):
 #      cargo run -p rvox-app --example make_analysis_demo -- <scratch>/demo --older
@@ -12,13 +12,13 @@
 #
 # analysis-compare-counts.tour shows the choice of picked and classifier counts.
 
-# No phantom is loaded: the Compare tab needs no volume. (A loaded volume that is not a scan of
+# No phantom is loaded: the step Compare needs no volume. (A loaded volume that is not a scan of
 # the project changes the counting settings, and every result would then show as older.) Without
 # a volume "wait settled" never ends, so the tour waits for a short time instead.
 
 window 1600 900
 
-tab compare
+step compare
 wait target text:"Test across groups" timeout=120
 wait 1
 shot compare-top caption=off cursor=off
@@ -36,7 +36,6 @@ wait 0.5
 shot m09-compare-table crop=text:"Pairs of groups",text:"With these group sizes no pair can reach an adjusted p below 0.05 with an exact test (lowest possible: 0.0857). More specimens are needed.",text:"specimen_12: no result of classifier \"demo\"" pad=8 cursor=off
 
 wheel region.compare 30 dur=0.8
-section "Dataset" close
 wait 1
 shot compare-side caption=off cursor=off
 

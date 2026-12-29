@@ -116,6 +116,7 @@ enum Cond {
     Loaded,
     Settled,
     Target(Target),
+    Gone(Target),
     Size,
 }
 
@@ -125,7 +126,7 @@ impl Cond {
             Cond::Loaded => "the dataset to finish loading and uploading".into(),
             Cond::Settled => "the image to settle".into(),
             Cond::Target(t) => format!("target {:?} to appear", t.kind),
-            
+            Cond::Gone(t) => format!("target {:?} to go away", t.kind),
             Cond::Size => "the window to reach its size".into(),
         }
     }
@@ -208,9 +209,9 @@ fn btn_index(b: PointerButton) -> usize {
     }
 }
 
-/// Press or release of the L key (held with `hold l`, not a modifier).
-fn l_key(pressed: bool, modifiers: Modifiers) -> Event {
-    Event::Key { key: egui::Key::L, physical_key: Some(egui::Key::L), pressed, repeat: false, modifiers }
+/// Press or release of a key that is held but is no modifier (`hold l`, `hold space`).
+fn held_key(key: egui::Key, pressed: bool, modifiers: Modifiers) -> Event {
+    Event::Key { key, physical_key: Some(key), pressed, repeat: false, modifiers }
 }
 
 /// Real user input that a running tour must not let through.
@@ -257,6 +258,7 @@ pub struct Tour {
     mods: (bool, bool, bool),
     /// The L key is held (`hold l`).
     l_held: bool,
+    space_held: bool,
     ripples: Vec<Ripple>,
     ops: VecDeque<Op>,
     cur_line: usize,
@@ -313,6 +315,7 @@ impl Tour {
             down: [false; 3],
             mods: (false, false, false),
             l_held: false,
+            space_held: false,
             ripples: Vec::new(),
             ops: VecDeque::new(),
             cur_line: 0,
@@ -359,6 +362,14 @@ impl Tour {
 
     fn resolve(&self, ctx: &Context, t: &Target) -> Result<Pos2, String> {
         resolve_point(t, &self.live(ctx))
+    }
+
+    /// The id of a target that is scrolled out of the side panel: a click there would hit nothing.
+    fn out_of_view<'t>(&self, ctx: &Context, t: &'t Target) -> Option<&'t str> {
+        let script::TargetKind::Id(id) = &t.kind else { return None };
+        let (r, panel) = (rvox_ui_help::rect_of(ctx, id)?, rvox_ui_help::rect_of(ctx, "region.panel.side")?);
+        let c = r.center();
+        (panel.x_range().contains(c.x) && !panel.y_range().contains(c.y)).then_some(id.as_str())
     }
 
     fn mods_now(&self) -> Modifiers {
@@ -529,6 +540,15 @@ impl Tour {
                     *st = Some(MoveState { t0: self.time, start: self.pos, dur: d, via });
                 }
                 let Some(s) = st.as_mut() else { return Ok(Poll::Done) };
+                if targets.len() == 1
+                    && let Some(id) = self.out_of_view(ctx, &targets[0])
+                {
+                    if self.time > s.t0 + s.dur as f64 + 3.0 {
+                        return Err(format!("target {id:?} is outside the visible part of the side panel"));
+                    }
+                    rvox_ui_help::scroll_into_view(ctx, id);
+                    return Ok(Poll::Yield);
+                }
                 if targets.len() == 1 && !matches!(targets[0].kind, script::TargetKind::By { .. }) {
                     // A moving target (layout change, animation) is followed. A distance from the
                     // pointer is taken once, at the start of the move.
@@ -605,7 +625,11 @@ impl Tour {
                     ModKey::Alt => self.mods.2 = true,
                     ModKey::L => {
                         self.l_held = true;
-                        ev.push(l_key(true, self.mods_now()));
+                        ev.push(held_key(egui::Key::L, true, self.mods_now()));
+                    }
+                    ModKey::Space => {
+                        self.space_held = true;
+                        ev.push(held_key(egui::Key::Space, true, self.mods_now()));
                     }
                 }
                 ev.push(Event::ModifiersChanged(self.mods_now()));
@@ -616,12 +640,16 @@ impl Tour {
                     Some(ModKey::Shift) => self.mods.0 = false,
                     Some(ModKey::Ctrl) => self.mods.1 = false,
                     Some(ModKey::Alt) => self.mods.2 = false,
-                    Some(ModKey::L) => {}
+                    Some(ModKey::L | ModKey::Space) => {}
                     None => self.mods = (false, false, false),
                 }
                 if matches!(m, None | Some(ModKey::L)) && self.l_held {
                     self.l_held = false;
-                    ev.push(l_key(false, self.mods_now()));
+                    ev.push(held_key(egui::Key::L, false, self.mods_now()));
+                }
+                if matches!(m, None | Some(ModKey::Space)) && self.space_held {
+                    self.space_held = false;
+                    ev.push(held_key(egui::Key::Space, false, self.mods_now()));
                 }
                 ev.push(Event::ModifiersChanged(self.mods_now()));
                 Ok(Poll::Done)
@@ -750,7 +778,7 @@ impl Tour {
 
 fn cond_is(cond: &Cond, tour: &Tour, app: &RvoxApp, ctx: &Context) -> Result<bool, String> {
     let busy = app.state.is_loading() || app.movie.is_some();
-    let gpu_busy = app.upload_fraction().is_some() || (app.tab == Tab::View3d && app.state.volume.is_some() && app.gpu.as_ref().is_some_and(|g| !g.renderer.has_volume()));
+    let gpu_busy = app.upload_fraction().is_some() || (app.shows_volume() && app.state.volume.is_some() && app.gpu.as_ref().is_some_and(|g| !g.renderer.has_volume()));
     let r = match cond {
         Cond::Loaded => {
             if !app.state.is_loading() && app.state.volume.is_none() {
@@ -761,6 +789,7 @@ fn cond_is(cond: &Cond, tour: &Tour, app: &RvoxApp, ctx: &Context) -> Result<boo
         }
         Cond::Settled => app.state.volume.is_some() && !busy && !gpu_busy && !app.state.is_interacting() && tour.idle_frames >= 4 && !app.state.timeline.playing,
         Cond::Target(t) => resolve_rect(t, &tour.live(ctx)).is_ok(),
+        Cond::Gone(t) => resolve_rect(t, &tour.live(ctx)).is_err(),
         Cond::Size => (tour.screen.width() - tour.want.0).abs() < 0.5 && (tour.screen.height() - tour.want.1).abs() < 0.5,
     };
     Ok(r)
@@ -821,6 +850,7 @@ fn compile(cmd: &Cmd) -> Vec<Op> {
         Cmd::WaitLoaded { timeout } => vec![Op::Wait { cond: Cond::Loaded, timeout: *timeout, st: None }],
         Cmd::WaitSettled { timeout } => vec![Op::Wait { cond: Cond::Settled, timeout: *timeout, st: None }],
         Cmd::WaitTarget { t, timeout } => vec![Op::Wait { cond: Cond::Target(t.clone()), timeout: *timeout, st: None }],
+        Cmd::WaitGone { t, timeout } => vec![Op::Wait { cond: Cond::Gone(t.clone()), timeout: *timeout, st: None }],
         Cmd::WaitFrames(n) => vec![Op::Sleep { secs: *n as f32 * 0.0334, until: None }],
         Cmd::WindowSize { .. } => vec![Op::Act(cmd.clone()), Op::Wait { cond: Cond::Size, timeout: 20.0, st: None }],
         Cmd::Menu(name) => {
@@ -887,7 +917,7 @@ impl TargetSource for Live<'_> {
 /// Screen positions of the top-left and bottom-right corner of each slice image, if its viewer is shown.
 fn slice_geometry(app: &RvoxApp) -> [Option<(Pos2, Pos2)>; 3] {
     let mut out = [None; 3];
-    if app.tab != Tab::Slice {
+    if !app.shows_slices() {
         return out;
     }
     let Some(v) = &app.state.volume else { return out };
@@ -998,8 +1028,12 @@ impl Tour {
             ("error", "Something went wrong"),
             ("crop-save", "crop_save"),
             ("crop-done", "crop_done"),
+            ("load-options", "Load options"),
         ] {
-            if let Some(r) = ctx.memory(|m| m.area_rect(egui::Id::unique(title))) {
+            // egui makes the id of a window from the text of its title atoms; the crop windows set
+            // their own id.
+            let by_title = egui::Id::unique(egui::IntoAtoms::into_atoms(title).text());
+            if let Some(r) = ctx.memory(|m| m.area_rect(by_title).or_else(|| m.area_rect(egui::Id::unique(title)))) {
                 rec(&format!("region.window.{id}"), r);
             }
         }
@@ -1017,17 +1051,24 @@ impl Tour {
                 rec(&format!("region.menu.{}", name.to_ascii_lowercase()), r.expand2(vec2(8.0, 3.0)));
             }
         }
-        for (id, label) in [("3d", "3D view"), ("slice", "Slice view"), ("datasets", "Datasets"), ("compare", "Compare")] {
+        for (id, label) in [("3d", "3D view"), ("slice", "Slices"), ("analysis", "Analysis")] {
             if let Some(r) = in_rect("region.tabs", label) {
                 rec(&format!("region.tab.{id}"), r.expand2(vec2(14.0, 3.0)));
             }
         }
         if let Some(c) = rvox_ui_help::rect_of(ctx, "region.central") {
-            match app.tab {
-                Tab::Datasets => rec("region.datasets", c),
-                Tab::Compare => rec("region.compare", c),
-                Tab::View3d => rec("region.viewport", c),
-                Tab::Slice => {
+            use crate::app::analysis::Picture;
+            let picture = match app.tab {
+                Tab::View3d => Some(Picture::Volume),
+                Tab::Slice => Some(Picture::Slices),
+                Tab::Analysis => (!app.analysis.on_start_page()).then(|| app.analysis.picture()),
+            };
+            match picture {
+                None => rec("region.start-page", c),
+                Some(Picture::Table) => rec("region.datasets", c),
+                Some(Picture::Plot) => rec("region.compare", c),
+                Some(Picture::Volume) => rec("region.viewport", c),
+                Some(Picture::Slices) => {
                     rec("region.slice", c);
                     if let Some(v) = &app.state.volume {
                         if app.slice.is_ortho() {
@@ -1123,8 +1164,7 @@ mod tests {
 
     #[test]
     fn section_keys() {
-        assert_eq!(section_key("Transfer function"), "transfer-function");
-        assert_eq!(section_key("Flight recorder"), "flight-recorder");
+        assert_eq!(section_key("Crop region"), "crop-region");
         assert_eq!(section_key("Slice view"), "slice-view");
         assert_eq!(section_key("  Odd -- name! "), "odd-name");
     }

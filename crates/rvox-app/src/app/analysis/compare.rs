@@ -13,7 +13,7 @@
 //! (`<folder>` can be the output folder of the example `make_analysis_demo`).
 
 use super::super::RvoxApp;
-use crate::sections;
+use crate::sections::{StepLine, StepState};
 use rvox_ui_analysis::{CompareAction, CompareGroupView, ComparePointView, CompareState, CompareView, compare_view};
 use rvox_ui_help::tip;
 use rvox_workspace::{CompareOptions, Comparison, CountSource, Metric, Workspace, comparison_csv};
@@ -296,6 +296,9 @@ fn rule_lines(text: &str) -> Vec<String> {
         (Some(_), Some(depth)) => lines.push(format!("Touching particles: split, depth {depth} {um}")),
         _ => {}
     }
+    if get("clump_volume_factor") == Some("inf") {
+        lines.push("Clump rule: off, only the size limit makes a clump".to_string());
+    }
     match (get("shell_um"), number("shell_um")) {
         (_, Some(shell)) if get("shell_side") == Some("away") => {
             lines.push(format!("Surface rule: only objects farther than {shell} {um} from the specimen"));
@@ -407,7 +410,7 @@ fn open_scan(app: &mut RvoxApp, id: &str) {
     match w.store().dataset_path(id).filter(|p| p.exists()) {
         Some(path) => {
             app.state.open_path(&path);
-            app.state.info(format!("Opening {name}. The 3D view and the Slice view show it."));
+            app.state.info(format!("Opening {name}. The tabs 3D view and Slices show it."));
         }
         None => app.state.error(format!("The files of {name} are not there.")),
     }
@@ -452,7 +455,7 @@ fn follow_factor(app: &mut RvoxApp) {
     app.analysis.compare.state.source = source_index(source);
 }
 
-/// The central area of the Compare tab.
+/// The picture area of the step Compare.
 pub(in crate::app) fn central(app: &mut RvoxApp, ui: &mut egui::Ui) {
     let ctx = ui.ctx().clone();
     refresh(app, &ctx);
@@ -530,41 +533,48 @@ fn choices(ui: &mut egui::Ui, factors: &[String], blind: bool, state: &mut Compa
     changed
 }
 
-/// The sections of the side panel on the Compare tab (inside the scroll area).
-pub(in crate::app) fn side(app: &mut RvoxApp, ui: &mut egui::Ui, force: Option<bool>) {
+/// The step Compare: the choices; what the numbers rest on is in the fold.
+pub(super) fn step(app: &mut RvoxApp, ui: &mut egui::Ui) {
     let ctx = ui.ctx().clone();
     refresh(app, &ctx);
     follow_factor(app);
-    let project = app.analysis.workspace.as_ref().map(|w| (factor_names(w), w.store().project().blind));
+    let Some((factors, blind)) = app.analysis.workspace.as_ref().map(|w| (factor_names(w), w.store().project().blind)) else {
+        super::steps::needs_project(app, ui, "A comparison needs a project with scans in groups.");
+        return;
+    };
     let screen = &mut app.analysis.compare;
     let mut action = None;
-    sections::section(ui, "Compare", true, force, |ui| match &project {
-        None => {
-            ui.add(egui::Label::new(NO_PROJECT).wrap());
-        }
-        Some((factors, blind)) => {
-            if choices(ui, factors, *blind, &mut screen.state) {
-                action = Some(CompareAction::Changed);
-            }
-        }
-    });
-    if project.is_some() {
-        sections::section(ui, "Where the numbers come from", true, force, |ui| {
-            let Some(Ok(computed)) = &screen.shown else {
-                ui.weak("No numbers yet.");
-                return;
-            };
-            let lines = ui.vertical(|ui| {
-                for line in &computed.provenance {
-                    ui.add(egui::Label::new(line).wrap());
-                }
-            });
-            tip(lines.response, "compare.sources");
-            ui.add_space(4.0);
-            ui.add(egui::Label::new(egui::RichText::new("Every exported table carries these lines.").weak()).wrap());
-        });
+    if choices(ui, &factors, blind, &mut screen.state) {
+        action = Some(CompareAction::Changed);
     }
+    rvox_ui_help::advanced(ui, "compare", |ui| {
+        tip(ui.label(egui::RichText::new("Where the numbers come from").strong()), "compare.sources");
+        let Some(Ok(computed)) = &screen.shown else {
+            ui.weak("No numbers yet.");
+            return;
+        };
+        for line in &computed.provenance {
+            ui.add(egui::Label::new(line).wrap());
+        }
+        ui.add_space(4.0);
+        ui.add(egui::Label::new(egui::RichText::new("Every exported table carries these lines.").weak()).wrap());
+    });
     apply(app, &ctx, action);
+}
+
+/// "3 groups \u{b7} p = 0.012" of the comparison that was made last, while it is of the present data.
+pub(super) fn step_state(app: &RvoxApp) -> StepState {
+    let todo = |text: &str| StepState { todo: text.into(), ..Default::default() };
+    if !app.analysis.has_project() {
+        return todo("needs a project");
+    }
+    let screen = &app.analysis.compare;
+    let fresh = screen.asked.as_ref().is_some_and(|r| r.changes == app.analysis.changes);
+    let Some(Ok(c)) = screen.shown.as_ref().filter(|_| fresh) else { return todo("not opened") };
+    let groups = c.view.summaries.iter().filter(|s| s.n > 0).count();
+    let Some(test) = &c.view.test else { return todo("too few groups") };
+    let text = format!("{groups} groups \u{b7} {}", rvox_ui_analysis::compare::format_p(test.p));
+    StepState { lines: vec![StepLine { text, warn: false }], todo: String::new() }
 }
 
 /// Dialogs.

@@ -1,8 +1,8 @@
 //! Direct state changes of a tour (the commands that are not worth clicking). Each one is a thin
 //! call into the existing application / state methods.
 
-use super::script::{CameraOp, Cmd, CuttingPlane, IndexSpec, PlaneName, PlaneSel, RecorderOp, ToolName, WindowName};
-use crate::app::{ExportKind, RvoxApp, Tab};
+use super::script::{CameraOp, Cmd, CuttingPlane, IndexSpec, PlaneName, PlaneSel, RecorderOp, StepName, TabName, ToolName, WindowName};
+use crate::app::{ExportKind, RvoxApp, Tab, analysis};
 use crate::slicetab::Layout;
 use egui::Context;
 use glam::Vec2;
@@ -64,12 +64,30 @@ pub fn run_action(app: &mut RvoxApp, ctx: &Context, cmd: &Cmd) -> Result<(), Str
             }
         }
         Cmd::Reload => app.state.reload(),
-        Cmd::Tab(t) => app.set_tab(match t {
-            super::script::TabName::View3d => Tab::View3d,
-            super::script::TabName::Slice => Tab::Slice,
-            super::script::TabName::Datasets => Tab::Datasets,
-            super::script::TabName::Compare => Tab::Compare,
-        }),
+        Cmd::Tab(t) => match t {
+            TabName::View3d => app.set_tab(Tab::View3d),
+            TabName::Slice => app.set_tab(Tab::Slice),
+            TabName::Analysis => app.set_tab(Tab::Analysis),
+            TabName::Datasets => analysis::steps::go(app, analysis::Step::Scans),
+            TabName::Compare => analysis::steps::go(app, analysis::Step::Compare),
+        },
+        Cmd::Step(s) => {
+            // Without a project the steps need the choice of the start page.
+            app.analysis.without_project |= !app.analysis.has_project();
+            let step = match s {
+                StepName::Mask => analysis::Step::Mask,
+                StepName::Train => analysis::Step::Train,
+                StepName::Check => analysis::Step::Check,
+                StepName::Count => analysis::Step::Count,
+                StepName::Review => analysis::Step::Review,
+                StepName::Compare => analysis::Step::Compare,
+                StepName::Scans => analysis::Step::Scans,
+            };
+            analysis::steps::go(app, step);
+        }
+        Cmd::Picture(slices) => {
+            analysis::steps::look_at(app, if *slices { analysis::Picture::Slices } else { analysis::Picture::Volume });
+        }
         Cmd::Plane(p) => {
             let v = app.state.volume.clone();
             match p {
@@ -203,6 +221,12 @@ pub fn run_action(app: &mut RvoxApp, ctx: &Context, cmd: &Cmd) -> Result<(), Str
             st.set_open(*open);
             st.store(ctx);
         }
+        Cmd::Fold { key, open } => {
+            let key = if key.contains('.') { key.clone() } else { format!("advanced.{key}") };
+            let mut folds = rvox_ui_help::open_folds(ctx);
+            if *open { folds.insert(key) } else { folds.remove(&key) };
+            rvox_ui_help::set_open_folds(ctx, folds);
+        }
         Cmd::Show(w) => match w {
             WindowName::Export => app.open_export(ExportKind::Image),
             WindowName::ExportMovie => app.open_export(ExportKind::Movie),
@@ -215,6 +239,7 @@ pub fn run_action(app: &mut RvoxApp, ctx: &Context, cmd: &Cmd) -> Result<(), Str
             app.show_log = false;
             app.show_help = false;
             app.show_about = false;
+            app.show_load_options = false;
             app.export.open = false;
             app.diag.open = false;
             app.export_done = None;
@@ -226,7 +251,7 @@ pub fn run_action(app: &mut RvoxApp, ctx: &Context, cmd: &Cmd) -> Result<(), Str
             RecorderOp::Clear => app.state.clear_animation(),
             RecorderOp::Play => {
                 if app.state.anim.keyframes.is_empty() {
-                    return Err("the flight recorder has no keyframes (use `recorder turntable` or `recorder add-keyframe`)".into());
+                    return Err("the movie has no keyframes (use `recorder turntable` or `recorder add-keyframe`)".into());
                 }
                 if app.state.timeline.time >= app.state.anim.duration() {
                     app.state.timeline.time = 0.0;

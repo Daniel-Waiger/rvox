@@ -25,14 +25,15 @@ shot m09-lock crop=text:"The project is in use",project.lock,project.lock.read-o
 
 click project.lock.read-only
 wait 1
-click region.tab.datasets
-section "Dataset" close
+step scans
 wait 1
 shot read-only-datasets
 # A control that writes is grey and says why.
 move scans.run-all
 wait 1.5
 shot read-only-tooltip
+click region.section.project
+wait 0.5
 click project.groups
 wait 0.8
 shot read-only-groups
@@ -47,20 +48,17 @@ key Esc
 click text[1]:"specimen_01"
 wait loaded
 wait settled
-click region.tab.slice
+step train
 wait 2
 shot read-only-slice
-click region.tab.3d
+step count
 # The stored count of the scan: "Save result" is off.
-section "Render" close
-section "Transfer function" close
-section "Camera" close
 wait 2
 move count.save
 wait 1.5
 shot read-only-count
 
-click region.tab.compare
+step compare
 wait target text:"Test across groups" timeout=60
 wait 1
 shot read-only-compare

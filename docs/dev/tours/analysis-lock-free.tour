@@ -2,8 +2,7 @@
 # project opens for changes again, without the dialog. See analysis-lock.tour.
 
 window 1600 900
-wait target region.tab.datasets timeout=30
-click region.tab.datasets
-section "Dataset" close
+wait 3
+step scans
 wait 1
 shot lock-free caption=off cursor=off

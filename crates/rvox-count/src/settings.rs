@@ -58,6 +58,19 @@ impl CountSettings {
         Self { particle_class, specimen_class: None, shell_um, shell_side, rules, split: Some(split), tiling }
     }
 
+    /// The rule for clumps of one-particle size is on: an object inside the size limits whose
+    /// volume is far above that of one particle is several particles.
+    pub fn clump_rule(&self) -> bool {
+        self.rules.clump_volume_factor.is_finite()
+    }
+
+    /// Switch that rule on (with the start value of its factor) or off.
+    pub fn set_clump_rule(&mut self, on: bool) {
+        if on != self.clump_rule() {
+            self.rules.clump_volume_factor = if on { ObjectRules::default().clump_volume_factor } else { f64::INFINITY };
+        }
+    }
+
     /// Stable text of the settings, for provenance. Block size and margin of the tiling are
     /// not in it: they do not change which objects are found, and the margin depends on the
     /// voxel size of the scan, so results of equal settings would look different.

@@ -17,7 +17,7 @@ use super::{RvoxApp, analysis, v2};
 use crate::crophandles::{self, Drag, Handle, View, align_to_view, region_from_outline, shortest_edge};
 use crate::croplist::{CropLook, clip_um, fit, new_region};
 use crate::sections;
-use egui::{Color32, Key, PointerButton, RichText, Ui};
+use egui::{Key, PointerButton, RichText, Ui};
 use glam::Vec2;
 use rvox_core::glam::DVec3;
 use rvox_core::{CancelToken, CropRegion, CropShape, Decimation, Volume};
@@ -33,7 +33,6 @@ use std::time::{Duration, Instant};
 
 /// Opacity that is left outside of the region with "Dim outside".
 const DIM: f32 = 0.12;
-const AMBER: Color32 = Color32::from_rgb(0xf0, 0xb4, 0x29);
 
 /// What the save window is open for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -75,6 +74,16 @@ pub(super) struct Screen {
     folder: Option<(Which, Receiver<Option<PathBuf>>)>,
     job: Option<Job>,
     done: Vec<Saved>,
+}
+
+/// The user draws an outline: the left button belongs to it.
+pub(super) fn is_drawing(app: &RvoxApp) -> bool {
+    app.crop.drawing.is_some()
+}
+
+/// Stop the outline that is being drawn; no region changes.
+pub(super) fn stop_drawing(app: &mut RvoxApp) {
+    app.crop.drawing = None;
 }
 
 fn repaint_soon(ctx: &egui::Context) {
@@ -346,13 +355,15 @@ pub(super) fn section(app: &mut RvoxApp, ui: &mut Ui, force: Option<bool>) {
         add_row(app, ui, &volume);
         list(app, ui);
         if app.state.crops.selected().is_some() {
-            ui.separator();
-            fields(app, ui, &volume);
-            buttons(app, ui, &volume);
-            ui.separator();
             look(app, ui);
+            save_row(app, ui);
+            rvox_ui_help::advanced(ui, "crop", |ui| {
+                fields(app, ui, &volume);
+                buttons(app, ui, &volume);
+            });
+        } else {
+            save_row(app, ui);
         }
-        save_row(app, ui);
         // One drag of a field is one undo step; a name is one step until another field changes.
         if !ui.input(|i| i.pointer.any_down()) && ui.memory(|m| m.focused().is_none()) {
             app.state.crops.end_field();
@@ -382,7 +393,7 @@ fn add_row(app: &mut RvoxApp, ui: &mut Ui, volume: &Volume) {
         });
     });
     if app.crop.drawing.is_some() {
-        ui.colored_label(AMBER, "Drag a line around the part in the 3D view.");
+        ui.label(RichText::new("Drag a line around the part in the 3D view.").strong());
     } else if app.state.crops.regions().is_empty() {
         ui.weak("A crop region marks a part of the volume. You can save this part as a scan of its own.");
     }
@@ -672,7 +683,7 @@ fn save_window(app: &mut RvoxApp, ctx: &egui::Context) {
         ui.set_width((ctx.content_rect().width() - 40.0).clamp(200.0, 470.0));
         let wrap = |ui: &mut Ui, text: String| ui.add(egui::Label::new(text).wrap());
         if step > 1 {
-            ui.add(egui::Label::new(RichText::new(format!("The loaded volume has {} of the scan.", share_text(step))).color(AMBER)).wrap());
+            rvox_ui_help::warn_line(ui, &format!("The loaded volume has {} of the scan.", share_text(step)));
             if source.is_some() {
                 for (full, text, id) in [
                     (false, "Use the loaded volume. The substack has this resolution too.", "loaded"),
@@ -720,7 +731,7 @@ fn save_window(app: &mut RvoxApp, ctx: &egui::Context) {
                     }
                     Err(e) => {
                         good = false;
-                        RichText::new(format!("{}: {e}", r.name)).color(AMBER)
+                        RichText::new(format!("{}: {e}", r.name)).color(rvox_ui_help::ERROR)
                     }
                 };
                 ui.add(egui::Label::new(text).wrap());

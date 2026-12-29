@@ -57,6 +57,19 @@ impl Window {
     }
 }
 
+/// The whole classifier part: the main controls and those of the fold Advanced.
+fn classifier_all(ui: &mut Ui, view: &ClassifierView, state: &mut ClassifierState) -> Option<ClassifierAction> {
+    let action = classifier_panel(ui, view, state, &mut false);
+    classifier_advanced(ui, state);
+    action
+}
+
+/// The whole step Count: the main controls and those of the fold Advanced.
+fn count_all(ui: &mut Ui, view: &CountView, state: &mut CountState) -> Option<CountAction> {
+    let action = count_panel(ui, view, state);
+    count_advanced(ui, view, state).or(action)
+}
+
 /// Click a control and give back every action that came out.
 fn actions_of<A: Clone>(width: f32, id: &str, f: &mut dyn FnMut(&mut Ui) -> Option<A>) -> Vec<A> {
     let mut w = Window::new(width);
@@ -71,14 +84,14 @@ fn draw_empty(ui: &mut Ui) {
     assert_eq!(project_tree(ui, &Default::default(), &mut Default::default()), None);
     assert_eq!(project_tree(ui, &ProjectTreeView { name: "p".into(), ..Default::default() }, &mut Default::default()), None);
     assert_eq!(scan_table(ui, &Default::default(), &mut Default::default()), None);
-    assert_eq!(classifier_panel(ui, &Default::default(), &mut Default::default()), None);
+    assert_eq!(classifier_all(ui, &Default::default(), &mut Default::default()), None);
     assert!(!features_panel(ui, &mut Default::default()));
     assert_eq!(training_panel(ui, &Default::default(), &mut Default::default()), None);
     assert_eq!(pick_panel(ui, &mut Default::default(), &Default::default()), None);
     assert_eq!(pick_panel(ui, &mut Default::default(), &PickView { have_scan: true, ..Default::default() }), None);
-    assert_eq!(count_panel(ui, &Default::default(), &mut Default::default()), None);
-    assert_eq!(count_panel(ui, &CountView { scan: "s".into(), ..Default::default() }, &mut Default::default()), None);
-    assert_eq!(count_panel(ui, &CountView { scan: "s".into(), count: Some(0), ..Default::default() }, &mut Default::default()), None);
+    assert_eq!(count_all(ui, &Default::default(), &mut Default::default()), None);
+    assert_eq!(count_all(ui, &CountView { scan: "s".into(), ..Default::default() }, &mut Default::default()), None);
+    assert_eq!(count_all(ui, &CountView { scan: "s".into(), count: Some(0), ..Default::default() }, &mut Default::default()), None);
     assert_eq!(review_panel(ui, &Default::default(), &mut Default::default()), None);
     assert_eq!(object_table(ui, &[], &mut Default::default()), None);
     assert_eq!(compare_view(ui, &Default::default(), &mut Default::default()), None);
@@ -94,13 +107,13 @@ fn draw_full(ui: &mut Ui) {
     scans.blind = true;
     assert_eq!(scan_table(ui, &scans, &mut ScanTableState { search: "nothing like this".into(), ..Default::default() }), None);
     // The classifier, the features and training.
-    assert_eq!(classifier_panel(ui, &sample::classifier(), &mut sample::classifier_state()), None);
+    assert_eq!(classifier_all(ui, &sample::classifier(), &mut sample::classifier_state()), None);
     features_panel(ui, &mut sample::features_state());
     assert_eq!(training_panel(ui, &sample::training(), &mut Default::default()), None);
     assert_eq!(pick_panel(ui, &mut sample::pick_state(), &sample::pick()), None);
     let busy = PickView { run: Some(RunView { label: "Searching".into(), fraction: None }), ..sample::pick() };
     assert_eq!(pick_panel(ui, &mut sample::pick_state(), &busy), None);
-    assert_eq!(count_panel(ui, &sample::count(), &mut sample::count_state()), None);
+    assert_eq!(count_all(ui, &sample::count(), &mut sample::count_state()), None);
     assert_eq!(review_panel(ui, &sample::review_view(), &mut ReviewState { selected: Some(118), ..Default::default() }), None);
     assert_eq!(object_table(ui, &sample::objects(), &mut Default::default()), None);
     assert_eq!(compare_view(ui, &sample::comparison(), &mut Default::default()), None);
@@ -148,12 +161,12 @@ fn bad_values_are_repaired() {
     hist.histogram = vec![Bin { lo: f64::NAN, hi: f64::INFINITY, count: u32::MAX }];
     let training = TrainingView { trained: true, seconds: f32::NAN, oob_accuracy: Some(f32::NAN), slice_ms: Some(f32::INFINITY), run: Some(RunView { label: String::new(), fraction: Some(f32::NAN) }), ..Default::default() };
     w.settle(&mut |ui| {
-        classifier_panel(ui, &sample::classifier(), &mut classifier);
-        classifier_panel(ui, &ClassifierView::default(), &mut ClassifierState { active: 3, ..Default::default() });
+        classifier_all(ui, &sample::classifier(), &mut classifier);
+        classifier_all(ui, &ClassifierView::default(), &mut ClassifierState { active: 3, ..Default::default() });
         features_panel(ui, &mut features);
         training_panel(ui, &training, &mut TrainingState::default());
         pick_panel(ui, &mut pick, &sample::pick());
-        count_panel(ui, &hist, &mut count);
+        count_all(ui, &hist, &mut count);
         review_panel(ui, &sample::review_view(), &mut review);
         compare_view(ui, &bad, &mut compare);
         let rows = [ObjectRow { diameter_um: f64::NAN, volume_um3: f64::INFINITY, sphericity: f64::NAN, confidence: f32::NAN, ..Default::default() }];
@@ -175,8 +188,11 @@ fn bad_values_are_repaired() {
 #[test]
 fn project_tree_clicks() {
     let view = sample::tree();
+    // The list of the scans scrolls: with the other groups folded, the last scan is in view.
+    let mut folded = ProjectTreeState::default();
+    folded.closed.extend(["Group A".to_string(), "Group B".to_string()]);
     for width in [NARROW, WIDE] {
-        let mut state = ProjectTreeState::default();
+        let mut state = folded.clone();
         let got = actions_of(width, "project.scan", &mut |ui| project_tree(ui, &view, &mut state));
         assert_eq!(got, [ProjectAction::OpenScan("s11".into())]);
         assert_eq!(state.selected.as_deref(), Some("s11"));
@@ -184,7 +200,7 @@ fn project_tree_clicks() {
         assert_eq!(actions_of(width, "project.groups", &mut |ui| project_tree(ui, &view, &mut Default::default())), [ProjectAction::EditGroups]);
     }
     // A click on a group folds it.
-    let mut state = ProjectTreeState::default();
+    let mut state = folded.clone();
     let got = actions_of::<ProjectAction>(NARROW, "project.group", &mut |ui| project_tree(ui, &view, &mut state));
     assert!(got.is_empty() && state.closed.contains("Group C"), "{state:?}");
 }
@@ -255,7 +271,7 @@ fn classifier_clicks_and_keys() {
     let view = sample::classifier();
     for width in [NARROW, WIDE] {
         let mut state = sample::classifier_state();
-        let click = |state: &mut ClassifierState, id: &str| actions_of(width, id, &mut |ui| classifier_panel(ui, &view, state));
+        let click = |state: &mut ClassifierState, id: &str| actions_of(width, id, &mut |ui| classifier_all(ui, &view, state));
         assert_eq!(click(&mut state, "train.class.add"), [ClassifierAction::AddClass]);
         assert_eq!(click(&mut state, "train.undo"), [ClassifierAction::Undo]);
         assert_eq!(click(&mut state, "train.redo"), [], "nothing to redo");
@@ -268,7 +284,7 @@ fn classifier_clicks_and_keys() {
     let mut w = Window::new(NARROW);
     let mut state = sample::classifier_state();
     let mut got = Vec::new();
-    let mut f = |ui: &mut Ui| got.extend(classifier_panel(ui, &view, &mut state));
+    let mut f = |ui: &mut Ui| got.extend(classifier_all(ui, &view, &mut state));
     w.settle(&mut f);
     w.key(Key::Num3, &mut f);
     w.key(Key::Num9, &mut f);
@@ -277,7 +293,7 @@ fn classifier_clicks_and_keys() {
     let mut w = Window::new(NARROW);
     let mut state = sample::classifier_state();
     let mut got = Vec::new();
-    let mut f = |ui: &mut Ui| got.extend(classifier_panel(ui, &view, &mut state));
+    let mut f = |ui: &mut Ui| got.extend(classifier_all(ui, &view, &mut state));
     w.settle(&mut f);
     let rect = |w: &Window, id: &str| rvox_ui_help::rect_of(&w.ctx, id).expect("drawn").center();
     let rename = rect(&w, "train.class.rename");
@@ -291,13 +307,80 @@ fn classifier_clicks_and_keys() {
     let mut w = Window::new(NARROW);
     let mut state = sample::classifier_state();
     let mut got = Vec::new();
-    let mut f = |ui: &mut Ui| got.extend(classifier_panel(ui, &view, &mut state));
+    let mut f = |ui: &mut Ui| got.extend(classifier_all(ui, &view, &mut state));
     w.click("train.class.remove", &mut f);
     w.settle(&mut f);
     // The last control with this topic is "Keep it"; "Remove it" is left of it.
     let keep = rvox_ui_help::rect_of(&w.ctx, "train.class.remove").expect("drawn");
     w.click_at(Pos2::new(16.0, keep.center().y), &mut f);
     assert_eq!(got, [ClassifierAction::RemoveClass(0)]);
+}
+
+/// The brush is off until the user switches it on; a click on a tool does that too.
+#[test]
+fn a_click_on_a_tool_switches_the_brush_on() {
+    let view = sample::classifier();
+    for (id, read_only, want) in [("train.paint", false, true), ("train.tool", false, true), ("train.tool", true, false), ("train.paint", true, false)] {
+        let mut w = Window::new(NARROW);
+        crate::common::set_read_only(&w.ctx, read_only);
+        let mut state = sample::classifier_state();
+        let mut paint = false;
+        w.click(id, &mut |ui| {
+            classifier_panel(ui, &view, &mut state, &mut paint);
+        });
+        assert_eq!(paint, want, "{id}, read-only {read_only}");
+        if id == "train.tool" {
+            assert_eq!(state.tool, BrushTool::Eraser, "the last of the two tools");
+        }
+    }
+}
+
+#[test]
+fn the_step_check_shows_the_grey_scale_and_starts_the_checks() {
+    let view = TrainingView {
+        grey_warning: Some("Other grey values.".into()),
+        check: CheckView { shown: true, can_check: true, ..Default::default() },
+        ..Default::default()
+    };
+    let mut state = TrainingState::default();
+    let got = actions_of(WIDE, "train.check.strokes", &mut |ui| check_panel(ui, &view, &mut state));
+    assert_eq!(got, [TrainingAction::CheckStrokes]);
+    let mut w = Window::new(WIDE);
+    w.settle(&mut |ui| {
+        check_panel(ui, &view, &mut state);
+    });
+    assert!(rvox_ui_help::rect_of(&w.ctx, "train.grey").is_some());
+}
+
+#[test]
+fn the_clump_rule_is_a_switch() {
+    for (now, want) in [(true, false), (false, true)] {
+        let view = CountView { clump_rule: Some(now), ..sample::count() };
+        let got = actions_of(WIDE, "count.clump-rule", &mut |ui| count_advanced(ui, &view, &mut sample::count_state()));
+        assert_eq!(got, [CountAction::SetClumpRule(want)]);
+    }
+    // Without settings there is no rule to switch.
+    let view = CountView { clump_rule: None, ..sample::count() };
+    assert_eq!(actions_of(WIDE, "count.clump-rule", &mut |ui| count_advanced(ui, &view, &mut sample::count_state())), []);
+}
+
+/// A draft that needs a decision is in the main part; one that is only kept is in the fold.
+#[test]
+fn a_draft_that_blocks_shows_at_once() {
+    for needs_decision in [true, false] {
+        let draft = Some(DraftView { line: "A draft.".into(), load: true, discard: true, needs_decision });
+        let view = CountView { draft, ..sample::count() };
+        let mut main = Window::new(WIDE);
+        main.settle(&mut |ui| {
+            count_panel(ui, &view, &mut sample::count_state());
+        });
+        assert_eq!(rvox_ui_help::rect_of(&main.ctx, "count.draft").is_some(), needs_decision);
+        let mut fold = Window::new(WIDE);
+        fold.settle(&mut |ui| {
+            count_advanced(ui, &view, &mut sample::count_state());
+        });
+        assert_eq!(rvox_ui_help::rect_of(&fold.ctx, "count.draft").is_some(), !needs_decision);
+    }
 }
 
 #[test]
@@ -375,7 +458,7 @@ fn count_clicks_and_limit_drag() {
     for width in [NARROW, WIDE] {
         let view = sample::count();
         let mut state = sample::count_state();
-        let click = |view: &CountView, state: &mut CountState, id: &str| actions_of(width, id, &mut |ui| count_panel(ui, view, state));
+        let click = |view: &CountView, state: &mut CountState, id: &str| actions_of(width, id, &mut |ui| count_all(ui, view, state));
         assert_eq!(click(&view, &mut state, "count.from-classifier"), [CountAction::CountFromClassifier]);
         assert_eq!(click(&view, &mut state, "count.save"), [CountAction::SaveResult]);
         assert_eq!(click(&view, &mut state, "count.export"), [CountAction::ExportTable]);
@@ -394,7 +477,7 @@ fn count_clicks_and_limit_drag() {
         let mut w = Window::new(width);
         let mut got = Vec::new();
         let mut state = sample::count_state();
-        let mut f = |ui: &mut Ui| got.extend(count_panel(ui, &view, &mut state));
+        let mut f = |ui: &mut Ui| got.extend(count_all(ui, &view, &mut state));
         w.settle(&mut f);
         let area = rvox_ui_help::rect_of(&w.ctx, "count.histogram").expect("histogram");
         // The axis of the sample goes from 14 to 70 µm; the limit 50 is at this place.
@@ -420,7 +503,7 @@ fn shape_limits_unfold_and_reset() {
         let view = sample::count();
         let mut w = Window::new(width);
         let mut got = Vec::new();
-        let mut f = |ui: &mut Ui| got.extend(count_panel(ui, &view, &mut state));
+        let mut f = |ui: &mut Ui| got.extend(count_all(ui, &view, &mut state));
         w.settle(&mut f);
         // The section is folded at the start: its controls are not there.
         assert!(rvox_ui_help::rect_of(&w.ctx, "count.shape.reset").is_none());
@@ -441,7 +524,7 @@ fn the_surface_rule_is_chosen() {
         let mut w = Window::new(width);
         let mut got = Vec::new();
         {
-            let mut f = |ui: &mut Ui| got.extend(count_panel(ui, &view, &mut state));
+            let mut f = |ui: &mut Ui| got.extend(count_all(ui, &view, &mut state));
             w.click("count.surface", &mut f);
             for _ in 0..8 {
                 w.settle(&mut f);
@@ -476,7 +559,7 @@ fn a_typed_surface_distance_is_taken_when_it_is_complete() {
     let mut w = Window::new(WIDE);
     let mut got = Vec::new();
     {
-        let mut f = |ui: &mut Ui| got.extend(count_panel(ui, &view, &mut state));
+        let mut f = |ui: &mut Ui| got.extend(count_all(ui, &view, &mut state));
         w.click("count.surface", &mut f);
         for _ in 0..8 {
             w.settle(&mut f);
@@ -499,7 +582,7 @@ fn type_into(state: &mut CountState, id: &str, text: &str) -> Vec<CountAction> {
     let mut w = Window::new(WIDE);
     let mut got = Vec::new();
     {
-        let mut f = |ui: &mut Ui| got.extend(count_panel(ui, &view, state));
+        let mut f = |ui: &mut Ui| got.extend(count_all(ui, &view, state));
         if id.starts_with("count.shape.") {
             w.click("count.shape", &mut f);
             for _ in 0..8 {
@@ -652,6 +735,7 @@ fn compare_dot_click() {
 #[test]
 fn every_topic_id_of_the_panels_is_registered() {
     let sources = [
+        include_str!("check.rs"),
         include_str!("classifier.rs"),
         include_str!("compare.rs"),
         include_str!("count.rs"),
@@ -756,7 +840,7 @@ fn a_read_only_project_keeps_every_write_control_off() {
     let view = sample::classifier();
     let mut state = sample::classifier_state();
     let got = std::cell::RefCell::new(Vec::new());
-    let mut panel = |ui: &mut Ui| got.borrow_mut().extend(classifier_panel(ui, &view, &mut state));
+    let mut panel = |ui: &mut Ui| got.borrow_mut().extend(classifier_all(ui, &view, &mut state));
     for id in ["train.class.add", "train.class.rename", "train.class.remove"] {
         w.click(id, &mut panel);
     }

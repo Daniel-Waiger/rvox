@@ -1,4 +1,4 @@
-//! "Run on all" of the Datasets tab: count the scans of the project one after the other.
+//! "Run on all" of the step All scans: count the scans of the project one after the other.
 //!
 //! The window asks first ([`open`], [`windows`]). Then ONE thread takes scan after scan: load,
 //! give every voxel a class, make the objects. It holds one scan at a time and never sees the
@@ -32,9 +32,9 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 
 const NO_PROJECT: &str = "Run on all needs an open project.";
-const NO_CLASSIFIER: &str = "Run on all needs a saved classifier in use. Train one on the Slice view tab and save it, or choose one under Classifiers.";
-const NO_SIZE: &str = "Run on all needs the smallest object of the project, so that every scan is counted with the same size limits. Set it in the Project section.";
-const NO_CLASS: &str = "Run on all: the class to count is not in the classifier. Choose it in the Count section on the 3D view tab.";
+const NO_CLASSIFIER: &str = "Run on all needs a saved classifier in use. Train one in step 2, Train, and save it, or choose one of the saved versions there.";
+const NO_SIZE: &str = "Run on all needs the smallest object of the project, so that every scan is counted with the same size limits. Set it in the line Project.";
+const NO_CLASS: &str = "Run on all: the class to count is not in the classifier. Choose it in step 4, Count.";
 const COUNT_RUNS: &str = "Wait until the count of the open scan has ended.";
 
 // ------------------------------------------------------------------ plain data
@@ -428,6 +428,16 @@ pub(super) struct Screen {
 }
 
 impl Screen {
+    pub(super) fn has_dialog(&self) -> bool {
+        self.dialog.is_some()
+    }
+
+    /// "scan 3 of 12" while a run goes on.
+    pub(super) fn place(&self) -> Option<String> {
+        let run = self.run.as_ref()?;
+        Some(format!("running, scan {} of {}", run.now().index + 1, run.tally.total))
+    }
+
     pub(super) fn is_running(&self) -> bool {
         self.run.is_some()
     }

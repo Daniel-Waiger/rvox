@@ -84,6 +84,12 @@ pub struct SliceViewExtras {
     pub accent: Option<Color32>,
     /// Draw every measurement that carries this label emphasised, like the selected one.
     pub highlight_label: Option<String>,
+    /// The user holds the key that moves the view: a left drag pans, and the tool, the brush and
+    /// the wipe line rest. A shape in progress stays.
+    pub hand: bool,
+    /// Without a tool, a left drag on empty image pans (a single slice; in the linked views it
+    /// moves the crosshair).
+    pub left_pans: bool,
 }
 
 /// What happened this frame.
@@ -242,13 +248,14 @@ impl SliceViewer {
         let painter = ui.painter_at(rect);
         painter.rect_filled(rect, 0.0, Color32::from_gray(16));
 
-        let brush = paint.brush;
+        let hand = extras.hand;
+        let brush = paint.brush.filter(|_| !hand);
         // A stroke belongs to one slice and one brush: a change of either ends it.
         if brush.is_none() || self.last_slice != Some(input.slice) || self.last_image != input.image_size {
             self.end_stroke(&mut out);
         }
         // With a brush the measuring tools rest.
-        if brush.is_some() {
+        if paint.brush.is_some() {
             self.cancel_draft();
             self.pick_drag = false;
         } else {
@@ -310,7 +317,7 @@ impl SliceViewer {
         // ---- wipe line ----------------------------------------------------
         // The handle wins over every tool: a press on it drags the line and never starts a
         // stroke, a shape or a selection. A stroke that began elsewhere goes on across it.
-        let (wipe, over_handle) = self.wipe_input(ui, &resp, rect, input.slice, paint.wipe, &mut out);
+        let (wipe, over_handle) = self.wipe_input(ui, &resp, rect, input.slice, paint.wipe, hand, &mut out);
 
         // ---- navigation -------------------------------------------------
         if hovered {
@@ -325,7 +332,11 @@ impl SliceViewer {
                     }
                 }
         }
-        if resp.dragged_by(egui::PointerButton::Middle) || resp.dragged_by(egui::PointerButton::Secondary) {
+        let left = resp.dragged_by(egui::PointerButton::Primary) && (hand || (extras.left_pans && self.pick_drag && !self.wipe_drag));
+        if hand && hovered {
+            ui.ctx().set_cursor_icon(CursorIcon::Grab);
+        }
+        if left || resp.dragged_by(egui::PointerButton::Middle) || resp.dragged_by(egui::PointerButton::Secondary) {
             let d = resp.drag_delta();
             if d != Vec2::ZERO && d.is_finite() {
                 xf.origin[0] += d.x;
@@ -426,7 +437,7 @@ impl SliceViewer {
             out.hover = hover_slice.map(|p| SlicePoint::new(p[0], p[1]));
         }
 
-        if hovered && (brush.is_some() || input.tool != Tool::Pointer) {
+        if hovered && !hand && (brush.is_some() || input.tool != Tool::Pointer) {
             ui.ctx().set_cursor_icon(CursorIcon::Crosshair);
         }
         if on_handle {
@@ -464,8 +475,9 @@ impl SliceViewer {
 
         let to_pt = |p: Pos2, xf: &Xform| clamp_point(to_slice(p, xf), img);
         let (pressed, down, released) = ui.input(|i| (i.pointer.primary_pressed(), i.pointer.primary_down(), i.pointer.primary_released()));
-        // `None` while a brush is active or the wipe line has the button: no tool runs.
-        match (brush.is_none() && !self.wipe_drag).then_some(input.tool) {
+        // `None` while a brush is active, the view is moved, or the wipe line has the button: no
+        // tool runs.
+        match (paint.brush.is_none() && !hand && !self.wipe_drag).then_some(input.tool) {
             None => {}
             Some(Tool::Line | Tool::Freehand) => {
                 if pressed && hovered && !self.drawing
@@ -549,6 +561,7 @@ impl SliceViewer {
                     }
                 if self.pick_drag {
                     if down
+                        && !extras.left_pans
                         && let Some(p) = pointer {
                             out.picked = Some(clamp_point(to_slice(p, &xf), img));
                         }
@@ -661,7 +674,8 @@ impl SliceViewer {
 
     /// Take the drag of the wipe line. Gives the place of the line for this frame (`None`:
     /// no line) and whether the pointer is on its handle.
-    fn wipe_input(&mut self, ui: &mut Ui, resp: &egui::Response, rect: Rect, slice: SliceRef, wipe: Option<f32>, out: &mut SliceViewOutput) -> (Option<f32>, bool) {
+    #[allow(clippy::too_many_arguments)]
+    fn wipe_input(&mut self, ui: &mut Ui, resp: &egui::Response, rect: Rect, slice: SliceRef, wipe: Option<f32>, hand: bool, out: &mut SliceViewOutput) -> (Option<f32>, bool) {
         let Some(mut f) = wipe.map(wipe_fraction_ok) else {
             self.wipe_drag = false;
             return (None, false);
@@ -671,7 +685,7 @@ impl SliceViewer {
         // read from the events below, like those of the brush.
         let area = Rect::from_center_size(centre, Vec2::splat(2.0 * WIPE_GRAB_RADIUS));
         let handle = ui.interact(area, resp.id.with("wipe"), Sense::hover());
-        let ours = handle.hovered() || resp.hovered() || resp.is_pointer_button_down_on() || resp.clicked();
+        let ours = !hand && (handle.hovered() || resp.hovered() || resp.is_pointer_button_down_on() || resp.clicked());
         let (events, pointer) = ui.input(|i| (i.events.clone(), i.pointer.latest_pos()));
         for e in &events {
             if let Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed: true, .. } = *e

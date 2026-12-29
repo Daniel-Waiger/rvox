@@ -32,6 +32,8 @@ fn click(ctx: &Context, pos: Pos2, f: &mut dyn FnMut(&mut Ui)) {
 /// Click on a grid of positions with fresh state each time until `done(state)`; returns the position.
 fn scan_click<S: Clone>(init: &S, run: &dyn Fn(&mut Ui, &mut S), done: &dyn Fn(&S) -> bool) -> Option<(Pos2, S)> {
     let ctx = Context::default();
+    // Also the controls of the folds.
+    rvox_ui_help::force_folds(&ctx, Some(true));
     // warm up fonts
     frame(&ctx, vec![], &mut |ui| run(ui, &mut init.clone()));
     let mut y = 4.0;
@@ -68,6 +70,7 @@ fn keyframe(t: f32) -> Keyframe {
 #[test]
 fn every_panel_runs_with_none_and_some() {
     let ctx = Context::default();
+    rvox_ui_help::force_folds(&ctx, Some(true));
     let st = stack();
     let vol = phantom_volume();
     for _ in 0..3 {
@@ -79,6 +82,7 @@ fn every_panel_runs_with_none_and_some() {
             }
             let mut rs = RenderSettings::default();
             render_panel(ui, &mut rs);
+            render_panel_advanced(ui, &mut rs, Quat::IDENTITY);
             rs.mode = RenderMode::Isosurface;
             rs.quality = f32::NAN;
             rs.window = [f32::NAN, 7.0];
@@ -86,11 +90,12 @@ fn every_panel_runs_with_none_and_some() {
             rs.lighting.intensity = f32::NAN;
             rs.lighting.point_distance = Some(f32::INFINITY);
             render_panel(ui, &mut rs);
+            render_panel_advanced(ui, &mut rs, Quat::IDENTITY);
             assert!(rs.quality.is_finite() && rs.window[0] < rs.window[1]);
             assert!(rs.lighting.intensity == 1.0 && rs.lighting.point_distance.is_some_and(f32::is_finite));
             rs.lighting.space = LightSpace::Specimen;
-            render_panel_in_view(ui, &mut rs, Quat::from_rotation_y(1.0));
-            render_panel_in_view(ui, &mut rs, Quat::NAN);
+            render_panel_advanced(ui, &mut rs, Quat::from_rotation_y(1.0));
+            render_panel_advanced(ui, &mut rs, Quat::NAN);
             assert!(rs.lighting.light_dir.is_finite());
             paint_light_marker(&ui.painter().clone(), SCREEN, Vec3::NAN, "Light");
 
@@ -115,10 +120,11 @@ fn every_panel_runs_with_none_and_some() {
             timeline_panel(ui, &mut a, &mut ts);
             assert!(a.fps.is_finite());
 
-            info_panel(ui, None, None, &[]);
-            info_panel(ui, Some(&vol), Some(&st), &[("GPU".into(), "test".into())]);
-            info_panel(ui, None, Some(&st), &[]);
-            info_panel(ui, Some(&vol), None, &[]);
+            let extra = [("GPU".to_string(), "test".to_string())];
+            for (v, s) in [(None, None), (Some(&vol), Some(&st)), (None, Some(&st)), (Some(&vol), None)] {
+                info_panel(ui, v, s);
+                info_panel_advanced(ui, v, s, &extra);
+            }
 
             let p = Progress::new(0);
             assert!(!progress_row(ui, "Loading", &p));
@@ -234,7 +240,7 @@ fn click_light(s: &mut RenderSettings, rotation: Quat, id: &str) {
         let screen = Rect::from_min_size(Pos2::ZERO, egui::vec2(420.0, 1600.0));
         let raw = RawInput { screen_rect: Some(screen), time: Some(time), events, ..Default::default() };
         let mut o = ctx.run_ui(raw, |ui| {
-            render_panel_in_view(ui, s, rotation);
+            render_panel_advanced(ui, s, rotation);
         });
         o.textures_delta.clear();
     };
@@ -379,6 +385,7 @@ fn timeline_actions_select_and_drag() {
 
     // Drag that marker far to the right: clamped to the next keyframe, order preserved.
     let ctx = Context::default();
+    rvox_ui_help::force_folds(&ctx, Some(true));
     let mut st: S = init.clone();
     let mut f = |ui: &mut Ui| run(ui, &mut st);
     frame(&ctx, vec![], &mut f);

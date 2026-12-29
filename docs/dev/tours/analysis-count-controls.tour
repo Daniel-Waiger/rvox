@@ -10,10 +10,8 @@
 window 1400 900
 phantom 96
 wait loaded
-tab slice
+step train
 wait settled
-section "Slice view" close
-section "Measure" close
 wait 0.5
 
 # Paint three classes on the middle XY slice. Live update trains after the strokes.
@@ -29,16 +27,8 @@ click train.live
 move win:0.75,0.99
 wait 4
 
-tab 3d
+step count
 camera iso
-panels timeline=off
-section "Dataset" close
-section "Load options" close
-section "Render" close
-section "Transfer function" close
-section "Camera" close
-section "Prediction" close
-section "Pick" close
 wait settled
 shot cc-before caption=off cursor=off
 
@@ -51,13 +41,17 @@ wait 1
 shot cc-counted caption=off cursor=off
 shot m09-count-unsaved crop=region.panel.side pad=0 cursor=off caption=off
 
-# The shape limits: unfold, drag the elongation line to the right end, back to the start values.
+# The shape limits are in the fold Advanced: unfold, drag the elongation line to the right end, back to the start values.
+fold count open
+wait 0.5
+wheel region.panel.side -20 dur=0.5
+wait 0.5
 click count.shape
 wait 1
+wheel region.panel.side -20 dur=0.5
 move win:0.4,0.99
 wait 0.5
 shot cc-shape caption=off cursor=off
-wheel region.panel.side -6 dur=0.5
 wait 1
 shot cc-shape-scrolled caption=off cursor=off
 shot m09-count-shape crop=region.panel.side pad=0 cursor=off caption=off
@@ -71,14 +65,22 @@ wait settled timeout=60
 move win:0.4,0.99
 wait 1
 shot cc-shape-round caption=off cursor=off
-wheel region.panel.side -4 dur=0.5
+wheel region.panel.side -20 dur=0.5
 click count.shape.reset
 wait settled timeout=60
 move win:0.4,0.99
 wait 1
 shot cc-shape-reset caption=off cursor=off
-wheel region.panel.side 30 dur=0.5
 click count.shape
+wait 0.5
+
+# The clump rule is a switch: off, and on again.
+click count.clump-rule@0.05,0.5
+wait settled timeout=60
+move win:0.4,0.99
+wait 1
+shot cc-clump-off caption=off cursor=off
+click count.clump-rule@0.05,0.5
 wait 0.5
 
 # The object volume: the window, the export as TIFF slices, then as NRRD.

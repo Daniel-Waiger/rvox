@@ -1,5 +1,5 @@
-//! The project: the Project menu, the tree at the left, the Datasets tab, the side panel of that
-//! tab, the new-project dialog and the window for groups and factors.
+//! The project: the Project menu, the project line and the table "All scans" of the Analysis tab,
+//! the new-project dialog and the window for groups and factors.
 //!
 //! This screen also keeps the state that all analysis screens share: which project scan is
 //! loaded (`Analysis::scan`), the voxel size of that scan on the loaded volume, the counting
@@ -20,11 +20,12 @@
 //!   The dialog "New analysis project" also starts with these scans in its list, because a
 //!   tour cannot use the file dialog of the system.
 
-use super::super::{RvoxApp, Tab};
+use super::Step;
+use super::super::RvoxApp;
 // A group has the same colour in the tree, in the table and in the plot of the comparison.
 use super::compare::GROUP_COLORS;
 use super::train::grey;
-use crate::sections;
+use crate::sections::StepState;
 use rvox_core::{AnalysisProject, ClassifierRef, PixelClassifier, ReviewStatus};
 use rvox_count::CountSettings;
 use rvox_project::{ProjectStore, ResultStatus, SourceStatus, safe_id};
@@ -165,6 +166,13 @@ struct Filled {
     classifier: Option<(String, u32)>,
 }
 
+impl Screen {
+    /// A dialog that `Esc` closes is open.
+    pub(super) fn has_dialog(&self) -> bool {
+        self.new.is_some() || self.locked.is_some() || self.groups.is_some()
+    }
+}
+
 // ------------------------------------------------------------------ hooks
 
 /// The loaded volume changed.
@@ -231,21 +239,42 @@ pub(in crate::app) fn menu(app: &mut RvoxApp, ui: &mut egui::Ui) {
     }
 }
 
-/// The project tree, as a panel at the left of the window. Called only when a project is open.
-pub(in crate::app) fn left_panel(app: &mut RvoxApp, ui: &mut egui::Ui) {
+/// One line about the project for the closed project line.
+pub(super) fn line_text(app: &RvoxApp) -> String {
+    let Some(w) = app.analysis.workspace.as_ref() else { return "No project: nothing is stored".into() };
+    let p = w.store().project();
+    let n = p.datasets.len();
+    let mut text = format!("{} \u{b7} {n} {}", p.name, if n == 1 { "scan" } else { "scans" });
+    let groups = p.factors.iter().find(|f| f.name == app.analysis.factor).map_or(0, |f| f.levels.len());
+    if p.blind {
+        text.push_str(" \u{b7} group names hidden");
+    } else if groups > 0 {
+        text.push_str(&format!(" \u{b7} {groups} {}", if groups == 1 { "group" } else { "groups" }));
+    }
+    if let Some(id) = &app.analysis.scan {
+        text.push_str(&format!(" \u{b7} open: {}", w.display_name(id)));
+    }
+    if app.analysis.read_only() {
+        text.push_str(" \u{b7} read-only");
+    }
+    text
+}
+
+/// The body of the project line: the scans by group, the smallest object, the folder.
+pub(super) fn project_step(app: &mut RvoxApp, ui: &mut egui::Ui) {
+    if !app.analysis.has_project() {
+        super::steps::no_project(app, ui);
+        return;
+    }
     refresh(app);
     let selected = selected_scan(app);
     let mut action = None;
-    egui::Panel::left("analysis_project").resizable(true).default_size(240.0).size_range(190.0..=420.0).show(ui, |ui| {
-        rvox_ui_help::record_rect(ui.ctx(), "region.panel.project", ui.max_rect().expand(8.0));
-        let screen = &mut app.analysis.project;
-        if let Some(v) = &screen.views {
-            screen.tree_state.selected = selected;
-            egui::ScrollArea::vertical().id_salt("analysis_tree").auto_shrink([false, false]).show(ui, |ui| {
-                action = ui_analysis::project_tree(ui, &v.tree, &mut screen.tree_state);
-            });
-        }
-    });
+    let screen = &mut app.analysis.project;
+    if let Some(v) = &screen.views {
+        screen.tree_state.selected = selected;
+        rvox_ui_help::record_rect(ui.ctx(), "region.project", ui.available_rect_before_wrap().intersect(ui.clip_rect()));
+        action = ui_analysis::project_tree(ui, &v.tree, &mut screen.tree_state);
+    }
     let ctx = ui.ctx().clone();
     match action {
         Some(ProjectAction::OpenScan(id)) => open_scan(app, &id),
@@ -253,9 +282,29 @@ pub(in crate::app) fn left_panel(app: &mut RvoxApp, ui: &mut egui::Ui) {
         Some(ProjectAction::EditGroups) => open_groups(app),
         None => {}
     }
+    ui.separator();
+    project_part(app, ui);
 }
 
-/// The central area of the Datasets tab.
+pub(super) fn scans_state(app: &RvoxApp) -> StepState {
+    let Some(w) = app.analysis.workspace.as_ref() else { return StepState { todo: "needs a project".into(), ..Default::default() } };
+    if let Some(place) = app.analysis.batch.place() {
+        return StepState { todo: place, ..Default::default() };
+    }
+    let n = w.store().project().datasets.len();
+    StepState { todo: format!("{n} {}", if n == 1 { "scan" } else { "scans" }), ..Default::default() }
+}
+
+/// The body of "All scans": the table is in the picture area.
+pub(super) fn scans_step(app: &mut RvoxApp, ui: &mut egui::Ui) {
+    if !app.analysis.has_project() {
+        super::steps::needs_project(app, ui, "The table of the scans needs a project.");
+        return;
+    }
+    ui.add(egui::Label::new("The table shows every scan with its group, its state and its count. Click the name of a scan to open it.").wrap());
+}
+
+/// The picture area of the step "All scans": the table.
 pub(in crate::app) fn central(app: &mut RvoxApp, ui: &mut egui::Ui) {
     refresh(app);
     let selected = selected_scan(app);
@@ -286,10 +335,28 @@ pub(in crate::app) fn central(app: &mut RvoxApp, ui: &mut egui::Ui) {
     }
 }
 
-/// The sections of the side panel on the Datasets tab (inside the scroll area).
-pub(in crate::app) fn side(app: &mut RvoxApp, ui: &mut egui::Ui, force: Option<bool>) {
-    sections::section(ui, "Project", true, force, |ui| project_section(app, ui));
-    sections::section(ui, "Classifiers", true, force, |ui| classifier_section(app, ui));
+/// The dialog "Open project..." of the system.
+pub(super) fn choose_project(app: &mut RvoxApp, ctx: &egui::Context) {
+    pick(app, ctx, PickFor::OpenProject);
+}
+
+/// A project of the list on the start page.
+pub(super) fn open_recent(app: &mut RvoxApp, folder: &Path) {
+    if !folder.join("project.json").is_file() {
+        let list = &mut app.state.settings.recent_projects;
+        list.retain(|f| f != folder);
+        app.state.mark_settings_dirty();
+        app.state.error(format!("The project {} is not there any more. It was taken off the list.", folder.display()));
+        return;
+    }
+    show_scans(app);
+    open_project_folder(app, folder);
+}
+
+/// The Analysis tab with the table of the scans: where a project begins.
+fn show_scans(app: &mut RvoxApp) {
+    super::steps::go(app, Step::Scans);
+    app.analysis.project_open = true;
 }
 
 /// Dialogs.
@@ -365,10 +432,9 @@ fn drop_project(app: &mut RvoxApp) {
 fn close_project(app: &mut RvoxApp) {
     if app.analysis.has_project() {
         drop_project(app);
-        // The Datasets and Compare tabs are gone without a project.
-        if matches!(app.tab, Tab::Datasets | Tab::Compare) {
-            app.set_tab(Tab::View3d);
-        }
+        // The table and the plot are gone without a project; the start page shows.
+        app.analysis.without_project = false;
+        super::steps::open(app, Step::Train);
         app.state.info("Project closed.");
     }
 }
@@ -413,6 +479,8 @@ fn install_project(app: &mut RvoxApp, mut w: Workspace, message: Option<String>)
         app.analysis.factor = first.name.clone();
     }
     let warnings = w.store().warnings().join("  ");
+    app.state.settings.add_recent_project(&folder);
+    app.state.mark_settings_dirty();
     app.analysis.workspace = Some(w);
     app.analysis.touch();
     if let Some(message) = message {
@@ -605,7 +673,7 @@ fn open_scan(app: &mut RvoxApp, id: &str) {
     if !path.exists() {
         // The path would tell the group in a blind project.
         let place = if blind { String::new() } else { format!(" at {}", path.display()) };
-        app.state.error(format!("The files of {name} are not{place} where the project expects them. Use Relink in the Datasets tab."));
+        app.state.error(format!("The files of {name} are not{place} where the project expects them. Use Relink in the table of All scans."));
         return;
     }
     if app.analysis.scan.as_deref() == Some(id) && !app.state.is_loading() {
@@ -921,7 +989,10 @@ fn poll_picking(app: &mut RvoxApp) {
     app.analysis.project.picking = None;
     let Some(paths) = chosen.filter(|p| !p.is_empty()) else { return };
     match what {
-        PickFor::OpenProject => open_project_folder(app, &paths[0]),
+        PickFor::OpenProject => {
+            show_scans(app);
+            open_project_folder(app, &paths[0]);
+        }
         PickFor::NewFolder => {
             if let Some(d) = app.analysis.project.new.as_mut() {
                 d.state.folder = project_folder_in(&paths[0], &d.state.name).display().to_string();
@@ -1060,7 +1131,7 @@ fn poll_probes(app: &mut RvoxApp) {
 
 // ------------------------------------------------------------------ new project
 
-fn open_new_dialog(app: &mut RvoxApp) {
+pub(super) fn open_new_dialog(app: &mut RvoxApp) {
     let s = &mut app.analysis.project;
     s.new_serial += 1;
     let serial = s.new_serial;
@@ -1100,7 +1171,7 @@ fn create_project(app: &mut RvoxApp) {
             if install_project(app, w, Some(message)) && !paths.is_empty() {
                 add_scans(app, &paths);
             }
-            app.set_tab(Tab::Datasets);
+            show_scans(app);
         }
         Err(e) => d.view.error = Some(e.to_string()),
     }
@@ -1379,23 +1450,16 @@ fn refresh(app: &mut RvoxApp) {
 
 // ------------------------------------------------------------------ side panel
 
-fn project_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
+/// The facts of the project: the smallest object, the voxel size, and the folder in the fold.
+fn project_part(app: &mut RvoxApp, ui: &mut egui::Ui) {
     let ctx = ui.ctx().clone();
     let Some(w) = app.analysis.workspace.as_ref() else {
         ui.label(NO_PROJECT);
         return;
     };
     let p = w.store().project();
-    let name = p.name.clone();
     let folder = w.store().folder().display().to_string();
     let target = p.target.map_or(0.0, |t| t.diameter_um);
-    let groups = p.factors.iter().find(|f| f.name == app.analysis.factor).map_or(0, |f| f.levels.len());
-    let count = match (p.blind, groups) {
-        (true, _) => format!("{} (group names hidden)", p.datasets.len()),
-        (false, 0) => format!("{}, no groups yet", p.datasets.len()),
-        (false, 1) => format!("{} in 1 group", p.datasets.len()),
-        (false, n) => format!("{} in {n} groups", p.datasets.len()),
-    };
     // The scan that is open, for its voxel size.
     let open = app.analysis.scan.as_ref().and_then(|id| {
         let d = w.store().dataset(id)?;
@@ -1405,15 +1469,6 @@ fn project_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
     let mut set_diameter = None;
     let mut set_voxel = None;
     egui::Grid::new("analysis_project_info").num_columns(2).spacing([10.0, 6.0]).show(ui, |ui| {
-        ui.label("Name");
-        ui.add(egui::Label::new(egui::RichText::new(&name).strong()).truncate());
-        ui.end_row();
-        ui.label("Folder");
-        tip_with(ui.add(egui::Label::new(&folder).truncate()), "project.info.folder", &folder);
-        ui.end_row();
-        ui.label("Scans");
-        ui.label(count);
-        ui.end_row();
         ui.label("Smallest object");
         let edit_value = &mut app.analysis.project.diameter_edit;
         let mut value = edit_value.unwrap_or(target);
@@ -1453,9 +1508,15 @@ fn project_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
         ui.label("The files of the open scan do not say its voxel size. Set it above.");
     }
     let (mut open_other, mut save) = (false, false);
-    ui.horizontal(|ui| {
-        open_other = tip(ui.button("Open..."), "project.info.open").clicked();
-        save = write_control(ui, true, egui::Button::new("Save"), "project.info.save").clicked();
+    rvox_ui_help::advanced(ui, "project", |ui| {
+        ui.horizontal(|ui| {
+            ui.label("Folder");
+            tip_with(ui.add(egui::Label::new(&folder).truncate()), "project.info.folder", &folder);
+        });
+        ui.horizontal(|ui| {
+            open_other = tip(ui.button("Open..."), "project.info.open").clicked();
+            save = write_control(ui, true, egui::Button::new("Save"), "project.info.save").clicked();
+        });
     });
 
     if let Some(d) = set_diameter.filter(|d| *d != target) {
@@ -1478,14 +1539,15 @@ fn project_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
     }
 }
 
-fn classifier_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
+/// The stored versions, in the step Train.
+pub(super) fn classifier_part(app: &mut RvoxApp, ui: &mut egui::Ui) {
     let Some(w) = app.analysis.workspace.as_ref() else {
         ui.label(NO_PROJECT);
         return;
     };
     let list = newest_first(&w.store().project().classifiers);
     if list.is_empty() {
-        ui.label("No classifier is stored yet. Train one on the Slice view tab and save it.");
+        ui.label("No classifier is stored yet. Train one and save it.");
         return;
     }
     let used = app.analysis.classifier.as_ref().map(|(r, _)| (r.name.clone(), r.version, r.hash.clone()));

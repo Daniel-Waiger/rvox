@@ -8,7 +8,10 @@ overlays bbox=off axes=off scale-bar=off
 section "Dataset" close
 section "Render" close
 section "Camera" close
-section "Transfer function" close
+section "Colours" close
+# The wide timeline below the 3D view (View > Wide timeline).
+panels timeline=on
+fold movie open
 recorder clear
 camera front
 camera fit

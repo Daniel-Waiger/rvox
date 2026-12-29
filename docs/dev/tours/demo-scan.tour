@@ -34,7 +34,7 @@ wait 0.2
 wheel -4 dur=0.8
 wait settled
 
-caption "The Slice view tab shows the slices"
+caption "The tab Slices shows the slices"
 click region.tab.slice
 wait settled
 section "Dataset" close

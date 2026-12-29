@@ -1,4 +1,4 @@
-# The Compare tab with picked and classifier counts.
+# The step Compare with picked and classifier counts.
 #
 # 1. Make the demo project with --picks (the two scans without a classifier result then have a
 #    picked count):
@@ -12,9 +12,8 @@
 # picked results only 2 diamonds.
 
 window 1600 900
-tab compare
+step compare
 wait target text:"Test across groups" timeout=120
-section "Dataset" close
 wait 1
 shot counts-classifier caption=off cursor=off
 

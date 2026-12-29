@@ -7,18 +7,17 @@
 
 window 1600 900
 load-options cache=off
-tab datasets
-wait target text:"in use" timeout=120
+step scans
+wait target region.result.train timeout=120
 click text[1]:"specimen_01"
 wait loaded
 wait settled
-panels timeline=off
 tab 3d
 section "Dataset" close
 section "Render" close
-section "Transfer function" close
-section "Camera" close
+section "Colours" close
 section "Crop region" open
+fold crop open
 camera iso
 wait settled
 click crop.add.box
@@ -38,7 +37,7 @@ shot crop-project-02-saved caption=off cursor=off
 click crop.done.add
 wait 1
 click crop.done.close
-tab datasets
+step scans
 wait 1
 shot crop-project-03-datasets caption=off cursor=off
 click text[1]:"region_1"
@@ -47,7 +46,7 @@ tab 3d
 wait settled
 shot crop-project-04-opened caption=off cursor=off
 # The regions of the scan come back with the scan.
-tab datasets
+step scans
 click text[1]:"specimen_01"
 wait loaded
 tab 3d

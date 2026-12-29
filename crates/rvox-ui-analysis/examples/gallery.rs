@@ -129,14 +129,15 @@ fn show_scene(ui: &mut Ui, scene: &str, s: &mut States) {
         "classifier" => {
             ui.horizontal_top(|ui| {
                 column(ui, SIDE, "Classifier", |ui| {
-                    classifier_panel(ui, &sample::classifier(), &mut s.classifier);
+                    classifier_panel(ui, &sample::classifier(), &mut s.classifier, &mut true);
+                    classifier_advanced(ui, &mut s.classifier);
                 });
                 column(ui, SIDE, "Features", |ui| {
                     features_panel(ui, &mut s.features);
                 });
                 ui.vertical(|ui| {
                     column(ui, SIDE, "Classifier, empty", |ui| {
-                        classifier_panel(ui, &Default::default(), &mut s.empty_classifier);
+                        classifier_panel(ui, &Default::default(), &mut s.empty_classifier, &mut false);
                     });
                 });
             });
@@ -162,6 +163,7 @@ fn show_scene(ui: &mut Ui, scene: &str, s: &mut States) {
                 });
                 column(ui, SIDE, "Count", |ui| {
                     count_panel(ui, &sample::count(), &mut s.count);
+                    count_advanced(ui, &sample::count(), &mut s.count);
                 });
                 ui.vertical(|ui| {
                     column(ui, SIDE, "Pick, no picks yet", |ui| {

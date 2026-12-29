@@ -1,4 +1,4 @@
-# The project screens: Project menu, project tree, Datasets tab, side panel, new-project dialog,
+# The project screens: Project menu, project line, table All scans, new-project dialog,
 # groups, hidden group names.
 #
 # The tour needs a demo project (12 scans in 3 groups with stored results) and two environment
@@ -27,20 +27,39 @@ shot menu
 shot m09-menu crop=menu.project,menu.project.blind pad=14 cursor=off
 key Esc
 
-# The project that is open: tree, table with its results, side panel with the classifiers.
-click region.tab.datasets
-section "Dataset" close
+# The project that is open: the table with its results, and the steps.
+step scans
 wait 1
 shot demo-datasets
 move win:0.75,0.99
 wait 0.5
-# The side panel is left out: it shows the folder of the project, which is a folder of this computer.
-shot m09-datasets crop=text:"demo",text:"Groups...",scans.search,text[12]:"Remove" pad=8 cursor=off
+shot m09-datasets crop=region.tab.3d,region.section.all-scans,scans.search,text[12]:"Remove" pad=8 cursor=off
+# The project line, opened: the scans by group, the smallest object. The folder is under Advanced.
+click region.section.project@0.3,0.5
+wait 0.5
+move win:0.75,0.99
+wait 0.5
+shot m09-project-line crop=region.section.project,text:"Groups...",advanced.project pad=14 cursor=off
+shot project-line
+# A second click folds it.
+click region.section.project@0.3,0.5
+step scans
+wait 0.5
 click text[1]:"specimen_07"
 wait loaded
 wait settled
 wait 1
 shot demo-open
+
+# The steps with a scan open (picture with numbers in chapter 9 of the manual).
+step train
+wait settled
+wait 1
+move region.tabs@0.7,0.5
+wait 0.5
+shot m09-analysis-tab cursor=off
+step scans
+wait 0.5
 
 # Other data in the viewer is not a scan of the project: the result marks stay as they are.
 phantom 64
@@ -48,13 +67,13 @@ wait loaded
 wait 1
 shot other-data
 
-# Hide group names: neutral names in the tree and the table.
+# Hide group names: neutral names in the table.
 click scans.blind
 wait 1
 shot blind
 move win:0.75,0.99
 wait 0.5
-shot m09-blind crop=text:"demo",text:"Groups...",scans.search,text[12]:"Remove" pad=8 cursor=off
+shot m09-blind crop=scans.add,scans.search,text[12]:"Remove" pad=8 cursor=off
 click scans.blind
 wait 0.8
 
@@ -99,6 +118,11 @@ click project.new.create
 wait 1
 
 # Two groups, then one group for each scan.
+step scans
+wait 0.5
+# A new project opens its project line: fold it, so that its group names are not on the screen.
+click region.section.project@0.3,0.5
+wait 0.5
 click scans.add-factor
 wait 0.5
 click project.groups.level-name
@@ -113,23 +137,24 @@ shot groups-window
 shot m09-groups crop=text:"Groups and factors",project.groups.close,text:"A factor is one way to group the scans. Its levels are the groups." pad=14 cursor=off
 click project.groups.close
 wait 0.5
-# Row 1: the first "-" on the screen. The second "A" is the entry of the open list (the first
-# one is the group in the tree).
+# Row 1: the first "-" on the screen.
 click text[1]:"-"
 wait 0.5
-click text[2]:"A"
+click text[1]:"A"
 wait 0.5
 click text[2]:"-"
 wait 0.3
-click text[3]:"A"
+click text[2]:"A"
 wait 0.5
 click text[3]:"-"
 wait 0.3
-click text[2]:"B"
+click text[1]:"B"
 wait 0.8
 shot datasets
 
 # Rename and delete groups and factors. Group A has 2 scans here, group B has 1.
+click region.section.project@0.3,0.5
+wait 0.5
 click project.groups
 wait 0.5
 shot groups-edit
@@ -184,20 +209,20 @@ click project.groups.close
 wait 0.5
 shot groups-after
 
-# A click on a scan in the tree opens it.
+# A click on a scan in the project line opens it.
 click text[1]:"specimen_05"
 wait loaded
 wait settled
 wait 1
 shot side-panel
-click region.tab.3d
+step count
 camera iso
 wait settled
 wait 1
 shot scan-3d
 
 # Remove a scan (the table asks twice).
-click region.tab.datasets
+step scans
 wait 0.5
 click text[3]:"Remove"
 wait 0.5

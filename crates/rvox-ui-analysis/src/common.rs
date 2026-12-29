@@ -5,12 +5,12 @@ use rvox_ui_help::{tip, tip_with};
 
 /// Good / done.
 pub const GREEN: Color32 = Color32::from_rgb(0x53, 0xc5, 0x56);
-/// Look at this.
-pub const AMBER: Color32 = Color32::from_rgb(0xf0, 0xb4, 0x29);
+/// Look at this: the one colour for warnings, always with a sign and a text.
+pub const AMBER: Color32 = rvox_ui_help::WARN;
 /// Running.
 pub const BLUE: Color32 = Color32::from_rgb(0x6c, 0xb6, 0xff);
 /// Not usable.
-pub const RED: Color32 = Color32::from_rgb(0xff, 0x7b, 0x72);
+pub const RED: Color32 = rvox_ui_help::ERROR;
 /// Not there yet.
 pub const GREY: Color32 = Color32::from_rgb(0xa8, 0xa8, 0xa8);
 /// Fill of a status mark that is done.
@@ -125,8 +125,7 @@ pub(crate) fn paint_icon(p: &egui::Painter, rect: Rect, i: Icon) {
             p.add(Shape::line(vec![at(2.0, 6.0), at(5.0, 9.0), at(10.0, 3.0)], s));
         }
         Icon::Warn => {
-            p.line_segment([at(6.0, 1.5), at(6.0, 7.0)], s);
-            p.circle_filled(at(6.0, 10.0), 1.2, i.color());
+            rvox_ui_help::paint_warn_sign(p, rect, i.color());
         }
         Icon::Cross => {
             p.line_segment([at(3.0, 3.0), at(9.0, 9.0)], s);

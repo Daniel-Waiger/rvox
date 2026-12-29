@@ -1,4 +1,5 @@
-//! The classifier panel: name, classes, brush tools, overlays, undo.
+//! The classifier part of the step Train: classes, brush tools, overlays, undo, and the controls of
+//! its fold **Advanced**.
 
 use crate::common::{counted, finite_or, hint, read_only, write_control, write_tip};
 use egui::{Key, Ui, vec2};
@@ -192,8 +193,9 @@ fn class_list(ui: &mut Ui, view: &ClassifierView, state: &mut ClassifierState, a
     }
 }
 
-/// The classifier section of the side panel.
-pub fn classifier_panel(ui: &mut Ui, view: &ClassifierView, state: &mut ClassifierState) -> Option<ClassifierAction> {
+/// The main controls: the classes, the brush, what the slice shows, undo. `paint`: the brush is on;
+/// a click on a tool switches it on.
+pub fn classifier_panel(ui: &mut Ui, view: &ClassifierView, state: &mut ClassifierState, paint: &mut bool) -> Option<ClassifierAction> {
     let mut action = None;
     // Repair the state: an index of a class that is gone, numbers out of range.
     state.active = state.active.min(view.classes.len().saturating_sub(1));
@@ -206,18 +208,22 @@ pub fn classifier_panel(ui: &mut Ui, view: &ClassifierView, state: &mut Classifi
         state.active = i;
     }
 
-    ui.label("Name");
-    tip(ui.add(egui::TextEdit::singleline(&mut state.name).hint_text("name of the classifier").desired_width(f32::INFINITY)), "train.name");
-    ui.add_space(4.0);
     class_list(ui, view, state, &mut action);
     ui.separator();
-
     ui.horizontal_wrapped(|ui| {
-        ui.label("Tool");
+        write_control(ui, true, egui::Checkbox::new(paint, "Paint"), "train.paint");
         for (tool, name) in [(BrushTool::Brush, "Brush"), (BrushTool::Eraser, "Eraser")] {
             if tip(ui.selectable_label(state.tool == tool, name), "train.tool").clicked() {
                 state.tool = tool;
+                *paint = !read_only(ui.ctx());
             }
+        }
+        ui.add_space(8.0);
+        if tip(ui.add_enabled(view.can_undo, egui::Button::new("Undo")), "train.undo").clicked() {
+            action = Some(ClassifierAction::Undo);
+        }
+        if tip(ui.add_enabled(view.can_redo, egui::Button::new("Redo")), "train.redo").clicked() {
+            action = Some(ClassifierAction::Redo);
         }
     });
     ui.spacing_mut().slider_width = (ui.available_width() - 190.0).clamp(60.0, 200.0);
@@ -226,6 +232,19 @@ pub fn classifier_panel(ui: &mut Ui, view: &ClassifierView, state: &mut Classifi
         "train.brush",
     );
     ui.horizontal_wrapped(|ui| {
+        ui.label("Show");
+        tip(ui.toggle_value(&mut state.show_labels, "Labels"), "train.overlay.labels");
+        tip(ui.toggle_value(&mut state.show_prediction, "Prediction"), "train.overlay.prediction");
+    });
+    action
+}
+
+/// The controls of the classifier that are needed less often: they are in the fold **Advanced**.
+pub fn classifier_advanced(ui: &mut Ui, state: &mut ClassifierState) {
+    ui.label("Name");
+    tip(ui.add(egui::TextEdit::singleline(&mut state.name).hint_text("name of the classifier").desired_width(f32::INFINITY)), "train.name");
+    ui.add_space(4.0);
+    ui.horizontal_wrapped(|ui| {
         ui.label("Paint in");
         for (mode, name) in [(PaintIn::Slice, "This slice"), (PaintIn::Ball, "3-D ball")] {
             if tip(ui.selectable_label(state.paint_in == mode, name), "train.paint-in").clicked() {
@@ -233,12 +252,8 @@ pub fn classifier_panel(ui: &mut Ui, view: &ClassifierView, state: &mut Classifi
             }
         }
     });
-    ui.separator();
-
     ui.horizontal_wrapped(|ui| {
         ui.label("Overlay");
-        tip(ui.toggle_value(&mut state.show_labels, "Labels"), "train.overlay.labels");
-        tip(ui.toggle_value(&mut state.show_prediction, "Prediction"), "train.overlay.prediction");
         tip(ui.toggle_value(&mut state.show_uncertainty, "Uncertainty"), "train.overlay.uncertainty");
         if tip(ui.toggle_value(&mut state.wipe, "Wipe line"), "train.overlay.wipe").clicked()
             && state.wipe
@@ -249,14 +264,6 @@ pub fn classifier_panel(ui: &mut Ui, view: &ClassifierView, state: &mut Classifi
             state.show_prediction = true;
         }
     });
+    ui.spacing_mut().slider_width = (ui.available_width() - 190.0).clamp(60.0, 200.0);
     tip(ui.add(egui::Slider::new(&mut state.opacity, 0.0..=1.0).max_decimals(2).text("overlay opacity")), "train.overlay.opacity");
-    ui.horizontal(|ui| {
-        if tip(ui.add_enabled(view.can_undo, egui::Button::new("Undo")), "train.undo").clicked() {
-            action = Some(ClassifierAction::Undo);
-        }
-        if tip(ui.add_enabled(view.can_redo, egui::Button::new("Redo")), "train.redo").clicked() {
-            action = Some(ClassifierAction::Redo);
-        }
-    });
-    action
 }

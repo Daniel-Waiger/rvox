@@ -1,8 +1,8 @@
-//! The honest checks of the Training section: scores on painted voxels that the training did
+//! The step Check: the grey-scale check and the honest checks, scores on painted voxels that the training did
 //! not see (held-out strokes, another scan), with the numbers that they rest on.
 
 use crate::common::{Icon, RunView, counted, icon, run_row, sideways, thousands, warning_box};
-use crate::training::{TrainingAction, TrainingState};
+use crate::training::{TrainingAction, TrainingState, TrainingView};
 use egui::{Ui, vec2};
 use rvox_ui_help::tip;
 
@@ -48,7 +48,7 @@ pub struct CheckResultView {
     pub confusion: Vec<u64>,
 }
 
-/// What the check part of the Training section shows.
+/// What the step Check shows.
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct CheckView {
     /// The part shows (a scan is open).
@@ -153,13 +153,20 @@ fn result_block(ui: &mut Ui, id: usize, result: &CheckResultView) {
     confusion_table(ui, id, result);
 }
 
-/// The check part of the training section.
-pub(crate) fn check_part(ui: &mut Ui, view: &CheckView, state: &mut TrainingState) -> Option<TrainingAction> {
+/// The step Check. The view of the training has the lines about the grey scale.
+pub fn check_panel(ui: &mut Ui, training: &TrainingView, state: &mut TrainingState) -> Option<TrainingAction> {
+    let view = &training.check;
     if !view.shown {
         return None;
     }
+    if let Some(w) = &training.grey_warning {
+        tip(warning_box(ui, w), "train.grey");
+        ui.add_space(4.0);
+    } else if let Some(n) = &training.grey_note {
+        tip(ui.add(egui::Label::new(egui::RichText::new(n).weak().small()).wrap()), "train.grey");
+        ui.add_space(4.0);
+    }
     let mut action = None;
-    ui.separator();
     tip(ui.label(egui::RichText::new("Honest check").strong()), "train.check");
     let why = "Leaves out whole strokes, or a whole scan, and classifies them. It starts only when you click.";
     ui.add(egui::Label::new(egui::RichText::new(why).small()).wrap());

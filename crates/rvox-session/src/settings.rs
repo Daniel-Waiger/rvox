@@ -76,7 +76,16 @@ pub struct Settings {
     pub skipped_version: Option<String>,
     /// When the program looked for a new version last, seconds since 1970.
     pub last_update_check: Option<u64>,
+    /// The palette of the interface: "standard", "colour-blind-safe", "high-contrast" or "grey".
+    pub palette: String,
+    /// The folds of the panels that the user opened.
+    pub open_folds: Vec<String>,
+    /// Folders of analysis projects, most recent first.
+    pub recent_projects: Vec<PathBuf>,
 }
+
+/// Maximum number of recent analysis projects kept.
+pub const MAX_RECENT_PROJECTS: usize = 10;
 
 impl Default for Settings {
     fn default() -> Self {
@@ -94,6 +103,9 @@ impl Default for Settings {
             check_updates: true,
             skipped_version: None,
             last_update_check: None,
+            palette: "standard".into(),
+            open_folds: Vec::new(),
+            recent_projects: Vec::new(),
         }
     }
 }
@@ -175,6 +187,13 @@ impl Settings {
         self.recent_files.truncate(MAX_RECENT);
     }
 
+    /// Put the folder of an analysis project at the front of its list.
+    pub fn add_recent_project(&mut self, folder: &Path) {
+        self.recent_projects.retain(|r| !same_path(r, folder));
+        self.recent_projects.insert(0, folder.to_path_buf());
+        self.recent_projects.truncate(MAX_RECENT_PROJECTS);
+    }
+
     /// Remove one entry (e.g. a file that no longer exists).
     pub fn remove_recent(&mut self, path: &Path) {
         self.recent_files.retain(|r| !same_path(r, path));
@@ -219,6 +238,24 @@ mod tests {
         assert_eq!(Settings::load_from(d.path()), s2);
         assert_eq!(std::fs::read_dir(d.path()).unwrap().count(), 1);
         assert!(std::fs::read_to_string(d.path().join(SETTINGS_FILE)).unwrap().contains("\"dx12\""));
+    }
+
+    #[test]
+    fn the_look_and_the_recent_projects_are_kept() {
+        let d = tempfile::tempdir().unwrap();
+        // A file of version 0.3 has none of these fields.
+        std::fs::write(d.path().join(SETTINGS_FILE), r#"{"ui_scale": 1.0}"#).unwrap();
+        let mut s = Settings::load_from(d.path());
+        assert_eq!((s.palette.as_str(), s.open_folds.len(), s.recent_projects.len()), ("standard", 0, 0));
+        s.palette = "grey".into();
+        s.open_folds = vec!["advanced.render".into()];
+        for i in 0..12 {
+            s.add_recent_project(Path::new(&format!("p/{i}")));
+        }
+        s.add_recent_project(Path::new("p/5"));
+        assert_eq!((s.recent_projects.len(), &s.recent_projects[0]), (MAX_RECENT_PROJECTS, &PathBuf::from("p/5")));
+        s.save_to(d.path()).unwrap();
+        assert_eq!(Settings::load_from(d.path()), s);
     }
 
     #[test]
