@@ -19,6 +19,7 @@ Marks that every page may use: `{{root}}` (the way back to the site root, "" or 
 `{{version}}`, `{{download}}`, `{{repo}}`, `{{site_url}}`.
 """
 import importlib.util
+import os
 import re
 import shutil
 import sys
@@ -78,6 +79,11 @@ class Context:
 
 
 def version() -> str:
+    """The version that the pages show: the newest published release when the workflow gives
+    it in RVOX_SITE_VERSION (the download link goes to that release), else Cargo.toml."""
+    published = os.environ.get("RVOX_SITE_VERSION", "").strip().lstrip("v")
+    if re.fullmatch(r"\d+\.\d+\.\d+", published):
+        return published
     text = (ROOT / "Cargo.toml").read_text(encoding="utf-8")
     found = re.search(r'^version\s*=\s*"([^"]+)"', text, re.M)
     if not found:
