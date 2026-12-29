@@ -27,12 +27,14 @@ pub mod error;
 pub mod frame;
 pub mod histogram;
 pub mod load;
+pub mod mask;
 pub mod phantom;
 pub mod progress;
 pub mod project;
 pub mod reduce;
 pub mod render;
 pub mod tf;
+pub mod threshold;
 pub mod volume;
 
 pub use analysis::{
@@ -51,12 +53,14 @@ pub use dataset::{Roi, ScanInfo, SliceFormat, SliceInfo, SliceStack};
 pub use error::{Error, Result};
 pub use frame::Frame;
 pub use histogram::Histogram;
+pub use mask::BitMask;
 pub use load::{Decimation, LoadOptions, LoadQuality};
 pub use progress::{CancelToken, Progress};
 pub use reduce::LabelReduction;
 pub use project::{DatasetRef, PROJECT_VERSION, Project};
 pub use render::{Background, ClipBox, ClipPlane, LightSpace, Lighting, RenderMode, RenderSettings, Sampling};
 pub use tf::{Curve, CurveInterp, CurvePoint, TfLut, TransferFunction};
+pub use threshold::{Keep, KeptRange, THRESHOLD_RULE_VERSION, ThresholdMethod, ThresholdRule, ThresholdSource};
 pub use volume::{ByteSource, Dims, Volume, VolumeMeta, VoxelType};
 
 pub use glam;

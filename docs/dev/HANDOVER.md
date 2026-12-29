@@ -511,3 +511,33 @@ numbers, undo, a view of the inside only, "Save substack", "Save all"). The desi
 - **Not verified:** the reduced 3D colours on a real scan that fills the card; the warning
   lines for a missing class and for a reduced project scan on the screen; Crop region with a
   real mouse and the folder dialog.
+
+## 18. Threshold engine (not in the program yet)
+
+The engine of a threshold tool: automatic thresholds, a rule, a bit mask, clean-up and a count.
+There is NO interface: no screen, no command, no help topic, no manual text, no entry in
+`docs/changes.json`.
+
+| Part | Where |
+|---|---|
+| Rule (manual limits or a method, keep above / below / between, clean-up), methods as an enum | `rvox-core/src/threshold.rs`: `ThresholdRule`, `ThresholdMethod`, `ThresholdSource`, `Keep`, `KeptRange` |
+| Mask, 1 bit per voxel: sub-box, bytes of a box, reduced mask (any voxel of a block) | `rvox-core/src/mask.rs`: `BitMask` |
+| Thresholds from a histogram, fraction kept without a mask | `rvox-proc/src/threshold.rs`: `auto_thresholds`, `fraction_in_range` |
+| Rule on a volume or a box of it, plain threshold, grow | `rvox-proc/src/maskops.rs`: `apply_rule`, `threshold_mask`, `grow` |
+| Remove small objects, fill holes | `rvox-objects/src/bitmask.rs`: `remove_small_objects`, `fill_holes` |
+| Mask to object table | `rvox-count`: `count_from_mask` |
+
+- A threshold `t` belongs to the class below it: "above" keeps values `> t`. Manual limits are
+  both included in what is kept.
+- Clean-up order: remove small objects (26 neighbours), fill holes (flood of the background with
+  6 neighbours from the faces of the volume, in 3-D), grow. Grow is a dilation by a ball, not a
+  cube, so that it reaches the same distance in every direction; at most 64 voxels.
+- Memory: the mask (`voxels / 8` bytes). Grow adds `radius + 1` slices. Remove and fill add 4
+  bytes per run of voxels along x, and stop with an error above 2^31 - 1 runs (fine noise on a
+  very large scan). Removing small objects first does not lower that.
+- On a box (`apply_rule` with a region) the clean-up sees the box only, so near its faces the
+  result can differ from that of the whole scan. The thresholds still come from the whole scan.
+- Not wired in: the rule is not stored in the analysis project or the project file; the run over
+  a whole scan in `rvox-train/src/scan/` does not read a mask (it can be limited to a box only);
+  there is no overlay of the mask in the views; `apply_rule` has a cancel but no progress.
+- Time: `cargo run --release -p rvox-proc --example bench_threshold`.

@@ -32,6 +32,11 @@
 //! * [`CutPlan`], [`cut`], [`cut_volume`] - a box, cylinder or freeform region (which can be
 //!   turned) as a volume of its own: copied voxel for voxel, or resampled.
 //!
+//! ## Thresholds
+//! * [`auto_thresholds`] - Otsu (2 or 3 classes), Triangle, Li, Yen, k-means on a histogram.
+//! * [`apply_rule`] - a [`ThresholdRule`] on a volume as a [`BitMask`]; its steps
+//!   [`threshold_mask`], [`remove_small_objects`], [`fill_holes`], [`grow`].
+//!
 //! ## CPU slice views
 //! * [`Axis`] `{ X, Y, Z }`, [`slice_dims`], [`slice_count`].
 //!   Orientation: **Z slice** = image as stored (x right, y down, size
@@ -49,12 +54,19 @@
 
 mod cut;
 mod hist;
+mod maskops;
 mod resample;
 mod slice;
+mod threshold;
 
 pub use cut::{CutPlan, CutVoxels, MAX_CUT_THREADS, Pixels, SliceWriter, cut, cut_volume};
 pub use hist::{Stats, accumulate_u8, accumulate_u16, auto_window, histogram, otsu_threshold, percentile, stats};
+pub use maskops::{RuleOutcome, apply_rule, fill_box, grow, threshold_mask};
 pub use resample::{
     average_into_u8, average_into_u16, crop, downsample, downsample_to_fit, finish_average_u8, finish_average_u16, to_u8,
 };
 pub use slice::{Axis, mip_frame, slice_count, slice_dims, slice_to_frame};
+pub use threshold::{auto_thresholds, fraction_in_range};
+// The parts of a rule and the mask are types of rvox-core; the clean-up steps are in rvox-objects.
+pub use rvox_core::{BitMask, Keep, KeptRange, ThresholdMethod, ThresholdRule, ThresholdSource};
+pub use rvox_objects::{fill_holes, remove_small_objects};

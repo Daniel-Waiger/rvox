@@ -1,11 +1,13 @@
 //! # rvox-count: the objects of one scan
 //!
 //! This is the engine behind the screen "Count particles in 3D". It has no interface code.
-//! There are two ways to get the objects:
+//! There are three ways to get the objects:
 //!
 //! * **From a classifier.** [`count_from_labels`] reads the label file that a classifier
 //!   wrote (class index + 1 per voxel), turns the voxels of the particle class into objects
 //!   block by block, applies the size and shape rules and gives an [`ObjectTable`].
+//! * **From a mask.** [`count_from_mask`] does the same for a bit mask, for example that of a
+//!   threshold rule.
 //! * **By picking.** A [`Picker`] selects objects in the 3-D view: a click takes one object,
 //!   a brush stroke every object under it, and "find all like these" searches the rest.
 //!   [`Picker::to_objects`] measures them.
@@ -37,7 +39,7 @@ mod settings;
 mod store;
 mod table;
 
-pub use count::{CountResult, count_from_labels, object_voxels, region_runs};
+pub use count::{CountResult, count_from_labels, count_from_mask, object_voxels, region_runs};
 pub use rvox_objects::Runs;
 pub use draft::{ClassifiedDraft, CountLimits, DRAFT_VERSION, Draft, PickDraft, RegionDraft, TableDraft};
 pub use pick::{Picker, picker_overlay};

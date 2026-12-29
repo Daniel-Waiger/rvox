@@ -58,6 +58,7 @@
 //! * [`objects_tiled_runs`] - the same with the voxels of every object, for an id volume.
 //! * [`objects_tiled`] - the same objects block by block, with [`TilingOptions`],
 //!   [`MaskSource`] ([`BlockMask`], [`FnMask`]), [`TiledOutcome`] and [`tiling_summary`].
+//! * [`remove_small_objects`] / [`fill_holes`] - clean-up of a bit mask of a whole scan.
 //! * [`label_components`] - connected components ([`Connectivity::Six`] or `TwentySix`).
 //! * [`split_touching`] - components, with touching objects cut apart at their necks.
 //! * [`measure_objects`] - one record per id: volume, diameter, shape, centre, grey values.
@@ -75,6 +76,7 @@
 //! Results do not depend on the number of threads. Component labelling works on runs of
 //! foreground voxels, so empty space costs little.
 
+mod bitmask;
 mod components;
 mod csv;
 mod distance;
@@ -83,6 +85,7 @@ mod rules;
 mod split;
 mod tiled;
 
+pub use bitmask::{fill_holes, remove_small_objects};
 pub use components::{Connectivity, label_components};
 pub use csv::{load_objects_csv, objects_from_csv, objects_to_csv, objects_to_csv_with, save_objects_csv};
 pub use distance::{distance_transform, keep_near};

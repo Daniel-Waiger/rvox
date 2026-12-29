@@ -15,9 +15,36 @@ pub enum Connectivity {
 
 /// A stretch of foreground voxels in one row: `start..end` along x.
 #[derive(Clone, Copy)]
-struct Run {
-    start: u32,
-    end: u32,
+pub(crate) struct Run {
+    pub(crate) start: u32,
+    pub(crate) end: u32,
+}
+
+/// The rows (dy, dz) that come earlier in the scan and can touch the current row, and by how
+/// many voxels the runs may miss each other along x and still touch.
+pub(crate) fn earlier_rows(conn: Connectivity) -> (&'static [(isize, isize)], u32) {
+    match conn {
+        Connectivity::Six => (&[(-1, 0), (0, -1)], 0),
+        Connectivity::TwentySix => (&[(-1, 0), (-1, -1), (0, -1), (1, -1)], 1),
+    }
+}
+
+/// Call `join(i, j)` for every run `a[i]` and run `b[j]` of two neighbouring rows that touch.
+/// Both rows are in the order of x. The x ranges overlap (reach 0), or also touch diagonally
+/// (reach 1).
+pub(crate) fn touching_runs(a: &[Run], b: &[Run], reach: u32, mut join: impl FnMut(usize, usize)) {
+    let (mut i, mut j) = (0, 0);
+    while i < a.len() && j < b.len() {
+        let (p, q) = (a[i], b[j]);
+        if p.start < q.end + reach && q.start < p.end + reach {
+            join(i, j);
+        }
+        if p.end < q.end {
+            i += 1;
+        } else {
+            j += 1;
+        }
+    }
 }
 
 /// Runs of one slice and the number of runs of each of its rows.
@@ -75,11 +102,7 @@ pub fn label_components(mask: &BlockU8, conn: Connectivity, cancel: &CancelToken
         runs.extend(slice);
     }
 
-    // Rows (dy, dz) that come earlier in the scan and can touch the current row.
-    let (neighbours, reach): (&[(isize, isize)], u32) = match conn {
-        Connectivity::Six => (&[(-1, 0), (0, -1)], 0),
-        Connectivity::TwentySix => (&[(-1, 0), (-1, -1), (0, -1), (1, -1)], 1),
-    };
+    let (neighbours, reach) = earlier_rows(conn);
     let mut parent: Vec<u32> = (0..total as u32).collect();
     for z in 0..nz {
         cancel.check()?;
@@ -94,22 +117,18 @@ pub fn label_components(mask: &BlockU8, conn: Connectivity, cancel: &CancelToken
                     continue;
                 }
                 let other = oy as usize + ny * oz as usize;
-                let (mut i, mut j) = (row_start[row], row_start[other]);
-                while i < row_start[row + 1] && j < row_start[other + 1] {
-                    let (a, b) = (runs[i], runs[j]);
-                    // The x ranges overlap (reach 0), or also touch diagonally (reach 1).
-                    if a.start < b.end + reach && b.start < a.end + reach {
-                        let ra = find(&mut parent, i as u32);
-                        let rb = find(&mut parent, j as u32);
+                let (first, other_first) = (row_start[row], row_start[other]);
+                touching_runs(
+                    &runs[first..row_start[row + 1]],
+                    &runs[other_first..row_start[other + 1]],
+                    reach,
+                    |i, j| {
+                        let ra = find(&mut parent, (first + i) as u32);
+                        let rb = find(&mut parent, (other_first + j) as u32);
                         // The smaller run index stays root: it holds the first voxel.
                         parent[ra.max(rb) as usize] = ra.min(rb);
-                    }
-                    if a.end < b.end {
-                        i += 1;
-                    } else {
-                        j += 1;
-                    }
-                }
+                    },
+                );
             }
         }
     }

@@ -2637,6 +2637,7 @@ dependencies = [
  "log",
  "rayon",
  "rvox-core",
+ "rvox-objects",
 ]
 
 [[package]]
