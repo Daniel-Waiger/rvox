@@ -335,7 +335,9 @@ fn range_of(app: &mut RvoxApp, rule: &ThresholdRule) -> Option<KeptRange> {
     let ThresholdSource::Auto { method, .. } = rule.source else { return Some(rule.kept_range(&[], max)) };
     let known = &mut app.analysis.mask.thresholds;
     if known.as_ref().is_none_or(|(v, m, _)| (*v, *m) != (volume, method)) {
+        let begun = Instant::now();
         *known = Some((volume, method, auto_thresholds(h, method)));
+        log::debug!("thresholds of {} found in {:.1} ms", method.name(), begun.elapsed().as_secs_f32() * 1000.0);
     }
     known.as_ref().map(|(.., t)| rule.kept_range(t, max))
 }
@@ -589,12 +591,15 @@ pub(super) fn prepare_slice(app: &mut RvoxApp, ctx: &egui::Context, volume: &Vol
     if pane.as_ref().is_some_and(|(k, _)| *k == now) {
         return;
     }
+    let begun = Instant::now();
     let colors = (color, Color32::TRANSPARENT);
     let (pixels, size) = match whole.filter(|_| !key.is_plain()) {
         Some(b) => rvox_proc::mask_slice(&b.mask, slice.axis, slice.index, step, colors),
         None => rvox_proc::range_slice(volume, slice.axis, slice.index, key.range, step, colors),
     };
     let image = egui::ColorImage::new(size.map(|n| n as usize), pixels);
+    // The first picture of a scan goes into the log, the others only for a developer.
+    let level = if pane.is_none() { log::Level::Info } else { log::Level::Debug };
     let texture = match pane.take() {
         Some((_, mut t)) => {
             t.set(image, SLICE_TEXTURE_OPTIONS);
@@ -603,6 +608,7 @@ pub(super) fn prepare_slice(app: &mut RvoxApp, ctx: &egui::Context, volume: &Vol
         None => ctx.load_texture(format!("mask_{}", axis_slot(slice.axis)), image, SLICE_TEXTURE_OPTIONS),
     };
     *pane = Some((now, texture));
+    log::log!(level, "kept voxels of a slice of {w} x {h} voxels (every {step}) made in {:.1} ms", begun.elapsed().as_secs_f32() * 1000.0);
 }
 
 fn stage_words(stage: u8) -> &'static str {

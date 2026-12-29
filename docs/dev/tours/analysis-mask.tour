@@ -1,0 +1,114 @@
+# Step 1, Mask, on the built-in phantom: the methods, the preview that follows the drag, the
+# clean-up in the background, "Use as mask", the 3D view, and "Clear mask". No data and no project.
+#
+#   rvox --tour docs/dev/tours/analysis-mask.tour --tour-out out/mask
+
+window 1600 900
+phantom 160 noise=30
+wait loaded
+tab analysis
+click analysis.start.try
+step mask
+wait settled
+wait 0.5
+wait target mask.kept
+shot mask-01-otsu caption=off cursor=off
+move win:0.75,0.99
+wait 0.5
+shot m09-mask crop=region.window pad=0 cursor=off
+
+# The methods. Each finds its own limit; the kept share and the picture follow.
+click mask.method
+wait 0.3
+shot m09-mask-methods crop=mask.histogram,mask.method,text:Clusters pad=14 cursor=off
+click text:Triangle
+wait 0.5
+shot mask-02-triangle caption=off cursor=off
+click mask.method
+click text:"2 levels"
+wait 0.5
+# Three classes: keep the middle one.
+click text:Between
+wait 0.5
+wait target mask.classes
+shot mask-03-two-levels-between caption=off cursor=off
+click mask.method
+click text:Clusters
+wait target mask.clusters
+wait 0.5
+shot mask-04-clusters caption=off cursor=off
+
+# A limit with the mouse: the method becomes Manual. The picture follows while the button is down.
+click mask.method
+click text:Otsu
+click text:Above
+move mask.histogram@0.35,0.4
+mouse-down
+move mask.histogram@0.55,0.4 dur=0.6
+wait 0.2
+shot mask-05-drag caption=off
+move mask.histogram@0.42,0.4 dur=0.6
+mouse-up
+wait target text:Manual
+wait 0.5
+shot mask-06-manual caption=off cursor=off
+
+# The clean-up steps run after the control is let go.
+fold mask open
+wait 0.5
+click mask.holes
+click mask.log
+wait settled
+wait 2
+shot mask-07-clean-up caption=off cursor=off
+move win:0.75,0.99
+wait 0.5
+shot m09-mask-advanced crop=mask.log,mask.specks,mask.holes,mask.grow pad=14 cursor=off
+click mask.log
+
+# In force.
+click mask.use
+wait target mask.state timeout=30
+wait 0.5
+shot mask-08-in-use caption=off cursor=off
+move win:0.75,0.99
+wait 0.5
+shot m09-mask-in-use crop=mask.histogram,mask.clear,mask.state pad=14 cursor=off
+
+# The kept voxels in the 3D view, and back.
+click mask.show
+wait settled
+wait 2
+shot mask-09-3d caption=off cursor=off
+move win:0.75,0.99
+wait 0.5
+shot m09-mask-3d crop=region.viewport pad=0 cursor=off
+click mask.show
+wait settled
+
+# The closed step shows the mask in one line.
+step train
+wait target region.result.mask
+wait target train.inside
+wait 0.5
+shot mask-10-result-line caption=off cursor=off
+move win:0.75,0.99
+wait 0.5
+shot m09-mask-line crop=region.section.mask,region.result.mask,region.section.train pad=8 cursor=off
+
+# All planes.
+step mask
+plane ortho
+wait settled
+wait 0.5
+shot mask-11-ortho caption=off cursor=off
+plane xy
+
+# Clear: no mask, no switch in Train.
+click mask.clear
+wait gone mask.state
+step train
+wait 0.5
+wait gone train.inside
+wait gone region.result.mask
+shot mask-12-cleared caption=off cursor=off

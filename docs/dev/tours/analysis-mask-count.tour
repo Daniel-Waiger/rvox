@@ -1,0 +1,77 @@
+# Count the objects of a mask in a project, without a classifier: count, save, open another scan
+# (the mask of the project is made for it), Run on all, and compare the groups.
+#
+#   cargo run -p rvox-app --example make_analysis_demo -- <empty folder>
+#   RVOX_ANALYSIS_PROJECT=<folder>/demo.rvoxproj rvox --tour docs/dev/tours/analysis-mask-count.tour --tour-out out/mask-count
+#
+# The demo project changes: make a new one for each run.
+
+window 1600 900
+tab analysis
+wait 1
+step scans
+wait 0.5
+click text:specimen_12
+wait loaded
+wait settled
+step mask
+wait target mask.kept
+# Two levels: the particles are the brightest of three classes.
+click mask.method
+click text:"2 levels"
+wait 0.5
+shot mask-count-01-mask caption=off cursor=off
+click mask.use
+wait target mask.state timeout=60
+click mask.count
+wait target count.total timeout=120
+wait settled
+wait 1
+shot mask-count-02-counted caption=off cursor=off
+move win:0.75,0.99
+wait 0.5
+shot m09-mask-count crop=region.window pad=0 cursor=off
+# The surface rule needs classes: it is off, with the reason.
+fold count open
+wait 0.5
+click count.surface
+wait 0.5
+shot mask-count-03-surface-off caption=off cursor=off
+fold count close
+wait 0.5
+click count.save
+wait 1
+shot mask-count-04-saved caption=off cursor=off
+
+# Another scan of the project gets the mask by itself: it is small.
+step scans
+wait 0.5
+click text:specimen_01
+wait loaded
+wait settled
+wait target region.result.mask timeout=60
+shot mask-count-05-other-scan caption=off cursor=off
+
+# The same mask with the classifier, for all scans: the rule is run again on each of them.
+click scans.run-all
+wait target scans.run-all.run
+click scans.run-all.all
+wait 0.5
+shot mask-count-06-run-all caption=off cursor=off
+click scans.run-all.run
+wait target scans.run-all.close timeout=600
+wait 1
+shot mask-count-07-all-counted caption=off cursor=off
+click scans.run-all.close
+
+# The kinds of count in Compare: those of the classifier, inside the mask and current, and the one
+# from the mask.
+step compare
+wait 2
+shot mask-count-08-compare caption=off cursor=off
+click text:"Results from the mask only"
+wait 2
+shot mask-count-09-compare-mask caption=off cursor=off
+move win:0.75,0.99
+wait 0.5
+shot m09-mask-compare crop=region.compare pad=0 cursor=off

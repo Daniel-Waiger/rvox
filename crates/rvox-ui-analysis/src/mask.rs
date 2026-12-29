@@ -304,7 +304,9 @@ fn histogram(ui: &mut Ui, view: &MaskView, state: &mut MaskState) {
         let h = if view.bars[i] > 0 { (h * plot.height()).max(1.0) } else { continue };
         let middle = edge_at(view, (i as f32 + 0.5) / n as f32).floor();
         let kept = view.range.is_some_and(|(a, b)| middle >= f64::from(a) && middle <= f64::from(b));
-        let (l, r) = (plot.left() + plot.width() * i as f32 / n as f32, plot.left() + plot.width() * (i + 1) as f32 / n as f32);
+        // On whole points, so that no gaps show between bars that are next to each other.
+        let edge = |i: usize| (plot.left() + plot.width() * i as f32 / n as f32).round();
+        let (l, r) = (edge(i), edge(i + 1));
         let bar = Rect::from_min_max(Pos2::new(l, plot.bottom() - h), Pos2::new(r.max(l + 1.0), plot.bottom()));
         p.rect_filled(bar, 0.0, if kept { view.color } else { Color32::from_gray(112) });
     }

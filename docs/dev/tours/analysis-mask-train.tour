@@ -1,0 +1,65 @@
+# Train and predict only inside a mask, on the built-in phantom: a mask without the air, three
+# strokes of which one is in the air, the colours of the slice, and the prediction in 3D with the
+# number of skipped tiles. No data and no project.
+#
+#   rvox --tour docs/dev/tours/analysis-mask-train.tour --tour-out out/mask-train
+
+window 1600 900
+phantom 640 noise=20
+wait loaded
+tab analysis
+click analysis.start.try
+step mask
+wait target mask.kept
+# Two levels make three classes: the air, the specimen, and what is brighter. Class 2 and brighter
+# leaves the air out.
+click mask.method
+click text:"2 levels"
+wait target mask.classes
+double-click mask.classes
+type "2"
+key Enter
+wait 0.5
+shot mask-train-01-mask caption=off cursor=off
+click mask.use
+wait target mask.state timeout=60
+
+step train
+wait target train.inside
+wait settled
+click train.paint
+drag slice.xy:0.72,0.50 slice.xy:0.77,0.50 dur=0.6
+key 2
+drag slice.xy:0.38,0.30 slice.xy:0.55,0.27 dur=0.8
+drag slice.xy:0.40,0.62 slice.xy:0.55,0.70 dur=0.8
+# In the air, outside the mask: kept, not used.
+drag slice.xy:0.05,0.06 slice.xy:0.25,0.05 dur=0.8
+wait 0.5
+shot mask-train-02-outside caption=off cursor=off
+move win:0.75,0.99
+wait 0.5
+shot m09-mask-train crop=train.inside,train.live,region.section.train pad=14 cursor=off
+click train.now
+wait target train.trained timeout=60
+wait 2
+shot mask-train-03-inside caption=off cursor=off
+move win:0.75,0.99
+wait 0.5
+shot m09-mask-prediction crop=region.slice pad=0 cursor=off
+
+# The whole scan: tiles without a voxel of the mask are skipped.
+click predict.show
+wait target predict.state timeout=120
+wait settled
+wait 1
+shot mask-train-04-3d caption=off cursor=off
+picture slices
+wait settled
+
+# Without the switch, the air gets a class too.
+click train.inside
+click train.now
+wait 4
+shot mask-train-05-whole caption=off cursor=off
+click train.inside
+wait 1
