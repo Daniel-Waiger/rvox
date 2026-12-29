@@ -124,7 +124,7 @@ impl Log for Logger {
             if r.target() != STEP && s.last.0 == msg {
                 s.last.1 += 1;
                 if s.last.1 > SHOWN_REPEATS {
-                    if (s.last.1 - SHOWN_REPEATS) % 1000 == 0 {
+                    if (s.last.1 - SHOWN_REPEATS).is_multiple_of(1000) {
                         self.repeats(&mut s);
                     }
                     return;

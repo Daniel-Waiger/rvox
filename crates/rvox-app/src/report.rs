@@ -55,7 +55,7 @@ mod tests {
         }
         let read = |zip: &Path| {
             let mut z = zip::ZipArchive::new(std::fs::File::open(zip).unwrap()).unwrap();
-            let names: Vec<String> = z.file_names().map(str::to_string).collect();
+            let names: Vec<String> = (0..z.len()).map(|i| z.by_index(i).unwrap().name().unwrap().to_string()).collect();
             let mut all = String::new();
             for i in 0..z.len() {
                 z.by_index(i).unwrap().read_to_string(&mut all).unwrap();

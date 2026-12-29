@@ -281,7 +281,7 @@ mod tests {
         File::options().write(true).open(alive.path()).unwrap().set_modified(SystemTime::now() - Duration::from_secs(30 * 86_400)).unwrap();
         assert!(is_running(alive.path()));
         let gone = retain(d.path(), None, SystemTime::now(), MAX_AGE, MAX_TOTAL_BYTES);
-        assert_eq!(gone, [old.clone()]);
+        assert_eq!(gone, std::slice::from_ref(&old));
         assert!(!old.exists() && young.exists() && other.exists() && alive.path().exists());
     }
 
