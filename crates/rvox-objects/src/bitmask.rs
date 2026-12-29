@@ -93,6 +93,34 @@ fn join(parent: &mut [u32], a: u32, b: u32) {
     }
 }
 
+/// Join the runs of `slice` with those that touch them: in the same slice (`dz` 0) or in the
+/// slice before (`dz` -1, `other`). `base` and `other_base` are the places in `parent` of the
+/// first run of the two slices.
+fn link(
+    parent: &mut [u32],
+    (slice, base): (&Slice, usize),
+    (other, other_base): (&Slice, usize),
+    dz: isize,
+    conn: Connectivity,
+) {
+    let (neighbours, reach) = earlier_rows(conn);
+    let ny = slice.ends.len();
+    for y in 0..ny {
+        let here = slice.row(y);
+        for &(dy, _) in neighbours.iter().filter(|n| n.1 == dz) {
+            let oy = y as isize + dy;
+            if oy < 0 || oy >= ny as isize {
+                continue;
+            }
+            let there = other.row(oy as usize);
+            let (a, b) = (base + here.start, other_base + there.start);
+            touching_runs(&slice.runs[here.clone()], &other.runs[there], reach, |i, j| {
+                join(parent, (a + i) as u32, (b + j) as u32);
+            });
+        }
+    }
+}
+
 /// The connected parts of the set (or clear) voxels, one entry per run.
 struct Parts {
     /// Number of the first run of every slice, and the number of runs at the end.
@@ -103,70 +131,81 @@ struct Parts {
 
 impl Parts {
     /// `weight(y, z, run)` is added up over the runs of each part (to 2^31 - 1 at most).
+    ///
+    /// Slabs of slices are joined in parallel, each in its own part of the array; then the
+    /// slices on the two sides of every slab border are joined.
     fn find(
         mask: &BitMask,
         clear: bool,
         conn: Connectivity,
-        weight: impl Fn(u32, u32, Run) -> u32,
+        weight: impl Fn(u32, u32, Run) -> u32 + Sync,
         cancel: &CancelToken,
     ) -> Result<Parts> {
         let d = mask.dims();
-        let ny = d.y as usize;
-        let (neighbours, reach) = earlier_rows(conn);
-        let batch = rayon::current_num_threads().max(1) * 2;
-        let mut parts = Parts { first: Vec::with_capacity(d.z as usize + 1), parent: Vec::new() };
-        let mut previous: Option<Slice> = None;
-        let mut z0 = 0;
-        while z0 < d.z {
-            cancel.check()?;
-            let z1 = z0.saturating_add(batch as u32).min(d.z);
-            let slices: Vec<Slice> = (z0..z1).into_par_iter().map(|z| Slice::read(mask, z, clear)).collect();
-            for (z, slice) in (z0..z1).zip(slices) {
-                let base = parts.parent.len();
-                let previous_base = parts.first.last().copied().unwrap_or(0);
-                parts.first.push(base);
-                if base + slice.runs.len() >= MAX_WEIGHT as usize {
-                    return Err(Error::unsupported(
-                        "the mask has too many separate pieces to clean up: use narrower limits",
-                    ));
-                }
-                for y in 0..ny {
+        let counts: Vec<usize> = (0..d.z)
+            .into_par_iter()
+            .map(|z| {
+                cancel.check()?;
+                Ok(Slice::read(mask, z, clear).runs.len())
+            })
+            .collect::<Result<_>>()?;
+        let mut first = Vec::with_capacity(counts.len() + 1);
+        first.push(0usize);
+        for c in counts {
+            first.push(first[first.len() - 1].saturating_add(c));
+        }
+        let total = first[first.len() - 1];
+        if total >= MAX_WEIGHT as usize {
+            return Err(Error::unsupported("the mask has too many separate pieces to clean up: use narrower limits"));
+        }
+        let mut parent = vec![0u32; total];
+
+        let slab = (d.z as usize).div_ceil(rayon::current_num_threads().max(1) * 2).max(1);
+        let mut slabs = Vec::new();
+        let mut rest = parent.as_mut_slice();
+        for z0 in (0..d.z as usize).step_by(slab) {
+            let z1 = (z0 + slab).min(d.z as usize);
+            let (mine, after) = std::mem::take(&mut rest).split_at_mut(first[z1] - first[z0]);
+            slabs.push((z0, z1, mine));
+            rest = after;
+        }
+        slabs.into_par_iter().try_for_each(|(z0, z1, mine)| {
+            // Places in `mine` count from the first run of the slab.
+            let start = first[z0];
+            let mut previous: Option<Slice> = None;
+            for z in z0..z1 {
+                cancel.check()?;
+                let slice = Slice::read(mask, z as u32, clear);
+                let base = first[z] - start;
+                for y in 0..slice.ends.len() {
                     for i in slice.row(y) {
-                        let w = weight(y as u32, z, slice.runs[i]).min(MAX_WEIGHT);
-                        parts.parent.push(ROOT | w);
+                        let w = weight(y as u32, z as u32, slice.runs[i]).min(MAX_WEIGHT);
+                        mine[base + i] = ROOT | w;
                     }
-                    let here = slice.row(y);
-                    for &(dy, dz) in neighbours {
-                        let oy = y as isize + dy;
-                        if oy < 0 || oy >= ny as isize {
-                            continue;
-                        }
-                        let (other, other_base) = if dz == 0 {
-                            (&slice, base)
-                        } else {
-                            match &previous {
-                                Some(p) => (p, previous_base),
-                                None => continue,
-                            }
-                        };
-                        let there = other.row(oy as usize);
-                        let (a, b) = (base + here.start, other_base + there.start);
-                        touching_runs(&slice.runs[here.clone()], &other.runs[there], reach, |i, j| {
-                            join(&mut parts.parent, (a + i) as u32, (b + j) as u32);
-                        });
-                    }
+                }
+                link(mine, (&slice, base), (&slice, base), 0, conn);
+                if let Some(p) = &previous {
+                    link(mine, (&slice, base), (p, first[z - 1] - start), -1, conn);
                 }
                 previous = Some(slice);
             }
-            z0 = z1;
+            for v in mine.iter_mut().filter(|v| **v & ROOT == 0) {
+                *v += start as u32;
+            }
+            Ok::<(), Error>(())
+        })?;
+        for z in (slab..d.z as usize).step_by(slab) {
+            cancel.check()?;
+            let slice = Slice::read(mask, z as u32, clear);
+            let previous = Slice::read(mask, z as u32 - 1, clear);
+            link(&mut parent, (&slice, first[z]), (&previous, first[z - 1]), -1, conn);
         }
-        parts.first.push(parts.parent.len());
-        for i in 0..parts.parent.len() {
-            if parts.parent[i] & ROOT == 0 {
-                parts.parent[i] = root(&mut parts.parent, i as u32);
+        for i in 0..parent.len() {
+            if parent[i] & ROOT == 0 {
+                parent[i] = root(&mut parent, i as u32);
             }
         }
-        Ok(parts)
+        Ok(Parts { first, parent })
     }
 
     fn weight(&self, run: usize) -> u32 {

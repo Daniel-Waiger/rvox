@@ -54,23 +54,28 @@ fn main() -> rvox_core::Result<()> {
         let t = timed(method.name(), || auto_thresholds(&h, method));
         println!("    thresholds {t:?}");
     }
-    let rule = ThresholdRule::auto(ThresholdMethod::MultiOtsu, Keep::Above);
-    let range = rule.kept_range(&auto_thresholds(&h, ThresholdMethod::MultiOtsu), 255);
     let whole = VoxelBox::of_dims(volume.dims());
-    let mask = timed("mask (bright class)", || threshold_mask(&volume, whole, range, &cancel))?;
-    println!("    kept {:.3} %", 100.0 * mask.fraction());
-    let solid = ThresholdRule::manual(Keep::Above, 65, 255);
-    let solid = timed("mask (ball and cubes)", || apply_rule(&volume, &solid, None, None, &cancel))?.mask;
-    println!("    kept {:.3} %", 100.0 * solid.fraction());
-    let mut m = mask.clone();
-    timed("remove objects under 100 voxels", || remove_small_objects(&mut m, 100, Connectivity::TwentySix, &cancel))?;
-    let mut m = solid.clone();
-    timed("fill holes", || fill_holes(&mut m, &cancel))?;
-    for r in [1, 3, 8] {
+    // A clean mask (ball and cubes) by a rule, and a hard one: a limit inside the noise of the
+    // air, which gives very many small pieces.
+    let rule = ThresholdRule::auto(ThresholdMethod::Otsu, Keep::Above);
+    let clean = timed("rule: Otsu, keep above (with histogram)", || apply_rule(&volume, &rule, None, None, &cancel))?.mask;
+    println!("    kept {:.3} %", 100.0 * clean.fraction());
+    let range = ThresholdRule::manual(Keep::Above, 31, 255).kept_range(&[], 255);
+    let noisy = timed("mask only, noisy limit", || threshold_mask(&volume, whole, range, &cancel))?;
+    println!("    kept {:.3} %", 100.0 * noisy.fraction());
+    for (name, mask) in [("clean", &clean), ("noisy", &noisy)] {
         let mut m = mask.clone();
+        timed(&format!("remove objects under 100 voxels, {name}"), || {
+            remove_small_objects(&mut m, 100, Connectivity::TwentySix, &cancel)
+        })?;
+        let mut m = mask.clone();
+        timed(&format!("fill holes, {name}"), || fill_holes(&mut m, &cancel))?;
+    }
+    for r in [1, 3, 8] {
+        let mut m = clean.clone();
         timed(&format!("grow by {r}"), || grow(&mut m, r, &cancel))?;
     }
-    timed("fraction kept", || mask.fraction());
-    timed("reduced by 4 for an overlay", || mask.reduced(4));
+    timed("fraction kept", || clean.fraction());
+    timed("reduced by 4 for an overlay", || clean.reduced(4));
     Ok(())
 }
