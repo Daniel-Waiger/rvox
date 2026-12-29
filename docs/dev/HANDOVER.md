@@ -826,3 +826,12 @@ Also in this change:
 - A score on another scan with another voxel size used the scales of the open scan in voxels. It now
   keeps them in micrometres, as a prediction does.
 - `make_shells_scan` (example of `rvox-app`) writes the scans of the tour `analysis-second-pass.tour`.
+- Checks on 2026-12-30 (Windows): `cargo test --workspace --no-fail-fast` 1351 passed, 0 failed, 15
+  ignored; clippy 0; manual and site checks 0 problems; 29 developer tours passed (`run-log` ends in a
+  crash on purpose). Not run: the 3 lock tours, `demo-scan`, `intro`.
+
+Not tested: a real scan; a scan of the largest size; a card with little memory (its path is tested with a
+switch that acts like one); a second card of another model; 16-bit data in the window; a second pass over
+several scans in the window (the session tests cover it); a real mouse during Live update. In the tests the
+two passes were not worse than one, but a second pass can learn surroundings that another scan does
+not have; no test shows how much that costs.

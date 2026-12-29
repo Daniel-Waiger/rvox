@@ -397,7 +397,7 @@ fn the_second_pass_waits_for_a_click_or_a_pause() {
     assert!(s.second_due && !s.second_is_due(), "after the first pass");
     wait(&mut s, |s| s.training.is_none());
     assert!(s.second_is_due() && s.not_ready().is_some());
-    s.predict_next(vec![MIDDLE], || Compute::cpu());
+    s.predict_next(vec![MIDDLE], Compute::cpu);
     wait(&mut s, |s| s.predicting.is_none());
     assert_eq!(s.note(MIDDLE), Some("First pass. Second pass..."));
     s.train_second(Vec::new(), &compute);
@@ -407,14 +407,14 @@ fn the_second_pass_waits_for_a_click_or_a_pause() {
     // The colours of the first pass stay until those of both passes are there.
     assert!(s.panes[axis_slot(Axis::Z)].stored.as_ref().is_some_and(|p| p.first_only && p.model_rev == s.model_rev));
     assert_eq!(s.note(MIDDLE), Some("First pass. Second pass..."));
-    s.predict_next(vec![MIDDLE], || Compute::cpu());
+    s.predict_next(vec![MIDDLE], Compute::cpu);
     assert!(s.predicting.as_ref().is_some_and(|p| !p.first_only), "the first pass is there already");
     wait(&mut s, |s| s.predicting.is_none());
     assert_eq!(s.note(MIDDLE), None);
     // Another slice: the first pass at once, because two passes are slow here (or not yet timed).
     s.second_ms = Some(5000.0);
     let other = SliceRef { axis: Axis::Z, index: 12 };
-    s.predict_next(vec![other], || Compute::cpu());
+    s.predict_next(vec![other], Compute::cpu);
     assert!(s.predicting.as_ref().is_some_and(|p| p.first_only));
     wait(&mut s, |s| s.predicting.is_none());
     assert!(s.note(other).is_some());
