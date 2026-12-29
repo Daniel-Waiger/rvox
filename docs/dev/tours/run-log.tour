@@ -1,0 +1,40 @@
+# The run log: a few steps, "Save a report", and then a crash on purpose. The tour ends with a
+# failure (the program panics at the command `crash`): that is the run that did not end normally.
+# Run run-log-message.tour next, with the same RVOX_LOG_DIR. No dataset or project is needed.
+#
+#   RVOX_LOG_DIR=out/run-log/logs RVOX_REPORT_DIR=out/run-log \
+#     rvox --tour docs/dev/tours/run-log.tour --tour-out out/run-log
+
+window 1600 900
+phantom 96
+wait loaded
+
+click render.mode
+wait 0.3
+click text:"Max intensity (MIP)"
+wait settled
+click region.tab.slice
+wait settled
+click measure.tool.wand
+wait target status.tool timeout=3
+click slice.xy:0.76,0.5
+wait 0.5
+key Esc
+wait gone status.tool timeout=3
+drag slice.index@0.2,0.5 slice.index@0.45,0.5 dur=0.6
+wait 0.5
+
+click menu.help
+wait target menu.help.report
+shot runlog-01-help-menu
+click menu.help.report
+wait target report.save
+shot runlog-02-save-a-report
+click report.save
+wait gone report.save timeout=30
+wait 0.5
+shot runlog-03-report-saved caption=off cursor=off
+
+click region.tab.3d
+wait 0.5
+crash

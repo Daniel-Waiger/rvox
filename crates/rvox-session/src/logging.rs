@@ -13,6 +13,8 @@ use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 const RING: usize = 1000;
+/// Lines that are written although they repeat the line before.
+const SHOWN_REPEATS: u64 = 2;
 /// The log target of a step of the user. Its lines are stored on the disk at once.
 pub const STEP: &str = "step";
 /// The log target of the start and the end of a background job.
@@ -97,7 +99,7 @@ impl Logger {
     }
 
     fn repeats(&self, state: &mut State) {
-        let n = std::mem::take(&mut state.last.1);
+        let n = std::mem::take(&mut state.last.1).saturating_sub(SHOWN_REPEATS);
         if n > 0 {
             let line = format_line(now_millis(), Level::Info, "log", &format!("the line before came {n} more times"));
             self.put(state, line, false);
@@ -118,18 +120,19 @@ impl Log for Logger {
         let line = format_line(now_millis(), r.level(), r.target(), &msg);
         {
             let mut s = self.lock();
-            // A message that comes in every frame is written once and then counted.
-            let same = r.target() != STEP && s.last.0 == msg;
-            if same {
+            // A message that comes in every frame is written three times and then counted.
+            if r.target() != STEP && s.last.0 == msg {
                 s.last.1 += 1;
-                if s.last.1 % 1000 != 0 {
+                if s.last.1 > SHOWN_REPEATS {
+                    if (s.last.1 - SHOWN_REPEATS) % 1000 == 0 {
+                        self.repeats(&mut s);
+                    }
                     return;
                 }
+            } else {
                 self.repeats(&mut s);
-                return;
+                s.last.0 = msg;
             }
-            self.repeats(&mut s);
-            s.last.0 = msg;
             if !kept && self.file.size() > runlog::MAX_RUN_BYTES {
                 if !s.full {
                     s.full = true;
@@ -358,7 +361,7 @@ mod tests {
         assert!(text.contains("thread 'boom' panicked at") && text.contains("logging.rs") && text.contains("kaboom"), "{text}");
         assert!(text.contains("call stack addresses:") && text.contains("call stack:\n"), "{text}");
         assert!(!cfg!(windows) || text.contains(".exe+0x"), "{text}");
-        assert!(text.contains("came 4 more times") && text.matches("again and again").count() == 1, "{text}");
+        assert!(text.contains("came 2 more times") && text.matches("again and again").count() == 3, "{text}");
         assert!(text.contains("JOB   done, 3: sum") && text.contains("JOB   ended: left"), "{text}");
         assert!(!runlog::ended_normally(&p) && runlog::is_running(&p));
         end_log(Ok(()));

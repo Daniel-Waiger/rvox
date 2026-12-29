@@ -64,6 +64,7 @@ pub fn run_action(app: &mut RvoxApp, ctx: &Context, cmd: &Cmd) -> Result<(), Str
             }
         }
         Cmd::Reload => app.state.reload(),
+        Cmd::Crash => panic!("the tour command `crash` stopped the program on purpose"),
         Cmd::Tab(t) => match t {
             TabName::View3d => app.set_tab(Tab::View3d),
             TabName::Slice => app.set_tab(Tab::Slice),

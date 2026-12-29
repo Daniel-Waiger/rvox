@@ -895,7 +895,10 @@ fn start_classifier_load(app: &mut RvoxApp, name: String, version: u32, asked: b
             let entry = entry.cloned().ok_or_else(|| rvox_core::Error::NotFound(format!("no classifier {name:?} version {version}")))?;
             Ok((entry, model))
         };
-        let _ = tx.send(load().map_err(|e| e.to_string()));
+        let job = rvox_session::Job::start(format!("load classifier {name} version {version}"));
+        let done = load().map_err(|e| e.to_string());
+        job.result(&done);
+        let _ = tx.send(done);
     });
     app.analysis.project.loading_classifier = Some(ClassifierLoad { folder, asked, rx });
 }
@@ -972,6 +975,10 @@ fn pick(app: &mut RvoxApp, ctx: &egui::Context, what: PickFor) {
             PickFor::Relink(_) if relink_file => one(volumes(d.set_title("Find the volume file of the scan")).pick_file()),
             PickFor::Relink(_) => one(d.set_title("Find the folder of the scan").pick_folder()),
         };
+        match &out {
+            Some(paths) => paths.iter().for_each(|p| crate::app::run_log::dialog_path("Choose in the project screen", Some(p))),
+            None => crate::app::run_log::dialog_path("Choose in the project screen", None),
+        }
         let _ = tx.send(out);
         ctx.request_repaint();
     });
@@ -1076,7 +1083,10 @@ fn start_probe(app: &mut RvoxApp, to: ProbeFor, paths: Vec<PathBuf>) {
     let (tx, rx) = channel();
     app.state.info(format!("Reading {} scan(s) ...", paths.len()));
     std::thread::spawn(move || {
-        let _ = tx.send(paths.iter().map(|p| probe(p)).collect());
+        let job = rvox_session::Job::start(format!("read {} scan(s)", paths.len()));
+        let found = paths.iter().map(|p| probe(p)).collect();
+        job.ok("read");
+        let _ = tx.send(found);
     });
     app.analysis.project.probes.push(ProbeJob { to, rx });
 }

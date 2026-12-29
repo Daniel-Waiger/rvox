@@ -20,7 +20,7 @@ use crate::slicetab::{ORTHO_PANES, axis_slot};
 use files::{Done, SampleJob, Worker};
 use overlay::{Pane, Stored};
 use rvox_core::{ClassDef, FeatureSet, IntensityWindow, PixelClassifier, Volume, VoxelBox};
-use rvox_measure::SliceRef;
+use rvox_measure::{Axis, SliceRef};
 use rvox_train::{Compute, ScanSamples, Session, SessionEvent, TrainReport};
 use rvox_ui_analysis::{
     BrushTool, ClassView, ClassifierAction, ClassifierState, ClassifierView, FeaturesState, GroupCoverView, PaintIn, RunView, TrainingAction, TrainingState, TrainingView,
@@ -100,6 +100,8 @@ pub(in crate::app) struct Screen {
     unsaved_since: Instant,
     /// The brush stroke in progress: its slice and its last point.
     stroke: Option<(SliceRef, [f32; 2])>,
+    /// The voxels of each class before the stroke, for its line in the run log.
+    before_stroke: Vec<u64>,
     panes: [Pane; 3],
     /// Place of the wipe line of each plane, as a fraction of the width of its view.
     wipe: [f32; 3],
@@ -156,6 +158,7 @@ impl Default for Screen {
             samples_dirty: false,
             unsaved_since: Instant::now(),
             stroke: None,
+            before_stroke: Vec::new(),
             panes: Default::default(),
             wipe: [0.5; 3],
             serial: 0,
@@ -679,6 +682,7 @@ impl Screen {
             match event {
                 BrushEvent::Begin(p) => {
                     let at = [p.u, p.v];
+                    self.before_stroke = session.labels().counts();
                     session.labels_mut().begin_stroke();
                     let changed = brush::paint(session.labels_mut(), slice, &[at], radius, label, ball);
                     self.stroke = Some((slice, at));
@@ -696,7 +700,22 @@ impl Screen {
                     }
                 }
                 BrushEvent::End => {
-                    if self.stroke.take().is_some() && session.labels_mut().end_stroke() {
+                    if let Some((on, _)) = self.stroke.take()
+                        && session.labels_mut().end_stroke()
+                    {
+                        let after = session.labels().counts();
+                        let voxels = |c: &[u64]| if erase { c.iter().sum() } else { c.get(active).copied().unwrap_or(0) };
+                        let changed = voxels(&after) as i64 - voxels(&self.before_stroke) as i64;
+                        let what = match session.classes().get(active).filter(|_| !erase) {
+                            Some(c) => format!("class \"{}\"", c.name),
+                            None => "eraser".to_string(),
+                        };
+                        let plane = match on.axis {
+                            Axis::Z => "XY",
+                            Axis::Y => "XZ",
+                            Axis::X => "YZ",
+                        };
+                        log::info!(target: rvox_session::STEP, "paint stroke: {what}, slice {plane} {}, {changed:+} voxels", on.index);
                         self.labels_changed();
                     }
                 }

@@ -5,6 +5,14 @@
       "date": "2026-12-29",
       "items": [
         {
+          "title": "A log of each run, with crash reports",
+          "text": [
+            "RVox records your steps, jobs, errors and crashes in one file per run, kept for 7 days.",
+            "After a crash, the next start offers the log. Nothing is sent anywhere.",
+            "Help > Save a report... makes one zip to send, without your folder and user names."
+          ]
+        },
+        {
           "title": "A tidier window with three tabs",
           "text": [
             "3D view and Slices show and measure the data. Analysis holds the whole way from training to compare.",

@@ -387,7 +387,9 @@ fn choose_folder(app: &mut RvoxApp, ctx: &egui::Context) {
     let ctx = ctx.clone();
     std::thread::spawn(move || {
         let dialog = rfd::FileDialog::new().set_title("Choose a folder for the object volume");
-        let _ = tx.send(dialog.pick_folder());
+        let chosen = dialog.pick_folder();
+        crate::app::run_log::dialog_path("Folder for the object volume", chosen.as_deref());
+        let _ = tx.send(chosen);
         ctx.request_repaint();
     });
     app.analysis.count.volume_export.folder = Some(rx);
@@ -403,8 +405,11 @@ fn start(app: &mut RvoxApp, ctx: &egui::Context, folder: PathBuf) {
     let cancel = CancelToken::new();
     let steps = Steps::default();
     let (stop, report, ctx2) = (cancel.clone(), steps.clone(), ctx.clone());
+    let job = rvox_session::Job::start("export the object volume");
     let thread = std::thread::spawn(move || {
-        let _ = tx.send(export(spec, &stop, &report));
+        let done = export(spec, &stop, &report);
+        job.result(&done);
+        let _ = tx.send(done);
         ctx2.request_repaint();
     });
     app.analysis.count.volume_export.job = Some(Job { rx, cancel, steps, thread: Some(thread) });

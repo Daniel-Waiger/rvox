@@ -28,6 +28,7 @@ use std::time::{Duration, Instant};
 pub(crate) mod tour;
 mod analysis;
 mod crop;
+pub(crate) mod run_log;
 mod side;
 mod tool_rules;
 mod update_ui;
@@ -205,6 +206,8 @@ pub struct RvoxApp {
     dialog: Option<PendingDialog>,
     task: Option<BgTask>,
     movie: Option<MovieJob>,
+    /// The line of the run log for the movie export in progress.
+    movie_log: Option<rvox_session::Job>,
     export: ExportWindow,
     diag: DiagWindow,
     tab: Tab,
@@ -264,6 +267,8 @@ pub struct RvoxApp {
     show_load_options: bool,
     /// Crop regions: the handles, the save window and the running save.
     crop: crop::Screen,
+    /// The steps in the run log, the message after a crash and "Save a report".
+    run_log: run_log::RunLogUi,
 }
 
 impl RvoxApp {
@@ -296,6 +301,7 @@ impl RvoxApp {
             None => state.error("No GPU backend is available: the program cannot draw 3-D views. See Tools > Diagnostics."),
         }
         cc.egui_ctx.set_theme(egui::Theme::Dark);
+        let run_log = run_log::RunLogUi::new(&cc.egui_ctx, tour.is_some());
         let palette = Palette::from_key(&state.settings.palette);
         palette::set_current(palette);
         palette::apply_to(&cc.egui_ctx, palette);
@@ -362,6 +368,7 @@ impl RvoxApp {
             dialog: None,
             task: None,
             movie: None,
+            movie_log: None,
             export: ExportWindow { open: false, kind: ExportKind::Image, width: 1920, height: 1080, jpeg_quality: 90, seq_format: 0 },
             diag: DiagWindow { open: false, text: None, rx: None },
             tab,
@@ -405,6 +412,7 @@ impl RvoxApp {
             tools: Default::default(),
             show_load_options: false,
             crop: crop::Screen::default(),
+            run_log,
         };
         match cli.plane.as_deref() {
             Some("xy") | None => {}
@@ -505,6 +513,7 @@ impl RvoxApp {
         };
         let kind = d.kind;
         self.dialog = None;
+        run_log::dialog_path(&format!("{kind:?}"), res.as_deref());
         let Some(path) = res else { return };
         if let Some(parent) = path.parent().filter(|p| p.exists()) {
             self.state.settings.last_open_folder = Some(parent.to_path_buf());
@@ -619,6 +628,7 @@ impl RvoxApp {
         let size = (self.export.width.clamp(16, 16384), self.export.height.clamp(16, 16384));
         match MovieJob::new(&self.state.anim, &self.state.render, size, v.world_size(), v.um_per_world_unit(), path, format) {
             Ok(job) => {
+                self.movie_log = Some(rvox_session::Job::start(format!("movie export, {} frames at {}x{}, to {}", job.total(), size.0, size.1, path.display())));
                 self.state.info(format!("Exporting {} frames at {}x{} ...", job.total(), size.0, size.1));
                 self.movie = Some(job);
             }
@@ -638,9 +648,17 @@ impl RvoxApp {
                         Ok(s) => {
                             self.state.info(format!("Export finished: {s}"));
                             self.last_export = Some(output);
+                            if let Some(j) = self.movie_log.take() {
+                                j.ok(&s);
+                            }
                             self.export_done = Some(s);
                         }
-                        Err(e) => self.state.error(format!("Export failed while finishing the file: {e}")),
+                        Err(e) => {
+                            if let Some(j) = self.movie_log.take() {
+                                j.failed(&e);
+                            }
+                            self.state.error(format!("Export failed while finishing the file: {e}"));
+                        }
                     }
                     return;
                 }
@@ -652,6 +670,9 @@ impl RvoxApp {
                 }
                 Err(e) => {
                     let partial = job.finish().unwrap_or_default();
+                    if let Some(j) = self.movie_log.take() {
+                        j.failed(&e);
+                    }
                     self.state.error(format!("Export stopped: {e}. Written so far: {partial}"));
                     return;
                 }
@@ -662,6 +683,9 @@ impl RvoxApp {
     fn cancel_movie(&mut self) {
         if let Some(job) = self.movie.take() {
             let done = job.done();
+            if let Some(j) = self.movie_log.take() {
+                j.ok(format!("cancelled after {done} frames"));
+            }
             match job.finish() {
                 Ok(s) => self.state.info(format!("Export cancelled after {done} frames ({s})")),
                 Err(e) => self.state.warn(format!("Export cancelled; closing the file reported: {e}")),
@@ -689,8 +713,10 @@ impl RvoxApp {
         let cancel = CancelToken::new();
         let (tx, rx) = channel();
         let (p, c) = (progress.clone(), cancel.clone());
+        let job = rvox_session::Job::start(label.clone());
         std::thread::spawn(move || {
             let r = write_volume(&v, &path, fmt, &c, &p);
+            job.result(&r);
             let _ = tx.send(r);
         });
         self.task = Some(BgTask { label, progress, cancel, rx });
@@ -789,6 +815,7 @@ impl RvoxApp {
 
     fn set_tab(&mut self, tab: Tab) {
         if self.tab != tab {
+            self.run_log.tool_off = Some("another tab");
             self.all_tools_off();
             self.tab = tab;
             if tab != Tab::View3d {
@@ -1095,6 +1122,15 @@ impl RvoxApp {
                     ui.close();
                 }
                 ui.separator();
+                if tip(ui.button("Open the log folder"), "menu.help.log-folder").clicked() {
+                    self.open_log_folder();
+                    ui.close();
+                }
+                if tip(ui.button("Save a report..."), "menu.help.report").clicked() {
+                    self.run_log.open_report();
+                    ui.close();
+                }
+                ui.separator();
                 if tip(ui.button("About RVox"), "menu.help.about").clicked() {
                     self.show_about = true;
                     ui.close();
@@ -1133,12 +1169,18 @@ impl RvoxApp {
         self.diag.text = None;
         self.diag.rx = Some(rx);
         std::thread::spawn(move || {
+            let job = rvox_session::Job::start("diagnostics");
             let text = collect_diagnostics(&settings, adapter.as_ref()).to_text();
+            job.ok("shown");
             let _ = tx.send(text);
         });
     }
 
     fn open_log_folder(&mut self) {
+        log::info!(target: rvox_session::STEP, "open the log folder");
+        if self.tour.is_some() {
+            return;
+        }
         let dir = rvox_session::log_path().and_then(|p| p.parent().map(Path::to_path_buf)).or_else(rvox_session::default_log_dir);
         match dir {
             Some(d) => {
@@ -1611,9 +1653,12 @@ impl RvoxApp {
         if let Some(v) = self.state.take_upload() {
             // A newer volume replaces any upload still in flight.
             gpu.upload = None;
+            let d = v.dims();
+            let size = format!("volume {} x {} x {} voxels ({} MB), window {} x {} pixels", d.x, d.y, d.z, v.byte_len() >> 20, full.0, full.1);
+            crate::gpu::set_gpu_note(size.clone());
             match gpu.renderer.begin_upload(&gpu.rs.device, &v) {
                 Ok(up) => gpu.upload = Some((up, Instant::now())),
-                Err(e) => self.state.error(format!("The volume could not be shown: {e}")),
+                Err(e) => self.state.error(format!("The volume could not be shown: {e} ({size})")),
             }
         }
         if let Some((up, t0)) = gpu.upload.as_mut() {
@@ -2079,6 +2124,7 @@ impl eframe::App for RvoxApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         rvox_ui_help::set_forced_hover(&ctx, self.hover.as_deref());
+        run_log::keys(&ctx);
         self.begin_frame(&ctx);
         let mut probe = tour::PanelProbe::new(ui);
         egui::Panel::top("menu").show(ui, |ui| self.menu_bar(ui));
@@ -2114,11 +2160,13 @@ impl eframe::App for RvoxApp {
         }
         self.update_tick(&ctx);
         self.windows(&ctx);
+        run_log::draw(self, &ctx);
         if let Some(topic) = rvox_ui_help::take_manual_request(&ctx) {
             self.open_manual(&topic);
         }
         self.note_keyboard(&ctx);
         self.keep_folds(&ctx);
+        run_log::end_frame(self, &ctx);
         tour::end_ui(self, &ctx);
 
         // Keep the frame loop alive only while something is in flight.
@@ -2136,6 +2184,7 @@ impl eframe::App for RvoxApp {
     }
 
     fn on_exit(&mut self) {
+        run_log::on_exit(self);
         analysis::on_exit(self);
         crop::on_exit(self);
         self.update.shutdown();

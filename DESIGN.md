@@ -56,7 +56,7 @@ dataset, on local disk or a network share.
 ### Housekeeping
 - Project files (JSON): dataset, load options, transfer function, camera,
   render settings, animation.
-- Settings and recent files; rotating log file; GPU diagnostics report.
+- Settings and recent files; one run log for each run (steps, jobs, crashes; 7 days); GPU diagnostics report.
 - Headless command-line mode: render a dataset to an image, benchmark loading.
 
 ## 2. Structure

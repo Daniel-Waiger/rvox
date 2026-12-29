@@ -66,6 +66,28 @@ impl Redactor {
     }
 
     pub fn text(&mut self, input: &str) -> String {
+        // The header of a run log: a relative path on the command line names folders too.
+        if let Some(at) = input.find("command line: ") {
+            let end = input[at..].find('\n').map_or(input.len(), |n| at + n);
+            let line = self.command_line(&input[at..end]);
+            let head = self.paths(&input[..at]);
+            let tail = self.text(&input[end..]);
+            return head + &line + &tail;
+        }
+        self.paths(input)
+    }
+
+    /// Each part in quotes that holds a separator is one path, relative or not.
+    fn command_line(&mut self, line: &str) -> String {
+        let mut out = Vec::new();
+        for (i, part) in line.split('"').enumerate() {
+            let is_path = i % 2 == 1 && part.contains(['\\', '/']) && !part.contains("://");
+            out.push(if is_path { self.one_path(part) } else { part.to_string() });
+        }
+        self.hide_user(&out.join("\""))
+    }
+
+    fn paths(&mut self, input: &str) -> String {
         let mut out = String::with_capacity(input.len());
         let mut rest = input;
         let mut before = None;
@@ -136,6 +158,12 @@ mod tests {
         assert_eq!(r(r"rvox.exe ..\lab\scan --backend dx12"), r"rvox.exe <folder 1>\scan --backend dx12");
         assert_eq!(r(r"moved D:\a\b.txt D:\c\d.txt"), r"moved <folder 1>\b.txt <folder 2>\d.txt");
         assert_eq!(r(r"C:\Program Files (x86)\RVox\rvox.exe"), r"<folder 1>\rvox.exe");
+    }
+
+    #[test]
+    fn the_command_line_of_the_header() {
+        let text = "a\nx run: command line: \"C:\\tools\\rvox.exe\" --tour \"lab/person/a.tour\" --backend dx12\nb D:\\q\\r.txt";
+        assert_eq!(r(text), "a\nx run: command line: \"<folder 1>\\rvox.exe\" --tour \"<folder 2>/a.tour\" --backend dx12\nb <folder 3>\\r.txt");
     }
 
     #[test]

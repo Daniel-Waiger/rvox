@@ -643,3 +643,38 @@ Limits: a stored row of painted voxels (`labels/<scan>.samples.json`) follows th
 force when it was written. RVox 0.3.0 ignores the mask of a project, and when it saves such a project
 the rule is lost. "Same numbers" of an automatic method shows as Manual on the other scans.
 Not tested: a real scan, a real mouse, a scan of the largest size in the window.
+
+## 21. Run log (2026-12-29, version 0.4.0)
+
+One log file for each run of the program, with the steps of the user, the jobs and crashes.
+Manual: chapter 7, "Run log".
+
+| Part | Where |
+|---|---|
+| Files, lock of a running run, retention, old `rvox.log`, "did not end normally" | `rvox-session/src/runlog.rs` |
+| Logger, line format, `Job`, panic hook, header and end line | `rvox-session/src/logging.rs` |
+| Local time, memory, Windows version, stack addresses, Windows exception filter | `rvox-session/src/os.rs` |
+| Folders and user name replaced by placeholders | `rvox-session/src/redact.rs` |
+| Uses of controls (clicks, values) | `rvox-ui-help/src/watch.rs`, called by `tip` |
+| Steps once per frame, crash message, "Save a report" window | `rvox-app/src/app/run_log.rs` |
+| The zip of a report | `rvox-app/src/report.rs` |
+
+Rules:
+
+- **A new control needs no log code**: `tip` notes it. A new background job starts a `Job`; a new window goes into
+  `windows()` of `run_log.rs`; an action on a picture (not a widget) writes its own line with `log::info!(target: STEP, ...)`.
+- A step, job, warning or error line is written and a thread calls `sync_data` at once; errors of a panic are synced
+  before the program goes on. Cost on the build disk: median 14 microseconds per line (`cargo run --release -p
+  rvox-session --example log_cost -- <folder>`); waiting for `sync_data` costs about 1.2 ms, so the window does not wait.
+- **Tests and tours never use the log folder of the user.** A tour writes to `<tour-out>/.tour-logs`; `RVOX_LOG_DIR`
+  overrides the folder for every run. `RVOX_TOUR_CRASH_MESSAGE=1` lets a tour show the crash message;
+  `RVOX_REPORT_DIR` saves a report without the file dialog. Tour command `crash` panics on purpose
+  (`run-log.tour`, then `run-log-message.tour`).
+- To get the old and new values of sliders and fields, egui's accessibility tree is switched on
+  (`record_uses`); nothing reads it outside the program.
+- Release download: `tools/package_release.py` ships `rvox.pdb` with the public symbols (`/PDBSTRIPPED`, about
+  3 to 4 MB more in the zip), with folder names overwritten. Without it the call stack has only `rvox.exe+0x...` offsets.
+
+Not covered: camera moves, slice steps with the wheel, clicks on painted table rows, drags on pictures except
+paint strokes, picks, measurements, crop regions and the clip box. A stack overflow on a thread other than the
+window thread may leave no line. Not tested: a real power loss, a real GPU loss, a real file dialog.

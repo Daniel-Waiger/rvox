@@ -9,7 +9,10 @@ What it does:
 1. Builds `rvox.exe` in `target/dist` (not the normal `target`), with the C runtime linked
    in (no Visual C++ redistributable is necessary on the user's computer), without debug
    data, and with the folder names of this computer removed from the program file.
-2. Checks that the program file holds no folder name of this computer and no user name.
+2. Writes `rvox.pdb`, the names of the functions of the program (the public symbols only),
+   which the crash report in the run log needs to give a readable call stack; folder and user
+   names in it are overwritten. Checks that both files hold no folder name of this computer
+   and no user name.
 3. Collects the licence texts of all third-party crates into THIRD-PARTY-LICENSES.txt.
 4. Copies the manual (`index.html`, pictures, videos) into `manual/` next to the program:
    that is where the "i" buttons of the program look for it.
@@ -55,7 +58,9 @@ Turn off:   put an empty file no-updates.txt next to rvox.exe.
 The program is not signed. Windows can show "Windows protected your PC" at the first
 start: click "More info", then "Run anyway".
 
-RVox keeps a cache of loaded volumes and a log file in %LOCALAPPDATA%\\rvox.
+RVox keeps a cache of loaded volumes and one log file for each run in %LOCALAPPDATA%\\rvox.
+Logs older than 7 days are deleted. Help > Save a report... makes one zip file to send for help.
+rvox.pdb holds the function names for the crash report: keep it next to rvox.exe.
 Tools > Clear volume cache frees the disk space.
 
 Source code, problems and questions: https://github.com/Daniel-Waiger/rvox
@@ -83,13 +88,36 @@ def build():
     env = dict(os.environ)
     env["RUSTFLAGS"] = " ".join(flags)
     env["CARGO_PROFILE_RELEASE_DEBUG"] = "false"
-    env["CARGO_PROFILE_RELEASE_STRIP"] = "true"
+    # The linker writes the symbol file only when the program is not stripped.
+    env["CARGO_PROFILE_RELEASE_STRIP"] = "none"
     env["CARGO_TARGET_DIR"] = str(TARGET)
-    run(["cargo", "build", "--release", "-p", "rvox-app", "--locked"], env=env)
+    pdb = TARGET / "public.pdb"
+    link = ["-C", f"link-arg=/PDBSTRIPPED:{pdb}", "-C", "link-arg=/PDBALTPATH:rvox.pdb"]
+    run(["cargo", "rustc", "--release", "-p", "rvox-app", "--bin", "rvox", "--locked", "--", *link], env=env)
     exe = TARGET / "release" / "rvox.exe"
-    if not exe.exists():
-        sys.exit(f"{exe} was not built")
-    return exe
+    if not exe.exists() or not pdb.exists():
+        sys.exit(f"{exe} and {pdb} were not both built")
+    return exe, pdb
+
+
+def overwrite_local_names(data):
+    """The symbol file names the object files of the build. Overwrite the folders and the user
+    name of this computer with the same number of bytes, so that the file stays valid."""
+    data = bytearray(data)
+    words = {str(Path.home()), Path.home().name, str(ROOT)}
+    words |= {str(path) for path, _ in home_dirs()}
+    words |= {w.replace("\\", "/") for w in words}
+    for w in sorted(words, key=len, reverse=True):
+        if len(w) < 4:
+            continue
+        for enc in ("utf-8", "utf-16-le"):
+            word = w.lower().encode(enc)
+            low = bytes(data).lower()
+            at = low.find(word)
+            while at >= 0:
+                data[at : at + len(word)] = b"_" * len(word)
+                at = low.find(word, at + len(word))
+    return bytes(data)
 
 
 def check_no_local_paths(exe):
@@ -104,8 +132,8 @@ def check_no_local_paths(exe):
             if w.lower().encode(enc) in data.lower():
                 found.append(f"{w!r} ({enc})")
     if found:
-        sys.exit("the program file holds names of this computer: " + ", ".join(found))
-    print("program file: no folder or user name of this computer,", len(data) // 1024, "KB")
+        sys.exit(f"{exe.name} holds names of this computer: " + ", ".join(found))
+    print(f"{exe.name}: no folder or user name of this computer,", len(data) // 1024, "KB")
 
 
 def changes_entry(ver, path=CHANGES):
@@ -195,13 +223,15 @@ def third_party(out):
 def main():
     ver = version()
     entry = changes_entry(ver)  # before the long build
-    exe = build()
+    exe, symbols = build()
     check_no_local_paths(exe)
     stage = DIST / f"rvox-{ver}-windows-x64"
     if stage.exists():
         shutil.rmtree(stage)
     (stage / "manual").mkdir(parents=True)
     shutil.copy2(exe, stage / "rvox.exe")
+    (stage / "rvox.pdb").write_bytes(overwrite_local_names(symbols.read_bytes()))
+    check_no_local_paths(stage / "rvox.pdb")
     shutil.copy2(ROOT / "LICENSE", stage / "LICENSE.txt")
     (stage / "START HERE.txt").write_text(START.format(version=ver).replace("\n", "\r\n"), encoding="utf-8", newline="")
     third_party(stage / "THIRD-PARTY-LICENSES.txt")

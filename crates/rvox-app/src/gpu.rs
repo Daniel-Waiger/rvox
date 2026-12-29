@@ -20,7 +20,7 @@ pub fn select_adapter(adapters: &[wgpu::Adapter], surface: Option<&wgpu::Surface
         adapters.iter().filter(|a| surface.is_none_or(|s| a.is_surface_supported(s))).collect();
     for a in adapters {
         let i = a.get_info();
-        log::info!("GPU adapter: {} ({:?}, {:?}, score {})", i.name, i.backend, i.device_type, adapter_score(&i));
+        log::info!("GPU adapter: {} ({:?}, {:?}, score {}), driver {} {}", i.name, i.backend, i.device_type, adapter_score(&i), i.driver, i.driver_info);
     }
     candidates.sort_by_key(|a| -adapter_score(&a.get_info()));
     match candidates.first() {
@@ -60,16 +60,29 @@ impl GpuErrors {
     }
 }
 
+/// What the graphics card holds, for the line of an error.
+static NOTE: Mutex<String> = Mutex::new(String::new());
+
+pub fn set_gpu_note(note: String) {
+    if let Ok(mut n) = NOTE.lock() {
+        *n = note;
+    }
+}
+
+fn gpu_note() -> String {
+    NOTE.lock().map(|n| n.clone()).ok().filter(|n| !n.is_empty()).unwrap_or_else(|| "no volume".into())
+}
+
 /// Log device errors and device loss and forward them to the UI.
 pub fn install_error_hooks(device: &wgpu::Device, errors: &GpuErrors) {
     let e = errors.clone();
     device.on_uncaptured_error(Arc::new(move |err: wgpu::Error| {
-        log::error!("wgpu error: {err}");
+        log::error!("wgpu error{}: {err}. In use: {}", if matches!(err, wgpu::Error::OutOfMemory { .. }) { " (out of memory)" } else { "" }, gpu_note());
         e.push(format!("GPU error: {err}"));
     }));
     let e = errors.clone();
     device.set_device_lost_callback(move |reason, msg| {
-        log::error!("GPU device lost ({reason:?}): {msg}");
+        log::error!("GPU device lost ({reason:?}): {msg}. In use: {}", gpu_note());
         e.push(format!("The GPU device was lost ({reason:?}): {msg}. Restart RVox; if it keeps happening update the graphics driver."));
     });
 }

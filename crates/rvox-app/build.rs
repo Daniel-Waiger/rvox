@@ -5,6 +5,14 @@
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=assets/rvox.ico");
+    // The commit that the program is built from, for the first line of the run log.
+    println!("cargo:rerun-if-env-changed=GITHUB_SHA");
+    let commit = std::env::var("GITHUB_SHA").ok().or_else(|| {
+        let out = std::process::Command::new("git").args(["rev-parse", "HEAD"]).output().ok()?;
+        out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+    });
+    let short: String = commit.unwrap_or_default().trim().chars().take(9).collect();
+    println!("cargo:rustc-env=RVOX_BUILD={}", if short.is_empty() { "unknown" } else { &short });
     #[cfg(windows)]
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
         let mut res = winresource::WindowsResource::new();

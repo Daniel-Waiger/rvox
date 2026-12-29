@@ -98,7 +98,7 @@ impl Diagnostics {
         let notes = compute_notes(&adapters, remote);
         Self {
             app_version: env!("CARGO_PKG_VERSION").to_string(),
-            os: format!("{} {}", std::env::consts::OS, std::env::consts::ARCH),
+            os: crate::os::machine().os,
             cpu_threads: std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1),
             total_memory_bytes: crate::os::total_memory(),
             remote_session: remote,

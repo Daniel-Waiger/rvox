@@ -74,6 +74,9 @@ fn note_open(ctx: &egui::Context, title: &str, id: egui::Id, open: bool) {
     let seen = id.with("rvox_was_open");
     let before = ctx.data(|d| d.get_temp::<bool>(seen));
     if before != Some(open) {
+        if before.is_some() {
+            log::info!(target: rvox_session::STEP, "section {}: {title}", if open { "opened" } else { "closed" });
+        }
         ctx.data_mut(|d| {
             d.insert_temp(seen, open);
             if open && before == Some(false) {

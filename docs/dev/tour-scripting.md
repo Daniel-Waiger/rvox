@@ -163,6 +163,7 @@ These change the program directly, without clicking. Use them for things not wor
 | `phantom <n> [noise=<grey values>]` | Open the built-in phantom volume (n x n x n voxels, 8 to 1600; a size of 1500 needs 3.4 GB). `noise` adds noise of at most this many grey values, the same on every run. |
 | `load-options [step=<n\|auto>] [cache=on\|off]` | Decimation step and cache use for the next load. |
 | `reload` | Reload with the current load options. |
+| `crash` | Stop the program with a panic, to test the run log and the message at the next start (`run-log.tour`). |
 | `tab 3d\|slices\|analysis` | Switch tab. `datasets` and `compare` stand for the **Analysis** tab with the step **All scans** and **Compare**. |
 | `step mask\|train\|check\|count\|review\|compare\|scans` | Show the **Analysis** tab with this step open. Without a project it leaves the start page. |
 | `picture slices\|3d` | The picture of the open step. |

@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 /// The files and folders that a download of RVox has, besides what the state file records.
-pub const SHIPPED: [&str; 5] = ["LICENSE.txt", "START HERE.txt", "THIRD-PARTY-LICENSES.txt", "manual", EXE_NAME];
+pub const SHIPPED: [&str; 6] = ["LICENSE.txt", "START HERE.txt", "THIRD-PARTY-LICENSES.txt", "manual", "rvox.pdb", EXE_NAME];
 
 /// The places inside one program folder.
 #[derive(Clone, Debug, PartialEq, Eq)]
