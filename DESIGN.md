@@ -71,7 +71,7 @@ Cargo workspace, one crate per responsibility. Library crates depend only on
 | `rvox-decode` | Fast single-slice decoders with decimation and ROI. |
 | `rvox-cache` | Memory-mapped on-disk volume cache. |
 | `rvox-formats` | Raw / NRRD / multi-page TIFF import; volume export. |
-| `rvox-proc` | Histogram, statistics, auto-window, downsampling, cropping, CPU slice extraction. |
+| `rvox-proc` | Histogram, statistics, auto-window, downsampling, cropping, CPU slice extraction, automatic thresholds and the bit mask of a threshold rule. |
 | `rvox-tf` | Curve evaluation, LUT baking, presets, JSON, `.tf` import. |
 | `rvox-camera` | Orbit / pan / zoom, arcball, fit, standard views, rays. |
 | `rvox-render` | wgpu volume renderer and WGSL ray marcher; headless rendering. |
@@ -87,7 +87,7 @@ Cargo workspace, one crate per responsibility. Library crates depend only on
 | `rvox-forest` | Random forest: training and prediction on the CPU, classifier files. |
 | `rvox-forest-gpu` | Random-forest prediction as a wgpu compute shader. |
 | `rvox-labels` | Sparse brush labels with undo; label and object-id volume files. |
-| `rvox-objects` | Connected components, distance map, watershed split, object measurements and rules, object table CSV. |
+| `rvox-objects` | Connected components, clean-up of bit masks, distance map, watershed split, object measurements and rules, object table CSV. |
 | `rvox-pick` | Picking in the 3-D view on the CPU: first visible voxel, 3-D wand, spray, find similar. |
 | `rvox-project` | The analysis project folder: scans, groups, classifier versions, results, lock. |
 | `rvox-stats` | Group comparison: summaries, rank tests, dot-plot layout. |
