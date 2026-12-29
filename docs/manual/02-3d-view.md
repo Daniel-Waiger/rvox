@@ -553,7 +553,7 @@ The section is closed at first. The pictures of this section show the built-in p
 | 13 | **Voxels** | Shows or hides the outside of the region. See [Look at the inside only](#look-at-the-inside-only). |
 | 14 | **Save substack...**, **Save all...** | Saves one region or all regions. See [Save a substack](#save-a-substack). |
 
-The line above the buttons shows the size of the substack in voxels and in bytes.
+The line above the buttons shows the size of the substack in voxels and in bytes. When the scan is loaded at a reduced resolution and the program can read the slice files again, the line shows two sizes: the size from the loaded volume and the size at full resolution.
 
 A crop region is not a clipping box. Clipping changes the picture only. It does not change what the program saves.
 
@@ -582,7 +582,7 @@ To draw an outline:
 3. Press the left button and drag a line around the part.
 4. Release the button. The program joins the end of the line to its start and adds the region.
 5. Turn the volume to look at the region from another side.
-6. Drag the square handles at the two ends to make the region shorter.
+6. The region goes through the whole volume along the view, and the status line says so. To make it shorter, drag the square handles at the two ends, or set [Near, far limit](#crop.depth).
 
 `Esc` stops the drawing. While **Freeform** is on, you can turn the wheel to zoom and drag with the right button to move the volume.
 
@@ -706,7 +706,7 @@ NOTE: The pick tools of the **Pick** section do not know this choice. They also 
 
 | No. | Control | Function |
 |---|---|---|
-| 1 | <a id="crop.window.resolution"></a>Resolution | Cuts the substack from the loaded volume, or reads the slice files again at full resolution. You see this choice only when the program loaded the scan at a reduced resolution. |
+| 1 | <a id="crop.window.resolution"></a>Resolution | Reads the slice files again at full resolution, or cuts the substack from the loaded volume. You see this choice only when the program loaded the scan at a reduced resolution. The window starts with the full resolution. |
 | 2 | <a id="crop.window.voxels"></a>Voxels of a turned region | Turns the substack with the region, or keeps the original voxels. You see this choice only when a region is turned. |
 | 3 | <a id="crop.window.start"></a>**Choose folder and save...** | Opens the folder window and starts the save. |
 | | <a id="crop.window.close"></a>**Close** | Closes the window. The program saves nothing. |
@@ -743,10 +743,12 @@ The program makes a new folder with the name of the region. When the name is tak
 
 | Control | Function |
 |---|---|
-| <a id="crop.done.open"></a>**Open the substack** | Loads the substack in place of the scan. |
+| <a id="crop.done.open"></a>**Open the substack** | Loads the substack in place of the scan, whole and at full resolution. See below. |
 | <a id="crop.done.show"></a>**Show in folder** | Opens the folder of the substack. |
 | <a id="crop.done.add"></a>**Add to the project** | Adds the saved substacks to the analysis project as scans. You see it only when a project is open. See [Analysis](09-analysis.md). |
 | <a id="crop.done.close"></a>**Close** | Closes the window. The substacks stay on the disk. |
+
+**The load step for a substack.** You load a large scan at a reduced resolution with **Load options** > **Decimation**. A substack is small, so **Open the substack** loads it at full resolution (1/1) and without a region of interest. The status line says so. The change is for this load only: **Load options** stay as you set them, for your large scans. **Reload with these options** uses **Load options** again. A scan that you open in another way, also a scan of a project, is loaded with **Load options**. Set **Decimation** to **1** before you open a substack in the project. The **Count** and **Classifier** sections warn when the loaded scan is reduced. A substack that is larger than the graphics card can hold is loaded with **Load options**, and the status line says so.
 
 Observe these limits:
 

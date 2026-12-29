@@ -127,6 +127,10 @@ load-options step=2 cache=off
 click crop.done.open
 wait loaded timeout=60
 wait settled
+# A substack opens at full resolution; a reload applies the load step.
+reload
+wait loaded timeout=60
+wait settled
 click crop.add.cylinder
 click crop.angles.x
 key Ctrl+A

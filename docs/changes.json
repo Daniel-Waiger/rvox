@@ -13,6 +13,20 @@
           ]
         },
         {
+          "title": "You choose which class is counted",
+          "text": [
+            "The Count section has the list \"Count the class\". Results name the counted class.",
+            "Before, the class was taken from its name, and the wrong class could be counted."
+          ]
+        },
+        {
+          "title": "Large scans: colours in 3D and full-size substacks",
+          "text": [
+            "When the graphics card is full, the colours in 3D are coarser in place of missing.",
+            "A saved substack opens at full resolution, also when Load options reduce large scans."
+          ]
+        },
+        {
           "title": "Prediction in 3D is more than 10 times faster",
           "text": [
             "A scan of 3.6 billion voxels took 4 minutes. Now it takes 10 s on two graphics cards, 21 s on one.",

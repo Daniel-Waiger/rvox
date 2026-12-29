@@ -4,10 +4,10 @@
 use super::super::count::job::Running;
 use super::super::train::setup::{at_voxel_size, feature_window};
 use super::super::with_all_cards;
-use rvox_core::{BlockU8, CancelToken, Dims, PixelClassifier, Progress, Result, Volume, VoxelBox};
+use rvox_core::{Block, BlockU8, CancelToken, Dims, LabelReduction, PixelClassifier, Progress, Result, Volume, VoxelBox};
 use std::sync::Arc;
 use rvox_labels::DenseReader;
-use rvox_train::{Compute, Focus, Predictor, ScanRequest, ScanRun, Show, classify_scan};
+use rvox_train::{Compute, Focus, Predictor, ScanRequest, ScanRun, Show, classify_scan_reduced};
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, sync_channel};
 
@@ -37,6 +37,8 @@ pub struct Work {
     pub region: VoxelBox,
     /// The 3-D picture that shows the classes while they are made.
     pub show: Option<Show>,
+    /// How the labels for the picture are reduced (factor 1: not at all).
+    pub reduce: LabelReduction,
     /// What the user looks at: those tiles come first.
     pub focus: Arc<Focus>,
 }
@@ -59,10 +61,11 @@ pub fn classify(work: Work, cancel: &CancelToken, progress: &Progress) -> Result
         show: work.show.as_ref(),
         focus: Some(&work.focus),
     };
-    classify_scan(&predictor, request, cancel, Some(progress))
+    classify_scan_reduced(&predictor, request, work.reduce, cancel, Some(progress))
 }
 
-/// The slices `z` to `z + depth - 1` of the labels.
+/// Slices of the labels, from slice `z` on; `z` and the box are in voxels of the overlay, which
+/// has one voxel for each block of a reduced picture.
 pub struct Slab {
     pub z: u32,
     pub labels: BlockU8,
@@ -74,8 +77,9 @@ pub fn slab_depth(dims: Dims) -> u32 {
 }
 
 /// Read the label file slab by slab in a thread. The thread waits until a slab is taken, so
-/// that at most two slabs are in memory. It ends when the receiver is dropped.
-pub fn read_slabs(path: PathBuf, dims: Dims) -> Receiver<Result<Slab>> {
+/// that at most two slabs are in memory. It ends when the receiver is dropped. `reduce`: the
+/// slabs come reduced, as the overlay takes them.
+pub fn read_slabs(path: PathBuf, dims: Dims, reduce: LabelReduction) -> Receiver<Result<Slab>> {
     let (send, receive) = sync_channel(0);
     std::thread::spawn(move || {
         let read = (|| {
@@ -83,12 +87,18 @@ pub fn read_slabs(path: PathBuf, dims: Dims) -> Receiver<Result<Slab>> {
             if reader.dims() != dims {
                 return Err(rvox_core::Error::invalid("the prediction has another size than the loaded scan"));
             }
-            let depth = slab_depth(dims);
+            // Whole blocks: a slab is a multiple of the factor deep.
+            let f = reduce.factor.max(1);
+            let depth = (slab_depth(dims) / f * f).max(f);
             let mut z = 0;
             while z < dims.z {
                 let region = VoxelBox::new([0, 0, z], [dims.x, dims.y, depth.min(dims.z - z)]);
-                let labels = reader.read_box(region)?;
-                if send.send(Ok(Slab { z, labels })).is_err() {
+                let mut labels = reader.read_box(region)?;
+                if f > 1 {
+                    let (at, data) = reduce.apply(region, &labels.data);
+                    labels = Block { size: at.size, data };
+                }
+                if send.send(Ok(Slab { z: z / f, labels })).is_err() {
                     return Ok(());
                 }
                 z += region.size[2];

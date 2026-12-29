@@ -45,6 +45,7 @@ fn predicted_in(volume: &Volume, folder: &Path, region: VoxelBox) -> (PathBuf, V
         path: labels.clone(),
         region,
         show: None,
+        reduce: Default::default(),
         focus: Arc::new(Focus::new(region, [0.0; 3])),
     };
     let run = classify(work, &CancelToken::new(), &Progress::default()).unwrap();

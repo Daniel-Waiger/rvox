@@ -407,6 +407,7 @@ start does not need them.
 | `RVOX_COMPARE_DEMO` | Open this project when none is open. The value can be the project folder or the folder that the demo tool wrote. |
 | `RVOX_PREDICTION_EXPORT` | **Export prediction** writes into this folder, which must exist, without the folder dialog. |
 | `RVOX_OBJECTS_EXPORT` | **Export object volume** writes into this folder, which must exist, without the folder dialog. |
+| `RVOX_OVERLAY_FACTOR` | For tests and tours only: make the colours of the 3-D view (the label overlay) with 1 voxel for this many voxels on each axis (2 to 8), as a full graphics card would. |
 
 `analysis-project.tour` also uses `RVOX_TOUR_WORK`: the folder of the demo project. It makes a
 second project in it. The project side panel shows the full path of the project folder, so keep

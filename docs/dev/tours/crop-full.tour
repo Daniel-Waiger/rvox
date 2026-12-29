@@ -1,0 +1,69 @@
+# A substack and a reduced load, on the built-in phantom. No dataset is needed, and
+# RVOX_ANALYSIS_PROJECT must not be set. RVOX_CROP_EXPORT is the folder that the substacks go to
+# (in place of the folder dialog); it must exist and be empty.
+#
+# The first substack is opened while Load options are at 1/2: it is loaded at full resolution,
+# and the status line says so. A reload reduces it; then the section shows both sizes, and the
+# save window starts with the full-resolution files. Last, a freeform outline: the status line
+# says that the region goes through the whole volume.
+#
+#   RVOX_CROP_EXPORT=<folder> rvox --tour docs/dev/tours/crop-full.tour --tour-out out/crop-full
+
+window 1600 900
+phantom 128
+wait loaded
+panels timeline=off
+section "Dataset" close
+section "Render" close
+section "Transfer function" close
+section "Camera" close
+section "Crop region" open
+camera iso
+load-options step=2 cache=off
+wait settled
+click crop.add.box
+wait settled
+click crop.save
+wait 0.5
+click crop.window.start
+wait target crop.done.open timeout=60
+click crop.done.open
+wait loaded timeout=60
+wait settled
+move win:0.4,0.99
+wait 0.5
+shot full-01-opened caption=off cursor=off
+
+reload
+wait loaded timeout=60
+wait settled
+click crop.add.box
+wait settled
+move win:0.4,0.99
+wait 0.5
+shot full-02-reduced-sizes caption=off cursor=off
+click crop.save
+wait 0.5
+shot full-03-save-window caption=off cursor=off
+click crop.window.start
+wait target crop.done.open timeout=60
+click crop.done.open
+wait loaded timeout=60
+wait settled
+move win:0.4,0.99
+wait 0.5
+shot full-04-opened-again caption=off cursor=off
+
+camera front
+wait settled
+click crop.add.freeform
+move region.viewport@0.40,0.38
+mouse-down
+move region.viewport@0.62,0.36 dur=0.4
+move region.viewport@0.60,0.58 dur=0.4
+move region.viewport@0.42,0.60 dur=0.4
+mouse-up
+wait settled
+move win:0.4,0.99
+wait 0.5
+shot full-05-freeform caption=off cursor=off

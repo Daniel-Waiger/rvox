@@ -70,7 +70,7 @@ pub fn scans() -> ScanTableView {
             },
         })
         .collect();
-    ScanTableView { factors, rows, blind: false, running: false }
+    ScanTableView { factors, rows, blind: false, running: false, counted: "Counted class of these results: particle.".into() }
 }
 
 pub fn new_project() -> NewProjectView {
@@ -155,6 +155,9 @@ pub fn count() -> CountView {
         tiling_line: "8 blocks with overlap; 14 objects near a border, none in pieces.".into(),
         has_classifier_result: true,
         classifier_line: "Counts with the classifier demo v2.".into(),
+        classes: vec!["background".into(), "particle".into()],
+        class: Some(1),
+        class_warning: String::new(),
         save_blocked: None,
         volume_blocked: None,
         volume_run: None,

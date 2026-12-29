@@ -1845,7 +1845,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 </tr>
 </tbody>
 </table>
-<p>The line above the buttons shows the size of the substack in voxels and in bytes.</p>
+<p>The line above the buttons shows the size of the substack in voxels and in bytes. When the scan is loaded at a reduced resolution and the program can read the slice files again, the line shows two sizes: the size from the loaded volume and the size at full resolution.</p>
 <p>A crop region is not a clipping box. Clipping changes the picture only. It does not change what the program saves.</p>
 <p class="note"><strong>NOTE:</strong> <strong>File</strong> &gt; <strong>Save project...</strong> stores the regions with the view. When you open another dataset, the regions of the old dataset go away. They come back when you open the old dataset again, until you close the program.</p>
 <h3 id="add-a-region">Add a region</h3>
@@ -1886,7 +1886,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <li>Press the left button and drag a line around the part.</li>
 <li>Release the button. The program joins the end of the line to its start and adds the region.</li>
 <li>Turn the volume to look at the region from another side.</li>
-<li>Drag the square handles at the two ends to make the region shorter.</li>
+<li>The region goes through the whole volume along the view, and the status line says so. To make it shorter, drag the square handles at the two ends, or set <a href="#crop.depth">Near, far limit</a>.</li>
 </ol>
 <p><code>Esc</code> stops the drawing. While <strong>Freeform</strong> is on, you can turn the wheel to zoom and drag with the right button to move the volume.</p>
 <p><img alt="Two 3D views: an outline on the ball during the drawing, and the cut-out part from another side" src="img/02/crop-freeform.jpg"></p>
@@ -2086,7 +2086,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <tr>
 <td>1</td>
 <td><a id="crop.window.resolution"></a>Resolution</td>
-<td>Cuts the substack from the loaded volume, or reads the slice files again at full resolution. You see this choice only when the program loaded the scan at a reduced resolution.</td>
+<td>Reads the slice files again at full resolution, or cuts the substack from the loaded volume. You see this choice only when the program loaded the scan at a reduced resolution. The window starts with the full resolution.</td>
 </tr>
 <tr>
 <td>2</td>
@@ -2160,7 +2160,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <tbody>
 <tr>
 <td><a id="crop.done.open"></a><strong>Open the substack</strong></td>
-<td>Loads the substack in place of the scan.</td>
+<td>Loads the substack in place of the scan, whole and at full resolution. See below.</td>
 </tr>
 <tr>
 <td><a id="crop.done.show"></a><strong>Show in folder</strong></td>
@@ -2176,6 +2176,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 </tr>
 </tbody>
 </table>
+<p><strong>The load step for a substack.</strong> You load a large scan at a reduced resolution with <strong>Load options</strong> &gt; <strong>Decimation</strong>. A substack is small, so <strong>Open the substack</strong> loads it at full resolution (1/1) and without a region of interest. The status line says so. The change is for this load only: <strong>Load options</strong> stay as you set them, for your large scans. <strong>Reload with these options</strong> uses <strong>Load options</strong> again. A scan that you open in another way, also a scan of a project, is loaded with <strong>Load options</strong>. Set <strong>Decimation</strong> to <strong>1</strong> before you open a substack in the project. The <strong>Count</strong> and <strong>Classifier</strong> sections warn when the loaded scan is reduced. A substack that is larger than the graphics card can hold is loaded with <strong>Load options</strong>, and the status line says so.</p>
 <p>Observe these limits:</p>
 <ul>
 <li>The full-resolution choice needs a scan of slice files. For one volume file, the window shows only that the substack has the resolution of the loaded volume.</li>
@@ -7110,12 +7111,14 @@ In the read-only mode the project tree shows <strong>Read-only: nothing can be c
 </tr>
 </tbody>
 </table>
+<p><a id="scans.counted-class"></a>
+A line below the table names the class that the shown results counted.</p>
 <p><a id="run-on-all"></a></p>
 <h3 id="run-on-all-2">Run on all</h3>
 <p class="short"><strong>In short:</strong> <strong>Run on all...</strong> counts one scan after the other, so that you do not open each scan yourself.</p>
 <p><img alt="The window Run on all scans over the table of the Datasets tab" src="img/09/run-all.png"></p>
 <p><em>The window </em><em>Run on all scans</em><em>. Two scans of the demo project have no result.</em></p>
-<p>It needs a saved classifier in use and the smallest object of the project. A small window asks which scans to count. Each scan is counted with the same size limits, and each result is saved as with <strong>Save result</strong>. While the run goes, the progress shows above the table and the <strong>Count</strong> section is off. A scan that fails does not stop the run. The reason shows at the end.</p>
+<p>It needs a saved classifier in use and the smallest object of the project. It counts the class of <a href="#count.class">Count the class</a>, and the small window names it. A small window asks which scans to count. Each scan is counted with the same size limits, and each result is saved as with <strong>Save result</strong>. While the run goes, the progress shows above the table and the <strong>Count</strong> section is off. A scan that fails does not stop the run. The reason shows at the end.</p>
 <table>
 <thead>
 <tr>
@@ -7348,9 +7351,9 @@ In the read-only mode the project tree shows <strong>Read-only: nothing can be c
 </table>
 <p>The line works in the XY, XZ and YZ planes and in each pane of the <strong>Ortho</strong> layout. Each plane has its own line. The line stays at the same place of the view when you step through the slices, zoom or move the image.</p>
 <p>A press on the handle always moves the line. It does not paint, measure or move the crosshair, also while <strong>Paint</strong> is on. Everywhere else, also on the line itself, the brush and the tools work as usual. A stroke that starts next to the handle goes on across it.</p>
-<p>The class names have a function in the count:</p>
+<p>The classes have a function in the count:</p>
 <ul>
-<li>The objects to count are the voxels of the class <strong>Particle</strong>. Without a class of that name, the program uses a class with "particle", "grain" or "object" in its name. Else it uses the second class.</li>
+<li>The objects to count are the voxels of one class. You choose it with <a href="#count.class">Count the class</a>. You can give your classes any names.</li>
 <li>A class with "specimen" in its name gives the surface area of the specimen.</li>
 </ul>
 <p><a id="train.features"></a></p>
@@ -7623,6 +7626,8 @@ In the read-only mode the project tree shows <strong>Read-only: nothing can be c
 </table>
 <p>The colours are those of the classes on the <strong>Slice view</strong> tab. A class with "background" or the word "air" in its name is not checked at the start. A class that is not checked has no colour. Its voxels still show as the transfer function gives them. <strong>Show only the checked classes</strong> removes these voxels from the picture.</p>
 <p>In the modes MIP, minimum and average, the first coloured class on each line of sight gives the colour. Clear the check box of an outer class to see the colour of an inner class.</p>
+<p><a id="predict.reduced"></a>
+<strong>A large scan and a full graphics card.</strong> The colours need one byte of graphics memory for each voxel, in addition to the scan. When the card has no room for that, the program makes the colours at half the resolution, or less. A line in the section and the status line say so. A block of voxels takes one colour. When the block holds several classes, the class of <a href="#count.class">Count the class</a> wins, then the other classes, then the specimen, then the background. So small objects do not vanish, but they can look a little larger. The slice view, the counts, the measurements and the exports keep the full resolution. The same applies to the colours of counted and picked objects. There, the selected object wins, then a clump, a picked, a found and a rejected object.</p>
 <p>The picture has room for one set of colours. The newest action decides: a new prediction shows the prediction, and a pick or a count shows the objects. The box at the top left of the picture says which colours you see.</p>
 <p>The program classifies again only when you click. A scan that you open removes the prediction. When you close the program, the prediction is gone. Export it if you want to keep it.</p>
 <p>The work runs on the graphics card. When the computer has more than one graphics card of the same model, the program uses all of them. The line below <strong>Current</strong> then shows, for example, <strong>made in 9.0 s on 2 graphics cards</strong>. Cards of different models can round numbers differently, so the program does not mix them. Without a usable graphics card the processor does the work, which takes much longer.</p>
@@ -7693,7 +7698,7 @@ In the read-only mode the project tree shows <strong>Read-only: nothing can be c
 <p>There are two ways to count:</p>
 <ul>
 <li><strong>Pick</strong>: click some particles, then let the program find the others. This needs no classifier and no project.</li>
-<li><strong>Classifier</strong>: the program gives a class to each voxel of the scan and makes objects from the particle class. This needs a trained classifier.</li>
+<li><strong>Classifier</strong>: the program gives a class to each voxel of the scan and makes objects of one class. You <a href="#count.class">choose the class</a>. This needs a trained classifier.</li>
 </ul>
 <p><a id="count.pick"></a></p>
 <h3 id="pick-section">Pick section</h3>
@@ -7812,6 +7817,10 @@ In the read-only mode the project tree shows <strong>Read-only: nothing can be c
 <td>Counts the whole scan. There are two steps: a class for each voxel, then the objects. See <a href="#count.which">Which classifier counts</a>.</td>
 </tr>
 <tr>
+<td><a id="count.class"></a><strong>Count the class</strong></td>
+<td>The class whose voxels are the objects. See <a href="#count.class-choice">The class that is counted</a>.</td>
+</tr>
+<tr>
 <td><a id="count.cancel"></a><strong>Cancel</strong></td>
 <td>Stops the count.</td>
 </tr>
@@ -7838,6 +7847,16 @@ In the read-only mode the project tree shows <strong>Read-only: nothing can be c
 </tbody>
 </table>
 <p class="caution"><strong>CAUTION:</strong> Only <strong>Save result</strong> makes a count a result. Compare uses results only. After a decision in the review, click <strong>Save result</strong> again. Without a project, the program does not keep a count at all.</p>
+<p><a id="count.class-choice"></a></p>
+<h4 id="the-class-that-is-counted">The class that is counted</h4>
+<p class="short"><strong>In short:</strong> <strong>Count the class</strong> says which class holds the objects. Look at it before you count.</p>
+<p>The list shows the classes of the classifier that counts. At the start it shows the class <strong>Particle</strong>. Without a class of that name, it shows a class with "particle", "grain" or "object" in its name, else the second class. Choose another class when your objects are in that class.</p>
+<p>The program keeps the choice for the classifier, with all its versions. In a project, the choice is in the project. <strong>Run on all</strong> uses it. A saved result records the name of the class. The <strong>Datasets</strong> tab and <a href="#compare.sources">Where the numbers come from</a> show it.</p>
+<ul>
+<li>When the class is renamed or removed in a newer version, an amber line says so. The program counts nothing until you choose a class.</li>
+<li>After you choose another class, the stored results of the other class show as older. Count those scans again.</li>
+<li>Without a project, the size limits that the program took from the objects of the other class do not fit. The next count takes new limits. Limits that you set stay.</li>
+</ul>
 <p><a id="count.draft"></a></p>
 <h3 id="autosave-and-drafts">Autosave and drafts</h3>
 <p class="short"><strong>In short:</strong> While you work on a scan of a project, the program keeps your count in the project as a draft. Closing the program or a crash does not lose it. A draft is not a result.</p>
@@ -8169,7 +8188,7 @@ In the read-only mode the project tree shows <strong>Read-only: nothing can be c
 </tr>
 <tr>
 <td><a id="compare.sources"></a><strong>Where the numbers come from</strong></td>
-<td>The kind of count, the classifier, the rules, the filters and the scans. Each exported table holds these lines.</td>
+<td>The kind of count, the classifier, the counted class, the rules, the filters and the scans. Each exported table holds these lines.</td>
 </tr>
 </tbody>
 </table>

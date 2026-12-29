@@ -44,11 +44,16 @@ pub(super) struct Analysis {
     pub classifier: Option<(ClassifierRef, PixelClassifier)>,
     /// The counting settings in force (size limits, split, shell); None until a target size is known.
     pub settings: Option<rvox_count::CountSettings>,
+    /// The chosen classes to count that are not in a project file: (project folder, classifier
+    /// name) -> class name.
+    session_classes: std::collections::BTreeMap<(Option<std::path::PathBuf>, String), String>,
     /// The factor that groups the scans in the tree and in the comparison.
     pub factor: String,
     /// Counts up whenever a screen changes the project, a result or the settings. A screen that
     /// keeps rows or a comparison compares this with the value it saw last.
     pub changes: u64,
+    /// Volume generation for which the status line said that the colours in 3D are coarse.
+    told_reduced: Option<u64>,
     /// Volume generation that the screens were told about.
     volume_gen: u64,
     pub project: project::Screen,
@@ -68,8 +73,10 @@ impl Analysis {
             scan: None,
             classifier: None,
             settings: None,
+            session_classes: Default::default(),
             factor: "Group".to_string(),
             changes: 0,
+            told_reduced: None,
             volume_gen: u64::MAX,
             project: Default::default(),
             batch: Default::default(),
@@ -106,33 +113,94 @@ impl Analysis {
     }
 }
 
-/// Which class holds the objects to count, and which is the specimen, from the class names.
-/// Every screen uses this one rule, so that the counting settings of the screens agree.
-///
-/// Particle class: the class named "Particle" (upper and lower case do not matter); else the
-/// first class with "particle", "grain" or "object" in its name; else the SECOND class (the
-/// first one is usually the background), or the only class. Specimen class: the first class
-/// with "specimen" in its name that is not the particle class.
-pub(super) fn class_indices(classes: &[ClassDef]) -> (u8, Option<u8>) {
-    let find = |words: &[&str]| {
-        classes
-            .iter()
-            .position(|c| words.iter().any(|w| c.name.to_lowercase().contains(w)))
-            .and_then(|i| u8::try_from(i).ok())
-    };
+/// The class that is counted when the user chose none for a classifier: the class named
+/// "Particle" (upper and lower case do not matter); else the first class with "particle",
+/// "grain" or "object" in its name; else the SECOND class (the first one is usually the
+/// background), or the only class. This is only the start of the choice "Count the class".
+pub(super) fn default_count_class(classes: &[ClassDef]) -> u8 {
+    let index = |i: Option<usize>| i.and_then(|i| u8::try_from(i).ok());
     let exact = classes.iter().position(|c| c.name.trim().eq_ignore_ascii_case("particle"));
-    let particle = exact
-        .and_then(|i| u8::try_from(i).ok())
-        .or_else(|| find(&["particle", "grain", "object"]))
-        .unwrap_or(u8::from(classes.len() != 1));
-    let specimen = find(&["specimen"]).filter(|&s| s != particle);
-    (particle, specimen)
+    let words = classes.iter().position(|c| ["particle", "grain", "object"].iter().any(|w| c.name.to_lowercase().contains(w)));
+    index(exact).or_else(|| index(words)).unwrap_or(u8::from(classes.len() != 1))
 }
 
-/// [`class_indices`] of the classifier in use; without a classifier the second class and no
-/// specimen (picks do not use the classes).
-pub(super) fn classes_in_use(classifier: Option<&PixelClassifier>) -> (u8, Option<u8>) {
-    classifier.map_or((1, None), |c| class_indices(&c.classes))
+/// The counted class and the specimen class. `chosen`: the name that the user chose; `None`
+/// takes [`default_count_class`]. The specimen class is the first class with "specimen" in its
+/// name that is not the counted one. Error with the name when the chosen class is not there.
+pub(super) fn class_indices(classes: &[ClassDef], chosen: Option<&str>) -> Result<(u8, Option<u8>), String> {
+    let particle = match chosen {
+        Some(name) => classes
+            .iter()
+            .position(|c| c.name == name)
+            .and_then(|i| u8::try_from(i).ok())
+            .ok_or_else(|| name.to_string())?,
+        None => default_count_class(classes),
+    };
+    let specimen = classes
+        .iter()
+        .position(|c| c.name.to_lowercase().contains("specimen"))
+        .and_then(|i| u8::try_from(i).ok())
+        .filter(|&s| s != particle);
+    Ok((particle, specimen))
+}
+
+/// The words for a stored class that a classifier does not have any more.
+pub(super) fn missing_class_words(name: &str) -> String {
+    format!("The class \"{name}\" is not in this classifier. Choose the class to count.")
+}
+
+impl Analysis {
+    /// The class that the user chose for the classifier of this name; `None`: none yet.
+    pub(super) fn chosen_class(&self, classifier: &str) -> Option<&str> {
+        let folder = self.workspace.as_ref().map(|w| w.store().folder().to_path_buf());
+        let here = self.session_classes.get(&(folder, classifier.to_string()));
+        here.or_else(|| self.workspace.as_ref()?.store().project().count_classes.get(classifier)).map(String::as_str)
+    }
+
+    /// The counted class and the specimen class of a classifier: of the chosen class, else (also
+    /// when the chosen one is not there, and then nothing is counted) of the default class.
+    pub(super) fn classes_of(&self, classifier: &PixelClassifier) -> (u8, Option<u8>) {
+        class_indices(&classifier.classes, self.chosen_class(&classifier.name))
+            .or_else(|_| class_indices(&classifier.classes, None))
+            .unwrap_or((0, None))
+    }
+
+    /// Keep the choice of the counted class: in the project when it can be written, else until
+    /// the program closes. Error when the project file cannot be written.
+    pub(super) fn choose_class(&mut self, classifier: &str, class: &str) -> rvox_core::Result<()> {
+        let folder = self.workspace.as_ref().map(|w| w.store().folder().to_path_buf());
+        let key = (folder, classifier.to_string());
+        match self.workspace.as_mut().filter(|w| !w.store().is_read_only()) {
+            Some(w) => {
+                self.session_classes.remove(&key);
+                let classes = &mut w.store_mut().project_mut().count_classes;
+                if classes.get(classifier).is_some_and(|c| c == class) {
+                    return Ok(());
+                }
+                classes.insert(classifier.to_string(), class.to_string());
+                w.save()
+            }
+            None => {
+                self.session_classes.insert(key, class.to_string());
+                Ok(())
+            }
+        }
+    }
+}
+
+/// The warning of the screens that paint and count when the scan is loaded reduced.
+pub(super) fn reduced_words(step: u32) -> String {
+    format!(
+        "The scan is loaded at reduced resolution (1/{step}). For work that you keep: set Load options > Decimation to 1 and click Reload with these options."
+    )
+}
+
+/// The line for a picture whose colours are reduced by `factor` per axis.
+pub(super) fn overlay_reduced_words(factor: u32) -> String {
+    format!(
+        "The colours in 3D have {}, because the graphics card has too little free memory. Counts and exports are not changed.",
+        super::crop::share_text(factor)
+    )
 }
 
 /// Where heavy analysis work runs: the graphics card of the window, or the CPU without one.
@@ -215,4 +283,52 @@ pub(super) fn on_exit(app: &mut RvoxApp) {
     count::on_exit(app);
     predict3d::on_exit(app);
     project::on_exit(app);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rvox_core::Forest;
+    use rvox_workspace::Workspace;
+
+    fn classifier(names: &[&str]) -> PixelClassifier {
+        PixelClassifier {
+            name: "k".into(),
+            version: 1,
+            classes: names.iter().map(|n| ClassDef { name: (*n).into(), color: [0; 3] }).collect(),
+            features: Default::default(),
+            forest: Forest { num_classes: 1, num_features: 1, tree_roots: vec![], nodes: vec![], leaf_probs: vec![] },
+            trained_voxel_um: 1.0,
+            training: Default::default(),
+        }
+    }
+
+    #[test]
+    fn the_choice_is_kept_in_the_project() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join("p");
+        let mut a = Analysis::new();
+        a.workspace = Some(Workspace::create(&folder, "p", Some(30.0)).unwrap());
+        a.workspace.as_mut().unwrap().save().unwrap();
+        // The folder gets the ending of a project.
+        let folder = a.workspace.as_ref().unwrap().store().folder().to_path_buf();
+        // A project without the field, as older versions wrote it: the default class.
+        let file = folder.join("project.json");
+        assert!(!std::fs::read_to_string(&file).unwrap().contains("count_classes"));
+        let free = classifier(&["air", "wall", "bead"]);
+        assert_eq!((a.chosen_class("k"), a.classes_of(&free).0), (None, 1));
+        a.choose_class("k", "bead").unwrap();
+        assert_eq!((a.chosen_class("k"), a.classes_of(&free).0), (Some("bead"), 2));
+        drop(a);
+        let mut b = Analysis::new();
+        b.workspace = Some(Workspace::open(&folder).unwrap());
+        assert_eq!(b.chosen_class("k"), Some("bead"));
+        // The class was renamed: nothing may be counted, and the message names it.
+        let renamed = classifier(&["air", "wall", "grain"]);
+        assert_eq!(class_indices(&renamed.classes, b.chosen_class("k")), Err("bead".to_string()));
+        // Without a project the choice lasts for the session.
+        let mut c = Analysis::new();
+        c.choose_class("k", "wall").unwrap();
+        assert_eq!(c.chosen_class("k"), Some("wall"));
+    }
 }

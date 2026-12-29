@@ -60,6 +60,8 @@ pub struct PredictionView {
     pub export: Option<RunView>,
     /// A message, for example why the last run failed.
     pub message: Option<String>,
+    /// A line about the picture, for example that its colours are coarse; empty = none.
+    pub note: String,
 }
 
 /// What the user chose.
@@ -122,6 +124,9 @@ pub fn prediction_panel(ui: &mut Ui, view: &PredictionView, state: &mut Predicti
         && run_row(ui, run, "predict.cancel")
     {
         action = Some(PredictionAction::Cancel);
+    }
+    if !view.note.is_empty() {
+        ui.add(egui::Label::new(&view.note).wrap());
     }
     if let Some(m) = &view.message {
         ui.horizontal_top(|ui| {

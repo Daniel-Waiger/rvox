@@ -20,7 +20,7 @@ use crate::sections;
 use egui::{Color32, Key, PointerButton, RichText, Ui};
 use glam::Vec2;
 use rvox_core::glam::DVec3;
-use rvox_core::{CancelToken, CropRegion, CropShape, Volume};
+use rvox_core::{CancelToken, CropRegion, CropShape, Decimation, Volume};
 use rvox_proc::CutVoxels;
 use rvox_render::{CropView, crop_mask};
 use rvox_ui_analysis::size_text;
@@ -249,12 +249,19 @@ fn finish_outline(app: &mut RvoxApp, vp: Vec2) {
     let (lo, hi) = clip_um(&app.state.render.clip_box, &volume);
     let old = app.state.crops.selected().filter(|r| d.again && matches!(r.shape, CropShape::Freeform(_)));
     let name = old.map_or_else(|| app.state.crops.next_name(), |r| r.name.clone());
+    let through = if app.state.render.clip_box.is_full() { "volume" } else { "clip box" };
     match region_from_outline(&name, &view, &d.points, lo, hi) {
-        Some(r) if old.is_some() => {
-            change(app, "outline", r);
-            app.state.crops.end_field();
+        Some(r) => {
+            if old.is_some() {
+                change(app, "outline", r);
+                app.state.crops.end_field();
+            } else {
+                app.state.crops.add(r);
+            }
+            app.state.info(format!(
+                "The region goes through the whole {through} along the view. To shorten it, use \"Near, far limit\" or drag the square handles at its ends."
+            ));
         }
-        Some(r) => app.state.crops.add(r),
         None => app.state.warn("The outline is too small. Draw a closed line around the part."),
     }
 }
@@ -499,8 +506,17 @@ fn fields(app: &mut RvoxApp, ui: &mut Ui, volume: &Volume) {
     if let Some(field) = changed {
         change(app, field, r.clone());
     }
+    let full = full_source(app);
     let text = match plan(&r, volume, None, CutVoxels::Turned) {
-        Ok(p) => format!("Substack: {}.", size_line(&p, volume)),
+        Ok(p) => match full.as_ref().and_then(|f| plan(&r, volume, Some(f), CutVoxels::Turned).ok()) {
+            // Reduced volume: both sizes in one short line.
+            Some(f) => format!(
+                "Substack: {} loaded, {} at full resolution.",
+                bytes_text(plan_bytes(&p, volume.voxel_type())),
+                bytes_text(plan_bytes(&f, volume.voxel_type()))
+            ),
+            None => format!("Substack: {}.", size_line(&p, volume)),
+        },
         Err(e) => e.to_string(),
     };
     ui.add(egui::Label::new(RichText::new(text).weak()).wrap());
@@ -596,6 +612,8 @@ fn save_row(app: &mut RvoxApp, ui: &mut Ui) {
         for (text, topic, which) in [("Save substack...", "crop.save", Which::Selected), ("Save all...", "crop.save-all", Which::All)] {
             if tip(ui.add_enabled(why.is_none(), egui::Button::new(text)), topic).clicked() {
                 app.crop.window = Some(which);
+                // A reduced volume: the start choice is the full resolution of the files.
+                app.crop.full = true;
             }
         }
     });
@@ -624,7 +642,7 @@ fn full_source(app: &RvoxApp) -> Option<FullSource> {
 }
 
 /// "half the resolution", for a decimation step.
-fn share_text(step: u32) -> String {
+pub(in crate::app) fn share_text(step: u32) -> String {
     match step {
         2 => "half the resolution".into(),
         3 => "a third of the resolution".into(),
@@ -775,7 +793,7 @@ fn done_window(app: &mut RvoxApp, ctx: &egui::Context) {
                 ui.label(format!("{} x {} x {} voxels, {}", s.dims.x, s.dims.y, s.dims.z, bytes_text(s.bytes)));
                 ui.horizontal(|ui| {
                     if tip(ui.button("Open the substack"), "crop.done.open").clicked() {
-                        scan = Some(s.scan.clone());
+                        scan = Some((s.scan.clone(), s.dims, s.bytes));
                     }
                     if tip(ui.button("Show in folder"), "crop.done.show").clicked() {
                         show = Some(s.folder.clone());
@@ -795,6 +813,11 @@ fn done_window(app: &mut RvoxApp, ctx: &egui::Context) {
     if add {
         let scans: Vec<PathBuf> = app.crop.done.iter().map(|s| s.scan.clone()).collect();
         analysis::project::add_scans(app, &scans);
+        if let Decimation::Fixed(step @ 2..) = app.state.settings.load_options.decimation {
+            app.state.warn(format!(
+                "Load options are at 1/{step}. Set Decimation to 1 before you open a substack in the project, or it is loaded reduced."
+            ));
+        }
     }
     if let Some(folder) = show
         && let Err(e) = crate::player::open_with_default_app(&folder)
@@ -804,8 +827,8 @@ fn done_window(app: &mut RvoxApp, ctx: &egui::Context) {
     if close || !open || scan.is_some() {
         app.crop.done.clear();
     }
-    if let Some(scan) = scan {
-        app.state.open_path(&scan);
+    if let Some((scan, dims, bytes)) = scan {
+        app.state.open_whole(&scan, dims, (bytes / dims.voxels().max(1) as u64) as usize);
     }
 }
 

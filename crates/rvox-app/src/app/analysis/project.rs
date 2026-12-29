@@ -729,20 +729,11 @@ fn relink(app: &mut RvoxApp, id: &str, to: &Path) {
 
 // ------------------------------------------------------------------ shared settings
 
-/// The class whose voxels are the objects to count (the shared rule of all screens).
-fn particle_class(classifier: Option<&PixelClassifier>) -> u8 {
-    super::classes_in_use(classifier).0
-}
-
-/// The class of the specimen, which gives the surface area (the shared rule of all screens).
-fn specimen_class(classifier: Option<&PixelClassifier>) -> Option<u8> {
-    super::classes_in_use(classifier).1
-}
-
-/// The counting settings for a smallest object, with the classes of the classifier in use.
-pub(super) fn default_settings(diameter_um: f64, voxel_um: f64, classifier: Option<&PixelClassifier>) -> CountSettings {
-    let mut s = CountSettings::for_object(diameter_um, voxel_um, particle_class(classifier));
-    s.specimen_class = specimen_class(classifier);
+/// The counting settings for a smallest object. `classes`: the counted class and the specimen
+/// class of the classifier in use ([`super::Analysis::classes_of`]).
+pub(super) fn default_settings(diameter_um: f64, voxel_um: f64, classes: (u8, Option<u8>)) -> CountSettings {
+    let mut s = CountSettings::for_object(diameter_um, voxel_um, classes.0);
+    s.specimen_class = classes.1;
     s
 }
 
@@ -779,13 +770,13 @@ fn sync_settings(app: &mut RvoxApp) {
     if app.analysis.settings.is_some() && before.as_ref() == Some(&now) {
         return;
     }
-    let classifier = app.analysis.classifier.as_ref().map(|(_, c)| c);
+    // Without a classifier (picks only) the classes are not used.
+    let classes = app.analysis.classifier.as_ref().map_or((1, None), |(_, c)| app.analysis.classes_of(c));
     let same_object = before.as_ref().is_some_and(|b| b.diameter_um == now.diameter_um);
     let same_voxel = before.as_ref().is_some_and(|b| (b.voxel_um - now.voxel_um).abs() <= 1e-9 * now.voxel_um);
     let same_classifier = before.as_ref().is_some_and(|b| b.classifier == now.classifier);
     let changed = match app.analysis.settings.as_mut() {
         Some(s) if same_object && same_voxel => {
-            let classes = (particle_class(classifier), specimen_class(classifier));
             let changed = !same_classifier && (s.particle_class, s.specimen_class) != classes;
             if changed {
                 (s.particle_class, s.specimen_class) = classes;
@@ -793,7 +784,7 @@ fn sync_settings(app: &mut RvoxApp) {
             changed
         }
         old => {
-            let mut new = default_settings(now.diameter_um, now.voxel_um, classifier);
+            let mut new = default_settings(now.diameter_um, now.voxel_um, classes);
             // A project that was just opened: the limits that the user set in it before.
             if old.is_none()
                 && before.is_none()
@@ -1240,6 +1231,23 @@ fn review_mark(review: ReviewStatus, to_review: u32) -> ReviewMark {
     }
 }
 
+/// Which classes the results of the table counted: one line, empty when none is recorded.
+fn counted_line<'a>(classes: impl Iterator<Item = &'a str>) -> String {
+    let mut used = std::collections::BTreeMap::<&str, usize>::new();
+    for class in classes.filter(|c| !c.is_empty()) {
+        *used.entry(class).or_default() += 1;
+    }
+    let scans = |n: usize| if n == 1 { "scan" } else { "scans" };
+    match used.len() {
+        0 => String::new(),
+        1 => used.keys().map(|c| format!("Counted class of these results: \"{c}\".")).collect(),
+        _ => {
+            let parts: Vec<String> = used.iter().map(|(c, &n)| format!("\"{c}\" ({n} {})", scans(n))).collect();
+            format!("The results counted different classes: {}.", parts.join(", "))
+        }
+    }
+}
+
 fn table_row(row: &ScanRow, factors: &[FactorView], voxel_known: bool) -> ScanRowView {
     ScanRowView {
         id: row.id.clone(),
@@ -1359,12 +1367,13 @@ fn refresh(app: &mut RvoxApp) {
     let ids: Vec<String> = rows.iter().map(|r| r.id.clone()).collect();
     let trained_on = app.analysis.classifier.as_ref().map_or(&[][..], |(_, c)| c.training.datasets.as_slice());
     let greys = grey_marks(w, &ids, trained_on);
+    let counted = counted_line(rows.iter().filter_map(|r| r.summary.as_ref()).map(|s| s.counted_class.as_str()));
     let rows = rows
         .into_iter()
         .zip(greys)
         .map(|(r, grey)| ScanRowView { result: mark(r), grey, ..table_row(r, &factors, w.voxel_size_known(&r.id)) })
         .collect();
-    let table = ScanTableView { factors, rows, blind: project.blind, running: app.analysis.batch.is_running() };
+    let table = ScanTableView { factors, rows, blind: project.blind, running: app.analysis.batch.is_running(), counted };
     app.analysis.project.views = Some(Views { changes, tree, table });
 }
 
@@ -1522,17 +1531,16 @@ mod tests {
     }
 
     #[test]
-    fn particle_class_by_name_else_first() {
-        // Without a name that says so, the second class is the particle class.
-        assert_eq!(particle_class(None), 1);
-        assert_eq!(particle_class(Some(&classifier(&["a", "b"]))), 1);
-        assert_eq!(particle_class(Some(&classifier(&["Background", " PARTICLE "]))), 1);
-        assert_eq!(particle_class(Some(&classifier(&["Grains", "Background"]))), 0);
-        assert_eq!(specimen_class(None), None);
-        assert_eq!(specimen_class(Some(&classifier(&["Particle", "Specimen", "Background"]))), Some(1));
-        // The particle class is never the specimen class.
-        assert_eq!(specimen_class(Some(&classifier(&["specimen particle", "other"]))), None);
-        assert_eq!(specimen_class(Some(&classifier(&["specimen", "other"]))), Some(0));
+    fn default_class_by_name_else_second() {
+        let classes = |names: &[&str]| crate::app::analysis::class_indices(&classifier(names).classes, None).unwrap();
+        // Without a name that says so, the second class is the counted class.
+        assert_eq!(classes(&["a", "b"]).0, 1);
+        assert_eq!(classes(&["Background", " PARTICLE "]).0, 1);
+        assert_eq!(classes(&["Grains", "Background"]).0, 0);
+        assert_eq!(classes(&["Particle", "Specimen", "Background"]).1, Some(1));
+        // The counted class is never the specimen class.
+        assert_eq!(classes(&["specimen particle", "other"]).1, None);
+        assert_eq!(classes(&["specimen", "other"]).1, Some(0));
     }
 
     #[test]

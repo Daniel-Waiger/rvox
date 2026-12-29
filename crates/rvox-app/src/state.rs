@@ -6,6 +6,7 @@ use glam::{Vec2, Vec3};
 use rvox_anim::AnimState;
 use rvox_cache::Cache;
 use rvox_core::{
+    Dims,
     Animation, CameraState, Decimation, Easing, Histogram, Keyframe, LoadOptions, Project, RenderSettings, TfLut,
     TransferFunction, Volume,
 };
@@ -47,6 +48,8 @@ pub struct ActiveLoad {
     pub keep_view: bool,
     pub got_volume: bool,
     pub got_preview: bool,
+    /// The last words of the status line when the load is finished.
+    pub note: Option<String>,
 }
 
 /// What the GPU side must draw; produced by [`AppState::render_request`].
@@ -272,12 +275,40 @@ impl AppState {
         }
     }
 
+    /// Open a scan that is small by intent (a substack that was just saved) at full resolution
+    /// and whole, whatever the load step and the region of interest of Load options are. Only
+    /// this load: Load options stay as they are. `dims`, `bytes_per_voxel`: of the scan.
+    pub fn open_whole(&mut self, path: &Path, dims: Dims, bytes_per_voxel: usize) {
+        let set = self.effective_load_options();
+        if dims.max_dim() > set.max_dim {
+            self.start_load(path.to_path_buf(), false);
+            self.warn(format!(
+                "The substack is larger than {} voxels on a side: it is loaded with your Load options, not at full resolution.",
+                set.max_dim
+            ));
+            return;
+        }
+        let note = whole_note(&set, dims, bytes_per_voxel);
+        let whole = LoadOptions { decimation: Decimation::Fixed(1), roi: None, ..set };
+        self.start_load_with(path.to_path_buf(), false, whole);
+        if let (Some(l), Some(text)) = (&mut self.load, &note) {
+            l.note = Some(text.clone());
+        }
+        if let Some(text) = note {
+            self.info(text);
+        }
+    }
+
     /// Start loading `path`, cancelling any load in progress.
     pub fn start_load(&mut self, path: PathBuf, keep_view: bool) {
+        let opts = self.effective_load_options();
+        self.start_load_with(path, keep_view, opts);
+    }
+
+    fn start_load_with(&mut self, path: PathBuf, keep_view: bool, opts: LoadOptions) {
         if let Some(old) = self.load.take() {
             old.handle.cancel();
         }
-        let opts = self.effective_load_options();
         let cache = if opts.use_cache { self.ensure_cache() } else { None };
         log::info!("loading {} (max_dim {}, cache {})", path.display(), opts.max_dim, cache.is_some());
         let handle = rvox_loader::start_load(LoadSource::Path(path.clone()), opts, cache);
@@ -288,6 +319,7 @@ impl AppState {
             keep_view,
             got_volume: false,
             got_preview: false,
+            note: None,
         });
         self.settings.last_open_folder =
             Some(if path.is_dir() { path.clone() } else { path.parent().map(Path::to_path_buf).unwrap_or_else(|| path.clone()) });
@@ -355,6 +387,9 @@ impl AppState {
                     let p = self.dataset_path.clone().unwrap_or(l.path);
                     self.settings.add_recent(p);
                     self.save_settings();
+                    if let Some(note) = l.note {
+                        self.info(note);
+                    }
                 }
             }
             LoadEvent::Failed(msg) => {
@@ -866,6 +901,21 @@ pub fn default_camera() -> CameraState {
     c
 }
 
+/// What to say when a scan is opened whole although Load options ask for less; `None` when
+/// they would load it whole and at full resolution anyway.
+fn whole_note(set: &LoadOptions, dims: Dims, bytes_per_voxel: usize) -> Option<String> {
+    let step = set.resolve_step(dims, bytes_per_voxel);
+    match set.decimation {
+        Decimation::Fixed(s) if s > 1 => Some(format!(
+            "The substack is loaded at full resolution. The load step was set back for this load only: Load options stay at 1/{s}."
+        )),
+        _ if step > 1 || set.roi.is_some() => {
+            Some("The substack is loaded whole and at full resolution, without the limits of Load options.".to_string())
+        }
+        _ => None,
+    }
+}
+
 /// One-line summary of a finished load for the status bar and logs.
 pub fn describe_stats(s: &LoadStats) -> String {
     let mut out = String::new();
@@ -922,7 +972,7 @@ mod tests {
 
     fn fake_load(st: &mut AppState) {
         let h = rvox_loader::start_load(LoadSource::Path("nonexistent-dir-for-test".into()), LoadOptions::default(), None);
-        st.load = Some(ActiveLoad { handle: h, path: "d".into(), started: Instant::now(), keep_view: false, got_volume: false, got_preview: false });
+        st.load = Some(ActiveLoad { handle: h, path: "d".into(), started: Instant::now(), keep_view: false, got_volume: false, got_preview: false, note: None });
     }
 
     #[test]
@@ -1147,6 +1197,18 @@ mod tests {
         st.plane_from_view();
         assert!(st.render.clip_plane.enabled);
         assert!((st.render.clip_plane.normal.length() - 1.0).abs() < 1e-5);
+    }
+
+    #[test]
+    fn a_substack_opens_at_full_resolution() {
+        let dims = Dims::new(100, 100, 50);
+        let set = |decimation| LoadOptions { decimation, ..Default::default() };
+        let note = whole_note(&set(Decimation::Fixed(4)), dims, 1).unwrap();
+        assert!(note.contains("1/4") && note.contains("full resolution"), "{note}");
+        assert_eq!(whole_note(&set(Decimation::Fixed(1)), dims, 1), None);
+        assert_eq!(whole_note(&set(Decimation::Auto), dims, 1), None);
+        let tight = LoadOptions { max_bytes: 1000, ..set(Decimation::Auto) };
+        assert!(whole_note(&tight, dims, 1).is_some());
     }
 
     #[test]

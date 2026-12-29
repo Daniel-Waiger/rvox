@@ -1,0 +1,78 @@
+# The colours in 3D at half the resolution, as with a graphics card that has too little free
+# memory: a count, picks and a prediction on the built-in phantom. No project and no dataset are
+# needed. The variable makes the program reduce the overlay.
+#
+#   RVOX_OVERLAY_FACTOR=2 rvox --tour docs/dev/tours/analysis-overlay-reduced.tour --tour-out out/reduced
+
+window 1600 900
+phantom 96
+wait loaded
+tab slice
+wait settled
+section "Slice view" close
+section "Measure" close
+wait 0.5
+click train.paint
+drag slice.xy:0.72,0.50 slice.xy:0.77,0.50 dur=0.6
+key 2
+drag slice.xy:0.38,0.30 slice.xy:0.55,0.27 dur=0.8
+drag slice.xy:0.40,0.62 slice.xy:0.55,0.70 dur=0.8
+click text:Background
+drag slice.xy:0.05,0.06 slice.xy:0.25,0.05 dur=0.8
+drag slice.xy:0.94,0.60 slice.xy:0.94,0.92 dur=0.8
+click train.live
+move win:0.75,0.99
+wait 4
+
+tab 3d
+camera iso
+panels timeline=off
+section "Dataset" close
+section "Load options" close
+section "Render" close
+section "Transfer function" close
+section "Camera" close
+section "Prediction" close
+section "Pick" close
+wait settled
+
+click count.from-classifier
+wait target count.total timeout=300
+wait 3
+wait settled timeout=60
+move win:0.4,0.99
+wait 1
+shot reduced-01-counted caption=off cursor=off
+
+# The slice view keeps the full resolution.
+tab slice
+slice xy 47
+wait 2
+shot reduced-02-slice caption=off cursor=off
+tab 3d
+wait settled timeout=60
+
+section "Count" close
+section "Prediction" open
+click predict.run
+wait target predict.state timeout=300
+wait 3
+wait settled timeout=60
+move win:0.4,0.99
+wait 1
+shot reduced-03-prediction caption=off cursor=off
+click predict.only
+wait settled timeout=60
+move win:0.4,0.99
+wait 1
+shot reduced-04-only-checked caption=off cursor=off
+click predict.only
+# Picked objects: the overlay is changed box by box.
+section "Pick" open
+click count.pick.wand
+click region.viewport@0.5,0.55
+wait 3
+wait settled timeout=60
+move win:0.4,0.99
+wait 1
+shot reduced-05-picked caption=off cursor=off

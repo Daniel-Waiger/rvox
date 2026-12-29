@@ -52,6 +52,12 @@ pub struct CountView {
     pub has_classifier_result: bool,
     /// Which classifier counts, in one line; empty = none.
     pub classifier_line: String,
+    /// The class names of that classifier; empty = no classifier.
+    pub classes: Vec<String>,
+    /// The class that is counted; `None` = the chosen one is not in the classifier.
+    pub class: Option<usize>,
+    /// Why no class is counted; empty = nothing to say.
+    pub class_warning: String,
     /// Why the count cannot be stored in a project; `None` = it can.
     pub save_blocked: Option<String>,
     pub run: Option<RunView>,
@@ -143,6 +149,8 @@ pub enum CountAction {
     LoadDraft,
     DiscardDraft,
     CountFromClassifier,
+    /// Count the class of this index from now on.
+    SetClass(usize),
     SaveResult,
     ExportTable,
     /// Open the window that writes a volume with the object ids.
@@ -537,6 +545,33 @@ fn draft(ui: &mut Ui, view: &DraftView, state: &mut CountState) -> Option<CountA
     action
 }
 
+/// The row "Count the class", shown when there is a classifier. Gives the class that the user
+/// chose.
+fn class_choice(ui: &mut Ui, view: &CountView, idle: bool) -> Option<usize> {
+    if view.classes.is_empty() {
+        return None;
+    }
+    let mut picked = None;
+    ui.horizontal(|ui| {
+        ui.label("Count the class");
+        ui.add_enabled_ui(idle, |ui| {
+            let now = view.class.and_then(|i| view.classes.get(i)).map_or("(choose)", String::as_str);
+            let combo = egui::ComboBox::from_id_salt("rvox_count_class").selected_text(now).show_ui(ui, |ui| {
+                for (i, name) in view.classes.iter().enumerate() {
+                    if ui.selectable_label(view.class == Some(i), name).clicked() && view.class != Some(i) {
+                        picked = Some(i);
+                    }
+                }
+            });
+            tip(combo.response, "count.class");
+        });
+    });
+    if !view.class_warning.is_empty() {
+        ui.add(egui::Label::new(egui::RichText::new(&view.class_warning).color(AMBER).small()).wrap());
+    }
+    picked
+}
+
 /// The count section.
 pub fn count_panel(ui: &mut Ui, view: &CountView, state: &mut CountState) -> Option<CountAction> {
     let mut action = None;
@@ -588,7 +623,8 @@ pub fn count_panel(ui: &mut Ui, view: &CountView, state: &mut CountState) -> Opt
     }
     ui.add_space(4.0);
     let idle = view.run.is_none();
-    let from = ui.add_enabled(idle && view.has_classifier_result, egui::Button::new("Count from the classifier result"));
+    let can_count = view.has_classifier_result && (view.classes.is_empty() || view.class.is_some());
+    let from = ui.add_enabled(idle && can_count, egui::Button::new("Count from the classifier result"));
     if tip(from, "count.from-classifier").clicked() {
         action = Some(CountAction::CountFromClassifier);
     }
@@ -596,6 +632,9 @@ pub fn count_panel(ui: &mut Ui, view: &CountView, state: &mut CountState) -> Opt
         hint(ui, "No classifier yet. Train one on the Slice view tab, or open a project that has one.");
     } else if !view.classifier_line.is_empty() {
         ui.add(egui::Label::new(egui::RichText::new(&view.classifier_line).small()).wrap());
+    }
+    if let Some(i) = class_choice(ui, view, idle) {
+        action = Some(CountAction::SetClass(i));
     }
     ui.horizontal_wrapped(|ui| {
         let can_save = idle && view.count.is_some() && view.save_blocked.is_none();

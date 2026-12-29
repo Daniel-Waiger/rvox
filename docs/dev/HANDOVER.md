@@ -480,3 +480,32 @@ numbers, undo, a view of the inside only, "Save substack", "Save all"). The desi
 - Not written: regions in the analysis project (they are in the project file of the viewer and in
   memory while the program runs), reading a region back from `crop-info.json`, the pick tools
   together with "Only inside", more than one outline for a region.
+
+## 17. Tutorials, workshop, fixes (2026-12-28 and 2026-12-29)
+
+- **Way of working from now on (owner):** larger work goes through a pull request and is merged
+  after the owner approves it. Three were opened: the intro video with the scan name hidden,
+  the 13 video tutorials with chapter 8 and the workshop walkthrough, and the fixes of this
+  section.
+- **Tutorials:** 13 videos (40:45). Tutorials 1 to 4 use two reduced example scans; 5 to 13
+  use twelve full-resolution regions of one other scan, in the groups "Hairy part" and "Thin
+  sheet". The first recording of 5 to 12 on the first scans was thrown away: the class for
+  particles lay on parts of the specimen itself. The example data must hold real particles.
+  The lists of "marked particles" were made by a tool, not by a person.
+- **Recording again:** `docs/manual/tours/08/make.sh <NN>` with `RVOX_TUTORIAL_DATA` and
+  `RVOX_TUTORIAL_WORK`; it keeps the project state after each tutorial, so one tutorial can
+  be recorded alone. Change only captions in tutorial 6: its strokes decide the numbers of
+  7 to 12. The full-quality recordings and the upload package for a video channel are kept
+  outside the repository.
+- **This section's fixes change the Count section** (one new row, "Count the class"). The
+  videos of tutorials 9 to 12 were recorded before it and do not show the list.
+- **Workshop:** `docs/workshop/` holds the walkthrough with neutral words. The owner keeps a
+  package outside the repository with the full scan, twelve named substacks, the walkthrough
+  in the words of the data, and reference results.
+- **Server:** a plain copy of files between the two large volumes stopped the server too
+  (2026-12-28). The event log shows bad-block errors on the system disk and resets of the
+  disk controller since November. Keep heavy writes off those volumes; the packaging script
+  builds in `target/dist` inside the repository, so point `target` at another disk first.
+- **Not verified:** the reduced 3D colours on a real scan that fills the card; the warning
+  lines for a missing class and for a reduced project scan on the screen; Crop region with a
+  real mouse and the folder dialog.

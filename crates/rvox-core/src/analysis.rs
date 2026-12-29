@@ -537,6 +537,10 @@ pub struct ResultSummary {
     pub pieces: u32,
     /// How the result was made, for the user: for example "classifier particles v3" or "picks".
     pub method: String,
+    /// The name of the class whose voxels were counted. Empty for picked objects and for
+    /// results of a program version that did not record it.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub counted_class: String,
     /// A person looked at the count as a whole and said that it is right. This is how a
     /// count without any doubtful object becomes "reviewed".
     pub checked: bool,
@@ -696,6 +700,10 @@ pub struct AnalysisProject {
     /// Hide the factor levels while the user labels and reviews.
     #[serde(default)]
     pub blind: bool,
+    /// The class that is counted, for each classifier name (all its versions): classifier
+    /// name -> class name. A classifier without an entry uses the default class of the program.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub count_classes: BTreeMap<String, String>,
 }
 
 impl Default for AnalysisProject {
@@ -709,6 +717,7 @@ impl Default for AnalysisProject {
             results: Vec::new(),
             target: None,
             blind: false,
+            count_classes: BTreeMap::new(),
         }
     }
 }
