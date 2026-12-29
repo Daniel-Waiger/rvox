@@ -93,6 +93,16 @@ pub fn record_rect(ctx: &Context, id: &str, rect: Rect) {
     });
 }
 
+fn scroll_request_id() -> Id {
+    Id::unique("rvox_ui_help_scroll_request")
+}
+
+/// Ask that the control of topic `id` scrolls into view when it is drawn next. For the scripted
+/// tours: a pointer can only reach a control that is in view.
+pub fn scroll_into_view(ctx: &Context, id: &str) {
+    ctx.data_mut(|d| d.insert_temp(scroll_request_id(), id.to_string()));
+}
+
 /// Screen rectangle of the control for topic `id`, if it was drawn in this
 /// or the previous frame.
 pub fn rect_of(ctx: &Context, id: &str) -> Option<Rect> {
@@ -153,6 +163,10 @@ pub fn tip_with(resp: Response, id: &str, extra: &str) -> Response {
         return resp;
     }
     record_rect(&resp.ctx, id, resp.rect);
+    if resp.ctx.data(|d| d.get_temp::<String>(scroll_request_id())).is_some_and(|wanted| wanted == id) {
+        resp.ctx.data_mut(|d| d.remove::<String>(scroll_request_id()));
+        resp.scroll_to_me(Some(egui::Align::Center));
+    }
     if let Some(t) = topic(id) {
         let text = if extra.is_empty() { t.tip.to_string() } else { format!("{}\n{extra}", t.tip) };
         show_tip(&resp, id, &text);

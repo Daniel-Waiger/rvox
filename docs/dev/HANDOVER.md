@@ -357,8 +357,7 @@ Open, in the order of use:
 - No regions of a specimen (the column Region is empty). No export of an object-id volume.
 - The label overlay of the 3-D view is uploaded on the window thread.
 - The pictures of chapter 9 come from the tours in `docs/dev/tours/analysis-*.tour`
-  (`shot m09-...`); they have no numbered pointers and there is no `docs/manual/tours/09/`.
-  `img/07/menu-bar.png` and the window pictures of chapter 1 are from before the Project menu.
+  (`shot m09-...`); `docs/manual/tours/09.sh` collects them.
 - Rule 10: tests, comments, tours and docs/dev use neutral words. Two transfer-function presets
   still have the names "Bone" and "Soft tissue": users type them, so the owner decides.
 
@@ -583,8 +582,9 @@ control. The section Measure has no fold.
 
 Out of date until they are made again: chapter 8 with all tutorial videos and its tour scripts,
 the walkthrough in `docs/workshop/`, the intro video, the pictures of `docs/img/` and of the
-website that show the side panel. The pictures of the example dataset in chapters 2 to 7 are from
-before, but they show the data only. The tours `docs/manual/tours/01` to `07` have the new names, but
+website that show the side panel. The pictures of the example dataset in chapters 1 to 7 are from
+before. Most of them show the data only; some show old names or the old tab bar: `01/status-loading`,
+`05/colours`, `06/ortho-measure`, `06/bylabel`, `06/coords`. The tours `docs/manual/tours/01` to `07` have the new names, but
 they were not run (they need the example dataset); `docs/manual/tours/layout.sh` makes the pictures of
 the window and of the panels without it.
 

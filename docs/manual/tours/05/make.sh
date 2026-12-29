@@ -14,8 +14,8 @@ if [ -z "${SKIP_TOUR:-}" ]; then
 fi
 
 python $T/mkspec_slice.py $T/05/defs.json "$RAW"
-# layout.png and section.png come from docs/manual/tours/layout.sh.
-for p in readout ortho; do
+# layout.png, section.png and ortho.png come from docs/manual/tours/layout.sh.
+for p in readout; do
   "$RVOX" annotate "$RAW/$p.png" --spec "$RAW/$p.spec.json" --out "$RAW/$p-a.png" > /dev/null
   python $T/finish.py "$RAW/$p-a.png" "$OUT/$p.png"
 done

@@ -16,10 +16,10 @@ I="python docs/manual/tours/03/imgtool.py"
 
 # ---- chapter 1
 ann $IMG/01/window-3d.jpg layout window-3d -- \
-  "rect:8/2/206/20;side=right" "rect:6/27/238/24;side=right" "rect:300/160/600/500;side=top;box=0" \
+  "rect:8/2/262/20;side=right" "rect:6/27/238/24;side=bottom" "rect:300/160/600/500;side=top;box=0" \
   "rect:1248/34/344/696;side=left" "rect:1248/740/344/126;side=left" "status.message;dx=-2;dy=-2;dw=4;dh=4;side=top"
 ann $IMG/01/window-slice.jpg layout window-slice -- \
-  "rect:8/2/206/20;side=right" "rect:6/27/238/24;side=right" "rect:200/250/330/330;side=top;box=0" \
+  "rect:8/2/262/20;side=right" "rect:6/27/238/24;side=bottom" "rect:200/250/330/330;side=top;box=0" \
   "region.section.dataset;side=left" "status.message;dx=-2;dy=-2;dw=4;dh=4;side=top"
 ann $IMG/01/tabs.png layout tabs crop 0 0.3 1 1 -- "region.tab.3d;side=bottom" "region.tab.slice;side=bottom" "region.tab.analysis;side=bottom" "tabs.3d.info;side=bottom"
 ann $IMG/01/dataset.png layout dataset -- \
@@ -29,6 +29,8 @@ ann $IMG/01/load-options.png layout load-options -- \
   "load.preview+load.cache;side=right" "load.preview-size;side=right" "load.roi;side=right" "load.outcome;side=right" "load.reload;side=right"
 ann $IMG/01/roi-fields.png layout roi-fields -- \
   "load.roi;side=right" "text:\"Z (slices)\"+load.roi.z;side=right" "text:\"X (columns)\"+load.roi.x;side=right" "text:\"Y (rows)\"+load.roi.y;side=right" "load.roi.reset;side=right" "load.outcome;side=right" "load.reload;side=right"
+
+single $IMG/01/decimation-list.png layout decimation-list
 
 # ---- chapter 2
 ann $IMG/02/render-section.png layout render-section -- \
@@ -48,6 +50,14 @@ ann $IMG/02/camera-section.png layout camera-section -- \
 ann $IMG/03/tf-histogram.png layout tf-section -- "tf.log;side=left" 'text:"Window:"+tf.window;side=right' "tf.histogram;side=left" "text:Preset+tf.presets;side=right" "advanced.colours;side=left"
 ann $IMG/03/tf-buttons.png layout tf-buttons -- "tf.load;side=bottom" "tf.save;side=bottom" "tf.import;side=bottom" "tf.reset;side=bottom"
 
+ann $IMG/03/tf-canvas.png layout tf-canvas -- "tf.canvas;side=left" "tf.preview;side=left" 'text:"Point 2:"+tf.point;side=left'
+ann $IMG/03/tf-rows.png layout tf-rows -- "tf.channel.opacity;side=left" "tf.interp.linear;side=right" "tf.interp.smooth;side=left" "tf.log-histogram;side=right"
+cp "$RAW/layout/tf-preset-list.png" $IMG/03/tf-preset-list.png
+for n in opacity smooth; do
+  "$RVOX" compose "$RAW/layout/tf-$n-1.png" "$RAW/layout/tf-$n-2.png" --labels Before After --arrow --out "$RAW/layout/pair.png" > /dev/null
+  $I shrink "$RAW/layout/pair.png" $IMG/03/tf-$n-curve.png 1400
+done
+
 # ---- chapter 4
 single $IMG/04/flight-empty.png layout movie-empty
 ann $IMG/04/flight-panel.png layout movie-panel -- \
@@ -60,6 +70,9 @@ ann $IMG/05/layout.png layout slices-layout -- \
 ann $IMG/05/section.png layout slice-section -- \
   "slice.plane.xy+slice.ortho;side=right" "slice.index;side=top" "slice.last;side=right" "text:Window+slice.window;side=left" "slice.window-auto;side=right" \
   "slice.fit;side=right" "advanced.slices;side=left" "slice.colours+slice.crosshair;side=right"
+ann $IMG/05/ortho.png layout ortho -- \
+  "region.slice.xy;side=left" "region.slice.xz;side=left" "region.slice.yz;side=right" "region.slice.readout;side=right" \
+  'text:"XY slice (z)"+text:"YZ slice (x)"+slice.ortho.index;side=bottom' "slice.crosshair;side=left" "slice.ortho;side=top"
 single $IMG/06/panel-empty.png layout measure-empty
 
 # ---- chapter 7

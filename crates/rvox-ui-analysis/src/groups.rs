@@ -328,7 +328,7 @@ pub fn groups_panel(ui: &mut Ui, view: &GroupsView, state: &mut GroupsState) -> 
     let mut action = None;
     repair(state, view);
     hint(ui, "A factor is one way to group the scans. Its levels are the groups.");
-    hint(ui, "Choose the group of each scan in the Datasets tab.");
+    hint(ui, "Choose the group of each scan in the table of All scans.");
     let height = (ui.ctx().content_rect().height() - 330.0).max(160.0);
     egui::ScrollArea::vertical().id_salt("rvox_groups_scroll").max_height(height).auto_shrink([false, true]).show(ui, |ui| {
         for factor in &view.factors {

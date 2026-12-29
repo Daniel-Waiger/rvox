@@ -364,6 +364,14 @@ impl Tour {
         resolve_point(t, &self.live(ctx))
     }
 
+    /// The id of a target that is scrolled out of the side panel: a click there would hit nothing.
+    fn out_of_view<'t>(&self, ctx: &Context, t: &'t Target) -> Option<&'t str> {
+        let script::TargetKind::Id(id) = &t.kind else { return None };
+        let (r, panel) = (rvox_ui_help::rect_of(ctx, id)?, rvox_ui_help::rect_of(ctx, "region.panel.side")?);
+        let c = r.center();
+        (panel.x_range().contains(c.x) && !panel.y_range().contains(c.y)).then_some(id.as_str())
+    }
+
     fn mods_now(&self) -> Modifiers {
         let (shift, ctrl, alt) = self.mods;
         Modifiers { alt, ctrl, shift, mac_cmd: false, command: ctrl }
@@ -532,6 +540,15 @@ impl Tour {
                     *st = Some(MoveState { t0: self.time, start: self.pos, dur: d, via });
                 }
                 let Some(s) = st.as_mut() else { return Ok(Poll::Done) };
+                if targets.len() == 1
+                    && let Some(id) = self.out_of_view(ctx, &targets[0])
+                {
+                    if self.time > s.t0 + s.dur as f64 + 3.0 {
+                        return Err(format!("target {id:?} is outside the visible part of the side panel"));
+                    }
+                    rvox_ui_help::scroll_into_view(ctx, id);
+                    return Ok(Poll::Yield);
+                }
                 if targets.len() == 1 && !matches!(targets[0].kind, script::TargetKind::By { .. }) {
                     // A moving target (layout change, animation) is followed. A distance from the
                     // pointer is taken once, at the start of the move.

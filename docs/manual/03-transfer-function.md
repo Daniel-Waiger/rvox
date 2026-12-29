@@ -206,7 +206,7 @@ Press **Reset**. Select **Luminance**. Drag the first point (x = 0) down to y = 
 <a id="tf.presets"></a>
 ## Presets
 
-**In short:** **Presets** replaces all five curves with a ready-made transfer function. Use it as a start and then edit the curves.
+**In short:** **Preset** replaces all five curves with a ready-made transfer function. Use it as a start and then edit the curves.
 
 **Details**
 

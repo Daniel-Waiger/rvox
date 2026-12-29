@@ -12,6 +12,11 @@ wait 0.5
 move win:0.5,0.95
 wait 0.3
 shot load-options crop=region.window.load-options pad=40 caption=off cursor=off
+click load.decimation
+wait 0.6
+shot decimation-list crop=load.decimation,text:"1/8" pad=24 caption=off cursor=off
+key Escape
+wait 0.4
 click load.roi
 wait 0.5
 move win:0.5,0.95
@@ -41,6 +46,14 @@ fold slices open
 wait 0.3
 shot slice-section crop=region.section.slice-view,slice.crosshair,slice.colours pad=40 caption=off cursor=off
 fold slices close
+click slice.ortho
+wait settled
+fold slices open
+wait 0.3
+shot ortho caption=off cursor=off
+fold slices close
+click slice.plane.xy
+wait settled
 shot measure-empty crop=region.section.measure,measure.readout pad=40 caption=off cursor=off
 tab 3d
 
@@ -90,6 +103,40 @@ wheel region.panel.side@0.5,0.8 -20
 wait 0.5
 move win:0.4,0.95
 shot tf-buttons crop=tf.load,tf.reset pad=44 caption=off cursor=off
+# the curve editor: a new point, then the Hot metal curve before and after a point
+click tf.canvas@0.5,0.5
+move win:0.4,0.95
+wait 0.4
+shot tf-canvas crop=tf.canvas,tf.point pad=84 caption=off cursor=off
+shot tf-rows crop=tf.channel.opacity,tf.interp.linear,tf.interp.smooth,tf.log-histogram pad=84 caption=off cursor=off
+preset "Hot metal"
+move win:0.4,0.95
+wait 0.4
+shot tf-opacity-1 crop=region.section.colours,tf.reset pad=6 caption=off cursor=off
+click tf.canvas@0.3567,0.9364
+move win:0.4,0.95
+wait 0.4
+shot tf-opacity-2 crop=region.section.colours,tf.reset pad=6 caption=off cursor=off
+click tf.reset
+click tf.channel.opacity
+click tf.canvas@0.309,0.9545
+click tf.canvas@0.5,0.1364
+move win:0.4,0.95
+wait 0.4
+shot tf-smooth-1 crop=region.section.colours,tf.reset pad=6 caption=off cursor=off
+click tf.interp.smooth
+move win:0.4,0.95
+wait 0.4
+shot tf-smooth-2 crop=region.section.colours,tf.reset pad=6 caption=off cursor=off
+click tf.interp.linear
+click tf.reset
+wheel region.panel.side@0.5,0.5 20
+wait 0.5
+click tf.presets
+wait 0.6
+shot tf-preset-list crop=tf.presets,text:Rainbow pad=8 caption=off cursor=off
+key Escape
+wait 0.4
 fold colours close
 section "Colours" close
 
@@ -120,7 +167,7 @@ section "Colours" open
 # ---- chapter 7: the menus and the panels
 move region.tabs@0.6,0.5
 wait 0.3
-shot m-bar crop=region.menu.file,region.menu.help,region.tab.analysis pad=26 caption=off cursor=off
+shot m-bar crop=region.menu.file,region.menu.help,region.tab.analysis pad=70 caption=off cursor=off
 menu File
 wait 0.5
 shot m-file crop=region.menu.file,text:Quit,text:"Play last movie in web browser" pad=40 caption=off cursor=off

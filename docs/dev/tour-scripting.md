@@ -86,7 +86,10 @@ A *target* says where to point. Wherever a command takes `<target>`, use one of 
 | `by:dx,dy` | This many pixels to the right of and below the place where the pointer is when the move starts. Use it to drag a handle by a distance: `drag crop.handle.x-max by:60,20`. | `by:40,-20` |
 | `px:x,y` | Window pixels. Last resort. | `px:120,40` |
 
-A target that is not on the screen (hidden by another tab, scrolled out of sight, not drawn yet) is an
+The id of a control in the side panel that is scrolled out of sight comes into view first: the tour
+turns the panel to it. A text does not.
+
+A target that is not on the screen (hidden by another tab, a text that is scrolled out of sight, not drawn yet) is an
 error that says so. Use `wait target <t>` first when something takes a moment to appear.
 Text inside a scrolled panel counts only while it is visible.
 
@@ -383,8 +386,8 @@ These tours drive the analysis screens. Each says at its top how to run it:
 `docs/dev/tours/analysis-project.tour`, `analysis-train.tour`, `analysis-count.tour`,
 `analysis-compare.tour` and `analysis-predict3d.tour`. The train, count and predict3d tours use the
 built-in phantom and need no project.
-Their `m09-` shots are the pictures of chapter 9 of the manual: copy them to
-`docs/manual/img/09/` without the prefix (and make pictures wider than 1400 pixels smaller).
+Their `m09-` shots are the pictures of chapter 9 of the manual: `docs/manual/tours/09.sh` copies
+them to `docs/manual/img/09/`, joins the two draft shots and puts the numbers on `analysis-tab.png`.
 
 `analysis-count-controls.tour` counts with a classifier that is not saved, on the phantom, and
 drives the shape limits and the export of the object volume. `analysis-count-project.tour`

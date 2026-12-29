@@ -120,6 +120,9 @@ wait 1
 # Two groups, then one group for each scan.
 step scans
 wait 0.5
+# A new project opens its project line: fold it, so that its group names are not on the screen.
+click region.section.project@0.3,0.5
+wait 0.5
 click scans.add-factor
 wait 0.5
 click project.groups.level-name
