@@ -1,0 +1,81 @@
+# "Count the class" with classes that have free names, on the built-in phantom: no project and no
+# dataset are needed. The classes are renamed to "bead", "wall" and "air". Without a choice the
+# program takes the second class ("wall"); the user chooses "bead" and counts again.
+#
+#   rvox --tour docs/dev/tours/analysis-count-class.tour --tour-out out/count-class
+
+window 1600 900
+phantom 96
+wait loaded
+tab slice
+wait settled
+section "Slice view" close
+section "Measure" close
+wait 0.5
+
+# Free names for the three classes.
+click train.class.rename
+key Ctrl+A
+type "bead"
+key Enter
+click text:"Specimen"
+click train.class.rename
+key Ctrl+A
+type "wall"
+key Enter
+click text:"Background"
+click train.class.rename
+key Ctrl+A
+type "air"
+key Enter
+wait 0.5
+
+# Paint the three classes on the middle XY slice.
+click train.paint
+key 1
+drag slice.xy:0.72,0.50 slice.xy:0.77,0.50 dur=0.6
+key 2
+drag slice.xy:0.38,0.30 slice.xy:0.55,0.27 dur=0.8
+drag slice.xy:0.40,0.62 slice.xy:0.55,0.70 dur=0.8
+key 3
+drag slice.xy:0.05,0.06 slice.xy:0.25,0.05 dur=0.8
+drag slice.xy:0.94,0.60 slice.xy:0.94,0.92 dur=0.8
+click train.live
+move win:0.75,0.99
+wait 4
+shot class-00-slice caption=off cursor=off
+
+tab 3d
+camera iso
+panels timeline=off
+section "Dataset" close
+section "Load options" close
+section "Render" close
+section "Transfer function" close
+section "Camera" close
+section "Prediction" close
+section "Pick" close
+wait settled
+shot class-01-choice caption=off cursor=off
+
+click count.from-classifier
+wait target count.total timeout=300
+wait settled timeout=60
+move win:0.4,0.99
+wait 1
+shot class-02-counted-second caption=off cursor=off
+
+click count.class
+wait 0.5
+shot class-03-list caption=off cursor=off
+click text:"bead"
+wait 1
+move win:0.4,0.99
+wait 0.5
+shot class-04-chosen caption=off cursor=off
+click count.from-classifier
+wait 3
+wait settled timeout=60
+move win:0.4,0.99
+wait 1
+shot class-05-counted-bead caption=off cursor=off

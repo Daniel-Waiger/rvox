@@ -2057,6 +2057,16 @@ fn set_count_class(app: &mut RvoxApp, index: usize) {
     if let Err(e) = app.analysis.choose_class(&classifier, &class) {
         app.state.warn(format!("The class to count could not be kept in the project: {e}"));
     }
+    // Size limits that the program made from the objects of the other class do not fit this one:
+    // without a smallest object of a project, the next count makes new ones.
+    let target = app.analysis.workspace.as_ref().and_then(|w| w.store().project().target);
+    if app.analysis.count.own_settings && target.is_none() {
+        app.analysis.count.own_settings = false;
+        app.analysis.settings = None;
+        app.analysis.count.seen_rules = String::new();
+        app.analysis.touch();
+        return;
+    }
     let classes = classifier_for_count(&app.analysis).map(|(c, _)| app.analysis.classes_of(c));
     if let (Some(classes), Some(mut settings)) = (classes, app.analysis.settings) {
         (settings.particle_class, settings.specimen_class) = classes;

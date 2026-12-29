@@ -817,6 +817,7 @@ The program keeps the choice for the classifier, with all its versions. In a pro
 
 - When the class is renamed or removed in a newer version, an amber line says so. The program counts nothing until you choose a class.
 - After you choose another class, the stored results of the other class show as older. Count those scans again.
+- Without a project, the size limits that the program took from the objects of the other class do not fit. The next count takes new limits. Limits that you set stay.
 
 <a id="count.draft"></a>
 ### Autosave and drafts
