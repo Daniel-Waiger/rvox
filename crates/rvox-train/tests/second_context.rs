@@ -90,7 +90,7 @@ fn shells_right(c: &Confusion) -> f32 {
 #[test]
 fn the_second_pass_tells_apart_what_only_the_neighbourhood_can() {
     let d = Dims::new(240, 240, 80);
-    let (volume, truth) = synthetic::shells(d, 20);
+    let (volume, truth) = synthetic::shells(d, 20, 0);
     let painted = synthetic::strokes(d, &|x, y, z| truth[d.index(x, y, z)]);
     // The back part of the scan: nothing there is painted.
     let held_out = VoxelBox::new([0, 120, 0], [240, 120, 80]);
@@ -114,7 +114,7 @@ fn the_second_pass_tells_apart_what_only_the_neighbourhood_can() {
 #[test]
 fn the_second_pass_is_not_better_than_smoothing_where_the_grey_value_decides() {
     let d = Dims::new(160, 160, 80);
-    let volume = synthetic::scan(d, 60, false);
+    let volume = synthetic::scan(d, 130, false);
     let truth: Vec<u8> = (0..d.voxels() as u32).map(|i| synthetic::true_class(d, i % d.x, i / d.x % d.y, i / (d.x * d.y))).collect();
     let painted = synthetic::strokes(d, &|x, y, z| synthetic::true_class(d, x, y, z));
     let held_out = VoxelBox::new([0, 80, 0], [160, 80, 80]);
@@ -131,7 +131,7 @@ fn the_second_pass_is_not_better_than_smoothing_where_the_grey_value_decides() {
 fn the_checks_and_other_scans_use_both_passes() {
     let compute = compute();
     let d = Dims::new(240, 240, 80);
-    let (volume, truth) = synthetic::shells(d, 20);
+    let (volume, truth) = synthetic::shells(d, 20, 0);
     let painted = synthetic::strokes(d, &|x, y, z| truth[d.index(x, y, z)]);
     let options = rvox_forest::TrainOptions { trees: 40, ..Default::default() };
     let mut s = session(&volume, &synthetic::SHELL_CLASSES, start_features(), &painted);

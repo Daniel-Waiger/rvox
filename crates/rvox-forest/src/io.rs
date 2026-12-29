@@ -1,33 +1,12 @@
 //! Classifier files (JSON).
 //!
-//! A classifier with a second pass is stored under the key `two_pass`, and its first key,
-//! `forest`, holds a sentence in place of a forest ([`TWO_PASS_NOTE`]). A program without the
-//! second pass (RVox 0.3.0 and older) stops at that key and shows the sentence in its error
-//! message; it can never use the first forest alone and give other classes without a word.
+//! The text of the file is that of `rvox_core::classifier_json`, which a project uses too.
 
 use crate::validate::validate;
-use rvox_core::{Error, FeatureKind, PixelClassifier, Result, SecondPass};
-use serde::{Deserialize, Serialize};
+use rvox_core::{Error, FeatureKind, PixelClassifier, Result, SecondPass, classifier_from_json, classifier_json};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-
-/// What an older program shows when it opens a classifier with two passes.
-const TWO_PASS_NOTE: &str = "This classifier has a second pass. It needs RVox 0.4.0 or newer";
-
-/// The file of a classifier with a second pass. The order of the fields matters: an older
-/// program reads `forest` first.
-#[derive(Serialize)]
-struct TwoPassFile<'a> {
-    forest: &'a str,
-    two_pass: &'a PixelClassifier,
-}
-
-/// The same file, to read it.
-#[derive(Deserialize)]
-struct StoredTwoPass {
-    two_pass: PixelClassifier,
-}
 
 /// Check that the parts of a classifier fit together.
 fn check(c: &PixelClassifier) -> Result<()> {
@@ -105,27 +84,15 @@ fn write_then_rename(path: &Path, bytes: &[u8]) -> Result<()> {
 /// could not be loaded again is refused. A second pass that the setting does not use is left out.
 pub fn save_classifier(path: &Path, c: &PixelClassifier) -> Result<()> {
     check(c)?;
-    let bytes = if c.second_in_use().is_some() {
-        serde_json::to_vec(&TwoPassFile { forest: TWO_PASS_NOTE, two_pass: c })
-    } else if c.second.is_some() {
-        serde_json::to_vec(&PixelClassifier { second: None, ..c.clone() })
-    } else {
-        serde_json::to_vec(c)
-    };
-    let bytes = bytes.map_err(|e| Error::other(format!("cannot encode the classifier: {e}")))?;
-    write_then_rename(path, &bytes)
+    let text = classifier_json(c).map_err(|e| Error::other(format!("cannot encode the classifier: {e}")))?;
+    write_then_rename(path, text.as_bytes())
 }
 
 /// Read a classifier file and check it ([`validate`], and class names and feature channels
 /// must match the forest).
 pub fn load_classifier(path: &Path) -> Result<PixelClassifier> {
     let bytes = std::fs::read(path).map_err(|e| Error::io(path, e))?;
-    let read = if bytes.starts_with(br#"{"forest":""#) {
-        serde_json::from_slice::<StoredTwoPass>(&bytes).map(|f| f.two_pass)
-    } else {
-        serde_json::from_slice(&bytes)
-    };
-    let c = read.map_err(|e| Error::invalid(format!("{}: not a classifier file ({e})", path.display())))?;
+    let c = classifier_from_json(&bytes).map_err(|e| Error::invalid(format!("{}: not a classifier file ({e})", path.display())))?;
     check(&c).map_err(|e| Error::invalid(format!("{}: {e}", path.display())))?;
     Ok(c)
 }
@@ -133,6 +100,7 @@ pub fn load_classifier(path: &Path) -> Result<PixelClassifier> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde::Deserialize;
     use rvox_core::{ClassDef, FeatureKind, FeatureSet, FeatureSpec, Forest, ForestNode, LEAF, Neighbourhood, TrainingInfo};
 
     fn classifier() -> PixelClassifier {

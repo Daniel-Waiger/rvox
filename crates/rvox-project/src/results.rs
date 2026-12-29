@@ -99,9 +99,14 @@ struct Provenance<'a> {
 
 /// True when every floating-point number of a classifier is finite.
 fn all_finite(c: &PixelClassifier) -> bool {
-    c.features.features.iter().all(|f| f.sigma_vox.is_finite())
-        && c.forest.nodes.iter().all(|n| n.threshold.is_finite())
-        && c.forest.leaf_probs.iter().all(|p| p.is_finite())
+    let scales = |f: &rvox_core::FeatureSet| f.features.iter().all(|f| f.sigma_vox.is_finite());
+    let forest = |f: &rvox_core::Forest| f.nodes.iter().all(|n| n.threshold.is_finite()) && f.leaf_probs.iter().all(|p| p.is_finite());
+    let second = |s: &rvox_core::SecondPass| {
+        scales(&s.context) && forest(&s.forest) && s.held_out_accuracy.is_none_or(f32::is_finite) && s.seconds.is_finite()
+    };
+    scales(&c.features)
+        && forest(&c.forest)
+        && c.second.as_ref().is_none_or(second)
         && c.trained_voxel_um.is_finite()
         && c.training.oob_accuracy.is_none_or(f32::is_finite)
         && c.training.seconds.is_finite()
@@ -137,7 +142,10 @@ impl ProjectStore {
                 stored.name
             )));
         }
-        let text = serde_json::to_string(&stored).map_err(|e| Error::other(e.to_string()))?;
+        if stored.neighbours.second_pass() && stored.second.is_none() {
+            return Err(Error::invalid("the second pass of the classifier is not trained"));
+        }
+        let text = rvox_core::classifier_json(&stored).map_err(|e| Error::other(e.to_string()))?;
 
         let folder = self.folder.join("classifiers");
         std::fs::create_dir_all(&folder).map_err(|e| Error::io(&folder, e))?;
@@ -174,7 +182,7 @@ impl ProjectStore {
         if hash_text(&text) != entry.hash {
             return Err(Error::invalid(format!("{} was changed after it was stored", path.display())));
         }
-        serde_json::from_str(&text).map_err(|e| Error::invalid(format!("{}: {e}", path.display())))
+        rvox_core::classifier_from_json(text.as_bytes()).map_err(|e| Error::invalid(format!("{}: {e}", path.display())))
     }
 
     /// The highest version of a classifier name.
@@ -414,6 +422,39 @@ impl ProjectStore {
 mod tests {
     use super::*;
     use crate::testutil::{classifier, project_with};
+
+    /// The file of a two-pass classifier stops an older program with a sentence for the user. (Tried
+    /// with the code of RVox 0.3.0 too.)
+    #[test]
+    fn a_classifier_with_a_second_pass_is_stored_whole() {
+        let (_d, mut s) = project_with(&[]);
+        let mut c = classifier("two");
+        let forest = c.forest.clone();
+        let context = rvox_core::SecondPass::new_context(c.features.neighbourhood);
+        c.neighbours.mode = rvox_core::NeighbourUse::Both;
+        assert!(s.add_classifier(&c).is_err(), "the second pass is not trained");
+        c.second = Some(rvox_core::SecondPass { first_trees: 1, context, forest, held_out_accuracy: Some(0.9), seconds: 1.0, datasets: Vec::new() });
+        let v1 = s.add_classifier(&c).unwrap();
+        assert_eq!(s.load_classifier("two", 1).unwrap(), PixelClassifier { version: 1, ..c.clone() });
+        let text = std::fs::read_to_string(s.folder().join(&v1.file)).unwrap();
+        // What an older program does with the file, up to the field that it knows first.
+        #[derive(Debug, serde::Deserialize)]
+        #[allow(dead_code)]
+        struct Old {
+            name: String,
+            forest: rvox_core::Forest,
+        }
+        let error = serde_json::from_str::<Old>(&text).unwrap_err().to_string();
+        assert!(error.contains("It needs RVox 0.4.0 or newer"), "{error}");
+        // Not used by the setting: stored as a classifier of one pass.
+        c.neighbours = Default::default();
+        s.add_classifier(&c).unwrap();
+        assert!(s.load_classifier("two", 2).unwrap().second.is_none());
+        let broken = |s: &mut rvox_core::SecondPass| s.seconds = f32::NAN;
+        c.neighbours.mode = rvox_core::NeighbourUse::SecondPass;
+        c.second.as_mut().map(broken).unwrap();
+        assert!(s.add_classifier(&c).is_err());
+    }
 
     #[test]
     fn classifier_versions_count_up_per_name() {

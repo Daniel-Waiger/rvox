@@ -149,29 +149,36 @@ pub fn two_passes(set: &FeatureSet, noise: i32, samples: u32, wrong: u32) -> Pix
 /// The classes of [`shells`].
 pub const SHELL_CLASSES: [&str; 4] = ["Wanted shell", "Other shell", "Bright core", "Rest"];
 
+/// Side of the cube of voxels that holds one object of [`shells`].
+pub const SHELL_CELL: u32 = 40;
+
+/// The middle of the object in a cell of [`shells`], up to 3 voxels off the middle of the cell, and
+/// whether its core is bright.
+pub fn shell_object(cell: [u32; 3], seed: u64) -> ([f32; 3], bool) {
+    let h = hash(u64::from(cell[0]) | u64::from(cell[1]) << 12 | u64::from(cell[2]) << 24 | seed << 36);
+    let middle = [0, 1, 2].map(|a| (cell[a] * SHELL_CELL + SHELL_CELL / 2) as f32 + ((h >> (4 * a)) % 7) as f32 - 3.0);
+    (middle, (u64::from(cell[0] + cell[1] + cell[2]) + seed).is_multiple_of(2))
+}
+
 /// Hollow objects of one kind of shell: half of them around a bright core, half around a dark
 /// one, with a gap between core and shell. The two shells have the same grey value and the same
 /// texture; what is inside tells them apart, and it is farther away than the features of a new
 /// session reach. Gives the scan and the class (index in [`SHELL_CLASSES`]) of every voxel.
-pub fn shells(d: Dims, noise: i32) -> (Volume, Vec<u8>) {
-    const CELL: u32 = 40;
+/// `seed`: another scan of the same kind.
+pub fn shells(d: Dims, noise: i32, seed: u64) -> (Volume, Vec<u8>) {
     let mut grey = vec![0u8; d.voxels()];
     let mut class = vec![0u8; d.voxels()];
     for (i, (g, c)) in grey.iter_mut().zip(&mut class).enumerate() {
         let (x, y, z) = (i as u32 % d.x, i as u32 / d.x % d.y, i as u32 / (d.x * d.y));
-        let cell = [x / CELL, y / CELL, z / CELL];
-        let h = hash(u64::from(cell[0]) | u64::from(cell[1]) << 12 | u64::from(cell[2]) << 24);
-        // The middle of the object, up to 3 voxels off the middle of its cell.
-        let middle = |a: usize| (cell[a] * CELL + CELL / 2) as f32 + ((h >> (4 * a)) % 7) as f32 - 3.0;
-        let r = ((x as f32 - middle(0)).powi(2) + (y as f32 - middle(1)).powi(2) + (z as f32 - middle(2)).powi(2)).sqrt();
-        let bright = (cell[0] + cell[1] + cell[2]).is_multiple_of(2);
+        let (middle, bright) = shell_object([x, y, z].map(|v| v / SHELL_CELL), seed);
+        let r = ((x as f32 - middle[0]).powi(2) + (y as f32 - middle[1]).powi(2) + (z as f32 - middle[2]).powi(2)).sqrt();
         let (mean, of) = match r {
             r if r < 6.0 && bright => (215, 2),
             r if r < 6.0 => (25, 3),
             r if (13.0..16.0).contains(&r) => (150, if bright { 0 } else { 1 }),
             _ => (105, 3),
         };
-        let h = hash(i as u64 + 77);
+        let h = hash(i as u64 + 77 + (seed << 40));
         let n = if noise == 0 { 0 } else { ((h & 0xffff) as i32 % (2 * noise + 1) + (h >> 16) as i32 % (2 * noise + 1)) / 2 - noise };
         *g = (mean + n).clamp(0, 255) as u8;
         *c = of;

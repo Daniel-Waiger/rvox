@@ -685,13 +685,14 @@ NOTE: Large sizes still take more time than small sizes.
 
 | Control or line | Function |
 |---|---|
-| <a id="train.neighbours"></a>**Use the neighbours** | Off at the start. **Smooth the result** takes out speckle. See [below](#train.neighbours.smooth). |
+| <a id="train.neighbours"></a>**Use the neighbours** | Off at the start. **Smooth the result** takes out speckle. See [below](#train.neighbours.smooth). **Second pass** learns from the surroundings. See [Second pass](#train.neighbours.second). A line under the list says what the choice costs. |
 | <a id="train.inside"></a>**Only inside the mask** | Shows when the scan has a [mask](#mask.use). It is on at the start. Only painted voxels inside the mask train, and only voxels inside it get a class, on the slices and in the 3D view. Strokes outside the mask stay. A line says how many voxels they have. Clear the check box to use the whole scan. |
 | <a id="train.live"></a>**Live update** | Starts and stops training. It is off at the start. See below. |
 | <a id="train.now"></a>**Train now** | Shows when **Live update** is off. Trains one time. |
 | <a id="train.trained"></a>**Trained on** | The painted voxels, the number of scans and the time. |
 | <a id="train.groups"></a>**Groups covered** | A check mark for each group that has a scan with labels in the classifier. It does not show with hidden group names. |
 | <a id="train.oob"></a>**Out-of-bag check** | See below. |
+| <a id="train.second"></a>**Second pass** | Shows when you chose a [second pass](#train.neighbours.second): whether it is trained, and how often it was right on strokes that its training did not see. |
 | <a id="train.weakest"></a>**Weakest class** | The class that is wrong most often. Paint more of it. |
 | <a id="train.device"></a>**Runs on** | The graphics card or the processor, and the time for one slice. |
 | <a id="train.cancel"></a>**Cancel** | Stops a long training. **Live update** stays on. |
@@ -736,7 +737,7 @@ Training needs painted voxels of two classes or more. The classifier also learns
 | Choice or control | Function |
 |---|---|
 | <a id="train.neighbours.off"></a>**Off** | Each voxel gets its class on its own. |
-| <a id="train.neighbours.later"></a>**Second pass**, **Both** | They are grey. They come in a later version. |
+| <a id="train.neighbours.both"></a>**Both** | The [second pass](#train.neighbours.second), and then its result is smoothed. |
 | <a id="train.smooth-radius"></a>**Smoothing radius (voxels)** | 1 (start), 2 or 3. The neighbourhood is a box of 3, 5 or 7 voxels on a side. |
 
 **Details**
@@ -756,6 +757,56 @@ The trees of the classifier vote for each voxel. The vote of a class is the shar
 **Cost.** A run over a whole scan takes about a fifth longer at radius 1. A slice takes longer too: the program computes the slices above and below it (with **3-D**).
 
 NOTE: Smoothing also removes real objects that are only a few voxels across. Compare the slice with **Off** before you count small objects.
+
+<a id="train.neighbours.second"></a>
+### Second pass
+
+**In short:** Use a second pass when two classes look the same and only their surroundings tell them apart. The program first classifies as usual. Then it learns again, and this time it also sees the first result around each voxel.
+
+![One slice after the first pass and after the second pass: the first pass mixes the colours of two kinds of shell, the second pass gives each shell one colour](img/09/second-pass.png)
+
+*Synthetic objects with the same shell. Half of them have a bright core, half a dark one. **Off** on the left: the classifier guesses which shell it is. **Second pass** on the right: it learned that a bright core is inside the yellow shells.*
+
+1. Paint the classes. Make what tells the classes apart a class of its own. In the picture, this is the bright core.
+2. Open the list **Use the neighbours** in **2 Train** and click **Second pass**.
+3. Click **Train now**. The program trains the first pass and then the second pass.
+4. Look at a part of the scan where you painted nothing, and compare it with **Off**.
+
+![The part Training with Second pass chosen, and the line Second pass with its score](img/09/second-panel.png)
+
+*The line **Second pass** shows how often it was right on strokes that its training did not see.*
+
+**When it helps**
+
+| Case | Choice |
+|---|---|
+| Single wrong voxels, grey values that differ enough | **Smooth the result**. It costs less. |
+| The same material in two places, and the place decides: a shell around a bright core, a layer next to another layer | **Second pass** |
+| Small bright objects that count only when they touch a larger structure | **Second pass** |
+| Three materials with three different grey values | **Off** or **Smooth the result**. A second pass gives almost the same result. |
+
+A larger scale of a [feature](#train.features) can sometimes do the same. Then you must know which scale and which feature you need.
+
+**Details**
+
+- The second pass sees the features of the image and the votes of the first pass. It sees the votes at the voxel, and their mean over 2, 4 and 8 voxels around it. The program keeps these distances in micrometres for scans with another voxel size.
+- For the training of the second pass, the program leaves whole strokes out of the first pass. So the second pass does not learn from votes that already know the answer. Paint three or more separate strokes of each class.
+- The number in the line **Second pass** comes from strokes that neither pass has seen. The **Out-of-bag check** is that of the first pass.
+- The other scans of the project with painted voxels take part. The program loads each of them for this. A line names a scan that it cannot load.
+- Voxels outside the [mask](#mask.use) do not vote.
+- The setting works on the slices, on the prediction in 3D, on counts, on **Run on all** and on the scores of **3 Check**. Each count records it: **with a second pass**.
+- When you choose **Second pass** for a classifier that has none, nothing starts. The line says **not trained: click Train now**. Until then, you cannot save or count, because the result would be that of the first pass.
+- When you change the list back to **Off**, the trained second pass stays until you train again, or open another scan or classifier.
+
+**On the slices.** Two passes take time. On a large slice the program shows the first pass at once, with the text **First pass. Second pass...** in the corner of the slice. It replaces the colours when the second pass is ready.
+
+**With Live update.** After each stroke, the program trains the first pass and shows it. When you stop for about one second, it trains the second pass.
+
+**Cost.** A run over a whole scan takes about 2 times as long. The training takes a few seconds more. The graphics card needs about 5 to 8 GB of free memory for the run. With less, the program uses smaller parts, which takes longer.
+
+NOTE: RVox 0.3.0 and older versions cannot open a classifier with a second pass. They show a message that says so.
+
+NOTE: A second pass learns the surroundings that you painted. When a scan has objects in other surroundings, for example single objects without the structure next to them, their class can be wrong. Paint such places too.
 
 <a id="train.check"></a>
 ## Step 3, Check
@@ -797,7 +848,7 @@ A warning shows when a number rests on little: a class with fewer than 3 strokes
 
 NOTE: The check still uses voxels that you chose. It does not tell how good the classifier is where you painted nothing. Look at the prediction on such places.
 
-The title of a result says **smoothing on** or **smoothing off**. The check classifies with the setting of [Use the neighbours](#train.neighbours). With **Smooth the result**, **Score on this scan** loads that scan, which takes longer.
+The title of a result names the setting of [Use the neighbours](#train.neighbours): **neighbours off**, **smoothed**, **second pass**, or **second pass and smoothed**. The check classifies with this setting. With a second pass, each training of the check trains both passes. **Score on this scan** then loads that scan, which takes longer.
 
 <a id="train.grey"></a>
 ### Grey-scale check

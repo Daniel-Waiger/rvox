@@ -38,7 +38,7 @@ pub mod threshold;
 pub mod volume;
 
 pub use analysis::{
-    MIN_SIGMA_VOX, NeighbourUse, Neighbours, SecondPass, neighbours_words, smoothing_words,
+    MIN_SIGMA_VOX, NeighbourUse, Neighbours, SecondPass, classifier_from_json, classifier_json, neighbours_words, smoothing_words,
     ANALYSIS_PROJECT_VERSION, AnalysisProject, Block, BlockF32, BlockU8, BlockU32, BorderNote, CLASS_CLUMP, CLASS_DEBRIS, CLASS_ELONGATED,
     CLASS_PARTICLE, ClassDef, ClassifierRef, DatasetEntry,
     FEATURE_VERSION, Factor, FeatureKind, FeatureSet, FeatureSpec, Forest, ForestNode, IntensityWindow, LABEL_NONE, LEAF,

@@ -5,6 +5,14 @@
       "date": "2026-12-29",
       "items": [
         {
+          "title": "Second pass: classes that their surroundings tell apart",
+          "text": [
+            "Use the neighbours: Second pass learns again from the first result around each voxel.",
+            "It is for classes that look the same. \"Both\" smooths its result. A run takes about twice as long.",
+            "RVox 0.3.0 cannot open such a classifier, and it says so."
+          ]
+        },
+        {
           "title": "Smooth the result takes out speckle",
           "text": [
             "Step 2, Train: Use the neighbours: Smooth the result. Each voxel follows its neighbourhood.",

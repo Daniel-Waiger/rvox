@@ -172,12 +172,24 @@ computed on the full volume as before. The definition is in `rvox-core/src/analy
 | Formula | Where | In words |
 |---|---|---|
 | scale in µm = sigma in voxels × voxel size | `rvox-train/src/samples.rs`, `features_key` | The size of a feature in real units. Samples of two scans are used together only when these sizes are equal. Example: 4 voxels of 2.5 µm and 2 voxels of 5 µm are both 10 µm. |
-| sigma here = sigma trained × voxel trained ÷ voxel here | `train/setup.rs`, `at_voxel_size` | A classifier that was trained on 2.5 µm voxels is used on 5 µm voxels with half the smoothing width in voxels, so that the width in µm stays the same. |
+| sigma here = sigma trained × voxel trained ÷ voxel here | `rvox-core/src/analysis.rs`, `FeatureSet::at_voxel_size` | A classifier that was trained on 2.5 µm voxels is used on 5 µm voxels with half the smoothing width in voxels, so that the width in µm stays the same. |
 | v = stored grey value ÷ max | `train/setup.rs`, `feature_window` | What the classifier sees: the stored grey value on a scale from 0 to 1, with max = 255 (8 bit) or 65535 (16 bit). The same for every scan, so the scans of a project must have the same grey scale. No window is fitted to a scan: a fitted window cut a few small bright objects down to the grey of the material below them. |
 | recall of class k = right answers of class k ÷ labelled voxels of class k | `rvox-train/src/session.rs`, `weakest_class` | Of the voxels of one class, the share that the trees recognised when they had not seen them. The class with the lowest share is shown as the weakest class. |
 | uncertainty = 1 − (p1 − p2) | `rvox-train/src/predictor.rs` | p1 and p2 are the two highest class probabilities of a voxel. 0 = sure, 1 = the two best classes are equal. |
 | colour = grey + u × (yellow − grey) | `train/overlay.rs` | The uncertainty picture: the more unsure a voxel, the more yellow. |
 | third coordinate = slice number + 0.5 | `train/brush.rs`, `voxel_point` | A brush stroke on a slice lies in the middle of the slice, because voxel i covers the range i to i + 1. |
+
+## Second pass (`rvox-train/src/context.rs`, `second.rs`)
+
+| Formula | Where | In words |
+|---|---|---|
+| q[c] = round(255 × share of class c among the trees asked) | `smooth.rs`, `tree_votes` | The vote images: one byte for each class and voxel, from the first 32 trees of the first forest. With two classes only the image of the first one is used, because the other one is its mirror. |
+| x = round(1024 × G(sigma) ∗ (q / 255)) / 1024, sigma = 2, 4, 8 voxels of the open scan during the training | `context.rs`, `context_features` | The smoothed vote: how many voxels around have the class, near ones counting more. It is the feature "Smoothed" of a vote image. The rounding makes an even area exactly even on every device. |
+| x = G ∗ (m q) / G ∗ m with a mask m (1 inside, 0 outside) | `context.rs`, `mean` | The mean over the voxels of the mask only. The rounded step is put right with products, so that the rounding of a division does not matter. |
+| margin on each side = max over the scales of (halo on the copy + 1) f + f | `context.rs`, `margin` | How far around a tile the first pass must be made: 28 voxels at most, 26 as a rule. |
+| 3 parts; a stroke with more than 1/3 of the voxels of its class is cut into slabs | `second.rs`, `parts` | Cross-fitting: the votes around the strokes of one part come from a forest that was trained on the other parts. |
+| held-out share = right answers on each part, by a second forest trained on the other parts | `second.rs`, `train_second` | The figure in the line "Second pass". Neither forest saw the strokes that it is tested on. |
+| bytes of a tile = first × (4 (channels + 3) + vote bytes) + tile × 4 × context channels | `predictor.rs`, `second_bytes` | The large buffers of one tile. The side of the tile (256 at most) shrinks in steps of 32 until this is at most 2.5 GiB. |
 
 ## Honest checks (`rvox-train/src/check.rs`)
 

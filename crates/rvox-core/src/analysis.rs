@@ -656,6 +656,49 @@ impl PixelClassifier {
     }
 }
 
+/// What a program without the second pass (RVox 0.3.0 and older) shows when it opens a classifier
+/// that has one.
+const TWO_PASS_NOTE: &str = "This classifier has a second pass. It needs RVox 0.4.0 or newer";
+
+/// The file of a classifier with a second pass. The order of the fields matters: an older program
+/// reads `forest` first.
+#[derive(Serialize)]
+struct TwoPassFile<'a> {
+    forest: &'a str,
+    two_pass: &'a PixelClassifier,
+}
+
+/// The same file, to read it.
+#[derive(Deserialize)]
+struct StoredTwoPass {
+    two_pass: PixelClassifier,
+}
+
+/// The text of a classifier file (JSON).
+///
+/// A classifier with a second pass is stored under the key `two_pass`, and the first key, `forest`,
+/// holds a sentence in place of a forest. A program without the second pass stops at that key and
+/// shows the sentence in its error message; it can never use the first forest alone and give other
+/// classes without a word. A second pass that the setting does not use is left out.
+pub fn classifier_json(c: &PixelClassifier) -> serde_json::Result<String> {
+    if c.second_in_use().is_some() {
+        serde_json::to_string(&TwoPassFile { forest: TWO_PASS_NOTE, two_pass: c })
+    } else if c.second.is_some() {
+        serde_json::to_string(&PixelClassifier { second: None, ..c.clone() })
+    } else {
+        serde_json::to_string(c)
+    }
+}
+
+/// Read the text of [`classifier_json`], or of a classifier file of an older program.
+pub fn classifier_from_json(text: &[u8]) -> serde_json::Result<PixelClassifier> {
+    if text.starts_with(br#"{"forest":""#) {
+        serde_json::from_slice::<StoredTwoPass>(text).map(|f| f.two_pass)
+    } else {
+        serde_json::from_slice(text)
+    }
+}
+
 /// Class names that the object rules give (`ObjectRecord::class`).
 pub const CLASS_PARTICLE: &str = "particle";
 pub const CLASS_CLUMP: &str = "clump";

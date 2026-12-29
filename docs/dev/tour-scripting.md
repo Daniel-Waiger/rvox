@@ -404,6 +404,10 @@ project made with `--debris`; `analysis-count-draft.tour` then shows that the dr
 after a new start. `count-draft.png` is the two `m09-count-draft*` shots joined with
 `rvox compose`.
 
+`analysis-smooth.tour` shows "Smooth the result" on the phantom. `analysis-second-pass.tour` trains a
+second pass on the scans of `cargo run --release -p rvox-app --example make_shells_scan -- <folder>`,
+two scans of hollow objects that only their core tells apart; its top says how to run it.
+
 `analysis-lock-hold.tour`, `analysis-lock.tour` and `analysis-lock-free.tour` run two programs
 on one project; the top of `analysis-lock.tour` says in which order.
 
