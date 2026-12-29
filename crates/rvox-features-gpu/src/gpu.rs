@@ -494,8 +494,8 @@ impl GpuFeatures {
         Ok(output)
     }
 
-    /// Copy the feature buffer of a tile to the CPU, one block per channel.
-    pub(crate) fn read_back(&self, tile: &GpuFeatureTile) -> Result<Vec<BlockF32>> {
+    /// Copy the feature buffer of a tile to the CPU, one block per channel. It waits for the GPU.
+    pub fn read_back(&self, tile: &GpuFeatureTile) -> Result<Vec<BlockF32>> {
         let voxels = tile.voxels as usize;
         let bytes = voxels as u64 * tile.channels as u64 * 4;
 

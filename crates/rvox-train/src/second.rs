@@ -32,7 +32,6 @@
 
 use crate::check::{Confusion, answer, stroke_groups};
 use crate::compute::Compute;
-use crate::context::{context_features, votes_box};
 use crate::predictor::Predictor;
 use rvox_core::{
     BitMask, CancelToken, ClassDef, Error, FeatureSet, Forest, IntensityWindow, Neighbours, PixelClassifier, Progress, Result, SecondPass, TrainingInfo,
@@ -146,8 +145,7 @@ fn context_rows(first: &Predictor, source: &SecondSource, which: &[usize], chann
         let low = [0, 1, 2].map(|a| members.iter().map(|&k| place(k)[a]).min().unwrap_or(0));
         let high = [0, 1, 2].map(|a| members.iter().map(|&k| place(k)[a]).max().unwrap_or(0) + 1);
         let core = VoxelBox::new(low, [0, 1, 2].map(|a| high[a] - low[a]));
-        let (votes, _) = first.votes(&source.volume, votes_box(core, &source.context, source.volume.dims()), None, cancel)?;
-        let blocks = context_features(&votes, core, &source.context, mask, cancel)?;
+        let blocks = first.context(&source.volume, core, &source.context, mask, cancel)?;
         debug_assert_eq!(blocks.len(), channels);
         for &k in members {
             let [x, y, z] = [0, 1, 2].map(|a| place(k)[a] - low[a]);
@@ -197,8 +195,16 @@ pub fn train_second(
             Some(at)
         })
         .collect();
+    let done = || {
+        if let Some(p) = progress {
+            p.add(1);
+        }
+    };
+    // Time of the first forests, of their votes, and of the rest, for the log.
+    let mut spent = [std::time::Duration::ZERO; 3];
     for part in 0..folds {
         cancel.check()?;
+        let start = Instant::now();
         let mut set = TrainingSet { num_features: channels, num_classes: classes.len(), x: Vec::new(), y: Vec::new() };
         for (source, &first) in sources.iter().zip(&first_of) {
             for (i, row) in source.x.chunks_exact(channels.max(1)).enumerate() {
@@ -209,6 +215,8 @@ pub fn train_second(
             }
         }
         let forest = rvox_forest::train(&set, &TrainOptions { seed: opts.seed.wrapping_add(1000 * (part as u64 + 1)), ..opts.clone() }, cancel)?.forest;
+        spent[0] += start.elapsed();
+        let start = Instant::now();
         for (source, &first) in sources.iter().zip(&first_of) {
             let which: Vec<usize> = (0..source.points.len()).filter(|i| part_of[first + i] == part).collect();
             if which.is_empty() {
@@ -222,15 +230,10 @@ pub fn train_second(
                 x[at + channels..at + all_channels].copy_from_slice(&row);
             }
         }
-        if let Some(p) = progress {
-            p.add(1);
-        }
+        spent[1] += start.elapsed();
+        done();
     }
-    let done = || {
-        if let Some(p) = progress {
-            p.add(1);
-        }
-    };
+    let start = Instant::now();
     let y: Vec<u8> = points.iter().map(|p| p.2).collect();
     // The figure: each part is tested with a forest of the other parts.
     let mut confusion = Confusion::new(classes.len());
@@ -255,6 +258,8 @@ pub fn train_second(
     }
     let trained = rvox_forest::train(&TrainingSet { num_features: all_channels, num_classes: classes.len(), x, y }, opts, cancel)?;
     done();
+    spent[2] = start.elapsed();
+    log::debug!("second pass: first forests {:.2} s, votes and context {:.2} s, second forests {:.2} s", spent[0].as_secs_f32(), spent[1].as_secs_f32(), spent[2].as_secs_f32());
     let second = SecondPass {
         context: open.context.clone(),
         forest: trained.forest,

@@ -3,9 +3,9 @@
 use super::forest::{ScanForest, TileInput, label_bytes, row_pitch, vote_bytes, vote_words};
 use super::smooth::Smoother;
 use super::{Done, Shared, block_of, extent, show_labels};
-use crate::context::votes_box;
+use crate::context::{finish, votes_box};
 use crate::smooth::{Votes, grow};
-use rvox_core::{BitMask, Block, CancelToken, Dims, Error, FeatureSet, Forest, IntensityWindow, Result, SecondPass, Volume, VoxelBox};
+use rvox_core::{BitMask, Block, BlockF32, CancelToken, Dims, Error, FeatureSet, Forest, IntensityWindow, Result, SecondPass, Volume, VoxelBox};
 use rvox_features_gpu::{GpuFeatureTile, GpuFeatures, TextureVolume, VoteImages, mask_rows};
 use std::collections::VecDeque;
 use std::sync::{Arc, OnceLock};
@@ -111,17 +111,8 @@ impl CardForest {
         let values = features_of(at)?;
         let votes = self.features.work_buffer("rvox first votes", vote_bytes(at.size, self.classes), U::STORAGE | U::COPY_DST);
         self.forest.run(TileInput { features: &values.buffer, at, context: None }, at, &votes);
-        let bits = mask.map(|m| {
-            let rows = mask_rows(m, at);
-            let size = rows.len() as u64 * 4;
-            let buffer = self.device.create_buffer(&wgpu::BufferDescriptor { label: Some("rvox mask rows"), size, usage: U::STORAGE | U::COPY_DST, mapped_at_creation: false });
-            self.queue.write_buffer(&buffer, 0, bytemuck::cast_slice(&rows));
-            buffer
-        });
-        // Byte 0 of the votes of a voxel is its class, byte 1 + c the vote of class c.
-        let bytes: Vec<u32> = (1..=SecondPass::images(self.classes as usize) as u32).collect();
-        let images = VoteImages { votes: &votes, words: vote_words(self.classes), at, dims, mask: bits.as_ref() };
-        let context = self.features.compute_votes_to_buffer(&images, &bytes, out, &second.context)?;
+        let bits = mask.map(|m| self.mask_buffer(m, at));
+        let context = self.features.compute_votes_to_buffer(&self.images(&votes, at, dims, bits.as_ref()), &self.image_bytes(), out, &second.context)?;
         last.run(TileInput { features: &values.buffer, at, context: Some((&context.buffer, &votes, mask.is_some())) }, out, to);
         self.features.recycle(values);
         self.features.recycle(context);
@@ -141,6 +132,28 @@ impl CardForest {
     /// The votes of the last pass for the voxels of `at`, read back: for the slices on screen,
     /// which are smoothed on the processor, and for the training of a second pass.
     pub(crate) fn votes(&self, volume: &Volume, at: VoxelBox, set: &FeatureSet, window: IntensityWindow, mask: Option<&BitMask>, cancel: &CancelToken) -> Result<Votes> {
+        Ok(self.votes_and(volume, at, set, window, mask, None, cancel)?.0)
+    }
+
+    /// The context features of the voxels of `core` with the votes of this one-pass classifier.
+    pub(crate) fn context(&self, volume: &Volume, core: VoxelBox, set: &FeatureSet, window: IntensityWindow, context: &FeatureSet, mask: Option<&BitMask>, cancel: &CancelToken) -> Result<Vec<BlockF32>> {
+        let at = votes_box(core, context, volume.dims());
+        let (votes, smoothed) = self.votes_and(volume, at, set, window, mask, Some((core, context)), cancel)?;
+        Ok(finish(&votes, core, context.channels(), smoothed, mask.is_some()))
+    }
+
+    /// [`votes`](Self::votes), and the smoothed vote images of a box within `at`.
+    #[allow(clippy::too_many_arguments)]
+    fn votes_and(
+        &self,
+        volume: &Volume,
+        at: VoxelBox,
+        set: &FeatureSet,
+        window: IntensityWindow,
+        mask: Option<&BitMask>,
+        context: Option<(VoxelBox, &FeatureSet)>,
+        cancel: &CancelToken,
+    ) -> Result<(Votes, Vec<BlockF32>)> {
         cancel.check()?;
         let CardForest { device, queue, classes, .. } = self;
         let last = self.voting()?;
@@ -161,6 +174,14 @@ impl CardForest {
             return Err(Error::Gpu(format!("the votes of a part of the scan could not be made: {e}")));
         }
         made?;
+        let smoothed = match context {
+            Some((core, context)) => {
+                let bits = mask.map(|m| self.mask_buffer(m, at));
+                let smoothed = self.features.compute_votes_to_buffer(&self.images(&votes, at, volume.dims(), bits.as_ref()), &self.image_bytes(), core, context)?;
+                self.features.read_back(&smoothed)?
+            }
+            None => Vec::new(),
+        };
         wait_for(device, &state)?;
         let data = staging.slice(..).get_mapped_range().map_err(|e| Error::Gpu(format!("could not map the votes: {e}")))?;
         let n = at.voxels();
@@ -173,7 +194,26 @@ impl CardForest {
                 out[c * n + v] = bytes[1 + c];
             }
         }
-        Ok(Votes { at, classes, own, votes: out })
+        Ok((Votes { at, classes, own, votes: out }, smoothed))
+    }
+
+    /// The mask of the voxels of a box, for `VoteImages`.
+    fn mask_buffer(&self, mask: &BitMask, at: VoxelBox) -> wgpu::Buffer {
+        use wgpu::BufferUsages as U;
+        let rows = mask_rows(mask, at);
+        let size = rows.len() as u64 * 4;
+        let buffer = self.device.create_buffer(&wgpu::BufferDescriptor { label: Some("rvox mask rows"), size, usage: U::STORAGE | U::COPY_DST, mapped_at_creation: false });
+        self.queue.write_buffer(&buffer, 0, bytemuck::cast_slice(&rows));
+        buffer
+    }
+
+    /// The vote images in the votes of a voxel: byte 0 is its class, byte 1 + c the vote of class c.
+    fn image_bytes(&self) -> Vec<u32> {
+        (1..=SecondPass::images(self.classes as usize) as u32).collect()
+    }
+
+    fn images<'a>(&self, votes: &'a wgpu::Buffer, at: VoxelBox, dims: Dims, mask: Option<&'a wgpu::Buffer>) -> VoteImages<'a> {
+        VoteImages { votes, words: vote_words(self.classes), at, dims, mask }
     }
 }
 

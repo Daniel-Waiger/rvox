@@ -16,13 +16,23 @@ fn add_context(voxel: u32, voxels: u32, from_voxel: u32, v: ptr<function, array<
         let at = IMAGE_CHANNELS + image * (1u + SCALES);
         (*v)[at] = f32(q) * (1.0 / 255.0);
         for (var scale = 0u; scale < SCALES; scale++) {
-            var x = smoothed[(image * SCALES + scale) * voxels + voxel];
+            let x = smoothed[(image * SCALES + scale) * voxels + voxel] * 1024.0;
+            var steps = floor(x + 0.5);
             if (params.masked != 0u) {
-                // The mean over the voxels of the mask.
+                // The mean over the voxels of the mask, `x / m`. Cards round a division in their
+                // own way, so the step is then put right with products: see `mean` in `context.rs`.
                 let m = smoothed[(IMAGES * SCALES + scale) * voxels + voxel];
-                x = select(0.0, x / m, m > 0.0);
+                steps = 0.0;
+                if (m > 0.0) {
+                    steps = floor(x / m + 0.5);
+                    if ((steps - 0.5) * m > x) {
+                        steps -= 1.0;
+                    } else if ((steps + 0.5) * m <= x) {
+                        steps += 1.0;
+                    }
+                }
             }
-            (*v)[at + 1u + scale] = floor(x * 1024.0 + 0.5) * (1.0 / 1024.0);
+            (*v)[at + 1u + scale] = steps * (1.0 / 1024.0);
         }
     }
 }

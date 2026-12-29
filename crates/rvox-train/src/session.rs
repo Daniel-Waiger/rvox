@@ -4,15 +4,17 @@ use crate::check::{self, OwnRows, Score, stroke_groups};
 use crate::compute::Compute;
 use crate::predictor::{Prediction, Predictor};
 use crate::samples::{ScanSamples, features_key};
+use crate::second::{SecondSource, SecondTrained, VotesFrom, strokes_of, train_second};
 use rvox_core::{
-    BitMask, Block, CancelToken, ClassDef, Error, FeatureSet, IntensityWindow, Neighbours, PixelClassifier, Progress, Result,
+    BitMask, Block, CancelToken, ClassDef, Error, FeatureSet, IntensityWindow, Neighbours, PixelClassifier, Progress, Result, SecondPass,
     TrainingInfo, Volume, VoxelBox,
 };
 use rvox_features_gpu::GpuFeatures;
 use rvox_core::Forest;
 use rvox_forest::{TrainOptions, TrainingSet};
 use rvox_labels::LabelVolume;
-use std::path::Path;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Instant;
@@ -39,12 +41,29 @@ pub struct TrainReport {
     pub skipped_scans: Vec<String>,
 }
 
+/// What one training of the second pass did.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SecondReport {
+    /// Share of correct answers on held-out strokes (0..1).
+    pub held_out_accuracy: Option<f32>,
+    /// Index of the class that was recognised worst.
+    pub weakest_class: Option<usize>,
+    pub seconds: f32,
+    /// Scans that trained the first pass but not the second one, and why.
+    pub skipped_scans: Vec<(String, String)>,
+}
+
 /// What finished since the last [`Session::poll`].
 #[derive(Debug)]
 pub enum SessionEvent {
+    /// A training of the first pass.
     Trained(TrainReport),
     TrainFailed(String),
-    Predicted { region: VoxelBox, prediction: Prediction },
+    /// A training of the second pass: predictions use it from now on.
+    SecondTrained(SecondReport),
+    SecondFailed(String),
+    /// `first_only`: the classes of the first pass of a classifier that has two.
+    Predicted { region: VoxelBox, first_only: bool, prediction: Prediction },
     PredictFailed(String),
     /// A score of [`Session::check_strokes`] or [`Session::score_scan`] is ready.
     Checked(Box<CheckReport>),
@@ -70,12 +89,27 @@ pub enum CheckKind {
 /// A score and its origin.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CheckReport {
-    /// Radius of "Smooth the result" that the score was made with; 0: not smoothed.
-    pub smoothing: u32,
+    /// "Use the neighbours" that the score was made with.
+    pub neighbours: Neighbours,
     pub kind: CheckKind,
     pub score: Score,
     /// Scans whose rows were not used in a training (other features or classes).
     pub skipped_scans: Vec<String>,
+}
+
+/// Loads a scan and makes its mask.
+pub type LoadScan = Arc<dyn Fn(&CancelToken) -> Result<(Volume, Option<BitMask>)> + Send + Sync>;
+
+/// Another scan of the project with painted voxels. The second pass and the smoothing need the
+/// voxels around the painted ones, so the stored rows are not enough and the scan is loaded.
+#[derive(Clone)]
+pub struct OtherScan {
+    pub scan: String,
+    /// Its label file.
+    pub labels: PathBuf,
+    /// Changes when `load` would give something else (another mask, another voxel size).
+    pub key: String,
+    pub load: LoadScan,
 }
 
 /// The painted voxels of another scan, to score the classifier on them.
@@ -83,48 +117,69 @@ pub struct ScanCheck {
     /// The stored rows of that scan.
     pub target: ScanSamples,
     /// The label file of that scan, for the number of its strokes.
-    pub labels: std::path::PathBuf,
+    pub labels: PathBuf,
     /// The classifier of the session saw the scan: train again without it.
     pub retrain: Option<Retrain>,
-    /// Loads the scan and makes its mask. Used with "Smooth the result" only.
-    pub load: Option<LoadScan>,
+    /// The scan itself. Used when the classifier uses the neighbours.
+    pub scan: Option<OtherScan>,
 }
 
-/// See [`ScanCheck::load`].
-pub type LoadScan = Box<dyn FnOnce(&CancelToken) -> Result<(Volume, Option<BitMask>)> + Send>;
+type Loaded = Arc<(Volume, Option<Arc<BitMask>>)>;
+/// Scans of [`OtherScan`] that stay open, with the key that they were loaded with. Only those
+/// that are mapped from the cache file: they take no memory of their own.
+type OpenScans = Arc<Mutex<HashMap<String, (String, Loaded)>>>;
 
-/// How a score classifies voxels when the result is smoothed: with their neighbours, as a
-/// prediction does.
+fn open_scan(open: &OpenScans, other: &OtherScan, cancel: &CancelToken) -> Result<Loaded> {
+    let known = open.lock().unwrap_or_else(PoisonError::into_inner).get(&other.scan).filter(|(key, _)| *key == other.key).map(|k| k.1.clone());
+    if let Some(l) = known {
+        return Ok(l);
+    }
+    let (volume, mask) = (other.load)(cancel)?;
+    let mapped = volume.is_mapped();
+    let loaded: Loaded = Arc::new((volume, mask.map(Arc::new)));
+    if mapped {
+        open.lock().unwrap_or_else(PoisonError::into_inner).insert(other.scan.clone(), (other.key.clone(), loaded.clone()));
+    }
+    Ok(loaded)
+}
+
+/// What the trainings and scores that look at the neighbours need besides rows of features.
+#[derive(Clone)]
 struct Spatial {
     classes: Vec<ClassDef>,
+    /// In voxels of `voxel_um`, those of the open scan.
     features: FeatureSet,
+    voxel_um: f64,
     window: IntensityWindow,
     neighbours: Neighbours,
     compute: Compute,
+    open: OpenScans,
 }
 
 /// Side of the boxes in which the voxels of a score are classified.
 const SCORE_BOX: u32 = 32;
 
 impl Spatial {
-    fn smoothing(&self) -> u32 {
-        self.neighbours.smoothing()
-    }
-
-    /// The class index of each voxel of `at` (inside the mask) in the answer of `forest`.
-    fn classes_at(&self, forest: &Forest, volume: &Volume, mask: Option<&BitMask>, at: &[[u32; 3]], cancel: &CancelToken) -> Result<Vec<usize>> {
-        let classifier = PixelClassifier {
+    /// A classifier with these forests for data with voxels of `voxel_um`. The second pass is used
+    /// when there is one.
+    fn classifier(&self, forest: &Forest, second: Option<SecondPass>, voxel_um: f64) -> PixelClassifier {
+        PixelClassifier {
             name: String::new(),
             version: 0,
             classes: self.classes.iter().take(forest.num_classes as usize).cloned().collect(),
             features: self.features.clone(),
             forest: forest.clone(),
-            trained_voxel_um: smallest_voxel_um(volume),
+            trained_voxel_um: self.voxel_um,
             training: TrainingInfo::default(),
-            neighbours: self.neighbours,
-            second: None,
-        };
-        let predictor = Predictor::new(&classifier, &self.compute, self.window)?;
+            neighbours: if second.is_some() { self.neighbours } else { self.neighbours.first_pass_only() },
+            second,
+        }
+        .at_voxel_size(voxel_um)
+    }
+
+    /// The class index of each voxel of `at` (inside the mask) in the answer of a classifier.
+    fn classes_at(&self, classifier: &PixelClassifier, volume: &Volume, mask: Option<&BitMask>, at: &[[u32; 3]], cancel: &CancelToken) -> Result<Vec<usize>> {
+        let predictor = Predictor::new(classifier, &self.compute, self.window)?;
         // The voxels of one block are classified together, in the box around them.
         let mut blocks: std::collections::BTreeMap<[u32; 3], Vec<usize>> = Default::default();
         for (i, p) in at.iter().enumerate() {
@@ -143,6 +198,52 @@ impl Spatial {
         }
         Ok(out)
     }
+
+    /// The painted voxels of another scan as a source of the second pass, with its features in
+    /// the voxels of that scan.
+    fn source_of(&self, other: &OtherScan, cancel: &CancelToken) -> Result<SecondSource> {
+        let loaded = open_scan(&self.open, other, cancel)?;
+        let (volume, mask) = (&loaded.0, &loaded.1);
+        let stored = LabelVolume::load(&other.labels)?;
+        if stored.dims() != volume.dims() {
+            return Err(Error::invalid("its painted voxels do not fit its data"));
+        }
+        let inside = |[x, y, z]: [u32; 3]| mask.as_ref().is_none_or(|m| m.get(x, y, z));
+        let mut points = stored.sample_where(MAX_PER_CLASS, SAMPLE_SEED, inside);
+        points.retain(|&(_, class)| usize::from(class) < self.classes.len());
+        let painted: Vec<([u32; 3], u8)> = stored.labelled().into_iter().filter(|p| inside(p.0)).collect();
+        let voxel = smallest_voxel_um(volume);
+        let features = self.features.at_voxel_size(self.voxel_um, voxel);
+        let at: Vec<[u32; 3]> = points.iter().map(|p| p.0).collect();
+        Ok(SecondSource {
+            scan: other.scan.clone(),
+            volume: volume.clone(),
+            mask: mask.clone(),
+            x: rvox_features::sample_features(volume, &features, self.window, &at, cancel)?,
+            features,
+            context: SecondPass::new_context(self.features.neighbourhood).at_voxel_size(self.voxel_um, voxel),
+            strokes: strokes_of(&points, &painted),
+            points,
+        })
+    }
+
+    /// The sources of other scans; those that cannot be used, with the reason.
+    fn sources_of(&self, others: &[OtherScan], cancel: &CancelToken) -> Result<(Vec<SecondSource>, Vec<(String, String)>)> {
+        let (mut sources, mut skipped) = (Vec::new(), Vec::new());
+        for other in others {
+            match self.source_of(other, cancel) {
+                Ok(s) if s.points.is_empty() => {}
+                Ok(s) => sources.push(s),
+                Err(Error::Cancelled) => return Err(Error::Cancelled),
+                Err(e) => skipped.push((other.scan.clone(), e.to_string())),
+            }
+        }
+        Ok((sources, skipped))
+    }
+
+    fn train_second(&self, sources: &[SecondSource], opts: &TrainOptions, progress: Option<&Progress>, cancel: &CancelToken) -> Result<SecondTrained> {
+        train_second(sources, &self.classes, self.window, opts, &self.compute, VotesFrom::OtherParts, progress, cancel)
+    }
 }
 
 /// The training of a classifier that leaves one scan out.
@@ -151,6 +252,8 @@ pub struct Retrain {
     pub own: bool,
     /// Stored rows of the other scans that take part (not of the scan that is scored).
     pub others: Vec<ScanSamples>,
+    /// The same scans, for the second pass.
+    pub scans: Vec<OtherScan>,
 }
 
 /// A running background job. Dropping it cancels it.
@@ -177,17 +280,22 @@ struct Trained {
     outcome: std::result::Result<(PixelClassifier, TrainReport), String>,
 }
 
+/// What the thread of the second pass sends back.
+type SecondOutcome = std::result::Result<(SecondPass, SecondReport), String>;
+
 struct Predicted {
     /// Version of the classifier that was used.
     classifier: u64,
+    first_only: bool,
     region: VoxelBox,
     outcome: Result<Prediction>,
 }
 
-/// The predictor of the newest classifier, kept between calls.
+/// The predictors of the newest classifier, kept between calls: of the whole classifier, and of
+/// its first pass alone when it has two.
 #[derive(Default)]
 struct PredictorCache {
-    ready: Option<(u64, Option<wgpu::Device>, Arc<Predictor>)>,
+    ready: [Option<(u64, Option<wgpu::Device>, Arc<Predictor>)>; 2],
     pipelines: Option<(wgpu::Device, Arc<GpuFeatures>)>,
 }
 
@@ -199,7 +307,8 @@ pub struct Session {
     features: FeatureSet,
     window: IntensityWindow,
     labels: LabelVolume,
-    /// "Use the neighbours": of the classifier of the session and of the next training.
+    /// "Use the neighbours" as the user set it. The classifier has the setting that it can follow:
+    /// without a second pass that is trained, the one of its first pass.
     neighbours: Neighbours,
     /// Only voxels of the mask train and get a class.
     inside: Option<Arc<BitMask>>,
@@ -210,6 +319,9 @@ pub struct Session {
     /// Goes up whenever the classifier changes.
     classifier_version: u64,
     train_job: Option<Job<Trained>>,
+    second_job: Option<Job<SecondOutcome>>,
+    second_progress: Progress,
+    open: OpenScans,
     predict_job: Option<Job<Predicted>>,
     check_job: Option<Job<std::result::Result<CheckReport, String>>>,
     check_progress: Progress,
@@ -241,6 +353,9 @@ impl Session {
             classifier: None,
             classifier_version: 0,
             train_job: None,
+            second_job: None,
+            second_progress: Progress::default(),
+            open: OpenScans::default(),
             predict_job: None,
             check_job: None,
             check_progress: Progress::default(),
@@ -289,6 +404,7 @@ impl Session {
         } else if classes.len() != self.classes.len() {
             // New classes at the end: a running training does not know them.
             self.train_job = None;
+            self.second_job = None;
         }
         self.classes = classes;
         if let Some(c) = &mut self.classifier
@@ -375,20 +491,34 @@ impl Session {
     }
 
     /// "Use the neighbours" from now on, also for the classifier there is: its trees stay, its
-    /// predictions and checks are of the setting before.
+    /// predictions and checks are of the setting before. A second pass that was trained stays in
+    /// the classifier when it is switched off, and is used again when it is switched on.
     pub fn set_neighbours(&mut self, neighbours: Neighbours) {
         if neighbours == self.neighbours {
             return;
         }
         self.neighbours = neighbours;
-        if let Some(c) = &mut self.classifier
-            && c.neighbours != neighbours
-        {
-            c.neighbours = neighbours;
+        self.check_job = None;
+        if !neighbours.second_pass() {
+            self.second_job = None;
+        }
+        self.follow_setting();
+    }
+
+    /// Give the classifier the part of the setting that it can follow.
+    fn follow_setting(&mut self) {
+        let Some(c) = &mut self.classifier else { return };
+        let can = if c.second.is_some() { self.neighbours } else { self.neighbours.first_pass_only() };
+        if c.neighbours != can {
+            c.neighbours = can;
             self.classifier_version += 1;
             self.predict_job = None;
-            self.check_job = None;
         }
+    }
+
+    /// The setting asks for a second pass and the classifier has none that is trained.
+    pub fn second_missing(&self) -> bool {
+        self.neighbours.second_pass() && self.classifier.as_ref().is_some_and(|c| c.second.is_none())
     }
 
     /// Use only the voxels of a mask of the size of the volume from now on: painted voxels
@@ -457,14 +587,9 @@ impl Session {
         // Dropping a job cancels it. A preview of the old classifier is of no use now.
         self.predict_job = None;
         self.train_job = None;
+        self.second_job = None;
 
-        let source = RowSource {
-            scan: self.scan.clone(),
-            volume: self.volume.clone(),
-            features: self.features.clone(),
-            window: self.window,
-            classes: self.classes.len(),
-        };
+        let source = self.row_source();
         let classes = self.classes.clone();
         let version = self.version;
         let known = self.rows.as_ref().filter(|r| r.0 == version).map(|r| r.1.clone());
@@ -498,14 +623,82 @@ impl Session {
         }
     }
 
+    /// Train the second pass of the classifier in a background thread (module `second`), on this
+    /// scan's labels and those of the `others` that trained the first pass. Call it after a
+    /// training of the first pass; a newer training of that replaces it. The result is
+    /// [`SessionEvent::SecondTrained`].
+    pub fn train_second(&mut self, others: Vec<OtherScan>, opts: TrainOptions, compute: &Compute) {
+        self.second_job = None;
+        let Some(classifier) = &self.classifier else {
+            self.waiting.push(SessionEvent::SecondFailed("Train the first pass first.".into()));
+            return;
+        };
+        let used = &classifier.training.datasets;
+        let others: Vec<OtherScan> = others.into_iter().filter(|o| o.scan != self.scan && used.contains(&o.scan)).collect();
+        // Scans whose rows trained the first pass and that cannot be loaded.
+        let unknown: Vec<(String, String)> = used
+            .iter()
+            .filter(|s| **s != self.scan && others.iter().all(|o| o.scan != **s))
+            .map(|s| (s.clone(), "it cannot be loaded".to_string()))
+            .collect();
+        let own = self.own_source();
+        let spatial = self.spatial(compute);
+        let progress = Progress::default();
+        self.second_progress = progress.clone();
+        let cancel = CancelToken::new();
+        let stop = cancel.clone();
+        let (send, result) = channel();
+        let spawned = std::thread::Builder::new().name("rvox-train-2".into()).spawn(move || {
+            let job = rvox_session::Job::start("train the second pass");
+            let outcome = (|| {
+                let started = Instant::now();
+                let mut sources = vec![own.make(&stop).map_err(failed)?];
+                let (more, mut skipped) = spatial.sources_of(&others, &stop).map_err(failed)?;
+                sources.extend(more);
+                skipped.extend(unknown);
+                let trained = spatial.train_second(&sources, &opts, Some(&progress), &stop).map_err(failed)?;
+                let report = SecondReport {
+                    held_out_accuracy: trained.second.held_out_accuracy,
+                    weakest_class: weakest_class(&trained.confusion, spatial.classes.len()),
+                    seconds: started.elapsed().as_secs_f32(),
+                    skipped_scans: skipped,
+                };
+                Ok((trained.second, report))
+            })();
+            job.result(&outcome);
+            let _ = send.send(outcome);
+        });
+        match spawned {
+            Ok(_) => self.second_job = Some(Job { cancel, result }),
+            Err(e) => self.waiting.push(SessionEvent::SecondFailed(format!("The training of the second pass could not start: {e}"))),
+        }
+    }
+
+    /// The second pass is in training.
+    pub fn is_training_second(&self) -> bool {
+        self.second_job.is_some()
+    }
+
+    /// Share of the training of the second pass that is done.
+    pub fn second_progress(&self) -> Option<f32> {
+        self.second_job.as_ref().filter(|_| self.second_progress.total() > 0).map(|_| self.second_progress.fraction())
+    }
+
+    /// What a thread needs to make the painted voxels of this scan a source of the second pass.
+    fn own_source(&self) -> OwnSource {
+        let rows = self.rows.as_ref().filter(|r| r.0 == self.version).map(|r| r.1.clone());
+        OwnSource { rows, source: self.row_source(), points: self.points(), labels: self.labels.clone(), inside: self.inside.clone() }
+    }
+
     /// Start a score on held-out strokes in a background thread: the painted areas of this
     /// scan are split into groups of strokes; each group in turn is left out of a training
     /// (on the rest and on `others`) and classified. A newer check replaces an older one.
     /// Training and prediction go on. The result is [`SessionEvent::Checked`].
     ///
-    /// With "Smooth the result" the held-out voxels are classified as a prediction classifies
-    /// them, with their neighbours, on `compute`.
-    pub fn check_strokes(&mut self, others: Vec<ScanSamples>, opts: TrainOptions, compute: &Compute) {
+    /// With "Use the neighbours" the held-out voxels are classified as a prediction classifies
+    /// them, on `compute`. With a second pass each training is one of both passes, without the
+    /// held-out strokes; `scans` are the other scans for it.
+    pub fn check_strokes(&mut self, others: Vec<ScanSamples>, scans: Vec<OtherScan>, opts: TrainOptions, compute: &Compute) {
         self.check_job = None;
         let source = self.row_source();
         let version = self.version;
@@ -535,9 +728,9 @@ impl Session {
                     .collect();
             cancel.check().map_err(check_failed)?;
             let groups = stroke_groups(&voxels);
-            let of: std::collections::HashMap<[u32; 3], u32> = voxels.iter().zip(&groups).map(|(v, &g)| (v.0, g)).collect();
+            let of: HashMap<[u32; 3], u32> = voxels.iter().zip(&groups).map(|(v, &g)| (v.0, g)).collect();
             // Numbers from 0 again, over the strokes that the sample holds.
-            let mut number = std::collections::HashMap::new();
+            let mut number = HashMap::new();
             let stroke_of_row: Vec<u32> = points
                 .iter()
                 .map(|p| {
@@ -560,15 +753,44 @@ impl Session {
                 }
             }
             let own = OwnRows { samples: &rows, stroke_of_row: &stroke_of_row };
+            // The other scans train the second pass of every fold.
+            let mut sources = Vec::new();
+            if spatial.neighbours.second_pass() {
+                let scans: Vec<OtherScan> = scans.into_iter().filter(|s| used.iter().any(|u| u.scan == s.scan)).collect();
+                let (more, skipped) = spatial.sources_of(&scans, cancel).map_err(check_failed)?;
+                sources = more;
+                skipped_scans.extend(skipped.into_iter().map(|s| s.0));
+            }
+            let sources = std::cell::RefCell::new(sources);
             let answers = |forest: &Forest, held: &[usize]| {
-                if spatial.smoothing() == 0 {
+                if spatial.neighbours.is_off() {
                     return check::row_answers(forest, &rows, held, cancel);
                 }
+                let second = if spatial.neighbours.second_pass() {
+                    let left_out: std::collections::HashSet<usize> = held.iter().copied().collect();
+                    let kept: Vec<usize> = (0..points.len()).filter(|i| !left_out.contains(i)).collect();
+                    let mut sources = sources.borrow_mut();
+                    sources.insert(0, SecondSource {
+                        scan: source.scan.clone(),
+                        volume: source.volume.clone(),
+                        mask: inside.clone(),
+                        features: source.features.clone(),
+                        context: SecondPass::new_context(source.features.neighbourhood),
+                        points: kept.iter().map(|&i| points[i]).collect(),
+                        x: kept.iter().flat_map(|&i| rows.x[i * channels..(i + 1) * channels].iter().copied()).collect(),
+                        strokes: kept.iter().map(|&i| stroke_of_row[i]).collect(),
+                    });
+                    let trained = spatial.train_second(&sources, &opts, None, cancel);
+                    sources.remove(0);
+                    Some(trained?.second)
+                } else {
+                    None
+                };
                 let at: Vec<[u32; 3]> = held.iter().map(|&row| points[row].0).collect();
-                spatial.classes_at(forest, &source.volume, inside.as_deref(), &at, cancel)
+                spatial.classes_at(&spatial.classifier(forest, second, spatial.voxel_um), &source.volume, inside.as_deref(), &at, cancel)
             };
             let score = check::held_out(own, &used, source.classes, channels, &opts, cancel, &progress, &answers).map_err(check_failed)?;
-            Ok(CheckReport { kind: CheckKind::Strokes, score, skipped_scans, smoothing: spatial.smoothing() })
+            Ok(CheckReport { kind: CheckKind::Strokes, score, skipped_scans, neighbours: spatial.neighbours })
         });
     }
 
@@ -576,8 +798,8 @@ impl Session {
     /// background thread. When the classifier was trained on that scan, `job.retrain` says
     /// what to train a new one on, without that scan.
     ///
-    /// With "Smooth the result" the stored rows are not enough (the neighbours are needed): the
-    /// scan is loaded with `job.load` and its painted voxels are classified on `compute`.
+    /// With "Use the neighbours" the stored rows are not enough: the scan `job.scan` is loaded and
+    /// its painted voxels are classified on `compute`, with all that a prediction does.
     pub fn score_scan(&mut self, job: ScanCheck, opts: TrainOptions, compute: &Compute) {
         self.check_job = None;
         let source = self.row_source();
@@ -589,10 +811,12 @@ impl Session {
         let known = self.rows.as_ref().filter(|r| r.0 == version).map(|r| r.1.clone());
         let points = if job.retrain.as_ref().is_some_and(|r| r.own) && known.is_none() { self.points() } else { Vec::new() };
         self.check_progress = Progress::default();
-        let spatial = self.spatial(compute);
+        // The setting that the classifier follows: its second pass may not be trained.
+        let spatial = Spatial { neighbours: classifier.neighbours, ..self.spatial(compute) };
+        let own_source = self.own_source();
         self.start_check(move |cancel| {
             let started = Instant::now();
-            let ScanCheck { target, labels, retrain, load } = job;
+            let ScanCheck { target, labels, retrain, scan } = job;
             let channels = source.features.channels();
             let key = features_key(&source.features, smallest_voxel_um(&source.volume));
             let classes = classifier.classes.len();
@@ -620,8 +844,8 @@ impl Session {
                 }
             }
             let mut skipped_scans = Vec::new();
-            let (forest, trained_again_on) = match retrain {
-                None => (classifier.forest.clone(), None),
+            let (forest, second, trained_again_on) = match retrain {
+                None => (classifier.forest.clone(), classifier.second_in_use().cloned(), None),
                 Some(plan) => {
                     let mut x = Vec::new();
                     let mut y = Vec::new();
@@ -651,23 +875,38 @@ impl Session {
                     }
                     let set = TrainingSet { num_features: channels, num_classes: classes, x, y };
                     let trained = rvox_forest::train(&set, &opts, cancel).map_err(check_failed)?;
-                    (trained.forest, Some(scans))
+                    let second = if spatial.neighbours.second_pass() {
+                        let mut sources = Vec::new();
+                        if plan.own {
+                            sources.push(own_source.make(cancel).map_err(check_failed)?);
+                        }
+                        let wanted: Vec<OtherScan> = plan.scans.into_iter().filter(|s| s.scan != target.scan && scans.contains(&s.scan)).collect();
+                        let (more, skipped) = spatial.sources_of(&wanted, cancel).map_err(check_failed)?;
+                        sources.extend(more);
+                        skipped_scans.extend(skipped.into_iter().map(|s| s.0));
+                        Some(spatial.train_second(&sources, &opts, None, cancel).map_err(check_failed)?.second)
+                    } else {
+                        None
+                    };
+                    (trained.forest, second, Some(scans))
                 }
             };
-            let confusion = if spatial.smoothing() == 0 {
+            let confusion = if spatial.neighbours.is_off() {
                 check::score_rows(&forest, &target, cancel).map_err(check_failed)?
             } else {
-                let load = load.ok_or("With Smooth the result on, the scan must be loaded for the score, and it cannot be.")?;
-                let (volume, mask) = load(cancel).map_err(check_failed)?;
+                let scan = scan.ok_or("With Use the neighbours on, the scan must be loaded for the score, and it cannot be.")?;
+                let loaded = open_scan(&spatial.open, &scan, cancel).map_err(check_failed)?;
+                let (volume, mask) = (&loaded.0, &loaded.1);
                 let stored = LabelVolume::load(&labels).map_err(check_failed)?;
                 if stored.dims() != volume.dims() {
                     return Err("The painted voxels of that scan do not fit its data. Open the scan and check it.".to_string());
                 }
-                let mask = mask.as_ref();
+                let mask = mask.as_deref();
                 let mut points = stored.sample_where(MAX_PER_CLASS, SAMPLE_SEED, |[x, y, z]| mask.is_none_or(|m| m.get(x, y, z)));
                 points.retain(|&(_, class)| usize::from(class) < classes);
                 let at: Vec<[u32; 3]> = points.iter().map(|p| p.0).collect();
-                let answers = spatial.classes_at(&forest, &volume, mask, &at, cancel).map_err(check_failed)?;
+                let whole = spatial.classifier(&forest, second, smallest_voxel_um(volume));
+                let answers = spatial.classes_at(&whole, volume, mask, &at, cancel).map_err(check_failed)?;
                 let mut confusion = check::Confusion::new(classes);
                 for (&(_, truth), answer) in points.iter().zip(answers) {
                     confusion.add(usize::from(truth), answer);
@@ -680,7 +919,7 @@ impl Session {
             }
             let score = Score { confusion, strokes, untested: Vec::new(), folds: 0, seconds: started.elapsed().as_secs_f32() };
             Ok(CheckReport {
-                smoothing: spatial.smoothing(),
+                neighbours: spatial.neighbours,
                 kind: CheckKind::Scan { id: target.scan.clone(), trained_again_on, rows_are_old },
                 score,
                 skipped_scans,
@@ -723,9 +962,11 @@ impl Session {
         Spatial {
             classes: self.classes.clone(),
             features: self.features.clone(),
+            voxel_um: smallest_voxel_um(&self.volume),
             window: self.window,
             neighbours: self.neighbours,
             compute: compute.clone(),
+            open: self.open.clone(),
         }
     }
 
@@ -744,6 +985,7 @@ impl Session {
     pub fn cancel(&mut self) {
         // Dropping a job cancels it and closes the channel of its result.
         self.train_job = None;
+        self.second_job = None;
         self.predict_job = None;
         self.waiting.retain(|e| matches!(e, SessionEvent::CheckFailed(_)));
     }
@@ -751,11 +993,24 @@ impl Session {
     /// Classify `region` in a background thread with the newest classifier. A newer call
     /// cancels an older one. The part of `region` outside the volume is left out.
     pub fn predict(&mut self, region: VoxelBox, compute: &Compute) {
+        self.predict_with(region, compute, false);
+    }
+
+    /// [`predict`](Self::predict) with the first pass alone, which is quicker: something to look
+    /// at until the second pass is there. (The smoothing stays when the setting has it.)
+    pub fn predict_first(&mut self, region: VoxelBox, compute: &Compute) {
+        self.predict_with(region, compute, true);
+    }
+
+    fn predict_with(&mut self, region: VoxelBox, compute: &Compute, first_only: bool) {
         self.predict_job = None;
         let fail = |s: &mut Self, text: &str| s.waiting.push(SessionEvent::PredictFailed(text.to_string()));
-        let Some(classifier) = self.classifier.clone() else {
+        let Some(mut classifier) = self.classifier.clone() else {
             return fail(self, "Train a classifier first.");
         };
+        if first_only {
+            classifier.neighbours = classifier.neighbours.first_pass_only();
+        }
         let region = region.intersect(&VoxelBox::of_dims(self.volume.dims()));
         if region.is_empty() {
             return fail(self, "The region is outside the scan.");
@@ -773,7 +1028,7 @@ impl Session {
         let (send, result) = channel();
         let spawned = std::thread::Builder::new().name("rvox-predict".into()).spawn(move || {
             let job = rvox_session::Job::start(format!("prediction of a slice, {:?} voxels", region.size));
-            let outcome = predictor_for(&predictors, &classifier, version, &compute, window)
+            let outcome = predictor_for(&predictors, &classifier, (version, first_only), &compute, window)
                 .and_then(|p| match &inside {
                     // Nothing to do for a slice without a voxel of the mask.
                     Some(m) if !m.any_in(region) => Ok(Prediction { labels: Block::new(region.size), uncertainty: None, used_gpu: p.is_gpu() }),
@@ -786,7 +1041,7 @@ impl Session {
                     Ok(p)
                 });
             job.result(&outcome);
-            let _ = send.send(Predicted { classifier: version, region, outcome });
+            let _ = send.send(Predicted { classifier: version, first_only, region, outcome });
         });
         match spawned {
             Ok(_) => self.predict_job = Some(Job { cancel, result }),
@@ -809,7 +1064,7 @@ impl Session {
                     }
                     match done.outcome {
                         Ok((mut classifier, report)) => {
-                            classifier.neighbours = self.neighbours;
+                            classifier.neighbours = self.neighbours.first_pass_only();
                             // A class may have been renamed while the training ran.
                             if let Some(now) = self.classes.get(..classifier.classes.len()) {
                                 classifier.classes = now.to_vec();
@@ -829,13 +1084,36 @@ impl Session {
                 }
             }
         }
+        if let Some(job) = &self.second_job {
+            match job.result.try_recv() {
+                Ok(done) => {
+                    self.second_job = None;
+                    match (done, &mut self.classifier) {
+                        (Ok((second, report)), Some(c)) => {
+                            c.second = Some(second);
+                            // Changes the setting of the classifier, and so its version.
+                            c.neighbours = c.neighbours.first_pass_only();
+                            self.follow_setting();
+                            events.push(SessionEvent::SecondTrained(report));
+                        }
+                        (Ok(_), None) => {}
+                        (Err(text), _) => events.push(SessionEvent::SecondFailed(text)),
+                    }
+                }
+                Err(TryRecvError::Empty) => {}
+                Err(TryRecvError::Disconnected) => {
+                    self.second_job = None;
+                    events.push(SessionEvent::SecondFailed("The training of the second pass stopped because of an internal error.".into()));
+                }
+            }
+        }
         if let Some(job) = &self.predict_job {
             match job.result.try_recv() {
                 Ok(done) => {
                     self.predict_job = None;
                     if done.classifier == self.classifier_version {
                         match done.outcome {
-                            Ok(prediction) => events.push(SessionEvent::Predicted { region: done.region, prediction }),
+                            Ok(prediction) => events.push(SessionEvent::Predicted { region: done.region, first_only: done.first_only, prediction }),
                             Err(Error::Cancelled) => {}
                             Err(e) => events.push(SessionEvent::PredictFailed(format!("The prediction failed: {e}"))),
                         }
@@ -870,7 +1148,7 @@ impl Session {
 
     /// True while there is work or an event that [`poll`](Self::poll) has not given yet.
     pub fn is_busy(&self) -> bool {
-        self.train_job.is_some() || self.predict_job.is_some() || self.check_job.is_some() || !self.waiting.is_empty()
+        self.train_job.is_some() || self.second_job.is_some() || self.predict_job.is_some() || self.check_job.is_some() || !self.waiting.is_empty()
     }
 
     /// The newest classifier; name "" and version 0 until stored in the project.
@@ -890,6 +1168,7 @@ impl Session {
         self.classifier = None;
         self.classifier_version += 1;
         self.train_job = None;
+        self.second_job = None;
         self.predict_job = None;
         self.check_job = None;
     }
@@ -917,6 +1196,38 @@ fn new_places(old: &[ClassDef], new: &[ClassDef]) -> Vec<Option<usize>> {
         }
     }
     places
+}
+
+/// The painted voxels of the open scan, for a thread that makes a source of them.
+struct OwnSource {
+    /// Known rows of the points.
+    rows: Option<ScanSamples>,
+    source: RowSource,
+    points: Vec<([u32; 3], u8)>,
+    labels: LabelVolume,
+    inside: Option<Arc<BitMask>>,
+}
+
+impl OwnSource {
+    fn make(self, cancel: &CancelToken) -> Result<SecondSource> {
+        let rows = match self.rows {
+            Some(rows) => rows,
+            None => self.source.rows(&self.points, cancel)?,
+        };
+        let inside = |[x, y, z]: [u32; 3]| self.inside.as_ref().is_none_or(|m| m.get(x, y, z));
+        let painted: Vec<([u32; 3], u8)> = self.labels.labelled().into_iter().filter(|p| usize::from(p.1) < self.source.classes && inside(p.0)).collect();
+        cancel.check()?;
+        Ok(SecondSource {
+            scan: self.source.scan,
+            volume: self.source.volume,
+            mask: self.inside.clone(),
+            context: SecondPass::new_context(self.source.features.neighbourhood),
+            features: self.source.features,
+            x: rows.x,
+            strokes: strokes_of(&self.points, &painted),
+            points: self.points,
+        })
+    }
 }
 
 /// What is needed to make the rows of a scan, without the session.
@@ -1054,17 +1365,19 @@ fn weakest_class(confusion: &[u64], classes: usize) -> Option<usize> {
     worst.map(|w| w.0)
 }
 
-/// The predictor for this classifier and device, built when the kept one is another.
+/// The predictor for this classifier and device, built when the kept one is another. `version`: of
+/// the classifier, and whether it is its first pass alone.
 fn predictor_for(
     cache: &Mutex<PredictorCache>,
     classifier: &PixelClassifier,
-    version: u64,
+    version: (u64, bool),
     compute: &Compute,
     window: IntensityWindow,
 ) -> Result<Arc<Predictor>> {
+    let (version, place) = (version.0, usize::from(version.1));
     let device = compute.device();
     let mut cache = cache.lock().unwrap_or_else(PoisonError::into_inner);
-    if let Some((v, d, p)) = &cache.ready
+    if let Some((v, d, p)) = &cache.ready[place]
         && *v == version
         && d.as_ref() == device
     {
@@ -1075,7 +1388,7 @@ fn predictor_for(
     if let (Some(d), Some(p)) = (device, predictor.pipelines()) {
         cache.pipelines = Some((d.clone(), p));
     }
-    cache.ready = Some((version, device.cloned(), predictor.clone()));
+    cache.ready[place] = Some((version, device.cloned(), predictor.clone()));
     Ok(predictor)
 }
 

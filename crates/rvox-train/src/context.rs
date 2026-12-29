@@ -28,6 +28,25 @@ fn rounded(v: f32) -> f32 {
     (v * STEPS + 0.5).floor() * (1.0 / STEPS)
 }
 
+/// `round(1024 v / m) / 1024`, 0 without a mask voxel near (`m = 0`).
+///
+/// The step `k` is the largest whole number with `(k - 0.5) m <= 1024 v`. The division finds it up
+/// to one step; the products, which every device rounds alike, then decide. So a graphics card
+/// that rounds a division in another way gives the same number.
+fn mean(v: f32, m: f32) -> f32 {
+    if m <= 0.0 {
+        return 0.0;
+    }
+    let x = v * STEPS;
+    let mut steps = (x / m + 0.5).floor();
+    if (steps - 0.5) * m > x {
+        steps -= 1.0;
+    } else if (steps + 0.5) * m <= x {
+        steps += 1.0;
+    }
+    steps * (1.0 / STEPS)
+}
+
 /// The box whose votes of the first pass the second pass of the voxels of `out` needs.
 pub(crate) fn votes_box(out: VoxelBox, context: &FeatureSet, dims: Dims) -> VoxelBox {
     input_box(dims, out, context)
@@ -60,38 +79,56 @@ pub(crate) fn context_features(votes: &Votes, core: VoxelBox, context: &FeatureS
     let small = Dims::new(sx, sy, sz);
     let inner = VoxelBox::new([0, 1, 2].map(|a| core.origin[a] - votes.at.origin[a]), core.size);
     let inside = votes.inside(mask);
-    let smoothed = |image: Vec<u8>| {
+    let mut images: Vec<Vec<u8>> = (0..SecondPass::images(votes.classes))
+        .map(|class| {
+            let image = &votes.votes[class * n..(class + 1) * n];
+            match &inside {
+                Some(m) => image.iter().zip(m).map(|(&q, &i)| if i { q } else { 0 }).collect(),
+                None => image.to_vec(),
+            }
+        })
+        .collect();
+    images.extend(inside.as_ref().map(|m| m.iter().map(|&i| if i { 255 } else { 0 }).collect()));
+    let mut smoothed = Vec::new();
+    for image in images {
         let image = Volume::from_u8(small, [1.0; 3], image)?;
-        rvox_features::compute_region(&image, inner, context, IntensityWindow::default(), cancel)
-    };
-    let of_mask = inside.as_ref().map(|m| smoothed(m.iter().map(|&i| if i { 255 } else { 0 }).collect())).transpose()?;
-    let mut out = Vec::new();
-    for class in 0..SecondPass::images(votes.classes) {
-        cancel.check()?;
+        smoothed.extend(rvox_features::compute_region(&image, inner, context, IntensityWindow::default(), cancel)?);
+    }
+    Ok(finish(votes, core, context.channels(), smoothed, mask.is_some()))
+}
+
+/// The context features from the smoothed images (`smoothed[image * scales + scale]`, with a mask
+/// the scales of the mask image last): the vote of the voxel in front of its scales, the mean over
+/// the mask, the rounding.
+pub(crate) fn finish(votes: &Votes, core: VoxelBox, scales: usize, mut smoothed: Vec<BlockF32>, masked: bool) -> Vec<BlockF32> {
+    let n = votes.at.voxels();
+    let images = SecondPass::images(votes.classes);
+    let of_mask = smoothed.split_off(if masked { images * scales } else { smoothed.len() });
+    let off = [0, 1, 2].map(|a| core.origin[a] - votes.at.origin[a]);
+    let [sx, sy, _] = votes.at.size;
+    let mut out = Vec::with_capacity(images * (1 + scales));
+    let mut smoothed = smoothed.into_iter();
+    for class in 0..images {
         let image = &votes.votes[class * n..(class + 1) * n];
         let mut own = BlockF32::new(core.size);
         for z in 0..core.size[2] {
             for y in 0..core.size[1] {
-                for x in 0..core.size[0] {
-                    let at = (x + inner.origin[0]) as usize + sx as usize * ((y + inner.origin[1]) as usize + sy as usize * (z + inner.origin[2]) as usize);
-                    own.set(x, y, z, f32::from(image[at]) * (1.0 / 255.0));
-                }
+                let from = off[0] as usize + sx as usize * ((y + off[1]) as usize + sy as usize * (z + off[2]) as usize);
+                let to = own.index(0, y, z);
+                let row = &image[from..from + core.size[0] as usize];
+                own.data[to..to + row.len()].iter_mut().zip(row).for_each(|(v, &q)| *v = f32::from(q) * (1.0 / 255.0));
             }
         }
         out.push(own);
-        let voting = match &inside {
-            Some(m) => image.iter().zip(m).map(|(&q, &i)| if i { q } else { 0 }).collect(),
-            None => image.to_vec(),
-        };
-        for (k, mut block) in smoothed(voting)?.into_iter().enumerate() {
-            match &of_mask {
-                Some(m) => block.data.par_iter_mut().zip(&m[k].data).for_each(|(v, &m)| *v = rounded(if m > 0.0 { *v / m } else { 0.0 })),
+        for (k, mut block) in smoothed.by_ref().take(scales).enumerate() {
+            match of_mask.get(k) {
+                Some(m) => block.data.par_iter_mut().zip(&m.data).for_each(|(v, &m)| *v = mean(*v, m)),
                 None => block.data.par_iter_mut().for_each(|v| *v = rounded(*v)),
             }
             out.push(block);
         }
     }
-    Ok(out)
+    out
 }
 
 /// The votes of the second forest for the voxels of `out`. `features`: the image features of the
@@ -146,6 +183,15 @@ mod tests {
             assert_eq!(f.len(), 1 + 3, "two classes: one image");
             assert_eq!(f[0].data, [f32::from(q) / 255.0; 6]);
             assert!(f[1..].iter().all(|b| b.data.iter().all(|&v| v == want)), "{q}: {:?}", f[1].data);
+        }
+    }
+
+    #[test]
+    fn the_mean_over_a_mask_does_not_depend_on_the_rounding_of_a_division() {
+        assert_eq!((mean(0.3, 0.6), mean(0.2, 0.2), mean(0.0, 0.7), mean(0.1, 0.0)), (0.5, 1.0, 0.0, 0.0));
+        for i in 1..2000 {
+            let (m, v) = (i as f32 / 2000.0, i as f32 / 2000.0 * ((i * 37) % 1000) as f32 / 1000.0);
+            assert!((mean(v, m) - v / m).abs() <= 0.5001 / STEPS, "{v} / {m}");
         }
     }
 

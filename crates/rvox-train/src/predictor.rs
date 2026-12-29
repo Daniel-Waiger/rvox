@@ -1,7 +1,7 @@
 //! A classifier that is ready to run on regions of a volume.
 
 use crate::compute::Compute;
-use crate::context::{margin, second_votes, votes_box};
+use crate::context::{context_features, margin, second_votes, votes_box};
 use crate::scan::{CardForest, Model};
 use crate::smooth::{Votes, grow};
 use rvox_core::{
@@ -458,6 +458,21 @@ impl Predictor {
             },
             false,
         ))
+    }
+
+    /// The context features of the voxels of `core` with the votes of this classifier, which has one
+    /// pass: what a second pass is trained on.
+    pub(crate) fn context(&self, volume: &Volume, core: VoxelBox, context: &FeatureSet, mask: Option<&BitMask>, cancel: &CancelToken) -> Result<Vec<BlockF32>> {
+        if let Some(card) = self.cards().first() {
+            match card.context(volume, core, &self.set, self.window, context, mask, cancel) {
+                Ok(c) => return Ok(c),
+                Err(Error::Cancelled) => return Err(Error::Cancelled),
+                Err(e) => self.fell_back(&e),
+            }
+        }
+        let at = votes_box(core, context, volume.dims());
+        let features = rvox_features::compute_region(volume, at, &self.set, self.window, cancel)?;
+        context_features(&Votes::from_features(at, &self.forest, &features), core, context, mask, cancel)
     }
 
     /// The votes of a box from the graphics card: with the fast shader, else with the general

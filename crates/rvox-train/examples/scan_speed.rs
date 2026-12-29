@@ -1,12 +1,13 @@
 //! Speed of a run over a whole scan, in the ways that the program uses.
 //!
 //! `cargo run --release -p rvox-train --example scan_speed -- 1008 1008 439 [heavy] [u16]
-//! [version=1] [noise=60] [wrong=5] [samples=20000] [runs=3] [side=128] [ways=...] [mask=ball|noise]`
+//! [version=1] [noise=60] [wrong=5] [samples=20000] [runs=3] [side=...] [ways=...] [mask=ball|noise]`
 //!
 //! `mask=ball`: a ball in the middle that keeps 20 % of the scan. `mask=noise`: every fifth voxel
 //! at random, so that no tile can be skipped.
 //!
-//! `smooth=1` (to 3): "Smooth the result" with that radius; `flat` for the neighbourhood 2-D.
+//! `smooth=1` (to 3): "Smooth the result" with that radius. `second`: "Second pass", with
+//! `smooth=` "Both".
 //!
 //! `ways` is a list of: `file` (one card, tiles from the processor, to a file), `file2` (all
 //! cards), `picture` (one card, from the volume texture into the overlay), `picture2` (all
@@ -55,10 +56,15 @@ fn main() {
     let noise = value("noise=", 60) as i32;
     let set = common::features(has("heavy"), value("version=", 1));
     let volume = common::scan(d, noise, has("u16"));
-    let mut classifier = common::classifier(&set, noise, value("samples=", 20000), value("wrong=", 5));
+    let (samples, wrong) = (value("samples=", 20000), value("wrong=", 5));
+    let mut classifier = if has("second") { common::two_passes(&set, noise, samples, wrong) } else { common::classifier(&set, noise, samples, wrong) };
     let smooth = value("smooth=", 0) as u8;
     if smooth > 0 {
-        classifier.neighbours = rvox_core::Neighbours { mode: rvox_core::NeighbourUse::Smooth, radius: smooth };
+        let mode = if has("second") { rvox_core::NeighbourUse::Both } else { rvox_core::NeighbourUse::Smooth };
+        classifier.neighbours = rvox_core::Neighbours { mode, radius: smooth };
+    }
+    if let Some(s) = &classifier.second {
+        println!("second pass: trained in {:.2} s, {} channels, {} nodes", s.seconds, s.forest.num_features, s.forest.nodes.len());
     }
     let g = GpuContext::new_headless(BackendPref::Auto).unwrap();
     let one = Compute::gpu(&g.device, &g.queue);
@@ -78,7 +84,9 @@ fn main() {
             renderer.set_volume(&g.device, &g.queue, &volume).unwrap();
         }
         let mut p = Predictor::new(&classifier, if way.ends_with('2') { &all } else { &one }, IntensityWindow::default()).unwrap();
-        p.set_tile_limit(value("side=", 128));
+        if let Some(side) = text("side=").and_then(|v| v.parse().ok()) {
+            p.set_tile_limit(side);
+        }
         for run in 0..value("runs=", 3) {
             let show = shows.then(|| {
                 renderer.begin_overlay(&g.device, d).unwrap();
