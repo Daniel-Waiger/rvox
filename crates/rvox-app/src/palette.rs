@@ -219,6 +219,17 @@ pub fn object_colors(p: Palette) -> [[u8; 4]; 6] {
     }
 }
 
+/// The colour of the kept voxels of the step Mask in the pictures and in its histogram. Blue, far
+/// from grey data; "Grey only" takes white.
+pub fn mask_color(p: Palette) -> Color32 {
+    match p {
+        Palette::Standard => Color32::from_rgb(72, 138, 255),
+        Palette::Safe => Color32::from_rgb(86, 180, 233),
+        Palette::Contrast => Color32::from_rgb(0, 200, 255),
+        Palette::Grey => Color32::WHITE,
+    }
+}
+
 /// The style of the window that belongs to a palette: lighter text for "High contrast".
 pub fn apply_to(ctx: &egui::Context, p: Palette) {
     ctx.style_mut_of(egui::Theme::Dark, |s| {
@@ -299,6 +310,7 @@ mod tests {
                     }
                 }
             }
+            assert!(worst(mask_color(p), WARN).0 >= FAR_FROM_WARN, "{}: the mask", p.label());
             println!("{}: nearest to the warning colour is {} with {:.1}", p.label(), nearest.1, nearest.0);
         }
         // The measure does find a colour that is too near: the orange of Okabe and Ito.

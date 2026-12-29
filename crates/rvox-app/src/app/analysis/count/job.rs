@@ -2,16 +2,16 @@
 //! count from a classifier. No egui and no GPU handles of the window here, so it can be tested.
 
 use rvox_core::{
-    CancelToken, ClipBox, ClipPlane, Dims, ObjectRecord, PixelClassifier, Progress, RenderMode,
+    BitMask, CancelToken, ClipBox, ClipPlane, Dims, ObjectRecord, PixelClassifier, Progress, RenderMode,
     RenderSettings, Result, TfLut, Volume, VoxelBox,
 };
 use crate::app::analysis::train::setup::{at_voxel_size, feature_window};
-use rvox_count::{CountResult, CountSettings, Picker, ShellSide, count_from_labels};
+use rvox_count::{CountResult, CountSettings, Picker, ShellSide, count_from_labels, count_from_mask, write_mask_labels};
 use rvox_pick::{Ray, Visibility, WandOptions};
-use rvox_train::{Compute, Predictor, classify_volume};
+use rvox_train::{Compute, Inside, Predictor, classify_volume_inside};
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 
 /// Largest number of rays of the spray brush in one step; more wait for the next one.
 pub const MAX_RAYS: usize = 3000;
@@ -297,8 +297,12 @@ pub fn run_pick(input: PickInput, cancel: &CancelToken, progress: &Progress) -> 
 pub struct CountInput {
     pub volume: Volume,
     /// The classifier that gives every voxel a class. `None`: the label file is there already,
-    /// only the objects are made again (for another surface rule).
+    /// only the objects are made again (for another surface rule), or the objects are those of
+    /// `mask`.
     pub classifier: Option<(PixelClassifier, Compute)>,
+    /// With a classifier: only the voxels of this mask get a class. Without one: the voxels of
+    /// this mask are the objects.
+    pub mask: Option<Arc<BitMask>>,
     /// Where the label file goes (its folder is made when missing).
     pub labels: PathBuf,
     /// The settings in force, when there are any.
@@ -317,6 +321,8 @@ pub struct CountInput {
 pub struct CountProgress {
     pub classify: Progress,
     pub objects: Progress,
+    /// Tiles without a voxel of the mask, which get no class.
+    pub skipped: Arc<AtomicU32>,
     /// True once the second step has started.
     pub second: Arc<AtomicBool>,
 }
@@ -327,6 +333,13 @@ pub struct CountOutput {
     /// The settings were made here from the objects.
     pub settings_made: bool,
     pub used_gpu: bool,
+}
+
+/// The settings for the objects of a mask: it has no classes. In the label file its voxels have the
+/// value 1, that of class 0.
+pub fn settings_of_mask(mut s: CountSettings) -> CountSettings {
+    (s.particle_class, s.specimen_class, s.shell_um, s.shell_side) = (0, None, None, ShellSide::Near);
+    s
 }
 
 /// Number of classifier counts that run at this moment.
@@ -357,18 +370,30 @@ impl Drop for Running {
 
 pub fn run_count(input: CountInput, cancel: &CancelToken, progress: &CountProgress) -> Result<CountOutput> {
     let _running = Running::start();
-    let CountInput { volume, classifier, labels, settings, surface, diameter_um, split, classes } = input;
+    let CountInput { volume, classifier, mask, labels, settings, surface, diameter_um, split, classes } = input;
     let voxel = volume.spacing_um().into_iter().fold(f64::INFINITY, f64::min);
     let mut used_gpu = false;
     let mut class_list = None;
+    if let Some(folder) = labels.parent().filter(|_| classifier.is_some() || mask.is_some()) {
+        std::fs::create_dir_all(folder).map_err(|e| rvox_core::Error::io(folder, e))?;
+    }
+    // The objects of a mask need no classes and no label file, but the pictures and the export
+    // of the objects do.
+    let of_mask = mask.clone().filter(|_| classifier.is_none());
+    if let Some(m) = &of_mask {
+        let part = labels.with_extension("part");
+        let written = write_mask_labels(m, &part, cancel, Some(&progress.classify));
+        if let Err(e) = written.and_then(|()| std::fs::rename(&part, &labels).map_err(|e| rvox_core::Error::io(&labels, e))) {
+            let _ = std::fs::remove_file(&part);
+            return Err(e);
+        }
+    }
     if let Some((classifier, compute)) = classifier {
         let classifier = at_voxel_size(&classifier, voxel);
         let window = feature_window();
         let predictor = Predictor::new(&classifier, &crate::app::analysis::with_all_cards(compute), window)?;
-        if let Some(folder) = labels.parent() {
-            std::fs::create_dir_all(folder).map_err(|e| rvox_core::Error::io(folder, e))?;
-        }
-        used_gpu = classify_volume(&predictor, &volume, &labels, cancel, Some(&progress.classify))?.used_gpu;
+        let inside = mask.as_deref().map(|mask| Inside { mask, skipped: Some(&progress.skipped) });
+        used_gpu = classify_volume_inside(&predictor, &volume, &labels, inside, cancel, Some(&progress.classify))?.used_gpu;
         class_list = Some(classifier.classes);
     }
     progress.second.store(true, Ordering::Relaxed);
@@ -380,30 +405,37 @@ pub fn run_count(input: CountInput, cancel: &CancelToken, progress: &CountProgre
             Some((um, side)) if s.specimen_class.is_some() => (Some(um), side),
             _ => (None, ShellSide::Near),
         };
+        if of_mask.is_some() {
+            s = settings_of_mask(s);
+        }
         s
+    };
+    let count = |s: &CountSettings| match &of_mask {
+        Some(m) => count_from_mask(m, &volume, s, cancel, Some(&progress.objects)),
+        None => count_from_labels(&labels, &volume, s, cancel, Some(&progress.objects)),
     };
     let settings = settings.map(ruled);
     let settings_for = |volume: &Volume, d: f64| ruled(settings_for(volume, d, classes, split));
     let (settings, result, settings_made) = match (settings, diameter_um) {
         (Some(s), _) => {
-            let r = count_from_labels(&labels, &volume, &s, cancel, Some(&progress.objects))?;
+            let r = count(&s)?;
             (s, r, false)
         }
         (None, Some(d)) => {
             let s = settings_for(&volume, d);
-            let r = count_from_labels(&labels, &volume, &s, cancel, Some(&progress.objects))?;
+            let r = count(&s)?;
             (s, r, true)
         }
         (None, None) => {
             // No size is known. A first pass with particles of 16 voxels finds objects; their
             // middle diameter (specks under 3 voxels left out) then gives the real settings.
             let first = settings_for(&volume, 16.0 * voxel);
-            let r = count_from_labels(&labels, &volume, &first, cancel, Some(&progress.objects))?;
+            let r = count(&first)?;
             match median_diameter(r.table.objects(), 3.0 * voxel) {
                 Some(d) => {
                     let s = settings_for(&volume, d);
                     progress.objects.set_done(0);
-                    let r = count_from_labels(&labels, &volume, &s, cancel, Some(&progress.objects))?;
+                    let r = count(&s)?;
                     (s, r, true)
                 }
                 // Nothing to measure: keep the first pass and set no settings.
@@ -505,6 +537,7 @@ mod tests {
             let input = CountInput {
                 volume: volume.clone(),
                 classifier: Some((classifier.clone(), Compute::cpu())),
+                mask: None,
                 labels: dir.path().join(format!("labels{particle}.rvseg")),
                 surface: None,
                 settings: Some(CountSettings::for_object(100.0, 10.0, particle)),
@@ -595,6 +628,7 @@ mod tests {
         let input = CountInput {
             volume: volume.clone(),
             classifier: Some((bright_classifier(&volume), Compute::cpu())),
+            mask: None,
             labels: dir.path().join("sub").join("labels.rvseg"),
             surface: Some((30.0, ShellSide::Near)),
             settings: None,
@@ -616,6 +650,7 @@ mod tests {
         let again = CountInput {
             volume: volume.clone(),
             classifier: None,
+            mask: None,
             labels,
             settings: Some(out.settings),
             surface: None,
@@ -626,5 +661,44 @@ mod tests {
         let second = run_count(again, &CancelToken::new(), &CountProgress::default()).unwrap();
         assert_eq!(second.result.table.objects(), out.result.table.objects());
         assert!(!second.settings_made);
+    }
+
+    #[test]
+    fn the_objects_of_a_mask_and_a_classifier_inside_it() {
+        let volume = phantom::cube(48);
+        let dir = tempfile::tempdir().unwrap();
+        let rule = rvox_core::ThresholdRule::manual(rvox_core::Keep::Above, 170, 0);
+        let mask = Arc::new(rvox_proc::apply_rule(&volume, &rule, None, None, &CancelToken::new()).unwrap().mask);
+        let input = |classifier, mask: Option<Arc<BitMask>>, name: &str| CountInput {
+            volume: volume.clone(),
+            classifier,
+            mask,
+            labels: dir.path().join(name),
+            surface: Some((30.0, ShellSide::Near)),
+            settings: None,
+            diameter_um: None,
+            split: true,
+            classes: (1, Some(0)),
+        };
+        let go = |i: CountInput| run_count(i, &CancelToken::new(), &CountProgress::default()).unwrap();
+        let out = go(input(None, Some(mask.clone()), "mask.rvseg"));
+        assert!(!out.result.table.objects().is_empty() && out.settings_made);
+        assert_eq!((out.settings.particle_class, out.settings.specimen_class, out.settings.shell_um), (0, None, None));
+        assert_eq!(out.result.table.summary().method, "threshold");
+        let whole = VoxelBox::of_dims(volume.dims());
+        let labels = rvox_labels::DenseReader::<u8>::open(&dir.path().join("mask.rvseg")).unwrap().read_box(whole).unwrap();
+        assert_eq!(labels.data, mask.block_u8(whole).unwrap().data);
+
+        // Only the lower half is in the mask: the classifier finds nothing in the upper one.
+        let mut half = BitMask::new(volume.dims());
+        for z in 0..24 {
+            for y in 0..48 {
+                half.set_run(y, z, 0, 48);
+            }
+        }
+        let out = go(input(Some((bright_classifier(&volume), Compute::cpu())), Some(Arc::new(half)), "half.rvseg"));
+        assert!(out.result.table.objects().iter().all(|o| o.bbox.end()[2] <= 24), "{:?}", out.result.table.objects());
+        let labels = rvox_labels::DenseReader::<u8>::open(&dir.path().join("half.rvseg")).unwrap().read_box(whole).unwrap();
+        assert!(labels.data[..24 * 48 * 48].iter().all(|&l| l != 0) && labels.data[24 * 48 * 48..].iter().all(|&l| l == 0));
     }
 }

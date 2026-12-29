@@ -6,6 +6,9 @@
 //! thread stores each table in the project as "Save result" does ([`poll`]), so a run that is
 //! stopped keeps every finished scan.
 //!
+//! When the project has the rule of a mask, the mask of each scan is made after the scan is loaded,
+//! and only its voxels get a class. Without a classifier in use the objects of the mask are counted.
+//!
 //! A scan is loaded with the load options of the window, as when it is opened by hand, but
 //! without the small preview. The voxel size is the one of the project.
 
@@ -14,10 +17,10 @@ use super::count::job::{self, CountInput, CountProgress};
 use super::project;
 use super::train::grey;
 use rvox_cache::Cache;
-use rvox_core::{CancelToken, ClassifierRef, Decimation, LoadOptions, PixelClassifier, Progress, ReviewStatus};
+use rvox_core::{CancelToken, ClassifierRef, Decimation, LoadOptions, PixelClassifier, Progress, ReviewStatus, ThresholdRule};
 use rvox_count::{CountSettings, Method, ObjectTable};
 use rvox_loader::LoadSource;
-use rvox_project::ResultStatus;
+use rvox_project::{MASK_NAME, ResultStatus};
 use rvox_train::Compute;
 use rvox_ui_analysis::{
     RunAllAction, RunAllState, RunAllView, RunProgressAction, RunProgressView, RunView, run_all_dialog, run_all_progress,
@@ -32,7 +35,7 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 
 const NO_PROJECT: &str = "Run on all needs an open project.";
-const NO_CLASSIFIER: &str = "Run on all needs a saved classifier in use. Train one in step 2, Train, and save it, or choose one of the saved versions there.";
+const NO_CLASSIFIER: &str = "Run on all needs a saved classifier in use, or a mask. Train a classifier in step 2, Train, and save it, choose one of the saved versions there, or click Use as mask in step 1.";
 const NO_SIZE: &str = "Run on all needs the smallest object of the project, so that every scan is counted with the same size limits. Set it in the line Project.";
 const NO_CLASS: &str = "Run on all: the class to count is not in the classifier. Choose it in step 4, Count.";
 const COUNT_RUNS: &str = "Wait until the count of the open scan has ended.";
@@ -67,7 +70,10 @@ struct Item {
 /// Everything the thread needs. No workspace and nothing of the window.
 struct Plan {
     items: Vec<Item>,
-    classifier: PixelClassifier,
+    /// `None`: the objects of the mask are counted.
+    classifier: Option<PixelClassifier>,
+    /// The rule of the mask that each scan gets: only its voxels get a class.
+    mask: Option<ThresholdRule>,
     /// The same for every scan.
     settings: CountSettings,
     load: LoadOptions,
@@ -291,10 +297,23 @@ fn count_one(plan: &Plan, item: &Item, cancel: &CancelToken, now: &Now) -> Resul
         volume.meta.spacing_known = true;
     }
     let step = volume.meta.decimation.max(1);
+    let mask = match &plan.mask {
+        Some(rule) => {
+            let built = rvox_proc::build_mask(&volume, rule, Some(&loaded.histogram), cancel, &|_| {})
+                .map_err(|e| stop(cancel, "the mask cannot be made", e))?;
+            if let Some(why) = built.plain_because {
+                // The plain threshold would give another count than the rule says.
+                return Err(Stop::Failed(Failure::new("the clean-up of the mask was not possible", why)));
+            }
+            Some(Arc::new(built.outcome.mask))
+        }
+        None => None,
+    };
     let side = side_file(&labels);
     let input = CountInput {
         volume,
-        classifier: Some((plan.classifier.clone(), plan.compute.clone())),
+        classifier: plan.classifier.clone().map(|c| (c, plan.compute.clone())),
+        mask,
         labels: side.clone(),
         settings: Some(plan.settings),
         surface: plan.settings.shell_um.map(|um| (um, plan.settings.shell_side)),
@@ -334,15 +353,18 @@ fn work(plan: &Plan, cancel: &CancelToken, shared: &Mutex<Now>, mut report: impl
 
 /// The plain data of the chosen scans. The result folder of each is made here, because only
 /// this thread has the project.
-fn prepare(w: &mut Workspace, scans: &[String], classifier: &ClassifierRef, rules_text: &str) -> Vec<Item> {
+fn prepare(w: &mut Workspace, scans: &[String], method: &Method, rules_text: &str) -> Vec<Item> {
     scans
         .iter()
         .map(|id| {
             let source = w.store().dataset_path(id).unwrap_or_default();
             let voxel_um = w.store().dataset(id).filter(|_| w.voxel_size_known(id)).map(|d| d.voxel_um);
             let store = w.store_mut();
-            let labels = store
-                .begin_result(id, classifier, rules_text)
+            let begun = match method {
+                Method::Classifier(c) => store.begin_result(id, c, rules_text),
+                _ => store.begin_mask_result(id, rules_text),
+            };
+            let labels = begun
                 .and_then(|r| store.resolve_file(&r.labels_file))
                 .map_err(|e| Failure::new("the result folder cannot be made", e));
             Item { scan: id.clone(), source, voxel_um, labels }
@@ -351,13 +373,14 @@ fn prepare(w: &mut Workspace, scans: &[String], classifier: &ClassifierRef, rule
 }
 
 /// Store one counted scan as "Save result" does: the label file at its place, the table as the
-/// result of the classifier, and the project file.
+/// result of the classifier or of the mask, and the project file. `mask`: the text of the rule of
+/// the mask, empty without one.
 fn store(
     w: &mut Workspace,
     scan: &str,
     labels: &Path,
-    classifier: &ClassifierRef,
-    settings: &CountSettings,
+    method: &Method,
+    (settings, mask): (&CountSettings, &str),
     counted: &Counted,
 ) -> Result<(), Failure> {
     let failed = |e: String| Failure::new("the result cannot be saved", e);
@@ -369,8 +392,7 @@ fn store(
         let _ = std::fs::remove_file(&counted.labels);
         return Err(why);
     }
-    let method = Method::Classifier(classifier.clone());
-    rvox_count::save_result(w.store_mut(), scan, &method, settings, &counted.table).map_err(|e| failed(e.to_string()))?;
+    rvox_count::save_result_in_mask(w.store_mut(), scan, method, settings, mask, &counted.table).map_err(|e| failed(e.to_string()))?;
     w.save().map_err(|e| failed(format!("could not save the project: {e}")))
 }
 
@@ -378,8 +400,10 @@ fn store(
 struct Run {
     /// Project folder that the run belongs to.
     folder: PathBuf,
-    classifier: ClassifierRef,
+    method: Method,
     settings: CountSettings,
+    /// The text of the rule of the mask; empty without one.
+    mask: String,
     /// Scan id and final label file, in the order of the plan.
     scans: Vec<(String, Option<PathBuf>)>,
     rx: Receiver<Report>,
@@ -452,26 +476,52 @@ impl Screen {
 /// What a run needs, when it can start now.
 struct Ready {
     folder: PathBuf,
-    classifier: ClassifierRef,
-    model: PixelClassifier,
+    /// The classifier in use; `None`: the objects of the mask are counted.
+    classifier: Option<(ClassifierRef, PixelClassifier)>,
+    /// The rule of the mask of the project.
+    mask: Option<ThresholdRule>,
     settings: CountSettings,
+}
+
+impl Ready {
+    /// The name of the results that the run makes.
+    fn name(&self) -> &str {
+        self.classifier.as_ref().map_or(MASK_NAME, |(c, _)| c.name.as_str())
+    }
+
+    fn method(&self) -> Method {
+        self.classifier.as_ref().map_or(Method::Mask, |(c, _)| Method::Classifier(c.clone()))
+    }
+
+    fn mask_text(&self) -> String {
+        self.mask.map(|m| m.text()).unwrap_or_default()
+    }
+
+    /// The counting settings and the mask, to compare stored results with.
+    fn text(&self) -> String {
+        rvox_project::with_mask(&self.settings.text(), &self.mask_text())
+    }
 }
 
 fn ready(app: &RvoxApp) -> Result<Ready, &'static str> {
     let w = app.analysis.workspace.as_ref().ok_or(NO_PROJECT)?;
     let p = w.store().project();
-    let (classifier, model) = app.analysis.classifier.as_ref().ok_or(NO_CLASSIFIER)?;
-    let saved = p.classifiers.iter().any(|c| c.name == classifier.name && c.version == classifier.version && c.hash == classifier.hash);
-    if !saved {
+    let mask = p.mask.map(|m| m.for_scan());
+    let stored = |c: &ClassifierRef| p.classifiers.iter().any(|k| k.name == c.name && k.version == c.version && k.hash == c.hash);
+    let classifier = app.analysis.classifier.as_ref().filter(|(c, _)| stored(c)).cloned();
+    if classifier.is_none() && mask.is_none() {
         return Err(NO_CLASSIFIER);
     }
     if job::count_running() {
         return Err(COUNT_RUNS);
     }
     let voxel = p.datasets.first().map(|d| d.voxel_um.into_iter().fold(f64::INFINITY, f64::min));
-    let classes = super::class_indices(&model.classes, app.analysis.chosen_class(&model.name)).map_err(|_| NO_CLASS)?;
+    let classes = match &classifier {
+        Some((_, model)) => super::class_indices(&model.classes, app.analysis.chosen_class(&model.name)).map_err(|_| NO_CLASS)?,
+        None => (0, None),
+    };
     let settings = run_settings(app.analysis.settings, p.target.map(|t| t.diameter_um), voxel, classes).ok_or(NO_SIZE)?;
-    Ok(Ready { folder: w.store().folder().to_path_buf(), classifier: classifier.clone(), model: model.clone(), settings })
+    Ok(Ready { folder: w.store().folder().to_path_buf(), classifier, mask, settings })
 }
 
 fn class_name(model: &PixelClassifier, class: u8) -> String {
@@ -481,15 +531,19 @@ fn class_name(model: &PixelClassifier, class: u8) -> String {
 /// What the confirm window shows.
 fn dialog_view(app: &RvoxApp, ready: &Ready) -> RunAllView {
     let Some(w) = app.analysis.workspace.as_ref() else { return RunAllView::default() };
-    let c = &ready.classifier;
-    let scans = scan_states(w, &c.name, &ready.settings.text());
+    let scans = scan_states(w, ready.name(), &ready.text());
     let open = scans.iter().find(|s| Some(&s.id) == app.analysis.scan.as_ref());
     let mut notes = Vec::new();
     let drafts = w.store().project().datasets.iter().filter(|d| w.store().draft_count(&d.id).is_some()).count();
     if drafts > 0 {
         notes.push(format!("{drafts} scan(s) have a draft count. The run does not change drafts: such a scan still shows its draft until you discard it."));
     }
-    if let Some(latest) = w.store().latest_classifier(&c.name).filter(|l| l.version > c.version) {
+    if let Some(rule) = &ready.mask {
+        let what = if ready.classifier.is_some() { "Only inside the mask of the project" } else { "The mask of the project" };
+        notes.push(format!("{what}: {}. It is made for each scan.", rule.words()));
+    }
+    if let Some((c, _)) = &ready.classifier
+        && let Some(latest) = w.store().latest_classifier(&c.name).filter(|l| l.version > c.version) {
         notes.push(format!("Version {} of this classifier is not the newest ({}): the new results show as older.", c.version, latest.version));
     }
     if app.state.settings.load_options.roi.is_some() {
@@ -498,14 +552,17 @@ fn dialog_view(app: &RvoxApp, ready: &Ready) -> RunAllView {
     if let Decimation::Fixed(step @ 2..) = app.state.settings.load_options.decimation {
         notes.push(format!("Load options are set to step {step}: the scans are counted at reduced resolution."));
     }
-    let references = grey::references(w, &ready.model.training.datasets);
+    let trained_on = ready.classifier.as_ref().map(|(_, m)| m.training.datasets.as_slice()).unwrap_or_default();
+    let references = grey::references(w, trained_on);
     notes.extend(grey_notes(
         &scans.iter().map(|s| (w.display_name(&s.id), grey::load(w, &s.id))).collect::<Vec<_>>(),
         &references,
     ));
     let count = |f: &dyn Fn(&ScanState) -> bool| scans.iter().filter(|s| f(s)).count() as u32;
     RunAllView {
-        classifier: format!("{} v{}, class \"{}\"", c.name, c.version, class_name(&ready.model, ready.settings.particle_class)),
+        classifier: ready.classifier.as_ref().map_or_else(String::new, |(c, model)| {
+            format!("{} v{}, class \"{}\"", c.name, c.version, class_name(model, ready.settings.particle_class))
+        }),
         all: scans.len() as u32,
         without_current: count(&|s| !s.current),
         reviewed_all: count(&|s| s.reviewed),
@@ -580,26 +637,30 @@ fn start(app: &mut RvoxApp, ctx: &egui::Context, only_without_current: bool) {
         app.analysis.settings = Some(r.settings);
         app.analysis.touch();
     }
-    let class = class_name(&r.model, r.settings.particle_class);
-    if let Err(e) = app.analysis.choose_class(&r.model.name, &class) {
-        app.state.warn(format!("The class to count could not be kept in the project: {e}"));
+    let mut class = String::new();
+    if let Some((_, model)) = &r.classifier {
+        class = class_name(model, r.settings.particle_class);
+        if let Err(e) = app.analysis.choose_class(&model.name, &class) {
+            app.state.warn(format!("The class to count could not be kept in the project: {e}"));
+        }
     }
     let mut load = app.state.effective_load_options();
     load.preview = false;
     let cache = if load.use_cache { app.state.ensure_cache() } else { None };
     let compute = super::compute(app);
-    let text = r.settings.text();
-    let datasets = r.model.training.datasets.clone();
+    let (text, method, mask) = (r.text(), r.method(), r.mask_text());
+    let datasets = r.classifier.as_ref().map(|(_, m)| m.training.datasets.clone()).unwrap_or_default();
     let Some(w) = app.analysis.workspace.as_mut() else { return };
-    let chosen = choose(&scan_states(w, &r.classifier.name, &text), only_without_current);
+    let chosen = choose(&scan_states(w, r.name(), &text), only_without_current);
     if chosen.is_empty() {
         app.state.info("Run on all: there is nothing to count, every scan has a current result.");
         return;
     }
-    let items = prepare(w, &chosen, &r.classifier, &text);
+    let items = prepare(w, &chosen, &method, &text);
     let scans: Vec<(String, Option<PathBuf>)> = items.iter().map(|i| (i.scan.clone(), i.labels.clone().ok())).collect();
     let total = items.len();
-    let plan = Plan { items, classifier: r.model, settings: r.settings, load, cache, compute };
+    let name = r.classifier.as_ref().map_or_else(|| "the mask".to_string(), |(c, _)| format!("{} v{}", c.name, c.version));
+    let plan = Plan { items, classifier: r.classifier.map(|(_, m)| m), mask: r.mask, settings: r.settings, load, cache, compute };
     let (tx, rx) = channel();
     let cancel = CancelToken::new();
     let now = Arc::new(Mutex::new(Now::default()));
@@ -625,12 +686,12 @@ fn start(app: &mut RvoxApp, ctx: &egui::Context, only_without_current: bool) {
             return;
         }
     };
-    let name = format!("{} v{}", r.classifier.name, r.classifier.version);
     app.analysis.batch.last = None;
     app.analysis.batch.run = Some(Run {
         folder: r.folder,
-        classifier: r.classifier,
+        method,
         settings: r.settings,
+        mask,
         scans,
         rx,
         cancel,
@@ -653,7 +714,7 @@ fn take(app: &mut RvoxApp, (index, result): Report) -> bool {
     let stored = result.and_then(|counted| {
         // A scan without a label path fails before it is counted.
         let labels = labels.ok_or_else(|| Failure::new("the result folder cannot be made", ""))?;
-        let stored = store(w, &scan, &labels, &run.classifier, &run.settings, &counted).map(|()| counted.step);
+        let stored = store(w, &scan, &labels, &run.method, (&run.settings, &run.mask), &counted).map(|()| counted.step);
         if let Some(profile) = counted.grey {
             if let Err(e) = grey::keep(w, &scan, profile) {
                 log::warn!("Run on all: {e}");
@@ -780,7 +841,7 @@ fn progress_view(app: &RvoxApp) -> Option<RunProgressView> {
     let (label, progress) = if now.count.second.load(Ordering::Relaxed) {
         ("Step 3 of 3: making objects", &now.count.objects)
     } else if now.loaded.load(Ordering::Relaxed) {
-        ("Step 2 of 3: giving every voxel a class", &now.count.classify)
+        (if matches!(run.method, Method::Mask) { "Step 2 of 3: making the mask" } else { "Step 2 of 3: giving every voxel a class" }, &now.count.classify)
     } else {
         ("Step 1 of 3: loading the scan", &now.load)
     };
@@ -935,6 +996,12 @@ mod tests {
         ids: Vec<String>,
     }
 
+    impl Fixture {
+        fn method(&self) -> Method {
+            Method::Classifier(self.classifier.clone())
+        }
+    }
+
     /// Three scans with 2, 3 and 4 balls; the file of the second one is gone.
     fn fixture() -> Fixture {
         let dir = tempfile::tempdir().unwrap();
@@ -960,17 +1027,17 @@ mod tests {
     /// Run the chosen scans as the window does, without a window. `after` is called after each
     /// report with the number of reports so far.
     fn run(f: &mut Fixture, only_without_current: bool, cancel: &CancelToken, after: impl Fn(usize)) -> Tally {
-        let settings = settings();
+        let (settings, method) = (settings(), f.method());
         let chosen = choose(&scan_states(&f.w, "bright", &settings.text()), only_without_current);
-        let items = prepare(&mut f.w, &chosen, &f.classifier, &settings.text());
+        let items = prepare(&mut f.w, &chosen, &method, &settings.text());
         let finals: Vec<_> = items.iter().map(|i| (i.scan.clone(), i.labels.clone().unwrap())).collect();
         let load = LoadOptions { preview: false, use_cache: false, ..Default::default() };
-        let plan = Plan { items, classifier: classifier(), settings, load, cache: None, compute: Compute::cpu() };
+        let plan = Plan { items, classifier: Some(classifier()), mask: None, settings, load, cache: None, compute: Compute::cpu() };
         let mut tally = Tally { total: plan.items.len(), ..Default::default() };
         let mut reports = 0;
         work(&plan, cancel, &Mutex::new(Now::default()), |(index, result)| {
             let (scan, labels) = &finals[index];
-            match result.and_then(|c| store(&mut f.w, scan, labels, &f.classifier, &settings, &c)) {
+            match result.and_then(|c| store(&mut f.w, scan, labels, &method, (&settings, ""), &c)) {
                 Ok(()) => tally.counted += 1,
                 Err(why) => tally.failed.push((scan.clone(), why)),
             }
@@ -1009,14 +1076,15 @@ mod tests {
             run_settings(None, Some(30.0), Some(5.0), classes).unwrap()
         };
         let count = |f: &mut Fixture, settings: CountSettings| {
-            let items = prepare(&mut f.w, &f.ids[..1], &f.classifier, &settings.text());
+            let method = f.method();
+            let items = prepare(&mut f.w, &f.ids[..1], &method, &settings.text());
             let labels = items[0].labels.clone().unwrap();
             let load = LoadOptions { preview: false, use_cache: false, ..Default::default() };
-            let plan = Plan { items, classifier: classifier(), settings, load, cache: None, compute: Compute::cpu() };
+            let plan = Plan { items, classifier: Some(classifier()), mask: None, settings, load, cache: None, compute: Compute::cpu() };
             let mut table = None;
             work(&plan, &CancelToken::new(), &Mutex::new(Now::default()), |(_, result)| {
                 let counted = result.ok().unwrap();
-                store(&mut f.w, &f.ids[0], &labels, &f.classifier, &settings, &counted).unwrap();
+                store(&mut f.w, &f.ids[0], &labels, &method, (&settings, ""), &counted).unwrap();
                 table = Some(counted.table);
             });
             table.unwrap()
@@ -1085,5 +1153,38 @@ mod tests {
         let used = run_settings(Some(mine), None, None, (1, Some(0))).unwrap();
         assert_eq!((used.rules.max_diameter_um, used.particle_class), (99.0, 1));
         assert!(run_settings(None, None, Some(5.0), (1, None)).is_none());
+    }
+
+    #[test]
+    fn the_mask_of_the_project_is_made_for_each_scan() {
+        let mut f = fixture();
+        let otsu = ThresholdRule::auto(rvox_core::ThresholdMethod::Otsu, rvox_core::Keep::Above);
+        let load = || LoadOptions { preview: false, use_cache: false, ..Default::default() };
+        let settings = settings();
+        let text = rvox_project::with_mask(&settings.text(), &otsu.text());
+        // Without a classifier, and with one inside the mask: the balls of each scan.
+        for method in [Method::Mask, f.method()] {
+            let with = matches!(method, Method::Classifier(_)).then(classifier);
+            let items = prepare(&mut f.w, &f.ids, &method, &text);
+            let finals: Vec<_> = items.iter().map(|i| (i.scan.clone(), i.labels.clone().unwrap())).collect();
+            let plan = Plan { items, classifier: with, mask: Some(otsu), settings, load: load(), cache: None, compute: Compute::cpu() };
+            work(&plan, &CancelToken::new(), &Mutex::new(Now::default()), |(i, result)| {
+                if let Ok(c) = result {
+                    store(&mut f.w, &finals[i].0, &finals[i].1, &method, (&settings, &otsu.text()), &c).unwrap();
+                }
+            });
+            assert_eq!(totals(&f), [Some(2), None, Some(4)]);
+            let name = if matches!(method, Method::Mask) { MASK_NAME } else { "bright" };
+            let rows = f.w.rows(Some(name), &text);
+            assert_eq!((rows[0].result.clone(), rows[2].result.clone()), (ResultStatus::Current, ResultStatus::Current));
+            assert_eq!(choose(&scan_states(&f.w, name, &text), true), [f.ids[1].clone()]);
+            // The ground is outside the mask: it has no class.
+            let labels = rvox_labels::DenseReader::<u8>::open(&finals[0].1).unwrap().read_box(rvox_core::VoxelBox::new([0; 3], [32; 3])).unwrap();
+            let some = labels.data.iter().filter(|&&l| l != 0).count();
+            assert!(some > 100 && some < 1000, "{some}");
+        }
+        // Another mask, or none, makes the count of the classifier old.
+        assert!(matches!(f.w.rows(Some("bright"), &settings.text())[0].result, ResultStatus::Stale(rvox_project::StaleReason::MaskChanged)));
+        assert_eq!(side_files(f.w.store().folder()), 0);
     }
 }

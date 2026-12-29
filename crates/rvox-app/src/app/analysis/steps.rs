@@ -110,7 +110,7 @@ pub(in crate::app) fn look_at(app: &mut RvoxApp, picture: Picture) {
 /// What the closed steps show. Made anew in each frame from what the screens hold.
 fn state_of(app: &RvoxApp, step: Step) -> StepState {
     match step {
-        Step::Mask => StepState { lines: Vec::new(), todo: "next version".into() },
+        Step::Mask => super::mask::step_state(app),
         Step::Train => super::train::step_state(app),
         Step::Check => super::train::check_state(app),
         Step::Count => super::count::step_state(app),
@@ -122,9 +122,7 @@ fn state_of(app: &RvoxApp, step: Step) -> StepState {
 
 fn body(app: &mut RvoxApp, ui: &mut Ui, step: Step) {
     match step {
-        Step::Mask => {
-            tip(ui.label("Coming in the next version."), "analysis.mask");
-        }
+        Step::Mask => super::mask::step(app, ui),
         Step::Train => super::train::step(app, ui),
         Step::Check => super::train::check_step(app, ui),
         Step::Count => super::count::step(app, ui),

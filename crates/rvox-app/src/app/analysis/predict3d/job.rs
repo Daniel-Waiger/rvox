@@ -4,10 +4,11 @@
 use super::super::count::job::Running;
 use super::super::train::setup::{at_voxel_size, feature_window};
 use super::super::with_all_cards;
-use rvox_core::{Block, BlockU8, CancelToken, Dims, LabelReduction, PixelClassifier, Progress, Result, Volume, VoxelBox};
+use rvox_core::{BitMask, Block, BlockU8, CancelToken, Dims, LabelReduction, PixelClassifier, Progress, Result, Volume, VoxelBox};
 use std::sync::Arc;
+use std::sync::atomic::AtomicU32;
 use rvox_labels::DenseReader;
-use rvox_train::{Compute, Focus, Predictor, ScanRequest, ScanRun, Show, classify_scan_reduced};
+use rvox_train::{Compute, Focus, Inside, Predictor, ScanRequest, ScanRun, Show, classify_scan_inside};
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, sync_channel};
 
@@ -35,6 +36,10 @@ pub struct Work {
     pub path: PathBuf,
     /// The voxels to classify.
     pub region: VoxelBox,
+    /// Only the voxels of this mask get a class.
+    pub inside: Option<Arc<BitMask>>,
+    /// Gets the number of tiles without a voxel of the mask.
+    pub skipped: Arc<AtomicU32>,
     /// The 3-D picture that shows the classes while they are made.
     pub show: Option<Show>,
     /// How the labels for the picture are reduced (factor 1: not at all).
@@ -61,7 +66,8 @@ pub fn classify(work: Work, cancel: &CancelToken, progress: &Progress) -> Result
         show: work.show.as_ref(),
         focus: Some(&work.focus),
     };
-    classify_scan_reduced(&predictor, request, work.reduce, cancel, Some(progress))
+    let inside = work.inside.as_deref().map(|mask| Inside { mask, skipped: Some(&work.skipped) });
+    classify_scan_inside(&predictor, request, work.reduce, inside, cancel, Some(progress))
 }
 
 /// Slices of the labels, from slice `z` on; `z` and the box are in voxels of the overlay, which
@@ -107,6 +113,28 @@ pub fn read_slabs(path: PathBuf, dims: Dims, reduce: LabelReduction) -> Receiver
         })();
         if let Err(e) = read {
             let _ = send.send(Err(e));
+        }
+    });
+    receive
+}
+
+/// The voxels of a mask as slabs of labels (1 = kept), in the form of [`read_slabs`].
+pub fn mask_slabs(mask: Arc<BitMask>, reduce: LabelReduction) -> Receiver<Result<Slab>> {
+    let (send, receive) = sync_channel(0);
+    std::thread::spawn(move || {
+        let dims = mask.dims();
+        let f = reduce.factor.max(1);
+        let depth = (slab_depth(dims) / f * f).max(f);
+        let mut z = 0;
+        while z < dims.z {
+            let region = VoxelBox::new([0, 0, z], [dims.x, dims.y, depth.min(dims.z - z)]);
+            // The bits are reduced before they become bytes: that is much less to unpack.
+            let slab = mask.sub_box(region).map(|m| m.reduced(f)).and_then(|m| m.block_u8(VoxelBox::of_dims(m.dims())));
+            let failed = slab.is_err();
+            if send.send(slab.map(|labels| Slab { z: z / f, labels })).is_err() || failed {
+                return;
+            }
+            z += region.size[2];
         }
     });
     receive

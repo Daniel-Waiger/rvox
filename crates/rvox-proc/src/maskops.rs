@@ -5,6 +5,7 @@
 //! `radius + 1` slices, and the clean-up steps 4 bytes per run of voxels along x (see
 //! `rvox-objects`).
 
+use crate::Axis;
 use crate::threshold::auto_thresholds;
 use rayon::prelude::*;
 use rvox_core::{
@@ -277,6 +278,54 @@ fn clean_up(mask: &mut BitMask, rule: &ThresholdRule, cancel: &CancelToken, stag
     Ok(())
 }
 
+/// One slice as a picture of the kept voxels: `yes` where the grey value is in `range`, `no`
+/// elsewhere, with the size `[width, height]` of the picture. `step` takes every `step`-th voxel
+/// of both axes, for a picture that must follow the mouse. The axes are those of
+/// [`slice_dims`](crate::slice_dims). An index past the end gives the last slice.
+pub fn range_slice<T: Copy + Send + Sync>(volume: &Volume, axis: Axis, index: u32, range: KeptRange, step: u32, (yes, no): (T, T)) -> (Vec<T>, [u32; 2]) {
+    let dims = volume.dims();
+    if range.min > range.max {
+        return picture(dims, axis, index, step, |_, _, _| no);
+    }
+    let span = range.max - range.min;
+    let one = |v: u32| if v.wrapping_sub(range.min) <= span { yes } else { no };
+    if let Some(data) = volume.as_u8() {
+        picture(dims, axis, index, step, |x, y, z| one(u32::from(data[dims.index(x, y, z)])))
+    } else if let Some(data) = volume.as_u16() {
+        picture(dims, axis, index, step, |x, y, z| one(u32::from(data[dims.index(x, y, z)])))
+    } else {
+        picture(dims, axis, index, step, |_, _, _| no)
+    }
+}
+
+/// [`range_slice`] for a mask that was made.
+pub fn mask_slice<T: Copy + Send + Sync>(mask: &BitMask, axis: Axis, index: u32, step: u32, (yes, no): (T, T)) -> (Vec<T>, [u32; 2]) {
+    picture(mask.dims(), axis, index, step, |x, y, z| if mask.get(x, y, z) { yes } else { no })
+}
+
+fn picture<T: Copy + Send + Sync>(dims: Dims, axis: Axis, index: u32, step: u32, at: impl Fn(u32, u32, u32) -> T + Sync) -> (Vec<T>, [u32; 2]) {
+    let step = step.max(1);
+    let (across, [w, h]) = match axis {
+        Axis::Z => (dims.z, [dims.x, dims.y]),
+        Axis::Y => (dims.y, [dims.x, dims.z]),
+        Axis::X => (dims.x, [dims.y, dims.z]),
+    };
+    let i = index.min(across.saturating_sub(1));
+    let size = [w.div_ceil(step), h.div_ceil(step)];
+    let rows = (0..size[1]).into_par_iter().flat_map_iter(|v| {
+        let at = &at;
+        (0..size[0]).map(move |u| {
+            let (u, v) = (u * step, v * step);
+            match axis {
+                Axis::Z => at(u, v, i),
+                Axis::Y => at(u, i, v),
+                Axis::X => at(i, u, v),
+            }
+        })
+    });
+    (rows.collect(), size)
+}
+
 /// Set every voxel of the box `b` of a mask (for tests and tools).
 pub fn fill_box(mask: &mut BitMask, b: VoxelBox) {
     let b = b.intersect(&VoxelBox::of_dims(mask.dims()));
@@ -290,6 +339,28 @@ pub fn fill_box(mask: &mut BitMask, b: VoxelBox) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn slices_of_a_range_and_of_its_mask_are_equal() {
+        let dims = Dims::new(70, 9, 5);
+        let data: Vec<u16> = (0..dims.voxels()).map(|i| (i * 7919 % 1000) as u16).collect();
+        let v = Volume::from_u16(dims, [1.0; 3], data).unwrap();
+        let range = KeptRange { min: 200, max: 450 };
+        let m = threshold_mask(&v, VoxelBox::of_dims(dims), range, &CancelToken::new()).unwrap();
+        for (axis, n, size) in [(Axis::Z, 5, [70, 9]), (Axis::Y, 9, [70, 5]), (Axis::X, 70, [9, 5])] {
+            assert_eq!(crate::slice_dims(&v, axis), (size[0], size[1]));
+            for i in 0..n {
+                let (a, s) = range_slice(&v, axis, i, range, 1, (true, false));
+                assert_eq!(s, size);
+                assert_eq!((a.clone(), s), mask_slice(&m, axis, i, 1, (true, false)));
+                let (few, s) = range_slice(&v, axis, i, range, 2, (true, false));
+                assert_eq!(s, size.map(|n| n.div_ceil(2)));
+                assert_eq!(few[0], a[0]);
+                assert_eq!(few[s[0] as usize + 1], a[size[0] as usize * 2 + 2]);
+            }
+        }
+        assert!(range_slice(&v, Axis::Z, 99, KeptRange::NOTHING, 1, (1, 0)).0.iter().all(|&k| k == 0));
+    }
 
     #[test]
     fn built_mask_is_that_of_the_rule() {

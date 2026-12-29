@@ -141,6 +141,12 @@ pub struct ClassifiedDraft {
     /// the objects away from the specimen.
     pub surface_um: Option<f64>,
     pub surface_away: bool,
+    /// The objects are those of a mask, counted without a classifier.
+    #[serde(default)]
+    pub from_mask: bool,
+    /// The text of the rule of the mask that the count was made with; empty without one.
+    #[serde(default)]
+    pub mask: String,
 }
 
 /// The working count of one scan.

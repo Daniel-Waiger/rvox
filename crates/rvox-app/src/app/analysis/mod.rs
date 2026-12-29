@@ -11,9 +11,9 @@
 //! | [`steps::side`] | the side panel of the Analysis tab | the project line, the steps, All scans |
 //! | [`steps::start_page`], [`steps::picture_bar`] | the picture area of the Analysis tab | the page without a project, the choice of the picture |
 //! | [`project::central`], [`compare::central`] | the picture area of All scans and Compare | the scan table, the comparison |
-//! | [`slice_paint`], [`train::prepare_slice`], [`train::after_slice`] | the slice viewer | overlays, the brush |
+//! | [`slice_paint`], [`prepare_slice`], [`train::after_slice`] | the slice viewer | overlays, the brush |
 //! | [`count::viewport_input`], [`count::paint_viewport`], [`predict3d::paint_viewport`] | the 3-D viewport | picking, legends |
-//! | [`predict3d::sync_overlay`] | before the 3-D picture | the one overlay: the objects or the prediction |
+//! | [`predict3d::sync_overlay`] | before the 3-D picture | the one overlay: the objects, the prediction or the mask |
 //! | [`windows`] | `windows` | dialogs of the screens |
 //! | [`on_exit`] | `on_exit` | save what is open |
 
@@ -26,6 +26,7 @@ mod batch;
 pub(super) mod compare;
 pub(super) mod count;
 pub(super) mod export_folder;
+pub(super) mod mask;
 pub(super) mod predict3d;
 pub(super) mod project;
 pub(super) mod steps;
@@ -69,6 +70,8 @@ pub(super) struct Analysis {
     pub project: project::Screen,
     /// "Run on all" of the step All scans.
     batch: batch::Screen,
+    /// The step Mask and the mask in use.
+    pub mask: mask::Screen,
     pub train: train::Screen,
     pub count: count::Screen,
     /// The prediction of the whole scan in the 3D view.
@@ -95,6 +98,7 @@ impl Analysis {
             without_project: false,
             project: Default::default(),
             batch: Default::default(),
+            mask: Default::default(),
             train: Default::default(),
             count: Default::default(),
             predict: Default::default(),
@@ -125,6 +129,18 @@ impl Analysis {
     /// The text of the counting settings in force ("" when there are none), for result states.
     pub fn rules_text(&self) -> String {
         self.settings.as_ref().map(|s| s.text()).unwrap_or_default()
+    }
+
+    /// The text of the rule of the mask in force: that of the mask of the open scan, else that of
+    /// the project; empty without one.
+    pub fn mask_text(&self) -> String {
+        let of_project = || Some(self.workspace.as_ref()?.store().project().mask?.for_scan().text());
+        self.mask.text().or_else(of_project).unwrap_or_default()
+    }
+
+    /// The counting settings and the mask in force, to compare stored results with.
+    pub fn status_text(&self) -> String {
+        rvox_project::with_mask(&self.rules_text(), &self.mask_text())
     }
 
     /// Name of the classifier in use, for result states.
@@ -223,6 +239,12 @@ pub(super) fn overlay_reduced_words(factor: u32) -> String {
     )
 }
 
+/// "40 of 120 tiles skipped": the tiles without a voxel of the mask. `done`: the tiles that get a
+/// class.
+pub(super) fn skipped_words(skipped: u32, done: u64) -> String {
+    format!("{skipped} of {} tiles skipped, outside the mask", u64::from(skipped) + done)
+}
+
 /// Where heavy analysis work runs: the graphics card of the window, or the CPU without one.
 pub(super) fn compute(app: &RvoxApp) -> rvox_train::Compute {
     match &app.gpu {
@@ -265,6 +287,8 @@ pub(super) fn poll(app: &mut RvoxApp, ctx: &egui::Context) {
         predict3d::on_volume(app);
     }
     project::poll(app, ctx);
+    // Before the step Train: it then trains and colours inside the new mask.
+    mask::poll(app, ctx);
     train::poll(app, ctx);
     // Before the count screen: it then reads a result that the run stored in this frame.
     batch::poll(app, ctx);
@@ -274,8 +298,21 @@ pub(super) fn poll(app: &mut RvoxApp, ctx: &egui::Context) {
     compare::poll(app, ctx);
 }
 
+/// Before a slice is shown: make or refresh its overlay textures.
+pub(super) fn prepare_slice(app: &mut RvoxApp, ctx: &egui::Context, volume: &rvox_core::Volume, slice: SliceRef) {
+    if app.analysis.mask.is_painting() {
+        mask::prepare_slice(app, ctx, volume, slice);
+    } else {
+        train::prepare_slice(app, ctx, volume, slice);
+    }
+}
+
 /// What the slice viewer draws over a slice: the overlays of the screens and the brush.
 pub(super) fn slice_paint(analysis: &Analysis, slice: SliceRef) -> SlicePaint<'_> {
+    if analysis.mask.is_painting() {
+        // The kept voxels alone: other colours would be mistaken for them.
+        return SlicePaint { below: analysis.mask.layer(slice), ..Default::default() };
+    }
     let mut paint = analysis.train.paint(slice);
     // The objects of the Count screen take a layer that the Train screen leaves free. The
     // layer below is cut by the wipe line, which is for the prediction only.
@@ -299,6 +336,7 @@ pub(super) fn windows(app: &mut RvoxApp, ctx: &egui::Context) {
 
 /// The program closes: save what is open.
 pub(super) fn on_exit(app: &mut RvoxApp) {
+    mask::on_exit(app);
     train::on_exit(app);
     count::on_exit(app);
     predict3d::on_exit(app);

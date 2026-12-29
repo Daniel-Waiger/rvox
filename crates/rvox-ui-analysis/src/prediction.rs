@@ -29,7 +29,7 @@ pub struct PredictionClassView {
 /// The prediction that was made.
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct PredictionResultView {
-    /// Made with the classifier that is in force now.
+    /// Made with the classifier and the mask that are in force now.
     pub current: bool,
     /// One line: the size and where and how long it ran.
     pub summary: String,
@@ -152,7 +152,7 @@ pub fn prediction_panel(ui: &mut Ui, view: &PredictionView, state: &mut Predicti
             let text = if result.current {
                 "Current: made with the classifier in force."
             } else {
-                "Not current: the classifier changed after this prediction was made."
+                "Not current: the classifier or the mask changed after this prediction was made."
             };
             ui.add(egui::Label::new(text).wrap());
         }));

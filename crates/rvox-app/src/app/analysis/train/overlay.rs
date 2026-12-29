@@ -95,7 +95,9 @@ impl Pane {
         let fits = size[0].max(size[1]) <= ctx.input(|i| i.max_texture_side);
         let picture = fits.then(|| match &stored.prediction.uncertainty {
             Some(u) if uncertainty && u.data.len() == size[0] * size[1] => {
-                egui::ColorImage::new(size, u.data.iter().map(|&v| uncertainty_colour(v)).collect())
+                // A voxel outside the mask has no class, so it has no uncertainty.
+                let labels = stored.prediction.labels.data.iter();
+                egui::ColorImage::new(size, u.data.iter().zip(labels).map(|(&v, &l)| if l == 0 { egui::Color32::TRANSPARENT } else { uncertainty_colour(v) }).collect())
             }
             _ => overlay_image(&stored.prediction.labels.data, size, &palette(classes)),
         });

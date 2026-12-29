@@ -321,6 +321,11 @@ impl Session {
         Ok(())
     }
 
+    /// The mask of [`set_inside`](Self::set_inside).
+    pub fn inside(&self) -> Option<Arc<BitMask>> {
+        self.inside.clone()
+    }
+
     /// Number of painted voxels outside the mask; 0 without a mask.
     pub fn labels_outside(&self) -> u64 {
         let Some(m) = &self.inside else { return 0 };

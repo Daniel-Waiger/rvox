@@ -37,6 +37,7 @@ use rvox_ui_analysis::{
 use state::{Chooser, Coverage, Visibility, classes_to_show, clip_text, clip_voxels, is_current, look_at, percent};
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -52,6 +53,8 @@ const FILL_LOOK: Duration = Duration::from_millis(500);
 /// A classification that runs.
 struct Run {
     rx: Receiver<rvox_core::Result<ScanRun>>,
+    /// Tiles without a voxel of the mask, as soon as they are counted.
+    skipped: Arc<AtomicU32>,
     cancel: CancelToken,
     progress: Progress,
     thread: Option<JoinHandle<()>>,
@@ -75,6 +78,12 @@ struct Made {
     step: u32,
     /// The number of the classifier that made it (see `train::Screen::model`).
     model_rev: u64,
+    /// The number of the mask that it was made with (see `mask::Screen::rev`), and the mask in
+    /// words; empty without one.
+    mask_rev: u64,
+    mask: String,
+    /// Tiles without a voxel of the mask.
+    skipped: u32,
     /// The classes of that classifier.
     classes: Vec<ClassDef>,
     /// Name and version of that classifier, when it is a stored one.
@@ -118,6 +127,8 @@ enum Owner {
     #[default]
     Objects,
     Prediction,
+    /// The kept voxels, while the step Mask shows the 3D view.
+    Mask,
 }
 
 /// State of the 3-D prediction.
@@ -132,6 +143,9 @@ pub(in crate::app) struct Screen {
     result: Option<Made>,
     owner: Owner,
     upload: Option<Upload>,
+    /// The number of the mask that is on the graphics card, or on its way with `upload`, and
+    /// whether all of it is there.
+    mask_there: Option<(u64, bool)>,
     /// All labels of `result` are on the graphics card.
     on_gpu: bool,
     /// The graphics card refused the labels: not tried again until the user asks.
@@ -202,6 +216,7 @@ pub(super) fn on_volume(app: &mut RvoxApp) {
     s.chooser = Chooser::default();
     // The count screen has removed the overlay of the renderer.
     s.owner = Owner::Objects;
+    s.mask_there = None;
     s.style = None;
 }
 
@@ -232,13 +247,12 @@ fn hand_over(app: &mut RvoxApp, want: Owner) -> bool {
         return false;
     }
     g.renderer.clear_overlay();
-    match want {
-        Owner::Prediction => app.analysis.count.release_overlay(),
-        Owner::Objects => {
-            app.analysis.predict.upload = None;
-            app.analysis.predict.on_gpu = false;
-        }
+    if app.analysis.predict.owner == Owner::Objects {
+        app.analysis.count.release_overlay();
     }
+    app.analysis.predict.upload = None;
+    app.analysis.predict.on_gpu = false;
+    app.analysis.predict.mask_there = None;
     app.analysis.predict.owner = want;
     app.analysis.predict.style = None;
     app.state.invalidate_render();
@@ -271,6 +285,8 @@ fn start(app: &mut RvoxApp, ctx: &egui::Context) {
     app.analysis.predict.chooser.prediction_made();
     app.analysis.count.orbit();
     hand_over(app, Owner::Prediction);
+    let (inside, mask_rev) = (app.analysis.mask.inside(), app.analysis.mask.rev());
+    let mask_words = app.analysis.mask.in_words().filter(|_| inside.is_some()).map_or_else(String::new, |(w, _)| w.to_string());
     let class_rank = rank_of_classes(&model.classes, app.analysis.classes_of(&model));
     let Some(g) = app.gpu.as_mut() else { return };
     // The old overlay goes first: a card may not have room for two (one byte for each voxel).
@@ -301,6 +317,9 @@ fn start(app: &mut RvoxApp, ctx: &egui::Context) {
         spacing_um: volume.spacing_um(),
         step: volume.meta.decimation.max(1),
         model_rev,
+        mask_rev,
+        mask: mask_words,
+        skipped: 0,
         classes: model.classes.clone(),
         rank: class_rank,
         classifier,
@@ -315,7 +334,8 @@ fn start(app: &mut RvoxApp, ctx: &egui::Context) {
     let focus = Arc::new(Focus::new(clip, near));
     let (stop, report, ctx) = (cancel.clone(), progress.clone(), ctx.clone());
     let file = made.file.clone();
-    let work = Work { volume, classifier: model, compute, path, region, show, reduce, focus: focus.clone() };
+    let skipped = Arc::new(AtomicU32::new(0));
+    let work = Work { volume, classifier: model, compute, path, region, inside, skipped: skipped.clone(), show, reduce, focus: focus.clone() };
     let thread = std::thread::spawn(move || {
         // The file is deleted only after this thread has stopped writing it.
         let _file = file;
@@ -324,13 +344,19 @@ fn start(app: &mut RvoxApp, ctx: &egui::Context) {
     });
     s.result = Some(made);
     s.run =
-        Some(Run { rx, cancel, progress, thread: Some(thread), overlay, focus, drawn: None, frame: Instant::now(), longest: [Duration::ZERO; 2] });
+        Some(Run { rx, skipped, cancel, progress, thread: Some(thread), overlay, focus, drawn: None, frame: Instant::now(), longest: [Duration::ZERO; 2] });
 }
 
 fn finish_run(app: &mut RvoxApp, run: Run, outcome: rvox_core::Result<ScanRun>) {
     let s = &mut app.analysis.predict;
     let done = match outcome {
         Ok(done) if done.voxels > 0 => done,
+        Ok(done) if done.complete => {
+            s.drop_result();
+            app.state.warn("No voxel of the mask is in this part of the scan: there is nothing to predict.");
+            app.state.invalidate_render();
+            return;
+        }
         Ok(_) => {
             s.drop_result();
             app.state.info("Prediction stopped.");
@@ -357,14 +383,16 @@ fn finish_run(app: &mut RvoxApp, run: Run, outcome: rvox_core::Result<ScanRun>) 
         n => format!("{n} graphics cards"),
     };
     made.seconds = done.seconds;
+    made.skipped = done.skipped;
     let d = made.dims;
     log::info!(
-        "prediction of {} of {}x{}x{} voxels made in {:.1} s on {} ({:.0} million voxels/s); first tile after {:.2} s; {} tiles, \
+        "prediction of {} of {}x{}x{} voxels ({} tiles skipped) made in {:.1} s on {} ({:.0} million voxels/s); first tile after {:.2} s; {} tiles, \
          {} read from the volume texture, {} of one grey value; longest time between two frames {} ms at the start, {} ms after it",
         done.voxels,
         d.x,
         d.y,
         d.z,
+        done.skipped,
         done.seconds,
         made.device,
         done.voxels as f32 / done.seconds.max(1e-3) / 1e6,
@@ -375,7 +403,14 @@ fn finish_run(app: &mut RvoxApp, run: Run, outcome: rvox_core::Result<ScanRun>) 
         run.longest[0].as_millis(),
         run.longest[1].as_millis()
     );
+    let part = if made.mask.is_empty() { "" } else { " inside the mask" };
     let text = match &made.coverage {
+        Coverage::Whole if !part.is_empty() => format!(
+            "The prediction{part} is ready ({:.1} s on {}; {}).",
+            done.seconds,
+            made.device,
+            super::skipped_words(done.skipped, done.tiles.into())
+        ),
         Coverage::Whole => format!("The prediction of the whole scan is ready ({:.1} s on {}).", done.seconds, made.device),
         Coverage::Box(_) => format!("The prediction inside the clip box is ready ({:.1} s on {}).", done.seconds, made.device),
         Coverage::Stopped(share) => format!("Prediction stopped: {} % of the scan has a class.", percent(*share)),
@@ -469,7 +504,8 @@ pub(super) fn poll(app: &mut RvoxApp, ctx: &egui::Context) {
     // Progress bars move, and the labels go to the card a part in each frame.
     let s = &app.analysis.predict;
     let sending = s.run.is_none() && app.shows_volume() && s.layer() == OverlayChoice::Prediction && !s.on_gpu && !s.failed;
-    if sending {
+    let mask_waits = super::mask::in_3d(app) && s.owner == Owner::Mask && s.mask_there.is_some_and(|(_, all)| !all);
+    if sending && !super::mask::in_3d(app) || mask_waits {
         ctx.request_repaint();
     } else if s.run.is_some() {
         // Not more frames than the progress needs: while the window hands a frame to the
@@ -498,6 +534,16 @@ fn send(app: &mut RvoxApp) -> Result<(), rvox_core::Error> {
         s.upload = Some(Upload { rx, dims, slab: None, next_z: 0, started: begun, longest: Duration::ZERO });
     }
     let Some(up) = &mut s.upload else { return Ok(()) };
+    if pump(up, g, begun)? {
+        s.upload = None;
+        s.on_gpu = true;
+        app.state.invalidate_render();
+    }
+    Ok(())
+}
+
+/// Send the next slabs of labels. True when all are sent.
+fn pump(up: &mut Upload, g: &mut super::super::Gpu, begun: Instant) -> Result<bool, rvox_core::Error> {
     // In voxels of the overlay, which is smaller when the card has no room for all.
     let dims = up.dims;
     let slice = dims.slice_len();
@@ -526,26 +572,95 @@ fn send(app: &mut RvoxApp) -> Result<(), rvox_core::Error> {
     up.longest = up.longest.max(begun.elapsed());
     if up.next_z >= dims.z {
         log::info!(
-            "prediction overlay ({} MB) sent to the GPU in {} ms, longest step on the window thread {} ms",
+            "overlay ({} MB) sent to the GPU in {} ms, longest step on the window thread {} ms",
             dims.voxels() >> 20,
             up.started.elapsed().as_millis(),
             up.longest.as_millis()
         );
+        return Ok(true);
+    }
+    Ok(false)
+}
+
+/// The step Mask shows the 3D view: bring the kept voxels to the graphics card, a part in each
+/// frame.
+fn sync_mask(app: &mut RvoxApp) {
+    hand_over(app, Owner::Mask);
+    let built = super::mask::for_3d(app);
+    let Some(volume) = app.state.volume.as_ref() else { return };
+    let dims = volume.dims();
+    let color = crate::palette::mask_color(crate::palette::current());
+    let s = &mut app.analysis.predict;
+    let Some(g) = app.gpu.as_mut() else { return };
+    if g.upload.is_some() || !g.renderer.has_volume() {
+        return;
+    }
+    let mut changed = false;
+    let result = (|| {
+        let Some(built) = built else {
+            // It is made now, or the controls keep nothing.
+            if s.mask_there.take().is_some() {
+                s.upload = None;
+                g.renderer.clear_overlay();
+            }
+            return Ok(());
+        };
+        if s.mask_there.map(|m| m.0) != Some(built.serial) {
+            s.mask_there = Some((built.serial, false));
+            s.upload = None;
+            g.renderer.clear_overlay();
+            let mut rank = [0; 256];
+            rank[1] = 1;
+            g.renderer.set_overlay_rank(rank);
+            g.renderer.begin_overlay(&g.rs.device, dims)?;
+            let reduce = g.renderer.overlay_reduction();
+            let rx = job::mask_slabs(built.mask.clone(), reduce);
+            s.upload = Some(Upload { rx, dims: dims.decimated(reduce.factor), slab: None, next_z: 0, started: Instant::now(), longest: Duration::ZERO });
+        }
+        if let Some(up) = &mut s.upload
+            && pump(up, g, Instant::now())?
+        {
+            s.upload = None;
+            s.mask_there = Some((built.serial, true));
+            changed = true;
+        }
+        Ok::<(), rvox_core::Error>(())
+    })();
+    if let Err(e) = result {
         s.upload = None;
-        s.on_gpu = true;
+        // Not tried again for this mask.
+        if let Some(m) = &mut s.mask_there {
+            m.1 = true;
+        }
+        g.renderer.clear_overlay();
+        app.state.error(format!("The mask cannot be shown in the 3D view: {e}"));
+    }
+    let style = OverlayStyle {
+        colors: vec![[color.r(), color.g(), color.b(), 255]],
+        opacity: 0.8,
+        enabled: s.mask_there.is_some_and(|m| m.1) && g.renderer.has_overlay(),
+        labelled_only: false,
+    };
+    g.renderer.set_overlay_style(&g.rs.queue, &style);
+    if changed || s.style.as_ref() != Some(&style) {
+        s.style = Some(style);
         app.state.invalidate_render();
     }
-    Ok(())
 }
 
 /// Before the 3-D picture is rendered: the overlay of the renderer is brought up to date, with
 /// the counted objects or with the prediction.
 pub(in crate::app) fn sync_overlay(app: &mut RvoxApp) {
+    if super::mask::in_3d(app) {
+        sync_mask(app);
+        return;
+    }
     let layer = app.analysis.predict.layer();
     let want = match layer {
         OverlayChoice::Objects => Owner::Objects,
         OverlayChoice::Prediction => Owner::Prediction,
         // Nothing is shown: keep what is there, so that it comes back at once.
+        OverlayChoice::Off if app.analysis.predict.owner == Owner::Mask => Owner::Objects,
         OverlayChoice::Off => app.analysis.predict.owner,
     };
     hand_over(app, want);
@@ -554,7 +669,7 @@ pub(in crate::app) fn sync_overlay(app: &mut RvoxApp) {
         return;
     }
     match want {
-        Owner::Objects => count::sync_overlay(app),
+        Owner::Objects | Owner::Mask => count::sync_overlay(app),
         Owner::Prediction => {
             let s = &app.analysis.predict;
             if let Some(run) = &s.run {
@@ -577,7 +692,7 @@ pub(in crate::app) fn sync_overlay(app: &mut RvoxApp) {
         }
     }
     let style = match want {
-        Owner::Objects => OverlayStyle { enabled: layer != OverlayChoice::Off, ..count::overlay_style() },
+        Owner::Objects | Owner::Mask => OverlayStyle { enabled: layer != OverlayChoice::Off, ..count::overlay_style() },
         Owner::Prediction => {
             let classes = shown_classes(app);
             let s = &app.analysis.predict;
@@ -606,7 +721,8 @@ fn filling(s: &Screen) -> bool {
 /// The prediction is current: the classifier that made it is in force.
 fn current(app: &RvoxApp) -> bool {
     let (model, rev, _) = app.analysis.train.model();
-    app.analysis.predict.result.as_ref().is_some_and(|m| is_current(m.model_rev, rev, model.is_some()))
+    let mask = app.analysis.mask.rev();
+    app.analysis.predict.result.as_ref().is_some_and(|m| m.mask_rev == mask && is_current(m.model_rev, rev, model.is_some()))
 }
 
 /// The classes of the prediction with the names and colours of now.
@@ -626,6 +742,7 @@ fn view(app: &RvoxApp) -> PredictionView {
         } else {
             format!("{} x {} x {} voxels, made in {:.1} s on {}.", d.x, d.y, d.z, m.seconds, m.device)
         };
+        let summary = if m.mask.is_empty() { summary } else { format!("{summary} Only inside the mask: {}.", m.mask) };
         PredictionResultView {
             current: current(app),
             summary,
@@ -640,9 +757,11 @@ fn view(app: &RvoxApp) -> PredictionView {
     let run = if let Some(run) = &s.run {
         let p = &run.progress;
         let label = if s.whole() { "Giving every voxel a class" } else { "Giving the voxels in the clip box a class" };
-        Some(RunView { label: label.into(), fraction: (p.total() > 0).then(|| p.fraction()) })
+        let skipped = run.skipped.load(Ordering::Relaxed);
+        let label = if skipped > 0 { format!("{label} ({})", super::skipped_words(skipped, p.total())) } else { label.to_string() };
+        Some(RunView { label, fraction: (p.total() > 0).then(|| p.fraction()) })
     } else {
-        s.upload.as_ref().map(|up| RunView {
+        s.upload.as_ref().filter(|_| s.owner == Owner::Prediction).map(|up| RunView {
             label: "Sending the classes to the graphics card".into(),
             fraction: Some(up.next_z as f32 / up.dims.z.max(1) as f32),
         })
@@ -824,6 +943,12 @@ fn start_export(app: &mut RvoxApp, ctx: &egui::Context, folder: PathBuf) {
 /// What the colours in the 3-D picture mean, when they are those of the prediction, and which
 /// of the two overlays is drawn when both could be.
 pub(in crate::app) fn paint_viewport(app: &RvoxApp, painter: &egui::Painter, rect: egui::Rect) {
+    if super::mask::in_3d(app) {
+        let (colored, words) = super::mask::legend(app);
+        let c = crate::palette::mask_color(crate::palette::current());
+        paint_legend(painter, rect, vec![(colored.then_some([c.r(), c.g(), c.b()]), words, Color32::WHITE)]);
+        return;
+    }
     let s = &app.analysis.predict;
     if s.result.is_none() {
         return;
@@ -858,7 +983,7 @@ pub(in crate::app) fn paint_viewport(app: &RvoxApp, painter: &egui::Painter, rec
                 }
             }
             if !current(app) {
-                lines.push((None, "Not current: the classifier changed".into(), amber));
+                lines.push((None, "Not current: the classifier or the mask changed".into(), amber));
             }
             let classes = shown_classes(app);
             let shown: Vec<&ClassDef> = classes.iter().filter(|c| s.visibility.is_shown(&c.name)).collect();
@@ -871,6 +996,12 @@ pub(in crate::app) fn paint_viewport(app: &RvoxApp, painter: &egui::Painter, rec
             lines.extend(shown.into_iter().map(|c| (Some(c.color), c.name.clone(), Color32::WHITE)));
         }
     }
+    paint_legend(painter, rect, lines);
+}
+
+/// Lines with a colour square, or in the warning colour with its sign, at the top left.
+fn paint_legend(painter: &egui::Painter, rect: egui::Rect, lines: Vec<(Option<[u8; 3]>, String, Color32)>) {
+    let amber = crate::palette::WARN;
     let font = egui::FontId::proportional(14.0);
     let galleys: Vec<_> = lines
         .into_iter()

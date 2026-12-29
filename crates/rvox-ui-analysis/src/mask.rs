@@ -193,8 +193,7 @@ pub struct MaskView {
     pub same_as_in_use: bool,
     /// The project has a rule and this scan has no mask yet: the rule in words.
     pub offer: String,
-    /// The mask in use would change the stored rule, and the project cannot be written.
-    pub read_only: bool,
+
     pub in_3d: bool,
     /// Colour of the kept bars: that of the kept voxels in the pictures.
     pub color: Color32,

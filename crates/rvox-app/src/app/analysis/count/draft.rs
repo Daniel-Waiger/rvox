@@ -13,6 +13,7 @@
 use super::{CountSettings, Method, Other, RvoxApp, Screen, ShellSide, Shown, ensure_settings, ready, recount, usable_labels};
 use rvox_core::Dims;
 use rvox_count::{ClassifiedDraft, DRAFT_VERSION, Draft, PickDraft, TableDraft};
+use rvox_project::MASK_NAME;
 use rvox_ui_analysis::DraftView;
 use std::path::{Component, Path, PathBuf};
 
@@ -142,6 +143,8 @@ fn build(app: &RvoxApp, home: &Home) -> Option<Draft> {
         dropped: o.dropped.clone(),
         surface_um: o.surface.0,
         surface_away: o.surface.1 == ShellSide::Away,
+        from_mask: matches!(o.method, Some(Method::Mask)),
+        mask: o.mask.clone(),
     });
     if picks.is_none() && classified.is_none() {
         return None;
@@ -280,7 +283,7 @@ fn put_back(app: &mut RvoxApp, ctx: &egui::Context, home: &Home, draft: &Draft) 
             store.project().classifiers.iter().find(|k| &k.name == name && k.version == *version).cloned()
         });
         let labels = c.labels_file.as_deref().and_then(|f| store.resolve_file(f).ok());
-        let name = classifier.as_ref().map_or_else(String::new, |c| format!("classifier {} v{}", c.name, c.version));
+        let name = if c.from_mask { MASK_NAME.to_string() } else { classifier.as_ref().map_or_else(String::new, |c| format!("classifier {} v{}", c.name, c.version)) };
         let mut table = c.table.table(&rules, &name)?;
         table.set_counted_class(&c.counted_class);
         if !same {
@@ -292,7 +295,8 @@ fn put_back(app: &mut RvoxApp, ctx: &egui::Context, home: &Home, draft: &Draft) 
             temp: false,
             particle: c.particle,
             tiling_line: c.tiling_line.clone(),
-            method: classifier.map(Method::Classifier),
+            method: if c.from_mask { Some(Method::Mask) } else { classifier.map(Method::Classifier) },
+            mask: c.mask.clone(),
             forest: None,
             stored: false,
             changed: true,

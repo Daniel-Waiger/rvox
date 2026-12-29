@@ -199,12 +199,17 @@ fn save_picked(w: &mut Workspace, folder: &Path, id: &str, data: Vec<u8>, cancel
 }
 
 fn main() -> anyhow::Result<()> {
+    run(std::env::args_os().skip(1))
+}
+
+/// The program with these arguments (without its own name).
+pub fn run(args: impl Iterator<Item = std::ffi::OsString>) -> anyhow::Result<()> {
     let mut folder = None;
     let mut older = false;
     let mut picks = false;
     let mut debris = false;
     let mut grey = false;
-    for arg in std::env::args_os().skip(1) {
+    for arg in args {
         match arg.to_str() {
             Some("--older") => older = true,
             Some("--picks") => picks = true,

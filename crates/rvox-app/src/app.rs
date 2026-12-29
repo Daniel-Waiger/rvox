@@ -1483,7 +1483,7 @@ impl RvoxApp {
             }
             self.refresh_slice_texture(&ctx, &v);
             let slice = self.slice.slice_ref();
-            analysis::train::prepare_slice(self, &ctx, &v, slice);
+            analysis::prepare_slice(self, &ctx, &v, slice);
             let (w, h) = rvox_proc::slice_dims(&v, slice.axis);
             let frame = rvox_measure::VoxelFrame::from_volume(&v);
             let input = SliceViewInput {
@@ -1533,7 +1533,7 @@ impl RvoxApp {
             self.refresh_ortho_texture(ctx, v, axis);
             let r = rects[i].translate(rect.min.to_vec2());
             let slice = self.slice.slice_of(axis);
-            analysis::train::prepare_slice(self, ctx, v, slice);
+            analysis::prepare_slice(self, ctx, v, slice);
             let (w, h) = rvox_proc::slice_dims(v, axis);
             let input = SliceViewInput {
                 texture: self.ortho_tex[slot].as_ref(),
