@@ -11,6 +11,9 @@ on:
       - "docs/**"
       - "Cargo.toml"
       - ".github/workflows/pages.yml"
+  # A published release changes the version that the pages show.
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -33,6 +36,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
+      # The pages name the newest PUBLISHED version: the download link goes to that release,
+      # also while Cargo.toml on main holds a later version that is still a draft.
+      - name: Newest published version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName || true)
+          echo "RVOX_SITE_VERSION=${v#v}" >> "$GITHUB_ENV"
 
       - name: Build and check the site
         run: |
