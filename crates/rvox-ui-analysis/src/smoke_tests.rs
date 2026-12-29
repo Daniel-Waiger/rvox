@@ -188,8 +188,11 @@ fn bad_values_are_repaired() {
 #[test]
 fn project_tree_clicks() {
     let view = sample::tree();
+    // The list of the scans scrolls: with the other groups folded, the last scan is in view.
+    let mut folded = ProjectTreeState::default();
+    folded.closed.extend(["Group A".to_string(), "Group B".to_string()]);
     for width in [NARROW, WIDE] {
-        let mut state = ProjectTreeState::default();
+        let mut state = folded.clone();
         let got = actions_of(width, "project.scan", &mut |ui| project_tree(ui, &view, &mut state));
         assert_eq!(got, [ProjectAction::OpenScan("s11".into())]);
         assert_eq!(state.selected.as_deref(), Some("s11"));
@@ -197,7 +200,7 @@ fn project_tree_clicks() {
         assert_eq!(actions_of(width, "project.groups", &mut |ui| project_tree(ui, &view, &mut Default::default())), [ProjectAction::EditGroups]);
     }
     // A click on a group folds it.
-    let mut state = ProjectTreeState::default();
+    let mut state = folded.clone();
     let got = actions_of::<ProjectAction>(NARROW, "project.group", &mut |ui| project_tree(ui, &view, &mut state));
     assert!(got.is_empty() && state.closed.contains("Group C"), "{state:?}");
 }
