@@ -721,8 +721,9 @@ Measured on a synthetic scan of 1024^3 voxels, 8 bit, 4 feature channels, radius
 | Two cards, to a file | 2.7 s | 3.15 s (+17 %) |
 | Two cards, picture and file | 2.75 s | 3.25 s (+18 %) |
 
-A slice preview takes about twice the time on a small scan (126 ms to 245 ms on 96^3 in a tour):
-it computes three slices and sums on the processor. Not measured on a large slice.
+A slice preview computes the slices above and below and sums on the processor (`scan_speed ...
+preview`): a slice of 1024 x 1024 takes 0.32 s for 0.24 s, with radius 3 0.66 s; a slice of
+2000 x 2000 takes 1.3 to 1.6 s for 0.83 s.
 
 Also in this change:
 

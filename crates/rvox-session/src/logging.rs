@@ -271,7 +271,12 @@ impl Job {
         self.end(&how, Level::Info);
     }
 
+    /// A job that was cancelled did not fail: its line is no error.
     pub fn failed(mut self, error: impl std::fmt::Display) {
+        if error.to_string() == rvox_core::Error::Cancelled.to_string() {
+            self.end("cancelled", Level::Info);
+            return;
+        }
         let how = format!("failed, {error}");
         self.end(&how, Level::Error);
     }

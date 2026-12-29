@@ -48,6 +48,8 @@ shot m09-smooth-before crop=region.slice pad=0 cursor=off
 
 click train.neighbours
 wait 0.5
+move text:"Second pass"
+wait 1.5
 shot m09-smooth-list crop=region.window pad=0 cursor=off
 click text:"Smooth the result"
 wait settled
