@@ -678,3 +678,8 @@ Rules:
 Not covered: camera moves, slice steps with the wheel, clicks on painted table rows, drags on pictures except
 paint strokes, picks, measurements, crop regions and the clip box. A stack overflow on a thread other than the
 window thread may leave no line. Not tested: a real power loss, a real GPU loss, a real file dialog.
+
+Checks on 2026-12-29 (Windows): `cargo test --workspace --no-fail-fast` 1326 passed, 0 failed, 15 ignored; clippy 0; manual and site
+checks 0 problems; 27 developer tours passed (not run: the 3 lock tours, `demo-scan`, `intro`). `crop-region-project` writes an
+error line about the size of the 3D colours ("64x64x64 voxels but the volume is 32x32x32"), which the branch before this one
+wrote too.

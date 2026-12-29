@@ -7,6 +7,12 @@ fn main() {
     println!("cargo:rerun-if-changed=assets/rvox.ico");
     // The commit that the program is built from, for the first line of the run log.
     println!("cargo:rerun-if-env-changed=GITHUB_SHA");
+    // Build again after a commit or a change of branch (the reflog changes with both).
+    if let Ok(out) = std::process::Command::new("git").args(["rev-parse", "--git-path", "logs/HEAD"]).output()
+        && out.status.success()
+    {
+        println!("cargo:rerun-if-changed={}", String::from_utf8_lossy(&out.stdout).trim());
+    }
     let commit = std::env::var("GITHUB_SHA").ok().or_else(|| {
         let out = std::process::Command::new("git").args(["rev-parse", "HEAD"]).output().ok()?;
         out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
