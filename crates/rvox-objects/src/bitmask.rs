@@ -1,0 +1,383 @@
+//! Clean-up of a [`BitMask`] of a whole scan: remove small objects, fill holes.
+//!
+//! Both steps label connected runs along x, with the run joining of [`crate::label_components`].
+//! That function writes a 32-bit id for every voxel, which is too much for a large scan. Here
+//! the runs stay in the bit mask (they are read from it again when needed) and only one `u32`
+//! per run is kept. So the memory besides the mask is 4 bytes per run, 8 bytes per row, and the
+//! runs of a few slices.
+//!
+//! The limit is 2^31 - 1 runs. A mask of fine noise over a very large scan has more; the steps
+//! then give an error and leave the mask as it was.
+
+use crate::Connectivity;
+use crate::components::{Run, earlier_rows, touching_runs};
+use rayon::prelude::*;
+use rvox_core::{BitMask, CancelToken, Error, Result, mask::fill_bits};
+
+/// Mark of a root in the union-find array. The other 31 bits of a root are its weight.
+const ROOT: u32 = 1 << 31;
+const MAX_WEIGHT: u32 = ROOT - 1;
+
+/// Append the runs of one row: stretches of set bits, or of clear bits when `clear`.
+fn row_runs(row: &[u64], nx: u32, tail: u64, clear: bool, runs: &mut Vec<Run>) {
+    let first = runs.len();
+    for (i, &w) in row.iter().enumerate() {
+        let mut bits = if clear { !w } else { w };
+        if i + 1 == row.len() {
+            bits &= tail;
+        }
+        let base = i as u32 * 64;
+        while bits != 0 {
+            let from = bits.trailing_zeros();
+            let len = (bits >> from).trailing_ones();
+            let (start, end) = (base + from, (base + from + len).min(nx));
+            match runs[first..].last_mut() {
+                // A run that goes on from the word before.
+                Some(r) if r.end == start => r.end = end,
+                _ => runs.push(Run { start, end }),
+            }
+            if from + len >= 64 {
+                break;
+            }
+            bits &= u64::MAX << (from + len);
+        }
+    }
+}
+
+/// The runs of one slice; `ends[y]` is one past the last run of row `y`.
+struct Slice {
+    runs: Vec<Run>,
+    ends: Vec<usize>,
+}
+
+impl Slice {
+    fn read(mask: &BitMask, z: u32, clear: bool) -> Self {
+        let d = mask.dims();
+        let mut runs = Vec::new();
+        let mut ends = Vec::with_capacity(d.y as usize);
+        for y in 0..d.y {
+            row_runs(mask.row(y, z), d.x, mask.last_word_bits(), clear, &mut runs);
+            ends.push(runs.len());
+        }
+        Self { runs, ends }
+    }
+
+    fn row(&self, y: usize) -> std::ops::Range<usize> {
+        let from = if y == 0 { 0 } else { self.ends[y - 1] };
+        from..self.ends[y]
+    }
+}
+
+fn root(parent: &mut [u32], mut i: u32) -> u32 {
+    loop {
+        let up = parent[i as usize];
+        if up & ROOT != 0 {
+            return i;
+        }
+        let above = parent[up as usize];
+        if above & ROOT != 0 {
+            return up;
+        }
+        parent[i as usize] = above;
+        i = above;
+    }
+}
+
+fn join(parent: &mut [u32], a: u32, b: u32) {
+    let (a, b) = (root(parent, a), root(parent, b));
+    if a != b {
+        let (keep, drop) = (a.min(b), a.max(b));
+        let weight = (parent[keep as usize] & MAX_WEIGHT).saturating_add(parent[drop as usize] & MAX_WEIGHT);
+        parent[keep as usize] = ROOT | weight.min(MAX_WEIGHT);
+        parent[drop as usize] = keep;
+    }
+}
+
+/// The connected parts of the set (or clear) voxels, one entry per run.
+struct Parts {
+    /// Number of the first run of every slice, and the number of runs at the end.
+    first: Vec<usize>,
+    /// Every entry is the root itself or points at it.
+    parent: Vec<u32>,
+}
+
+impl Parts {
+    /// `weight(y, z, run)` is added up over the runs of each part (to 2^31 - 1 at most).
+    fn find(
+        mask: &BitMask,
+        clear: bool,
+        conn: Connectivity,
+        weight: impl Fn(u32, u32, Run) -> u32,
+        cancel: &CancelToken,
+    ) -> Result<Parts> {
+        let d = mask.dims();
+        let ny = d.y as usize;
+        let (neighbours, reach) = earlier_rows(conn);
+        let batch = rayon::current_num_threads().max(1) * 2;
+        let mut parts = Parts { first: Vec::with_capacity(d.z as usize + 1), parent: Vec::new() };
+        let mut previous: Option<Slice> = None;
+        let mut z0 = 0;
+        while z0 < d.z {
+            cancel.check()?;
+            let z1 = z0.saturating_add(batch as u32).min(d.z);
+            let slices: Vec<Slice> = (z0..z1).into_par_iter().map(|z| Slice::read(mask, z, clear)).collect();
+            for (z, slice) in (z0..z1).zip(slices) {
+                let base = parts.parent.len();
+                let previous_base = parts.first.last().copied().unwrap_or(0);
+                parts.first.push(base);
+                if base + slice.runs.len() >= MAX_WEIGHT as usize {
+                    return Err(Error::unsupported(
+                        "the mask has too many separate pieces to clean up: use narrower limits",
+                    ));
+                }
+                for y in 0..ny {
+                    for i in slice.row(y) {
+                        let w = weight(y as u32, z, slice.runs[i]).min(MAX_WEIGHT);
+                        parts.parent.push(ROOT | w);
+                    }
+                    let here = slice.row(y);
+                    for &(dy, dz) in neighbours {
+                        let oy = y as isize + dy;
+                        if oy < 0 || oy >= ny as isize {
+                            continue;
+                        }
+                        let (other, other_base) = if dz == 0 {
+                            (&slice, base)
+                        } else {
+                            match &previous {
+                                Some(p) => (p, previous_base),
+                                None => continue,
+                            }
+                        };
+                        let there = other.row(oy as usize);
+                        let (a, b) = (base + here.start, other_base + there.start);
+                        touching_runs(&slice.runs[here.clone()], &other.runs[there], reach, |i, j| {
+                            join(&mut parts.parent, (a + i) as u32, (b + j) as u32);
+                        });
+                    }
+                }
+                previous = Some(slice);
+            }
+            z0 = z1;
+        }
+        parts.first.push(parts.parent.len());
+        for i in 0..parts.parent.len() {
+            if parts.parent[i] & ROOT == 0 {
+                parts.parent[i] = root(&mut parts.parent, i as u32);
+            }
+        }
+        Ok(parts)
+    }
+
+    fn weight(&self, run: usize) -> u32 {
+        let v = self.parent[run];
+        let v = if v & ROOT != 0 { v } else { self.parent[v as usize] };
+        v & MAX_WEIGHT
+    }
+
+    /// Set (`on`) or clear every run of the parts whose weight `pick` chooses. `clear` must be
+    /// that of [`Parts::find`]. Returns the number of voxels changed.
+    fn paint(&self, mask: &mut BitMask, clear: bool, on: bool, pick: impl Fn(u32) -> bool + Sync) -> u64 {
+        let d = mask.dims();
+        let (row_words, tail, slice_words) = (mask.row_words(), mask.last_word_bits(), mask.slice_words());
+        if slice_words == 0 {
+            return 0;
+        }
+        mask.words_mut()
+            .par_chunks_mut(slice_words)
+            .enumerate()
+            .map(|(z, slice)| {
+                let mut runs = Vec::new();
+                let mut number = self.first[z];
+                let mut changed = 0u64;
+                for row in slice.chunks_mut(row_words) {
+                    runs.clear();
+                    row_runs(row, d.x, tail, clear, &mut runs);
+                    for r in &runs {
+                        if pick(self.weight(number)) {
+                            fill_bits(row, r.start, r.end, on);
+                            changed += u64::from(r.end - r.start);
+                        }
+                        number += 1;
+                    }
+                }
+                changed
+            })
+            .sum()
+    }
+}
+
+/// Remove every object of fewer than `min_voxels` voxels. Returns the number of voxels
+/// removed. `min_voxels` of 0 or 1 removes nothing; above 2^31 - 1 it counts as 2^31 - 1.
+pub fn remove_small_objects(
+    mask: &mut BitMask,
+    min_voxels: u64,
+    conn: Connectivity,
+    cancel: &CancelToken,
+) -> Result<u64> {
+    let min = min_voxels.min(u64::from(MAX_WEIGHT)) as u32;
+    if min <= 1 {
+        return Ok(0);
+    }
+    let parts = Parts::find(mask, false, conn, |_, _, r| r.end - r.start, cancel)?;
+    cancel.check()?;
+    Ok(parts.paint(mask, false, false, |size| size < min))
+}
+
+/// Fill the holes: every group of background voxels (6 neighbours, the counterpart of objects
+/// with 26 neighbours) that does not reach a face of the volume is set. This is a flood of the
+/// background from the border, in 3-D. A volume of one slice has no holes, because every voxel
+/// lies on a face. Returns the number of voxels filled.
+pub fn fill_holes(mask: &mut BitMask, cancel: &CancelToken) -> Result<u64> {
+    let d = mask.dims();
+    let at_border = |y: u32, z: u32, r: Run| {
+        u32::from(y == 0 || z == 0 || y + 1 == d.y || z + 1 == d.z || r.start == 0 || r.end == d.x)
+    };
+    let parts = Parts::find(mask, true, Connectivity::Six, at_border, cancel)?;
+    cancel.check()?;
+    Ok(parts.paint(mask, true, true, |border| border == 0))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::label_components;
+    use rvox_core::{Dims, VoxelBox};
+
+    fn noise(dims: Dims, percent: u64, seed: u64) -> BitMask {
+        let mut state = seed;
+        let mut m = BitMask::new(dims);
+        for z in 0..dims.z {
+            for y in 0..dims.y {
+                for x in 0..dims.x {
+                    state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                    m.set(x, y, z, (state >> 33) % 100 < percent);
+                }
+            }
+        }
+        m
+    }
+
+    /// The same as [`remove_small_objects`], with the id block of [`label_components`].
+    fn remove_by_ids(mask: &BitMask, min: u64, conn: Connectivity) -> BitMask {
+        let block = mask.block_u8(VoxelBox::of_dims(mask.dims())).unwrap();
+        let (ids, count) = label_components(&block, conn, &CancelToken::new()).unwrap();
+        let mut size = vec![0u64; count as usize + 1];
+        ids.data.iter().for_each(|&i| size[i as usize] += 1);
+        let mut out = block;
+        for (v, &id) in out.data.iter_mut().zip(&ids.data) {
+            *v = u8::from(id != 0 && size[id as usize] >= min);
+        }
+        BitMask::from_block_u8(&out).unwrap()
+    }
+
+    /// Flood of the background from the faces, voxel by voxel.
+    fn fill_by_flood(mask: &BitMask) -> BitMask {
+        let d = mask.dims();
+        let n = d.as_array().map(i64::from);
+        let mut outside = BitMask::new(d);
+        let mut stack = Vec::new();
+        for z in 0..n[2] {
+            for y in 0..n[1] {
+                for x in 0..n[0] {
+                    let p = [x, y, z];
+                    if (0..3).any(|a| p[a] == 0 || p[a] + 1 == n[a]) {
+                        stack.push(p);
+                    }
+                }
+            }
+        }
+        while let Some(p) = stack.pop() {
+            let q = p.map(|v| v as u32);
+            if mask.get(q[0], q[1], q[2]) || outside.get(q[0], q[1], q[2]) {
+                continue;
+            }
+            outside.set(q[0], q[1], q[2], true);
+            for a in 0..3 {
+                for step in [-1, 1] {
+                    let mut r = p;
+                    r[a] += step;
+                    if r[a] >= 0 && r[a] < n[a] {
+                        stack.push(r);
+                    }
+                }
+            }
+        }
+        let mut out = BitMask::new(d);
+        for z in 0..d.z {
+            for y in 0..d.y {
+                for x in 0..d.x {
+                    out.set(x, y, z, !outside.get(x, y, z));
+                }
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn small_objects_agree_with_component_ids_on_noise() {
+        // Widths on both sides of a word, and more slices than one batch.
+        for (seed, dims) in [Dims::new(13, 11, 90), Dims::new(64, 7, 9), Dims::new(131, 6, 5)].into_iter().enumerate() {
+            for percent in [5, 20, 45, 90] {
+                let m = noise(dims, percent, seed as u64 + percent);
+                for conn in [Connectivity::Six, Connectivity::TwentySix] {
+                    for min in [2, 5, 40] {
+                        let mut got = m.clone();
+                        let removed = remove_small_objects(&mut got, min, conn, &CancelToken::new()).unwrap();
+                        assert_eq!(got, remove_by_ids(&m, min, conn), "{dims:?} {percent} {conn:?} {min}");
+                        assert_eq!(removed, m.count() - got.count());
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn holes_agree_with_a_flood_on_noise() {
+        for (seed, dims) in [Dims::new(12, 11, 40), Dims::new(64, 8, 7), Dims::new(130, 5, 6)].into_iter().enumerate() {
+            for percent in [30, 60, 75, 90] {
+                let m = noise(dims, percent, seed as u64 * 100 + percent);
+                let mut got = m.clone();
+                let filled = fill_holes(&mut got, &CancelToken::new()).unwrap();
+                assert_eq!(got, fill_by_flood(&m), "{dims:?} {percent}");
+                assert_eq!(filled, got.count() - m.count());
+            }
+        }
+    }
+
+    #[test]
+    fn a_hollow_box_is_filled_and_an_open_one_is_not() {
+        let dims = Dims::new(9, 9, 9);
+        let mut m = BitMask::new(dims);
+        for z in 1..8 {
+            for y in 1..8 {
+                for x in 1..8 {
+                    let shell = [x, y, z].iter().any(|&v| v == 1 || v == 7);
+                    m.set(x, y, z, shell);
+                }
+            }
+        }
+        let cancel = CancelToken::new();
+        let mut closed = m.clone();
+        assert_eq!(fill_holes(&mut closed, &cancel).unwrap(), 5 * 5 * 5);
+        let mut open = m.clone();
+        open.set(4, 4, 1, false);
+        let before = open.clone();
+        assert_eq!(fill_holes(&mut open, &cancel).unwrap(), 0);
+        assert_eq!(open, before);
+    }
+
+    #[test]
+    fn empty_full_and_cancelled() {
+        let cancel = CancelToken::new();
+        let mut m = BitMask::new(Dims::new(70, 3, 3));
+        assert_eq!(fill_holes(&mut m, &cancel).unwrap(), 0);
+        assert_eq!(remove_small_objects(&mut m, 10, Connectivity::TwentySix, &cancel).unwrap(), 0);
+        m.words_mut().iter_mut().enumerate().for_each(|(i, w)| *w = if i % 2 == 0 { u64::MAX } else { 0x3f });
+        assert_eq!(remove_small_objects(&mut m, u64::MAX, Connectivity::Six, &cancel).unwrap(), 630);
+        let mut none = BitMask::new(Dims::new(0, 4, 4));
+        assert_eq!(fill_holes(&mut none, &cancel).unwrap(), 0);
+        cancel.cancel();
+        assert!(matches!(fill_holes(&mut m, &cancel), Err(Error::Cancelled)));
+    }
+}

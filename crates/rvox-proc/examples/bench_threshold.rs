@@ -1,0 +1,76 @@
+//! Time of the histogram, the automatic thresholds and the mask on a synthetic 8-bit volume.
+//!
+//! `cargo run --release -p rvox-proc --example bench_threshold [edge]` (edge: default 1024).
+
+use rayon::prelude::*;
+use rvox_core::{CancelToken, Dims, Keep, ThresholdMethod, ThresholdRule, Volume, VoxelBox};
+use rvox_objects::Connectivity;
+use rvox_proc::{apply_rule, auto_thresholds, fill_holes, grow, histogram, remove_small_objects, threshold_mask};
+use std::time::Instant;
+
+/// Noisy air (about 30), a noisy ball (about 100) with small bright cubes (about 200) and holes.
+fn synthetic(edge: u32) -> Volume {
+    let dims = Dims::new(edge, edge, edge);
+    let mut data = vec![0u8; dims.voxels()];
+    let e = edge as usize;
+    data.par_chunks_mut(e * e).enumerate().for_each(|(z, slice)| {
+        let mut state = 0x9e37_79b9_7f4a_7c15u64.wrapping_mul(z as u64 + 1);
+        for (i, v) in slice.iter_mut().enumerate() {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            let p = [i % e, i / e, z];
+            let d2: f64 = p.iter().map(|&c| (c as f64 / e as f64 - 0.5).powi(2)).sum();
+            let cube = p.iter().all(|&c| c % 64 < 8);
+            let base = if d2 > 0.16 {
+                30
+            } else if cube {
+                200
+            } else {
+                100
+            };
+            // Noise of -12 to 12, roughly bell shaped (sum of two).
+            let noise = (state % 13) as i32 + ((state >> 32) % 13) as i32 - 12;
+            *v = (base + noise).clamp(0, 255) as u8;
+        }
+    });
+    Volume::from_u8(dims, [10.0; 3], data).expect("valid volume")
+}
+
+fn timed<T>(what: &str, f: impl FnOnce() -> T) -> T {
+    let start = Instant::now();
+    let out = f();
+    println!("{what:<44} {:>10.1} ms", start.elapsed().as_secs_f64() * 1e3);
+    out
+}
+
+fn main() -> rvox_core::Result<()> {
+    let edge: u32 = std::env::args().nth(1).and_then(|a| a.parse().ok()).unwrap_or(1024);
+    println!("{edge}^3 voxels, 8 bit, {} threads", rayon::current_num_threads());
+    let volume = synthetic(edge);
+    let cancel = CancelToken::new();
+    let h = timed("histogram", || histogram(&volume));
+    for method in ThresholdMethod::ALL {
+        let t = timed(method.name(), || auto_thresholds(&h, method));
+        println!("    thresholds {t:?}");
+    }
+    let rule = ThresholdRule::auto(ThresholdMethod::MultiOtsu, Keep::Above);
+    let range = rule.kept_range(&auto_thresholds(&h, ThresholdMethod::MultiOtsu), 255);
+    let whole = VoxelBox::of_dims(volume.dims());
+    let mask = timed("mask (bright class)", || threshold_mask(&volume, whole, range, &cancel))?;
+    println!("    kept {:.3} %", 100.0 * mask.fraction());
+    let solid = ThresholdRule::manual(Keep::Above, 65, 255);
+    let solid = timed("mask (ball and cubes)", || apply_rule(&volume, &solid, None, None, &cancel))?.mask;
+    println!("    kept {:.3} %", 100.0 * solid.fraction());
+    let mut m = mask.clone();
+    timed("remove objects under 100 voxels", || remove_small_objects(&mut m, 100, Connectivity::TwentySix, &cancel))?;
+    let mut m = solid.clone();
+    timed("fill holes", || fill_holes(&mut m, &cancel))?;
+    for r in [1, 3, 8] {
+        let mut m = mask.clone();
+        timed(&format!("grow by {r}"), || grow(&mut m, r, &cancel))?;
+    }
+    timed("fraction kept", || mask.fraction());
+    timed("reduced by 4 for an overlay", || mask.reduced(4));
+    Ok(())
+}

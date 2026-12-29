@@ -3,7 +3,7 @@
 use crate::{CountSettings, ObjectTable, ShellSide};
 use rvox_pick::Region;
 use rvox_core::{
-    Block, BlockU8, BorderNote, CancelToken, Dims, Error, ObjectRecord, Progress, Result, Volume, VoxelBox,
+    BitMask, Block, BlockU8, BorderNote, CancelToken, Dims, Error, ObjectRecord, Progress, Result, Volume, VoxelBox,
 };
 use rvox_labels::DenseReader;
 use rvox_objects::{Connectivity, FnMask, Runs, keep_near, label_components, objects_tiled, objects_tiled_runs, tiling_summary};
@@ -102,6 +102,35 @@ pub fn count_from_labels(
     table.set_surface_mm2(surface);
     cancel.check()?;
     Ok(CountResult { table, tiling_line, dropped })
+}
+
+/// [`count_from_labels`] for a bit mask, for example that of a threshold rule: its set voxels
+/// become objects with the same object step, splitting and rules, and the table is used in the
+/// same way. The mask is read box by box, so it needs no byte per voxel.
+///
+/// A mask has no classes: `settings.particle_class` is not read, there is no surface area and no
+/// shell rule, and settings with a `specimen_class` or a `shell_um` are refused. The method of
+/// the table is "threshold".
+pub fn count_from_mask(
+    mask: &BitMask,
+    volume: &Volume,
+    settings: &CountSettings,
+    cancel: &CancelToken,
+    progress: Option<&Progress>,
+) -> Result<CountResult> {
+    settings.check()?;
+    cancel.check()?;
+    if settings.specimen_class.is_some() || settings.shell_um.is_some() {
+        return Err(Error::invalid("a count from a mask has no specimen class and no surface rule"));
+    }
+    let outcome = {
+        let mut source = FnMask::new(mask.dims(), |b: VoxelBox| mask.block_u8(b));
+        objects_tiled(&mut source, volume, settings.split.as_ref(), &settings.tiling, cancel, progress)?
+    };
+    let tiling_line = tiling_summary(&outcome);
+    let table = ObjectTable::new(outcome.objects, &settings.rules, "threshold");
+    cancel.check()?;
+    Ok(CountResult { table, tiling_line, dropped: Vec::new() })
 }
 
 /// The voxels of the objects of a table that was counted from `labels`, for an id volume:
