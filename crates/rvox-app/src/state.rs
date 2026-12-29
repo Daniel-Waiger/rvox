@@ -101,6 +101,8 @@ pub struct AppState {
     pub applied_time: f32,
 
     pub load: Option<ActiveLoad>,
+    /// The line of the run log for the load in progress.
+    load_job: Option<rvox_session::Job>,
     pub status: Option<StatusMessage>,
     pub history: Vec<StatusMessage>,
     pub error_dialog: Option<String>,
@@ -135,6 +137,7 @@ impl AppState {
             histogram: None,
             load_info: None,
             load_stats: None,
+            load_job: None,
             preview_only: false,
             time_to_preview: None,
             tf,
@@ -310,7 +313,7 @@ impl AppState {
             old.handle.cancel();
         }
         let cache = if opts.use_cache { self.ensure_cache() } else { None };
-        log::info!("loading {} (max_dim {}, cache {})", path.display(), opts.max_dim, cache.is_some());
+        self.load_job = Some(rvox_session::Job::start(format!("load {} (max_dim {}, cache {})", path.display(), opts.max_dim, cache.is_some())));
         let handle = rvox_loader::start_load(LoadSource::Path(path.clone()), opts, cache);
         self.load = Some(ActiveLoad {
             handle,
@@ -381,6 +384,14 @@ impl AppState {
                 self.install_volume(loaded.volume, loaded.histogram, false);
                 self.time_to_preview = loaded.stats.time_to_preview.or(self.time_to_preview);
                 self.info(format!("Loaded {name}: {}", describe_stats(&loaded.stats)));
+                if let Some(v) = &self.volume {
+                    let (d, sp) = (v.dims(), v.spacing_um());
+                    let at = self.dataset_path.as_ref().map(|p| p.display().to_string()).unwrap_or_default();
+                    log::info!(target: rvox_session::STEP, "dataset loaded: {at}, {} x {} x {} voxels of {:.3} x {:.3} x {:.3} um, {:.2} s", d.x, d.y, d.z, sp[0], sp[1], sp[2], loaded.stats.elapsed.as_secs_f64());
+                }
+                if let Some(j) = self.load_job.take() {
+                    j.ok(describe_stats(&loaded.stats));
+                }
                 self.load_stats = Some(loaded.stats);
                 self.load_info = Some(loaded.info);
                 if let Some(l) = self.load.take() {
@@ -393,6 +404,9 @@ impl AppState {
                 }
             }
             LoadEvent::Failed(msg) => {
+                if let Some(j) = self.load_job.take() {
+                    j.failed(&msg);
+                }
                 let had_preview = self.load.as_ref().is_some_and(|l| l.got_volume);
                 self.load = None;
                 if had_preview {
@@ -403,6 +417,7 @@ impl AppState {
             }
             LoadEvent::Cancelled => {
                 self.load = None;
+                drop(self.load_job.take());
                 self.info("Loading cancelled.");
             }
         }

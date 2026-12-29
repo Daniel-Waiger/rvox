@@ -486,6 +486,8 @@ pub enum Cmd {
     Phantom { size: u32, noise: u8 },
     LoadOptions { step: Option<Option<u32>>, cache: Option<bool> },
     Reload,
+    /// Stop the program with a panic, to test the run log and the message at the next start.
+    Crash,
     Tab(TabName),
     /// Open a step of the Analysis tab.
     Step(StepName),
@@ -557,7 +559,7 @@ pub struct Step {
 
 /// All commands, for the error message of an unknown name and for the documentation.
 pub const COMMAND_NAMES: &[&str] = &[
-    "move", "click", "double-click", "right-click", "mouse-down", "mouse-up", "drag", "wheel", "key", "hold", "release", "type", "wait", "pause", "window", "open", "phantom", "load-options", "reload", "tab", "step", "picture", "plane", "slice",
+    "crash", "move", "click", "double-click", "right-click", "mouse-down", "mouse-up", "drag", "wheel", "key", "hold", "release", "type", "wait", "pause", "window", "open", "phantom", "load-options", "reload", "tab", "step", "picture", "plane", "slice",
     "crosshair", "tool", "tool-option", "list-view", "label", "clear-measurements", "render-mode", "quality", "sampling", "intensity-window", "preset", "opacity", "lighting", "light", "background", "clip-box", "clip-reset", "cutting-plane",
     "camera", "orbit", "zoom", "projection", "overlays", "section", "fold", "menu", "close-menu", "show", "close-windows", "recorder", "caption", "title", "highlight", "fps", "shot", "record", "dump-targets",
 ];
@@ -698,6 +700,7 @@ fn parse_line(tokens: &[String]) -> PResult<Cmd> {
             Cmd::LoadOptions { step, cache }
         }
         "reload" => Cmd::Reload,
+        "crash" => Cmd::Crash,
         "tab" => Cmd::Tab(one_of(&a.word("tab")?, "tab", &[("3d", TabName::View3d), ("view3d", TabName::View3d), ("slice", TabName::Slice), ("slices", TabName::Slice), ("analysis", TabName::Analysis), ("datasets", TabName::Datasets), ("compare", TabName::Compare)])?),
         "plane" => Cmd::Plane(one_of(&a.word("plane")?, "plane", &[("xy", PlaneSel::Xy), ("xz", PlaneSel::Xz), ("yz", PlaneSel::Yz), ("ortho", PlaneSel::Ortho)])?),
         "slice" => {

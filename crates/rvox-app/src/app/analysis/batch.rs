@@ -666,6 +666,7 @@ fn start(app: &mut RvoxApp, ctx: &egui::Context, only_without_current: bool) {
     let now = Arc::new(Mutex::new(Now::default()));
     let (stop, shared, repaint) = (cancel.clone(), now.clone(), ctx.clone());
     let thread = std::thread::Builder::new().name("rvox-run-all".into()).spawn(move || {
+        let job = rvox_session::Job::start(format!("run on all, {} scan(s)", plan.items.len()));
         work(&plan, &stop, &shared, |report| {
             // The window no longer listens (the project was closed): the file is of no use.
             if let Err(e) = tx.send(report)
@@ -675,6 +676,7 @@ fn start(app: &mut RvoxApp, ctx: &egui::Context, only_without_current: bool) {
             }
             repaint.request_repaint();
         });
+        job.ok(if stop.is_cancelled() { "cancelled" } else { "finished" });
         // Dropping the sender tells the window that the run is over.
         drop(tx);
         repaint.request_repaint();

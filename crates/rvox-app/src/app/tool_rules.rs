@@ -53,7 +53,7 @@ impl RvoxApp {
     }
 
     /// The name of the active tool for the chip.
-    fn tool_name(&self, kind: ToolKind) -> &'static str {
+    pub(super) fn tool_name(&self, kind: ToolKind) -> &'static str {
         match kind {
             ToolKind::Measure => self.slice.tool.label(),
             ToolKind::Crop => "Outline",
@@ -68,12 +68,14 @@ impl RvoxApp {
     pub(super) fn tool_keys(&mut self, ctx: &egui::Context) -> bool {
         let opened = sections::take_opened(ctx);
         if opened.iter().any(|t| self.tools.off_when_opened(t)) {
+            self.run_log.tool_off = Some("another section opened");
             self.all_tools_off();
         }
         self.settle_tools();
         let taken = self.tools.keyboard_taken();
         let mut stopped = false;
         if self.tools.active().is_some() && !taken && ctx.input(|i| i.key_pressed(Key::Escape)) {
+            self.run_log.tool_off = Some("Esc");
             self.all_tools_off();
             stopped = true;
         }
@@ -90,7 +92,12 @@ impl RvoxApp {
         let mut on = Vec::new();
         for kind in ToolKind::ALL {
             if self.tool_is_on(kind) {
-                if self.tool_is_home(kind) { on.push(kind) } else { self.switch_tool_off(kind) }
+                if self.tool_is_home(kind) {
+                    on.push(kind)
+                } else {
+                    self.run_log.tool_off = self.run_log.tool_off.or(Some("its place left the screen"));
+                    self.switch_tool_off(kind)
+                }
             }
         }
         let keep = self.tools.settle(&on);
@@ -122,6 +129,7 @@ impl RvoxApp {
         ui.painter().rect(rect, 9.0, fill, Stroke::new(1.0, crate::palette::tint(color)), egui::StrokeKind::Inside);
         ui.painter().galley(rect.min + vec2(9.0, 2.0), galley, sections::HEADER_TEXT);
         if resp.clicked() {
+            self.run_log.tool_off = Some("chip in the status bar");
             self.all_tools_off();
         }
     }

@@ -181,7 +181,9 @@ fn refresh(app: &mut RvoxApp, ctx: &egui::Context) {
     let ctx = ctx.clone();
     // The thread reads the project from disk: every screen saves it right after a change.
     std::thread::spawn(move || {
+        let job = rvox_session::Job::start(format!("compare, project {}", request.folder.display()));
         let done = Workspace::open_read_only(&request.folder).map(|w| compute(&w, &request)).map_err(|e| e.to_string());
+        job.result(&done);
         let _ = tx.send(done);
         ctx.request_repaint();
     });
@@ -403,7 +405,9 @@ fn start_export(app: &mut RvoxApp, ctx: &egui::Context) {
         if let Some(folder) = start.filter(|f| f.exists()) {
             dialog = dialog.set_directory(folder);
         }
-        let done = match dialog.save_file() {
+        let chosen = dialog.save_file();
+        crate::app::run_log::dialog_path("Export comparison", chosen.as_deref());
+        let done = match chosen {
             Some(mut file) => {
                 if file.extension().is_none() {
                     file.set_extension("csv");

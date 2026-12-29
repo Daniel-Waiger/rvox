@@ -15,6 +15,7 @@ pub mod manual;
 pub mod palette;
 pub mod imgtools;
 pub mod player;
+pub mod report;
 pub mod sections;
 pub mod slicetab;
 pub mod state;

@@ -378,7 +378,15 @@ impl Updater {
         let (tx, rx) = channel();
         let (transport, platform_ok) = (self.source.transport.clone(), self.platform_ok);
         std::thread::spawn(move || {
-            let _ = tx.send(look(&program, transport.as_ref(), platform_ok, skipped.as_deref()));
+            let job = rvox_session::Job::start(if by_user { "update check (asked for)" } else { "update check" });
+            let found = look(&program, transport.as_ref(), platform_ok, skipped.as_deref());
+            match &found {
+                Found::Blocked(_) => job.ok("not possible here"),
+                Found::Newer(v) => job.ok(format!("version {v} is installed beside this one")),
+                Found::Done(Ok(_)) => job.ok("answer received"),
+                Found::Done(Err(e)) => job.failed(e),
+            }
+            let _ = tx.send(found);
             wake();
         });
         self.job = Some(Job::Check { rx, by_user });
@@ -530,7 +538,9 @@ impl Updater {
                 let _ = tx.send(InstallMessage::Stage(s));
                 wake();
             };
+            let job = rvox_session::Job::start(format!("install version {}", thread_offer.version));
             let result = program.install(transport.as_ref(), &thread_offer, platform_ok, &thread_progress, &stage, &thread_cancel);
+            job.result(&result);
             drop(held);
             let _ = tx.send(InstallMessage::Done(result));
             wake();

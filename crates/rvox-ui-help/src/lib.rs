@@ -26,9 +26,11 @@
 mod look;
 mod place;
 mod topics;
+mod watch;
 
 pub use look::{ERROR, WARN, advanced, fold, force_folds, open_folds, paint_warn_line, paint_warn_sign, set_open_folds, warn_line, warn_sign};
 pub use place::{GAP, Prefer, Region, place_tooltip, prefer_for_region};
+pub use watch::{Use, What, record_uses, take_uses};
 
 use egui::{Context, Id, Rect, Response, Sense, Ui, vec2};
 use std::collections::HashMap;
@@ -163,6 +165,7 @@ pub fn tip_with(resp: Response, id: &str, extra: &str) -> Response {
         return resp;
     }
     record_rect(&resp.ctx, id, resp.rect);
+    watch::note(&resp, id);
     if resp.ctx.data(|d| d.get_temp::<String>(scroll_request_id())).is_some_and(|wanted| wanted == id) {
         resp.ctx.data_mut(|d| d.remove::<String>(scroll_request_id()));
         resp.scroll_to_me(Some(egui::Align::Center));
@@ -251,6 +254,7 @@ pub fn info_button_at(ui: &mut Ui, rect: Rect, id: &str) -> Response {
         show_tip(&resp, &format!("{id}.info"), t.tip);
     }
     if resp.clicked() {
+        watch::note_click(ui.ctx(), &format!("{id}.info"), "manual");
         request_manual(ui.ctx(), id);
     }
     resp

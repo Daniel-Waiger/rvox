@@ -391,6 +391,7 @@ impl Session {
         let (send, result) = channel();
         let spawned = std::thread::Builder::new().name("rvox-train".into()).spawn(move || {
             let start = Instant::now();
+            let job = rvox_session::Job::start(format!("train a classifier ({} classes)", classes.len()));
             let mut own = None;
             let outcome = (|| {
                 if source.features.channels() == 0 {
@@ -403,6 +404,7 @@ impl Session {
                 own = Some((version, rows.clone()));
                 fit(&source, classes, rows, others, &opts, &stop, start)
             })();
+            job.result(&outcome);
             // The session may be gone or may have started a newer run.
             let _ = send.send(Trained { own, outcome });
         });
@@ -571,7 +573,10 @@ impl Session {
         let stop = cancel.clone();
         let (send, result) = channel();
         let spawned = std::thread::Builder::new().name("rvox-check".into()).spawn(move || {
-            let _ = send.send(work(&stop));
+            let job = rvox_session::Job::start("check the classifier");
+            let done = work(&stop);
+            job.result(&done);
+            let _ = send.send(done);
         });
         match spawned {
             Ok(_) => self.check_job = Some(Job { cancel, result }),
@@ -637,6 +642,7 @@ impl Session {
         let stop = cancel.clone();
         let (send, result) = channel();
         let spawned = std::thread::Builder::new().name("rvox-predict".into()).spawn(move || {
+            let job = rvox_session::Job::start(format!("prediction of a slice, {:?} voxels", region.size));
             let outcome = predictor_for(&predictors, &classifier, version, &compute, window)
                 .and_then(|p| match &inside {
                     // Nothing to do for a slice without a voxel of the mask.
@@ -649,6 +655,7 @@ impl Session {
                     }
                     Ok(p)
                 });
+            job.result(&outcome);
             let _ = send.send(Predicted { classifier: version, region, outcome });
         });
         match spawned {

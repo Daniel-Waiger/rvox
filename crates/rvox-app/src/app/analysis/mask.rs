@@ -389,11 +389,17 @@ fn start(app: &mut RvoxApp, ctx: &egui::Context, rule: MaskRule, key: Key, then:
     let (cancel, stage) = (CancelToken::new(), Arc::new(AtomicU8::new(0)));
     let (stop, report, ctx) = (cancel.clone(), stage.clone(), ctx.clone());
     std::thread::spawn(move || {
+        let d = volume.dims();
+        let job = rvox_session::Job::start(format!("mask of {} x {} x {} voxels, {}", d.x, d.y, d.z, rule.rule.text()));
         let done = rvox_proc::build_mask(&volume, &rule.rule, Some(&histogram), &stop, &|s| {
             report.store(s as u8, Ordering::Relaxed);
             ctx.request_repaint();
         })
         .map(|b| Built { key, kept: b.outcome.mask.fraction(), mask: Arc::new(b.outcome.mask), plain_because: b.plain_because, serial });
+        match &done {
+            Ok(b) => job.ok(format!("{:.1} % of the voxels kept", b.kept * 100.0)),
+            Err(e) => job.failed(e),
+        }
         let _ = tx.send(done);
         ctx.request_repaint();
     });

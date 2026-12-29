@@ -339,7 +339,14 @@ fn start(app: &mut RvoxApp, ctx: &egui::Context) {
     let thread = std::thread::spawn(move || {
         // The file is deleted only after this thread has stopped writing it.
         let _file = file;
-        let _ = tx.send(job::classify(work, &stop, &report));
+        let d = work.volume.dims();
+        let job = rvox_session::Job::start(format!("prediction in 3D of a scan of {} x {} x {} voxels", d.x, d.y, d.z));
+        let done = job::classify(work, &stop, &report);
+        match &done {
+            Ok(r) => job.ok(format!("{} voxels, {}", r.voxels, if r.complete { "complete" } else { "not complete" })),
+            Err(e) => job.failed(e),
+        }
+        let _ = tx.send(done);
         ctx.request_repaint();
     });
     s.result = Some(made);
@@ -897,7 +904,9 @@ fn choose_folder(app: &mut RvoxApp, ctx: &egui::Context) {
     let ctx = ctx.clone();
     std::thread::spawn(move || {
         let dialog = rfd::FileDialog::new().set_title("Choose a folder for the exported prediction");
-        let _ = tx.send(dialog.pick_folder());
+        let chosen = dialog.pick_folder();
+        crate::app::run_log::dialog_path("Folder for the prediction", chosen.as_deref());
+        let _ = tx.send(chosen);
         ctx.request_repaint();
     });
     app.analysis.predict.folder = Some(rx);
@@ -931,10 +940,13 @@ fn start_export(app: &mut RvoxApp, ctx: &egui::Context, folder: PathBuf) {
     let cancel = CancelToken::new();
     let progress = Progress::default();
     let (stop, report, ctx) = (cancel.clone(), progress.clone(), ctx.clone());
+    let job = rvox_session::Job::start(format!("export the prediction to {}", spec.folder.display()));
     let thread = std::thread::spawn(move || {
         // The label file stays until the export has read it, also when a new scan is opened.
         let _file = made.file;
-        let _ = tx.send(export::export(&spec, &stop, &report));
+        let done = export::export(&spec, &stop, &report);
+        job.result(&done);
+        let _ = tx.send(done);
         ctx.request_repaint();
     });
     s.export = Some(ExportJob { rx, cancel, progress, thread: Some(thread), started: Instant::now() });

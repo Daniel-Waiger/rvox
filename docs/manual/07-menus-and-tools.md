@@ -210,7 +210,7 @@ The three overlay items are the same settings as **Box**, **Axes** and **Scale b
 |---|---|
 | <a id="menu.tools.diagnostics"></a>**Diagnostics...** | Opens the **Diagnostics** window. See [Diagnostics](#diagnostics). |
 | <a id="menu.tools.log"></a>**Show log** | Opens the **Log** window. See [Log](#log). |
-| <a id="menu.tools.log-folder"></a>**Open log folder** | Opens the folder of the log files in Windows Explorer. |
+| <a id="menu.tools.log-folder"></a>**Open log folder** | Opens the folder of the log files in Windows Explorer. See [Run log](#run-log). |
 | <a id="menu.tools.clear-cache"></a>**Clear volume cache** | Opens the window **Clear volume cache?**. After you confirm, the program deletes all volumes that it saved on disk. |
 
 **Clear volume cache.** The program saves each loaded volume in a cache folder. The next load of the same data is then very fast (under a second for the example data). The default folder is `%LOCALAPPDATA%\rvox\cache`. The default limit is 50 GB. When the limit is reached, the program removes old entries.
@@ -249,10 +249,10 @@ RVox diagnostics
 Version:        0.1.0
 OS:             windows x86_64
 CPU threads:    40
-Memory:         unknown
+Memory:         64.0 GB
 Remote session: yes (RDP-Tcp#3)
 Cache:          C:\Users\<name>\AppData\Local\rvox\cache (31129.7 MB)
-Log file:       C:\Users\<name>\AppData\Local\rvox\logs\rvox.log
+Log file:       C:\Users\<name>\AppData\Local\rvox\logs\rvox-run_2026-12-29_14-03-05_4120.log
 
 GPU adapters (5):
   [0] *selected* NVIDIA RTX A6000 | backend Vulkan | type DiscreteGpu | driver ...
@@ -264,7 +264,7 @@ Notes:
 | Line | Meaning |
 |---|---|
 | Version, OS, CPU threads | The program version and the computer. |
-| Memory | The memory of the computer. On Windows it shows "unknown". |
+| Memory | The memory of the computer. |
 | Remote session | "yes" in a Remote Desktop session. |
 | Cache, Log file | The folders and the size of the cache. |
 | GPU adapters | Each graphics adapter, its graphics API (Vulkan or Dx12), its type and its driver. `*selected*` marks the adapter that the program uses. |
@@ -320,22 +320,73 @@ Benchmark time: 2 s
 <a id="log"></a>
 ### Log window
 
-**In short:** The **Log** window shows the latest lines of the log file. Use it to see what the program did.
+**In short:** The **Log** window shows the latest lines of the log file of this run. Use it to see what the program did.
 
 **Details**
 
-The window shows the last 300 lines, with the newest at the bottom, and the path of the log file at the top, next to an **i** button. Each line has a time, a level (INFO, WARN or ERROR) and a message.
+The window shows the last 300 lines, with the newest at the bottom, and the path of the log file at the top, next to an **i** button. Each line has a local time, a type and a message. The types are STEP (something that you did), JOB (work in the background), INFO, WARN and ERROR.
 
 ![The lines in the Log window](img/07/log-window.png)
 
 *Log lines: opening a dataset and sending it to the graphics card.*
 
-The paths in the log lines hold your Windows user name. Remove it before you send the text to other people. The log file is `rvox.log` in `%LOCALAPPDATA%\rvox\logs`. At 5 MB the program starts a new file and keeps 3 old ones (`rvox.log.1` to `rvox.log.3`). Warnings and errors are written at once. A crash is also written to the log.
+The paths in the log lines hold your Windows user name. To send a log to other people, use [Save a report](#report). See [Run log](#run-log) for the files.
+
+<a id="run-log"></a>
+## Run log
+
+**In short:** RVox writes one log file for each run. It records your steps, the work in the background, warnings, errors and a crash. The files stay on your computer for 7 days.
+
+**Details**
+
+The files are in `%LOCALAPPDATA%\rvox\logs`. To open the folder, use **Help** > **Open the log folder**. The name of a file has the date and the time of the start and the number of the process, for example `rvox-run_2026-12-29_14-03-05_4120.log`.
+
+A file holds:
+
+- At the top: the version, the system, the memory, the graphics cards and their drivers, the command line and the place of the settings.
+- One line for each step: a tab, a section or a fold opened or closed, a tool on or off and why it is off, a button, a menu item, a new value (old and new), a window opened or closed, a file or a project, a paint stroke (class, slice and number of voxels).
+- A start line and an end line for each job: load, training, prediction, count, mask, export, update check. The end line has the time and the result or the error.
+- Warnings and errors. A loss of the graphics card and a shortage of its memory have the sizes of the data.
+- After a crash: the message, the place in the program and the call stack.
+- At the end of a normal run: "RVox ended normally".
+
+A log never holds image data or label data. It does hold full file paths and the names that you type. RVox sends nothing to anyone.
+
+The log does not record mouse movements, rotation, pan and zoom of the views, slice steps with the mouse wheel, or rows that you click in a table.
+
+Each line goes to the file at once. So the file stays complete when the program stops suddenly. After a power failure or a system crash, the last fraction of a second can be missing.
+
+At each start RVox deletes log files older than 7 days. If the folder still holds more than 200 MB, the oldest files go first. The file of a program that runs stays. The one file `rvox.log` of older versions gets a name of the new form and is deleted after 7 days too.
+
+<a id="crash"></a>
+### After a run that did not end normally
+
+If a run ends with a crash, or you stop the program in the Task Manager, the next start shows a small message: **RVox did not close correctly the last time**. It appears at the bottom right. You can go on with your work while it is there.
+
+| Control | Function |
+|---|---|
+| <a id="crash.show-log"></a>**Show the log** | Opens the log file of that run in a text editor. |
+| <a id="crash.dismiss"></a>**Dismiss** | Closes the message. It does not come back for that run. |
+
+<a id="report"></a>
+### Save a report
+
+**In short:** **Help** > **Save a report...** makes one zip file that you can send to the person who helps you.
+
+**Details**
+
+1. Click **Help** > **Save a report...**.
+2. Keep <a id="report.keep-paths"></a>**Keep the full paths** off, unless the person who helps you needs the folder names.
+3. Click <a id="report.save"></a>**Save...** and choose a place for the file. <a id="report.cancel"></a>**Cancel** closes the window.
+
+The zip file holds the logs of the last 3 runs and the diagnostics text. When **Keep the full paths** is off, each folder in these copies is replaced by `<folder 1>`, `<folder 2>` and so on, and your Windows user name by `<user>`. File names stay. The same folder has the same number in the whole report. The logs on your computer do not change.
+
+CAUTION: File names, label names and class names stay in the report. Read the files before you send them, if these names are confidential.
 
 <a id="menu.help"></a>
 ## Help menu
 
-**In short:** **Help** opens the manual, the list of mouse controls, the updates and the About window.
+**In short:** **Help** opens the manual, the list of mouse controls, the updates, the log folder, the report and the About window.
 
 **Details**
 
@@ -350,6 +401,8 @@ The paths in the log lines hold your Windows user name. Remove it before you sen
 | <a id="menu.help.check-updates"></a>**Check for updates...** | Asks for a newer version and shows the result. See [Updates](#update). |
 | <a id="menu.help.whats-new"></a>**What's new...** | Lists what changed in this version and in the older ones. It does not use the network. |
 | <a id="menu.help.go-back"></a>**Go back to the previous version...** | Brings back the version from before the last update. It is grey when there is none. See [Go back](#update-go-back). |
+| <a id="menu.help.log-folder"></a>**Open the log folder** | Opens the folder of the log files. See [Run log](#run-log). |
+| <a id="menu.help.report"></a>**Save a report...** | Makes one zip file to send for help. See [Save a report](#report). |
 | <a id="menu.help.about"></a>**About RVox** | Opens the **About RVox** window. |
 
 **User manual.** The program looks for the manual in this order: the folder in the variable `RVOX_MANUAL_DIR`; the folder `manual` next to the program; the folder `docs/manual` two folders above the program. If it finds none, the status bar shows a warning, "The user manual is not installed", and the program opens the online copy.
@@ -610,7 +663,6 @@ The messages are in [Export window](04-flight-recorder-and-export.md#export): th
 
 - The **Export** window opens at the top left of the program window. Move it if it covers a control.
 - **Turntable** in the **Movie** section switches **Loop** on.
-- **Memory** in the **Diagnostics** window shows "unknown" on Windows.
 - The **Diagnostics** and **Log** windows show your Windows user name in paths.
 - A fixed decimation step can give a volume that is too large for the graphics card. The program only shows a warning.
 - The `render` command always draws the overlays.

@@ -761,7 +761,9 @@ fn choose_folder(app: &mut RvoxApp, ctx: &egui::Context, which: Which) {
     let (tx, rx) = channel();
     let ctx = ctx.clone();
     std::thread::spawn(move || {
-        let _ = tx.send(rfd::FileDialog::new().set_title("Choose a folder for the substacks").pick_folder());
+        let chosen = rfd::FileDialog::new().set_title("Choose a folder for the substacks").pick_folder();
+        crate::app::run_log::dialog_path("Folder for the substacks", chosen.as_deref());
+        let _ = tx.send(chosen);
         ctx.request_repaint();
     });
     app.crop.folder = Some((which, rx));
@@ -781,7 +783,13 @@ fn start(app: &mut RvoxApp, ctx: &egui::Context, which: Which, folder: PathBuf) 
     let (cancel, report) = (CancelToken::new(), Report::default());
     let (stop, progress, ctx) = (cancel.clone(), report.clone(), ctx.clone());
     let thread = std::thread::spawn(move || {
-        let _ = tx.send(save::save(&spec, &stop, &progress));
+        let job = rvox_session::Job::start(format!("save {} substack(s) to {}", spec.regions.len(), spec.folder.display()));
+        let done = save::save(&spec, &stop, &progress);
+        match &done.1 {
+            Ok(()) => job.ok(format!("{} written", done.0.len())),
+            Err(e) => job.failed(e),
+        }
+        let _ = tx.send(done);
         ctx.request_repaint();
     });
     app.crop.done.clear();

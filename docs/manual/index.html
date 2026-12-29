@@ -149,6 +149,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <a class="sec" href="#project-menu-and-analysis-tab">Project menu and Analysis tab</a>
 <a class="sec" href="#view-menu">View menu</a>
 <a class="sec" href="#tools-menu">Tools menu</a>
+<a class="sec" href="#run-log-2">Run log</a>
 <a class="sec" href="#help-menu">Help menu</a>
 <a class="sec" href="#updates">Updates</a>
 <a class="sec" href="#keyboard-shortcuts">Keyboard shortcuts</a>
@@ -4947,7 +4948,7 @@ Click <strong>All</strong> for one table with all measurements. Click <strong>By
 </tr>
 <tr>
 <td><a id="menu.tools.log-folder"></a><strong>Open log folder</strong></td>
-<td>Opens the folder of the log files in Windows Explorer.</td>
+<td>Opens the folder of the log files in Windows Explorer. See <a href="#run-log">Run log</a>.</td>
 </tr>
 <tr>
 <td><a id="menu.tools.clear-cache"></a><strong>Clear volume cache</strong></td>
@@ -4994,10 +4995,10 @@ Click <strong>All</strong> for one table with all measurements. Click <strong>By
 Version:        0.1.0
 OS:             windows x86_64
 CPU threads:    40
-Memory:         unknown
+Memory:         64.0 GB
 Remote session: yes (RDP-Tcp#3)
 Cache:          C:\Users\&lt;name&gt;\AppData\Local\rvox\cache (31129.7 MB)
-Log file:       C:\Users\&lt;name&gt;\AppData\Local\rvox\logs\rvox.log
+Log file:       C:\Users\&lt;name&gt;\AppData\Local\rvox\logs\rvox-run_2026-12-29_14-03-05_4120.log
 
 GPU adapters (5):
   [0] *selected* NVIDIA RTX A6000 | backend Vulkan | type DiscreteGpu | driver ...
@@ -5019,7 +5020,7 @@ Notes:
 </tr>
 <tr>
 <td>Memory</td>
-<td>The memory of the computer. On Windows it shows "unknown".</td>
+<td>The memory of the computer.</td>
 </tr>
 <tr>
 <td>Remote session</td>
@@ -5102,15 +5103,65 @@ Benchmark time: 2 s
 </table>
 <p><a id="log"></a></p>
 <h3 id="log-window">Log window</h3>
-<p class="short"><strong>In short:</strong> The <strong>Log</strong> window shows the latest lines of the log file. Use it to see what the program did.</p>
+<p class="short"><strong>In short:</strong> The <strong>Log</strong> window shows the latest lines of the log file of this run. Use it to see what the program did.</p>
 <p><strong>Details</strong></p>
-<p>The window shows the last 300 lines, with the newest at the bottom, and the path of the log file at the top, next to an <strong>i</strong> button. Each line has a time, a level (INFO, WARN or ERROR) and a message.</p>
+<p>The window shows the last 300 lines, with the newest at the bottom, and the path of the log file at the top, next to an <strong>i</strong> button. Each line has a local time, a type and a message. The types are STEP (something that you did), JOB (work in the background), INFO, WARN and ERROR.</p>
 <p><img alt="The lines in the Log window" src="img/07/log-window.png"></p>
 <p><em>Log lines: opening a dataset and sending it to the graphics card.</em></p>
-<p>The paths in the log lines hold your Windows user name. Remove it before you send the text to other people. The log file is <code>rvox.log</code> in <code>%LOCALAPPDATA%\rvox\logs</code>. At 5 MB the program starts a new file and keeps 3 old ones (<code>rvox.log.1</code> to <code>rvox.log.3</code>). Warnings and errors are written at once. A crash is also written to the log.</p>
+<p>The paths in the log lines hold your Windows user name. To send a log to other people, use <a href="#report">Save a report</a>. See <a href="#run-log">Run log</a> for the files.</p>
+<p><a id="run-log"></a></p>
+<h2 id="run-log-2">Run log</h2>
+<p class="short"><strong>In short:</strong> RVox writes one log file for each run. It records your steps, the work in the background, warnings, errors and a crash. The files stay on your computer for 7 days.</p>
+<p><strong>Details</strong></p>
+<p>The files are in <code>%LOCALAPPDATA%\rvox\logs</code>. To open the folder, use <strong>Help</strong> &gt; <strong>Open the log folder</strong>. The name of a file has the date and the time of the start and the number of the process, for example <code>rvox-run_2026-12-29_14-03-05_4120.log</code>.</p>
+<p>A file holds:</p>
+<ul>
+<li>At the top: the version, the system, the memory, the graphics cards and their drivers, the command line and the place of the settings.</li>
+<li>One line for each step: a tab, a section or a fold opened or closed, a tool on or off and why it is off, a button, a menu item, a new value (old and new), a window opened or closed, a file or a project, a paint stroke (class, slice and number of voxels).</li>
+<li>A start line and an end line for each job: load, training, prediction, count, mask, export, update check. The end line has the time and the result or the error.</li>
+<li>Warnings and errors. A loss of the graphics card and a shortage of its memory have the sizes of the data.</li>
+<li>After a crash: the message, the place in the program and the call stack.</li>
+<li>At the end of a normal run: "RVox ended normally".</li>
+</ul>
+<p>A log never holds image data or label data. It does hold full file paths and the names that you type. RVox sends nothing to anyone.</p>
+<p>The log does not record mouse movements, rotation, pan and zoom of the views, slice steps with the mouse wheel, or rows that you click in a table.</p>
+<p>Each line goes to the file at once. So the file stays complete when the program stops suddenly. After a power failure or a system crash, the last fraction of a second can be missing.</p>
+<p>At each start RVox deletes log files older than 7 days. If the folder still holds more than 200 MB, the oldest files go first. The file of a program that runs stays. The one file <code>rvox.log</code> of older versions gets a name of the new form and is deleted after 7 days too.</p>
+<p><a id="crash"></a></p>
+<h3 id="after-a-run-that-did-not-end-normally">After a run that did not end normally</h3>
+<p>If a run ends with a crash, or you stop the program in the Task Manager, the next start shows a small message: <strong>RVox did not close correctly the last time</strong>. It appears at the bottom right. You can go on with your work while it is there.</p>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a id="crash.show-log"></a><strong>Show the log</strong></td>
+<td>Opens the log file of that run in a text editor.</td>
+</tr>
+<tr>
+<td><a id="crash.dismiss"></a><strong>Dismiss</strong></td>
+<td>Closes the message. It does not come back for that run.</td>
+</tr>
+</tbody>
+</table>
+<p><a id="report"></a></p>
+<h3 id="save-a-report">Save a report</h3>
+<p class="short"><strong>In short:</strong> <strong>Help</strong> &gt; <strong>Save a report...</strong> makes one zip file that you can send to the person who helps you.</p>
+<p><strong>Details</strong></p>
+<ol>
+<li>Click <strong>Help</strong> &gt; <strong>Save a report...</strong>.</li>
+<li>Keep <a id="report.keep-paths"></a><strong>Keep the full paths</strong> off, unless the person who helps you needs the folder names.</li>
+<li>Click <a id="report.save"></a><strong>Save...</strong> and choose a place for the file. <a id="report.cancel"></a><strong>Cancel</strong> closes the window.</li>
+</ol>
+<p>The zip file holds the logs of the last 3 runs and the diagnostics text. When <strong>Keep the full paths</strong> is off, each folder in these copies is replaced by <code>&lt;folder 1&gt;</code>, <code>&lt;folder 2&gt;</code> and so on, and your Windows user name by <code>&lt;user&gt;</code>. File names stay. The same folder has the same number in the whole report. The logs on your computer do not change.</p>
+<p class="caution"><strong>CAUTION:</strong> File names, label names and class names stay in the report. Read the files before you send them, if these names are confidential.</p>
 <p><a id="menu.help"></a></p>
 <h2 id="help-menu">Help menu</h2>
-<p class="short"><strong>In short:</strong> <strong>Help</strong> opens the manual, the list of mouse controls, the updates and the About window.</p>
+<p class="short"><strong>In short:</strong> <strong>Help</strong> opens the manual, the list of mouse controls, the updates, the log folder, the report and the About window.</p>
 <p><strong>Details</strong></p>
 <p><img alt="The Help menu" src="img/07/menu-help.png"></p>
 <p><em>The Help menu.</em></p>
@@ -5141,6 +5192,14 @@ Benchmark time: 2 s
 <tr>
 <td><a id="menu.help.go-back"></a><strong>Go back to the previous version...</strong></td>
 <td>Brings back the version from before the last update. It is grey when there is none. See <a href="#update-go-back">Go back</a>.</td>
+</tr>
+<tr>
+<td><a id="menu.help.log-folder"></a><strong>Open the log folder</strong></td>
+<td>Opens the folder of the log files. See <a href="#run-log">Run log</a>.</td>
+</tr>
+<tr>
+<td><a id="menu.help.report"></a><strong>Save a report...</strong></td>
+<td>Makes one zip file to send for help. See <a href="#report">Save a report</a>.</td>
 </tr>
 <tr>
 <td><a id="menu.help.about"></a><strong>About RVox</strong></td>
@@ -5510,7 +5569,6 @@ From cache:   yes
 <ul>
 <li>The <strong>Export</strong> window opens at the top left of the program window. Move it if it covers a control.</li>
 <li><strong>Turntable</strong> in the <strong>Movie</strong> section switches <strong>Loop</strong> on.</li>
-<li><strong>Memory</strong> in the <strong>Diagnostics</strong> window shows "unknown" on Windows.</li>
 <li>The <strong>Diagnostics</strong> and <strong>Log</strong> windows show your Windows user name in paths.</li>
 <li>A fixed decimation step can give a volume that is too large for the graphics card. The program only shows a warning.</li>
 <li>The <code>render</code> command always draws the overlays.</li>

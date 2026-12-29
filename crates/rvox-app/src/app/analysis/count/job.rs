@@ -172,6 +172,32 @@ pub enum PickOp {
     FindSimilar,
 }
 
+/// The words for a step in the run log.
+pub fn op_name(op: &PickOp) -> &'static str {
+    match op {
+        PickOp::Click(_) => "click",
+        PickOp::Spray { .. } => "spray",
+        PickOp::Erase(_) => "erase",
+        PickOp::Undo => "undo",
+        PickOp::Clear => "clear",
+        PickOp::FindSimilar => "find all like these",
+    }
+}
+
+impl CountInput {
+    /// What is counted, for the run log.
+    pub fn words(&self) -> String {
+        let d = self.volume.dims();
+        let from = match (&self.classifier, &self.mask) {
+            (Some(_), Some(_)) => "classifier inside the mask",
+            (Some(_), None) => "classifier",
+            (None, Some(_)) => "mask",
+            (None, None) => "stored classes",
+        };
+        format!("{from}, {} x {} x {} voxels", d.x, d.y, d.z)
+    }
+}
+
 /// What a step did.
 #[derive(Debug)]
 pub enum Outcome {

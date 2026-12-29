@@ -38,25 +38,29 @@
 //! (`"auto"|"vulkan"|"dx12"` in JSON).
 //!
 //! ## Logging
-//! [`init_logging`] (idempotent) writes `rvox.log` (UTC timestamps, 5 MB
-//! rotation, 3 old files `rvox.log.1..3`), also to stderr; warn/error flush
-//! immediately. [`recent_log_lines`] returns the in-memory tail.
+//! [`init_logging`] (idempotent) starts the run log: one file for each run (local time), also to
+//! stderr. [`runlog`] says what is kept and for how long; [`install_panic_hook`] records
+//! panics; [`Job`] marks background work; [`recent_log_lines`] returns the in-memory tail.
 //!
 //! ## Diagnostics
 //! [`Diagnostics::collect`] + [`Diagnostics::to_text`]; `notes` warn about
 //! software-only GPUs and Remote Desktop sessions ([`is_remote_session`]).
-//! Total memory is only known on Linux (std-only); `None` on Windows.
+//! Total memory is known on Windows and Linux.
 
 mod diagnostics;
 mod logging;
+mod os;
 mod project;
 mod settings;
 mod util;
 
+pub mod redact;
+pub mod runlog;
+
 pub use diagnostics::{AdapterSummary, Diagnostics, compute_notes, dir_size, is_remote_session};
 pub use logging::{
-    KEEP_OLD, LOG_FILE, LogWriter, MAX_LOG_BYTES, civil_from_days, default_log_dir, format_line, format_timestamp,
-    init_logging, install_panic_hook, log_path, recent_log_lines,
+    JOB, Job, STEP, civil_from_days, default_log_dir, end_log, format_line, format_timestamp, init_logging,
+    install_panic_hook, local_stamp, log_header, log_path, recent_log_lines,
 };
 pub use project::{RELATIVE_FIELD, load_project, save_project};
 pub use settings::{GpuBackend, MAX_RECENT, SETTINGS_BAD_FILE, SETTINGS_FILE, Settings, WindowState};

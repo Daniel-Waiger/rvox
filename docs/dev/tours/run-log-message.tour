@@ -1,0 +1,14 @@
+# The start after a run that did not end normally (run run-log.tour first): the message, "Show
+# the log" (a tour opens no other program) and the message is gone.
+#
+#   RVOX_LOG_DIR=out/run-log/logs RVOX_TOUR_CRASH_MESSAGE=1 \
+#     rvox --tour docs/dev/tours/run-log-message.tour --tour-out out/run-log
+
+window 1600 900
+wait target crash.show-log timeout=20
+wait 0.5
+shot runlog-04-message caption=off
+click crash.show-log
+wait gone crash.show-log timeout=3
+wait 0.3
+shot runlog-05-message-gone caption=off cursor=off

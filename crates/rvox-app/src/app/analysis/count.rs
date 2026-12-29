@@ -642,7 +642,13 @@ fn start_pick(app: &mut RvoxApp, ctx: &egui::Context) {
     let progress = Progress::default();
     let (stop, report, ctx) = (cancel.clone(), progress.clone(), ctx.clone());
     std::thread::spawn(move || {
-        let _ = tx.send(job::run_pick(input, &stop, &report));
+        let job = rvox_session::Job::start(format!("pick in 3D ({})", job::op_name(&input.op)));
+        let done = job::run_pick(input, &stop, &report);
+        match &done.outcome {
+            Outcome::Failed(e) => job.failed(e),
+            other => job.ok(format!("{other:?}, {} objects", done.picker.picked().len() + done.picker.found().len())),
+        }
+        let _ = tx.send(done);
         ctx.request_repaint();
     });
     s.picking = Some(PickJob { rx, cancel, progress, find });
@@ -925,7 +931,13 @@ fn run_job(app: &mut RvoxApp, ctx: &egui::Context, mut job: CountJob, input: Cou
     let progress = CountProgress::default();
     let (stop, report, ctx) = (cancel.clone(), progress.clone(), ctx.clone());
     std::thread::spawn(move || {
-        let _ = tx.send(job::run_count(input, &stop, &report));
+        let job = rvox_session::Job::start(format!("count, {}", input.words()));
+        let done = job::run_count(input, &stop, &report);
+        match &done {
+            Ok(out) => job.ok(format!("{} objects, {} card", out.result.table.objects().len(), if out.used_gpu { "graphics" } else { "no graphics" })),
+            Err(e) => job.failed(e),
+        }
+        let _ = tx.send(done);
         ctx.request_repaint();
     });
     (job.rx, job.cancel, job.progress) = (rx, cancel, progress);
@@ -1173,7 +1185,10 @@ fn start_load(app: &mut RvoxApp, ctx: &egui::Context) {
     let (tx, rx) = channel();
     let ctx = ctx.clone();
     std::thread::spawn(move || {
-        let _ = tx.send(ObjectTable::load(&folder, &rules));
+        let job = rvox_session::Job::start(format!("load stored count, {}", folder.display()));
+        let table = ObjectTable::load(&folder, &rules);
+        job.result(&table);
+        let _ = tx.send(table);
         ctx.request_repaint();
     });
     app.analysis.count.loading = Some(LoadJob { rx, method, labels, surface, particle, mask });
@@ -1325,7 +1340,9 @@ fn export_table(app: &mut RvoxApp, ctx: &egui::Context) {
         if let Some(s) = start.filter(|s| s.exists()) {
             dialog = dialog.set_directory(s);
         }
-        let out = dialog.add_filter("CSV table", &["csv"]).save_file().map(|path| {
+        let chosen = dialog.add_filter("CSV table", &["csv"]).save_file();
+        crate::app::run_log::dialog_path("Export object table", chosen.as_deref());
+        let out = chosen.map(|path| {
             std::fs::write(&path, text).map(|()| path.clone()).map_err(|e| format!("{}: {e}", path.display()))
         });
         let _ = tx.send(out);
