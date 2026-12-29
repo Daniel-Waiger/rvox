@@ -229,7 +229,7 @@ In the diagram, "UI crates" are `rvox-ui-tf`, `rvox-ui-panels`, `rvox-ui-slice`,
 
 ## Status and limits
 
-- Early software (v0.2). Checked on a synthetic phantom and on one real micro-CT scan. It was tested with Bruker SkyScan data and log files so far. The slice images are plain BMP, TIFF, PNG or JPEG files, which other systems write too; the reader for the log file of the scanner is the part that is specific to one maker. Readers for other systems can be added.
+- Early software (v0.2). Checked on a synthetic phantom and on one real micro-CT scan. It was tested with the data and log files of one scanner family so far. The slice images are plain BMP, TIFF, PNG or JPEG files, which other systems write too; the reader for the log file of the scanner is the part that is specific to one maker. Readers for other systems can be added.
 - About 1090 automated tests cover the crates. Windows is the first target; other systems are not tested.
 - The analysis tools, the light controls and the software updates are new in 0.2.0. They were tested with synthetic scans and a software graphics driver only. Check some counts by hand before you use the numbers.
 - The classifier uses the grey values as they are stored: reconstruct all scans of one analysis project with the same settings.

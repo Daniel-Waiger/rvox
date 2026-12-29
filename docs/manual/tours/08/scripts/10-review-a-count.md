@@ -23,7 +23,7 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 |---|---|---|---|---|
 | 1 | Before the recording: tab **Datasets**, section **Project** closed. Highlight **Add scans...**, then the table. | One region is counted. We added nine more regions with Add scans. Now the project has 12 scans. | 12 rows. specimen_03: 67. The others: no result. | 9 |
 | 2 | Click **Run on all 12...**, then **Run**. Wait 11 s. | Click Run on all, then Run. The program counts one scan after the other and saves each result. | **Counted 11 of 11 scans.** | 19 |
-| 3 | Highlight the column **Count**. | Eleven scans in 11 seconds, with the same classifier and the same limits. The counts go from 0 to 237. | 46, 66, 142, 195, 237, 228, 0, 15, 19, 41, 2. | 9 |
+| 3 | Highlight the column **Count**. | Eleven scans in about 12 seconds, with the same classifier and the same limits. The counts go from 0 to 237. | 46, 66, 142, 195, 237, 228, 0, 15, 19, 41, 2. | 9 |
 | 4 | Highlight the amber lines above the table. | Ten lines warn about other grey values. These regions hold less thick material. Tutorial 7 says why. | The list in the box. It scrolls. | 9 |
 | 5 | Click **Close**. Click the tab **3D view**. Close **Count**. Highlight the queue of **Review**. | Open the first region. Review lists 24 objects that are clumps or are close to a limit. | 24 rows. The first 9 are clumps. | 10 |
 | 6 | Click the row **#3 clump ×3**. Click the tab **Slice view**. Zoom in at (0.63, 0.07). Click the tab **3D view**. Click **It is one**. | A clump is an object much larger than a typical particle. Look: this is one large particle. Click It is one. | One white object on the slice. Then 23 rows are left. | 16 |
@@ -53,7 +53,7 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 ## Notes for the recorder
 
 - `RVOX_ANALYSIS_ADD_SCAN` holds specimen_06 to specimen_14. The program adds them when it starts, before the recording: the file window cannot be recorded.
-- The run needs about 11 seconds and stays in the video: the progress line shows each scan.
+- The run needs about 12 seconds and stays in the video: the progress line shows each scan.
 - The review moves the camera. The tour sets the start view again with the recording paused: `camera fit`, `camera bottom`, `orbit`, `zoom`.
 - The ids are the same only when the strokes of Tutorials 6 and 9 are the same. Read the queue again in the recording.
 - The line **near a block border** moves the buttons down. Use the control ids, not window points.
