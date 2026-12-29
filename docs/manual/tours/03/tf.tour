@@ -12,18 +12,21 @@ section "Render" close
 section "Camera" close
 wait settled
 
+fold colours open
+wait 0.5
+
 # ---- A. the section as it is after loading (Greyscale, automatic window) ----
-shot a-panel crop=region.section.transfer-function,tf.reset pad=6 caption=off cursor=off
-shot a-wide crop=region.section.transfer-function,tf.reset pad=48 caption=off cursor=off
+shot a-panel crop=region.section.colours,tf.reset pad=6 caption=off cursor=off
+shot a-wide crop=region.section.colours,tf.reset pad=48 caption=off cursor=off
 shot a-view crop=region.viewport pad=0 caption=off cursor=off
 # a point is added by a click on the canvas; the point row then shows its numbers
 click tf.canvas@0.5,0.5
 wait settled
-shot a-panel-selected crop=region.section.transfer-function,tf.reset pad=6 caption=off cursor=off
-shot a-wide-selected crop=region.section.transfer-function,tf.reset pad=48 caption=off cursor=off
+shot a-panel-selected crop=region.section.colours,tf.reset pad=6 caption=off cursor=off
+shot a-wide-selected crop=region.section.colours,tf.reset pad=48 caption=off cursor=off
 shot a-canvas crop=tf.canvas,tf.point pad=84 caption=off cursor=off
 shot a-rows crop=tf.channel.opacity,tf.interp.linear,tf.interp.smooth,tf.log-histogram pad=84 caption=off cursor=off
-shot a-buttons crop=tf.presets,tf.reset pad=44 caption=off cursor=off
+shot a-buttons crop=tf.load,tf.reset pad=44 caption=off cursor=off
 # tooltip of the canvas
 move tf.canvas@0.2,0.2
 wait 1.2
@@ -53,12 +56,12 @@ wait settled
 preset "Hot metal"
 wait settled
 shot c-before-v crop=region.viewport pad=0 caption=off cursor=off
-shot c-before-p crop=region.section.transfer-function,tf.reset pad=6 caption=off cursor=off
+shot c-before-p crop=region.section.colours,tf.reset pad=6 caption=off cursor=off
 click tf.canvas@0.3567,0.9364
 move region.tabs@0.6,0.5
 wait settled
 shot c-after-v crop=region.viewport pad=0 caption=off cursor=off
-shot c-after-p crop=region.section.transfer-function,tf.reset pad=6 caption=off cursor=off
+shot c-after-p crop=region.section.colours,tf.reset pad=6 caption=off cursor=off
 # the same edit in MIP mode: the opacity curve is not used there
 render-mode mip
 wait settled
@@ -78,7 +81,7 @@ click tf.canvas@0.4045,0.9545
 move region.tabs@0.6,0.5
 wait settled
 shot d-after-v crop=region.viewport pad=0 caption=off cursor=off
-shot d-after-p crop=region.section.transfer-function,tf.reset pad=6 caption=off cursor=off
+shot d-after-p crop=region.section.colours,tf.reset pad=6 caption=off cursor=off
 
 # ---- E. luminance: drag the left end point down (default transfer function) ----
 click tf.reset
@@ -89,7 +92,7 @@ drag tf.canvas@0.0224,0.0455 tf.canvas@0.0224,0.7727 dur=0.8
 move region.tabs@0.6,0.5
 wait settled
 shot e-after-v crop=region.viewport pad=0 caption=off cursor=off
-shot e-after-p crop=region.section.transfer-function,tf.reset pad=6 caption=off cursor=off
+shot e-after-p crop=region.section.colours,tf.reset pad=6 caption=off cursor=off
 
 # ---- F. Linear against Smooth (default transfer function, two new opacity points) ----
 click tf.reset
@@ -98,12 +101,12 @@ click tf.canvas@0.309,0.9545
 click tf.canvas@0.5,0.1364
 wait settled
 shot f-before-v crop=region.viewport pad=0 caption=off cursor=off
-shot f-before-p crop=region.section.transfer-function,tf.reset pad=6 caption=off cursor=off
+shot f-before-p crop=region.section.colours,tf.reset pad=6 caption=off cursor=off
 click tf.interp.smooth
 move region.tabs@0.6,0.5
 wait settled
 shot f-after-v crop=region.viewport pad=0 caption=off cursor=off
-shot f-after-p crop=region.section.transfer-function,tf.reset pad=6 caption=off cursor=off
+shot f-after-p crop=region.section.colours,tf.reset pad=6 caption=off cursor=off
 
 # ---- G. presets: real clicks Greyscale -> Bone, open list ----
 preset "Greyscale"
@@ -116,7 +119,7 @@ click text:"Bone"
 move region.tabs@0.6,0.5
 wait settled
 shot g-after-v crop=region.viewport pad=0 caption=off cursor=off
-shot g-after-p crop=region.section.transfer-function,tf.reset pad=6 caption=off cursor=off
+shot g-after-p crop=region.section.colours,tf.reset pad=6 caption=off cursor=off
 
 # ---- H. Reset: Bone -> default ----
 shot h-before-v crop=region.viewport pad=0 caption=off cursor=off
@@ -124,7 +127,7 @@ click tf.reset
 move region.tabs@0.6,0.5
 wait settled
 shot h-after-v crop=region.viewport pad=0 caption=off cursor=off
-shot h-after-p crop=region.section.transfer-function,tf.reset pad=6 caption=off cursor=off
+shot h-after-p crop=region.section.colours,tf.reset pad=6 caption=off cursor=off
 
 # ---- I. every preset, with its name as a caption ----
 preset "Greyscale"

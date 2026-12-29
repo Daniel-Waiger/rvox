@@ -1,6 +1,6 @@
 # Get started
 
-This chapter shows the RVox window, how to open a dataset and what the program does while it loads the data. It explains the **Dataset** section, the **Load options** section, the two tabs, the status bar and the error messages. Read it first. The other chapters use the words and the window parts that you learn here.
+This chapter shows the RVox window, how to open a dataset and what the program does while it loads the data. It explains the **Dataset** section, the **Load options** window, the three tabs, the status bar and the error messages. Read it first. The other chapters use the words and the window parts that you learn here.
 
 ## In this chapter
 
@@ -9,8 +9,9 @@ This chapter shows the RVox window, how to open a dataset and what the program d
 - [Open a dataset](#open-a-dataset)
 - [What happens while a dataset loads](#what-happens-while-a-dataset-loads)
 - [Dataset section](#dataset)
-- [Load options section](#load)
-- [The two tabs](#tabs)
+- [Load options](#load)
+- [The three tabs](#tabs)
+- [The side panel](#layout)
 - [Status bar](#status)
 - [Error messages](#dialog)
 - [Tooltips and the "i" button](#tooltips-and-the-i-button)
@@ -22,38 +23,38 @@ RVox is a viewer for CT data on Windows. It shows a dataset as a 3D volume and a
 
 ## The window at a glance
 
-**In short:** The window has a menu bar at the top and two tabs below it. A large picture is on the left and a side panel is on the right. A status bar is at the bottom. With an analysis project open, there are two more tabs and a project tree at the left. See [Analysis](09-analysis.md).
+**In short:** The window has a menu bar at the top and three tabs below it. A large picture is on the left and a side panel is on the right. A status bar is at the bottom.
 
 **Details**
 
-The window has the same parts on both tabs. The side panel shows other sections on each tab. The pictures in this manual show the example dataset: a 2016 x 2016 x 878 voxel volume with a voxel size of 7.08 µm. A specimen in a container is in the volume.
+The window has the same parts on all tabs. The side panel shows other sections on each tab. The three pictures of the window show the built-in phantom: a ball with a rod, a cube and a dense ball in it. Most other pictures in this manual show the example dataset: a 2016 x 2016 x 878 voxel volume with a voxel size of 7.08 µm. A specimen in a container is in that volume.
 
-![The 3D view tab: the menu bar, the tab strip, the 3D view, the side panel, the flight recorder and the status bar, each with a number](img/01/window-3d.jpg)
+![The 3D view tab: the menu bar, the tab strip, the 3D view, the two groups of the side panel and the status bar, each with a number](img/01/window-3d.jpg)
 
-*The 3D view tab with six numbered parts.*
+*The **3D view** tab with six numbered parts.*
 
 | No. | Part | Function |
 |---|---|---|
-| 1 | Menu bar | The menus **File**, **View**, **Tools** and **Help**. See [Menus and tools](07-menus-and-tools.md). |
-| 2 | Tab strip | Switches between **3D view** and **Slice view**. See [The two tabs](#tabs). |
+| 1 | Menu bar | The menus **File**, **Project**, **View**, **Tools** and **Help**. See [Menus and tools](07-menus-and-tools.md). |
+| 2 | Tab strip | Switches between **3D view**, **Slices** and **Analysis**. See [The three tabs](#tabs). |
 | 3 | 3D view | The picture of the volume. You turn, move and zoom it with the mouse. See [The 3D view and the mouse](02-3d-view.md#viewport). |
-| 4 | Side panel | The sections for this tab. Each section has a coloured header and an "i" button. |
-| 5 | Flight recorder | Records a camera path. Only the **3D view** tab shows it. See [Flight recorder and export](04-flight-recorder-and-export.md). |
+| 4 | Group **Look** | The sections that change how the data looks. See [The side panel](#layout). |
+| 5 | Group **Tools** | The sections with tools and with the movie. |
 | 6 | Status bar | Shows messages, the progress of a load and the graphics card. See [Status bar](#status). |
 
-![The Slice view tab: the menu bar, the tab strip, the slice image, the side panel and the status bar, each with a number](img/01/window-slice.jpg)
+![The Slices tab: the menu bar, the tab strip, the slice image, the side panel and the status bar, each with a number](img/01/window-slice.jpg)
 
-*The Slice view tab with five numbered parts. The **Dataset** section (4) is closed on this tab.*
+*The **Slices** tab with five numbered parts. The **Dataset** section (4) is closed on this tab.*
 
 | No. | Part | Function |
 |---|---|---|
-| 1 | Menu bar | The same menus as on the other tab. |
+| 1 | Menu bar | The same menus as on the other tabs. |
 | 2 | Tab strip | Switches between the tabs. |
-| 3 | Slice image | One slice of the volume. See [Slice view](05-slice-view.md). |
+| 3 | Slice image | One slice of the volume. See [Slices](05-slice-view.md). |
 | 4 | Side panel | The sections **Dataset**, **Slice view** and **Measure**. The panel is wider than on the other tab (860 pixels at first). |
-| 5 | Status bar | The same status bar as on the other tab. |
+| 5 | Status bar | The same status bar as on the other tabs. |
 
-NOTE: A section has a header with a triangle. Click the header to open or close the section. The program remembers which sections are open.
+The third tab, **Analysis**, has six numbered steps in its side panel. See [Analysis](09-analysis.md).
 
 ## Open a dataset
 
@@ -131,13 +132,13 @@ When the cache has the volume, the program skips the preview and shows the full 
 | No. | Part | Function |
 |---|---|---|
 | 1 | Progress label | Names the stage: **Loading** or **Loading full resolution**. |
-| 2 | **Cancel** | Stops the load. You can also press `Esc`. |
+| 2 | **Cancel** | Stops the load. You can also press `Esc` when no tool is on. |
 | 3 | Message | Tells what the program did last, for example **Preview ready in 33 ms; loading full resolution ...**. |
 | 4 | Load statistics | Shows the time to the preview. |
 
 Observe these rules during a preview:
 
-- The measuring tools of the **Slice view** tab are off. The **Measure** section shows the message **Measuring is off: full resolution is still loading.**
+- The measuring tools of the **Slices** tab are off. The **Measure** section shows the message **Measuring is off: full resolution is still loading.**
 - You can turn, move and zoom the 3D view, and you can change the render settings.
 - A second load cancels the first load.
 
@@ -154,22 +155,27 @@ NOTE: To get the full volume after a cancel, open the dataset again.
 
 **Details**
 
-The section is at the top of the side panel on both tabs. It starts open on the **3D view** tab and closed on the **Slice view** tab. It is empty (**No dataset loaded.**) until you open a dataset. The rows that the program shows depend on the data. The table lists all rows. Rows with a tooltip are marked.
+The section is at the top of the side panel on the tabs **3D view** and **Slices**. It starts open on the **3D view** tab and closed on the **Slices** tab. It is empty (**No dataset loaded.**) until you open a dataset. The section shows the name and the size. The other rows are under **Advanced**. The rows that the program shows depend on the data.
 
-![The Dataset section with eight numbered parts](img/01/dataset.png)
+![The Dataset section with the fold Advanced open and six numbered parts](img/01/dataset.png)
 
-*The **Dataset** section of the example dataset.*
+*The **Dataset** section of the built-in phantom, with **Advanced** open.*
 
 | No. | Rows | Function |
 |---|---|---|
 | 1 | **Name** | The name of the stack (the file name without the number) or the volume file. |
 | 2 | **Dimensions** | See the table below. |
 | 3 | **Voxel size** | See the table below. |
-| 4 | **Physical size** | The edge lengths of the volume in mm, for example 14.279 mm x 14.279 mm x 6.219 mm. |
-| 5 | **Memory** | See the table below. |
-| 6 | **Source**, **Decimation** | The size of the dataset on disk, and the shrink factor that the program used. |
-| 7 | **Pixel size**, **Scanner**, **Source voltage**, **Source current**, **Filter**, **Slices** | Facts from the scanner log file and the number of slice files. The rows are only present when the log has the values. |
-| 8 | **Load time**, **Throughput**, **Files read**, **Threads**, **Decimation step**, **Cache** | The statistics of the last load. See below. |
+| 4 | **Physical size** | The edge lengths of the volume, for example 14.279 mm x 14.279 mm x 6.219 mm. |
+| 5 | <a id="load.line"></a>**Load options...** | The line before the button says at which resolution the volume is loaded. The button opens the window [Load options](#load). |
+| 6 | **Advanced** | Shows the other rows. |
+
+These rows are under **Advanced**:
+
+- **Memory** and **Decimation**: see the table below.
+- **Source**: the size of the dataset on disk.
+- **Pixel size**, **Scanner**, **Source voltage**, **Source current**, **Filter**, **Slices**: facts from the scanner log file and the number of slice files. The rows are only present when the log has the values.
+- **Load time**, **Throughput**, **Files read**, **Threads**, **Decimation step**, **Cache**: the statistics of the last load.
 
 | Row | What it shows |
 |---|---|
@@ -196,17 +202,22 @@ The other rows:
 NOTE: The voxel size of a decimated volume is the pixel size of the scanner multiplied by the decimation step. The example has a pixel size of 3.54 µm and a step of 2. The voxel size is 7.08 µm.
 
 <a id="load"></a>
-## Load options section
+## Load options
 
-**In short:** The **Load options** section sets how the program reads the next dataset. It sets how much the program shrinks the data, how fast it reads and which part it loads. A change takes effect only when you reload.
+**In short:** The window **Load options** sets how the program reads the next dataset. It sets how much the program shrinks the data, how fast it reads and which part it loads. The loaded volume changes only when you load again.
 
 **Details**
 
-The section is closed at first. It is on the **3D view** tab only. Changing a control does nothing to the loaded volume. Press **Reload with these options** to load the dataset again with the new options. The program saves your load options for the next start.
+Open the window with **File** > **Load options...**, or with the button **Load options...** in the **Dataset** section. Then do one of these steps:
 
-![The Load options section with ten numbered controls](img/01/load-options.png)
+- Click **Open folder...** or **Open file...** in the window to open a dataset with the new options.
+- Click **Reload with these options** to load the open dataset again.
 
-*The **Load options** section with the default values.*
+The program saves your load options for the next start. It uses them for each dataset that you open.
+
+![The window Load options with ten numbered controls](img/01/load-options.png)
+
+*The window **Load options** with the default values.*
 
 | No. | Control | Function |
 |---|---|---|
@@ -248,7 +259,7 @@ The list has these entries: **Auto**, **1 (full)**, **1/2**, **1/3**, **1/4**, *
 
 To change the decimation:
 
-1. Open the **Load options** section.
+1. Click **Load options...** in the **Dataset** section.
 2. Select an entry in the **Decimation** list.
 3. Click **Reload with these options**.
 4. Look at **Dimensions** in the **Dataset** section. The size has changed.
@@ -333,7 +344,7 @@ The example dataset needs 0.04 seconds from the cache.
 
 Select the check box. The three ranges appear. They show the whole dataset. All numbers are voxels of the source dataset, not voxels of the decimated volume.
 
-![The Load options section with a region of interest set](img/01/roi-fields.png)
+![The window Load options with a region of interest set](img/01/roi-fields.png)
 
 *The region Z 700 to 1300, X 1500 to 2900 and Y 1100 to 2900.*
 
@@ -388,34 +399,52 @@ The block is only visible when the program knows the stack. A volume file has no
 The button is off until you open a dataset. A reload keeps your camera, your intensity window and your transfer function. It cancels a load that is still running. Use it after each change of the load options.
 
 <a id="tabs"></a>
-## The two tabs
+## The three tabs
 
-**In short:** The tab **3D view** shows the volume in 3D. The tab **Slice view** shows flat slices and has the measuring tools.
+**In short:** The tab **3D view** shows the volume in 3D. The tab **Slices** shows flat slices and has the measuring tools. The tab **Analysis** trains a classifier, counts objects and compares groups.
 
 **Details**
 
-The tab strip is above the picture. The active tab is lighter and has a blue line. The "i" button at the right end of the strip opens the manual for the active tab.
+The tab strip is above the picture. All three tabs are always there. The active tab is lighter and has a blue line. The "i" button at the right end of the strip opens the manual for the active tab.
 
-![The tab strip with the 3D view tab, the Slice view tab and the i button](img/01/tabs.png)
+![The tab strip with the three tabs and the i button](img/01/tabs.png)
 
 *The tab strip.*
 
 | No. | Control | Function |
 |---|---|---|
 | 1 | <a id="tabs.3d"></a>**3D view** | Shows the volume in 3D. Shortcut: `Ctrl` + `1`. See [The 3D view](02-3d-view.md). |
-| 2 | <a id="tabs.slice"></a>**Slice view** | Shows slices and the measuring tools. Shortcut: `Ctrl` + `2`. See [Slice view](05-slice-view.md) and [Measure](06-measure.md). |
-| 3 | "i" button | Opens the manual at the topic of the active tab. |
+| 2 | <a id="tabs.slice"></a>**Slices** | Shows slices and the measuring tools. Shortcut: `Ctrl` + `2`. See [Slices](05-slice-view.md) and [Measure](06-measure.md). |
+| 3 | <a id="tabs.analysis"></a>**Analysis** | Shows the steps of an analysis. Shortcut: `Ctrl` + `3`. See [Analysis](09-analysis.md). |
+| 4 | "i" button | Opens the manual at the topic of the active tab. |
 
-Both tabs share the loaded volume, the intensity window and the transfer function. Each tab has its own side panel sections:
+All tabs share the loaded volume, the intensity window and the colours. Each tab has its own side panel:
 
-| Tab | Sections |
+| Tab | Side panel |
 |---|---|
-| **3D view** | **Dataset**, **Load options**, **Render**, **Transfer function**, **Clipping**, **Crop region**, **Camera**, **Pick**, **Count**, **Review**, and the **Flight recorder** at the bottom |
-| **Slice view** | **Dataset**, **Slice view**, **Measure**, **Classifier**, **Features**, **Training** |
+| **3D view** | **Look**: **Dataset**, **Render**, **Colours**, **Clipping**, **Camera**. **Tools**: **Measure**, **Crop region**, **Movie**. |
+| **Slices** | **Look**: **Dataset**, **Slice view**. **Tools**: **Measure**. |
+| **Analysis** | The project line, the steps **1 Mask** to **6 Compare**, and **All scans**. |
 
-With an analysis project open, the tab strip also has **Datasets** and **Compare**. The sections **Pick**, **Count**, **Review**, **Classifier**, **Features** and **Training** are for counting objects. See [Analysis](09-analysis.md).
+NOTE: You can also switch the tab with the items **3D view**, **Slices** and **Analysis** of the **View** menu.
 
-NOTE: You can also switch the tab with **View** > **3D view** and **View** > **Slice view**. The key `F` fits the volume on the **3D view** tab only.
+<a id="layout"></a>
+## The side panel
+
+**In short:** The side panel holds the controls in sections. Click a coloured bar to open or fold a section. The controls that you need less often are under **Advanced**.
+
+**Details**
+
+| Part | Function |
+|---|---|
+| <a id="layout.look"></a>**Look** | The heading of the sections that change how the data looks. A thin bar of one colour is at the left of these sections. |
+| <a id="layout.tools"></a>**Tools** | The heading of the sections with tools for the mouse and with the movie. Their bar has another colour. |
+| Section | A coloured bar with a name and an "i" button. The controls below it have the same colour, but darker. |
+| <a id="layout.advanced"></a>**Advanced** | More controls of the section. Click the word to show or hide them. They are hidden at first. The program remembers which of them you opened, also after a new start. |
+
+At each start of the program, the sections **Dataset**, **Render** and **Colours** are open on the **3D view** tab.
+
+**The colours.** Each section has its own colour, so that you find it again quickly. You can choose other colours with **View** > [Palette](07-menus-and-tools.md#menu.view.palette). One yellow is only for warnings. A warning always has a sign (a triangle) and a text.
 
 <a id="status"></a>
 ## Status bar
@@ -430,9 +459,12 @@ NOTE: You can also switch the tab with **View** > **3D view** and **View** > **S
 
 | No. | Part | Function |
 |---|---|---|
-| 1 | <a id="status.message"></a>Message | The latest message. White is information, yellow is a warning, red is an error. The program cuts a long message. |
+| 1 | <a id="status.message"></a>Message | The latest message. White is information. A warning is yellow and an error is red, and both have a sign (a triangle). The program cuts a long message. |
 | 2 | <a id="status.stats"></a>Load statistics | The time and the speed of the last load, for example **total 0.03 s, from cache, decimated 1/2**. During a load it shows **preview in 33 ms**. |
 | 3 | <a id="status.gpu"></a>GPU | The graphics card and the graphics interface (Vulkan or DirectX 12). **GPU: none** in red means that no graphics card is usable. |
+
+<a id="status.tool"></a>
+**The active tool.** While a tool has the mouse, the status bar shows its name at the left end, for example **Magic wand on · Esc to stop**. It has the colour of the section of the tool. Click it, or press `Esc`, to stop the tool. See [Tools and the mouse](02-3d-view.md#tools-and-the-mouse).
 
 The bar shows more rows while the program works:
 
@@ -441,7 +473,7 @@ The bar shows more rows while the program works:
 | **Loading** or **Loading full resolution** | During a load | A progress bar with a percentage. A bar without a percentage means that the size is not known yet. |
 | **Exporting frame n/m** | During a movie export | A progress bar and **Cancel export**. |
 | A label with a progress bar | During a volume export | A progress bar and **Cancel**. |
-| <a id="status.cancel"></a>**Cancel** | During a load or an export | Stops the work. During a load, `Esc` does the same. |
+| <a id="status.cancel"></a>**Cancel** | During a load or an export | Stops the work. During a load, `Esc` does the same when no tool is on. |
 
 Before you open a dataset the bar shows **Ready. Drop a dataset folder or file onto the window to open it.**
 
@@ -509,7 +541,8 @@ NOTE: The search is in the manual page `index.html` only. That is the page that 
 ## See also
 
 - [The 3D view](02-3d-view.md) for the mouse, **Render**, **Clipping**, **Crop region** and **Camera**.
-- [Transfer function](03-transfer-function.md) for colours and opacity.
-- [Slice view](05-slice-view.md) and [Measure](06-measure.md) for the **Slice view** tab.
+- [Colours](03-transfer-function.md) for colours and opacity.
+- [Slices](05-slice-view.md) and [Measure](06-measure.md) for the **Slices** tab.
+- [Analysis](09-analysis.md) for the **Analysis** tab.
 - [Menus and tools](07-menus-and-tools.md) for the menus, the cache and the log.
 - [Tutorials](08-tutorials.md) for complete examples.

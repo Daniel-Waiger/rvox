@@ -5,9 +5,8 @@ wait loaded timeout=600
 preset "Hot metal"
 camera iso
 zoom 1.1
-section "Flight recorder" close
 section "Dataset" close
-section "Transfer function" close
+section "Colours" close
 section "Render" close
 section "Camera" close
 section "Clipping" open
@@ -63,7 +62,9 @@ shot headon-after crop=region.viewport pad=0 caption=off cursor=off
 clip-reset
 wait settled
 
-# the cutting plane
+# the cutting plane: its controls are under Advanced
+fold clip open
+wait 0.5
 click clip.plane
 wait settled
 shot clip-section-plane crop=region.section.clipping,clip.plane.flip pad=40 caption=off cursor=off

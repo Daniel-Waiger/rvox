@@ -1,0 +1,184 @@
+# Pictures of the window and of the side panel for chapters 1 to 5 and 7, on the built-in phantom.
+# No dataset is needed. Run by layout.sh. RVOX_NEUTRAL_SCAN is a scan folder with a neutral name;
+# its path shows in the list "Open recent".
+window 1600 900
+open ${RVOX_NEUTRAL_SCAN}
+wait loaded
+wait settled
+
+# ---- chapter 1: the load options. (A scan of slice files, so that the window shows the result.)
+click load.line
+wait 0.5
+move win:0.5,0.95
+wait 0.3
+shot load-options crop=region.window.load-options pad=40 caption=off cursor=off
+click load.roi
+wait 0.5
+move win:0.5,0.95
+wait 0.3
+shot roi-fields crop=region.window.load-options pad=40 caption=off cursor=off
+click load.roi
+close-windows
+
+phantom 96
+wait loaded
+camera iso
+wait settled
+
+# ---- chapter 1: the window, the tabs, the section Dataset, the load options
+shot window-3d caption=off cursor=off
+shot tabs crop=region.tabs pad=40 caption=off cursor=off
+fold dataset open
+wait 0.3
+shot dataset crop=region.section.dataset,advanced.dataset,region.section.render pad=40 caption=off cursor=off
+fold dataset close
+tab slices
+wait settled
+slice xy 47
+shot window-slice caption=off cursor=off
+shot slices-layout caption=off cursor=off
+fold slices open
+wait 0.3
+shot slice-section crop=region.section.slice-view,slice.crosshair,slice.colours pad=40 caption=off cursor=off
+fold slices close
+shot measure-empty crop=region.section.measure,measure.readout pad=40 caption=off cursor=off
+tab 3d
+
+# ---- chapter 2: Render, Clipping, Camera
+section "Dataset" close
+section "Colours" close
+fold render open
+wait 0.3
+shot render-section crop=region.section.render,render.interactive-quality pad=40 caption=off cursor=off
+fold render close
+render-mode iso
+wait settled
+shot render-iso crop=region.section.render,advanced.render pad=40 caption=off cursor=off
+render-mode composite
+section "Render" close
+section "Clipping" open
+clip-box 0 0.55 0 1 0 0.7
+wait settled
+shot clip-box crop=region.section.clipping,clip.reset pad=40 caption=off cursor=off
+clip-reset
+fold clip open
+wait 0.3
+click clip.plane
+wait settled
+move win:0.4,0.95
+wait 0.3
+shot clip-plane crop=region.section.clipping,clip.plane.flip pad=40 caption=off cursor=off
+click clip.plane
+fold clip close
+section "Clipping" close
+section "Camera" open
+fold camera open
+wait 0.5
+shot camera-section crop=region.section.camera,camera.fov pad=40 caption=off cursor=off
+fold camera close
+section "Camera" close
+
+# ---- chapter 3: Colours
+section "Colours" open
+click tf.log
+move win:0.4,0.95
+wait 0.3
+shot tf-section crop=region.section.colours,advanced.colours pad=48 caption=off cursor=off
+fold colours open
+wait 0.5
+wheel region.panel.side@0.5,0.8 -20
+wait 0.5
+move win:0.4,0.95
+shot tf-buttons crop=tf.load,tf.reset pad=44 caption=off cursor=off
+fold colours close
+section "Colours" close
+
+# ---- chapter 4: Movie
+section "Movie" open
+wait 0.5
+move win:0.4,0.95
+shot movie-empty crop=region.section.movie,advanced.movie pad=30 caption=off cursor=off
+click flight.add-key
+camera front
+click flight.add-key
+camera top
+click flight.add-key
+camera iso
+fold movie open
+wait 0.5
+click flight.scrub@0.4056,0.5
+wait settled
+move win:0.4,0.95
+shot movie-panel crop=region.section.movie,flight.clear pad=40 caption=off cursor=off
+recorder clear
+fold movie close
+section "Movie" close
+section "Dataset" open
+section "Render" open
+section "Colours" open
+
+# ---- chapter 7: the menus and the panels
+move region.tabs@0.6,0.5
+wait 0.3
+shot m-bar crop=region.menu.file,region.menu.help,region.tab.slice pad=26 caption=off cursor=off
+menu File
+wait 0.5
+shot m-file crop=region.menu.file,text:Quit,text:"Play last movie in web browser" pad=40 caption=off cursor=off
+click text:"Open recent"
+wait 0.8
+shot m-recent crop=region.menu.file,text:Quit,text:"${RVOX_NEUTRAL_SCAN}" pad=40 caption=off cursor=off
+move text:"Export volume"
+wait 0.8
+shot m-export-volume crop=region.menu.file,text:Quit,text:"MetaImage (.mhd + .raw)" pad=40 caption=off cursor=off
+close-menu
+close-menu
+menu View
+wait 0.5
+shot m-view crop=region.menu.view,text:"Wide timeline" pad=60 caption=off cursor=off
+move text:"Standard views"
+wait 0.8
+shot m-views crop=region.menu.view,text:"Wide timeline",text:"Slice direction" pad=60 caption=off cursor=off
+move text:Projection
+wait 0.8
+shot m-projection crop=region.menu.view,text:"Wide timeline",text:Orthographic pad=60 caption=off cursor=off
+move text:Palette
+wait 0.8
+shot m-palette crop=region.menu.view,text:"Wide timeline",text:"Colour-blind safe" pad=60 caption=off cursor=off
+close-menu
+close-menu
+show help
+wait 0.8
+shot w-help crop=region.window.help pad=0 caption=off cursor=off
+close-windows
+move region.tabs@0.6,0.5
+wait settled
+shot s-with caption=off cursor=off
+panels side=off
+wait settled
+shot s-without caption=off cursor=off
+panels side=on
+
+# ---- the four palettes, on the Analysis tab
+step train
+wait settled
+move win:0.4,0.95
+wait 0.3
+shot pal-1 crop=region.panel.side pad=0 caption=off cursor=off
+menu View
+click text:Palette
+click menu.view.palette.safe
+move win:0.4,0.95
+wait 0.5
+shot pal-2 crop=region.panel.side pad=0 caption=off cursor=off
+menu View
+click text:Palette
+click menu.view.palette.contrast
+move win:0.4,0.95
+wait 0.5
+shot pal-3 crop=region.panel.side pad=0 caption=off cursor=off
+menu View
+click text:Palette
+click menu.view.palette.grey
+move win:0.4,0.95
+wait 0.5
+shot pal-4 crop=region.panel.side pad=0 caption=off cursor=off

@@ -1,10 +1,10 @@
-# Flight recorder and export
+# Movie and export
 
-This chapter explains how to record a camera path with the flight recorder and how to save pictures, movies and image sequences. The flight recorder is the panel at the bottom of the 3D view. The **Export** window saves the result.
+This chapter explains how to record a camera path in the **Movie** section and how to save pictures, movies and image sequences. The **Movie** section is in the group **Tools** of the **3D view** tab. The **Export** window saves the result.
 
 **In this chapter**
 
-- [Flight recorder](#flight)
+- [The Movie section](#flight)
 - [Keyframes](#flight-keyframes)
 - [Scrub bar and playback](#flight.scrub)
 - [Turntable and Clear](#flight.turntable)
@@ -15,28 +15,32 @@ This chapter explains how to record a camera path with the flight recorder and h
 - [Playing a movie and Remote Desktop](#export-remote)
 
 <a id="flight"></a>
-## Flight recorder
+## The Movie section
 
-**In short:** The flight recorder stores a camera path as keyframes. You play the path in the 3D view or you export it as a movie.
+**In short:** The **Movie** section stores a camera path as keyframes. You play the path in the 3D view or you export it as a movie.
 
 **Details**
 
-A keyframe is a stored camera position and clipping at a time in the path. Between two keyframes the program moves the camera smoothly. The panel has one row of play controls, a scrub bar, a time line and two rows of buttons.
+A keyframe is a stored camera position and clipping at a time in the path. Between two keyframes the program moves the camera smoothly. The section is only on the **3D view** tab, and it is closed at first. The playback goes on when you fold the section. It stops when you select another tab.
 
-The panel is only in the **3D view** tab. You can hide it with **View > Timeline**. A collapsed panel cannot play, so the program stops the playback. The playback also stops when you change to the **Slice view** tab.
+**A wide timeline.** The side panel is narrow for a path with many keyframes. Turn on **View** > **Wide timeline**: the same controls then show below the 3D view, over its whole width.
 
-![The Flight recorder panel with three keyframes and the second keyframe selected](img/04/flight-panel.png)
+![The Movie section with three keyframes and the second keyframe selected](img/04/flight-panel.png)
 
-*The Flight recorder panel. The second keyframe is selected.*
+*The **Movie** section with **Advanced** open. The second keyframe is selected.*
 
 | No. | Control | Function |
 |---|---|---|
-| 1 | Play controls | <a id="flight.play"></a>**Play** / **Stop** starts and stops the playback. <a id="flight.rewind"></a>**\|<** sets the playhead to 0 s. <a id="flight.fps"></a>**fps** is the number of frames per second (1 to 120). <a id="flight.loop"></a>**Loop** plays the path again when it ends. |
-| 2 | <a id="flight.scrub"></a>Scrub bar | Click or drag to move the playhead. The red line is the playhead. |
-| 3 | Time line | Shows the playhead time, the length of the path, the number of keyframes and the number of frames. |
-| 4 | Keyframe buttons | **Add key**, **Update**, **Go**, **Remove**. |
-| 5 | Path buttons | **Turntable**, **Export movie**, **Export frames**, **Clear**. |
-| 6 | **i** button | Opens this manual at this chapter. |
+| 1 | <a id="flight.play"></a>**Play** / **Stop** | Starts and stops the playback. |
+| 2 | <a id="flight.rewind"></a>**\|<** | Sets the playhead to 0 s. |
+| 3 | **Add key**, **Turntable** | Make keyframes. See [Keyframes](#flight-keyframes) and [Turntable](#flight.turntable). |
+| 4 | <a id="flight.scrub"></a>Scrub bar | Click or drag to move the playhead. The red line is the playhead. The line below the bar shows the time, the length of the path, the number of keyframes and the number of frames. |
+| 5 | **Export movie** | Opens the [Export window](#export). |
+| 6 | **Advanced** | Shows the controls below it. |
+| 7 | **Update**, **Go**, **Remove** | Act on the selected keyframe. |
+| 8 | <a id="flight.fps"></a>**fps** | The number of frames per second (1 to 120). |
+| 9 | <a id="flight.loop"></a>**Loop** | Plays the path again when it ends. |
+| 10 | **Export frames**, **Clear** | Save an image sequence, or delete all keyframes. |
 
 The **Play** button is grey when the path has no length. **Update**, **Go** and **Remove** are grey when no keyframe is selected. **Export movie**, **Export frames** and **Clear** are grey when the path has no keyframe.
 
@@ -51,11 +55,11 @@ A keyframe stores:
 
 - the camera: target point, rotation, distance, field of view and projection;
 - the clipping: the clipping box and the cutting plane;
-- the light: all values of the Lighting group of the Render section.
+- the light: **Light** and all values of the **Lighting** group of the **Render** section.
 
 Between two keyframes the light moves smoothly: the direction turns and the intensity and the other values change in a straight line. On or off, **Light moves with** and **Point light** change at the next keyframe.
 
-A keyframe does **not** store the render mode, the transfer function, the intensity window or the background. These stay as they are in the Render section for the whole movie.
+A keyframe does **not** store the render mode, the transfer function, the intensity window or the background. These stay as they are for the whole movie.
 
 A keyframe from an older project file, and the keyframes of a turntable, have no light. They leave the light as it is.
 
@@ -160,7 +164,7 @@ The window has three types, a size, and a button that opens a file dialog. The w
 | 1 | Type | <a id="export.kind.image"></a>**Image**: one picture. <a id="export.kind.movie"></a>**Movie**: a movie file. The file dialog offers MP4 and AVI. MP4 is the default. <a id="export.kind.frames"></a>**Image sequence**: one file for each frame. The **i** button opens this manual. |
 | 2 | <a id="export.size"></a>Size | The width and the height in pixels, 16 to 16384. |
 | 3 | <a id="export.preset"></a>Size presets | **1280x720**, **1920x1080** and **3840x2160**. |
-| 4 | <a id="export.fps"></a>**Frames per second** | The frame rate of the movie or the sequence. It is the **fps** value of the flight recorder. |
+| 4 | <a id="export.fps"></a>**Frames per second** | The frame rate of the movie or the sequence. It is the **fps** value of the **Movie** section. |
 | 5 | <a id="export.frames"></a>Frames and length | The number of frames and the length of the path. A warning shows when the path is empty. |
 | 6 | <a id="export.quality"></a>**Movie quality** or **JPEG quality** | A slider from 40 to 100 (default 90). A high value gives a larger file. The slider is **Movie quality** for **Movie**. For **Image sequence** it shows only when the format is JPEG, as **JPEG quality**. **Image** has no slider. |
 | 7 | <a id="export.go"></a>Go button | Opens a file dialog. After you choose a file or a folder, the export starts. |
@@ -292,6 +296,6 @@ An AVI file cannot play in a browser. The program refuses with the message "web 
 **See also**
 
 - [3D view: camera, clipping and render settings](02-3d-view.md)
-- [Transfer function](03-transfer-function.md)
+- [Colours](03-transfer-function.md)
 - [File menu: export items and projects](07-menus-and-tools.md#menu.file)
 - [Tutorial: a movie of the data](08-tutorials.md)

@@ -131,7 +131,7 @@ head: <link rel="stylesheet" href="assets/pages.css">
           <tbody>
             <tr><td><code>rvox-ui-tf</code></td><td>Transfer-function editor and histogram</td></tr>
             <tr><td><code>rvox-ui-panels</code></td><td>Side panels and overlays on the picture</td></tr>
-            <tr><td><code>rvox-ui-slice</code></td><td>Slice view and the Measure panel</td></tr>
+            <tr><td><code>rvox-ui-slice</code></td><td>Slice viewer and the Measure panel</td></tr>
             <tr><td><code>rvox-ui-analysis</code></td><td>Panels of the analysis screens, with no file access and no work on the graphics card</td></tr>
             <tr><td><code>rvox-ui-help</code></td><td>The shared help layer (tooltips)</td></tr>
           </tbody>
@@ -315,7 +315,7 @@ cargo build --release
         <li>A classifier must be saved before it can count, and it needs a project. You can pick objects without a project.</li>
         <li>With a classifier in use, the <b>Compare</b> tab leaves out scans that have only a picked count.</li>
         <li><b>Find all like these</b> searches the whole scan, also the parts that the clipping box hides.</li>
-        <li>During <b>Run on all</b>, the Slice view tab can still train. Picks that are not saved on a scan of the run are lost when its turn comes.</li>
+        <li>During <b>Run on all</b>, the step Train can still train. Picks that are not saved on a scan of the run are lost when its turn comes.</li>
         <li>You cannot rename or remove a group or a factor. There is no control for the shape rules.</li>
         <li>There are no regions of a specimen: the column <b>Region</b> is empty. RVox does not export a volume that gives each object its own number.</li>
       </ul>
@@ -343,7 +343,7 @@ cargo build --release
         <li>A project file does not keep measurements. Export them as CSV before you close the program.</li>
         <li>Measurement ids are not used again after Clear.</li>
         <li>A fixed decimation step that gives a volume too large for the card only shows a warning.</li>
-        <li>The Slice view and the Bottom view of the 3D tab show the same orientation.</li>
+        <li>The XY slices and the Bottom view of the 3D view show the same orientation.</li>
         <li>The intensity window is shared by the two tabs.</li>
         <li>An AVI file is limited to 1.9 GB, and an MP4 movie to 4096 × 2304 pixels.</li>
         <li>The Export window opens at the top left. The <code>render</code> command always draws the overlays.</li>

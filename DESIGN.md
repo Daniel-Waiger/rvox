@@ -49,7 +49,7 @@ dataset, on local disk or a network share.
 
 ### Output
 - Screenshot (PNG / TIFF) at any resolution.
-- Flight recorder: camera / clipping keyframes, turntable generator, export
+- Movie (section "Movie"): camera / clipping keyframes, turntable generator, export
   as image sequence or MJPEG AVI.
 - Volume export (raw + NRRD, TIFF stack).
 
@@ -101,8 +101,8 @@ Build waves: 13 leaf crates in parallel, then `rvox-loader`, then `rvox-app`.
 
 The analysis crates (from `rvox-features` to `rvox-stats`) are libraries without a window.
 `rvox-workspace`, `rvox-train` and `rvox-count` put them together; `rvox-ui-analysis` draws the
-panels; `rvox-app/src/app/analysis/` joins both to the window (tabs Datasets and Compare,
-sections Classifier, Features, Training, Pick and Count). The shared data types and the exact
+panels; `rvox-app/src/app/analysis/` joins both to the window (the Analysis tab: the project line,
+the steps Mask to Compare, and All scans). The shared data types and the exact
 numeric definitions are in `rvox-core/src/analysis.rs`. The GPU and the CPU path of the
 classifier must give the same classes: `rvox-forest-gpu/tests/pipeline.rs` checks this.
 `docs/dev/analysis-math.md` lists every formula.
@@ -136,6 +136,24 @@ prediction, the count from a classifier and "Run on all".
   for the way back from the counted objects. The cards do not wait for it.
 - **What stops it.** After an error of a card the others go on, and the general shader or the
   processor does what is left. A cancelled run says that it is not complete.
+
+### The window: tabs, sections, colours, tools
+
+- Three fixed tabs (`Tab` in `rvox-app/src/app.rs`). `app/side.rs` draws the side panels of 3D view
+  and Slices in the groups Look and Tools; `app/analysis/steps.rs` draws the Analysis tab: the start
+  page, the project line, the steps, and the bar over the picture. The picture area of the Analysis
+  tab follows the open step (`Step::picture`), and the user can look at the other one
+  (`Analysis::view`). Code that asks "are slices on the screen" uses `shows_slices()` and
+  `shows_volume()`, not the tab.
+- Colours: `palette.rs` is the only table. Four palettes; the one in force is a global value, because
+  the panels ask for a colour by name. Tests hold the distance of every colour from the warning
+  colour, also for three kinds of colour-blindness.
+- `rvox_ui_help::WARN` is the only warning colour. Draw a warning with `warn_line` or
+  `paint_warn_line`: they add the sign.
+- The fold Advanced is `rvox_ui_help::advanced(ui, "key", ...)`. The open folds are in the settings.
+- Tools: `tools.rs` has the rules without a window (one tool at a time, what switches it off, the
+  space bar); `app/tool_rules.rs` reads and clears the tool state of the screens. A new tool needs an
+  entry in `ToolKind`, its place in `tool_is_home`, and its off switch.
 
 ### How a part of the volume is cut out (section "Crop region")
 

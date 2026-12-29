@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Makes the pictures of chapter 3 (transfer function). Run from the repository root:
 #   RVOX=path/to/rvox.exe RAW=some/scratch/folder bash docs/manual/tours/03/make.sh
+# The pictures of the window, the panels and the menus come from docs/manual/tours/layout.sh.
 set -e
 RVOX=${RVOX:-rvox}
 RAW=${RAW:-out/tour03}
@@ -47,7 +48,5 @@ $IT shrink "$RAW/modes.png" "$OUT/tf-modes.jpg" 1400 jpg
 ann() { # spec base out
   "$RVOX" annotate "$RAW/$2.png" --spec "$RAW/$1.json" --out "$OUT/$3"
 }
-ann tf-histogram a-wide tf-histogram.png
 ann tf-canvas a-canvas tf-canvas.png
 ann tf-rows a-rows tf-rows.png
-ann tf-buttons a-buttons tf-buttons.png

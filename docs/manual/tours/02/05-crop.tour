@@ -3,16 +3,12 @@
 window 1600 900
 phantom 256
 wait loaded
-panels timeline=off
 section "Dataset" close
 section "Render" close
-section "Transfer function" close
+section "Colours" close
 section "Camera" close
-section "Prediction" close
-section "Pick" close
-section "Count" close
-section "Review" close
 section "Crop region" open
+fold crop open
 camera iso
 wait settled
 

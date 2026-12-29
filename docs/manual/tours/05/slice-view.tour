@@ -1,10 +1,13 @@
-# Chapter 5 pictures: the Slice view tab.  Run by make.sh.
+# Chapter 5 pictures: the tab Slices.  Run by make.sh.
 window 1600 900
 open ${RVOX_EXAMPLE_DATA}
 wait loaded timeout=600
 tab slice
 wait settled
 section "Dataset" close
+wait settled
+
+fold slices open
 wait settled
 
 # ---- layout of the tab (XY, slice 300) ----
@@ -76,11 +79,11 @@ shot window-after-ctl crop=region.section.slice-view,slice.fit pad=6 caption=off
 preset "Hot metal"
 wait settled
 shot colours-before crop=region.slice pad=0 caption=off cursor=off
-click text:"Use transfer-function colours"
+click text:"Use the colours of the 3D view"
 wait settled
 move px:1590,860 dur=0.2
 shot colours-after crop=region.slice pad=0 caption=off cursor=off
-click text:"Use transfer-function colours"
+click text:"Use the colours of the 3D view"
 wait settled
 preset "Soft tissue"
 click slice.window-auto

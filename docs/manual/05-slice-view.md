@@ -1,34 +1,34 @@
-# Slice view
+# Slices
 
-This chapter describes the **Slice view** tab. The tab shows flat slices of the volume. You set the plane, the slice and the look of the slice image, and you can show three planes together with **Ortho**. The tools that measure on the slices are in [chapter 6](06-measure.md).
+This chapter describes the **Slices** tab. The tab shows flat slices of the volume. You set the plane, the slice and the look of the slice image, and you can show three planes together with **Ortho**. The tools that measure on the slices are in [chapter 6](06-measure.md).
 
 In this chapter:
 
-- [The Slice view tab at a glance](#slice) - [Planes](#planes) - [Slice number](#slice-number) - [Moving through the slices](#moving) - [Zoom, pan and fit](#zoom) - [Scale bar and value read-out](#readout) - [Intensity window and Auto](#window) - [Transfer-function colours](#colours) - [Ortho](#ortho) - [See also](#see-also)
+- [The Slices tab at a glance](#slice) - [Planes](#planes) - [Slice number](#slice-number) - [Moving through the slices](#moving) - [Zoom, pan and fit](#zoom) - [Scale bar and value read-out](#readout) - [Intensity window and Auto](#window) - [The colours of the 3D view](#colours) - [Ortho](#ortho) - [See also](#see-also)
 
 All pictures in this chapter show the same dataset: 2016 x 2016 x 878 voxels, 7.08 µm per voxel. The program loaded it with decimation 1/2 from a scan of 4032 x 4032 x 1755 voxels.
 
 <a id="slice"></a>
 <a id="viewer"></a>
-## The Slice view tab at a glance
+## The Slices tab at a glance
 
-**In short:** The **Slice view** tab shows one slice of the volume as a picture. The **Slice view** section of the side panel sets which slice you see and how it looks. The **Measure** section is below it.
+**In short:** The **Slices** tab shows one slice of the volume as a picture. The **Slice view** section of the side panel sets which slice you see and how it looks. The **Measure** section is below it.
 
 **Details**
 
-Click the **Slice view** tab at the top of the window, or press `Ctrl` + `2`. Press `Ctrl` + `1` to go back to the **3D view** tab. The tab is available when a dataset is loaded. If no dataset is open, the side panel shows "Open a dataset to see its slices." See [Get started](01-get-started.md) for how to load a dataset.
+Click the **Slices** tab at the top of the window, or press `Ctrl` + `2`. Press `Ctrl` + `1` to go back to the **3D view** tab. If no dataset is open, the side panel shows "Open a dataset to see its slices." See [Get started](01-get-started.md) for how to load a dataset.
 
 The window has three parts:
 
 - The slice image fills the left side.
-- The **Slice view** section sets the plane, the slice, the intensity window and the colours.
-- The **Measure** section holds the measuring tools and the list of measurements.
+- The **Slice view** section, in the group **Look**, sets the plane, the slice, the intensity window and the colours.
+- The **Measure** section, in the group **Tools**, holds the measuring tools and the list of measurements.
 
 On this tab the **Dataset** section is closed at the start. The **Slice view** and **Measure** sections are then at the top of the side panel. The side panel is 860 pixels wide at the start, so the whole table of measurements is in view. Click the **Dataset** header to open the section.
 
-![The Slice view tab with numbered pointers on the slice tag, the slice image, the scale bar and the two sections](img/05/layout.png)
+![The Slices tab with numbered pointers on the slice tag, the slice image, the scale bar and the two sections](img/05/layout.png)
 
-*The Slice view tab. The slice shown is XY slice 300 of 878.*
+*The **Slices** tab with the built-in phantom.*
 
 | No. | Control | Function |
 |---|---|---|
@@ -42,18 +42,20 @@ The **Slice view** section has these controls:
 
 ![The Slice view section with eight numbered pointers](img/05/section.png)
 
-*The Slice view section. The source slice line shows only when the data is decimated or cropped.*
+*The **Slice view** section with **Advanced** open.*
 
 | No. | Control | Function |
 |---|---|---|
 | 1 | **XY**, **XZ**, **YZ**, **Ortho** | Choose the plane, or the three planes together. |
 | 2 | Slice slider and number box | Set the slice. |
-| 3 | `/ 877` | The number of the last slice. |
-| 4 | Source dataset slice | The slice number in the full-resolution source dataset. |
-| 5 | **Window** | The lower and upper intensity that show as black and white. |
-| 6 | **Auto** | Sets the window from the data. |
-| 7 | **Use transfer-function colours** | Colours the slice with the transfer function. |
-| 8 | **Fit image to view** | Fits the slice image to the view. |
+| 3 | `/ 95` | The number of the last slice. |
+| 4 | **Window** | The lower and upper intensity that show as black and white. |
+| 5 | **Auto** | Sets the window from the data. |
+| 6 | **Fit image to view** | Fits the slice image to the view. |
+| 7 | **Advanced** | Shows the controls below it. |
+| 8 | **Use the colours of the 3D view**, **Crosshair** | Colour the slice with the transfer function. Show or hide the lines in **Ortho**. |
+
+When the data is decimated or cropped, one more line shows the slice number in the source dataset.
 
 <a id="planes"></a>
 ## Planes
@@ -127,14 +129,16 @@ The pointer must be on the slice image. One notch of the wheel moves one slice. 
 <a id="zoom"></a>
 ## Zoom, pan and fit
 
-**In short:** `Ctrl` + wheel zooms at the pointer. Drag with the middle or right button to move the picture. **Fit image to view** shows the whole slice again.
+**In short:** `Ctrl` + wheel zooms at the pointer. Drag to move the picture. **Fit image to view** shows the whole slice again.
 
 **Details**
 
 | Action | Result |
 |---|---|
 | `Ctrl` + wheel (or a pinch gesture) | Zoom in or out at the pointer. |
-| Middle or right drag | Move the picture. |
+| Left drag, when no tool is on | Move the picture. In **Ortho** a left drag moves the crosshair. |
+| Middle or right drag | Move the picture, also when a tool is on. |
+| Hold `Space` + left drag, when a tool is on | Move the picture. The tool stays on. See [Tools and the mouse](02-3d-view.md#tools-and-the-mouse). |
 | Double-click with the **Pointer** tool | Fit the slice to the view. |
 | **Fit image to view** (**Fit images to views** in **Ortho**) | Fit the slice to the view. |
 
@@ -198,7 +202,7 @@ The text "The window is shared with the 3-D view." reminds you that one change a
 
 To use **Auto**:
 
-1. Open the **Slice view** tab.
+1. Open the **Slices** tab.
 2. Click **Auto**.
 
 The program sets the lower and upper number and redraws the slice. In the example, **Auto** gives 1 to 69.
@@ -208,19 +212,19 @@ The program sets the lower and upper number and redraws the slice. In the exampl
 *Before: the window is 0 to 255 and the slice is dark. After: **Auto** sets 1 to 69.*
 
 <a id="colours"></a>
-## Transfer-function colours
+## The colours of the 3D view
 
-**In short:** Switch on **Use transfer-function colours** to colour the slice with the colours of the transfer function. The check box is off at the start. The slice then shows grey.
+**In short:** Switch on **Use the colours of the 3D view** (under **Advanced**) to colour the slice with the transfer function. The check box is off at the start. The slice then shows grey.
 
 **Details**
 
 <a id="slice.colours"></a>
 
-With the check box on, each voxel value gets the colour that the transfer function gives for this value. The window still sets the range. Opacity has no effect on the slice. Change the colours in the transfer function: see [Transfer function](03-transfer-function.md).
+With the check box on, each voxel value gets the colour that the transfer function gives for this value. The window still sets the range. Opacity has no effect on the slice. Change the colours in the section **Colours** of the **3D view** tab. See [Colours](03-transfer-function.md).
 
 ![The slice in grey and in Hot metal colours](img/05/colours.png)
 
-*Before: grey. After: **Use transfer-function colours** is on, with the **Hot metal** preset.*
+*Before: grey. After: **Use the colours of the 3D view** is on, with the **Hot metal** preset.*
 
 <a id="slice.fit"></a>
 **Fit image to view** is described in [Zoom, pan and fit](#zoom).
@@ -280,7 +284,7 @@ In **Ortho** the section has three sliders: **XY slice (z)**, **XZ slice (y)** a
 <a id="slice.crosshair"></a>
 ### Crosshair check box
 
-Clear the **Crosshair** check box to hide the lines. The panes stay linked. The check box is on at the start.
+Click **Advanced**. Then clear the **Crosshair** check box to hide the lines. The panes stay linked. The check box is on at the start.
 
 ![The Ortho layout with the crosshair on and off](img/05/crosshair.png)
 
@@ -299,6 +303,6 @@ NOTE: In **Ortho**, a shape that you draw in one pane belongs to the slice of th
 ## See also
 
 - [Measure](06-measure.md) - the tools, the list and the labels.
-- [3D view](02-3d-view.md) and [Transfer function](03-transfer-function.md) - the window and the colours.
+- [3D view](02-3d-view.md) and [Colours](03-transfer-function.md) - the window and the colours.
 - [Menus and tools](07-menus-and-tools.md) - the menu entries and the keys.
 - [Tutorials](08-tutorials.md).

@@ -1,6 +1,41 @@
 {
   "versions": [
     {
+      "version": "0.4.0",
+      "date": "2026-12-29",
+      "items": [
+        {
+          "title": "A tidier window with three tabs",
+          "text": [
+            "3D view and Slices show and measure the data. Analysis holds the whole way from training to compare.",
+            "Sections show their main controls. The rest is under Advanced, which the program remembers.",
+            "New names: Colours (was Transfer function) and Movie (was Flight recorder)."
+          ]
+        },
+        {
+          "title": "An analysis in numbered steps",
+          "text": [
+            "Train, Check, Count, Review and Compare are steps. A finished step shows its result in one line.",
+            "The picture follows the step. Without a project, a start page shows the ways to begin."
+          ]
+        },
+        {
+          "title": "Tools that do not stay on by accident",
+          "text": [
+            "One tool is on at a time. It goes off on another tab or in another step. Esc stops it.",
+            "Hold Space to move the view and keep the tool. The status bar shows which tool is on."
+          ]
+        },
+        {
+          "title": "Palettes, also for colour-blind users",
+          "text": [
+            "View > Palette: Standard, Colour-blind safe, High contrast and Grey only.",
+            "Yellow is only for warnings, and each warning has a sign and a text."
+          ]
+        }
+      ]
+    },
+    {
       "version": "0.3.0",
       "date": "2026-12-28",
       "items": [

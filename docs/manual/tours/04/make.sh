@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Makes the pictures of chapter 4 (flight recorder and export).
 #   RVOX=path/to/rvox.exe RAW=some/scratch/folder bash docs/manual/tours/04/make.sh
+# The pictures of the window, the panels and the menus come from docs/manual/tours/layout.sh.
 set -e
 RVOX=${RVOX:-rvox}
 RAW=${RAW:-out/tour04}
@@ -25,9 +26,7 @@ $IT shrink "$RAW/turn.png" "$OUT/flight-turntable.jpg" 1400 jpg
 ann() { "$RVOX" annotate "$RAW/$2.png" --spec "$RAW/$1.json" --out "$OUT/$3"; }
 $IT crop "$RAW/r-selected.png" "$RAW/r-selected.c.png" 0 0 800 214
 $IT crop "$RAW/r-empty.png" "$RAW/r-empty.c.png" 0 0 800 214
-ann flight-panel r-selected.c flight-panel.png
 ann export-movie x-movie export-window-movie.png
 ann export-frames x-frames export-window-frames.png
 ann export-image x-image export-window-image.png
 ann export-real export-real export-overlays.png
-cp "$RAW/r-empty.c.png" "$OUT/flight-empty.png"

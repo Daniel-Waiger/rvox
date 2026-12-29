@@ -1,6 +1,6 @@
 # Measure
 
-This chapter describes the **Measure** section of the **Slice view** tab. You measure lengths, areas and volumes on the slice images, name the structures with labels, and save the numbers as a table. All pictures use the example dataset (voxel size 7.08 µm).
+This chapter describes the **Measure** section of the **Slices** tab. You measure lengths, areas and volumes on the slice images, name the structures with labels, and save the numbers as a table. All pictures use the example dataset (voxel size 7.08 µm).
 
 In this chapter:
 
@@ -24,7 +24,11 @@ Each measurement has these parts:
 
 The program measures the raw voxel values of the loaded volume. It uses the true voxel size, also if the voxels are not cubic.
 
-The side panel shows the **Measure** section below the **Slice view** section. This picture shows the label row, the tool row and the options of the magic wand:
+The side panel of the **Slices** tab shows the **Measure** section in the group **Tools**, below the **Slice view** section.
+
+<a id="measure.go"></a>
+The **3D view** tab has a **Measure** section too. It shows the number of measurements. Its button **Measure on the slices** goes to the **Slices** tab, because the tools work on flat slices.
+This picture shows the label row, the tool row and the options of the magic wand:
 
 ![The top of the Measure section with eight numbered pointers](img/06/wand-options.png)
 
@@ -59,7 +63,7 @@ The controls of the label row are described in [Labels](#labels).
 
 **Details**
 
-Click a tool name to select it. The selected tool has a blue background. The tool stays selected until you select another. While only the low-resolution preview is loaded, measuring is off and only **Pointer** works.
+Click a tool name to select it. The selected tool has a blue background. The tool stays on until you select another tool, press `Esc`, or go to another tab. The status bar shows which tool is on. While you hold `Space`, a left drag moves the picture and the tool rests. See [Tools and the mouse](02-3d-view.md#tools-and-the-mouse). While only the low-resolution preview is loaded, measuring is off and only **Pointer** works.
 
 All measuring tools use the left mouse button. A shape is always drawn on the slice that you see. If you change the slice or the tool while you draw, the program cancels the unfinished shape. The program clamps the points of a shape to the slice image. A shape cannot leave the image.
 
@@ -68,7 +72,7 @@ Every picture pair below shows the slice before and after the measurement.
 <a id="measure.tool.pointer"></a>
 ### Pointer
 
-**In short:** **Pointer** does not measure. Use it to select a shape, to move around in the slice, or to move the crosshair in **Ortho**.
+**In short:** **Pointer** means that no tool is on. `Esc` selects it too. Use it to select a shape, to move around in the slice, or to move the crosshair in **Ortho**.
 
 **Details**
 
@@ -77,6 +81,7 @@ Every picture pair below shows the slice before and after the measurement.
 | Click on a shape | Selects the measurement. The shape gets a white halo. The list shows the row. |
 | Click on empty image | Cancels the selection. |
 | Double-click on empty image | Fits the slice to the view. |
+| Left drag on empty image | Moves the picture. |
 | Middle or right drag | Moves the picture. |
 | `Ctrl` + wheel | Zooms. |
 
@@ -164,7 +169,7 @@ The program closes the shape, adds it to the list and shows the result. You can 
 | Key | Result |
 |---|---|
 | `Backspace` | Removes the last corner. |
-| `Esc` | Cancels the shape. |
+| `Esc` | Cancels the shape and switches the tool off. |
 | `Enter` | Closes the shape (3 corners or more). |
 
 ![The slice before and after an octagon around a dense structure](img/06/polygon.png)
@@ -679,6 +684,6 @@ If you cancel a load, only the preview stays loaded. The overlay and the **Measu
 
 ## See also
 
-- [Slice view](05-slice-view.md) - the planes, the slice number, the window and **Ortho**.
+- [Slices](05-slice-view.md) - the planes, the slice number, the window and **Ortho**.
 - [Menus and tools](07-menus-and-tools.md) - the menu entries.
 - [Tutorials](08-tutorials.md) - the measurement tutorial.

@@ -24,7 +24,6 @@ shot tabs crop=region.tabs pad=40 caption=off cursor=off
 shot status crop=region.status pad=40 caption=off cursor=off
 
 # a tooltip: rest the pointer on the Mode control
-section "Flight recorder" close
 wait settled
 shot dataset-side crop=region.side pad=44 caption=off cursor=off
 move render.mode
@@ -32,7 +31,7 @@ wait 1.2
 shot tooltip crop=render.mode,region.tooltip pad=44 caption=off cursor=off
 move win:0.5,0.5 dur=0.2
 
-# the Slice tab
+# the tab Slices
 click region.tab.slice
 wait settled
 shot window-slice caption=off cursor=off

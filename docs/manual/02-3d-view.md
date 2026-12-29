@@ -5,12 +5,13 @@ This chapter explains the **3D view** tab. It shows how to move the volume with 
 ## In this chapter
 
 - [Mouse and keyboard](#viewport)
+- [Tools and the mouse](#tools-and-the-mouse)
 - [Render section](#render)
 - [Clipping section](#clip)
 - [Crop region section](#crop)
 - [Camera section](#camera)
 
-All pictures in this chapter, except those of the crop region, use the example dataset (2016 x 2016 x 878 voxels, 7.08 µm). They use the **Hot metal** preset of the transfer function unless the text says other. See [Transfer function](03-transfer-function.md#tf.presets). A pair of pictures differs in one setting only.
+All pictures in this chapter, except those of the crop region, use the example dataset (2016 x 2016 x 878 voxels, 7.08 µm). They use the **Hot metal** preset unless the text says other. See [Presets](03-transfer-function.md#tf.presets). A pair of pictures differs in one setting only.
 
 <a id="viewport"></a>
 ## Mouse and keyboard
@@ -30,16 +31,42 @@ All mouse actions work in the 3D picture of the **3D view** tab. The picture fol
 | <a id="viewport.carve"></a>`Shift` + left drag on a box face | Pushes the face in and cuts into the volume. `Shift` + double-click undoes the cuts. See [Carving](#carving). |
 | <a id="viewport.light"></a>`L` + left drag | Moves the light. The volume does not turn. See [Move the light](#move-the-light). |
 | Left drag on a handle of a crop region | Moves, resizes or turns the region. See [Handles](#handles). |
+| Hold `Space` + left drag, while a tool is on | Turns the volume. The tool stays on. See [Tools and the mouse](#tools-and-the-mouse). |
 | <a id="viewport.drop"></a>Drop a folder or a file on the window | Opens it as a dataset. A dark layer with **Drop to open** appears while the files are over the window. |
 
 | Key | Result |
 |---|---|
-| `F` | Fits the volume. It works on the **3D view** tab, and not while you type in a field. |
+| `F` | Fits the volume. It works where the 3D picture shows, and not while you type in a field. |
 | `Ctrl` + `O` | Opens the folder window. |
-| `Esc` | Cancels a load that runs. Stops the drawing of an outline. |
-| `Ctrl` + `1`, `Ctrl` + `2` | Selects the **3D view** tab or the **Slice view** tab. |
+| `Esc` | Stops the active tool, so that the mouse moves the view again. Without a tool, it cancels a load that runs. |
+| `Ctrl` + `1`, `Ctrl` + `2`, `Ctrl` + `3` | Selects the tab **3D view**, **Slices** or **Analysis**. |
 
-A drop works on both tabs. A project file (`.json`) opens as a project. See [Open a dataset](01-get-started.md#open-a-dataset).
+A drop works on all tabs. A project file (`.json`) opens as a project. See [Open a dataset](01-get-started.md#open-a-dataset).
+
+### Tools and the mouse
+
+**In short:** A tool takes the left mouse button: it measures, paints, picks or draws an outline. One tool is on at a time. `Esc` stops it. Hold `Space` to move the view without leaving the tool.
+
+**Details**
+
+These are the tools:
+
+| Tool | Where |
+|---|---|
+| **Line**, **Freehand**, **Polygon**, **Magic wand** | **Slices** tab, section **Measure** |
+| **Freeform** (the outline of a crop region) | **3D view** tab, section **Crop region** |
+| **Brush**, **Eraser**, **Wipe line** | **Analysis** tab, step **2 Train** |
+| **Wand**, **Spray**, **Erase** | **Analysis** tab, step **4 Count** |
+
+The rules are the same for all tools:
+
+1. Only one tool is on. A new tool switches the old one off.
+2. A tool goes off when you select another tab, when you open another step of the analysis, and when you open the section of another tool. The mouse then moves the view again.
+3. When you fold the section or the step of the tool itself, the tool stays on.
+4. `Esc` always stops the tool. When a text field, a menu or a dialog is open, `Esc` closes that first.
+5. While you hold `Space`, a left drag moves the view: it turns the volume, or it moves the slice image. Release `Space` to use the tool again. A polygon that you started stays.
+
+You always see which tool is on. The status bar shows its name in the colour of its section. A round mark with a small picture of the tool is beside the pointer when the pointer is over the picture.
 
 ### Orbit
 
@@ -124,29 +151,25 @@ NOTE: `L` does not work while you type in a field, and not together with `Shift`
 
 **Details**
 
-The section is open at first. All changes act at once. The program saves the quality settings for the next start. The loaded dataset is not changed.
+The section is open at first. All changes act at once. The program saves the quality settings for the next start. The loaded dataset is not changed. The controls 6 to 11 are under **Advanced**.
 
-![The Render section with thirteen numbered controls](img/02/render-section.png)
+![The Render section with eleven numbered controls](img/02/render-section.png)
 
-*The **Render** section. The **Lighting** and **Background** groups are open.*
+*The **Render** section with **Advanced** open.*
 
 | No. | Control | Function |
 |---|---|---|
 | 1 | **Mode** | The way the program combines the voxels on a ray. See [Mode](#render.mode). |
-| 2 | **Sampling** | **Nearest** or **Linear**. See [Sampling](#render.sampling). |
-| 3 | **quality** | The number of samples on a ray. See [Quality](#render.quality). |
-| 4 | **opacity** | A factor for the opacity. See [Opacity](#render.opacity). |
-| 5 | **Window** | The intensity range of the picture. See [Window](#render.window). |
-| 6 | **Lighting** | The group of the light controls. See [Lighting](#render.lighting). |
-| 7 | **Enabled** | Switches the light on or off. |
-| 8 | Four sliders | **ambient**, **diffuse**, **specular** and **shininess**. |
-| 9 | Two sliders | **azimuth** and **elevation**: the direction of the light. |
-| 10 | **Background** | The group with the two background colours. See [Background](#render.background). |
-| 11 | **Jitter** | Hides stripe patterns. See [Jitter](#render.jitter). |
-| 12 | **Box**, **Axes**, **Scale bar** | The overlays. See [Overlays](#overlays). |
-| 13 | **Quality while moving** | The quality during a move. See [Quality while moving](#render.interactive-quality). |
-
-NOTE: The **Lighting** group has more controls than this picture shows. See [Lighting](#render.lighting).
+| 2 | **quality** | The number of samples on a ray. See [Quality](#render.quality). |
+| 3 | **opacity** | A factor for the opacity. See [Opacity](#render.opacity). |
+| 4 | **Light** | Switches the light on or off. See [Lighting](#render.lighting). |
+| 5 | **Advanced** | Shows the controls below it. |
+| 6 | **Sampling** | **Nearest** or **Linear**. See [Sampling](#render.sampling). |
+| 7 | **Window** | The intensity range of the picture. See [Window](#render.window). |
+| 8 | **Lighting** | The group of the light controls. See [Lighting](#render.lighting). |
+| 9 | **Background** | The group with the two background colours. See [Background](#render.background). |
+| 10 | **Jitter**, **Box**, **Axes**, **Scale bar** | See [Jitter](#render.jitter) and [Overlays](#overlays). |
+| 11 | **Quality while moving** | The quality during a move. See [Quality while moving](#render.interactive-quality). |
 
 ### Mode
 
@@ -249,7 +272,7 @@ The two sliders **min** and **max** have the range 0 to 1. The value is a fracti
 
 The program stretches the transfer function over the window. A voxel at **min** gets the left end of the transfer function. A voxel at **max** gets the right end.
 
-When a dataset loads, the program sets the window from 0.5 % to 99.9 % of the histogram. After you change the window, the program keeps your values. The **Window** of the transfer function histogram and the **Window** of the **Slice view** section are the same window. See [Transfer function](03-transfer-function.md#tf.histogram).
+When a dataset loads, the program sets the window from 0.5 % to 99.9 % of the histogram. After you change the window, the program keeps your values. The window histogram of the section **Colours** and the **Window** of the **Slice view** section are the same window. See [Colours](03-transfer-function.md#tf.histogram).
 
 ![Three 3D views: the automatic window, a window that starts higher and a window that ends lower](img/02/render-window.jpg)
 
@@ -262,7 +285,7 @@ When a dataset loads, the program sets the window from 0.5 % to 99.9 % of the hi
 
 **Details**
 
-The program takes the direction of a surface from the change of the values around a point. Light shades the surface with that direction. Click the group name to open or close the group.
+The program takes the direction of a surface from the change of the values around a point. Light shades the surface with that direction. Switch the light on or off with **Light**. The other controls are under **Advanced**: click the group name **Lighting** to open or close the group.
 
 The colour of a point is the sum of three parts:
 
@@ -274,11 +297,11 @@ The colour of a point is the sum of three parts:
 
 ![Two 3D views: lighting off on the left and lighting on on the right](img/02/render-lighting.jpg)
 
-*Before: **Enabled** off. After: **Enabled** on.*
+*Before: **Light** off. After: **Light** on.*
 
 | Control | Range and default | Function |
 |---|---|---|
-| <a id="render.light.enabled"></a>**Enabled** | on | Switches the light on or off. The sliders are grey when it is off. |
+| <a id="render.light.enabled"></a>**Light** | on | Switches the light on or off. The sliders are grey when it is off. |
 | <a id="render.light.ambient"></a>**ambient** | 0 to 1, 0.35 | A constant light on all surfaces. A high value reduces the contrast. |
 | <a id="render.light.diffuse"></a>**diffuse** | 0 to 1, 0.70 | Light that depends on the angle between the surface and the light. It gives the shape. |
 | <a id="render.light.specular"></a>**specular** | 0 to 1, 0.25 | The strength of the bright highlights. |
@@ -288,7 +311,7 @@ The colour of a point is the sum of three parts:
 | <a id="render.light.intensity"></a>**intensity** | 0 to 3, 1 | The brightness of the light source. 0 leaves only the **ambient** light. |
 | <a id="render.light.ball"></a>Light ball | | A round picture of a ball. The bright spot shows where the light comes from. Drag on the ball to move the light. |
 | <a id="render.light.presets"></a>**Headlight**, **Top left**, **Side** | | Ready-made directions. **Headlight** is from your side. **Side** is from the right, almost along the surface. |
-| <a id="render.light.reset"></a>**Reset** | | Sets all light values back to the start values. **Enabled** does not change. |
+| <a id="render.light.reset"></a>**Reset** | | Sets all light values back to the start values. **Light** does not change. |
 | <a id="render.light.space"></a>**Light moves with** | **Camera**, **Specimen**; **Camera** | What the light is fixed to. |
 | <a id="render.light.point"></a>**Point light** | off | Puts the light at a point near the volume. |
 | <a id="render.light.distance"></a>**distance** | 0.6 to 10, 2 | The distance of the point light from the centre of the volume. It is grey when **Point light** is off. |
@@ -303,7 +326,7 @@ The light ball shows the side of a ball that faces you. A drag outside the ball 
 
 To set the light with the ball:
 
-1. Open the **Lighting** group.
+1. Click **Advanced** in the **Render** section, then open the **Lighting** group.
 2. Press the left button on the light ball.
 3. Drag until the bright spot is where you want the light.
 4. Release the button.
@@ -323,7 +346,7 @@ A far light has parallel rays: all parts get light from the same direction. A po
 
 - The light has no effect in **Max intensity (MIP)**, **Min intensity** and **Average (X-ray)** mode.
 - The light makes no cast shadows.
-- A project file stores the light. A keyframe of the flight recorder stores it too: during playback and in a movie the light moves smoothly from one keyframe to the next. A keyframe from an older project file, and a turntable, do not set the light: the light stays as it is.
+- A project file stores the light. A keyframe of a movie stores it too: during playback and in a movie the light moves smoothly from one keyframe to the next. A keyframe from an older project file, and a turntable, do not set the light: the light stays as it is.
 
 The command line can set the direction and the intensity. See [Command line](07-menus-and-tools.md#cli).
 
@@ -398,7 +421,7 @@ The same three switches are in the **View** menu. Exported images show the overl
 
 **Details**
 
-The program uses this value, or **quality**, whichever is lower. It uses it while you turn, move or zoom, for 0.18 seconds after the last movement, and while the flight recorder plays. When the 3D view has more than one million pixels, the program also draws it at 60 % of the width and height while you move. A sharp picture follows when you stop.
+The program uses this value, or **quality**, whichever is lower. It uses it while you turn, move or zoom, for 0.18 seconds after the last movement, and while a movie plays. When the 3D view has more than one million pixels, the program also draws it at 60 % of the width and height while you move. A sharp picture follows when you stop.
 
 ![Two close views of the specimen: the draft picture while the pointer moves and the sharp picture after it stops](img/02/render-moving.jpg)
 
@@ -411,11 +434,11 @@ The program uses this value, or **quality**, whichever is lower. It uses it whil
 
 **Details**
 
-The section is closed at first. Clipping changes the picture only. The loaded volume stays the same, and the measurements are not affected. Both cuts work together. The flight recorder stores them in a keyframe. See [Flight recorder and export](04-flight-recorder-and-export.md).
+The section is closed at first. Clipping changes the picture only. The loaded volume stays the same, and the measurements are not affected. Both cuts work together. A keyframe of a movie stores them. See [Movie and export](04-flight-recorder-and-export.md). The controls 7 to 10 are under **Advanced**.
 
 ![The Clipping section with ten numbered controls and the cutting plane switched on](img/02/clip-section.png)
 
-*The **Clipping** section with the cutting plane switched on.*
+*The **Clipping** section with the cutting plane switched on and **Advanced** open.*
 
 | No. | Control | Function |
 |---|---|---|
@@ -503,7 +526,7 @@ Observe these limits:
 
 **Details**
 
-Select **Cutting plane** to switch it on. The controls below are grey while the plane is off. The plane stands in the space of the volume. It does not move when you turn the camera. The program removes the points on the side where the normal points.
+Select **Cutting plane** to switch it on. Its controls are under **Advanced**. They are grey while the plane is off. The plane stands in the space of the volume. It does not move when you turn the camera. The program removes the points on the side where the normal points.
 
 | Control | Range | Function |
 |---|---|---|
@@ -520,7 +543,7 @@ To cut the volume open from your point of view:
 
 1. Turn the volume to the view that you want.
 2. Open the **Clipping** section and select **Cutting plane**.
-3. Click **From view**. The program removes the near half of the volume.
+3. Click **Advanced**, then click **From view**. The program removes the near half of the volume.
 4. Move the **offset** slider to cut more or less.
 5. Click **Flip** to remove the far half instead.
 
@@ -535,9 +558,11 @@ Use a crop region when you want to analyse one part of a large scan alone. A sca
 
 The section is closed at first. The pictures of this section show the built-in phantom: a ball with a rod, a cube and a dense ball in it.
 
+The controls 9 to 14 are under **Advanced**.
+
 ![The Crop region section with fourteen numbered controls and a cylinder with the name Rod](img/02/crop-section.png)
 
-*The **Crop region** section with two regions. The cylinder **Rod** is selected.*
+*The **Crop region** section with two regions and **Advanced** open. The cylinder **Rod** is selected.*
 
 | No. | Control | Function |
 |---|---|---|
@@ -546,14 +571,14 @@ The section is closed at first. The pictures of this section show the built-in p
 | 3 | <a id="crop.list"></a>List of regions | Shows all regions of the scan. Click a region to select it. The other regions show as thin lines in the 3D view. |
 | 4 | <a id="crop.name"></a>**Name** | The name of the region. The folder of the substack gets this name. |
 | 5 | <a id="crop.remove"></a>**Remove** | Removes the selected region from the list. |
-| 6 | <a id="crop.unit"></a>**Lengths in** | Shows positions and lengths in voxels of the loaded volume, or in µm. |
-| 7 to 10 | Number fields | Set the region exactly. See [Set the region with numbers](#set-the-region-with-numbers). |
-| 11 | Buttons | Fit or turn the region with one click. See [Fit and align](#fit-and-align). |
-| 12 | <a id="crop.show"></a>**Show regions and handles** | Shows the regions in the 3D view. When it is off, a drag in the 3D view cannot change a region. |
-| 13 | **Voxels** | Shows or hides the outside of the region. See [Look at the inside only](#look-at-the-inside-only). |
-| 14 | **Save substack...**, **Save all...** | Saves one region or all regions. See [Save a substack](#save-a-substack). |
+| 6 | <a id="crop.show"></a>**Show regions and handles** | Shows the regions in the 3D view. When it is off, a drag in the 3D view cannot change a region. |
+| 7 | **Voxels** | Shows or hides the outside of the region. See [Look at the inside only](#look-at-the-inside-only). |
+| 8 | **Save substack...**, **Save all...** | Saves one region or all regions. See [Save a substack](#save-a-substack). |
+| 9 | <a id="crop.unit"></a>**Lengths in** | Shows positions and lengths in voxels of the loaded volume, or in µm. |
+| 10 to 13 | Number fields | Set the region exactly. See [Set the region with numbers](#set-the-region-with-numbers). |
+| 14 | Buttons | Fit or turn the region with one click. See [Fit and align](#fit-and-align). |
 
-The line above the buttons shows the size of the substack in voxels and in bytes. When the scan is loaded at a reduced resolution and the program can read the slice files again, the line shows two sizes: the size from the loaded volume and the size at full resolution.
+The line below the number fields shows the size of the substack in voxels and in bytes. When the scan is loaded at a reduced resolution and the program can read the slice files again, the line shows two sizes: the size from the loaded volume and the size at full resolution.
 
 A crop region is not a clipping box. Clipping changes the picture only. It does not change what the program saves.
 
@@ -584,7 +609,7 @@ To draw an outline:
 5. Turn the volume to look at the region from another side.
 6. The region goes through the whole volume along the view, and the status line says so. To make it shorter, drag the square handles at the two ends, or set [Near, far limit](#crop.depth).
 
-`Esc` stops the drawing. While **Freeform** is on, you can turn the wheel to zoom and drag with the right button to move the volume.
+`Esc` stops the drawing. While **Freeform** is on, you can turn the wheel to zoom, drag with the right button to move the volume, and hold `Space` and drag to turn it. **Freeform** goes off when you open the section **Measure** or **Movie**, or another tab.
 
 ![Two 3D views: an outline on the ball during the drawing, and the cut-out part from another side](img/02/crop-freeform.jpg)
 
@@ -689,7 +714,7 @@ To mark a long part that lies at an angle:
 
 A clipping box or a cutting plane also cuts this picture. The program saves the whole region, also the part that the clipping hides. Exported pictures and movies show the same choice as the 3D view.
 
-NOTE: The pick tools of the **Pick** section do not know this choice. They also find voxels that **Only inside** hides. Use the clipping box to keep them away from a part.
+NOTE: The tools that pick objects by hand (**Analysis** tab, step **4 Count**) do not know this choice. They also find voxels that **Only inside** hides. Use the clipping box to keep them away from a part.
 
 ### Save a substack
 
@@ -748,7 +773,7 @@ The program makes a new folder with the name of the region. When the name is tak
 | <a id="crop.done.add"></a>**Add to the project** | Adds the saved substacks to the analysis project as scans. You see it only when a project is open. See [Analysis](09-analysis.md). |
 | <a id="crop.done.close"></a>**Close** | Closes the window. The substacks stay on the disk. |
 
-**The load step for a substack.** You load a large scan at a reduced resolution with **Load options** > **Decimation**. A substack is small, so **Open the substack** loads it at full resolution (1/1) and without a region of interest. The status line says so. The change is for this load only: **Load options** stay as you set them, for your large scans. **Reload with these options** uses **Load options** again. A scan that you open in another way, also a scan of a project, is loaded with **Load options**. Set **Decimation** to **1** before you open a substack in the project. The **Count** and **Classifier** sections warn when the loaded scan is reduced. A substack that is larger than the graphics card can hold is loaded with **Load options**, and the status line says so.
+**The load step for a substack.** You load a large scan at a reduced resolution with **Decimation** in [Load options](01-get-started.md#load). A substack is small, so **Open the substack** loads it at full resolution (1/1) and without a region of interest. The status line says so. The change is for this load only: **Load options** stay as you set them, for your large scans. **Reload with these options** uses **Load options** again. A scan that you open in another way, also a scan of a project, is loaded with **Load options**. Set **Decimation** to **1** before you open a substack in the project. The steps **Train** and **Count** of the analysis warn when the loaded scan is reduced. A substack that is larger than the graphics card can hold is loaded with **Load options**, and the status line says so.
 
 Observe these limits:
 
@@ -763,7 +788,7 @@ Observe these limits:
 
 **Details**
 
-The section is open at first. The same functions are in the **View** menu. See [Menus and tools](07-menus-and-tools.md).
+The section is closed at first. The same functions are in the **View** menu. See [Menus and tools](07-menus-and-tools.md). The **field of view** is under **Advanced**.
 
 ![The Camera section with six numbered controls](img/02/camera-section.png)
 
@@ -835,8 +860,8 @@ A small angle looks like a view through a telescope: little perspective, large m
 ## See also
 
 - [Get started](01-get-started.md) for the window, the loading and the load options.
-- [Transfer function](03-transfer-function.md) for colour and opacity, presets and the histogram window.
-- [Flight recorder and export](04-flight-recorder-and-export.md) to record camera and clipping keyframes and to export pictures.
-- [Slice view](05-slice-view.md) for flat slices.
+- [Colours](03-transfer-function.md) for colour and opacity, presets and the histogram window.
+- [Movie and export](04-flight-recorder-and-export.md) to record camera and clipping keyframes and to export pictures.
+- [Slices](05-slice-view.md) for flat slices.
 - [Menus and tools](07-menus-and-tools.md) for the **View** menu.
 - [Tutorials](08-tutorials.md) for complete examples.

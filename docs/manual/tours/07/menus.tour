@@ -29,13 +29,13 @@ close-menu
 menu View
 wait 0.5
 dump-targets view-open.json
-shot m-view crop=region.menu.view,text:Timeline pad=60 caption=off cursor=off
+shot m-view crop=region.menu.view,text:"Wide timeline" pad=60 caption=off cursor=off
 move text:"Standard views"
 wait 0.8
-shot m-views crop=region.menu.view,text:Timeline,text:"Slice direction" pad=60 caption=off cursor=off
+shot m-views crop=region.menu.view,text:"Wide timeline",text:"Slice direction" pad=60 caption=off cursor=off
 move text:Projection
 wait 0.8
-shot m-projection crop=region.menu.view,text:Timeline,text:Orthographic pad=60 caption=off cursor=off
+shot m-projection crop=region.menu.view,text:"Wide timeline",text:Orthographic pad=60 caption=off cursor=off
 close-menu
 close-menu
 
@@ -177,15 +177,12 @@ wait 0.5
 click text:Perspective
 wait 0.3
 close-menu
-# side panel and timeline hidden: whole window
+# side panel hidden: whole window
 move region.tabs@0.6,0.5
 wait settled
 shot s-with caption=off cursor=off
 menu View
 click text:"Side panel"
-wait 0.3
-menu View
-click text:Timeline
 wait 0.3
 move region.tabs@0.6,0.5
 wait settled

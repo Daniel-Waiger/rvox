@@ -1,13 +1,13 @@
 # Menus and tools
 
-This chapter is a reference of every item in the **File**, **View**, **Tools** and **Help** menus. The **Project** menu and the **Datasets** and **Compare** tabs are in [Analysis](09-analysis.md). This chapter also lists the keyboard shortcuts and the command line. At the end it helps you when something goes wrong.
+This chapter is a reference of every item in the **File**, **View**, **Tools** and **Help** menus. The **Project** menu and the **Analysis** tab are in [Analysis](09-analysis.md). This chapter also lists the keyboard shortcuts and the command line. At the end it helps you when something goes wrong.
 
 **In this chapter**
 
 - [Menu bar](#menu)
 - [File menu](#menu.file)
 - [View menu](#menu.view)
-- [Project menu and analysis tabs](#project-menu-07)
+- [Project menu and Analysis tab](#project-menu-07)
 - [Tools menu](#menu.tools)
 - [Help menu](#menu.help)
 - [Updates](#update)
@@ -25,9 +25,9 @@ This chapter is a reference of every item in the **File**, **View**, **Tools** a
 
 Click a menu name to open the menu. Click an item to run it. Click outside the menu, or press `Esc`, to close it. A grey item cannot be used now.
 
-![The menu bar with the four menus](img/07/menu-bar.png)
+![The menu bar with the five menus](img/07/menu-bar.png)
 
-*The menu bar. The pointers show File (1), View (2), Tools (3) and Help (4). The picture is from a version without the **Project** menu, which is between **File** and **View**.*
+*The menu bar. The pointers show **File** (1), **Project** (2), **View** (3), **Tools** (4) and **Help** (5).*
 
 <a id="menu.file"></a>
 ## File menu
@@ -44,6 +44,7 @@ Click a menu name to open the menu. Click an item to run it. Click outside the m
 |---|---|
 | <a id="menu.file.open-folder"></a>**Open folder...** (`Ctrl`+`O`) | Opens a folder of slice files. A folder dialog opens. It starts in the folder of the last dataset. |
 | <a id="menu.file.open-file"></a>**Open file...** | Opens one slice file or one volume file. The dialog shows "Images and volumes" (bmp, tif, tiff, png, jpg, jpeg, nrrd, nhdr, mhd, mha, raw, vol) and "All files". |
+| <a id="menu.file.load-options"></a>**Load options...** | Opens the window with the options for the next load: decimation, memory, region and so on. See [Load options](01-get-started.md#load). |
 | <a id="menu.file.open-recent"></a>**Open recent** | A list of datasets that you opened before. Click one to open it. The list keeps 20 entries. It shows "No recent datasets" when it is empty. |
 | <a id="menu.file.open-project"></a>**Open project...** | Opens a project file. |
 | <a id="menu.file.save-project"></a>**Save project...** | Saves a project file. |
@@ -73,7 +74,7 @@ A project file is a text file with the name `<folder>.rvox.json`. It stores:
 - the camera;
 - the render settings: mode, quality, window, opacity, lighting, clipping box, cutting plane, background and overlays;
 - the crop regions of the dataset;
-- the flight recorder: keyframes, **fps** and **Loop**.
+- the movie: keyframes, **fps** and **Loop**.
 
 A project does **not** store the slice view (plane, slice number, window of the slice), the measurements and labels, the size of the window and the open sections.
 
@@ -107,16 +108,15 @@ The program saves the volume as it is in memory. If the program loaded the data 
 If the full-resolution data is not loaded yet, the program shows "Wait until the full-resolution data has loaded before exporting." If no data is open it shows "Open a dataset first."
 
 <a id="project-menu-07"></a>
-## Project menu and analysis tabs
+## Project menu and Analysis tab
 
 - **Project** makes, opens and closes an analysis project and adds scans to it. See [The Project menu](09-analysis.md#menu.project).
-- With a project open, the **Datasets** tab lists the scans. See [The Datasets tab](09-analysis.md#scans).
-- With a project open, the **Compare** tab compares the groups. See [Compare groups](09-analysis.md#compare).
+- The **Analysis** tab has the steps of an analysis, from training to the comparison of groups. See [The Analysis tab](09-analysis.md#analysis).
 
 <a id="menu.view"></a>
 ## View menu
 
-**In short:** **View** changes the camera, the overlays, the tab and the panels.
+**In short:** **View** changes the camera, the overlays, the tab, the colours of the window and the panels.
 
 **Details**
 
@@ -132,12 +132,14 @@ If the full-resolution data is not loaded yet, the program shows "Wait until the
 | <a id="menu.view.box"></a>**Bounding box** | Shows or hides the box around the volume. On by default. |
 | <a id="menu.view.axes"></a>**Axes** | Shows or hides the X, Y and Z axes at the bottom left. On by default. |
 | <a id="menu.view.scale-bar"></a>**Scale bar** | Shows or hides the scale bar at the bottom right. On by default. |
-| <a id="menu.view.tab-3d"></a>**3D view** (`Ctrl`+`1`) | Shows the 3D view tab. |
-| <a id="menu.view.tab-slice"></a>**Slice view** (`Ctrl`+`2`) | Shows the Slice view tab. See [Slice view](05-slice-view.md). |
+| <a id="menu.view.tab-3d"></a>**3D view** (`Ctrl`+`1`) | Shows the **3D view** tab. |
+| <a id="menu.view.tab-slice"></a>**Slices** (`Ctrl`+`2`) | Shows the **Slices** tab. See [Slices](05-slice-view.md). |
+| <a id="menu.view.tab-analysis"></a>**Analysis** (`Ctrl`+`3`) | Shows the **Analysis** tab. See [Analysis](09-analysis.md). |
+| **Palette** | A submenu with the colours of the window. See [Palette](#menu.view.palette). |
 | <a id="menu.view.side-panel"></a>**Side panel** | Shows or hides the side panel on the right. |
-| <a id="menu.view.timeline"></a>**Timeline** | Shows or hides the flight recorder. It is grey in the Slice view tab. |
+| <a id="menu.view.timeline"></a>**Wide timeline** | Shows the timeline of the **Movie** section below the 3D view, over its whole width. Off by default. It is grey on the other tabs. |
 
-The three overlay items are the same settings as **Box**, **Axes** and **Scale bar** in the Render section. An export draws them into the picture. See [Overlays in exported pictures](04-flight-recorder-and-export.md#export-overlays).
+The three overlay items are the same settings as **Box**, **Axes** and **Scale bar** in the **Render** section, under **Advanced**. An export draws them into the picture. See [Overlays in exported pictures](04-flight-recorder-and-export.md#export-overlays).
 
 **Standard views.** The camera turns to a fixed direction and keeps the distance. Use **Fit to window** after it. See [Camera](02-3d-view.md#camera).
 
@@ -159,11 +161,39 @@ The three overlay items are the same settings as **Box**, **Axes** and **Scale b
 
 *The Projection submenu.*
 
-**Side panel and Timeline.** Hide both to give the 3D view the whole window. Show them again with the same items.
+**Side panel.** Hide it to give the picture the whole window. Show it again with the same item.
 
-![Before: side panel and timeline shown. After: both hidden.](img/07/panels.jpg)
+![Before: the side panel is shown. After: it is hidden.](img/07/panels.jpg)
 
-*The window with and without the side panel and the timeline.*
+*The window with and without the side panel.*
+
+<a id="menu.view.palette"></a>
+### Palette
+
+**In short:** **Palette** sets the colours of the sections, of the steps and of new classes. Use **Colour-blind safe** when you do not see all colours.
+
+**Details**
+
+![The menu View with the submenu Palette](img/07/menu-palette.png)
+
+*The submenu **Palette**.*
+
+| Palette | Colours |
+|---|---|
+| <a id="menu.view.palette.standard"></a>**Standard** | Dim, matte colours. Each section and each step has its own. |
+| <a id="menu.view.palette.safe"></a>**Colour-blind safe** | Dark forms of the colours of Okabe and Ito. Sections that are next to each other also differ without red, green or blue vision. |
+| <a id="menu.view.palette.contrast"></a>**High contrast** | Dark, strong colours with white text. |
+| <a id="menu.view.palette.grey"></a>**Grey only** | Greys only. Warnings and errors keep their colour. |
+
+![The Analysis tab in the four palettes](img/07/palettes.jpg)
+
+*The side panel of the **Analysis** tab in the four palettes.*
+
+- The program keeps your choice for the next start.
+- Colour is never the only signal. Each section has its name, each step has its number, and each warning has a sign and a text.
+- One yellow is only for warnings, in all palettes.
+- New classes get the colours of the palette. A class that you made before keeps its colour, also in a project. Change it with the [colour square](09-analysis.md#train.class.color).
+- The colours of counted objects (picked, found, clump and so on) follow the palette at once.
 
 <a id="menu.tools"></a>
 ## Tools menu
@@ -333,7 +363,7 @@ Each **i** button in the program opens the manual at the page of its control.
 
 **Details**
 
-<a id="help.info"></a>The **i** button at the top opens this manual. The first part is for the 3D view. The second part is for the Slice view tab.
+<a id="help.info"></a>The **i** button at the top opens this manual. The first part is for the 3D view. The second part is for the slices.
 
 ![The Mouse controls window](img/07/mouse-controls.png)
 
@@ -468,14 +498,16 @@ NOTE: Files of your own in the program folder stay where they are. Do not keep f
 | Key | Where | Function |
 |---|---|---|
 | `Ctrl` + `O` | Everywhere | Open folder |
-| `Ctrl` + `1` | Everywhere | 3D view tab |
-| `Ctrl` + `2` | Everywhere | Slice view tab |
+| `Ctrl` + `1` | Everywhere | **3D view** tab |
+| `Ctrl` + `2` | Everywhere | **Slices** tab |
+| `Ctrl` + `3` | Everywhere | **Analysis** tab |
 | `F` | 3D view | Fit to window (not while you type in a field) |
-| `Esc` | Everywhere | Cancel a load that is running |
-| `Esc` | Slice view | Cancel a shape that you draw |
-| `Enter`, `Backspace` | Slice view, polygon | Close the polygon, remove the last corner |
-| Wheel, arrow keys, `PageUp`, `PageDown` | Slice view | Step to the previous or next slice (pointer on the image) |
-| `Ctrl` + wheel | Slice view | Zoom |
+| `Esc` | Everywhere | Switch the active tool off, so that the mouse moves the view. It also cancels a shape that you draw. |
+| `Esc` | Everywhere, no tool is on | Cancel a load that is running |
+| `Space`, held | Everywhere, a tool is on | Move the view with a left drag. The tool stays on. |
+| `Enter`, `Backspace` | Slices, polygon | Close the polygon, remove the last corner |
+| Wheel, arrow keys, `PageUp`, `PageDown` | Slices | Step to the previous or next slice (pointer on the image) |
+| `Ctrl` + wheel | Slices | Zoom |
 | `Shift` + left drag | 3D view | Cut into the volume at a box face |
 | `Shift` + double-click | 3D view | Undo all cuts |
 | Arrow keys | Curve editor | Move the selected point by 0.005 |
@@ -560,7 +592,7 @@ Messages: "No GPU backend is available: the program cannot draw 3-D views. See T
 
 **Out of GPU memory**
 
-The message is "GPU out of memory uploading a ... volume (... MB) ... Load with a larger decimation factor." Open **Load options**, raise **Decimation** or set a region, and click **Reload with these options**.
+The message is "GPU out of memory uploading a ... volume (... MB) ... Load with a larger decimation factor." Open **File** > **Load options...**, raise **Decimation** or set a region, and click **Reload with these options**.
 
 **A dataset does not open**
 
@@ -577,7 +609,7 @@ The messages are in [Export window](04-flight-recorder-and-export.md#export): th
 ## Limits
 
 - The **Export** window opens at the top left of the program window. Move it if it covers a control.
-- **Turntable** in the flight recorder switches **Loop** on.
+- **Turntable** in the **Movie** section switches **Loop** on.
 - **Memory** in the **Diagnostics** window shows "unknown" on Windows.
 - The **Diagnostics** and **Log** windows show your Windows user name in paths.
 - A fixed decimation step can give a volume that is too large for the graphics card. The program only shows a warning.
@@ -590,5 +622,5 @@ The messages are in [Export window](04-flight-recorder-and-export.md#export): th
 
 - [Get started](01-get-started.md)
 - [3D view](02-3d-view.md)
-- [Flight recorder and export](04-flight-recorder-and-export.md)
+- [Movie and export](04-flight-recorder-and-export.md)
 - [Tutorials](08-tutorials.md)

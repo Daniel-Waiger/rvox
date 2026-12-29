@@ -14,15 +14,15 @@ RVox shows CT data in 3D and in slices. This manual tells you how to use each pa
 
 | No. | Chapter | Contents |
 |---|---|---|
-| 1 | [Get started](01-get-started.md) | The window, how to open a dataset, the Dataset and Load options sections |
-| 2 | [3D view](02-3d-view.md) | Mouse controls, Render, Clipping, Crop region and Camera sections |
-| 3 | [Transfer function](03-transfer-function.md) | Colour and opacity, the curve editor, presets |
-| 4 | [Flight recorder and export](04-flight-recorder-and-export.md) | Keyframes, turntable, movies, pictures |
-| 5 | [Slice view](05-slice-view.md) | Planes, slices, the orthogonal views and the crosshair |
+| 1 | [Get started](01-get-started.md) | The window, how to open a dataset, the tabs, the side panel and the load options |
+| 2 | [3D view](02-3d-view.md) | Mouse controls, the rules for the tools, Render, Clipping, Crop region and Camera sections |
+| 3 | [Colours](03-transfer-function.md) | The transfer function: colour and opacity, the curve editor, presets |
+| 4 | [Movie and export](04-flight-recorder-and-export.md) | Keyframes, turntable, movies, pictures |
+| 5 | [Slices](05-slice-view.md) | Planes, slices, the orthogonal views and the crosshair |
 | 6 | [Measure](06-measure.md) | Line, freehand, polygon and magic wand; labels; totals; export |
-| 7 | [Menus and tools](07-menus-and-tools.md) | Each menu item, updates, diagnostics, the command line, problems |
+| 7 | [Menus and tools](07-menus-and-tools.md) | Each menu item, the palettes, updates, diagnostics, the command line, problems |
 | 8 | [Tutorials](08-tutorials.md) | 13 tutorials with videos: the viewer, the analysis from project to group comparison, updates and sharing |
-| 9 | [Analysis: count objects and compare groups](09-analysis.md) | Projects, train a classifier, count particles, review, compare groups |
+| 9 | [Analysis: count objects and compare groups](09-analysis.md) | The Analysis tab: projects, train a classifier, check it, count particles, review, compare groups |
 
 ## Words in this manual
 

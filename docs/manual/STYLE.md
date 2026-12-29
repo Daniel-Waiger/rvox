@@ -29,12 +29,15 @@ Every chapter of the manual obeys these rules. They follow ASD-STE100
 | voxel | One element of the volume. |
 | slice | One 2D picture of the volume, at right angles to an axis. |
 | plane | The direction of a slice: XY, XZ or YZ. |
-| tab | **3D view** or **Slice view**, at the top of the window. |
+| tab | **3D view**, **Slices** or **Analysis**, at the top of the window. |
 | 3D view | The picture of the volume in the **3D view** tab. |
-| slice image | The picture of a slice in the **Slice view** tab. |
+| slice image | The picture of a slice, in the **Slices** tab or in a step of the **Analysis** tab. |
 | pane | One of the pictures when **Ortho** shows three slices together. |
 | side panel | The column of sections on the right of the window. |
 | section | One block of the side panel with a coloured header, for example **Render**. |
+| group | The sections with one heading in the side panel: **Look** or **Tools**. |
+| step | One numbered part of the **Analysis** tab, for example **2 Train**. |
+| tool | A function that takes the left mouse button over a picture, for example **Magic wand**. |
 | control | A button, slider, field, check box or list that you can operate. |
 | pointer | The mouse pointer. |
 | click, double-click, right-click, drag | The usual mouse actions. "Drag" means: press the left button, move, release. |
@@ -48,7 +51,7 @@ Every chapter of the manual obeys these rules. They follow ASD-STE100
 | handle | A small shape in the 3D view that you drag to change a crop region. |
 | transfer function | The curves that change voxel values into colour and opacity. |
 | preset | A transfer function that the program supplies. |
-| keyframe | A stored camera position (and clipping) at a time in the flight recorder. |
+| keyframe | A stored camera position (and clipping) at a time in the section **Movie**. |
 | tooltip | The short text that the program shows when the pointer stays on a control. |
 
 ## 3. Structure of a chapter

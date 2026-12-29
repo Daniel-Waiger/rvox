@@ -60,12 +60,12 @@ head: <link rel="stylesheet" href="assets/features.css">
     <div class="stack">
       <p class="eyebrow">Step 2 / Train</p>
       <h2>Train a classifier with a brush.</h2>
-      <p class="measure">On the <b>Slice view</b> tab, turn on <b>Paint</b>. Drag over some particles, some of the specimen and some background. RVox learns from these strokes (a random forest on image features) and colours the slice. Paint more where it is wrong.</p>
+      <p class="measure">On the <b>Analysis</b> tab, open the step <b>Train</b> and turn on <b>Paint</b>. Drag over some particles, some of the specimen and some background. RVox learns from these strokes (a random forest on image features) and colours the slice. Paint more where it is wrong.</p>
       <p class="measure">It runs on the graphics card, or on the processor when there is none. The <b>Uncertainty</b> overlay shows where to paint next. The check that the program shows while you train is optimistic, so also look at the count of a scan that you did not paint.</p>
       <p class="callout caution"><b>SAVE</b>Only a saved classifier can count. Click <b>Save as new version</b> first. The program saves painted voxels by itself, but not the classifier. Without a project you cannot save it.</p>
     </div>
     <figure>
-      <a href="{{root}}manual/img/09/train.png"><img src="{{root}}manual/img/09/train.png" width="1592" height="850" loading="lazy" alt="A slice coloured in three classes, next to the Classifier and Training sections"></a>
+      <a href="{{root}}manual/img/09/train.png"><img src="{{root}}manual/img/09/train.png" width="1592" height="850" loading="lazy" alt="A slice coloured in three classes, next to the step Train"></a>
       <figcaption>Three classes after some strokes on a synthetic demo scan. Strong colours are painted voxels, light colours are the prediction. Select the picture to see it at full size.</figcaption>
     </figure>
     <a class="more" href="{{root}}manual/09-analysis.html#train">Manual: train a classifier</a>

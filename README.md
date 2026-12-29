@@ -50,9 +50,9 @@ The priorities, in this order:
 
 *Shift + drag pushes a box face in. Shift + double-click undoes all cuts.*
 
-**Slice view with measurements.** Measure with a line (straight), freehand line, polygon or magic wand. The wand has a smoothing option for noisy scans. Each measurement gets an id, an xyz position and statistics. Labels are shared: one label is one structure, and many measurements can use it. The list shows per-label totals and a volume estimate, and exports to CSV.
+**Slices with measurements.** Measure with a line (straight), freehand line, polygon or magic wand. The wand has a smoothing option for noisy scans. Each measurement gets an id, an xyz position and statistics. Labels are shared: one label is one structure, and many measurements can use it. The list shows per-label totals and a volume estimate, and exports to CSV.
 
-![The Slice view tab with a measurement list next to the slice image, on the built-in synthetic phantom](docs/img/measure.png)
+![The Slices tab with a measurement list next to the slice image, on the built-in synthetic phantom](docs/img/measure.png)
 
 *Measurements on the built-in synthetic phantom: the list shows id, label, kind, slice, length, area and xyz.*
 
@@ -62,7 +62,13 @@ The priorities, in this order:
 
 *Click in one view to move the crosshair in the other two.*
 
-**Flight recorder.** Record camera, clipping and light keyframes, or generate a turntable. Export PNG or TIFF frames, or an AVI or MP4 movie.
+**Movies.** Record camera, clipping and light keyframes, or generate a turntable. Export PNG or TIFF frames, or an AVI or MP4 movie.
+
+### New in version 0.4.0
+
+**Three tabs.** 3D view and Slices show and measure the data. **Analysis** holds the whole way in numbered steps: Train, Check, Count, Review, Compare. A finished step shows its result in one line. Each section shows its main controls, and the rest is under **Advanced**.
+
+**One tool at a time.** A tool goes off when you go to another tab or step, `Esc` stops it, and the status bar shows which tool is on. **Palettes** (View menu) include one for colour-blind users.
 
 ### New in version 0.2.0
 
@@ -74,19 +80,19 @@ These parts were tested with synthetic scans on a software graphics driver only,
 
 **Train a classifier with a brush.** Paint a few strokes of each class on a slice. RVox learns from them (a random forest on image features) and colours the scan. Features and prediction run on the GPU; there is a processor fallback.
 
-![The Slice view tab after training: painted strokes and the prediction on a slice of a synthetic scan](docs/manual/img/09/train.png)
+![The step Train after a training: painted strokes and the prediction on a slice of a synthetic scan](docs/manual/img/09/train.png)
 
 *Three classes after some strokes on a synthetic demo scan. Strong colours are painted voxels, light colours are the prediction.*
 
 **Count particles.** Count the objects of a class in a whole scan, or pick them in the 3-D view with a wand or a spray. Touching particles are split, clumps are counted by volume, and a review queue shows the objects that the program is not sure about. **Run on all** counts every scan of the project.
 
-![The 3-D view with three picked objects and the Pick and Count sections, on the built-in phantom](docs/manual/img/09/count.png)
+![The step Count with three picked objects in the 3-D view, on the built-in phantom](docs/manual/img/09/count.png)
 
 *Three picked objects on the built-in phantom.*
 
 **Compare groups.** One value for each specimen, plotted by group, with a rank test (Mann-Whitney or Kruskal-Wallis, exact p-values for small groups). The exported table says which classifier and which rules made each number.
 
-![The Compare tab: a dot plot of three groups, the test and the pair table, on a synthetic demo project](docs/manual/img/09/compare.png)
+![The step Compare: a dot plot of three groups, the test and the pair table, on a synthetic demo project](docs/manual/img/09/compare.png)
 
 *A synthetic demo project with three groups. The numbers are examples only.*
 
@@ -138,7 +144,7 @@ RVox opens a reconstruction folder (or any file in it): 8-bit BMP, 8/16-bit TIFF
 | Double-click or `F` | Fit to window |
 | Shift + left drag on a box face | Cut into the volume |
 
-In the Slice view, the wheel or arrow keys step through slices, Ctrl + wheel zooms, and middle or right drag pans. Help > Mouse controls lists them all.
+On the Slices tab, the wheel or arrow keys step through slices, Ctrl + wheel zooms, and a drag pans. While a tool is on, `Esc` stops it, and `Space` held down moves the view. Help > Mouse controls lists them all.
 
 ## Command line
 
@@ -211,7 +217,7 @@ graph TD
 | `rvox-session` | Project files, settings, logging, diagnostics |
 | `rvox-ui-tf` | Transfer-function editor and histogram widget |
 | `rvox-ui-panels` | Side panels and viewport overlays |
-| `rvox-ui-slice` | Slice view and the Measure panel |
+| `rvox-ui-slice` | Slice viewer and the Measure panel |
 | `rvox-ui-help` | Shared help layer (tooltips) |
 | `rvox-ui-analysis` | Panels of the analysis screens |
 | `rvox-features`, `rvox-features-gpu` | Image features for the classifier, on the processor and as GPU compute shaders |
