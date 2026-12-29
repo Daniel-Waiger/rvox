@@ -536,6 +536,8 @@ impl Session {
         }
         self.inside = mask;
         self.version += 1;
+        // The votes of the voxels outside another mask would be in it.
+        self.second_job = None;
         self.predict_job = None;
         self.check_job = None;
         Ok(())

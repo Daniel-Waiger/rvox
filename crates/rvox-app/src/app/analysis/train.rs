@@ -736,6 +736,10 @@ impl Screen {
                 SessionEvent::CheckFailed(text) => checked.push(Err(text)),
             }
         }
+        // The session drops this training when the classes, the mask or the features change.
+        if self.second_training.is_some() && !self.session.as_ref().is_some_and(Session::is_training_second) {
+            self.second_training = None;
+        }
         for c in checked {
             match c {
                 Ok(report) => self.checked(report),
