@@ -357,7 +357,11 @@ fn on_processor(shared: &Shared, tile: VoxelBox, to_file: Option<&SyncSender<Don
     if let Some(file) = to_file {
         let _ = file.send(Done { tile, labels: p.labels });
     }
-    shared.done(tile, |s| s.used_gpu &= p.used_gpu);
+    shared.done(tile, |s| {
+        s.used_gpu &= p.used_gpu;
+        // The card may still do single tiles after its thread stopped.
+        s.cards = s.cards.max(u32::from(p.used_gpu));
+    });
     Ok(())
 }
 

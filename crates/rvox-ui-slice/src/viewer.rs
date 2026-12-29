@@ -657,6 +657,10 @@ impl SliceViewer {
         if let Some(f) = wipe {
             paint_wipe(&painter, rect, f, on_handle);
         }
+        if let Some(note) = paint.note {
+            // Under the name of the slice.
+            tag(&painter, rect.min + vec2(6.0, 28.0), Align2::LEFT_TOP, note, Color32::WHITE);
+        }
         // The brush outline, on top of everything: where the next dab goes. Not on the
         // handle of the wipe line, where a press moves the line.
         if let Some(b) = brush.filter(|_| !on_handle) {

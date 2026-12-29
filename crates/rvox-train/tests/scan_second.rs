@@ -152,6 +152,12 @@ fn even_tiles_and_a_box_have_the_classes_of_the_reference() {
     let run = classify_scan_inside(&p, request, LabelReduction::new(1), None, &CancelToken::new(), None).unwrap();
     assert!(run.even_tiles > 0, "{run:?}");
     assert_same(&read(&file, dims), &want, "even tiles");
+    // A card without the memory for a tile: the tiles are made in parts, still on the card.
+    p.fail_above(60 * 60 * 60);
+    let run = classify_scan_inside(&p, request, LabelReduction::new(1), None, &CancelToken::new(), None).unwrap();
+    assert!(run.complete && run.used_gpu, "{run:?}");
+    assert_same(&read(&file, dims), &want, "tiles in parts");
+    p.fail_above(usize::MAX);
     let region = VoxelBox::new([33, 11, 7], [70, 50, 40]);
     classify_scan_inside(&p, ScanRequest { region, ..request }, LabelReduction::new(1), None, &CancelToken::new(), None).unwrap();
     let got = rvox_labels::DenseReader::<u8>::open(&file).unwrap().read_box(region).unwrap().data;

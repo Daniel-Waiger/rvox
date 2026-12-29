@@ -2,7 +2,8 @@
 //! turn them into what the panel shows.
 
 use super::Screen;
-use rvox_train::{CheckKind, CheckReport, Compute, FEW_STROKES, FEW_VOXELS, LoadScan, Retrain, ScanCheck};
+use rvox_core::Neighbours;
+use rvox_train::{CheckKind, CheckReport, Compute, FEW_STROKES, FEW_VOXELS, OtherScan, Retrain, ScanCheck};
 use rvox_ui_analysis::{CheckClassView, CheckResultView, CheckScanView, CheckView, RunView};
 use std::path::PathBuf;
 
@@ -35,17 +36,18 @@ impl Screen {
         self.checks = Checks::default();
     }
 
-    /// "Check held-out strokes".
-    pub(super) fn start_stroke_check(&mut self, compute: &Compute) {
+    /// "Check held-out strokes". `scans`: the other scans of the project, for a second pass.
+    pub(super) fn start_stroke_check(&mut self, scans: Vec<OtherScan>, compute: &Compute) {
         let Some(session) = &mut self.session else { return };
         self.checks.error = None;
         self.checks.started = Made { input_rev: self.input_rev, model_rev: self.model_rev, wanted: Vec::new() };
-        session.check_strokes(self.others.clone(), Default::default(), compute);
+        session.check_strokes(self.others.clone(), scans, Default::default(), compute);
         self.repaint();
     }
 
-    /// "Score on this scan": `scan` is another scan of the project, `labels` its label file.
-    pub(super) fn start_scan_check(&mut self, scan: &str, labels: PathBuf, load: Option<LoadScan>, compute: &Compute) {
+    /// "Score on this scan": `scan` is another scan of the project, `labels` its label file, `scans`
+    /// all other scans of the project.
+    pub(super) fn start_scan_check(&mut self, scan: &str, labels: PathBuf, scans: Vec<OtherScan>, compute: &Compute) {
         let current = self.target.as_ref().map(|t| t.scan.clone());
         let Some(session) = &mut self.session else { return };
         let Some(classifier) = session.classifier() else { return };
@@ -59,11 +61,13 @@ impl Screen {
             Retrain {
                 own: current.as_ref().is_some_and(|c| wanted.contains(c)),
                 others: self.others.iter().filter(|o| wanted.contains(&o.scan)).cloned().collect(),
+                scans: scans.iter().filter(|o| wanted.contains(&o.scan)).cloned().collect(),
             }
         });
         self.checks.error = None;
         self.checks.started = Made { input_rev: self.input_rev, model_rev: self.model_rev, wanted };
-        session.score_scan(ScanCheck { target, labels, retrain, load }, Default::default(), compute);
+        let scan = scans.into_iter().find(|o| o.scan == scan);
+        session.score_scan(ScanCheck { target, labels, retrain, scan }, Default::default(), compute);
         self.repaint();
     }
 
@@ -171,15 +175,15 @@ impl Screen {
             warnings.push(format!("Not used in the training (other features or classes): {}.", names.join(", ")));
         }
         let old_model = matches!(report.kind, CheckKind::Scan { .. }) && made.model_rev != self.model_rev;
-        let now = self.session.as_ref().map_or(0, |s| s.neighbours().smoothing());
-        if made.input_rev != self.input_rev || old_model || report.smoothing != now {
+        let now = self.session.as_ref().map(|s| s.neighbours());
+        if made.input_rev != self.input_rev || old_model || now != Some(report.neighbours) {
             warnings.push("Out of date: the painted voxels, the features or the classifier changed since this check.".into());
         }
-        let title = format!("{title}, smoothing {}", if report.smoothing > 0 { "on" } else { "off" });
-        let how = if report.smoothing > 0 {
-            format!("{how} The voxels were classified as in a prediction: {}.", rvox_core::smoothing_words(report.smoothing))
-        } else {
+        let title = format!("{title}, {}", setting_words(report.neighbours));
+        let how = if report.neighbours.is_off() {
             how
+        } else {
+            format!("{how} The voxels were classified as in a prediction: {}.", report.neighbours.words())
         };
         CheckResultView {
             title,
@@ -191,5 +195,15 @@ impl Screen {
             classes: rows,
             confusion: confusion.counts.clone(),
         }
+    }
+}
+
+/// "Use the neighbours" in the title of a score.
+fn setting_words(neighbours: Neighbours) -> &'static str {
+    match (neighbours.second_pass(), neighbours.smoothing() > 0) {
+        (false, false) => "neighbours off",
+        (false, true) => "smoothed",
+        (true, false) => "second pass",
+        (true, true) => "second pass and smoothed",
     }
 }

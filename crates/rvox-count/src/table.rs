@@ -185,9 +185,10 @@ impl ObjectTable {
         self.summary.counted_class = class.to_string();
     }
 
-    /// The radius of "Smooth the result" when the classes were made
-    /// ([`ResultSummary::smoothing`]); 0: not smoothed.
-    pub fn set_smoothing(&mut self, radius: u32) {
+    /// How the classes used the neighbours: with a second pass ([`ResultSummary::second_pass`]),
+    /// and the radius of "Smooth the result" ([`ResultSummary::smoothing`]; 0: not smoothed).
+    pub fn set_neighbours(&mut self, second_pass: bool, radius: u32) {
+        self.summary.second_pass = second_pass;
         self.summary.smoothing = radius;
     }
 
@@ -387,6 +388,7 @@ impl ObjectTable {
         summary.checked = stored.checked;
         summary.counted_class = stored.counted_class.clone();
         summary.smoothing = stored.smoothing;
+        summary.second_pass = stored.second_pass;
         // Numbers with decimals are compared with a small slack: JSON reading can change the
         // last digit.
         let mean_differs = match (summary.mean_diameter_um, stored.mean_diameter_um) {
@@ -409,10 +411,10 @@ impl ObjectTable {
         let method = std::mem::take(&mut self.summary.method);
         let checked = self.summary.checked;
         let counted_class = std::mem::take(&mut self.summary.counted_class);
-        let smoothing = self.summary.smoothing;
+        let (second_pass, smoothing) = (self.summary.second_pass, self.summary.smoothing);
         self.summary = summarize(&self.objects, method, self.summary.single_volume_um3, self.summary.surface_mm2);
         self.summary.checked = checked;
         self.summary.counted_class = counted_class;
-        self.summary.smoothing = smoothing;
+        self.set_neighbours(second_pass, smoothing);
     }
 }

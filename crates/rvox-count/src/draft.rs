@@ -136,6 +136,9 @@ pub struct ClassifiedDraft {
     /// Radius of "Smooth the result" of the classes; 0: not smoothed.
     #[serde(default)]
     pub smoothing: u32,
+    /// The classes were made with a second pass.
+    #[serde(default)]
+    pub second_pass: bool,
     pub tiling_line: String,
     pub table: TableDraft,
     /// Objects that the surface rule left out.
@@ -298,6 +301,7 @@ mod tests {
                 particle: 2,
                 counted_class: "b".into(),
                 smoothing: 1,
+                second_pass: true,
                 tiling_line: String::new(),
                 table: TableDraft { objects: Vec::new(), checked: true, single_volume_um3: None, surface_mm2: Some(0.5) },
                 dropped: Vec::new(),

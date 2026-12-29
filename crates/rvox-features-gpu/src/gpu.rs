@@ -83,7 +83,11 @@ struct Scratch {
 impl Scratch {
     fn take(&self, size: u64, usage: wgpu::BufferUsages) -> Option<wgpu::Buffer> {
         let mut free = self.free.lock().ok()?;
-        let i = free.iter().position(|b| b.size() == size && b.usage() == usage)?;
+        // The smallest one that is large enough, but not one much too large: the boxes of a second
+        // pass are cut at the edges of the scan and have many sizes. (The shaders take the sizes
+        // from their parameters, never from the buffer.)
+        let fits = |b: &wgpu::Buffer| b.usage() == usage && b.size() >= size && b.size() <= size.saturating_mul(2);
+        let i = (0..free.len()).filter(|&i| fits(&free[i])).min_by_key(|&i| free[i].size())?;
         Some(free.swap_remove(i))
     }
 

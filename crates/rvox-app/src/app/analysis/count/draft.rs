@@ -139,6 +139,7 @@ fn build(app: &RvoxApp, home: &Home) -> Option<Draft> {
         particle: o.particle,
         counted_class: o.table.summary().counted_class.clone(),
         smoothing: o.table.summary().smoothing,
+        second_pass: o.table.summary().second_pass,
         tiling_line: o.tiling_line.clone(),
         table: TableDraft::of(&o.table),
         dropped: o.dropped.clone(),
@@ -287,7 +288,7 @@ fn put_back(app: &mut RvoxApp, ctx: &egui::Context, home: &Home, draft: &Draft) 
         let name = if c.from_mask { MASK_NAME.to_string() } else { classifier.as_ref().map_or_else(String::new, |c| format!("classifier {} v{}", c.name, c.version)) };
         let mut table = c.table.table(&rules, &name)?;
         table.set_counted_class(&c.counted_class);
-        table.set_smoothing(c.smoothing);
+        table.set_neighbours(c.second_pass, c.smoothing);
         if !same {
             table.apply_rules(&rules);
         }
@@ -299,7 +300,7 @@ fn put_back(app: &mut RvoxApp, ctx: &egui::Context, home: &Home, draft: &Draft) 
             tiling_line: c.tiling_line.clone(),
             method: if c.from_mask { Some(Method::Mask) } else { classifier.map(Method::Classifier) },
             mask: c.mask.clone(),
-            forest: None,
+            model: None,
             stored: false,
             changed: true,
             surface: (c.surface_um, if c.surface_away { ShellSide::Away } else { ShellSide::Near }),

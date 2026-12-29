@@ -395,8 +395,8 @@ impl Drop for Running {
 }
 
 pub fn run_count(input: CountInput, cancel: &CancelToken, progress: &CountProgress) -> Result<CountOutput> {
-    // Radius of "Smooth the result" of the classes that are made here.
-    let mut smoothing = 0;
+    // "Use the neighbours" of the classes that are made here.
+    let mut neighbours = rvox_core::Neighbours::default();
     let _running = Running::start();
     let CountInput { volume, classifier, mask, labels, settings, surface, diameter_um, split, classes } = input;
     let voxel = volume.spacing_um().into_iter().fold(f64::INFINITY, f64::min);
@@ -422,7 +422,7 @@ pub fn run_count(input: CountInput, cancel: &CancelToken, progress: &CountProgre
         let predictor = Predictor::new(&classifier, &crate::app::analysis::with_all_cards(compute), window)?;
         let inside = mask.as_deref().map(|mask| Inside { mask, skipped: Some(&progress.skipped) });
         used_gpu = classify_volume_inside(&predictor, &volume, &labels, inside, cancel, Some(&progress.classify))?.used_gpu;
-        smoothing = classifier.neighbours.smoothing();
+        neighbours = classifier.neighbours;
         class_list = Some(classifier.classes);
     }
     progress.second.store(true, Ordering::Relaxed);
@@ -476,7 +476,7 @@ pub fn run_count(input: CountInput, cancel: &CancelToken, progress: &CountProgre
     if let Some(class) = class_list.as_ref().and_then(|c| c.get(usize::from(settings.particle_class))) {
         result.table.set_counted_class(&class.name);
     }
-    result.table.set_smoothing(smoothing);
+    result.table.set_neighbours(neighbours.second_pass(), neighbours.smoothing());
     Ok(CountOutput { result, settings, settings_made, used_gpu })
 }
 

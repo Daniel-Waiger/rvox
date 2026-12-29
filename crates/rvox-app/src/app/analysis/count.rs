@@ -74,8 +74,8 @@ struct Other {
     tiling_line: String,
     /// What made the table; `None` = a classifier that is not saved in a project.
     method: Option<Method>,
-    /// The trees of that classifier, to know it again when it is saved later.
-    forest: Option<Box<rvox_core::Forest>>,
+    /// That classifier, to know it again when it is saved later.
+    model: Option<Box<PixelClassifier>>,
     /// The text of the rule of the mask that the count was made with; empty without one.
     mask: String,
     /// Read back from the project.
@@ -188,7 +188,7 @@ struct CountJob {
     temp: bool,
     /// The stored version of the classifier; `None` = it is not saved.
     classifier: Option<ClassifierRef>,
-    forest: Option<Box<rvox_core::Forest>>,
+    model: Option<Box<PixelClassifier>>,
     /// Only the objects are made again; the settings of before are restored when this does not
     /// end well.
     recount: Option<CountSettings>,
@@ -772,9 +772,8 @@ fn rebuild_picks(app: &mut RvoxApp, mut records: Vec<ObjectRecord>, keys: Vec<[u
 pub(super) fn classifier_for_count(analysis: &super::Analysis) -> Option<(&PixelClassifier, Option<&ClassifierRef>)> {
     let saved = analysis.classifier.as_ref();
     match analysis.train.model().0 {
-        // The same trees as the stored version: it is that version.
         // The same trees and the same use of the neighbours: it is that version.
-        Some(model) => match saved.filter(|(_, c)| c.forest == model.forest && c.neighbours.smoothing() == model.neighbours.smoothing()) {
+        Some(model) => match saved.filter(|(_, c)| c.same_answers(model)) {
             Some((r, c)) => Some((c, Some(r))),
             None => Some((model, None)),
         },
@@ -782,11 +781,10 @@ pub(super) fn classifier_for_count(analysis: &super::Analysis) -> Option<(&Pixel
     }
 }
 
-/// The stored version with these trees and this smoothing, when the classifier in use is that
-/// one.
-fn saved_version_of(in_use: Option<&(ClassifierRef, PixelClassifier)>, forest: Option<&rvox_core::Forest>, smoothing: u32) -> Option<Method> {
+/// The stored version that gives the answers of `model`, when the classifier in use is that one.
+fn saved_version_of(in_use: Option<&(ClassifierRef, PixelClassifier)>, model: Option<&PixelClassifier>) -> Option<Method> {
     let (reference, c) = in_use?;
-    (Some(&c.forest) == forest && c.neighbours.smoothing() == smoothing).then(|| Method::Classifier(reference.clone()))
+    c.same_answers(model?).then(|| Method::Classifier(reference.clone()))
 }
 
 fn start_count(app: &mut RvoxApp, ctx: &egui::Context) {
@@ -795,6 +793,10 @@ fn start_count(app: &mut RvoxApp, ctx: &egui::Context) {
     }
     if app.analysis.predict.is_running() {
         app.state.info("Wait until the prediction of the 3D view has ended.");
+        return;
+    }
+    if let Some(why) = app.analysis.train.not_ready() {
+        app.state.info(why);
         return;
     }
     let Some(volume) = app.state.volume.clone() else { return };
@@ -861,7 +863,7 @@ fn start_count(app: &mut RvoxApp, ctx: &egui::Context) {
     });
     let split = s.pick.split;
     let surface = surface_choice(&s.limits);
-    let forest = Some(Box::new(classifier.forest.clone()));
+    let model = Some(Box::new(classifier.clone()));
     let input = CountInput {
         volume,
         classifier: Some((classifier, super::compute(app))),
@@ -873,7 +875,7 @@ fn start_count(app: &mut RvoxApp, ctx: &egui::Context) {
         split,
         classes,
     };
-    let job = CountJob { rx: channel().1, cancel: CancelToken::new(), progress: CountProgress::default(), labels, temp, classifier: classifier_ref, forest, recount: None, mask: mask_text, from_mask: false };
+    let job = CountJob { rx: channel().1, cancel: CancelToken::new(), progress: CountProgress::default(), labels, temp, classifier: classifier_ref, model, recount: None, mask: mask_text, from_mask: false };
     run_job(app, ctx, job, input);
 }
 
@@ -917,7 +919,7 @@ pub(super) fn start_mask_count(app: &mut RvoxApp, ctx: &egui::Context, mask: Arc
         labels,
         temp,
         classifier: None,
-        forest: None,
+        model: None,
         recount: None,
         mask: rule,
         from_mask: true,
@@ -998,12 +1000,12 @@ fn recount(app: &mut RvoxApp, ctx: &egui::Context, before: CountSettings) {
         return;
     }
     let Some(volume) = app.state.volume.clone() else { return };
-    let Some((Some(labels), classifier, forest, mask)) = s.other.as_ref().map(|o| {
+    let Some((Some(labels), classifier, model, mask)) = s.other.as_ref().map(|o| {
         let reference = match &o.method {
             Some(Method::Classifier(c)) => Some(c.clone()),
             _ => None,
         };
-        (o.labels.clone(), reference, o.forest.clone(), o.mask.clone())
+        (o.labels.clone(), reference, o.model.clone(), o.mask.clone())
     }) else {
         return;
     };
@@ -1018,7 +1020,7 @@ fn recount(app: &mut RvoxApp, ctx: &egui::Context, before: CountSettings) {
         split: settings.split.is_some(),
         classes: (settings.particle_class, settings.specimen_class),
     };
-    let job = CountJob { rx: channel().1, cancel: CancelToken::new(), progress: CountProgress::default(), labels, temp: false, classifier, forest, recount: Some(before), mask, from_mask: false };
+    let job = CountJob { rx: channel().1, cancel: CancelToken::new(), progress: CountProgress::default(), labels, temp: false, classifier, model, recount: Some(before), mask, from_mask: false };
     run_job(app, ctx, job, input);
 }
 
@@ -1072,7 +1074,8 @@ fn finish_count(app: &mut RvoxApp, done: CountJob, result: rvox_core::Result<Cou
     {
         // Objects made again from the same classes are of the same class.
         table.set_counted_class(&old.table.summary().counted_class.clone());
-        table.set_smoothing(old.table.summary().smoothing);
+        let before = old.table.summary();
+        table.set_neighbours(before.second_pass, before.smoothing);
         // The label file stays with the new table, and so do the decisions of the user.
         temp = old.temp;
         old.temp = false;
@@ -1096,7 +1099,7 @@ fn finish_count(app: &mut RvoxApp, done: CountJob, result: rvox_core::Result<Cou
         tiling_line: result.tiling_line,
         method: if done.from_mask { Some(Method::Mask) } else { done.classifier.map(Method::Classifier) },
         mask: done.mask,
-        forest: done.forest,
+        model: done.model,
         stored: false,
         changed: true,
         surface: surface_of(&settings),
@@ -1233,7 +1236,7 @@ fn finish_load(app: &mut RvoxApp, done: LoadJob, result: rvox_core::Result<Objec
         tiling_line: String::new(),
         method: Some(done.method),
         mask: done.mask,
-        forest: None,
+        model: None,
         stored: true,
         changed: false,
         surface: done.surface,
@@ -1257,7 +1260,7 @@ fn save(app: &mut RvoxApp) {
         return;
     };
     let method = match (s.shown, &s.other) {
-        (Shown::Other, Some(o)) => match o.method.clone().or_else(|| saved_version_of(app.analysis.classifier.as_ref(), o.forest.as_deref(), o.table.summary().smoothing)) {
+        (Shown::Other, Some(o)) => match o.method.clone().or_else(|| saved_version_of(app.analysis.classifier.as_ref(), o.model.as_deref())) {
             Some(method) => method,
             None => {
                 app.state.info("Save the classifier first (step 2, Train). Then click Save result.");
@@ -1953,9 +1956,9 @@ fn method_line(s: &Screen, chosen: Option<&str>) -> String {
                 None => "the classifier of this session, which is not saved".to_string(),
             };
             // How its classes were made.
-            let made = match o.table.summary().smoothing {
-                0 => made,
-                radius => format!("{made}, {}", rvox_core::smoothing_words(radius)),
+            let made = match (o.table.summary().second_pass, o.table.summary().smoothing) {
+                (false, 0) => made,
+                (second, radius) => format!("{made}, {}", rvox_core::neighbours_words(second, radius)),
             };
             let made = match rvox_core::ThresholdRule::from_text(&o.mask) {
                 Some(rule) if matches!(o.method, Some(Method::Mask)) => format!("{made} ({})", rule.words()),
@@ -2026,7 +2029,7 @@ fn save_blocked(analysis: &super::Analysis) -> Option<String> {
         );
     }
     let unsaved = s.shown == Shown::Other
-        && s.other.as_ref().is_some_and(|o| o.method.is_none() && saved_version_of(analysis.classifier.as_ref(), o.forest.as_deref(), o.table.summary().smoothing).is_none());
+        && s.other.as_ref().is_some_and(|o| o.method.is_none() && saved_version_of(analysis.classifier.as_ref(), o.model.as_deref()).is_none());
     unsaved.then(|| "Not stored: the classifier is not saved. Save it in step 2, Train. Then click Save result.".to_string())
 }
 

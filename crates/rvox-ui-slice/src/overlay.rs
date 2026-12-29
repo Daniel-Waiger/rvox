@@ -29,6 +29,9 @@ pub struct SlicePaint<'a> {
     /// line has a round handle that the left button drags (see
     /// [`crate::SliceViewOutput::wipe`]); `above` is not cut.
     pub wipe: Option<f32>,
+    /// A short text in the top left corner of the view, for example that a better picture is on
+    /// its way.
+    pub note: Option<&'a str>,
 }
 
 /// Radius in points of the drawn handle of the wipe line.

@@ -336,6 +336,7 @@ impl<'a> Card<'a> {
         let reach = self.shared.p.reach();
         // With smoothing: the votes are made for the tile and its neighbours.
         let at = grow(tile, reach, volume.dims());
+        self.shared.p.check_memory(at)?;
         let features_of = |at: VoxelBox| {
             if let Some(texture) = &self.texture {
                 features.compute_texture_to_buffer(texture, at, set)

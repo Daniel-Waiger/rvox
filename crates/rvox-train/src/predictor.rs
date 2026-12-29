@@ -25,7 +25,9 @@ const GPU_RUN_SIDE: u32 = 128;
 /// 128 it is `(184 / 128)^3 = 3` times the work, with 256 1.8 times.
 const GPU_SECOND_SIDE: u32 = 256;
 /// Largest sum of the big buffers of one tile of a second pass, in bytes.
-const SECOND_BYTES: u128 = 3 << 30;
+const SECOND_BYTES: u128 = 5 << 29;
+/// A tile that a card cannot make is tried again in parts while a side is longer than this.
+const SMALLEST_RETRY: u32 = 64;
 /// Largest tile side of a second pass on the processor.
 const CPU_SECOND_SIDE: u32 = 160;
 /// Largest region, in voxels, for which the graphics path also reads the class
@@ -75,6 +77,8 @@ pub struct Predictor {
     /// Set after the first log line about a fallback, so that it is written once.
     warned: AtomicBool,
     tile_limit: Option<u32>,
+    /// For a test: the card gives an error for a box of more voxels, as one without the memory.
+    fail_above: Option<usize>,
 }
 
 impl Predictor {
@@ -138,6 +142,7 @@ impl Predictor {
             cards: OnceLock::new(),
             warned: AtomicBool::new(false),
             tile_limit: None,
+            fail_above: None,
         };
         if let Some((device, queue)) = &compute.gpu {
             if forest.num_classes > rvox_forest_gpu::MAX_CLASSES {
@@ -171,6 +176,20 @@ impl Predictor {
         self.tile_limit = Some(side.max(1));
     }
 
+    /// For a test: act like a card that has no memory for a box of more than `voxels` voxels.
+    #[doc(hidden)]
+    pub fn fail_above(&mut self, voxels: usize) {
+        self.fail_above = Some(voxels);
+    }
+
+    /// The error of [`fail_above`](Self::fail_above), when it is set.
+    pub(crate) fn check_memory(&self, at: VoxelBox) -> Result<()> {
+        match self.fail_above {
+            Some(most) if at.voxels() > most => Err(Error::Gpu("not enough GPU memory (a test)".into())),
+            _ => Ok(()),
+        }
+    }
+
     /// How far the smoothing of this classifier reaches on each axis; all 0 without it.
     pub(crate) fn reach(&self) -> [u32; 3] {
         self.neighbours.reach(self.set.neighbourhood)
@@ -202,7 +221,8 @@ impl Predictor {
         // With smoothing the card holds the voxels around the tile too.
         let reach = self.reach();
         while side > 16 && !self.fits_voted(gpu, [0, 1, 2].map(|a| side + 2 * reach[a])) {
-            side = side.div_ceil(2);
+            // Small steps with a second pass: each step down makes more voxels twice.
+            side = if second && side > 64 { side.next_multiple_of(32) - 32 } else { side.div_ceil(2) };
         }
         side
     }
@@ -432,8 +452,28 @@ impl Predictor {
         let mut labels: BlockU8 = Block::new(region.size);
         let mut unsure: BlockF32 = Block::new(region.size);
         let mut used_gpu = self.gpu.is_some();
-        for tile in tiles {
-            let (votes, by_card) = self.votes(volume, grow(tile, reach, volume.dims()), mask, cancel)?;
+        let _keep = self.gpu.as_ref().map(|g| g.features.keep_buffers());
+        // The next tile is the last one.
+        let mut tiles: Vec<VoxelBox> = tiles.into_iter().rev().collect();
+        while let Some(tile) = tiles.pop() {
+            cancel.check()?;
+            let at = grow(tile, reach, volume.dims());
+            let (votes, by_card) = match self.votes_gpu(volume, at, mask, cancel) {
+                Some(Ok(v)) => (v, true),
+                Some(Err(Error::Cancelled)) => return Err(Error::Cancelled),
+                // Perhaps the card has no memory for a tile of this size: in parts.
+                Some(Err(e)) if tile.size.iter().any(|&s| s > SMALLEST_RETRY) => {
+                    log::debug!("a tile of {:?} voxels is made in parts: {e}", tile.size);
+                    tiles.extend(parts_of(tile));
+                    continue;
+                }
+                other => {
+                    if let Some(Err(e)) = other {
+                        self.fell_back(&e);
+                    }
+                    (self.votes_cpu(volume, at, mask, cancel)?, false)
+                }
+            };
             used_gpu &= by_card;
             let (classes, u) = votes.smooth(tile, reach, mask);
             paste(&mut labels, region, tile, &classes);
@@ -442,25 +482,15 @@ impl Predictor {
         Ok(Prediction { labels, uncertainty: Some(unsure), used_gpu })
     }
 
-    /// The votes of the last pass for the voxels of `at`, and whether a card made them.
-    pub(crate) fn votes(&self, volume: &Volume, at: VoxelBox, mask: Option<&BitMask>, cancel: &CancelToken) -> Result<(Votes, bool)> {
-        cancel.check()?;
-        match self.votes_gpu(volume, at, mask, cancel) {
-            Some(Ok(v)) => return Ok((v, true)),
-            Some(Err(Error::Cancelled)) => return Err(Error::Cancelled),
-            Some(Err(e)) => self.fell_back(&e),
-            None => {}
-        }
+    /// The votes of the last pass for the voxels of `at`, on the processor.
+    fn votes_cpu(&self, volume: &Volume, at: VoxelBox, mask: Option<&BitMask>, cancel: &CancelToken) -> Result<Votes> {
         let first_at = self.second.as_ref().map_or(at, |s| votes_box(at, &s.context, volume.dims()));
         let features = rvox_features::compute_region(volume, first_at, &self.set, self.window, cancel)?;
         let first = Votes::from_features(first_at, self.voting.as_ref().unwrap_or(&self.forest), &features);
-        Ok((
-            match &self.second {
-                None => first,
-                Some(s) => second_votes(&first, &features, at, &s.context, &s.forest, mask, cancel)?,
-            },
-            false,
-        ))
+        match &self.second {
+            None => Ok(first),
+            Some(s) => second_votes(&first, &features, at, &s.context, &s.forest, mask, cancel),
+        }
     }
 
     /// The context features of the voxels of `core` with the votes of this classifier, which has one
@@ -482,6 +512,9 @@ impl Predictor {
     /// one. `None`: there is no card, or a forest of a second pass that does not fit the fast one.
     fn votes_gpu(&self, volume: &Volume, at: VoxelBox, mask: Option<&BitMask>, cancel: &CancelToken) -> Option<Result<Votes>> {
         let gpu = self.gpu.as_ref()?;
+        if let Err(e) = self.check_memory(at) {
+            return Some(Err(e));
+        }
         if let Some(card) = self.cards().first() {
             return Some(card.votes(volume, at, &self.set, self.window, mask, cancel));
         }
@@ -543,6 +576,16 @@ fn plan_tiles(region: VoxelBox, side: u32, fits: impl Fn([u32; 3]) -> bool) -> O
         }
     }
     Some(tiles)
+}
+
+/// The tile cut in the middle of each side that is longer than one voxel.
+fn parts_of(tile: VoxelBox) -> Vec<VoxelBox> {
+    let half = tile.size.map(|s| s.div_ceil(2).max(1));
+    let mut parts = VoxelBox::tiles(Dims::new(tile.size[0], tile.size[1], tile.size[2]), half);
+    for p in &mut parts {
+        p.origin = [0, 1, 2].map(|a| p.origin[a] + tile.origin[a]);
+    }
+    parts
 }
 
 /// Copy the values of one tile (layout of the tile box) into the block of the region.

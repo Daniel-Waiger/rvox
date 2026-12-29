@@ -320,7 +320,7 @@ fn load_parts(
     Ok((volume, mask, grey))
 }
 
-/// A scan and its mask, for a score of a smoothed classifier on another scan.
+/// A scan and its mask, for a score or a second pass that needs the voxels around the painted ones.
 pub(super) fn load_scan(
     source: PathBuf,
     load: &LoadOptions,
@@ -588,8 +588,8 @@ fn dialog_view(app: &RvoxApp, ready: &Ready) -> RunAllView {
     if let Decimation::Fixed(step @ 2..) = app.state.settings.load_options.decimation {
         notes.push(format!("Load options are set to step {step}: the scans are counted at reduced resolution."));
     }
-    if let Some(radius) = ready.classifier.as_ref().map(|(_, m)| m.neighbours.smoothing()).filter(|&r| r > 0) {
-        notes.push(format!("Use the neighbours: the results are {}.", rvox_core::smoothing_words(radius)));
+    if let Some(n) = ready.classifier.as_ref().map(|(_, m)| m.neighbours).filter(|n| !n.is_off()) {
+        notes.push(format!("Use the neighbours: the results are made {}.", n.words()));
     }
     let trained_on = ready.classifier.as_ref().map(|(_, m)| m.training.datasets.as_slice()).unwrap_or_default();
     let references = grey::references(w, trained_on);

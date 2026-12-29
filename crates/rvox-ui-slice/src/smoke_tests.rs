@@ -1001,6 +1001,7 @@ impl Painting {
                 above: above.as_ref().map(|(t, o)| OverlayLayer { texture: t, opacity: *o }),
                 brush,
                 wipe,
+                note: None,
             };
             out = viewer.show_painted(ui, input, extras.clone(), paint);
         });
@@ -1306,6 +1307,7 @@ fn overlays_are_drawn_in_fitted_and_zoomed_views() {
                     above: p.above.as_ref().map(|(t, o)| OverlayLayer { texture: t, opacity: *o }),
                     brush: p.brush,
                     wipe: p.wipe,
+                    note: Some("a note"),
                 };
                 viewer.show_painted(ui, input, SliceViewExtras::default(), paint);
             }

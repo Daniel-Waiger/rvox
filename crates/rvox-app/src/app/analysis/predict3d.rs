@@ -88,8 +88,8 @@ struct Made {
     classes: Vec<ClassDef>,
     /// Name and version of that classifier, when it is a stored one.
     classifier: Option<(String, u32)>,
-    /// Radius of "Smooth the result" of the classes; 0: not smoothed.
-    smoothing: u32,
+    /// "Use the neighbours" of the classes.
+    neighbours: rvox_core::Neighbours,
     /// The voxels that the user asked for.
     region: VoxelBox,
     /// The voxels that have a class.
@@ -232,6 +232,8 @@ fn why_not(app: &RvoxApp) -> Option<&'static str> {
         Some("Wait until the scan is on the graphics card.")
     } else if app.analysis.train.model().0.is_none() {
         Some("Train a classifier first: paint some voxels of two classes or more on the slices.")
+    } else if let Some(why) = app.analysis.train.not_ready() {
+        Some(why)
     } else if app.analysis.batch.is_running() || (count::job::count_running() && app.analysis.predict.run.is_none()) {
         Some("Wait until the count has ended.")
     } else if app.gpu.is_none() {
@@ -276,7 +278,7 @@ fn start(app: &mut RvoxApp, ctx: &egui::Context) {
     let Some(volume) = app.state.volume.clone() else { return };
     let (Some(model), model_rev, _) = app.analysis.train.model() else { return };
     let model = model.clone();
-    let classifier = app.analysis.classifier.as_ref().filter(|(_, c)| c.forest == model.forest && c.neighbours.smoothing() == model.neighbours.smoothing()).map(|(r, _)| (r.name.clone(), r.version));
+    let classifier = app.analysis.classifier.as_ref().filter(|(_, c)| c.same_answers(&model)).map(|(r, _)| (r.name.clone(), r.version));
     let compute = super::compute(app);
     let dims = volume.dims();
     let (clip, near) = focus_of(app, &volume);
@@ -325,7 +327,7 @@ fn start(app: &mut RvoxApp, ctx: &egui::Context) {
         classes: model.classes.clone(),
         rank: class_rank,
         classifier,
-        smoothing: model.neighbours.smoothing(),
+        neighbours: model.neighbours,
         region,
         coverage: Coverage::Stopped(0.0),
         device: String::new(),
@@ -937,7 +939,7 @@ fn start_export(app: &mut RvoxApp, ctx: &egui::Context, folder: PathBuf) {
         step: made.step,
         classes,
         classifier: made.classifier.clone(),
-        smoothing: made.smoothing,
+        neighbours: made.neighbours,
         current,
         region: (made.coverage != Coverage::Whole).then_some(made.region),
     };
