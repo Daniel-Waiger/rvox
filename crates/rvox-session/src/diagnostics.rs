@@ -35,7 +35,7 @@ pub struct Diagnostics {
     pub app_version: String,
     pub os: String,
     pub cpu_threads: usize,
-    /// Only available on Linux (std-only implementation); `None` elsewhere.
+    /// `None` when the system does not tell it.
     pub total_memory_bytes: Option<u64>,
     pub remote_session: bool,
     pub session_name: Option<String>,
@@ -53,13 +53,6 @@ pub fn is_remote_session() -> bool {
 
 fn session_name() -> Option<String> {
     std::env::var("SESSIONNAME").ok().filter(|s| !s.is_empty())
-}
-
-fn total_memory() -> Option<u64> {
-    let s = std::fs::read_to_string("/proc/meminfo").ok()?;
-    let line = s.lines().find(|l| l.starts_with("MemTotal:"))?;
-    let kb: u64 = line.split_whitespace().nth(1)?.parse().ok()?;
-    Some(kb * 1024)
 }
 
 /// Total size in bytes of all files under `dir` (0 if missing). Best effort.
@@ -107,7 +100,7 @@ impl Diagnostics {
             app_version: env!("CARGO_PKG_VERSION").to_string(),
             os: format!("{} {}", std::env::consts::OS, std::env::consts::ARCH),
             cpu_threads: std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1),
-            total_memory_bytes: total_memory(),
+            total_memory_bytes: crate::os::total_memory(),
             remote_session: remote,
             session_name: session_name(),
             adapters,

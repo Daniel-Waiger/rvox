@@ -1,22 +1,22 @@
-//! File + stderr logging with rotation, panic hook and an in-memory tail.
+//! The logger of the program: it writes the run log ([`crate::runlog`]) and stderr, keeps the
+//! last lines for the Log window, and records panics.
 
+use crate::os;
+use crate::runlog::{self, RunFile};
 use log::{Level, LevelFilter, Log, Metadata, Record};
 use rvox_core::{Error, Result};
 use std::collections::VecDeque;
-use std::fs::{File, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-/// Log file name.
-pub const LOG_FILE: &str = "rvox.log";
-/// Rotate when the log reaches this size.
-pub const MAX_LOG_BYTES: u64 = 5 * 1024 * 1024;
-/// Number of rotated files kept (`rvox.log.1` .. `rvox.log.3`).
-pub const KEEP_OLD: usize = 3;
 const RING: usize = 1000;
+/// The log target of a step of the user. Its lines are stored on the disk at once.
+pub const STEP: &str = "step";
+/// The log target of the start and the end of a background job.
+pub const JOB: &str = "job";
 
 /// Convert days since 1970-01-01 to (year, month 1-12, day 1-31).
 pub fn civil_from_days(days: i64) -> (i64, u32, u32) {
@@ -32,7 +32,7 @@ pub fn civil_from_days(days: i64) -> (i64, u32, u32) {
     (if m <= 2 { y + 1 } else { y }, m, d)
 }
 
-/// `YYYY-MM-DD HH:MM:SS.mmm` (UTC) for milliseconds since the Unix epoch.
+/// `YYYY-MM-DD HH:MM:SS.mmm` for milliseconds since the Unix epoch.
 pub fn format_timestamp(unix_millis: i64) -> String {
     let days = unix_millis.div_euclid(86_400_000);
     let ms_of_day = unix_millis.rem_euclid(86_400_000);
@@ -42,92 +42,66 @@ pub fn format_timestamp(unix_millis: i64) -> String {
 }
 
 /// Format one log line (without newline): `2026-12-21 14:03:05.123 INFO  module: message`.
+/// The lines of the targets [`STEP`] and [`JOB`] carry that word instead of the level.
 pub fn format_line(unix_millis: i64, level: Level, target: &str, msg: &str) -> String {
-    format!("{} {:<5} {}: {}", format_timestamp(unix_millis), level, target, msg)
+    let at = format_timestamp(unix_millis);
+    // One event, one line.
+    let msg = msg.replace('\r', "").replace('\n', " | ");
+    match target {
+        STEP => format!("{at} STEP  {msg}"),
+        JOB => format!("{at} JOB   {msg}"),
+        _ => format!("{at} {level:<5} {target}: {msg}"),
+    }
+}
+
+fn offset() -> i64 {
+    static OFFSET: OnceLock<i64> = OnceLock::new();
+    *OFFSET.get_or_init(os::local_offset_millis)
+}
+
+/// Words of local time for a time of the system.
+pub fn local_stamp(t: SystemTime) -> String {
+    let ms = t.duration_since(UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
+    format_timestamp(ms + offset())
 }
 
 fn now_millis() -> i64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0) + offset()
 }
 
-fn rotated(path: &Path, n: usize) -> PathBuf {
-    let mut s = path.as_os_str().to_os_string();
-    s.push(format!(".{n}"));
-    PathBuf::from(s)
+#[derive(Default)]
+struct State {
+    ring: VecDeque<String>,
+    /// The last message and how often it came again.
+    last: (String, u64),
+    full: bool,
 }
-
-/// Rotating log file writer (also usable directly, e.g. in tests).
-pub struct LogWriter {
-    path: PathBuf,
-    file: Option<File>,
-    size: u64,
-    max_bytes: u64,
-    keep: usize,
-}
-
-impl LogWriter {
-    /// Open (append) `path`, rotating at `max_bytes` and keeping `keep` old files.
-    pub fn open(path: &Path, max_bytes: u64, keep: usize) -> Result<Self> {
-        if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
-            std::fs::create_dir_all(dir).map_err(|e| Error::io(dir, e))?;
-        }
-        let file = OpenOptions::new().create(true).append(true).open(path).map_err(|e| Error::io(path, e))?;
-        let size = file.metadata().map(|m| m.len()).unwrap_or(0);
-        Ok(Self { path: path.to_path_buf(), file: Some(file), size, max_bytes, keep })
-    }
-
-    fn rotate(&mut self) {
-        self.file = None; // close first (required on Windows)
-        if self.keep == 0 {
-            let _ = std::fs::remove_file(&self.path);
-        } else {
-            let _ = std::fs::remove_file(rotated(&self.path, self.keep));
-            for n in (1..self.keep).rev() {
-                let from = rotated(&self.path, n);
-                if from.exists() {
-                    let _ = std::fs::rename(&from, rotated(&self.path, n + 1));
-                }
-            }
-            let _ = std::fs::rename(&self.path, rotated(&self.path, 1));
-        }
-        self.file = OpenOptions::new().create(true).append(true).open(&self.path).ok();
-        self.size = 0;
-    }
-
-    /// Append a line (newline added), rotating first if it would exceed the limit.
-    pub fn write_line(&mut self, line: &str, flush: bool) {
-        let len = line.len() as u64 + 1;
-        if self.size > 0 && self.size + len > self.max_bytes {
-            self.rotate();
-        }
-        if let Some(f) = &mut self.file {
-            if writeln!(f, "{line}").is_ok() {
-                self.size += len;
-            }
-            if flush {
-                let _ = f.flush();
-            }
-        }
-    }
-
-    fn flush(&mut self) {
-        if let Some(f) = &mut self.file {
-            let _ = f.flush();
-        }
-    }
-}
-
-type State = (LogWriter, VecDeque<String>);
 
 struct Logger {
-    path: PathBuf,
+    file: RunFile,
     level: LevelFilter,
-    inner: Mutex<State>,
+    state: Mutex<State>,
 }
 
 impl Logger {
     fn lock(&self) -> MutexGuard<'_, State> {
-        self.inner.lock().unwrap_or_else(|p| p.into_inner())
+        self.state.lock().unwrap_or_else(|p| p.into_inner())
+    }
+
+    fn put(&self, state: &mut State, line: String, keep: bool) {
+        self.file.line(&line, keep);
+        if state.ring.len() >= RING {
+            state.ring.pop_front();
+        }
+        state.ring.push_back(line);
+    }
+
+    fn repeats(&self, state: &mut State) {
+        let n = std::mem::take(&mut state.last.1);
+        if n > 0 {
+            let line = format_line(now_millis(), Level::Info, "log", &format!("the line before came {n} more times"));
+            self.put(state, line, false);
+        }
     }
 }
 
@@ -139,76 +113,172 @@ impl Log for Logger {
         if !self.enabled(r.metadata()) {
             return;
         }
-        let line = format_line(now_millis(), r.level(), r.target(), &r.args().to_string());
-        let important = r.level() <= Level::Warn;
+        let msg = r.args().to_string();
+        let kept = matches!(r.target(), STEP | JOB) || r.level() <= Level::Warn;
+        let line = format_line(now_millis(), r.level(), r.target(), &msg);
         {
-            let mut g = self.lock();
-            g.0.write_line(&line, important);
-            if g.1.len() >= RING {
-                g.1.pop_front();
+            let mut s = self.lock();
+            // A message that comes in every frame is written once and then counted.
+            let same = r.target() != STEP && s.last.0 == msg;
+            if same {
+                s.last.1 += 1;
+                if s.last.1 % 1000 != 0 {
+                    return;
+                }
+                self.repeats(&mut s);
+                return;
             }
-            g.1.push_back(line.clone());
+            self.repeats(&mut s);
+            s.last.0 = msg;
+            if !kept && self.file.size() > runlog::MAX_RUN_BYTES {
+                if !s.full {
+                    s.full = true;
+                    let note = format_line(now_millis(), Level::Warn, "log", "this log is large: from here only steps, jobs, warnings and errors");
+                    self.put(&mut s, note, true);
+                }
+                return;
+            }
+            self.put(&mut s, line.clone(), kept);
         }
         let _ = writeln!(std::io::stderr().lock(), "{line}");
     }
     fn flush(&self) {
-        self.lock().0.flush();
+        self.file.sync();
     }
 }
 
 static LOGGER: OnceLock<Logger> = OnceLock::new();
 
-/// Default log directory: per-user local data dir, `rvox/logs`.
+/// Default log directory: per-user local data dir, `rvox/logs`; [`runlog::ENV_DIR`] instead
+/// when it is set.
 pub fn default_log_dir() -> Option<PathBuf> {
+    if let Some(d) = std::env::var_os(runlog::ENV_DIR).filter(|d| !d.is_empty()) {
+        return Some(PathBuf::from(d));
+    }
     directories::BaseDirs::new().map(|b| b.data_local_dir().join("rvox").join("logs"))
 }
 
-/// Install the global logger (file `rvox.log` in `dir`, plus stderr).
-/// A second call returns the existing log path without changing anything.
+/// Start the run log in `dir` and install the global logger. Takes over the single log of older
+/// versions and deletes old runs. A second call returns the path without changing anything.
 pub fn init_logging(dir: Option<&Path>, level: LevelFilter) -> Result<PathBuf> {
     if let Some(l) = LOGGER.get() {
-        return Ok(l.path.clone());
+        return Ok(l.file.path().to_path_buf());
     }
     let dir = match dir {
         Some(d) => d.to_path_buf(),
         None => default_log_dir().ok_or_else(|| Error::other("no per-user data directory for logs"))?,
     };
-    let path = dir.join(LOG_FILE);
-    let writer = LogWriter::open(&path, MAX_LOG_BYTES, KEEP_OLD)?;
-    let logger = LOGGER.get_or_init(|| Logger {
-        path: path.clone(),
-        level,
-        inner: Mutex::new((writer, VecDeque::with_capacity(RING))),
-    });
-    if logger.path != path {
-        return Ok(logger.path.clone()); // lost a race with another thread
+    let now = SystemTime::now();
+    let name = runlog::file_name(&local_stamp(now), &std::process::id().to_string());
+    let file = RunFile::create(&dir, &name).map_err(|e| Error::io(&dir, e))?;
+    let path = file.path().to_path_buf();
+    let logger = LOGGER.get_or_init(|| Logger { file, level, state: Mutex::new(State::default()) });
+    if logger.file.path() != path {
+        return Ok(logger.file.path().to_path_buf()); // lost a race with another thread
     }
     log::set_logger(logger).map_err(|e| Error::other(format!("a logger is already installed: {e}")))?;
     log::set_max_level(level);
+    os::install_exception_handler(logger.file.file());
+    runlog::adopt_old_log(&dir, local_stamp);
+    for gone in runlog::retain(&dir, Some(&path), now, runlog::MAX_AGE, runlog::MAX_TOTAL_BYTES) {
+        log::info!("old run log deleted: {}", gone.display());
+    }
     Ok(path)
+}
+
+/// The first lines of a run log: what runs, on what, and with which command line.
+pub fn log_header(version: &str, build: &str, mode: &str, args: &[String], settings: Option<&Path>) {
+    let m = os::machine();
+    let memory = m.memory_bytes.map_or("unknown".to_string(), |b| format!("{:.1} GB", b as f64 / 1_073_741_824.0));
+    let off = offset() / 60_000;
+    log::info!(target: "run", "RVox {version}, build {build}, process {}", std::process::id());
+    log::info!(target: "run", "{mode}");
+    log::info!(target: "run", "system: {}, memory {memory}, {} processor threads", m.os, std::thread::available_parallelism().map_or(0, |n| n.get()));
+    log::info!(target: "run", "times are local: UTC{}{:02}:{:02}", if off < 0 { '-' } else { '+' }, off.abs() / 60, off.abs() % 60);
+    log::info!(target: "run", "command line: {}", args.join(" "));
+    log::info!(target: "run", "settings: {}", settings.map_or("-".to_string(), |p| p.display().to_string()));
+}
+
+/// The last line of a run. `Err`: the program ends with an error.
+pub fn end_log(result: std::result::Result<(), &str>) {
+    let Some(l) = LOGGER.get() else { return };
+    match result {
+        Ok(()) => log::info!(target: "run", "{}", runlog::END_MARK),
+        Err(e) => log::error!(target: "run", "RVox ended with an error: {e}"),
+    }
+    l.file.sync();
+    runlog::release(l.file.path());
 }
 
 /// Path of the active log file, if logging was initialised.
 pub fn log_path() -> Option<PathBuf> {
-    LOGGER.get().map(|l| l.path.clone())
+    LOGGER.get().map(|l| l.file.path().to_path_buf())
 }
 
 /// The last `n` log lines (oldest first) from this process, for an in-app viewer.
 pub fn recent_log_lines(n: usize) -> Vec<String> {
     match LOGGER.get() {
         Some(l) => {
-            let g = l.lock();
-            let skip = g.1.len().saturating_sub(n);
-            g.1.iter().skip(skip).cloned().collect()
+            let s = l.lock();
+            let skip = s.ring.len().saturating_sub(n);
+            s.ring.iter().skip(skip).cloned().collect()
         }
         None => Vec::new(),
     }
 }
 
+/// One background job: a line at its start and one at its end, with the time it took.
+pub struct Job {
+    name: String,
+    start: Instant,
+    done: bool,
+}
+
+impl Job {
+    /// `name`: what runs, with its sizes or paths.
+    pub fn start(name: impl Into<String>) -> Job {
+        let name = name.into();
+        log::info!(target: JOB, "start: {name}");
+        Job { name, start: Instant::now(), done: false }
+    }
+
+    fn end(&mut self, how: &str, level: Level) {
+        self.done = true;
+        log::log!(target: JOB, level, "{how}: {} ({:.3} s)", self.name, self.start.elapsed().as_secs_f64());
+    }
+
+    pub fn ok(mut self, result: impl std::fmt::Display) {
+        let how = format!("done, {result}");
+        self.end(&how, Level::Info);
+    }
+
+    pub fn failed(mut self, error: impl std::fmt::Display) {
+        let how = format!("failed, {error}");
+        self.end(&how, Level::Error);
+    }
+
+    /// [`Self::ok`] with "ok", or [`Self::failed`].
+    pub fn result<T, E: std::fmt::Display>(self, r: &std::result::Result<T, E>) {
+        match r {
+            Ok(_) => self.ok("ok"),
+            Err(e) => self.failed(e),
+        }
+    }
+}
+
+impl Drop for Job {
+    fn drop(&mut self) {
+        if !self.done {
+            let how = if std::thread::panicking() { "stopped by a crash" } else { "ended" };
+            self.end(how, Level::Info);
+        }
+    }
+}
+
 static HOOKED: AtomicBool = AtomicBool::new(false);
 
-/// Log panics (message, location, thread) and then run the previous hook.
-/// Safe to call more than once.
+/// Record panics (message, location, thread, call stack) and then run the previous hook. It
+/// works on every thread. Safe to call more than once.
 pub fn install_panic_hook() {
     if HOOKED.swap(true, Ordering::SeqCst) {
         return;
@@ -222,9 +292,20 @@ pub fn install_panic_hook() {
             .or_else(|| payload.downcast_ref::<String>().cloned())
             .unwrap_or_else(|| "<non-string panic payload>".into());
         let loc = info.location().map(|l| format!("{}:{}:{}", l.file(), l.line(), l.column())).unwrap_or_else(|| "?".into());
-        let t = std::thread::current();
-        log::error!(target: "panic", "thread '{}' panicked at {loc}: {msg}", t.name().unwrap_or("<unnamed>"));
-        log::logger().flush();
+        let thread = std::thread::current();
+        let head = format!("thread '{}' panicked at {loc}: {msg}", thread.name().unwrap_or("<unnamed>"));
+        if let Some(l) = LOGGER.get() {
+            // Straight to the file: a panic inside the logger would hold its lock.
+            l.file.line(&format_line(now_millis(), Level::Error, "panic", &head), false);
+            l.file.line(&format!("call stack addresses: {}", os::stack_addresses().join(" ")), true);
+            l.file.line(&format!("call stack:\n{}", std::backtrace::Backtrace::force_capture()), false);
+            l.file.sync();
+            if let Ok(mut s) = l.state.try_lock() {
+                s.ring.push_back(format_line(now_millis(), Level::Error, "panic", &head));
+            }
+        } else {
+            log::error!(target: "panic", "{head}");
+        }
         prev(info);
     }));
 }
@@ -249,33 +330,14 @@ mod tests {
     fn line_format() {
         let l = format_line(1_797_861_785_123, Level::Info, "rvox_loader", "hello");
         assert_eq!(l, "2026-12-21 14:03:05.123 INFO  rvox_loader: hello");
-        let l = format_line(1_797_861_785_123, Level::Error, "m", "x");
-        assert_eq!(l, "2026-12-21 14:03:05.123 ERROR m: x");
+        let l = format_line(1_797_861_785_123, Level::Error, "m", "x\r\ny");
+        assert_eq!(l, "2026-12-21 14:03:05.123 ERROR m: x | y");
+        let l = format_line(1_797_861_785_123, Level::Info, STEP, "tab Slices");
+        assert_eq!(l, "2026-12-21 14:03:05.123 STEP  tab Slices");
     }
 
     #[test]
-    fn rotation_keeps_three() {
-        let d = tempfile::tempdir().unwrap();
-        let p = d.path().join(LOG_FILE);
-        let mut w = LogWriter::open(&p, 100, 3).unwrap();
-        for i in 0..40 {
-            w.write_line(&format!("line number {i:04} padding padding"), false);
-        }
-        drop(w);
-        assert!(p.exists());
-        for n in 1..=3 {
-            assert!(rotated(&p, n).exists(), "missing .{n}");
-        }
-        assert!(!rotated(&p, 4).exists());
-        assert!(std::fs::metadata(&p).unwrap().len() <= 100);
-        assert!(std::fs::read_to_string(&p).unwrap().contains("0039"));
-        let mut w = LogWriter::open(&p, 100, 3).unwrap();
-        w.write_line("again", true);
-        assert!(std::fs::read_to_string(&p).unwrap().contains("again"));
-    }
-
-    #[test]
-    fn global_logger_and_hook() {
+    fn global_logger_panic_hook_and_end_mark() {
         let d = tempfile::tempdir().unwrap();
         let Ok(p) = init_logging(Some(d.path()), LevelFilter::Debug) else { return };
         let again = init_logging(Some(Path::new("elsewhere")), LevelFilter::Info).unwrap();
@@ -283,11 +345,24 @@ mod tests {
         install_panic_hook();
         install_panic_hook();
         log::info!("hello from test");
+        for _ in 0..5 {
+            log::info!("again and again");
+        }
+        Job::start("sum").ok("3");
+        drop(Job::start("left"));
         let _ = std::thread::Builder::new().name("boom".into()).spawn(|| panic!("kaboom")).unwrap().join();
-        let lines = recent_log_lines(10);
+        let lines = recent_log_lines(20);
         assert!(lines.iter().any(|l| l.contains("hello from test") && l.contains(" INFO ")));
         assert!(lines.iter().any(|l| l.contains("kaboom") && l.contains("'boom'")));
-        assert!(std::fs::read_to_string(&p).unwrap().contains("kaboom"));
+        let text = std::fs::read_to_string(&p).unwrap();
+        assert!(text.contains("thread 'boom' panicked at") && text.contains("logging.rs") && text.contains("kaboom"), "{text}");
+        assert!(text.contains("call stack addresses:") && text.contains("call stack:\n"), "{text}");
+        assert!(!cfg!(windows) || text.contains(".exe+0x"), "{text}");
+        assert!(text.contains("came 4 more times") && text.matches("again and again").count() == 1, "{text}");
+        assert!(text.contains("JOB   done, 3: sum") && text.contains("JOB   ended: left"), "{text}");
+        assert!(!runlog::ended_normally(&p) && runlog::is_running(&p));
+        end_log(Ok(()));
+        assert!(runlog::ended_normally(&p));
         assert_eq!(log_path(), Some(p));
     }
 }
