@@ -2704,6 +2704,7 @@ dependencies = [
  "bytemuck",
  "log",
  "pollster",
+ "rayon",
  "rvox-core",
  "rvox-features",
  "rvox-features-gpu",

@@ -58,7 +58,7 @@ pub mod redact;
 pub mod runlog;
 
 pub use diagnostics::{AdapterSummary, Diagnostics, compute_notes, dir_size, is_remote_session};
-pub use logging::{
+pub use logging::{error_lines, 
     JOB, Job, STEP, civil_from_days, default_log_dir, end_log, format_line, format_timestamp, init_logging,
     install_panic_hook, local_stamp, log_header, log_path, recent_log_lines,
 };

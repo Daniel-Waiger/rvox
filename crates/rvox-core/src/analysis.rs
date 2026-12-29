@@ -245,6 +245,74 @@ impl Neighbourhood {
     }
 }
 
+/// How a classifier uses the neighbours of a voxel when it gives it a class ("Use the
+/// neighbours").
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum NeighbourUse {
+    /// Each voxel on its own.
+    #[default]
+    Off,
+    /// "Smooth the result": the votes of the trees are summed over a small neighbourhood.
+    Smooth,
+    /// "Second pass". Not built yet: it acts like [`Off`](Self::Off).
+    SecondPass,
+    /// "Both". The second pass is not built yet: it acts like [`Smooth`](Self::Smooth).
+    Both,
+}
+
+/// The setting "Use the neighbours" of a classifier. A classifier that was stored without it
+/// has [`NeighbourUse::Off`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Neighbours {
+    pub mode: NeighbourUse,
+    /// How far the smoothing reaches, in voxels, [`Neighbours::MIN_RADIUS`] to
+    /// [`Neighbours::MAX_RADIUS`].
+    pub radius: u8,
+}
+
+impl Default for Neighbours {
+    fn default() -> Self {
+        Self { mode: NeighbourUse::Off, radius: 1 }
+    }
+}
+
+impl Neighbours {
+    pub const MIN_RADIUS: u8 = 1;
+    pub const MAX_RADIUS: u8 = 3;
+
+    /// The radius of the smoothing in voxels; 0 when the result is not smoothed.
+    pub fn smoothing(&self) -> u32 {
+        match self.mode {
+            NeighbourUse::Smooth | NeighbourUse::Both => u32::from(self.radius.clamp(Self::MIN_RADIUS, Self::MAX_RADIUS)),
+            NeighbourUse::Off | NeighbourUse::SecondPass => 0,
+        }
+    }
+
+    pub fn is_off(&self) -> bool {
+        self.mode == NeighbourUse::Off
+    }
+
+    /// The reach of the smoothing on each axis: a classifier with the neighbourhood 2-D
+    /// smooths within a slice only.
+    pub fn reach(&self, neighbourhood: Neighbourhood) -> [u32; 3] {
+        let r = self.smoothing();
+        match neighbourhood {
+            Neighbourhood::Slice2D => [r, r, 0],
+            Neighbourhood::Volume3D => [r; 3],
+        }
+    }
+}
+
+/// The smoothing of a result in words, for a `radius` of [`Neighbours::smoothing`].
+pub fn smoothing_words(radius: u32) -> String {
+    match radius {
+        0 => "not smoothed".to_string(),
+        1 => "smoothed, radius 1 voxel".to_string(),
+        r => format!("smoothed, radius {r} voxels"),
+    }
+}
+
 /// The image features. Exact definitions: module documentation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum FeatureKind {
@@ -428,6 +496,9 @@ pub struct PixelClassifier {
     /// Voxel size in micrometres of the data it was trained on (features are in voxels).
     pub trained_voxel_um: f64,
     pub training: TrainingInfo,
+    /// "Use the neighbours".
+    #[serde(default, skip_serializing_if = "Neighbours::is_off")]
+    pub neighbours: Neighbours,
 }
 
 /// Class names that the object rules give (`ObjectRecord::class`).
@@ -541,9 +612,16 @@ pub struct ResultSummary {
     /// results of a program version that did not record it.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub counted_class: String,
+    /// Radius in voxels of "Smooth the result" when the classes were made; 0: not smoothed.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub smoothing: u32,
     /// A person looked at the count as a whole and said that it is right. This is how a
     /// count without any doubtful object becomes "reviewed".
     pub checked: bool,
+}
+
+fn is_zero(v: &u32) -> bool {
+    *v == 0
 }
 
 /// Name of the file that holds a [`ResultSummary`].
@@ -849,6 +927,7 @@ mod tests {
             },
             trained_voxel_um: 2.5,
             training: TrainingInfo::default(),
+            neighbours: Default::default(),
         };
         let s = serde_json::to_string(&c).unwrap();
         assert_eq!(serde_json::from_str::<PixelClassifier>(&s).unwrap(), c);

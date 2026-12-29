@@ -75,7 +75,7 @@ pub use project_tree::{ProjectAction, ProjectTreeState, ProjectTreeView, TreeGro
 pub use review::{ObjectColumn, ObjectRow, ObjectTableAction, ObjectTableState, ReviewAction, ReviewItem, ReviewState, ReviewView, object_table, review_panel, sort_rows};
 pub use run_all::{RunAllAction, RunAllState, RunAllView, RunProgressAction, RunProgressView, run_all_dialog, run_all_progress};
 pub use scan_table::{FactorView, GreyMark, LevelView, ScanRowView, ScanTableAction, ScanTableState, ScanTableView, SourceMark, scan_table};
-pub use training::{GroupCoverView, InsideView, TrainingAction, TrainingState, TrainingView, training_panel};
+pub use training::{GroupCoverView, InsideView, SPECKLE_HINT, TrainingAction, TrainingState, TrainingView, neighbours_advanced, training_panel};
 
 // The smoke tests share the sample data of the gallery, which names this crate.
 #[cfg(test)]

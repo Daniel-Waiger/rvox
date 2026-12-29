@@ -330,6 +330,7 @@ fn whole_scan(g: &GpuContext, set: &FeatureSet, forest: &Forest, side: u32) -> R
         forest: forest.clone(),
         trained_voxel_um: 1.0,
         training: Default::default(),
+        neighbours: Default::default(),
     };
     let one = Compute::gpu(&g.device, &g.queue);
     let mut ways = vec![one.clone()];

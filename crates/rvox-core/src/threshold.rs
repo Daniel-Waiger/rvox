@@ -280,16 +280,17 @@ impl ThresholdRule {
         }
     }
 
-    /// The kept values in words. Values above 96 are 97 and more: "above 96".
+    /// The kept values in words, with the words of the fields "Grey values from ... to ...":
+    /// "from 97", "to 96", "from 20 to 90". Both numbers are kept.
     pub fn range_words(&self, range: KeptRange) -> String {
         if range.min > range.max {
             return "nothing".into();
         }
         match self.keep {
             Keep::Above if range.min == 0 => "all values".into(),
-            Keep::Above => format!("above {}", range.min - 1),
-            Keep::Below => format!("below {}", range.max.saturating_add(1)),
-            Keep::Between => format!("{} to {}", range.min, range.max),
+            Keep::Above => format!("from {}", range.min),
+            Keep::Below => format!("to {}", range.max),
+            Keep::Between => format!("from {} to {}", range.min, range.max),
         }
     }
 
@@ -369,15 +370,15 @@ mod tests {
     #[test]
     fn rules_in_words() {
         let otsu = ThresholdRule::auto(ThresholdMethod::Otsu, Keep::Above);
-        assert_eq!((otsu.method_words(), otsu.range_words(KeptRange { min: 97, max: 255 }), otsu.words()), ("Otsu".into(), "above 96".into(), "Otsu, above".into()));
+        assert_eq!((otsu.method_words(), otsu.range_words(KeptRange { min: 97, max: 255 }), otsu.words()), ("Otsu".into(), "from 97".into(), "Otsu, above".into()));
         let mut k = ThresholdRule::auto(ThresholdMethod::KMeans { k: 4 }, Keep::Between);
         assert_eq!(k.words(), "Clusters 4, between, classes 2 to 3");
         (k.min_object_voxels, k.grow_voxels) = (20, 2);
         assert_eq!(k.words(), "Clusters 4, between, classes 2 to 3, specks under 20 voxels removed, grown by 2 voxels");
         assert_eq!(ThresholdRule::auto(ThresholdMethod::MultiOtsu, Keep::Above).words(), "2 levels, above, class 3");
-        assert_eq!(ThresholdRule::manual(Keep::Above, 10, 20).words(), "Manual, above 9");
-        assert_eq!(ThresholdRule::manual(Keep::Below, 10, 20).words(), "Manual, below 21");
-        assert_eq!(ThresholdRule::manual(Keep::Between, 10, 20).words(), "Manual, 10 to 20");
+        assert_eq!(ThresholdRule::manual(Keep::Above, 10, 20).words(), "Manual, from 10");
+        assert_eq!(ThresholdRule::manual(Keep::Below, 10, 20).words(), "Manual, to 20");
+        assert_eq!(ThresholdRule::manual(Keep::Between, 10, 20).words(), "Manual, from 10 to 20");
         assert_eq!(otsu.range_words(KeptRange::NOTHING), "nothing");
         assert!(!otsu.has_clean_up() && k.has_clean_up());
     }

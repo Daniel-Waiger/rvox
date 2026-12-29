@@ -177,6 +177,7 @@ mod tests {
             forest: rvox_core::Forest { num_classes: 3, num_features: 4, tree_roots: Vec::new(), nodes: Vec::new(), leaf_probs: Vec::new() },
             trained_voxel_um: 2.5,
             training: Default::default(),
+            neighbours: Default::default(),
         };
         assert_eq!(at_voxel_size(&classifier, 2.51).features, set, "within 1 percent nothing changes");
         let coarse = at_voxel_size(&classifier, 5.0);

@@ -1599,6 +1599,7 @@ mod tests {
             forest: Forest { num_classes: 1, num_features: 1, tree_roots: vec![], nodes: vec![], leaf_probs: vec![] },
             trained_voxel_um: 1.0,
             training: TrainingInfo::default(),
+            neighbours: Default::default(),
         }
     }
 

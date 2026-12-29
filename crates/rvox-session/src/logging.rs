@@ -79,6 +79,16 @@ struct State {
     full: bool,
 }
 
+/// The first error lines of this run, for [`error_lines`].
+static ERRORS: Mutex<Vec<String>> = Mutex::new(Vec::new());
+const KEPT_ERRORS: usize = 20;
+
+/// The messages of the error lines that were logged since the program started (the first 20).
+/// A tour fails when there is one that it did not expect.
+pub fn error_lines() -> Vec<String> {
+    ERRORS.lock().map(|e| e.clone()).unwrap_or_default()
+}
+
 struct Logger {
     file: RunFile,
     level: LevelFilter,
@@ -116,6 +126,12 @@ impl Log for Logger {
             return;
         }
         let msg = r.args().to_string();
+        if r.level() == Level::Error
+            && let Ok(mut errors) = ERRORS.lock()
+            && errors.len() < KEPT_ERRORS
+        {
+            errors.push(msg.clone());
+        }
         let kept = matches!(r.target(), STEP | JOB) || r.level() <= Level::Warn;
         let line = format_line(now_millis(), r.level(), r.target(), &msg);
         {
@@ -255,7 +271,12 @@ impl Job {
         self.end(&how, Level::Info);
     }
 
+    /// A job that was cancelled did not fail: its line is no error.
     pub fn failed(mut self, error: impl std::fmt::Display) {
+        if error.to_string() == rvox_core::Error::Cancelled.to_string() {
+            self.end("cancelled", Level::Info);
+            return;
+        }
         let how = format!("failed, {error}");
         self.end(&how, Level::Error);
     }
@@ -348,20 +369,28 @@ mod tests {
         install_panic_hook();
         install_panic_hook();
         log::info!("hello from test");
-        for _ in 0..5 {
-            log::info!("again and again");
-        }
+        // The other tests of this crate log into the same logger, and a line of one of them
+        // between two of these starts the count again: try until none came between.
+        let counted = (0..50).any(|attempt| {
+            let message = format!("again and again {attempt}.");
+            for _ in 0..5 {
+                log::info!("{message}");
+            }
+            log::info!("after {attempt}");
+            let text = std::fs::read_to_string(&p).unwrap();
+            text.matches(&message).count() == 3
+        });
         Job::start("sum").ok("3");
         drop(Job::start("left"));
         let _ = std::thread::Builder::new().name("boom".into()).spawn(|| panic!("kaboom")).unwrap().join();
-        let lines = recent_log_lines(20);
+        let lines = recent_log_lines(1000);
         assert!(lines.iter().any(|l| l.contains("hello from test") && l.contains(" INFO ")));
         assert!(lines.iter().any(|l| l.contains("kaboom") && l.contains("'boom'")));
         let text = std::fs::read_to_string(&p).unwrap();
         assert!(text.contains("thread 'boom' panicked at") && text.contains("logging.rs") && text.contains("kaboom"), "{text}");
         assert!(text.contains("call stack addresses:") && text.contains("call stack:\n"), "{text}");
         assert!(!cfg!(windows) || text.contains(".exe+0x"), "{text}");
-        assert!(text.contains("came 2 more times") && text.matches("again and again").count() == 3, "{text}");
+        assert!(counted && text.contains("came 2 more times"), "{text}");
         assert!(text.contains("JOB   done, 3: sum") && text.contains("JOB   ended: left"), "{text}");
         assert!(!runlog::ended_normally(&p) && runlog::is_running(&p));
         end_log(Ok(()));

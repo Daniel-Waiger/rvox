@@ -481,7 +481,7 @@ mod tests {
         assert_eq!(s.result_status("a", "c", rules), stale(StaleReason::MaskChanged));
         let file = s.resolve_file(&r.objects_file).unwrap().with_file_name("provenance.json");
         let p: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
-        assert_eq!((p["rules"].as_str(), p["mask"].as_str(), p["mask_words"].as_str()), (Some(rules), Some(mask.as_str()), Some("Manual, above 96")));
+        assert_eq!((p["rules"].as_str(), p["mask"].as_str(), p["mask_words"].as_str()), (Some(rules), Some(mask.as_str()), Some("Manual, from 97")));
 
         // The objects of the mask itself: the classes of the settings do not matter.
         let r = s.begin_mask_result("a", &masked).unwrap();

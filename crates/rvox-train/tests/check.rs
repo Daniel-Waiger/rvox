@@ -4,7 +4,8 @@ mod common;
 
 use common::*;
 use rvox_core::CancelToken;
-use rvox_train::{CheckKind, CheckReport, Retrain, ScanCheck, ScanSamples, Session, SessionEvent};
+use rvox_core::{NeighbourUse, Neighbours};
+use rvox_train::{CheckKind, CheckReport, Compute, LoadScan, Retrain, ScanCheck, ScanSamples, Session, SessionEvent};
 use std::path::Path;
 
 fn checked(s: &mut Session) -> CheckReport {
@@ -39,7 +40,7 @@ fn held_out_strokes_test_every_stroke_once() {
     let mut s = session();
     paint(&mut s, &[0, 1, 2]);
     let painted: u64 = s.labels().counts().iter().sum();
-    s.check_strokes(Vec::new(), options());
+    s.check_strokes(Vec::new(), options(), &Compute::cpu());
     assert!(s.is_checking());
     // "Live update" off stops training, not a check.
     s.cancel();
@@ -62,12 +63,12 @@ fn one_stroke_per_class_cannot_be_tested() {
     let mut s = session();
     s.labels_mut().paint_ball([2.0, 2.0, 2.0], 2.0, 1);
     s.labels_mut().paint_ball([16.0, 16.0, 16.0], 2.0, 2);
-    s.check_strokes(Vec::new(), options());
+    s.check_strokes(Vec::new(), options(), &Compute::cpu());
     assert!(failed(&mut s).contains("two or more separate strokes"));
 
     // With a second stroke of one class, that class is tested and the other is named.
     s.labels_mut().paint_ball([29.0, 29.0, 2.0], 2.0, 1);
-    s.check_strokes(Vec::new(), options());
+    s.check_strokes(Vec::new(), options(), &Compute::cpu());
     let report = checked(&mut s);
     assert_eq!(report.score.untested, [1]);
     assert_eq!(report.score.confusion.tested(1), 0);
@@ -81,7 +82,7 @@ fn another_scan_is_scored_with_the_classifier_as_it_is() {
     let (rows, labels) = second_scan(folder.path(), "scan_02");
     let total = rows.len() as u64;
     let mut s = trained();
-    s.score_scan(ScanCheck { target: rows.clone(), labels, retrain: None }, options());
+    s.score_scan(ScanCheck { target: rows.clone(), labels, retrain: None, load: None }, options(), &Compute::cpu());
     let report = checked(&mut s);
     assert_eq!(report.kind, CheckKind::Scan { id: "scan_02".into(), trained_again_on: None, rows_are_old: false });
     assert_eq!(report.score.confusion.total(), total);
@@ -89,13 +90,13 @@ fn another_scan_is_scored_with_the_classifier_as_it_is() {
     assert!(report.score.confusion.accuracy().unwrap() > 0.9);
 
     // Without the label file the strokes are not known, and the rows cannot be compared.
-    s.score_scan(ScanCheck { target: rows.clone(), labels: folder.path().join("none.rvlbl"), retrain: None }, options());
+    s.score_scan(ScanCheck { target: rows.clone(), labels: folder.path().join("none.rvlbl"), retrain: None, load: None }, options(), &Compute::cpu());
     let report = checked(&mut s);
     assert!(report.score.strokes.is_empty());
 
     // Rows of other features are refused.
     let other = ScanSamples { features_key: "other".into(), ..rows };
-    s.score_scan(ScanCheck { target: other, labels: folder.path().join("none.rvlbl"), retrain: None }, options());
+    s.score_scan(ScanCheck { target: other, labels: folder.path().join("none.rvlbl"), retrain: None, load: None }, options(), &Compute::cpu());
     assert!(failed(&mut s).contains("other features or classes"));
 }
 
@@ -106,24 +107,51 @@ fn a_scan_that_trained_the_classifier_is_left_out_first() {
     let (third, _) = second_scan(folder.path(), "scan_03");
     let mut s = trained();
     let retrain = Retrain { own: true, others: vec![rows.clone(), third] };
-    s.score_scan(ScanCheck { target: rows.clone(), labels: labels.clone(), retrain: Some(retrain) }, options());
+    s.score_scan(ScanCheck { target: rows.clone(), labels: labels.clone(), retrain: Some(retrain), load: None }, options(), &Compute::cpu());
     let report = checked(&mut s);
     let CheckKind::Scan { trained_again_on, .. } = &report.kind else { panic!("{:?}", report.kind) };
     // The scored scan is not among them, although its rows were given.
     assert_eq!(trained_again_on.as_deref(), Some(&["scan_01".to_string(), "scan_03".to_string()][..]));
 
     let retrain = Retrain { own: false, others: vec![rows.clone()] };
-    s.score_scan(ScanCheck { target: rows, labels, retrain: Some(retrain) }, options());
+    s.score_scan(ScanCheck { target: rows, labels, retrain: Some(retrain), load: None }, options(), &Compute::cpu());
     assert!(failed(&mut s).contains("trained on this scan only"));
 }
 
 #[test]
 fn other_features_drop_a_running_check() {
     let mut s = trained();
-    s.check_strokes(Vec::new(), options());
+    s.check_strokes(Vec::new(), options(), &Compute::cpu());
     let mut set = features();
     set.features.truncate(2);
     s.set_features(set);
     assert!(!s.is_checking());
     assert!(wait(&mut s).is_empty());
+}
+
+/// With "Smooth the result" both scores classify as a prediction does, with the neighbours.
+#[test]
+fn a_smoothed_classifier_is_scored_smoothed() {
+    let folder = tempfile::tempdir().unwrap();
+    let (rows, labels) = second_scan(folder.path(), "scan_02");
+    let total = rows.len() as u64;
+    let smooth = Neighbours { mode: NeighbourUse::Smooth, radius: 1 };
+    let mut s = trained();
+    s.set_neighbours(smooth);
+    assert_eq!(s.classifier().unwrap().neighbours, smooth, "the trees stay, the setting changes");
+    s.check_strokes(Vec::new(), options(), &Compute::cpu());
+    let report = checked(&mut s);
+    assert_eq!(report.smoothing, 1);
+    let painted: u64 = s.labels().counts().iter().sum();
+    assert_eq!(report.score.confusion.total(), painted);
+
+    let volume = s.volume().clone();
+    let load: LoadScan = Box::new(move |_| Ok((volume, None)));
+    s.score_scan(ScanCheck { target: rows.clone(), labels: labels.clone(), retrain: None, load: Some(load) }, options(), &Compute::cpu());
+    let report = checked(&mut s);
+    assert_eq!((report.smoothing, report.score.confusion.total()), (1, total));
+    assert!(report.score.confusion.accuracy().unwrap() > 0.9, "{:?}", report.score.confusion);
+    // Without a way to load the scan there is no smoothed score, and no plain one in its place.
+    s.score_scan(ScanCheck { target: rows, labels, retrain: None, load: None }, options(), &Compute::cpu());
+    assert!(failed(&mut s).contains("Smooth the result"));
 }

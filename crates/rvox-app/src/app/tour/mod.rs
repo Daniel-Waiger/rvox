@@ -495,7 +495,15 @@ impl Tour {
             }
         }
         eprintln!("[tour] finished: {} steps", self.steps.len());
-        set_outcome(Ok(()));
+        // A tour that ran to its end while the program logged an error did not pass.
+        match rvox_session::error_lines().first() {
+            None => set_outcome(Ok(())),
+            Some(line) => {
+                let why = format!("tour failed: the program logged an error: {line}");
+                eprintln!("[tour] {why}");
+                set_outcome(Err(why));
+            }
+        }
         self.finished = true;
         self.close_sent = true;
         ctx.send_viewport_cmd(egui::ViewportCommand::Close);

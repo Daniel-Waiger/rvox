@@ -97,6 +97,17 @@ pub(super) fn label_bytes(size: [u32; 3]) -> u64 {
     u64::from(row_pitch(size[0])) * u64::from(size[1]) * u64::from(size[2])
 }
 
+/// Words of 4 bytes of the votes of one voxel: one byte for its class and one for each class
+/// of the classifier.
+pub(crate) fn vote_words(classes: u32) -> u32 {
+    (classes + 1).div_ceil(4)
+}
+
+/// Bytes of the votes of a box.
+pub(super) fn vote_bytes(size: [u32; 3], classes: u32) -> u64 {
+    size.iter().map(|&s| u64::from(s)).product::<u64>() * u64::from(vote_words(classes)) * 4
+}
+
 /// A forest on one graphics card, for tiles of a whole scan.
 pub(super) struct ScanForest {
     device: wgpu::Device,
@@ -106,12 +117,16 @@ pub(super) struct ScanForest {
     nodes: wgpu::Buffer,
     leaf_probs: wgpu::Buffer,
     channels: u32,
+    classes: u32,
+    /// The shader gives the votes of each voxel, not its class.
+    votes: bool,
     visits: u64,
 }
 
 impl ScanForest {
     /// `None` when the forest is too large for the short nodes; the reference shader does it.
-    pub(super) fn new(device: &wgpu::Device, queue: &wgpu::Queue, forest: &Forest) -> Result<Option<Self>> {
+    /// `votes`: give the votes of each voxel ([`vote_words`]) in place of its class.
+    pub(super) fn new(device: &wgpu::Device, queue: &wgpu::Queue, forest: &Forest, votes: bool) -> Result<Option<Self>> {
         rvox_forest::validate(forest)?;
         let Some(packed) = pack(forest) else { return Ok(None) };
         let limit = device.limits().max_buffer_size.min(device.limits().max_storage_buffer_binding_size);
@@ -119,10 +134,11 @@ impl ScanForest {
             return Ok(None);
         }
         let source = format!(
-            "const CHANNELS: u32 = {}u;\nconst CLASSES: u32 = {}u;\nconst TREES: u32 = {}u;\n{SOURCE}",
+            "const CHANNELS: u32 = {}u;\nconst CLASSES: u32 = {}u;\nconst TREES: u32 = {}u;\nconst VOTES: bool = {votes};\nconst WORDS: u32 = {}u;\n{SOURCE}",
             forest.num_features,
             forest.num_classes,
-            forest.tree_roots.len()
+            forest.tree_roots.len(),
+            vote_words(forest.num_classes)
         );
         let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -182,12 +198,15 @@ impl ScanForest {
             nodes,
             leaf_probs,
             channels: forest.num_features,
+            classes: forest.num_classes,
+            votes,
             visits: forest.tree_roots.len() as u64 * u64::from(packed.depth),
         }))
     }
 
     /// Classify a tile: `features[channel * voxels + voxel]` in, one byte for each voxel out
-    /// into `labels` ([`label_bytes`] long, rows [`row_pitch`] apart). The work is queued.
+    /// into `labels` ([`label_bytes`] long, rows [`row_pitch`] apart). With votes, `labels` is
+    /// [`vote_bytes`] long. The work is queued.
     pub(super) fn run(&self, features: &wgpu::Buffer, size: [u32; 3], labels: &wgpu::Buffer) {
         // Formula: slices of one submission = visits per submission / (visits per voxel *
         // voxels of a slice), a multiple of 4 (the depth of a workgroup). Example: 100 trees of
@@ -216,7 +235,7 @@ impl ScanForest {
             self.nodes.as_entire_binding(),
             self.leaf_probs.as_entire_binding(),
             part(features, voxels * u64::from(self.channels) * 4),
-            part(labels, label_bytes(size)),
+            part(labels, if self.votes { vote_bytes(size, self.classes) } else { label_bytes(size) }),
         ];
         let entries: Vec<_> = (0..).zip(resources).map(|(binding, resource)| wgpu::BindGroupEntry { binding, resource }).collect();
         let group = self.device.create_bind_group(&wgpu::BindGroupDescriptor { label: Some("rvox scan forest"), layout: &self.layout, entries: &entries });
@@ -310,7 +329,7 @@ mod tests {
             let features = GpuFeatures::new(&g.device, &g.queue).unwrap();
             let old = GpuForest::new(&g.device, &g.queue, &c.forest).unwrap();
             let start = Instant::now();
-            let new = ScanForest::new(&g.device, &g.queue, &c.forest).unwrap().unwrap();
+            let new = ScanForest::new(&g.device, &g.queue, &c.forest, false).unwrap().unwrap();
             let built = start.elapsed();
             let labels = g.device.create_buffer(&wgpu::BufferDescriptor {
                 label: None,

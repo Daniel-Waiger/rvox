@@ -16,12 +16,16 @@
 //! each tile comes back, is reduced on the processor and sent. The tiles are then a multiple
 //! of the factor on a side, so that each block of the overlay lies in one tile.
 //!
+//! With "Use the neighbours: Smooth the result" each tile is computed with the voxels around
+//! it that vote, so that it has the classes of an untiled run: `tests/scan_smooth.rs`.
+//!
 //! With a mask ([`classify_scan_inside`]) the tiles without a voxel of the mask are left out, and
 //! the labels of the others are cut on the processor: `tests/scan_mask.rs`.
 
 mod card;
 mod focus;
 mod forest;
+mod smooth;
 
 pub(crate) use card::CardForest;
 pub use focus::Focus;
@@ -340,7 +344,7 @@ fn write(mut w: DenseWriter<u8>, labels: Receiver<Done>, shared: &Shared) -> Opt
 
 /// One tile on the way that `Predictor::run` chooses: the reference shader or the processor.
 fn on_processor(shared: &Shared, tile: VoxelBox, to_file: Option<&SyncSender<Done>>) -> Result<()> {
-    let mut p = shared.p.run(shared.request.volume, tile, shared.cancel, false)?;
+    let mut p = shared.p.run_inside(shared.request.volume, tile, shared.mask, shared.cancel, false)?;
     shared.cut(tile, &mut p.labels)?;
     if let Some(show) = shared.request.show
         && let Some(queue) = shared.p.main_queue()

@@ -1,0 +1,87 @@
+# "Use the neighbours: Smooth the result", on the built-in phantom with noise: train, see the
+# speckle, switch the smoothing on, look at the list and at the radius, check the strokes and
+# show the prediction in 3D. No dataset and no project.
+#
+#   rvox --tour docs/dev/tours/analysis-smooth.tour --tour-out out/smooth
+#
+# The two "m09-smooth-" pictures are one slice without and with the smoothing.
+
+window 1600 900
+phantom 96 noise=120
+wait loaded
+tab analysis
+click analysis.start.try
+step train
+wait settled
+
+click train.paint
+drag slice.xy:0.72,0.50 slice.xy:0.77,0.50 dur=0.6
+key 2
+drag slice.xy:0.38,0.30 slice.xy:0.55,0.27 dur=0.8
+drag slice.xy:0.40,0.62 slice.xy:0.55,0.70 dur=0.8
+click text:Background
+drag slice.xy:0.05,0.06 slice.xy:0.25,0.05 dur=0.8
+drag slice.xy:0.94,0.60 slice.xy:0.94,0.92 dur=0.8
+click train.paint
+click train.now
+wait target train.trained timeout=60
+wait settled
+wait 1
+# The hint after the first training.
+shot smooth-01-hint caption=off cursor=off
+# The prediction alone, without the strokes.
+click train.overlay.labels
+fold train open
+wait 0.5
+wheel region.panel.side -20 dur=0.5
+wait 0.5
+# Opaque colours, so that the grey values do not look like speckle.
+double-click train.overlay.opacity
+type "1"
+key Enter
+wait 0.5
+wheel region.panel.side 30 dur=0.5
+wait 1
+move win:0.75,0.99
+wait 0.5
+shot m09-smooth-before crop=region.slice pad=0 cursor=off
+
+click train.neighbours
+wait 0.5
+move text:"Second pass"
+wait 1.5
+shot m09-smooth-list crop=region.window pad=0 cursor=off
+click text:"Smooth the result"
+wait settled
+wait 1
+move win:0.75,0.99
+wait 0.5
+shot m09-smooth-after crop=region.slice pad=0 cursor=off
+shot smooth-02-on caption=off cursor=off
+
+wheel region.panel.side -20 dur=0.5
+wait 0.5
+move train.smooth-radius
+wait 1.5
+shot smooth-04-radius caption=off cursor=off
+# The uncertainty is that of the summed votes.
+click train.overlay.uncertainty
+wait 1
+shot smooth-03-uncertainty caption=off cursor=off
+click train.overlay.uncertainty
+wheel region.panel.side 30 dur=0.5
+
+# The honest check uses the same setting and says so.
+step check
+click train.check.strokes
+wait target train.check.table timeout=120
+wait 1
+shot smooth-05-check caption=off cursor=off
+
+# The whole scan.
+step train
+click predict.show
+wait target predict.state timeout=120
+wait settled
+wait 1
+shot smooth-06-3d caption=off cursor=off

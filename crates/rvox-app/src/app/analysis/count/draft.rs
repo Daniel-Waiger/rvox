@@ -138,6 +138,7 @@ fn build(app: &RvoxApp, home: &Home) -> Option<Draft> {
         labels_file: o.labels.as_deref().filter(|_| !o.temp).and_then(|p| inside(&home.folder, p)),
         particle: o.particle,
         counted_class: o.table.summary().counted_class.clone(),
+        smoothing: o.table.summary().smoothing,
         tiling_line: o.tiling_line.clone(),
         table: TableDraft::of(&o.table),
         dropped: o.dropped.clone(),
@@ -286,6 +287,7 @@ fn put_back(app: &mut RvoxApp, ctx: &egui::Context, home: &Home, draft: &Draft) 
         let name = if c.from_mask { MASK_NAME.to_string() } else { classifier.as_ref().map_or_else(String::new, |c| format!("classifier {} v{}", c.name, c.version)) };
         let mut table = c.table.table(&rules, &name)?;
         table.set_counted_class(&c.counted_class);
+        table.set_smoothing(c.smoothing);
         if !same {
             table.apply_rules(&rules);
         }

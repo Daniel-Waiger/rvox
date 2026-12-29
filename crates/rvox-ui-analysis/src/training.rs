@@ -51,7 +51,17 @@ pub struct TrainingView {
     pub strokes_not_trained: bool,
     /// The mask of the open scan, when it has one.
     pub inside: Option<InsideView>,
+    /// "Use the neighbours" is "Smooth the result".
+    pub smooth: bool,
+    /// Radius of the smoothing in voxels.
+    pub radius: u8,
+    /// A classifier was trained in this session and its result is not smoothed: say once that it
+    /// can be.
+    pub suggest_smooth: bool,
 }
+
+/// The hint after the first training. It goes when the list was opened once.
+pub const SPECKLE_HINT: &str = "Speckle in the result? Try Use the neighbours: Smooth the result.";
 
 /// The warning next to the save button.
 pub const NOT_TRAINED_TEXT: &str = "The classifier does not include the latest strokes. Turn on Live update to train it.";
@@ -63,6 +73,8 @@ pub struct TrainingState {
     pub live_update: bool,
     /// Id of the scan that "Score on this scan" scores.
     pub score_scan: Option<String>,
+    /// The list "Use the neighbours" was opened once since the program started.
+    pub neighbours_opened: bool,
 }
 
 /// The mask of the open scan, as far as the step Train needs it.
@@ -97,6 +109,10 @@ pub enum TrainingAction {
     CancelCheck,
     /// Train and predict only inside the mask, or in the whole scan.
     OnlyInside(bool),
+    /// "Use the neighbours": Off (false) or Smooth the result (true).
+    Smooth(bool),
+    /// Radius of the smoothing in voxels.
+    SmoothRadius(u8),
 }
 
 /// The share of right answers as words: 0.9634 gives "96 %", that is `share * 100`, rounded.
@@ -138,8 +154,9 @@ fn report(ui: &mut Ui, view: &TrainingView) {
         });
         tip(r.response, "train.groups");
     }
+    let plain = if view.smooth { ", not smoothed" } else { "" };
     let check = match view.oob_accuracy {
-        Some(a) => format!("{} right on labelled voxels that each tree did not see", percent(a)),
+        Some(a) => format!("{} right on labelled voxels that each tree did not see{plain}", percent(a)),
         None => "not known".into(),
     };
     tip(field(ui, "Out-of-bag check", check), "train.oob");
@@ -178,6 +195,47 @@ fn live_button(ui: &mut Ui, view: &TrainingView, state: &mut TrainingState) -> b
     response.clicked()
 }
 
+/// The names of the list, in its order. The last two are built later.
+const NEIGHBOURS: [(&str, &str); 4] = [
+    ("Off", "train.neighbours.off"),
+    ("Smooth the result", "train.neighbours.smooth"),
+    ("Second pass", "train.neighbours.later"),
+    ("Both", "train.neighbours.later"),
+];
+/// How many of them can be chosen. The next version switches on the others.
+const AVAILABLE: usize = 2;
+
+/// The list "Use the neighbours".
+fn neighbours_row(ui: &mut Ui, view: &TrainingView, state: &mut TrainingState) -> Option<TrainingAction> {
+    let mut action = None;
+    let chosen = usize::from(view.smooth);
+    ui.horizontal_wrapped(|ui| {
+        ui.label("Use the neighbours");
+        let combo = egui::ComboBox::from_id_salt("rvox_neighbours").selected_text(NEIGHBOURS[chosen].0).width(150.0).show_ui(ui, |ui| {
+            for (i, (name, topic)) in NEIGHBOURS.into_iter().enumerate() {
+                let entry = ui.add_enabled(i < AVAILABLE, egui::Button::selectable(i == chosen, name));
+                if tip(entry, topic).clicked() && i != chosen {
+                    action = Some(TrainingAction::Smooth(i == 1));
+                }
+            }
+        });
+        state.neighbours_opened |= combo.inner.is_some();
+        tip(combo.response, "train.neighbours");
+    });
+    if view.suggest_smooth && !state.neighbours_opened {
+        ui.add(egui::Label::new(egui::RichText::new(SPECKLE_HINT).weak().small()).wrap());
+    }
+    action
+}
+
+/// The radius of the smoothing, under Advanced.
+pub fn neighbours_advanced(ui: &mut Ui, view: &TrainingView) -> Option<TrainingAction> {
+    let mut radius = view.radius;
+    let slider = egui::Slider::new(&mut radius, 1..=3).text("Smoothing radius (voxels)");
+    let changed = tip(ui.add_enabled(view.smooth, slider), "train.smooth-radius").changed();
+    changed.then_some(TrainingAction::SmoothRadius(radius))
+}
+
 /// The training part of the step Train.
 pub fn training_panel(ui: &mut Ui, view: &TrainingView, state: &mut TrainingState) -> Option<TrainingAction> {
     let mut action = None;
@@ -191,6 +249,9 @@ pub fn training_panel(ui: &mut Ui, view: &TrainingView, state: &mut TrainingStat
             line.push_str(&format!(". {} painted outside the mask: kept, not used", counted(m.outside, "voxel is", "voxels are")));
         }
         ui.add(egui::Label::new(egui::RichText::new(line).small()).wrap());
+    }
+    if let Some(a) = neighbours_row(ui, view, state) {
+        action = Some(a);
     }
     if live_button(ui, view, state) {
         action = Some(TrainingAction::LiveUpdate(state.live_update));
