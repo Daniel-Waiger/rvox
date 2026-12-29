@@ -1,6 +1,6 @@
 # Tutorial 9: Count with a classifier
 
-Length: 3:38 minutes (recorded). Data: project `particle_study`, version 1 of Tutorial 6. Recording tour: `09-count-with-a-classifier.tour`.
+Length: 3:56 minutes (recorded). Data: project `particle_study`, version 1 of Tutorial 6. Recording tour: `09-count-with-a-classifier.tour`.
 
 ## What this tutorial shows
 

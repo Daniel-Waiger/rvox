@@ -116,9 +116,10 @@ def main() -> None:
     save("t08-clip.jpg", frame(8, 120, PVIEW))
     save("t08-export.png", frame(8, 152, (578, 340, 1025, 560)))
 
-    save("t09-count.png", frame(9, 57, (1130, 30, 1600, 768)))
-    save("t09-small.png", beside([frame(9, 96, SLICE), frame(9, 126, SLICE)], ["Version 1", "After Train now"]))
-    save("t09-result.jpg", frame(9, 162, (240, 55, 1600, 750)))
+    save("t09-class.png", frame(9, 25, (1130, 355, 1600, 640)))
+    save("t09-count.png", frame(9, 74, (1130, 30, 1600, 768)))
+    save("t09-small.png", beside([frame(9, 113, SLICE), frame(9, 143, SLICE)], ["Version 1", "After Train now"]))
+    save("t09-result.jpg", frame(9, 180, (240, 55, 1600, 750)))
 
     save("t10-run.png", frame(10, 45, (0, 0, 1125, 660)))
     save("t10-review.png", frame(10, 79, (1125, 368, 1600, 768)))

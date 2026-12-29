@@ -19,13 +19,13 @@ particles. No tutorial uses synthetic data.
 | 6 | [Train a classifier](scripts/06-train-a-classifier.md) | 4:05 | project `particle_study`, scan `specimen_03` | 5 |
 | 7 | [Check a classifier](scripts/07-check-a-classifier.md) | 4:23 | project `particle_study`, version 1 of Tutorial 6 | 6 |
 | 8 | [The prediction in 3D](scripts/08-prediction-in-3d.md) | 3:23 | project `particle_study`, version 1 of Tutorial 6 | 6 |
-| 9 | [Count with a classifier](scripts/09-count-with-a-classifier.md) | 3:38 | project `particle_study`, version 1 of Tutorial 6 | 6 |
+| 9 | [Count with a classifier](scripts/09-count-with-a-classifier.md) | 3:56 | project `particle_study`, version 1 of Tutorial 6 | 6 |
 | 10 | [Count all scans and review](scripts/10-review-a-count.md) | 3:42 | project `particle_study` after Tutorial 9, with `specimen_06` to `specimen_14` added | 9 |
 | 11 | [Pick and count by hand](scripts/11-pick-by-hand.md) | 3:03 | `specimen_05` | 1 |
 | 12 | [Compare groups](scripts/12-compare-groups.md) | 4:05 | project `particle_study` after Tutorial 10 (12 scans) | 9 and 10 |
 | 13 | [Updates, sharing and speed](scripts/13-updates-sharing-speed.md) | 2:14 | project `particle_study` after Tutorial 12 | 5 |
 
-Total: 40:45 minutes. The longest one has 4:23 minutes. The limit is 5 minutes. The lengths are
+Total: 41:03 minutes. The longest one has 4:23 minutes. The limit is 5 minutes. The lengths are
 those of the videos in `docs/manual/video/`. A recording is longer than the sum of the scenes of
 its script, because the pointer moves and the waits add time.
 
