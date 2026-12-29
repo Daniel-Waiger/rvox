@@ -374,8 +374,7 @@ impl Predictor {
                     }
                     used_gpu = false;
                     let features = rvox_features::compute_region(volume, at, &self.set, self.window, cancel)?;
-                    let probs = rvox_forest::predict_blocks(&self.forest, &features, cancel)?;
-                    Votes::from_probs(at, probs.len(), |c, v| probs[c].data[v])
+                    Votes::from_features(at, &self.forest, &features)
                 }
             };
             let (classes, u) = votes.smooth(tile, reach, mask);

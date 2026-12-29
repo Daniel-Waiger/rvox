@@ -2,7 +2,7 @@
 //! turn them into what the panel shows.
 
 use super::Screen;
-use rvox_train::{CheckKind, CheckReport, FEW_STROKES, FEW_VOXELS, Retrain, ScanCheck};
+use rvox_train::{CheckKind, CheckReport, Compute, FEW_STROKES, FEW_VOXELS, LoadScan, Retrain, ScanCheck};
 use rvox_ui_analysis::{CheckClassView, CheckResultView, CheckScanView, CheckView, RunView};
 use std::path::PathBuf;
 
@@ -36,16 +36,16 @@ impl Screen {
     }
 
     /// "Check held-out strokes".
-    pub(super) fn start_stroke_check(&mut self) {
+    pub(super) fn start_stroke_check(&mut self, compute: &Compute) {
         let Some(session) = &mut self.session else { return };
         self.checks.error = None;
         self.checks.started = Made { input_rev: self.input_rev, model_rev: self.model_rev, wanted: Vec::new() };
-        session.check_strokes(self.others.clone(), Default::default());
+        session.check_strokes(self.others.clone(), Default::default(), compute);
         self.repaint();
     }
 
     /// "Score on this scan": `scan` is another scan of the project, `labels` its label file.
-    pub(super) fn start_scan_check(&mut self, scan: &str, labels: PathBuf) {
+    pub(super) fn start_scan_check(&mut self, scan: &str, labels: PathBuf, load: Option<LoadScan>, compute: &Compute) {
         let current = self.target.as_ref().map(|t| t.scan.clone());
         let Some(session) = &mut self.session else { return };
         let Some(classifier) = session.classifier() else { return };
@@ -63,7 +63,7 @@ impl Screen {
         });
         self.checks.error = None;
         self.checks.started = Made { input_rev: self.input_rev, model_rev: self.model_rev, wanted };
-        session.score_scan(ScanCheck { target, labels, retrain }, Default::default());
+        session.score_scan(ScanCheck { target, labels, retrain, load }, Default::default(), compute);
         self.repaint();
     }
 
@@ -171,9 +171,16 @@ impl Screen {
             warnings.push(format!("Not used in the training (other features or classes): {}.", names.join(", ")));
         }
         let old_model = matches!(report.kind, CheckKind::Scan { .. }) && made.model_rev != self.model_rev;
-        if made.input_rev != self.input_rev || old_model {
+        let now = self.session.as_ref().map_or(0, |s| s.neighbours().smoothing());
+        if made.input_rev != self.input_rev || old_model || report.smoothing != now {
             warnings.push("Out of date: the painted voxels, the features or the classifier changed since this check.".into());
         }
+        let title = format!("{title}, smoothing {}", if report.smoothing > 0 { "on" } else { "off" });
+        let how = if report.smoothing > 0 {
+            format!("{how} The voxels were classified as in a prediction: {}.", rvox_core::smoothing_words(report.smoothing))
+        } else {
+            how
+        };
         CheckResultView {
             title,
             accuracy: confusion.accuracy(),

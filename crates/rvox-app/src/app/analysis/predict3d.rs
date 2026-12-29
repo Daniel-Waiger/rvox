@@ -88,6 +88,8 @@ struct Made {
     classes: Vec<ClassDef>,
     /// Name and version of that classifier, when it is a stored one.
     classifier: Option<(String, u32)>,
+    /// Radius of "Smooth the result" of the classes; 0: not smoothed.
+    smoothing: u32,
     /// The voxels that the user asked for.
     region: VoxelBox,
     /// The voxels that have a class.
@@ -274,7 +276,7 @@ fn start(app: &mut RvoxApp, ctx: &egui::Context) {
     let Some(volume) = app.state.volume.clone() else { return };
     let (Some(model), model_rev, _) = app.analysis.train.model() else { return };
     let model = model.clone();
-    let classifier = app.analysis.classifier.as_ref().filter(|(_, c)| c.forest == model.forest).map(|(r, _)| (r.name.clone(), r.version));
+    let classifier = app.analysis.classifier.as_ref().filter(|(_, c)| c.forest == model.forest && c.neighbours.smoothing() == model.neighbours.smoothing()).map(|(r, _)| (r.name.clone(), r.version));
     let compute = super::compute(app);
     let dims = volume.dims();
     let (clip, near) = focus_of(app, &volume);
@@ -323,6 +325,7 @@ fn start(app: &mut RvoxApp, ctx: &egui::Context) {
         classes: model.classes.clone(),
         rank: class_rank,
         classifier,
+        smoothing: model.neighbours.smoothing(),
         region,
         coverage: Coverage::Stopped(0.0),
         device: String::new(),
@@ -933,6 +936,7 @@ fn start_export(app: &mut RvoxApp, ctx: &egui::Context, folder: PathBuf) {
         step: made.step,
         classes,
         classifier: made.classifier.clone(),
+        smoothing: made.smoothing,
         current,
         region: (made.coverage != Coverage::Whole).then_some(made.region),
     };

@@ -19,12 +19,12 @@ use crate::sections::{StepLine, StepState};
 use crate::slicetab::{ORTHO_PANES, axis_slot};
 use files::{Done, SampleJob, Worker};
 use overlay::{Pane, Stored};
-use rvox_core::{ClassDef, FeatureSet, IntensityWindow, PixelClassifier, Volume, VoxelBox};
+use rvox_core::{ClassDef, FeatureSet, IntensityWindow, NeighbourUse, Neighbours, PixelClassifier, Volume, VoxelBox};
 use rvox_measure::{Axis, SliceRef};
 use rvox_train::{Compute, ScanSamples, Session, SessionEvent, TrainReport};
 use rvox_ui_analysis::{
     BrushTool, ClassView, ClassifierAction, ClassifierState, ClassifierView, FeaturesState, GroupCoverView, PaintIn, RunView, TrainingAction, TrainingState, TrainingView,
-    check_panel, classifier_panel, features_panel, training_panel,
+    check_panel, classifier_panel, features_panel, neighbours_advanced, training_panel,
 };
 use rvox_ui_help::tip;
 use rvox_ui_slice::{Brush, BrushEvent, OverlayLayer, SlicePaint, SliceViewOutput};
@@ -75,7 +75,7 @@ pub(in crate::app) struct Screen {
     /// Painted voxels outside the mask, for this state of the labels and of the mask.
     outside: std::cell::Cell<Option<(u64, u64, u64)>>,
     /// Classes and features of the last session, the start of the next one.
-    carried: Option<(Vec<ClassDef>, FeatureSet)>,
+    carried: Option<(Vec<ClassDef>, FeatureSet, Neighbours)>,
     /// The classifier of the project that the session has taken: name, version, hash.
     in_use: Option<(String, u32, String)>,
     /// Counters that change when the labels, the colours, the classifier or anything that
@@ -273,11 +273,15 @@ impl Screen {
     fn open(&mut self, volume: Volume, window: IntensityWindow, classifier: Option<&PixelClassifier>, target: Option<Target>) {
         self.close();
         let voxel = setup::voxel_um(&volume);
-        let (classes, features) =
-            self.carried.clone().unwrap_or_else(|| (setup::default_classes(), setup::feature_set(&setup::default_features_state(voxel))));
+        let (classes, features, neighbours) = self
+            .carried
+            .clone()
+            .unwrap_or_else(|| (setup::default_classes(), setup::feature_set(&setup::default_features_state(voxel)), Neighbours::default()));
         let name = target.as_ref().map_or_else(|| volume.meta.name.clone(), |t| t.scan.clone());
         self.features_ui = setup::features_state_of(&features, voxel);
-        self.session = Some(Session::new(&name, volume, classes, features, window));
+        let mut session = Session::new(&name, volume, classes, features, window);
+        session.set_neighbours(neighbours);
+        self.session = Some(session);
         self.input_rev += 1;
         if let Some(c) = classifier {
             self.apply_classifier(c);
@@ -462,7 +466,7 @@ impl Screen {
     /// Keep the classes and features for the next session.
     fn remember(&mut self) {
         if let Some(s) = &self.session {
-            self.carried = Some((s.classes().to_vec(), s.features().clone()));
+            self.carried = Some((s.classes().to_vec(), s.features().clone(), s.neighbours()));
         }
     }
 
@@ -784,6 +788,23 @@ impl Screen {
         self.repaint();
     }
 
+    /// "Use the neighbours" or its radius changed. The trees stay; the classes of the slices and
+    /// of the 3-D view are of the setting before.
+    fn set_neighbours(&mut self, change: impl FnOnce(&mut Neighbours)) {
+        let Some(session) = &mut self.session else { return };
+        let mut neighbours = session.neighbours();
+        change(&mut neighbours);
+        if neighbours == session.neighbours() {
+            return;
+        }
+        session.set_neighbours(neighbours);
+        self.forget_predictions();
+        self.remember();
+        self.message = None;
+        log::info!(target: rvox_session::STEP, "use the neighbours: {}", rvox_core::smoothing_words(neighbours.smoothing()));
+        self.repaint();
+    }
+
     /// The user ticked other features.
     fn set_features(&mut self) {
         let Some(session) = &mut self.session else { return };
@@ -841,6 +862,9 @@ impl Screen {
             strokes_not_trained: self.strokes_not_trained(),
             busy: self.training.is_some() || self.predicting.is_some(),
             run: self.training.filter(|t| t.elapsed() >= SHOW_RUN_AFTER).map(|_| RunView { label: "Training...".into(), fraction: None }),
+            smooth: session.neighbours().smoothing() > 0,
+            radius: session.neighbours().radius,
+            suggest_smooth: self.report.is_some() && session.neighbours().is_off(),
             ..Default::default()
         };
         if let Some(c) = session.classifier() {
@@ -1091,6 +1115,10 @@ pub(super) fn step(app: &mut RvoxApp, ui: &mut egui::Ui) {
         ui.separator();
         tip(ui.label(egui::RichText::new("Features").strong()), "train.features");
         features_part(app, ui);
+        ui.separator();
+        let view = view_of(app);
+        let action = neighbours_advanced(ui, &view);
+        act(app, action);
     });
 }
 
@@ -1118,9 +1146,10 @@ pub(super) fn check_step(app: &mut RvoxApp, ui: &mut egui::Ui) {
 fn classifier_line(classifier: &PixelClassifier, saved: Option<&rvox_core::ClassifierRef>) -> String {
     let n = classifier.classes.len();
     let classes = format!("{n} {}", if n == 1 { "class" } else { "classes" });
+    let smoothed = if classifier.neighbours.smoothing() > 0 { " \u{b7} smoothed" } else { "" };
     match saved {
-        Some(r) => format!("{} v{} \u{b7} {classes}", r.name, r.version),
-        None => format!("trained, not saved \u{b7} {classes}"),
+        Some(r) => format!("{} v{} \u{b7} {classes}{smoothed}", r.name, r.version),
+        None => format!("trained, not saved \u{b7} {classes}{smoothed}"),
     }
 }
 
@@ -1267,18 +1296,42 @@ fn act(app: &mut RvoxApp, action: Option<TrainingAction>) {
             app.state.info("To run the whole scan, click \"Count from the classifier result\".");
         }
         Some(TrainingAction::SaveVersion) => save_version(app),
-        Some(TrainingAction::CheckStrokes) => app.analysis.train.start_stroke_check(),
+        Some(TrainingAction::Smooth(on)) => {
+            app.analysis.train.set_neighbours(|n| n.mode = if on { NeighbourUse::Smooth } else { NeighbourUse::Off });
+        }
+        Some(TrainingAction::SmoothRadius(radius)) => app.analysis.train.set_neighbours(|n| n.radius = radius),
+        Some(TrainingAction::CheckStrokes) => {
+            let compute = super::compute(app);
+            app.analysis.train.start_stroke_check(&compute);
+        }
         Some(TrainingAction::ScoreScan) => {
             let scan = app.analysis.train.training_ui.score_scan.clone();
             let labels = scan.as_ref().zip(app.analysis.workspace.as_ref()).map(|(s, w)| w.store().labels_path(s));
             if let (Some(scan), Some(labels)) = (scan, labels) {
-                app.analysis.train.start_scan_check(&scan, labels);
+                let compute = super::compute(app);
+                let load = score_loader(app, &scan);
+                app.analysis.train.start_scan_check(&scan, labels, load, &compute);
             }
         }
         Some(TrainingAction::OnlyInside(on)) => app.analysis.mask.set_only_inside(on),
         Some(TrainingAction::CancelCheck) => app.analysis.train.cancel_check(),
         None => {}
     }
+}
+
+/// How a smoothed score loads another scan of the project: as "Run on all" does, with the mask
+/// of the project when the training is inside a mask.
+fn score_loader(app: &mut RvoxApp, scan: &str) -> Option<rvox_train::LoadScan> {
+    let inside = app.analysis.train.session.as_ref().is_some_and(|s| s.inside().is_some());
+    let workspace = app.analysis.workspace.as_ref()?;
+    let store = workspace.store();
+    let source = store.dataset_path(scan)?;
+    let voxel_um = store.dataset(scan).filter(|_| workspace.voxel_size_known(scan)).map(|d| d.voxel_um);
+    let rule = store.project().mask.map(|m| m.for_scan()).filter(|_| inside);
+    let mut load = app.state.effective_load_options();
+    load.preview = false;
+    let cache = if load.use_cache { app.state.ensure_cache() } else { None };
+    Some(Box::new(move |cancel| super::batch::load_scan(source, &load, cache.as_deref(), voxel_um, rule.as_ref(), cancel)))
 }
 
 /// The status line after a save, and whether it is a warning.

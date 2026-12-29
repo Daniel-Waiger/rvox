@@ -17,7 +17,7 @@ use super::count::job::{self, CountInput, CountProgress};
 use super::project;
 use super::train::grey;
 use rvox_cache::Cache;
-use rvox_core::{CancelToken, ClassifierRef, Decimation, LoadOptions, PixelClassifier, Progress, ReviewStatus, ThresholdRule};
+use rvox_core::{BitMask, CancelToken, ClassifierRef, Decimation, LoadOptions, PixelClassifier, Progress, ReviewStatus, ThresholdRule};
 use rvox_count::{CountSettings, Method, ObjectTable};
 use rvox_loader::LoadSource;
 use rvox_project::{MASK_NAME, ResultStatus};
@@ -278,6 +278,63 @@ fn side_file(labels: &Path) -> PathBuf {
     labels.with_file_name(format!("labels-run{}-{}.rvseg", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)))
 }
 
+/// A scan of the project as the window would open it: loaded, with the voxel size of the
+/// project and its mask, and its grey levels. An error comes with what could not be done.
+type Loaded = (rvox_core::Volume, Option<Arc<BitMask>>, Option<rvox_train::GreyProfile>);
+type LoadError = (&'static str, rvox_core::Error);
+
+#[allow(clippy::too_many_arguments)]
+fn load_parts(
+    source: LoadSource,
+    load: &LoadOptions,
+    cache: Option<&Cache>,
+    voxel_um: Option<[f64; 3]>,
+    rule: Option<&ThresholdRule>,
+    cancel: &CancelToken,
+    progress: &Progress,
+    loaded_now: &AtomicBool,
+) -> Result<Loaded, LoadError> {
+    let loaded = rvox_loader::load_blocking(&source, load, cache, cancel, progress, &mut |_, _| {})
+        .map_err(|e| ("the scan cannot be loaded", e))?;
+    loaded_now.store(true, Ordering::Relaxed);
+    let grey = grey::of_volume(&loaded.volume, &loaded.histogram);
+    let mut volume = loaded.volume;
+    // The voxel size of the project, as the window sets it on an open scan.
+    if let Some(voxel) = voxel_um {
+        let voxel = project::loaded_voxel_um(voxel, volume.meta.decimation);
+        volume.set_spacing_um(voxel).map_err(|e| ("the voxel size of the project cannot be used", e))?;
+        volume.meta.spacing_known = true;
+    }
+    let mask = match rule {
+        Some(rule) => {
+            let built = rvox_proc::build_mask(&volume, rule, Some(&loaded.histogram), cancel, &|_| {})
+                .map_err(|e| ("the mask cannot be made", e))?;
+            if let Some(why) = built.plain_because {
+                // The plain threshold would give another count than the rule says.
+                return Err(("the clean-up of the mask was not possible", rvox_core::Error::other(why)));
+            }
+            Some(Arc::new(built.outcome.mask))
+        }
+        None => None,
+    };
+    Ok((volume, mask, grey))
+}
+
+/// A scan and its mask, for a score of a smoothed classifier on another scan.
+pub(super) fn load_scan(
+    source: PathBuf,
+    load: &LoadOptions,
+    cache: Option<&Cache>,
+    voxel_um: Option<[f64; 3]>,
+    rule: Option<&ThresholdRule>,
+    cancel: &CancelToken,
+) -> rvox_core::Result<(rvox_core::Volume, Option<BitMask>)> {
+    let source = LoadSource::Path(source);
+    let (volume, mask, _) =
+        load_parts(source, load, cache, voxel_um, rule, cancel, &Progress::default(), &AtomicBool::new(false)).map_err(|(_, e)| e)?;
+    Ok((volume, mask.map(Arc::unwrap_or_clone)))
+}
+
 fn count_one(plan: &Plan, item: &Item, cancel: &CancelToken, now: &Now) -> Result<Counted, Stop> {
     let labels = item.labels.clone().map_err(Stop::Failed)?;
     if !item.source.exists() {
@@ -285,30 +342,9 @@ fn count_one(plan: &Plan, item: &Item, cancel: &CancelToken, now: &Now) -> Resul
         return Err(Stop::Failed(why));
     }
     let source = LoadSource::Path(item.source.clone());
-    let loaded = rvox_loader::load_blocking(&source, &plan.load, plan.cache.as_deref(), cancel, &now.load, &mut |_, _| {})
-        .map_err(|e| stop(cancel, "the scan cannot be loaded", e))?;
-    now.loaded.store(true, Ordering::Relaxed);
-    let grey = grey::of_volume(&loaded.volume, &loaded.histogram);
-    let mut volume = loaded.volume;
-    // The voxel size of the project, as the window sets it on an open scan.
-    if let Some(voxel) = item.voxel_um {
-        let voxel = project::loaded_voxel_um(voxel, volume.meta.decimation);
-        volume.set_spacing_um(voxel).map_err(|e| stop(cancel, "the voxel size of the project cannot be used", e))?;
-        volume.meta.spacing_known = true;
-    }
+    let load = load_parts(source, &plan.load, plan.cache.as_deref(), item.voxel_um, plan.mask.as_ref(), cancel, &now.load, &now.loaded);
+    let (volume, mask, grey) = load.map_err(|(what, e)| stop(cancel, what, e))?;
     let step = volume.meta.decimation.max(1);
-    let mask = match &plan.mask {
-        Some(rule) => {
-            let built = rvox_proc::build_mask(&volume, rule, Some(&loaded.histogram), cancel, &|_| {})
-                .map_err(|e| stop(cancel, "the mask cannot be made", e))?;
-            if let Some(why) = built.plain_because {
-                // The plain threshold would give another count than the rule says.
-                return Err(Stop::Failed(Failure::new("the clean-up of the mask was not possible", why)));
-            }
-            Some(Arc::new(built.outcome.mask))
-        }
-        None => None,
-    };
     let side = side_file(&labels);
     let input = CountInput {
         volume,
@@ -551,6 +587,9 @@ fn dialog_view(app: &RvoxApp, ready: &Ready) -> RunAllView {
     }
     if let Decimation::Fixed(step @ 2..) = app.state.settings.load_options.decimation {
         notes.push(format!("Load options are set to step {step}: the scans are counted at reduced resolution."));
+    }
+    if let Some(radius) = ready.classifier.as_ref().map(|(_, m)| m.neighbours.smoothing()).filter(|&r| r > 0) {
+        notes.push(format!("Use the neighbours: the results are {}.", rvox_core::smoothing_words(radius)));
     }
     let trained_on = ready.classifier.as_ref().map(|(_, m)| m.training.datasets.as_slice()).unwrap_or_default();
     let references = grey::references(w, trained_on);
@@ -972,6 +1011,7 @@ mod tests {
             },
             trained_voxel_um: 5.0,
             training: TrainingInfo::default(),
+            neighbours: Default::default(),
         }
     }
 

@@ -45,6 +45,8 @@ pub struct ExportSpec {
     pub classes: Vec<ClassDef>,
     /// Name and version of the classifier, when it is a stored one.
     pub classifier: Option<(String, u32)>,
+    /// Radius of "Smooth the result" of the classes; 0: not smoothed.
+    pub smoothing: u32,
     /// The prediction was made with the classifier in force.
     pub current: bool,
     /// The box of voxels that have a class; all others are 0. `None`: every voxel has one.
@@ -140,6 +142,7 @@ fn info(spec: &ExportSpec) -> serde_json::Value {
         "program_version": env!("CARGO_PKG_VERSION"),
         "prediction_current": spec.current,
         "classifier": spec.classifier.as_ref().map(|(name, version)| serde_json::json!({ "name": name, "version": version })),
+        "smooth_the_result_radius_voxels": spec.smoothing,
         "size_voxels_xyz": spec.dims.as_array(),
         "voxel_size_um_xyz": spec.spacing_um,
         "decimation_step": spec.step,

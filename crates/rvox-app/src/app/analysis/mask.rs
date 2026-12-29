@@ -73,7 +73,7 @@ pub(super) struct Built {
 struct InUse {
     built: Arc<Built>,
     stored: MaskRule,
-    /// "Otsu, above 96, 18 % kept", with dots.
+    /// "Otsu, from 97, 18 % kept", with dots.
     words: String,
 }
 
@@ -789,7 +789,7 @@ mod tests {
     #[test]
     fn the_line_of_the_step() {
         let otsu = ThresholdRule::auto(ThresholdMethod::Otsu, Keep::Above);
-        assert_eq!(words_of(&otsu, KeptRange { min: 97, max: 255 }, 0.181), "Otsu \u{b7} above 96 \u{b7} 18 % kept");
+        assert_eq!(words_of(&otsu, KeptRange { min: 97, max: 255 }, 0.181), "Otsu \u{b7} from 97 \u{b7} 18 % kept");
     }
 
     #[test]

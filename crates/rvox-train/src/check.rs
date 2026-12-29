@@ -226,8 +226,12 @@ pub(crate) struct OwnRows<'a> {
     pub stroke_of_row: &'a [u32],
 }
 
+/// The class that a forest gives each of the named rows of the open scan.
+pub(crate) type Answers<'a> = dyn Fn(&Forest, &[usize]) -> Result<Vec<usize>> + 'a;
+
 /// Train on all but the held-out strokes, `folds` times, and classify the held-out rows.
 /// `others`: rows of other scans, which are in every training. `progress` counts the folds.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn held_out(
     own: OwnRows<'_>,
     others: &[&ScanSamples],
@@ -236,8 +240,7 @@ pub(crate) fn held_out(
     opts: &TrainOptions,
     cancel: &CancelToken,
     progress: &rvox_core::Progress,
-    // The class that a forest gives each of the named rows of this scan.
-    answers: &dyn Fn(&Forest, &[usize]) -> Result<Vec<usize>>,
+    answers: &Answers<'_>,
 ) -> Result<Score> {
     let started = std::time::Instant::now();
     let strokes = own.stroke_of_row.iter().max().map_or(0, |&m| m as usize + 1);

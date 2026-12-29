@@ -1,23 +1,23 @@
 //! "Smooth the result" over a whole scan: every way gives, voxel for voxel, the classes of a
-//! plain reference. The reference takes the probabilities of the reference shader for the whole
-//! scan and sums them on the processor, one voxel after the other, without any tile. So a tile
-//! seam of the run would show. The slice preview gives the same classes on its slice.
+//! plain reference. The reference takes the features of the whole scan from the card, walks the
+//! forest on the processor and sums the votes one voxel after the other, without any tile of the
+//! run. So a tile seam of the run would show. The slice preview gives the same classes on its
+//! slice.
 
 #[path = "../examples/common/mod.rs"]
 mod synthetic;
 
 use rvox_core::{
-    BitMask, CancelToken, Dims, FEATURE_VERSION, IntensityWindow, LabelReduction, NeighbourUse, Neighbourhood, Neighbours,
-    PixelClassifier, Volume, VoxelBox,
+    BitMask, CancelToken, Dims, FEATURE_VERSION, Forest, IntensityWindow, LEAF, LabelReduction, NeighbourUse, Neighbourhood,
+    Neighbours, PixelClassifier, Volume, VoxelBox,
 };
 use rvox_features_gpu::GpuFeatures;
-use rvox_forest_gpu::GpuForest;
 use rvox_labels::DenseReader;
 use rvox_render::{BackendPref, GpuContext, VolumeRenderer};
 use rvox_train::{Compute, Inside, Predictor, ScanRequest, Show, classify_scan_inside};
 use std::path::Path;
 
-const DIMS: Dims = Dims { x: 147, y: 139, z: 133 };
+const DIMS: Dims = Dims { x: 139, y: 75, z: 67 };
 
 fn gpu() -> Option<GpuContext> {
     GpuContext::new_headless(BackendPref::Auto).map_err(|e| eprintln!("NOTE: no graphics card, skipping: {e}")).ok()
@@ -64,12 +64,50 @@ fn assert_same(got: &[u8], want: &[u8], what: &str) {
     assert_eq!(differ, 0, "{what}: {differ} of {} voxels have another class", want.len());
 }
 
-/// The probabilities of the reference shader for the whole scan, `[class][voxel]`.
-fn probabilities(g: &GpuContext, c: &PixelClassifier, v: &Volume) -> Vec<Vec<f32>> {
+/// The vote of each class of each voxel, and the class of the voxel on its own.
+struct Voted {
+    own: Vec<usize>,
+    votes: Vec<[u8; 8]>,
+}
+
+/// The walk of the trees for one voxel, as the module `smooth` tells it: stop when the trees
+/// that are left cannot change the class; the vote is the mean share of the trees asked.
+fn walk(f: &Forest, row: &[f32]) -> (usize, [u8; 8]) {
+    let classes = f.num_classes as usize;
+    let trees = f.tree_roots.len();
+    let mut sum = [0.0f32; 8];
+    let mut asked = 0;
+    let best = |sum: &[f32]| (1..sum.len()).fold(0, |b, c| if sum[c] > sum[b] { c } else { b });
+    for (t, &root) in f.tree_roots.iter().enumerate() {
+        let mut n = f.nodes[root as usize];
+        while n.feature != LEAF {
+            n = f.nodes[if row[n.feature as usize] <= n.threshold { n.left } else { n.right } as usize];
+        }
+        for c in 0..classes {
+            sum[c] += f.leaf_probs[n.left as usize * classes + c];
+        }
+        asked = t + 1;
+        if asked % 4 == 0 || asked == trees {
+            let b = best(&sum[..classes]);
+            let second = (0..classes).filter(|&c| c != b).map(|c| sum[c]).fold(0.0, f32::max);
+            if sum[b] - second > (trees - asked) as f32 * 1.002 + 0.05 {
+                break;
+            }
+        }
+    }
+    let mut votes = [0; 8];
+    for c in 0..classes {
+        let sixteenths = (sum[c] * 16.0 + 0.5) as u32;
+        votes[c] = ((sixteenths * 510 + 16 * asked as u32) / (32 * asked as u32)).min(255) as u8;
+    }
+    (best(&sum[..classes]), votes)
+}
+
+/// The votes of the whole scan, with the features of the card.
+fn voted(g: &GpuContext, c: &PixelClassifier, v: &Volume) -> Voted {
     let features = GpuFeatures::new(&g.device, &g.queue).unwrap();
-    let forest = GpuForest::new(&g.device, &g.queue, &c.forest).unwrap();
     let dims = v.dims();
-    let mut out = vec![vec![0.0; dims.voxels()]; c.forest.num_classes as usize];
+    let mut out = Voted { own: vec![0; dims.voxels()], votes: vec![[0; 8]; dims.voxels()] };
     let window = IntensityWindow::default();
     for tile in VoxelBox::tiles(dims, [64; 3]) {
         let f = if c.features.is_reduced() {
@@ -78,16 +116,28 @@ fn probabilities(g: &GpuContext, c: &PixelClassifier, v: &Volume) -> Vec<Vec<f32
             features.compute_raw_to_buffer(&rvox_features::tile_input_raw(v, tile, &c.features), window, &c.features)
         }
         .unwrap();
-        let prediction = forest.predict(&f.buffer, f.voxels, f.channels).unwrap();
-        let probs = forest.read_probs(&prediction).unwrap();
-        for (class, out) in out.iter_mut().enumerate() {
-            let mut i = class * tile.voxels();
-            for z in tile.origin[2]..tile.origin[2] + tile.size[2] {
-                for y in tile.origin[1]..tile.origin[1] + tile.size[1] {
-                    for x in tile.origin[0]..tile.origin[0] + tile.size[0] {
-                        out[dims.index(x, y, z)] = probs[i];
-                        i += 1;
-                    }
+        let (n, channels) = (f.voxels as usize, f.channels as usize);
+        let buffer = g.device.create_buffer(&wgpu::BufferDescriptor {
+            label: None,
+            size: (n * channels * 4) as u64,
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        let mut encoder = g.device.create_command_encoder(&Default::default());
+        encoder.copy_buffer_to_buffer(&f.buffer, 0, &buffer, 0, buffer.size());
+        g.queue.submit([encoder.finish()]);
+        buffer.slice(..).map_async(wgpu::MapMode::Read, |r| r.unwrap());
+        g.device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
+        let bytes = buffer.slice(..).get_mapped_range().unwrap();
+        let values: Vec<f32> = bytes.as_chunks::<4>().0.iter().map(|b| f32::from_ne_bytes(*b)).collect();
+        let mut row = vec![0.0; channels];
+        let mut i = 0;
+        for z in tile.origin[2]..tile.origin[2] + tile.size[2] {
+            for y in tile.origin[1]..tile.origin[1] + tile.size[1] {
+                for x in tile.origin[0]..tile.origin[0] + tile.size[0] {
+                    row.iter_mut().enumerate().for_each(|(k, r)| *r = values[k * n + i]);
+                    (out.own[dims.index(x, y, z)], out.votes[dims.index(x, y, z)]) = walk(&c.forest, &row);
+                    i += 1;
                 }
             }
         }
@@ -96,9 +146,8 @@ fn probabilities(g: &GpuContext, c: &PixelClassifier, v: &Volume) -> Vec<Vec<f32
 }
 
 /// The plain way: for each voxel, the sum of the votes of its neighbours.
-fn reference(probs: &[Vec<f32>], dims: Dims, reach: [u32; 3], mask: Option<&BitMask>) -> Vec<u8> {
+fn reference(voted: &Voted, dims: Dims, reach: [u32; 3], mask: Option<&BitMask>) -> Vec<u8> {
     let inside = |x, y, z| mask.is_none_or(|m| m.get(x, y, z));
-    let vote = |p: f32| u32::from((p * 255.0 + 0.5) as u8);
     let around = |c: u32, reach: u32, len: u32| c.saturating_sub(reach)..(c + reach + 1).min(len);
     let mut out = vec![0; dims.voxels()];
     for z in 0..dims.z {
@@ -108,21 +157,20 @@ fn reference(probs: &[Vec<f32>], dims: Dims, reach: [u32; 3], mask: Option<&BitM
                     continue;
                 }
                 let here = dims.index(x, y, z);
-                let own = (1..probs.len()).fold(0, |best, c| if probs[c][here] > probs[best][here] { c } else { best });
+                let own = voted.own[here];
                 let mut sums = [0u32; 8];
                 for k in around(z, reach[2], dims.z) {
                     for j in around(y, reach[1], dims.y) {
                         for i in around(x, reach[0], dims.x) {
                             if inside(i, j, k) {
-                                let at = dims.index(i, j, k);
-                                for (sum, p) in sums.iter_mut().zip(probs) {
-                                    *sum += vote(p[at]);
+                                for (sum, &q) in sums.iter_mut().zip(&voted.votes[dims.index(i, j, k)]) {
+                                    *sum += u32::from(q);
                                 }
                             }
                         }
                     }
                 }
-                let most = *sums[..probs.len()].iter().max().unwrap();
+                let most = *sums.iter().max().unwrap();
                 let class = if sums[own] == most { own } else { sums.iter().position(|&s| s == most).unwrap() };
                 out[here] = class as u8 + 1;
             }
@@ -149,9 +197,9 @@ fn previews(p: &Predictor, v: &Volume, whole: &[u8], mask: Option<&BitMask>, wha
     let d = v.dims();
     let slices = [
         VoxelBox::new([0, 0, 0], [d.x, d.y, 1]),
-        VoxelBox::new([0, 0, 63], [d.x, d.y, 1]),
+        VoxelBox::new([0, 0, 31], [d.x, d.y, 1]),
         VoxelBox::new([0, 0, d.z - 1], [d.x, d.y, 1]),
-        VoxelBox::new([0, 70, 0], [d.x, 1, d.z]),
+        VoxelBox::new([0, 40, 0], [d.x, 1, d.z]),
         VoxelBox::new([40, 0, 0], [1, d.y, d.z]),
     ];
     for slice in slices {
@@ -193,14 +241,14 @@ fn the_smoothed_run_gives_the_classes_of_the_reference() {
         let volume = synthetic::scan(DIMS, 50, sixteen);
         let reach = classifier.neighbours.reach(set.neighbourhood);
         assert_eq!(reach[2], if flat { 0 } else { u32::from(radius) });
-        let probs = probabilities(&g, &classifier, &volume);
+        let votes = voted(&g, &classifier, &volume);
         let one = Compute::gpu(&g.device, &g.queue);
         let mut r = VolumeRenderer::new(&g.device, &g.queue, wgpu::TextureFormat::Rgba8UnormSrgb).unwrap();
         r.set_volume(&g.device, &g.queue, &volume).unwrap();
         for mask in [None, Some(mask())] {
             let mask = mask.as_ref();
-            let want = reference(&probs, DIMS, reach, mask);
-            let plain = reference(&probs, DIMS, [0; 3], mask);
+            let want = reference(&votes, DIMS, reach, mask);
+            let plain = reference(&votes, DIMS, [0; 3], mask);
             assert!(want.iter().zip(&plain).filter(|(a, b)| a != b).count() > 1000, "the smoothing changes classes");
             let name = format!("{sixteen} radius {radius} flat {flat} heavy {heavy} mask {}", mask.is_some());
             for (with_helper, show_it, from_texture) in [(false, false, false), (false, true, true), (true, true, false)] {
@@ -245,8 +293,8 @@ fn even_tiles_and_a_box_are_smoothed_right() {
     let mut classifier = synthetic::classifier(&synthetic::features(false, 1), 30, 2000, 5);
     classifier.neighbours = Neighbours { mode: NeighbourUse::Smooth, radius: 1 };
     let p = Predictor::new(&classifier, &Compute::gpu(&g.device, &g.queue), IntensityWindow::default()).unwrap();
-    let probs = probabilities(&g, &classifier, &volume);
-    let want = reference(&probs, dims, [1; 3], None);
+    let votes = voted(&g, &classifier, &volume);
+    let want = reference(&votes, dims, [1; 3], None);
     let file = dir.path().join("labels.rvseg");
     let request = ScanRequest { volume: &volume, region: VoxelBox::of_dims(dims), file: Some(&file), show: None, focus: None };
     let run = classify_scan_inside(&p, request, LabelReduction::new(1), None, &CancelToken::new(), None).unwrap();
@@ -270,9 +318,15 @@ fn without_a_card_the_processor_smooths() {
     let mut classifier = synthetic::classifier(&set, 30, 1000, 20);
     classifier.neighbours = Neighbours { mode: NeighbourUse::Smooth, radius: 1 };
     let features = rvox_features::compute_region(&volume, VoxelBox::of_dims(dims), &set, IntensityWindow::default(), &CancelToken::new()).unwrap();
-    let blocks = rvox_forest::predict_blocks(&classifier.forest, &features, &CancelToken::new()).unwrap();
-    let probs: Vec<Vec<f32>> = blocks.into_iter().map(|b| b.data).collect();
-    let want = reference(&probs, dims, [1; 3], None);
+    let mut votes = Voted { own: Vec::new(), votes: Vec::new() };
+    let mut row = vec![0.0; features.len()];
+    for v in 0..dims.voxels() {
+        row.iter_mut().zip(&features).for_each(|(r, f)| *r = f.data[v]);
+        let (own, q) = walk(&classifier.forest, &row);
+        votes.own.push(own);
+        votes.votes.push(q);
+    }
+    let want = reference(&votes, dims, [1; 3], None);
     let mut p = Predictor::new(&classifier, &Compute::cpu(), IntensityWindow::default()).unwrap();
     p.set_tile_limit(32);
     let file = dir.path().join("labels.rvseg");

@@ -7,9 +7,10 @@
 //
 // CHANNELS, CLASSES, TREES, VOTES and WORDS are written in front of this text by `forest.rs`.
 //
-// With VOTES (for "Smooth the result") every tree is walked and the result is not one class but
-// the votes of each voxel: WORDS words of 4 bytes, byte 0 the class of the voxel (index + 1),
-// byte 1 + c the share of the trees for class c, `round(255 * sum[c] / TREES)`.
+// With VOTES (for "Smooth the result") the result is not one class but the votes of each voxel:
+// WORDS words of 4 bytes, byte 0 the class of the voxel (index + 1), byte 1 + c the share of
+// class c among the trees that were asked, out of 255. See `tree_votes` in `smooth.rs`, which
+// gives the same bytes on the processor.
 
 struct Params {
     size: vec3<u32>,   // voxels of the tile
@@ -94,7 +95,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
                 second = sum[c];
             }
         }
-        clear = !VOTES && first - max(second, 0.0) > f32(TREES - t) * 1.002 + 0.05;
+        clear = first - max(second, 0.0) > f32(TREES - t) * 1.002 + 0.05;
     }
     if (!clear) {
         // Two classes are nearly equal: decide with the same division as the reference.
@@ -118,7 +119,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
                 at_word++;
                 word = 0u;
             }
-            word |= u32(min(sum[c] / f32(TREES), 1.0) * 255.0 + 0.5) << (8u * byte);
+            // Whole numbers after this line, so that the processor gets the same byte:
+            // sixteenths of the sum, then `round(255 * sum / t)` with `t` trees asked.
+            let sixteenths = u32(sum[c] * 16.0 + 0.5);
+            word |= min((sixteenths * 510u + 16u * t) / (32u * t), 255u) << (8u * byte);
         }
         atomicStore(&labels[at_word], word);
         return;

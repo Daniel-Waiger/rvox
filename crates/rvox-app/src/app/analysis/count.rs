@@ -773,7 +773,8 @@ pub(super) fn classifier_for_count(analysis: &super::Analysis) -> Option<(&Pixel
     let saved = analysis.classifier.as_ref();
     match analysis.train.model().0 {
         // The same trees as the stored version: it is that version.
-        Some(model) => match saved.filter(|(_, c)| c.forest == model.forest) {
+        // The same trees and the same use of the neighbours: it is that version.
+        Some(model) => match saved.filter(|(_, c)| c.forest == model.forest && c.neighbours.smoothing() == model.neighbours.smoothing()) {
             Some((r, c)) => Some((c, Some(r))),
             None => Some((model, None)),
         },
@@ -781,10 +782,11 @@ pub(super) fn classifier_for_count(analysis: &super::Analysis) -> Option<(&Pixel
     }
 }
 
-/// The stored version with these trees, when the classifier in use is that one.
-fn saved_version_of(in_use: Option<&(ClassifierRef, PixelClassifier)>, forest: Option<&rvox_core::Forest>) -> Option<Method> {
+/// The stored version with these trees and this smoothing, when the classifier in use is that
+/// one.
+fn saved_version_of(in_use: Option<&(ClassifierRef, PixelClassifier)>, forest: Option<&rvox_core::Forest>, smoothing: u32) -> Option<Method> {
     let (reference, c) = in_use?;
-    (Some(&c.forest) == forest).then(|| Method::Classifier(reference.clone()))
+    (Some(&c.forest) == forest && c.neighbours.smoothing() == smoothing).then(|| Method::Classifier(reference.clone()))
 }
 
 fn start_count(app: &mut RvoxApp, ctx: &egui::Context) {
@@ -1070,6 +1072,7 @@ fn finish_count(app: &mut RvoxApp, done: CountJob, result: rvox_core::Result<Cou
     {
         // Objects made again from the same classes are of the same class.
         table.set_counted_class(&old.table.summary().counted_class.clone());
+        table.set_smoothing(old.table.summary().smoothing);
         // The label file stays with the new table, and so do the decisions of the user.
         temp = old.temp;
         old.temp = false;
@@ -1254,7 +1257,7 @@ fn save(app: &mut RvoxApp) {
         return;
     };
     let method = match (s.shown, &s.other) {
-        (Shown::Other, Some(o)) => match o.method.clone().or_else(|| saved_version_of(app.analysis.classifier.as_ref(), o.forest.as_deref())) {
+        (Shown::Other, Some(o)) => match o.method.clone().or_else(|| saved_version_of(app.analysis.classifier.as_ref(), o.forest.as_deref(), o.table.summary().smoothing)) {
             Some(method) => method,
             None => {
                 app.state.info("Save the classifier first (step 2, Train). Then click Save result.");
@@ -1948,6 +1951,11 @@ fn method_line(s: &Screen, chosen: Option<&str>) -> String {
                 Some(Method::Classifier(c)) => format!("the classifier {} v{}", c.name, c.version),
                 None => "the classifier of this session, which is not saved".to_string(),
             };
+            // How its classes were made.
+            let made = match o.table.summary().smoothing {
+                0 => made,
+                radius => format!("{made}, {}", rvox_core::smoothing_words(radius)),
+            };
             let made = match rvox_core::ThresholdRule::from_text(&o.mask) {
                 Some(rule) if matches!(o.method, Some(Method::Mask)) => format!("{made} ({})", rule.words()),
                 Some(rule) => format!("{made}, inside the mask ({})", rule.words()),
@@ -2017,7 +2025,7 @@ fn save_blocked(analysis: &super::Analysis) -> Option<String> {
         );
     }
     let unsaved = s.shown == Shown::Other
-        && s.other.as_ref().is_some_and(|o| o.method.is_none() && saved_version_of(analysis.classifier.as_ref(), o.forest.as_deref()).is_none());
+        && s.other.as_ref().is_some_and(|o| o.method.is_none() && saved_version_of(analysis.classifier.as_ref(), o.forest.as_deref(), o.table.summary().smoothing).is_none());
     unsaved.then(|| "Not stored: the classifier is not saved. Save it in step 2, Train. Then click Save result.".to_string())
 }
 

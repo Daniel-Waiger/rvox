@@ -178,6 +178,7 @@ fn stand_in_classifier() -> PixelClassifier {
         },
         trained_voxel_um: VOXEL_UM,
         training: TrainingInfo::default(),
+        neighbours: Default::default(),
     }
 }
 

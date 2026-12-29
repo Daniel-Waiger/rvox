@@ -927,6 +927,7 @@ mod tests {
             },
             trained_voxel_um: 2.5,
             training: TrainingInfo::default(),
+            neighbours: Default::default(),
         };
         let s = serde_json::to_string(&c).unwrap();
         assert_eq!(serde_json::from_str::<PixelClassifier>(&s).unwrap(), c);

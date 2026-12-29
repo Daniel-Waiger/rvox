@@ -1,8 +1,11 @@
 //! "Smooth the result": each voxel takes the class that its neighbourhood supports most.
 //!
-//! **What is smoothed.** The votes of the trees, not the class numbers. Every tree of the
-//! forest gives the voxel a share for each class; their mean is the probability `p[c]` of class
-//! `c`. It is kept as one byte, the vote `q[c] = round(255 * p[c])`.
+//! **What is smoothed.** The votes of the trees, not the class numbers. A voxel asks the trees
+//! of the forest in order and stops, as it does without smoothing, when the trees that are left
+//! cannot change its own class (a look every 4 trees). Every tree asked gives a share for each
+//! class; the vote of class `c` is the mean share of the trees asked, kept as one byte:
+//! `q[c] = round(255 * sum[c] / trees asked)`. The stop saves about half of the trees; to walk
+//! all of them made a run over a whole scan 70 % slower.
 //!
 //! **The formula.** `score[c] = sum of q[c] over the neighbourhood`, and the voxel takes the
 //! class with the largest score. The neighbourhood is a box of `2 r + 1` voxels on a side
@@ -19,12 +22,48 @@
 //! (here) give the same class for every voxel.
 
 use rayon::prelude::*;
-use rvox_core::{BitMask, Dims, VoxelBox};
+use rvox_core::{BitMask, BlockF32, Dims, Forest, LEAF, VoxelBox};
 
 /// The vote of a probability: `round(255 * p)`.
 pub(crate) fn quantize(p: f32) -> u8 {
     // `as` cuts the fraction and gives 0 for a value that is not a number.
     (p.clamp(0.0, 1.0) * 255.0 + 0.5) as u8
+}
+
+/// Trees between two looks at the lead (`LOOK` of `forest.wgsl`).
+const LOOK: usize = 4;
+
+/// The class (index + 1) of one row of features on its own, and its votes into `votes` (one
+/// byte for each class): the walk of `scan/forest.wgsl`, step for step.
+pub(crate) fn tree_votes(forest: &Forest, row: &[f32], sum: &mut [f32], votes: &mut [u8]) -> u8 {
+    let classes = sum.len();
+    let trees = forest.tree_roots.len();
+    sum.fill(0.0);
+    let mut asked = 0;
+    let mut best = 0;
+    while asked < trees {
+        for &root in &forest.tree_roots[asked..(asked + LOOK).min(trees)] {
+            let mut node = forest.nodes[root as usize];
+            while node.feature != LEAF {
+                let left = row[node.feature as usize] <= node.threshold;
+                node = forest.nodes[if left { node.left } else { node.right } as usize];
+            }
+            let at = node.left as usize * classes;
+            sum.iter_mut().zip(&forest.leaf_probs[at..at + classes]).for_each(|(s, p)| *s += p);
+        }
+        asked = (asked + LOOK).min(trees);
+        best = (1..classes).fold(0, |best, c| if sum[c] > sum[best] { c } else { best });
+        let second = (0..classes).filter(|&c| c != best).map(|c| sum[c]).fold(0.0, f32::max);
+        if sum[best] - second > (trees - asked) as f32 * 1.002 + 0.05 {
+            break;
+        }
+    }
+    let t = asked as u32;
+    for (q, s) in votes.iter_mut().zip(sum) {
+        let sixteenths = (*s * 16.0 + 0.5) as u32;
+        *q = ((sixteenths * 510 + 16 * t) / (32 * t)).min(255) as u8;
+    }
+    (best + 1) as u8
 }
 
 /// The box that votes for the voxels of `tile`: `tile` grown by `reach` on each axis, cut to
@@ -60,6 +99,29 @@ impl Votes {
         let mut votes = vec![0; classes * n];
         for (c, out) in votes.chunks_exact_mut(n.max(1)).enumerate() {
             out.iter_mut().enumerate().for_each(|(v, q)| *q = quantize(p(c, v)));
+        }
+        Self { at, classes, own, votes }
+    }
+
+    /// From the features of the box, on the processor.
+    pub fn from_features(at: VoxelBox, forest: &Forest, features: &[BlockF32]) -> Self {
+        let (n, classes) = (at.voxels(), forest.num_classes as usize);
+        // Own class and votes of each voxel, side by side.
+        let mut all = vec![0u8; n * (classes + 1)];
+        all.par_chunks_mut(classes + 1).enumerate().for_each_init(
+            || (vec![0.0; features.len()], vec![0.0; classes]),
+            |(row, sum), (v, out)| {
+                row.iter_mut().zip(features).for_each(|(r, f)| *r = f.data[v]);
+                let (own, votes) = out.split_at_mut(1);
+                own[0] = tree_votes(forest, row, sum, votes);
+            },
+        );
+        let own = all.chunks_exact(classes + 1).map(|v| v[0]).collect();
+        let mut votes = vec![0; classes * n];
+        for (v, bytes) in all.chunks_exact(classes + 1).enumerate() {
+            for c in 0..classes {
+                votes[c * n + v] = bytes[1 + c];
+            }
         }
         Self { at, classes, own, votes }
     }
