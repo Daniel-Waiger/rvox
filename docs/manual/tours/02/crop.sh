@@ -14,9 +14,9 @@ fi
 VIEW="0.12 0.02 0.88 0.98"
 ann $OUT/crop-section.png 02e crop-section -- \
   "text:Add+crop.add.freeform;side=left" "crop.undo;side=right" "crop.list;side=left" "crop.name;side=right" "crop.remove;side=right" \
+  "crop.show;side=left" "crop.look.all+crop.look.inside;side=right" "crop.save+crop.save-all;side=right" \
   "text:\"Lengths in\"+crop.unit;side=right;dw=159" "crop.centre.x+crop.centre.z;side=right" "crop.size.x+crop.size.z;side=right" "crop.angles.x+crop.angles.z;side=right" \
-  "crop.circular;side=left" "crop.fit-volume+crop.reset-turn;side=right" "crop.show;side=left" \
-  "crop.look.all+crop.look.inside;side=right" "crop.save+crop.save-all;side=right"
+  "crop.circular;side=left" "crop.fit-volume+crop.reset-turn;side=right"
 ann $OUT/crop-handles.jpg 02e crop-all crop $VIEW -- "crop.handle.move;side=top" "crop.handle.y-min;side=left" "crop.handle.turn-z;side=right"
 gallery $OUT/crop-look.jpg 02e 3 "All|Dim outside|Only inside" "$VIEW" crop-all crop-dim crop-inside
 pair $OUT/crop-turn.jpg 02e crop-all crop-turn "Before" "During the drag of a ring" $VIEW

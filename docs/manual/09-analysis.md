@@ -785,7 +785,7 @@ NOTE: The program does not export class probabilities.
 <a id="count"></a>
 ## Step 4, Count
 
-**In short:** Count the particles of the open scan on the **3D view** tab. Pick them with the mouse, or count them from the classifier result. The sections **Pick**, **Count** and **Review** are below the **Camera** section.
+**In short:** The step **4 Count** counts the particles of the open scan. Count them from the classifier result, or pick them with the mouse in the 3D view.
 
 **Details**
 
@@ -803,7 +803,7 @@ There are two ways to count:
 
 **In short:** Click **By hand** in the step **Count**. Pick particles in the 3D view with the wand or the spray. Then **Find all like these** finds more.
 
-1. On the **3D view** tab, set **Mode** in the **Render** section so that you see the particles. **Isosurface** works well. See [Mode](02-3d-view.md#render.mode).
+1. On the **3D view** tab, set **Mode** in the **Render** section so that you see the particles. Then go back to the **Analysis** tab. **Isosurface** works well. See [Mode](02-3d-view.md#render.mode).
 2. Click **Wand** and click a few particles. Or click **Spray** and drag over many particles.
 3. Click **Find all like these**.
 4. Click **Erase** and click the objects that are wrong.

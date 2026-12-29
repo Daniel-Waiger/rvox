@@ -17,6 +17,7 @@ section "Dataset" close
 section "Render" close
 section "Colours" close
 section "Crop region" open
+fold crop open
 camera iso
 wait settled
 click crop.add.box

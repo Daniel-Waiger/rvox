@@ -2368,7 +2368,7 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
 name = "rvox-anim"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "glam",
  "rvox-core",
@@ -2378,7 +2378,7 @@ dependencies = [
 
 [[package]]
 name = "rvox-app"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "bytemuck",
@@ -2433,7 +2433,7 @@ dependencies = [
 
 [[package]]
 name = "rvox-cache"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "blake3",
  "bytemuck",
@@ -2448,7 +2448,7 @@ dependencies = [
 
 [[package]]
 name = "rvox-camera"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "glam",
  "rvox-core",
@@ -2456,7 +2456,7 @@ dependencies = [
 
 [[package]]
 name = "rvox-core"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "bytemuck",
  "glam",
@@ -2467,7 +2467,7 @@ dependencies = [
 
 [[package]]
 name = "rvox-count"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "log",
  "rvox-core",
@@ -2482,7 +2482,7 @@ dependencies = [
 
 [[package]]
 name = "rvox-dataset"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "image",
  "log",
@@ -2492,7 +2492,7 @@ dependencies = [
 
 [[package]]
 name = "rvox-decode"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "bytemuck",
  "image",
@@ -2504,7 +2504,7 @@ dependencies = [
 
 [[package]]
 name = "rvox-export"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "image",
  "log",
@@ -2515,7 +2515,7 @@ dependencies = [
 
 [[package]]
 name = "rvox-features"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "log",
  "rayon",
@@ -2524,7 +2524,7 @@ dependencies = [
 
 [[package]]
 name = "rvox-features-gpu"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "bytemuck",
  "log",
@@ -2536,7 +2536,7 @@ dependencies = [
 
 [[package]]
 name = "rvox-forest"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "log",
  "rayon",
@@ -2547,7 +2547,7 @@ dependencies = [
 
 [[package]]
 name = "rvox-forest-gpu"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "bytemuck",
  "log",
@@ -2561,7 +2561,7 @@ dependencies = [
 
 [[package]]
 name = "rvox-formats"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "bytemuck",
  "image",
@@ -2574,7 +2574,7 @@ dependencies = [
 
 [[package]]
 name = "rvox-labels"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "log",
  "rvox-core",
@@ -2583,7 +2583,7 @@ dependencies = [
 
 [[package]]
 name = "rvox-loader"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "crossbeam-channel",
  "image",
@@ -2600,7 +2600,7 @@ dependencies = [
 
 [[package]]
 name = "rvox-measure"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "rvox-core",
  "rvox-proc",
@@ -2609,7 +2609,7 @@ dependencies = [
 
 [[package]]
 name = "rvox-objects"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "log",
  "rayon",
@@ -2622,7 +2622,7 @@ dependencies = [
 
 [[package]]
 name = "rvox-pick"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "log",
  "rayon",
@@ -2631,7 +2631,7 @@ dependencies = [
 
 [[package]]
 name = "rvox-proc"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "bytemuck",
  "log",
@@ -2642,7 +2642,7 @@ dependencies = [
 
 [[package]]
 name = "rvox-project"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "blake3",
  "log",
@@ -2654,7 +2654,7 @@ dependencies = [
 
 [[package]]
 name = "rvox-render"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "bytemuck",
  "glam",
@@ -2669,7 +2669,7 @@ dependencies = [
 
 [[package]]
 name = "rvox-session"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "directories",
  "log",
@@ -2681,7 +2681,7 @@ dependencies = [
 
 [[package]]
 name = "rvox-stats"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "log",
  "rvox-core",
@@ -2689,7 +2689,7 @@ dependencies = [
 
 [[package]]
 name = "rvox-tf"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "rvox-core",
  "serde",
@@ -2699,7 +2699,7 @@ dependencies = [
 
 [[package]]
 name = "rvox-train"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "bytemuck",
  "log",
@@ -2719,7 +2719,7 @@ dependencies = [
 
 [[package]]
 name = "rvox-ui-analysis"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "eframe",
  "egui",
@@ -2732,14 +2732,14 @@ dependencies = [
 
 [[package]]
 name = "rvox-ui-help"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "egui",
 ]
 
 [[package]]
 name = "rvox-ui-panels"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "egui",
  "rvox-core",
@@ -2748,7 +2748,7 @@ dependencies = [
 
 [[package]]
 name = "rvox-ui-slice"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "eframe",
  "egui",
@@ -2761,7 +2761,7 @@ dependencies = [
 
 [[package]]
 name = "rvox-ui-tf"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "egui",
  "rvox-core",
@@ -2770,7 +2770,7 @@ dependencies = [
 
 [[package]]
 name = "rvox-update"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "flate2",
  "log",
@@ -2786,7 +2786,7 @@ dependencies = [
 
 [[package]]
 name = "rvox-workspace"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "image",
  "log",

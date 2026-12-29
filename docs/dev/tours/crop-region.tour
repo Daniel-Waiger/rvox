@@ -16,6 +16,7 @@ section "Dataset" close
 section "Render" close
 section "Colours" close
 section "Crop region" open
+fold crop open
 camera iso
 wait settled
 shot crop-01-empty caption=off cursor=off
