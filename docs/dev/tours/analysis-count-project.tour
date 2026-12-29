@@ -13,30 +13,28 @@
 
 window 1400 900
 
-tab datasets
-wait target text:"in use" timeout=120
-section "Dataset" close
+step scans
+# The newest classifier of the project is loaded in the background.
+wait target region.result.train timeout=120
 wait 0.5
 click text[1]:"specimen_01"
 wait loaded
 wait settled
-panels timeline=off
-tab 3d
-section "Dataset" close
-section "Load options" close
-section "Render" close
-section "Transfer function" close
-section "Camera" close
-section "Prediction" close
-section "Pick" close
+step count
 camera iso
 wait settled
 wait 1
 shot cp-stored caption=off cursor=off
 
-# The surface rule: near the specimen, 15 um. The loose balls turn red.
+# The surface rule, in the fold Advanced: near the specimen, 15 um. The loose balls turn red.
+fold count open
+wait 0.5
+wheel region.panel.side -20 dur=0.5
+wait 0.5
 click count.surface
 wait 1
+wheel region.panel.side -20 dur=0.5
+wait 0.5
 click text:"Only objects near the specimen"
 wait 3
 click count.surface.distance
@@ -67,24 +65,23 @@ wait 0.5
 shot cp-draft-line caption=off cursor=off
 shot m09-count-draft crop=region.panel.side pad=0 cursor=off caption=off
 
-# The Datasets tab marks the scan, and Compare says that a draft takes no part.
-tab datasets
+# The table of All scans marks the scan, and Compare says that a draft takes no part.
+step scans
 wait 2
 shot cp-datasets caption=off cursor=off
 shot m09-count-draft-table crop=region.datasets pad=0 cursor=off caption=off
-tab compare
+step compare
 wait 4
 shot cp-compare caption=off cursor=off
 
 # Another scan: pick one object, clip half of the volume, find the others.
-tab datasets
+step scans
 click text[1]:"specimen_02"
 wait loaded
 wait settled
-tab 3d
-section "Pick" open
-section "Count" close
-section "Review" close
+step count
+fold count close
+fold count.by-hand open
 render-mode iso
 intensity-window 0.55 1.0
 camera front
@@ -117,13 +114,12 @@ clip-reset
 wait settled
 
 # Back to the first scan: its draft is there again.
-tab datasets
+step scans
 click text[1]:"specimen_01"
 wait loaded
 wait settled
-tab 3d
-section "Count" open
-section "Pick" close
+step count
+fold count.by-hand close
 wait 2
 wait settled
 shot cp-01-again caption=off cursor=off

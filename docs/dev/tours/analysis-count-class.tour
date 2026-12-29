@@ -7,10 +7,8 @@
 window 1600 900
 phantom 96
 wait loaded
-tab slice
+step train
 wait settled
-section "Slice view" close
-section "Measure" close
 wait 0.5
 
 # Free names for the three classes.
@@ -45,16 +43,8 @@ move win:0.75,0.99
 wait 4
 shot class-00-slice caption=off cursor=off
 
-tab 3d
+step count
 camera iso
-panels timeline=off
-section "Dataset" close
-section "Load options" close
-section "Render" close
-section "Transfer function" close
-section "Camera" close
-section "Prediction" close
-section "Pick" close
 wait settled
 shot class-01-choice caption=off cursor=off
 

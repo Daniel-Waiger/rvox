@@ -7,10 +7,15 @@
 window 1600 900
 phantom 96
 wait loaded
-tab slice
+# Without a project the tab shows its start page.
+tab analysis
+wait 0.5
+shot train-00-start caption=off cursor=off
+move win:0.75,0.99
+wait 0.5
+shot m09-start crop=analysis.start,analysis.start.new,analysis.start.try pad=60 cursor=off
+click analysis.start.try
 wait settled
-section "Slice view" close
-section "Measure" close
 wait 0.5
 shot train-01-sections caption=off cursor=off
 
@@ -38,7 +43,7 @@ shot train-02-prediction caption=off cursor=off
 # Manual pictures (the "m09-" shots) go to docs/manual/img/09 without that prefix.
 move win:0.75,0.99
 wait 0.5
-shot m09-train crop=region.tabs,region.slice,region.section.classifier,train.save pad=0 cursor=off
+shot m09-train crop=region.window pad=0 cursor=off
 
 # The labels alone, then the prediction alone.
 click train.overlay.prediction
@@ -48,6 +53,10 @@ click train.overlay.prediction
 click train.overlay.labels
 wait 0.5
 shot train-04-prediction-only caption=off cursor=off
+fold train open
+wait 0.5
+wheel region.panel.side -20 dur=0.5
+wait 0.5
 click train.overlay.uncertainty
 wait 1
 shot train-05-uncertainty caption=off cursor=off
@@ -55,7 +64,6 @@ move win:0.75,0.99
 wait 0.5
 shot m09-uncertainty crop=region.slice pad=0 cursor=off
 click train.overlay.uncertainty
-click train.overlay.labels
 
 # The other planes get their own prediction.
 plane ortho
@@ -63,14 +71,16 @@ wait 6
 shot train-06-ortho caption=off cursor=off
 plane xy
 
-section "Classifier" close
-section "Features" open
+wheel region.panel.side -20 dur=0.5
 wait 1
 shot train-07-features-training caption=off cursor=off
 move win:0.75,0.99
 wait 0.5
-shot m09-features crop=region.section.features,train.features-on pad=10 cursor=off
+shot m09-features crop=train.features,train.feature.smoothed,train.feature.ridge,train.features-on pad=10 cursor=off
 
+wheel region.panel.side 30 dur=0.5
+wait 0.5
+click train.overlay.labels
 # A second click stops live update: a stroke is only stored.
 click train.live
 key 1

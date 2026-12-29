@@ -1,4 +1,4 @@
-# The project screens: Project menu, project tree, Datasets tab, side panel, new-project dialog,
+# The project screens: Project menu, project tree, table All scans, side panel, new-project dialog,
 # groups, hidden group names.
 #
 # The tour needs a demo project (12 scans in 3 groups with stored results) and two environment
@@ -28,8 +28,7 @@ shot m09-menu crop=menu.project,menu.project.blind pad=14 cursor=off
 key Esc
 
 # The project that is open: tree, table with its results, side panel with the classifiers.
-click region.tab.datasets
-section "Dataset" close
+step scans
 wait 1
 shot demo-datasets
 move win:0.75,0.99
@@ -190,14 +189,14 @@ wait loaded
 wait settled
 wait 1
 shot side-panel
-click region.tab.3d
+step count
 camera iso
 wait settled
 wait 1
 shot scan-3d
 
 # Remove a scan (the table asks twice).
-click region.tab.datasets
+step scans
 wait 0.5
 click text[3]:"Remove"
 wait 0.5

@@ -9,10 +9,8 @@
 window 1600 900
 phantom 1200 noise=25
 wait loaded timeout=600
-tab slice
+step train
 wait settled timeout=60
-section "Slice view" close
-section "Measure" close
 wait 0.5
 
 # Paint three classes on the middle XY slice. Live update trains after the strokes.
@@ -29,18 +27,13 @@ move win:0.75,0.99
 wait 8
 shot fill-00-slice caption=off cursor=off
 
-tab 3d
 camera iso
-panels timeline=off
-section "Dataset" close
-section "Load options" close
-section "Render" close
-section "Transfer function" close
-section "Camera" close
-# The noise of the air is left out of the picture.
+# The noise of the air is left out of the picture. The volume goes to the graphics card first.
 intensity-window 0.2 1.0
+picture 3d
 wait settled timeout=60
-click predict.run
+picture slices
+click predict.show
 move win:0.4,0.99
 wait 0.1
 shot m09-predict-filling caption=off cursor=off

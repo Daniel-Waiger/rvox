@@ -6,24 +6,15 @@
 
 window 1400 900
 
-tab datasets
-wait target text:"in use" timeout=120
-section "Dataset" close
+step scans
+# The newest classifier of the project is loaded in the background.
+wait target region.result.train timeout=120
 wait 1
 shot cd-datasets caption=off cursor=off
 click text[1]:"specimen_02"
 wait loaded
 wait settled
-panels timeline=off
-tab 3d
-section "Dataset" close
-section "Load options" close
-section "Render" close
-section "Transfer function" close
-section "Camera" close
-section "Prediction" close
-section "Pick" close
-section "Review" close
+step count
 render-mode iso
 intensity-window 0.55 1.0
 camera front
@@ -31,6 +22,11 @@ wait 2
 wait settled
 shot cd-02-restored caption=off cursor=off
 
+# The line about the draft is in the fold Advanced.
+fold count open
+wait 0.5
+wheel region.panel.side -20 dur=0.5
+wait 0.5
 # Discard it: the saved result of the scan shows again.
 click count.draft.discard
 wait 0.5
@@ -39,25 +35,31 @@ wait 3
 wait settled
 shot cd-02-discarded caption=off cursor=off
 # The stored result was made without the surface rule that is set now: a line says so.
+wheel region.panel.side -20 dur=0.5
+wait 0.5
 click count.surface
 wait 1
+wheel region.panel.side -20 dur=0.5
+wait 0.5
 shot cd-02-other-rule caption=off cursor=off
 click count.surface
 wait 0.5
-tab datasets
+step scans
 wait 2
 shot cd-datasets-after caption=off cursor=off
 click text[1]:"specimen_01"
 wait loaded
 wait settled
-tab 3d
+step count
 wait 2
 wait settled
 shot cd-01-restored caption=off cursor=off
+wheel region.panel.side 30 dur=0.5
+wait 0.5
 # Save the result: the draft becomes the result and goes away.
 click count.save
 wait 3
 shot cd-01-saved caption=off cursor=off
-tab datasets
+step scans
 wait 2
 shot cd-datasets-saved caption=off cursor=off

@@ -1,6 +1,6 @@
 # The honest checks and the grey-scale check, on the demo project: train on specimen_01,
 # check held-out strokes, save, paint specimen_03 and score it, open specimen_12 (another grey
-# scale) and look at the warning and the Datasets tab.
+# scale) and look at the warning and the table of All scans.
 #
 # 1. Make the demo project with one scan of another grey scale:
 #      cargo run -p rvox-app --example make_analysis_demo -- <scratch>/demo --grey
@@ -11,16 +11,13 @@
 
 window 1600 900
 
-tab datasets
-wait target text:"in use" timeout=120
-section "Dataset" close
+step scans
+# The newest classifier of the project is loaded in the background.
+wait target region.result.train timeout=120
 click text[1]:"specimen_01"
 wait loaded
 wait settled
-panels timeline=off
-tab slice
-section "Slice view" close
-section "Measure" close
+step train
 wait settled
 
 # The classes of the demo classifier are "specimen" (1) and "particle" (2); add one for air.
@@ -42,26 +39,26 @@ drag slice.xy:0.05,0.05 slice.xy:0.30,0.05 dur=0.5
 drag slice.xy:0.70,0.05 slice.xy:0.95,0.05 dur=0.5
 drag slice.xy:0.05,0.95 slice.xy:0.30,0.95 dur=0.5
 
-section "Features" close
 click train.live
 wait settled
-section "Classifier" close
+wait 1
+click train.save
+wait 1
+step check
 click train.check.strokes
 wait target train.check.confusion timeout=300
 wait 1
 shot checks-01-strokes caption=off cursor=off
-shot m09-train-check crop=region.section.training,train.check.confusion pad=6 cursor=off
-click train.save
-wait 1
+shot m09-train-check crop=region.section.check,train.check.confusion pad=6 cursor=off
 
 # A second scan: paint it, then score the classifier of specimen_01 on it.
-tab datasets
+step scans
 click text[1]:"specimen_03"
 wait loaded
 wait settled
-tab slice
-section "Classifier" open
-# "Paint" stays on when another scan is opened.
+step train
+# "Paint" went off with the step.
+click train.paint
 click text:specimen
 drag slice.xy:0.40,0.45 slice.xy:0.58,0.45 dur=0.5
 drag slice.xy:0.40,0.60 slice.xy:0.58,0.60 dur=0.5
@@ -74,43 +71,38 @@ drag slice.xy:0.05,0.05 slice.xy:0.30,0.05 dur=0.5
 drag slice.xy:0.05,0.95 slice.xy:0.30,0.95 dur=0.5
 wait 1
 
-tab datasets
+step scans
 click text[1]:"specimen_01"
 wait loaded
 wait settled
-tab slice
-section "Classifier" close
+step check
 wait target train.check.scan timeout=60
 shot checks-02a-before-score caption=off cursor=off
 click train.check.scan
 wait 0.5
-# The first "specimen_03" is the row of the project tree; the second one is in the list.
-click text[2]:specimen_03
+click text[1]:specimen_03
 click train.check.score
 wait target train.check.confusion timeout=300
 wait 1
 shot checks-02-scan caption=off cursor=off
-shot m09-train-score crop=region.section.training,train.check.confusion pad=6 cursor=off
+shot m09-train-score crop=region.section.check,train.check.confusion pad=6 cursor=off
 
 # The scan with another grey scale.
-tab datasets
+step scans
 click text[1]:"specimen_12"
 wait loaded
 wait settled
-tab slice
+step check
 wait 1
 shot checks-03-grey caption=off cursor=off
-shot m09-train-grey crop=region.section.training,train.grey,train.save pad=6 cursor=off
-tab 3d
+shot m09-train-grey crop=region.section.check,train.grey,train.check.strokes pad=6 cursor=off
+# The closed step says it too, and so does the prediction in 3D.
+step train
+picture 3d
 wait settled
-section "Load options" close
-section "Render" close
-section "Transfer function" close
-section "Camera" close
-section "Prediction" open
 wait 1
 shot checks-04-grey-3d caption=off cursor=off
-tab datasets
+step scans
 wait 1
 shot checks-05-datasets caption=off cursor=off
 click scans.run-all

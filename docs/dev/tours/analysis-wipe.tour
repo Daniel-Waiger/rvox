@@ -1,5 +1,5 @@
 # The wipe line between the slice and the prediction: train on the built-in phantom, turn
-# "Wipe line" on, drag the round handle, and show that a press on the handle does not paint.
+# "Wipe line" on (the brush then goes off) and drag the round handle.
 # No dataset and no project are needed.
 #
 #   rvox --tour docs/dev/tours/analysis-wipe.tour --tour-out out/wipe
@@ -7,10 +7,8 @@
 window 1600 900
 phantom 96
 wait loaded
-tab slice
+step train
 wait settled
-section "Slice view" close
-section "Measure" close
 wait 0.5
 
 click train.paint
@@ -24,11 +22,15 @@ drag slice.xy:0.94,0.60 slice.xy:0.94,0.92 dur=0.8
 click train.live
 wait settled
 
+fold train open
+wait 0.5
+wheel region.panel.side -20 dur=0.5
+wait 0.5
 click train.overlay.wipe
 wait 1
 shot wipe-01-on caption=off cursor=off
-# Painting is on: the pointer on the handle turns into the double arrow, and a drag moves
-# the line. No voxel is painted.
+# The wipe line took over from the brush: one tool at a time. The pointer on the handle turns
+# into the double arrow, and a drag moves the line.
 move wipe.handle.xy
 wait 1
 shot wipe-02-hover caption=off

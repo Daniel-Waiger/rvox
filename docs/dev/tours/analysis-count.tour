@@ -4,16 +4,11 @@
 window 1600 900
 phantom 96
 wait loaded
-tab 3d
+step count
+fold count.by-hand open
 render-mode iso
 intensity-window 0.3 1.0
 camera iso
-panels timeline=off
-section "Dataset" close
-section "Load options" close
-section "Render" close
-section "Transfer function" close
-section "Camera" close
 wait settled
 shot count-start
 
@@ -61,14 +56,17 @@ move win:0.4,0.99
 wait 0.5
 shot m09-count-panel crop=region.panel.side pad=0 cursor=off
 
-# Select an object in the table: it turns white, the camera looks at it.
-click text:"2" 
+# The step Review: select an object in the table. It turns white, the camera looks at it.
+step review
+wait 0.5
+shot m09-review crop=region.panel.side pad=0 cursor=off
+click text[2]:"2"
 pause 1
 wait settled timeout=60
 shot count-selected
 
-# The slice viewer shows the same colours at the crosshair.
-tab slice
+# The slices show the same colours at the crosshair.
+picture slices
 pause 2
 wait settled timeout=60
 shot count-slice
@@ -77,11 +75,14 @@ slice xy 47
 pause 1
 wait settled timeout=60
 shot count-slice-ball
-tab 3d
+picture 3d
 wait settled timeout=60
 
 # Erase: a click takes the ball away again; Undo brings it back.
-wheel region.panel.side 14 dur=1
+step count
+wait 0.5
+wheel region.panel.side -20 dur=0.5
+wait 0.5
 click count.pick.erase
 click region.viewport@0.5,0.5
 pause 1
@@ -91,12 +92,12 @@ pause 1
 wait settled timeout=60
 shot count-undo
 
-# Alt + drag turns the view also while a pick tool is on; nothing is erased by it.
-hold alt
+# With Space held, a drag turns the view also while a pick tool is on; nothing is erased by it.
+hold space
 drag region.viewport@0.35,0.6 region.viewport@0.55,0.55 dur=1.2
-release alt
+release space
 wait settled timeout=60
-shot count-alt-orbit
+shot count-space-orbit
 
 # Clear asks once more, then the count is gone.
 click count.pick.clear
