@@ -49,6 +49,8 @@ pub struct TrainingView {
     pub grey_note: Option<String>,
     /// Strokes were painted that the classifier was not trained on.
     pub strokes_not_trained: bool,
+    /// The mask of the open scan, when it has one.
+    pub inside: Option<InsideView>,
 }
 
 /// The warning next to the save button.
@@ -61,6 +63,17 @@ pub struct TrainingState {
     pub live_update: bool,
     /// Id of the scan that "Score on this scan" scores.
     pub score_scan: Option<String>,
+}
+
+/// The mask of the open scan, as far as the step Train needs it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct InsideView {
+    /// Only voxels of the mask train and get a class.
+    pub on: bool,
+    /// The mask in words.
+    pub mask: String,
+    /// Painted voxels that are outside the mask.
+    pub outside: u64,
 }
 
 /// What the user asked for.
@@ -82,6 +95,8 @@ pub enum TrainingAction {
     ScoreScan,
     /// Stop the running check.
     CancelCheck,
+    /// Train and predict only inside the mask, or in the whole scan.
+    OnlyInside(bool),
 }
 
 /// The share of right answers as words: 0.9634 gives "96 %", that is `share * 100`, rounded.
@@ -166,6 +181,17 @@ fn live_button(ui: &mut Ui, view: &TrainingView, state: &mut TrainingState) -> b
 /// The training part of the step Train.
 pub fn training_panel(ui: &mut Ui, view: &TrainingView, state: &mut TrainingState) -> Option<TrainingAction> {
     let mut action = None;
+    if let Some(m) = &view.inside {
+        let mut on = m.on;
+        if tip(ui.checkbox(&mut on, "Only inside the mask"), "train.inside").changed() {
+            action = Some(TrainingAction::OnlyInside(on));
+        }
+        let mut line = m.mask.clone();
+        if m.on && m.outside > 0 {
+            line.push_str(&format!(". {} painted outside the mask: kept, not used", counted(m.outside, "voxel is", "voxels are")));
+        }
+        ui.add(egui::Label::new(egui::RichText::new(line).small()).wrap());
+    }
     if live_button(ui, view, state) {
         action = Some(TrainingAction::LiveUpdate(state.live_update));
     }

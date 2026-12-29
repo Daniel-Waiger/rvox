@@ -60,6 +60,10 @@ pub struct CountView {
     pub class: Option<usize>,
     /// Why no class is counted; empty = nothing to say.
     pub class_warning: String,
+    /// The objects on the screen are those of the mask, counted without a classifier.
+    pub from_mask: bool,
+    /// What the mask does to the next count from the classifier; empty = nothing to say.
+    pub mask_line: String,
     /// Colour of the bars that count: the light colour of the step (transparent: light grey).
     pub accent: Color32,
     /// Why the count cannot be stored in a project; `None` = it can.
@@ -553,10 +557,20 @@ fn draft(ui: &mut Ui, view: &DraftView, state: &mut CountState) -> Option<CountA
     action
 }
 
+/// Why the controls that need classes are off.
+pub const MASK_REASON: &str = "Off: the objects come from the mask, and a mask has no classes.";
+
 /// The row "Count the class", shown when there is a classifier. Gives the class that the user
 /// chose.
 fn class_choice(ui: &mut Ui, view: &CountView, idle: bool) -> Option<usize> {
     if view.classes.is_empty() {
+        if view.from_mask {
+            ui.horizontal(|ui| {
+                ui.label("Count the class");
+                let r = ui.add_enabled(false, egui::Button::new("the mask"));
+                rvox_ui_help::tip_with(r, "count.class", MASK_REASON);
+            });
+        }
         return None;
     }
     let mut picked = None;
@@ -610,7 +624,7 @@ pub fn count_panel(ui: &mut Ui, view: &CountView, state: &mut CountState) -> Opt
                 action = Some(a);
             }
         }
-        None => hint(ui, "Nothing counted yet. Count from the classifier result, or pick objects by hand."),
+        None => hint(ui, "Nothing counted yet. Count from the classifier result, count the objects of a mask in step 1, or pick objects by hand."),
     }
     if let Some(run) = &view.run
         && run_row(ui, run, "count.cancel")
@@ -628,9 +642,15 @@ pub fn count_panel(ui: &mut Ui, view: &CountView, state: &mut CountState) -> Opt
         action = Some(CountAction::CountFromClassifier);
     }
     if !view.has_classifier_result {
-        hint(ui, "No classifier yet. Train one in step 2, open a project that has one, or pick objects by hand.");
+        if !view.from_mask {
+            hint(ui, "No classifier yet. Train one in step 2, open a project that has one, or pick objects by hand.");
+        }
     } else if !view.classifier_line.is_empty() {
         ui.add(egui::Label::new(egui::RichText::new(&view.classifier_line).small()).wrap());
+    }
+    if !view.mask_line.is_empty() {
+        let line = ui.add(egui::Label::new(egui::RichText::new(&view.mask_line).small()).wrap());
+        tip(line, "count.mask");
     }
     ui.horizontal_wrapped(|ui| {
         let can_save = idle && view.count.is_some() && view.save_blocked.is_none();

@@ -157,7 +157,7 @@ pub fn count() -> CountView {
         classifier_line: "Counts with the classifier demo v2.".into(),
         classes: vec!["background".into(), "particle".into()],
         class: Some(1),
-        class_warning: String::new(),
+        from_mask: false, mask_line: "The count goes only inside the mask: Otsu, above.".into(), class_warning: String::new(),
         clump_rule: Some(true),
         accent: egui::Color32::from_rgb(160, 200, 175),
         save_blocked: None,
