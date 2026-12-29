@@ -43,6 +43,7 @@ fn classifier(v: &Volume, set: &FeatureSet) -> PixelClassifier {
         trained_voxel_um: 1.0,
         training: TrainingInfo::default(),
         neighbours: Default::default(),
+        second: None,
     }
 }
 

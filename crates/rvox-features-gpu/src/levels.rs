@@ -89,7 +89,11 @@ impl GpuFeatures {
 
     /// The buffer that the channels of all levels of the tile `core` go into.
     pub(crate) fn levels_output(&self, core: VoxelBox, set: &FeatureSet) -> Result<GpuFeatureTile> {
-        let channels = set.channels();
+        self.output_of(core, set.channels())
+    }
+
+    /// A buffer for `channels` channels of the voxels of `core`.
+    pub(crate) fn output_of(&self, core: VoxelBox, channels: usize) -> Result<GpuFeatureTile> {
         let voxels = core.voxels();
         if channels == 0 || voxels == 0 {
             return Err(Error::invalid("no features or an empty tile"));

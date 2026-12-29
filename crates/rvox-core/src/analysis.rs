@@ -254,9 +254,11 @@ pub enum NeighbourUse {
     Off,
     /// "Smooth the result": the votes of the trees are summed over a small neighbourhood.
     Smooth,
-    /// "Second pass". Not built yet: it acts like [`Off`](Self::Off).
+    /// "Second pass": a second forest looks at the votes of the first one around the voxel
+    /// ([`SecondPass`](crate::SecondPass)).
     SecondPass,
-    /// "Both". The second pass is not built yet: it acts like [`Smooth`](Self::Smooth).
+    /// "Both": the second pass, and then its votes are summed as with
+    /// [`Smooth`](Self::Smooth).
     Both,
 }
 
@@ -293,6 +295,27 @@ impl Neighbours {
         self.mode == NeighbourUse::Off
     }
 
+    /// The setting asks for a second pass.
+    pub fn second_pass(&self) -> bool {
+        matches!(self.mode, NeighbourUse::SecondPass | NeighbourUse::Both)
+    }
+
+    /// The same setting without the second pass: what a classifier does whose second pass is not
+    /// trained.
+    pub fn first_pass_only(self) -> Self {
+        let mode = match self.mode {
+            NeighbourUse::SecondPass => NeighbourUse::Off,
+            NeighbourUse::Both => NeighbourUse::Smooth,
+            m => m,
+        };
+        Self { mode, ..self }
+    }
+
+    /// The setting in words, for the user.
+    pub fn words(&self) -> String {
+        neighbours_words(self.second_pass(), self.smoothing())
+    }
+
     /// The reach of the smoothing on each axis: a classifier with the neighbourhood 2-D
     /// smooths within a slice only.
     pub fn reach(&self, neighbourhood: Neighbourhood) -> [u32; 3] {
@@ -310,6 +333,15 @@ pub fn smoothing_words(radius: u32) -> String {
         0 => "not smoothed".to_string(),
         1 => "smoothed, radius 1 voxel".to_string(),
         r => format!("smoothed, radius {r} voxels"),
+    }
+}
+
+/// How a result used the neighbours, in words: the second pass and the `radius` of the smoothing.
+pub fn neighbours_words(second_pass: bool, radius: u32) -> String {
+    match (second_pass, radius) {
+        (false, r) => smoothing_words(r),
+        (true, 0) => "with a second pass".to_string(),
+        (true, r) => format!("with a second pass, then {}", smoothing_words(r)),
     }
 }
 
@@ -361,6 +393,8 @@ pub const FEATURE_VERSION: u32 = 1;
 pub const REDUCE_ABOVE_SIGMA: f32 = 4.0;
 /// Largest reduction factor.
 pub const MAX_REDUCTION: u32 = 16;
+/// Smallest useful scale in voxels: a smaller one does nothing.
+pub const MIN_SIGMA_VOX: f32 = 0.3;
 
 /// One feature at one scale. `sigma_vox` is in voxels of the analysed volume.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -424,6 +458,24 @@ impl FeatureSet {
         self.features.iter().any(|f| f.reduction(self.version) > 1)
     }
 
+    /// The same PHYSICAL scales on data with voxels of `to_um` micrometres, for a set made for
+    /// voxels of `from_um`. When the two differ by less than 1 percent, or one is not known,
+    /// nothing changes.
+    ///
+    /// Formula: `sigma_to = sigma_from * from_um / to_um`, at least [`MIN_SIGMA_VOX`]. Why: the
+    /// width in micrometres, sigma * voxel, must stay the same. Example: 2 voxels of 2.5 um are
+    /// 5 um, which is 1 voxel of 5 um.
+    pub fn at_voxel_size(&self, from_um: f64, to_um: f64) -> FeatureSet {
+        let mut out = self.clone();
+        let usable = |v: f64| v.is_finite() && v > 0.0;
+        if usable(from_um) && usable(to_um) && (from_um / to_um - 1.0).abs() >= 0.01 {
+            for f in &mut out.features {
+                f.sigma_vox = ((f64::from(f.sigma_vox) * from_um / to_um) as f32).max(MIN_SIGMA_VOX);
+            }
+        }
+        out
+    }
+
     /// Halo in voxels per axis (x, y, z). The z halo is 0 for [`Neighbourhood::Slice2D`].
     /// For features on a reduced copy it is the reach on the full volume if they were not.
     pub fn halo(&self) -> [u32; 3] {
@@ -485,6 +537,57 @@ pub struct TrainingInfo {
     pub seconds: f32,
 }
 
+/// The second pass of a classifier ("auto-context"): a forest that sees the image features of a
+/// voxel AND the votes of the first forest around it.
+///
+/// **Vote images.** The vote of class `c` at a voxel is one byte, `round(255 * share)`, the share
+/// of the trees asked (`rvox-train`, module `smooth`). There is one image for each class; with two
+/// classes only that of the first class, because the other one is its mirror
+/// ([`SecondPass::images`]).
+///
+/// **Context features.** For each vote image, in this order: the vote of the voxel itself, then
+/// the features of [`SecondPass::context`] computed on the image `vote / 255`, each rounded to
+/// steps of `1 / 1024` (so that an even area gives the same number on every device). Voxels
+/// outside the mask do not vote: with a mask a smoothed value is divided by the smoothed mask,
+/// which makes it the mean over the voxels of the mask.
+///
+/// **Channels of the forest**: the channels of [`PixelClassifier::features`], then the context
+/// features of the first image, of the second one, and so on.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SecondPass {
+    /// The features of the vote images. [`FeatureKind::Smoothed`] only.
+    pub context: FeatureSet,
+    pub forest: Forest,
+    /// Share of correct answers of the second forest on labelled voxels that each tree did not
+    /// see, with votes of forests that did not see their stroke either (0..1).
+    pub oob_accuracy: Option<f32>,
+    /// Training time of the second pass in seconds.
+    pub seconds: f32,
+    /// Ids of the datasets whose labels trained it.
+    pub datasets: Vec<String>,
+}
+
+impl SecondPass {
+    /// Scales of the context in voxels of the scan that is open during the training.
+    pub const SCALES: [f32; 3] = [2.0, 4.0, 8.0];
+
+    /// The context features of a new second pass.
+    pub fn new_context(neighbourhood: Neighbourhood) -> FeatureSet {
+        let features = Self::SCALES.map(|sigma_vox| FeatureSpec { kind: FeatureKind::Smoothed, sigma_vox }).to_vec();
+        FeatureSet { neighbourhood, features, version: FEATURE_VERSION }
+    }
+
+    /// Number of vote images for a classifier with that many classes.
+    pub fn images(classes: usize) -> usize {
+        if classes == 2 { 1 } else { classes }
+    }
+
+    /// Channels of the context: for each vote image the vote itself and the context features.
+    pub fn context_channels(context: &FeatureSet, classes: usize) -> usize {
+        Self::images(classes) * (1 + context.channels())
+    }
+}
+
 /// A trained voxel classifier with everything needed to run it again.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PixelClassifier {
@@ -499,6 +602,41 @@ pub struct PixelClassifier {
     /// "Use the neighbours".
     #[serde(default, skip_serializing_if = "Neighbours::is_off")]
     pub neighbours: Neighbours,
+    /// The trained second pass. It is used when [`PixelClassifier::neighbours`] asks for it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub second: Option<SecondPass>,
+}
+
+impl PixelClassifier {
+    /// The second pass when the setting asks for it and it is trained.
+    pub fn second_in_use(&self) -> Option<&SecondPass> {
+        self.second.as_ref().filter(|_| self.neighbours.second_pass())
+    }
+
+    /// Both classifiers give every voxel the same class: the same forests in use and the same
+    /// smoothing. (The names and colours of the classes may differ, and the scales, which are in
+    /// voxels of the open scan.)
+    pub fn same_answers(&self, other: &PixelClassifier) -> bool {
+        self.neighbours.smoothing() == other.neighbours.smoothing()
+            && self.forest == other.forest
+            && self.second_in_use().map(|s| &s.forest) == other.second_in_use().map(|s| &s.forest)
+    }
+
+    /// The same classifier for data with voxels of `voxel_um` micrometres: the scales of both
+    /// passes keep their physical size ([`FeatureSet::at_voxel_size`]). The forests stay.
+    pub fn at_voxel_size(&self, voxel_um: f64) -> PixelClassifier {
+        let mut out = self.clone();
+        let from = self.trained_voxel_um;
+        out.features = self.features.at_voxel_size(from, voxel_um);
+        if let Some(s) = &mut out.second {
+            s.context = s.context.at_voxel_size(from, voxel_um);
+        }
+        let usable = |v: f64| v.is_finite() && v > 0.0;
+        if usable(from) && usable(voxel_um) && (from / voxel_um - 1.0).abs() >= 0.01 {
+            out.trained_voxel_um = voxel_um;
+        }
+        out
+    }
 }
 
 /// Class names that the object rules give (`ObjectRecord::class`).
@@ -615,6 +753,9 @@ pub struct ResultSummary {
     /// Radius in voxels of "Smooth the result" when the classes were made; 0: not smoothed.
     #[serde(skip_serializing_if = "is_zero")]
     pub smoothing: u32,
+    /// The classes were made with a second pass.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub second_pass: bool,
     /// A person looked at the count as a whole and said that it is right. This is how a
     /// count without any doubtful object becomes "reviewed".
     pub checked: bool,
@@ -868,6 +1009,23 @@ mod tests {
     }
 
     #[test]
+    fn neighbours_in_words_and_without_the_second_pass() {
+        let n = |mode| Neighbours { mode, radius: 2 };
+        assert_eq!(n(NeighbourUse::Off).words(), "not smoothed");
+        assert_eq!(n(NeighbourUse::SecondPass).words(), "with a second pass");
+        assert_eq!(n(NeighbourUse::Both).words(), "with a second pass, then smoothed, radius 2 voxels");
+        assert_eq!(n(NeighbourUse::Both).first_pass_only(), n(NeighbourUse::Smooth));
+        assert_eq!(n(NeighbourUse::SecondPass).first_pass_only(), n(NeighbourUse::Off));
+        assert_eq!((SecondPass::images(2), SecondPass::images(3)), (1, 3));
+        let context = SecondPass::new_context(Neighbourhood::Volume3D);
+        assert_eq!(SecondPass::context_channels(&context, 3), 3 * 4);
+        // The physical size stays: 2, 4 and 8 voxels of 5 um are 4, 8 and 16 of 2.5 um.
+        let fine: Vec<f32> = context.at_voxel_size(5.0, 2.5).features.iter().map(|f| f.sigma_vox).collect();
+        assert_eq!(fine, [4.0, 8.0, 16.0]);
+        assert_eq!(context.at_voxel_size(f64::NAN, 2.5), context);
+    }
+
+    #[test]
     fn project_file_without_newer_fields_still_reads() {
         let p: AnalysisProject = serde_json::from_str(r#"{"version":1,"name":"old"}"#).unwrap();
         assert_eq!(p, AnalysisProject { name: "old".into(), ..Default::default() });
@@ -928,6 +1086,7 @@ mod tests {
             trained_voxel_um: 2.5,
             training: TrainingInfo::default(),
             neighbours: Default::default(),
+            second: None,
         };
         let s = serde_json::to_string(&c).unwrap();
         assert_eq!(serde_json::from_str::<PixelClassifier>(&s).unwrap(), c);

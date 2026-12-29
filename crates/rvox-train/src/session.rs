@@ -1019,6 +1019,7 @@ fn fit(
             seconds,
         },
         neighbours: Default::default(),
+        second: None,
     };
     let report = TrainReport {
         samples_per_class,

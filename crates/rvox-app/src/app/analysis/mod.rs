@@ -359,6 +359,7 @@ mod tests {
             trained_voxel_um: 1.0,
             training: Default::default(),
             neighbours: Default::default(),
+            second: None,
         }
     }
 
