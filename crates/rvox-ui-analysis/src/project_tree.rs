@@ -201,8 +201,7 @@ pub fn project_tree(ui: &mut Ui, view: &ProjectTreeView, state: &mut ProjectTree
     };
     ui.label(egui::RichText::new(summary).small());
     if read_only(ui.ctx()) {
-        let text = egui::RichText::new("Read-only: nothing can be changed.").color(AMBER);
-        tip(ui.add(egui::Label::new(text).wrap()), "project.lock.note");
+        tip(rvox_ui_help::warn_line(ui, "Read-only: nothing can be changed."), "project.lock.note");
     }
     ui.add_space(4.0);
 

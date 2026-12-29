@@ -1,7 +1,7 @@
 //! The training panel: what the classifier was trained on, how good it looks, and the buttons to
 //! use it.
 
-use crate::check::{CheckView, check_part};
+use crate::check::CheckView;
 use crate::common::{Icon, RunView, counted, field, finite_or, hint, icon, run_row, short, warning_box};
 use egui::{Color32, Ui};
 use rvox_ui_help::tip;
@@ -70,7 +70,7 @@ pub enum TrainingAction {
     LiveUpdate(bool),
     /// Train once (shown when Live update is off).
     TrainNow,
-    /// Go to the 3D tab, where the whole open scan is run and counted.
+    /// Go to the step Count, where the whole open scan is run and counted.
     Predict,
     /// Store the classifier as a new version.
     SaveVersion,
@@ -163,7 +163,7 @@ fn live_button(ui: &mut Ui, view: &TrainingView, state: &mut TrainingState) -> b
     response.clicked()
 }
 
-/// The training section.
+/// The training part of the step Train.
 pub fn training_panel(ui: &mut Ui, view: &TrainingView, state: &mut TrainingState) -> Option<TrainingAction> {
     let mut action = None;
     if live_button(ui, view, state) {
@@ -188,11 +188,6 @@ pub fn training_panel(ui: &mut Ui, view: &TrainingView, state: &mut TrainingStat
         };
         tip(field(ui, "Runs on", speed), "train.device");
     }
-    if let Some(w) = &view.grey_warning {
-        tip(warning_box(ui, w), "train.grey");
-    } else if let Some(n) = &view.grey_note {
-        tip(ui.add(egui::Label::new(egui::RichText::new(n).weak().small()).wrap()), "train.grey");
-    }
     if let Some(m) = &view.message {
         ui.horizontal_top(|ui| {
             icon(ui, Icon::Warn);
@@ -204,12 +199,10 @@ pub fn training_panel(ui: &mut Ui, view: &TrainingView, state: &mut TrainingStat
     {
         action = Some(TrainingAction::Cancel);
     }
-    // The buttons come before the checks: the result of a check is long and would push them
-    // out of the window.
     ui.separator();
     ui.horizontal_wrapped(|ui| {
         let ready = view.trained && view.run.is_none();
-        if tip(ui.add_enabled(ready, egui::Button::new("Count this scan (3D tab)")), "train.predict").clicked() {
+        if tip(ui.add_enabled(ready, egui::Button::new("Count this scan")), "train.predict").clicked() {
             action = Some(TrainingAction::Predict);
         }
         let save = if view.next_version > 0 { format!("Save as v{}", view.next_version) } else { "Save as new version".to_string() };
@@ -220,9 +213,6 @@ pub fn training_panel(ui: &mut Ui, view: &TrainingView, state: &mut TrainingStat
     // With live update on, the training follows each stroke by itself.
     if view.trained && view.strokes_not_trained && !state.live_update {
         warning_box(ui, NOT_TRAINED_TEXT);
-    }
-    if let Some(a) = check_part(ui, &view.check, state) {
-        action = Some(a);
     }
     action
 }

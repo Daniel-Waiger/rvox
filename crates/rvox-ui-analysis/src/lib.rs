@@ -15,11 +15,11 @@
 //! | [`run_all_dialog`] | [`RunAllView`] | [`RunAllState`] | [`RunAllAction`] |
 //! | [`run_all_progress`] | [`RunProgressView`] | - | [`RunProgressAction`] |
 //! | [`new_project_dialog`] | [`NewProjectView`] | [`NewProjectState`] | [`NewProjectAction`] |
-//! | [`classifier_panel`] | [`ClassifierView`] | [`ClassifierState`] | [`ClassifierAction`] |
+//! | [`classifier_panel`], [`classifier_advanced`] | [`ClassifierView`] | [`ClassifierState`] | [`ClassifierAction`] |
 //! | [`features_panel`] | - | [`FeaturesState`] | `bool` changed |
-//! | [`training_panel`] | [`TrainingView`] | [`TrainingState`] | [`TrainingAction`] |
+//! | [`training_panel`], [`check_panel`] | [`TrainingView`] | [`TrainingState`] | [`TrainingAction`] |
 //! | [`pick_panel`] | [`PickView`] | [`PickState`] | [`PickAction`] |
-//! | [`count_panel`] | [`CountView`] | [`CountState`] | [`CountAction`] |
+//! | [`count_panel`], [`count_advanced`] | [`CountView`] | [`CountState`] | [`CountAction`] |
 //! | [`review_panel`] | [`ReviewView`] | [`ReviewState`] | [`ReviewAction`] |
 //! | [`prediction_panel`] | [`PredictionView`] | [`PredictionState`] | [`PredictionAction`] |
 //! | [`export_dialog`] | [`ExportView`] | [`ExportState`] | [`ExportAction`] |
@@ -51,11 +51,11 @@ pub mod run_all;
 pub mod scan_table;
 pub mod training;
 
-pub use check::{CheckClassView, CheckResultView, CheckScanView, CheckView};
-pub use classifier::{BrushTool, ClassView, ClassifierAction, ClassifierState, ClassifierView, PaintIn, classifier_panel};
+pub use check::{CheckClassView, CheckResultView, CheckScanView, CheckView, check_panel};
+pub use classifier::{BrushTool, ClassView, ClassifierAction, ClassifierState, ClassifierView, PaintIn, classifier_advanced, classifier_panel};
 pub use common::{ResultMark, ReviewMark, RunView};
 pub use compare::{CompareAction, CompareGroupView, ComparePointView, CompareState, CompareView, compare_view};
-pub use count::{Bin, CountAction, CountState, CountView, DraftView, SurfaceMode, SurfaceView, count_panel};
+pub use count::{Bin, CountAction, CountState, CountView, DraftView, SurfaceMode, SurfaceView, count_advanced, count_panel};
 pub use features::{FeaturesState, SCALE_COUNT, features_panel};
 pub use groups::{FactorGroupsView, GroupRowView, GroupsAction, GroupsState, GroupsView, groups_panel};
 pub use lock::{LockHolderView, LockedAction, LockedView, locked_dialog};

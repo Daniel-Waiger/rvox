@@ -4,6 +4,7 @@
 //! [`feature_window`] and [`at_voxel_size`] decide what the classifier sees. A run over a
 //! whole scan must use the same two, or its classes differ from those of the preview.
 
+use crate::palette;
 use rvox_core::{ClassDef, FeatureSet, FeatureSpec, IntensityWindow, PixelClassifier, Volume};
 use rvox_train::feature_set_um;
 use rvox_ui_analysis::{FeaturesState, SCALE_COUNT};
@@ -14,29 +15,21 @@ pub(super) const DEFAULT_NAME: &str = "particles";
 /// Smallest scale in voxels that still does something (the same limit as `feature_set_um`).
 const MIN_SIGMA_VOX: f32 = 0.3;
 
-/// Colours of the classes. The first three differ clearly in lightness (light yellow, middle
-/// blue, dark purple), not only in hue, so that they can be told apart without colour vision.
-const COLOURS: [[u8; 3]; 9] = [
-    [255, 214, 64],
-    [48, 140, 255],
-    [150, 40, 130],
-    [120, 230, 190],
-    [220, 70, 40],
-    [235, 235, 235],
-    [20, 110, 50],
-    [255, 150, 190],
-    [110, 80, 40],
-];
+/// Colours for new classes, from the palette in force. A class that exists keeps its colour.
+fn colours() -> [[u8; 3]; 9] {
+    palette::class_colors(palette::current())
+}
 
 /// The classes of a new session.
 pub(super) fn default_classes() -> Vec<ClassDef> {
-    ["Particle", "Specimen", "Background"].iter().zip(COLOURS).map(|(name, color)| ClassDef { name: (*name).into(), color }).collect()
+    ["Particle", "Specimen", "Background"].iter().zip(colours()).map(|(name, color)| ClassDef { name: (*name).into(), color }).collect()
 }
 
 /// One more class: a free name and a colour that is not used yet.
 pub(super) fn new_class(existing: &[ClassDef]) -> ClassDef {
     let name = (existing.len() + 1..).map(|n| format!("Class {n}")).find(|n| existing.iter().all(|c| &c.name != n)).unwrap_or_default();
-    let color = COLOURS.iter().copied().find(|c| existing.iter().all(|e| e.color != *c)).unwrap_or(COLOURS[existing.len() % COLOURS.len()]);
+    let colours = colours();
+    let color = colours.iter().copied().find(|c| existing.iter().all(|e| e.color != *c)).unwrap_or(colours[existing.len() % colours.len()]);
     ClassDef { name, color }
 }
 

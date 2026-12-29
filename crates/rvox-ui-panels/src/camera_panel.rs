@@ -59,6 +59,8 @@ pub fn camera_panel(ui: &mut Ui, cam: &mut CameraState) -> CameraPanelOutput {
         out.changed |= rvox_ui_help::tip(ui.selectable_value(&mut cam.projection, Projection::Perspective, "Perspective"), "camera.projection").changed();
         out.changed |= rvox_ui_help::tip(ui.selectable_value(&mut cam.projection, Projection::Orthographic, "Orthographic"), "camera.projection").changed();
     });
-    out.changed |= rvox_ui_help::tip(ui.add(egui::Slider::new(&mut cam.fov_y_deg, 5.0..=120.0).suffix("°").text("field of view")), "camera.fov").changed();
+    rvox_ui_help::advanced(ui, "camera", |ui| {
+        out.changed |= rvox_ui_help::tip(ui.add(egui::Slider::new(&mut cam.fov_y_deg, 5.0..=120.0).suffix("°").text("field of view")), "camera.fov").changed();
+    });
     out
 }

@@ -17,9 +17,9 @@ fn row(ui: &mut Ui, k: &str, v: impl Into<String>) {
     ui.end_row();
 }
 
-/// Information about the loaded volume and/or the source stack, plus app-supplied lines.
-pub fn info_panel(ui: &mut Ui, volume: Option<&Volume>, stack: Option<&SliceStack>, extra_lines: &[(String, String)]) {
-    if volume.is_none() && stack.is_none() && extra_lines.is_empty() {
+/// Name and size of the loaded volume or of the source stack.
+pub fn info_panel(ui: &mut Ui, volume: Option<&Volume>, stack: Option<&SliceStack>) {
+    if volume.is_none() && stack.is_none() {
         ui.weak("No dataset loaded.");
         return;
     }
@@ -37,6 +37,18 @@ pub fn info_panel(ui: &mut Ui, volume: Option<&Volume>, stack: Option<&SliceStac
                 row(ui, "Voxel size", format!("{} x {} x {}{known}", format_length_um(s[0]), format_length_um(s[1]), format_length_um(s[2])));
             }
             row(ui, "Physical size", format!("{} x {} x {}", format_length_um(p[0]), format_length_um(p[1]), format_length_um(p[2])));
+        } else if let Some(st) = stack {
+            let d = st.dims();
+            row(ui, "Name", st.name.clone());
+            row(ui, "Dimensions", format!("{} x {} x {} voxels", d.x, d.y, d.z));
+        }
+    });
+}
+
+/// The other facts, for the fold **Advanced** of the section Dataset.
+pub fn info_panel_advanced(ui: &mut Ui, volume: Option<&Volume>, stack: Option<&SliceStack>, extra_lines: &[(String, String)]) {
+    egui::Grid::new("rvox_info_more").num_columns(2).spacing([10.0, 2.0]).striped(true).show(ui, |ui| {
+        if let Some(v) = volume {
             row(ui, "Bit depth", format!("{}-bit", v.voxel_type().bytes() * 8));
             row(ui, "Memory", format_bytes(v.byte_len() as u64));
             if let Some(sd) = v.meta.source_dims {
@@ -50,9 +62,6 @@ pub fn info_panel(ui: &mut Ui, volume: Option<&Volume>, stack: Option<&SliceStac
                 row(ui, "Preview", "yes (low resolution)");
             }
         } else if let Some(st) = stack {
-            let d = st.dims();
-            row(ui, "Name", st.name.clone());
-            row(ui, "Dimensions", format!("{} x {} x {} voxels", d.x, d.y, d.z));
             row(ui, "Bit depth", format!("{}-bit", st.info.voxel.bytes() * 8));
         }
         if let Some(st) = stack {

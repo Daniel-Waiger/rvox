@@ -22,9 +22,8 @@ mod export;
 mod job;
 mod state;
 
-use super::super::{RvoxApp, Tab};
+use super::super::RvoxApp;
 use super::count;
-use crate::sections;
 use egui::Color32;
 use export::{ExportSpec, Exported};
 use job::{LabelFile, Slab, Work};
@@ -148,6 +147,14 @@ pub(in crate::app) struct Screen {
 }
 
 impl Screen {
+    /// Draw these colours in the 3D view.
+    pub(super) fn choose_layer(&mut self, choice: OverlayChoice) {
+        self.chooser.choose(choice);
+        if choice == OverlayChoice::Prediction {
+            self.failed = false;
+        }
+    }
+
     /// A whole scan is being classified.
     pub(in crate::app) fn is_running(&self) -> bool {
         self.run.is_some()
@@ -207,7 +214,7 @@ fn why_not(app: &RvoxApp) -> Option<&'static str> {
     } else if app.gpu.as_ref().is_some_and(|g| g.upload.is_some()) {
         Some("Wait until the scan is on the graphics card.")
     } else if app.analysis.train.model().0.is_none() {
-        Some("Train a classifier first: on the Slice view tab, paint some voxels of two classes or more.")
+        Some("Train a classifier first: paint some voxels of two classes or more on the slices.")
     } else if app.analysis.batch.is_running() || (count::job::count_running() && app.analysis.predict.run.is_none()) {
         Some("Wait until the count has ended.")
     } else if app.gpu.is_none() {
@@ -385,7 +392,7 @@ fn finish_run(app: &mut RvoxApp, run: Run, outcome: rvox_core::Result<ScanRun>) 
 fn watch_run(app: &mut RvoxApp) {
     let Some(volume) = app.state.volume.clone() else { return };
     let (first, near) = focus_of(app, &volume);
-    let shown = app.tab == Tab::View3d && app.analysis.predict.layer() == OverlayChoice::Prediction;
+    let shown = app.shows_volume() && app.analysis.predict.layer() == OverlayChoice::Prediction;
     let Some(run) = &mut app.analysis.predict.run else { return };
     let now = Instant::now();
     let longest = &mut run.longest[usize::from(run.drawn.is_some())];
@@ -461,7 +468,7 @@ pub(super) fn poll(app: &mut RvoxApp, ctx: &egui::Context) {
     app.analysis.predict.chooser.watch(rev, objects, pick_tool);
     // Progress bars move, and the labels go to the card a part in each frame.
     let s = &app.analysis.predict;
-    let sending = s.run.is_none() && app.tab == Tab::View3d && s.layer() == OverlayChoice::Prediction && !s.on_gpu && !s.failed;
+    let sending = s.run.is_none() && app.shows_volume() && s.layer() == OverlayChoice::Prediction && !s.on_gpu && !s.failed;
     if sending {
         ctx.request_repaint();
     } else if s.run.is_some() {
@@ -680,54 +687,64 @@ fn rank_of_classes(classes: &[ClassDef], (counted, specimen): (u8, Option<u8>)) 
     rank
 }
 
-/// The section "Prediction" of the side panel on the 3D tab.
-pub(in crate::app) fn section(app: &mut RvoxApp, ui: &mut egui::Ui, force: Option<bool>) {
-    sections::section(ui, "Prediction", true, force, |ui| {
-        if let Some(w) = &app.analysis.train.grey.warning {
-            rvox_ui_analysis::common::grey_warning(ui, w);
-        }
-        let view = view(app);
-        let action = prediction_panel(ui, &view, &mut app.analysis.predict.ui);
-        let Some(action) = action else { return };
-        let ctx = ui.ctx().clone();
-        ctx.request_repaint();
-        match action {
-            PredictionAction::Run => start(app, &ctx),
-            PredictionAction::Cancel => {
-                let s = &mut app.analysis.predict;
-                if let Some(run) = &s.run {
-                    run.cancel.cancel();
-                } else {
-                    // The sending: what was made is kept and can be shown later.
-                    s.upload = None;
-                    s.on_gpu = false;
-                    s.chooser.choose(OverlayChoice::Off);
-                    app.analysis.count.orbit();
-                }
-            }
-            PredictionAction::Choose(choice) => {
-                let s = &mut app.analysis.predict;
-                s.chooser.choose(choice);
-                if choice == OverlayChoice::Prediction {
-                    s.failed = false;
-                }
-                if choice != OverlayChoice::Objects {
-                    app.analysis.count.orbit();
-                }
-            }
-            PredictionAction::SetShown(i, shown) => {
-                if let Some(class) = shown_classes(app).get(i) {
-                    app.analysis.predict.visibility.set(&class.name, shown);
-                }
-            }
-            PredictionAction::Export => app.analysis.predict.export_open = true,
-            PredictionAction::CancelExport => {
-                if let Some(job) = &app.analysis.predict.export {
-                    job.cancel.cancel();
-                }
+/// The prediction in the step Train, while the picture is the 3D view.
+pub(super) fn panel(app: &mut RvoxApp, ui: &mut egui::Ui) {
+    if let Some(w) = &app.analysis.train.grey.warning {
+        rvox_ui_analysis::common::grey_warning(ui, w);
+    }
+    let view = view(app);
+    let action = prediction_panel(ui, &view, &mut app.analysis.predict.ui);
+    let Some(action) = action else { return };
+    let ctx = ui.ctx().clone();
+    ctx.request_repaint();
+    match action {
+        PredictionAction::Run => start(app, &ctx),
+        PredictionAction::Cancel => {
+            let s = &mut app.analysis.predict;
+            if let Some(run) = &s.run {
+                run.cancel.cancel();
+            } else {
+                // The sending: what was made is kept and can be shown later.
+                s.upload = None;
+                s.on_gpu = false;
+                s.chooser.choose(OverlayChoice::Off);
+                app.analysis.count.orbit();
             }
         }
-    });
+        PredictionAction::Choose(choice) => {
+            let s = &mut app.analysis.predict;
+            s.chooser.choose(choice);
+            if choice == OverlayChoice::Prediction {
+                s.failed = false;
+            }
+            if choice != OverlayChoice::Objects {
+                app.analysis.count.orbit();
+            }
+        }
+        PredictionAction::SetShown(i, shown) => {
+            if let Some(class) = shown_classes(app).get(i) {
+                app.analysis.predict.visibility.set(&class.name, shown);
+            }
+        }
+        PredictionAction::Export => app.analysis.predict.export_open = true,
+        PredictionAction::CancelExport => {
+            if let Some(job) = &app.analysis.predict.export {
+                job.cancel.cancel();
+            }
+        }
+    }
+}
+
+/// "Show in 3D": show the prediction, and make it when there is none of the classifier in force.
+pub(super) fn show(app: &mut RvoxApp, ctx: &egui::Context) {
+    if app.analysis.predict.run.is_some() {
+        return;
+    }
+    if current(app) {
+        app.analysis.predict.choose_layer(OverlayChoice::Prediction);
+    } else if why_not(app).is_none() {
+        start(app, ctx);
+    }
 }
 
 /// The export window.
@@ -812,7 +829,7 @@ pub(in crate::app) fn paint_viewport(app: &RvoxApp, painter: &egui::Painter, rec
         return;
     }
     let mut lines: Vec<(Option<[u8; 3]>, String, Color32)> = Vec::new();
-    let amber = Color32::from_rgb(0xf0, 0xb4, 0x29);
+    let amber = crate::palette::WARN;
     match s.layer() {
         OverlayChoice::Off => return,
         OverlayChoice::Objects => {

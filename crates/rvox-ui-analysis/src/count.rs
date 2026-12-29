@@ -1,4 +1,4 @@
-//! The count panel: the number, where it comes from, the histograms with the size and shape limits.
+//! The step Count: the number, where it comes from, the histograms with the size and shape limits.
 
 use crate::common::{AMBER, Icon, RunView, counted, hint, icon, run_row, short, thousands};
 use egui::{Align2, Color32, FontId, Pos2, Rect, Sense, Stroke, Ui, vec2};
@@ -40,6 +40,8 @@ pub struct CountView {
     /// The values that the program starts with: (sphericity, elongation).
     pub shape_start: (f64, f64),
     pub surface: SurfaceView,
+    /// The rule for clumps of one-particle size is on; `None` = there are no settings yet.
+    pub clump_rule: Option<bool>,
     /// Why the objects cannot be written as a volume; `None` = they can.
     pub volume_blocked: Option<String>,
     /// An export of the object volume that is going.
@@ -71,6 +73,8 @@ pub struct DraftView {
     pub load: bool,
     /// "Discard draft" is offered.
     pub discard: bool,
+    /// Work on the screen is not kept until the user decides: the line shows in the main part.
+    pub needs_decision: bool,
 }
 
 /// What the surface rule part shows.
@@ -145,6 +149,8 @@ pub enum CountAction {
     SetShape { min_sphericity: f64, max_elongation: f64 },
     /// The user changed the surface rule; the choice is in [`CountState`].
     SetSurface,
+    /// Switch the clump rule on or off.
+    SetClumpRule(bool),
     /// Put the draft of the scan on the screen in place of the objects there.
     LoadDraft,
     DiscardDraft,
@@ -520,8 +526,7 @@ fn surface(ui: &mut Ui, view: &CountView, state: &mut CountState) -> Option<Coun
 /// The line about the draft of the scan, with its buttons.
 fn draft(ui: &mut Ui, view: &DraftView, state: &mut CountState) -> Option<CountAction> {
     let mut action = None;
-    let line = ui.add(egui::Label::new(egui::RichText::new(&view.line).color(AMBER).small()).wrap());
-    tip(line, "count.draft");
+    tip(rvox_ui_help::warn_line(ui, &view.line), "count.draft");
     if !view.discard {
         state.confirm_discard = false;
     }
@@ -567,12 +572,12 @@ fn class_choice(ui: &mut Ui, view: &CountView, idle: bool) -> Option<usize> {
         });
     });
     if !view.class_warning.is_empty() {
-        ui.add(egui::Label::new(egui::RichText::new(&view.class_warning).color(AMBER).small()).wrap());
+        rvox_ui_help::warn_line(ui, &view.class_warning);
     }
     picked
 }
 
-/// The count section.
+/// The main part of the step Count: the number, the size limits, the class, count and save.
 pub fn count_panel(ui: &mut Ui, view: &CountView, state: &mut CountState) -> Option<CountAction> {
     let mut action = None;
     repair_limits(state);
@@ -580,7 +585,8 @@ pub fn count_panel(ui: &mut Ui, view: &CountView, state: &mut CountState) -> Opt
         hint(ui, "Open a scan to count its objects.");
         return None;
     }
-    if let Some(d) = &view.draft
+    // A draft that waits for a decision; the line about a draft that is only kept is in the fold.
+    if let Some(d) = view.draft.as_ref().filter(|d| d.needs_decision)
         && let Some(a) = draft(ui, d, state)
     {
         action = Some(a);
@@ -597,24 +603,11 @@ pub fn count_panel(ui: &mut Ui, view: &CountView, state: &mut CountState) -> Opt
             numbers(ui, view);
             if view.histogram.iter().all(|b| b.count == 0) {
                 hint(ui, "No objects, so there is no size histogram.");
-            } else {
-                if let Some(a) = histogram(ui, view, state) {
-                    action = Some(a);
-                }
-                if let Some(a) = shape(ui, view, state) {
-                    action = Some(a);
-                }
+            } else if let Some(a) = histogram(ui, view, state) {
+                action = Some(a);
             }
         }
-        None => hint(ui, "Nothing counted yet. Pick objects, or count from the classifier result."),
-    }
-    // Also before a count: the rule then acts on the next one.
-    if let Some(a) = surface(ui, view, state) {
-        action = Some(a);
-    }
-    if !view.tiling_line.is_empty() {
-        let line = ui.add(egui::Label::new(egui::RichText::new(&view.tiling_line).small()).wrap());
-        tip(line, "count.tiling");
+        None => hint(ui, "Nothing counted yet. Count from the classifier result, or pick objects by hand."),
     }
     if let Some(run) = &view.run
         && run_row(ui, run, "count.cancel")
@@ -623,18 +616,18 @@ pub fn count_panel(ui: &mut Ui, view: &CountView, state: &mut CountState) -> Opt
     }
     ui.add_space(4.0);
     let idle = view.run.is_none();
+    if let Some(i) = class_choice(ui, view, idle) {
+        action = Some(CountAction::SetClass(i));
+    }
     let can_count = view.has_classifier_result && (view.classes.is_empty() || view.class.is_some());
     let from = ui.add_enabled(idle && can_count, egui::Button::new("Count from the classifier result"));
     if tip(from, "count.from-classifier").clicked() {
         action = Some(CountAction::CountFromClassifier);
     }
     if !view.has_classifier_result {
-        hint(ui, "No classifier yet. Train one on the Slice view tab, or open a project that has one.");
+        hint(ui, "No classifier yet. Train one in step 2, open a project that has one, or pick objects by hand.");
     } else if !view.classifier_line.is_empty() {
         ui.add(egui::Label::new(egui::RichText::new(&view.classifier_line).small()).wrap());
-    }
-    if let Some(i) = class_choice(ui, view, idle) {
-        action = Some(CountAction::SetClass(i));
     }
     ui.horizontal_wrapped(|ui| {
         let can_save = idle && view.count.is_some() && view.save_blocked.is_none();
@@ -644,20 +637,55 @@ pub fn count_panel(ui: &mut Ui, view: &CountView, state: &mut CountState) -> Opt
         if tip(ui.add_enabled(view.count.is_some(), egui::Button::new("Export table...")), "count.export").clicked() {
             action = Some(CountAction::ExportTable);
         }
-        let volume = idle && view.count.is_some() && view.volume_blocked.is_none() && view.volume_run.is_none();
-        if tip(ui.add_enabled(volume, egui::Button::new("Export object volume...")), "count.export.volume").clicked() {
-            action = Some(CountAction::ExportVolume);
-        }
     });
     if let Some(run) = &view.volume_run
         && run_row(ui, run, "count.export.volume.cancel")
     {
         action = Some(CountAction::CancelVolume);
     }
-    if let Some(why) = view.volume_blocked.as_ref().filter(|_| view.count.is_some()) {
+    if let Some(why) = &view.save_blocked {
         ui.add(egui::Label::new(egui::RichText::new(why).small()).wrap());
     }
-    if let Some(why) = &view.save_blocked {
+    action
+}
+
+/// The fold **Advanced** of the step Count: the shape limits, the surface rule, the clump rule, the
+/// draft that the program keeps, and the export of the objects as a volume.
+pub fn count_advanced(ui: &mut Ui, view: &CountView, state: &mut CountState) -> Option<CountAction> {
+    let mut action = None;
+    repair_limits(state);
+    if view.scan.is_empty() {
+        return None;
+    }
+    if view.count.is_some()
+        && view.histogram.iter().any(|b| b.count > 0)
+        && let Some(a) = shape(ui, view, state)
+    {
+        action = Some(a);
+    }
+    // Also before a count: the rules then act on the next one.
+    if let Some(a) = surface(ui, view, state) {
+        action = Some(a);
+    }
+    let mut on = view.clump_rule.unwrap_or(true);
+    let text = "Clump rule: over 1.6 times the usual volume";
+    if tip(ui.add_enabled(view.clump_rule.is_some(), egui::Checkbox::new(&mut on, text)), "count.clump-rule").changed() {
+        action = Some(CountAction::SetClumpRule(on));
+    }
+    if let Some(d) = view.draft.as_ref().filter(|d| !d.needs_decision)
+        && let Some(a) = draft(ui, d, state)
+    {
+        action = Some(a);
+    }
+    if !view.tiling_line.is_empty() {
+        let line = ui.add(egui::Label::new(egui::RichText::new(&view.tiling_line).small()).wrap());
+        tip(line, "count.tiling");
+    }
+    let volume = view.run.is_none() && view.count.is_some() && view.volume_blocked.is_none() && view.volume_run.is_none();
+    if tip(ui.add_enabled(volume, egui::Button::new("Export object volume...")), "count.export.volume").clicked() {
+        action = Some(CountAction::ExportVolume);
+    }
+    if let Some(why) = view.volume_blocked.as_ref().filter(|_| view.count.is_some()) {
         ui.add(egui::Label::new(egui::RichText::new(why).small()).wrap());
     }
     action

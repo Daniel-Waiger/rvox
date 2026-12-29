@@ -102,16 +102,9 @@ fn light_source_controls(ui: &mut Ui, l: &mut Lighting, camera_rotation: Quat) -
     changed
 }
 
-/// Render settings editor. Returns true when anything changed.
-///
-/// Same as [`render_panel_in_view`] for a camera that is not turned.
+/// The main render settings: mode, quality, opacity, light on or off. Returns true when anything
+/// changed.
 pub fn render_panel(ui: &mut Ui, s: &mut RenderSettings) -> bool {
-    render_panel_in_view(ui, s, Quat::IDENTITY)
-}
-
-/// Render settings editor for the 3-D view with the given camera rotation
-/// (`CameraState::rotation`). Returns true when anything changed.
-pub fn render_panel_in_view(ui: &mut Ui, s: &mut RenderSettings, camera_rotation: Quat) -> bool {
     let mut changed = false;
     changed |= repair(&mut s.quality, 1.0);
     changed |= repair(&mut s.opacity_scale, 1.0);
@@ -134,26 +127,29 @@ pub fn render_panel_in_view(ui: &mut Ui, s: &mut RenderSettings, camera_rotation
         });
         tip(combo.response, "render.mode");
         ui.end_row();
-        tip(ui.label("Sampling"), "render.sampling");
-        ui.horizontal(|ui| {
-            changed |= tip(ui.selectable_value(&mut s.sampling, Sampling::Nearest, "Nearest"), "render.sampling").changed();
-            changed |= tip(ui.selectable_value(&mut s.sampling, Sampling::Linear, "Linear"), "render.sampling").changed();
-        });
-        ui.end_row();
     });
-
-    changed |= slider(ui, &mut s.quality, 0.25..=4.0, "quality", "render.quality");
-    changed |= slider(ui, &mut s.opacity_scale, 0.0..=4.0, "opacity", "render.opacity");
     if s.mode == RenderMode::Isosurface {
         changed |= slider(ui, &mut s.iso_level, 0.0..=1.0, "iso level", "render.iso");
     }
+    changed |= slider(ui, &mut s.quality, 0.25..=4.0, "quality", "render.quality");
+    changed |= slider(ui, &mut s.opacity_scale, 0.0..=4.0, "opacity", "render.opacity");
+    changed |= tip(ui.checkbox(&mut s.lighting.enabled, "Light"), "render.light.enabled").changed();
+    changed
+}
+
+/// The render settings that are needed less often, for the fold **Advanced** of the section.
+/// Returns true when anything changed.
+pub fn render_panel_advanced(ui: &mut Ui, s: &mut RenderSettings, camera_rotation: Quat) -> bool {
+    let mut changed = repair_lighting(&mut s.lighting);
+    ui.horizontal(|ui| {
+        tip(ui.label("Sampling"), "render.sampling");
+        changed |= tip(ui.selectable_value(&mut s.sampling, Sampling::Nearest, "Nearest"), "render.sampling").changed();
+        changed |= tip(ui.selectable_value(&mut s.sampling, Sampling::Linear, "Linear"), "render.sampling").changed();
+    });
     let [w0, w1] = &mut s.window;
     changed |= range_sliders_with(ui, "Window", w0, w1, 0.0, 1.0, MIN_GAP, "render.window");
-
-    ui.separator();
     let lighting = ui.collapsing("Lighting", |ui| {
         let l = &mut s.lighting;
-        changed |= tip(ui.checkbox(&mut l.enabled, "Enabled"), "render.light.enabled").changed();
         ui.add_enabled_ui(l.enabled, |ui| {
             changed |= slider(ui, &mut l.ambient, 0.0..=1.0, "ambient", "render.light.ambient");
             changed |= slider(ui, &mut l.diffuse, 0.0..=1.0, "diffuse", "render.light.diffuse");
@@ -162,9 +158,7 @@ pub fn render_panel_in_view(ui: &mut Ui, s: &mut RenderSettings, camera_rotation
             changed |= light_source_controls(ui, l, camera_rotation);
         });
     });
-
     tip(lighting.header_response, "render.lighting");
-
     let background = ui.collapsing("Background", |ui| {
         ui.horizontal(|ui| {
             tip(ui.label("Top"), "render.background.top");
@@ -174,7 +168,6 @@ pub fn render_panel_in_view(ui: &mut Ui, s: &mut RenderSettings, camera_rotation
         });
     });
     tip(background.header_response, "render.background");
-
     changed |= tip(ui.checkbox(&mut s.jitter, "Jitter"), "render.jitter").changed();
     ui.horizontal(|ui| {
         changed |= tip(ui.checkbox(&mut s.show_bbox, "Box"), "render.box").changed();

@@ -161,7 +161,7 @@ pub fn count() -> CountView {
         save_blocked: None,
         volume_blocked: None,
         volume_run: None,
-        draft: Some(DraftView { line: "Draft, not saved.".into(), load: false, discard: true }),
+        draft: Some(DraftView { line: "Draft, not saved.".into(), load: false, discard: true, needs_decision: true }),
         run: None,
     }
 }

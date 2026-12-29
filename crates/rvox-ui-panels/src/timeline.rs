@@ -1,4 +1,4 @@
-//! Timeline panel: scrub bar with keyframe markers, playback controls, action buttons.
+//! The section Movie: scrub bar with keyframe markers, playback controls, action buttons.
 
 use egui::{Color32, Pos2, Rect, Sense, Stroke, Ui, Vec2};
 use rvox_core::Animation;
@@ -122,9 +122,12 @@ pub fn timeline_panel(ui: &mut Ui, anim: &mut Animation, state: &mut TimelineSta
         if tip(ui.button("|<"), "flight.rewind").clicked() {
             state.time = 0.0;
         }
-        tip(ui.label("fps"), "flight.fps");
-        tip(ui.add(egui::DragValue::new(&mut anim.fps).range(1.0..=120.0).speed(0.5).max_decimals(1)), "flight.fps");
-        tip(ui.checkbox(&mut anim.looped, "Loop"), "flight.loop");
+        if tip(ui.button("Add key"), "flight.add-key").clicked() {
+            action = Some(TimelineAction::AddKeyframe);
+        }
+        if tip(ui.button("Turntable"), "flight.turntable").clicked() {
+            action = Some(TimelineAction::MakeTurntable);
+        }
     });
 
     // Scrub bar.
@@ -193,7 +196,7 @@ pub fn timeline_panel(ui: &mut Ui, anim: &mut Animation, state: &mut TimelineSta
     for (i, k) in anim.keyframes.iter().enumerate() {
         let x = time_to_x(k.time, vend, left, w);
         let sel = state.selected == Some(i);
-        let c = if sel { vis.selection.bg_fill } else { Color32::from_rgb(230, 170, 40) };
+        let c = if sel { vis.selection.bg_fill } else { Color32::from_rgb(150, 190, 235) };
         let d = if sel { 6.0 } else { 5.0 };
         let pts = vec![Pos2::new(x, y - d), Pos2::new(x + d, y), Pos2::new(x, y + d), Pos2::new(x - d, y)];
         painter.add(egui::Shape::convex_polygon(pts, c, Stroke::new(1.0, Color32::BLACK)));
@@ -208,10 +211,13 @@ pub fn timeline_panel(ui: &mut Ui, anim: &mut Animation, state: &mut TimelineSta
 
     // Actions.
     let sel = state.selected;
+    let has = !anim.keyframes.is_empty();
+    if tip(ui.add_enabled(has, egui::Button::new("Export movie")), "flight.export-movie").clicked() {
+        action = Some(TimelineAction::ExportMovie);
+    }
+    rvox_ui_help::advanced(ui, "movie", |ui| {
     ui.horizontal_wrapped(|ui| {
-        if tip(ui.button("Add key"), "flight.add-key").clicked() {
-            action = Some(TimelineAction::AddKeyframe);
-        }
+        ui.label("Key");
         if tip(ui.add_enabled(sel.is_some(), egui::Button::new("Update")), "flight.update").clicked() {
             action = sel.map(TimelineAction::UpdateKeyframe).or(action);
         }
@@ -222,20 +228,19 @@ pub fn timeline_panel(ui: &mut Ui, anim: &mut Animation, state: &mut TimelineSta
             action = sel.map(TimelineAction::RemoveKeyframe).or(action);
         }
     });
+    ui.horizontal(|ui| {
+        tip(ui.label("fps"), "flight.fps");
+        tip(ui.add(egui::DragValue::new(&mut anim.fps).range(1.0..=120.0).speed(0.5).max_decimals(1)), "flight.fps");
+        tip(ui.checkbox(&mut anim.looped, "Loop"), "flight.loop");
+    });
     ui.horizontal_wrapped(|ui| {
-        if tip(ui.button("Turntable"), "flight.turntable").clicked() {
-            action = Some(TimelineAction::MakeTurntable);
-        }
-        let has = !anim.keyframes.is_empty();
-        if tip(ui.add_enabled(has, egui::Button::new("Export movie")), "flight.export-movie").clicked() {
-            action = Some(TimelineAction::ExportMovie);
-        }
         if tip(ui.add_enabled(has, egui::Button::new("Export frames")), "flight.export-frames").clicked() {
             action = Some(TimelineAction::ExportFrames);
         }
         if tip(ui.add_enabled(has, egui::Button::new("Clear")), "flight.clear").clicked() {
             action = Some(TimelineAction::Clear);
         }
+    });
     });
     action
 }

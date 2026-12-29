@@ -42,7 +42,7 @@ pub fn sanitize_plane(p: &mut ClipPlane) -> bool {
     *p != before
 }
 
-/// Clip box and plane editor.
+/// Clip box and plane editor. The direction and place of the plane are in the fold **Advanced**.
 pub fn clip_panel(ui: &mut Ui, clip_box: &mut ClipBox, plane: &mut ClipPlane) -> ClipPanelOutput {
     let mut out = ClipPanelOutput::default();
 
@@ -69,7 +69,7 @@ pub fn clip_panel(ui: &mut Ui, clip_box: &mut ClipBox, plane: &mut ClipPlane) ->
     ui.separator();
     out.changed |= sanitize_plane(plane);
     out.changed |= tip(ui.checkbox(&mut plane.enabled, "Cutting plane"), "clip.plane").changed();
-    ui.add_enabled_ui(plane.enabled, |ui| {
+    rvox_ui_help::advanced(ui, "clip", |ui| ui.add_enabled_ui(plane.enabled, |ui| {
         ui.horizontal_wrapped(|ui| {
             tip(ui.label("Normal"), "clip.plane.axis");
             for (name, n) in [("+X", Vec3::X), ("-X", Vec3::NEG_X), ("+Y", Vec3::Y), ("-Y", Vec3::NEG_Y), ("+Z", Vec3::Z), ("-Z", Vec3::NEG_Z)] {
@@ -89,7 +89,7 @@ pub fn clip_panel(ui: &mut Ui, clip_box: &mut ClipBox, plane: &mut ClipPlane) ->
             flip_plane(plane);
             out.changed = true;
         }
-    });
+    }));
     out
 }
 

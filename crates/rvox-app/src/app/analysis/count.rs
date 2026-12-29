@@ -2,16 +2,16 @@
 //!
 //! * `count/job.rs` - the work that runs in threads: one picking step, the classifier count.
 //! * `count/overlay.rs` - the bytes that light up the objects in the 3-D and slice views.
-//! * this file - the state of the screen, its three sections and the hooks of `app.rs`.
+//! * this file - the state of the screen, the steps Count and Review, and the hooks of `app.rs`.
 
 pub(super) mod job;
 mod overlay;
 mod draft;
 mod export;
 
-use super::super::{RvoxApp, Tab};
+use super::super::RvoxApp;
 use super::{class_indices, missing_class_words};
-use crate::sections;
+use crate::sections::{StepLine, StepState};
 use egui::{Color32, Key, PointerButton};
 use glam::Vec2;
 use job::{CountInput, CountOutput, CountProgress, Outcome, PickDone, PickInput, PickOp, Sight};
@@ -29,7 +29,7 @@ use rvox_measure::{Axis, SliceRef};
 use rvox_pick::Ray;
 use rvox_ui_analysis::{
     Bin, CountAction, CountState, CountView, ObjectRow, ObjectTableAction, ObjectTableState, PickAction, PickState, PickTool,
-    PickView, ReviewAction, ReviewItem, ReviewState, ReviewView, RunView, SurfaceMode, SurfaceView, count_panel,
+    PickView, ReviewAction, ReviewItem, ReviewState, ReviewView, RunView, SurfaceMode, SurfaceView, count_advanced, count_panel,
     object_table, pick_panel, review_panel,
 };
 use rvox_ui_help::tip;
@@ -320,6 +320,23 @@ impl Screen {
     pub(in crate::app) fn watch(&self) -> (u64, bool, bool) {
         let any = self.table().is_some_and(|t| !t.objects().is_empty()) || !self.dropped().is_empty();
         (self.draw.rev, any, self.pick.tool != PickTool::Orbit)
+    }
+
+    /// The name of the pick tool that is on; `None` = the mouse turns the view.
+    pub(in crate::app) fn pick_name(&self) -> Option<&'static str> {
+        match self.pick.tool {
+            PickTool::Orbit => None,
+            PickTool::Wand => Some("Wand"),
+            PickTool::Spray => Some("Spray"),
+            PickTool::Erase => Some("Erase"),
+        }
+    }
+
+    /// Draw the objects again: their colours changed.
+    pub(in crate::app) fn recolour(&mut self) {
+        self.draw.remake = true;
+        self.draw.rev += 1;
+        self.draw.slice = None;
     }
 
     /// Switch the pick tools off.
@@ -731,7 +748,7 @@ fn rebuild_picks(app: &mut RvoxApp, mut records: Vec<ObjectRecord>, keys: Vec<[u
 /// The classifier that a count uses now, and its stored version when it has one: the
 /// classifier of the training session (trained here, saved or not), else the one in use from
 /// the project. No project is needed.
-fn classifier_for_count(analysis: &super::Analysis) -> Option<(&PixelClassifier, Option<&ClassifierRef>)> {
+pub(super) fn classifier_for_count(analysis: &super::Analysis) -> Option<(&PixelClassifier, Option<&ClassifierRef>)> {
     let saved = analysis.classifier.as_ref();
     match analysis.train.model().0 {
         // The same trees as the stored version: it is that version.
@@ -1141,7 +1158,7 @@ fn save(app: &mut RvoxApp) {
         (Shown::Other, Some(o)) => match o.method.clone().or_else(|| saved_version_of(app.analysis.classifier.as_ref(), o.forest.as_deref())) {
             Some(method) => method,
             None => {
-                app.state.info("Save the classifier first (Slice view tab). Then click Save result.");
+                app.state.info("Save the classifier first (step 2, Train). Then click Save result.");
                 return;
             }
         },
@@ -1431,16 +1448,17 @@ pub(in crate::app) fn poll(app: &mut RvoxApp, ctx: &egui::Context) {
     update_slice(app, ctx);
     // The whole overlay is taken over when the 3-D view is drawn.
     let count = &app.analysis.count;
-    if count.busy() || (count.draw.full.is_some() && app.tab == Tab::View3d) {
+    if count.busy() || (count.draw.full.is_some() && app.shows_volume()) {
         repaint_soon(ctx);
     }
 }
 
-/// Make the picture of the overlay for the slice that the Slice tab shows.
+/// Make the picture of the overlay for the slice that is on the screen.
 fn update_slice(app: &mut RvoxApp, ctx: &egui::Context) {
+    let shown = app.shows_slices();
     let s = &mut app.analysis.count;
     let Some(volume) = app.state.volume.as_ref() else { return };
-    if app.tab != Tab::Slice || (s.shown == Shown::Picks && s.picking.is_some()) {
+    if !shown || (s.shown == Shown::Picks && s.picking.is_some()) {
         return;
     }
     let slice = app.slice.slice_ref();
@@ -1694,9 +1712,9 @@ pub(in crate::app) fn paint_viewport(app: &RvoxApp, painter: &egui::Painter, rec
     let s = &app.analysis.count;
     let help = match s.pick.tool {
         PickTool::Orbit => return,
-        PickTool::Wand => "Click one object to pick it. Alt + drag turns the view.",
-        PickTool::Spray => "Drag over the objects to pick them. Alt + drag turns the view.",
-        PickTool::Erase => "Click a picked object to take it away. Alt + drag turns the view.",
+        PickTool::Wand => "Click one object to pick it. Hold Space to turn the view.",
+        PickTool::Spray => "Drag over the objects to pick them. Hold Space to turn the view.",
+        PickTool::Erase => "Click a picked object to take it away. Hold Space to turn the view.",
     };
     if !ready(app) {
         return;
@@ -1743,10 +1761,8 @@ fn check_ready(app: &RvoxApp, ui: &mut egui::Ui) -> bool {
     ready(app)
 }
 
-fn pick_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
-    if !check_ready(app, ui) {
-        return;
-    }
+/// The tools that pick objects in the 3-D view.
+fn pick_part(app: &mut RvoxApp, ui: &mut egui::Ui) {
     let s = &mut app.analysis.count;
     let run = s.picking.as_ref().filter(|j| j.find).map(|j| RunView {
         label: "Looking for similar objects".to_string(),
@@ -1892,14 +1908,11 @@ fn save_blocked(analysis: &super::Analysis) -> Option<String> {
     }
     let unsaved = s.shown == Shown::Other
         && s.other.as_ref().is_some_and(|o| o.method.is_none() && saved_version_of(analysis.classifier.as_ref(), o.forest.as_deref()).is_none());
-    unsaved.then(|| "Not stored: the classifier is not saved. Save it on the Slice view tab, then click Save result.".to_string())
+    unsaved.then(|| "Not stored: the classifier is not saved. Save it in step 2, Train. Then click Save result.".to_string())
 }
 
-fn count_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
-    if !check_ready(app, ui) {
-        return;
-    }
-    if app.analysis.batch.is_running() { ui.label("\"Run on all\" is counting. This section is off until it has ended."); ui.disable(); }
+/// What the step shows.
+fn view_of(app: &RvoxApp) -> CountView {
     let scan = scan_name(app);
     let counts_with = classifier_for_count(&app.analysis).map(|(_, reference)| match reference {
         Some(r) => format!("Counts with the classifier {} v{}.", r.name, r.version),
@@ -1917,11 +1930,10 @@ fn count_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
         }
         None => (Vec::new(), None, String::new()),
     };
-    let chosen = class.and_then(|i| classes.get(i).cloned());
     let save_blocked = save_blocked(&app.analysis);
     let draft_view = draft::view(app);
     let (volume_blocked, volume_run) = (export::why_not(app).map(str::to_string), export::run_view(app));
-    let s = &mut app.analysis.count;
+    let s = &app.analysis.count;
     let table = s.table();
     let summary = table.map(|t| t.summary().clone()).unwrap_or_default();
     let (picked, found) = match (s.shown, table) {
@@ -1935,7 +1947,6 @@ fn count_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
     let count = table.map(|_| summary.total);
     let specimen = classifier_for_count(&app.analysis).map(|(c, _)| app.analysis.classes_of(c).1);
     let surface = surface_view(&app.analysis.count, app.analysis.settings.as_ref(), specimen);
-    let s = &mut app.analysis.count;
     let tiling_line = match (s.shown, &s.other) {
         (Shown::Other, Some(o)) => o.tiling_line.clone(),
         _ => String::new(),
@@ -1949,7 +1960,7 @@ fn count_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
         };
         RunView { label: label.to_string(), fraction: (p.total() > 0).then(|| p.fraction()) }
     });
-    let view = CountView {
+    CountView {
         scan,
         count,
         picked,
@@ -1965,6 +1976,7 @@ fn count_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
         out_round: s.lists.out_by_shape.0,
         out_long: s.lists.out_by_shape.1,
         surface,
+        clump_rule: app.analysis.settings.as_ref().map(CountSettings::clump_rule),
         shape_start: {
             let start = rvox_objects::ObjectRules::default();
             (start.min_sphericity, start.max_elongation)
@@ -1980,7 +1992,12 @@ fn count_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
         volume_blocked,
         volume_run,
         run,
-    };
+    }
+}
+
+/// The controls follow the settings, except while one is being dragged or typed.
+fn follow_settings(app: &mut RvoxApp, ui: &egui::Ui) {
+    let s = &mut app.analysis.count;
     // The surface controls follow the settings; a choice made before there are settings stays.
     if let Some(settings) = &app.analysis.settings
         && !ui.ctx().egui_wants_keyboard_input()
@@ -2004,23 +2021,33 @@ fn count_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
         (s.limits.min_um, s.limits.max_um) = (settings.rules.min_diameter_um, settings.rules.max_diameter_um);
         (s.limits.min_sphericity, s.limits.max_elongation) = (settings.rules.min_sphericity, settings.rules.max_elongation);
     }
-    let action = count_panel(ui, &view, &mut s.limits);
+}
+
+/// The lines below the count: where the objects come from, and the colours of the views.
+fn lines_below(app: &RvoxApp, ui: &mut egui::Ui, counted: bool) {
     if let Some(step) = app.state.volume.as_ref().map(|v| v.meta.decimation).filter(|&s| s > 1) {
-        let text = egui::RichText::new(super::reduced_words(step)).color(Color32::from_rgb(0xf0, 0xb4, 0x29));
-        ui.add(egui::Label::new(text).wrap());
+        rvox_ui_help::warn_line(ui, &super::reduced_words(step));
     }
-    if count.is_some() {
-        ui.add_space(4.0);
-        let line = ui.add(egui::Label::new(egui::RichText::new(method_line(s, chosen.as_deref())).small()).wrap());
-        tip(line, "count.method");
-        legend(ui, !app.analysis.count.dropped().is_empty());
-        if let Some(g) = app.gpu.as_ref()
-            && app.analysis.count.draw.on_gpu
-            && g.renderer.overlay_factor() > 1
-        {
-            ui.add(egui::Label::new(egui::RichText::new(super::overlay_reduced_words(g.renderer.overlay_factor())).small()).wrap());
-        }
+    if !counted {
+        return;
     }
+    let s = &app.analysis.count;
+    let chosen = classifier_for_count(&app.analysis)
+        .and_then(|(c, _)| class_indices(&c.classes, app.analysis.chosen_class(&c.name)).ok().and_then(|(i, _)| c.classes.get(usize::from(i))))
+        .map(|c| c.name.clone());
+    ui.add_space(4.0);
+    let line = ui.add(egui::Label::new(egui::RichText::new(method_line(s, chosen.as_deref())).small()).wrap());
+    tip(line, "count.method");
+    legend(ui, !app.analysis.count.dropped().is_empty());
+    if let Some(g) = app.gpu.as_ref()
+        && app.analysis.count.draw.on_gpu
+        && g.renderer.overlay_factor() > 1
+    {
+        ui.add(egui::Label::new(egui::RichText::new(super::overlay_reduced_words(g.renderer.overlay_factor())).small()).wrap());
+    }
+}
+
+fn act(app: &mut RvoxApp, ui: &egui::Ui, action: Option<CountAction>) {
     match action {
         Some(CountAction::SetLimits { min_um, max_um }) => {
             change_rules(app, |r| (r.min_diameter_um, r.max_diameter_um) = (min_um, max_um));
@@ -2028,6 +2055,7 @@ fn count_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
         Some(CountAction::SetShape { min_sphericity, max_elongation }) => {
             change_rules(app, |r| (r.min_sphericity, r.max_elongation) = (min_sphericity, max_elongation));
         }
+        Some(CountAction::SetClumpRule(on)) => change_settings(app, |s| s.set_clump_rule(on)),
         Some(CountAction::SetSurface) => change_surface(app, ui.ctx()),
         Some(CountAction::CountFromClassifier) => start_count(app, ui.ctx()),
         Some(CountAction::SetClass(i)) => set_count_class(app, i),
@@ -2079,8 +2107,13 @@ fn set_count_class(app: &mut RvoxApp, index: usize) {
 
 /// The user changed a size or shape limit: class the objects of the table again.
 fn change_rules(app: &mut RvoxApp, change: impl FnOnce(&mut rvox_objects::ObjectRules)) {
+    change_settings(app, |s| change(&mut s.rules));
+}
+
+/// The same for a rule that is kept with the settings.
+fn change_settings(app: &mut RvoxApp, change: impl FnOnce(&mut CountSettings)) {
     let Some(mut settings) = app.analysis.settings else { return };
-    change(&mut settings.rules);
+    change(&mut settings);
     // Limits that the user set stay with the program.
     set_settings(app, settings, false);
     let s = &mut app.analysis.count;
@@ -2106,7 +2139,8 @@ fn keep_limits(app: &mut RvoxApp) {
     }
 }
 
-fn review_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
+/// The step Review.
+pub(super) fn review_step(app: &mut RvoxApp, ui: &mut egui::Ui) {
     if !check_ready(app, ui) {
         return;
     }
@@ -2135,13 +2169,52 @@ fn review_section(app: &mut RvoxApp, ui: &mut egui::Ui) {
     }
 }
 
-/// The sections of the side panel on the 3D tab, after the viewer's own sections.
-pub(in crate::app) fn sections(app: &mut RvoxApp, ui: &mut egui::Ui, force: Option<bool>) {
-    sections::section(ui, "Pick", true, force, |ui| pick_section(app, ui));
-    sections::section(ui, "Count", true, force, |ui| count_section(app, ui));
-    sections::section(ui, "Review", true, force, |ui| review_section(app, ui));
-    // What was changed in these sections is kept at once.
+/// The step Count: the count, the tools that pick by hand, and the fold Advanced.
+pub(super) fn step(app: &mut RvoxApp, ui: &mut egui::Ui) {
+    if !check_ready(app, ui) {
+        return;
+    }
+    if app.analysis.batch.is_running() {
+        ui.label("\"Run on all\" is counting. This step is off until it has ended.");
+        ui.disable();
+    }
+    let view = view_of(app);
+    follow_settings(app, ui);
+    let action = count_panel(ui, &view, &mut app.analysis.count.limits);
+    act(app, ui, action);
+    lines_below(app, ui, view.count.is_some());
+    rvox_ui_help::fold(ui, "count.by-hand", "By hand", "count.pick", |ui| pick_part(app, ui));
+    rvox_ui_help::advanced(ui, "count", |ui| {
+        let action = count_advanced(ui, &view, &mut app.analysis.count.limits);
+        act(app, ui, action);
+    });
+    // What was changed here is kept at once.
     draft::sync(app);
+}
+
+pub(super) fn step_state(app: &RvoxApp) -> StepState {
+    let s = &app.analysis.count;
+    if s.counting.is_some() {
+        return StepState { todo: "counting".into(), ..Default::default() };
+    }
+    let Some(t) = s.table() else { return StepState { todo: "not run".into(), ..Default::default() } };
+    let n = t.summary().total as usize;
+    let saved = matches!((s.shown, &s.other), (Shown::Other, Some(o)) if o.stored && !s.unsaved);
+    let project = app.analysis.has_project() && app.analysis.scan.is_some();
+    let more = if saved { " \u{b7} saved" } else if project { " \u{b7} not saved" } else { "" };
+    StepState { lines: vec![StepLine { text: format!("{}{more}", plural(n, "particle", "particles")), warn: false }], todo: String::new() }
+}
+
+pub(super) fn review_state(app: &RvoxApp) -> StepState {
+    let Some(t) = app.analysis.count.table() else { return StepState { todo: "nothing to review".into(), ..Default::default() } };
+    let left = t.summary().to_review;
+    if left > 0 {
+        return StepState { todo: format!("{left} to review"), ..Default::default() };
+    }
+    if t.review_status() == rvox_core::ReviewStatus::Reviewed {
+        return StepState { lines: vec![StepLine { text: "reviewed".into(), warn: false }], todo: String::new() };
+    }
+    StepState { todo: "not reviewed".into(), ..Default::default() }
 }
 
 /// Write the draft of the open scan now (a project closes).

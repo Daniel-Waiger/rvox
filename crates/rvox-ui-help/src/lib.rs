@@ -23,9 +23,11 @@
 //! let rect = rvox_ui_help::rect_of(ctx, "render.quality");
 //! ```
 
+mod look;
 mod place;
 mod topics;
 
+pub use look::{ERROR, WARN, advanced, fold, force_folds, open_folds, paint_warn_line, paint_warn_sign, set_open_folds, warn_line, warn_sign};
 pub use place::{GAP, Prefer, Region, place_tooltip, prefer_for_region};
 
 use egui::{Context, Id, Rect, Response, Sense, Ui, vec2};
