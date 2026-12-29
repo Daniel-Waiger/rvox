@@ -52,7 +52,7 @@ move win:0.1,0.75
 wait target scans.run-all.close timeout=600
 wait 4
 # 3
-caption "Eleven scans in 11 seconds, with the same classifier and the same limits. The counts go from 0 to 237."
+caption "Eleven scans in about 12 seconds, with the same classifier and the same limits. The counts go from 0 to 237."
 wait 1
 move px:770,303 dur=1.0
 move px:770,578 dur=4.0

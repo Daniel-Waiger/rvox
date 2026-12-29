@@ -188,6 +188,17 @@ figcaption { font-family: var(--mono); font-size: 12px; color: var(--muted); mar
 .box { border: 1px solid var(--line); background: var(--panel); padding: clamp(22px, 4vw, 44px); display: flex; flex-direction: column; gap: 28px; }
 .box-head { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; }
 
+/* ---------------------------------------------------------------- video cards of the home page */
+
+.vgrid { list-style: none; margin: 32px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 32px 24px; }
+.vgrid a { display: flex; flex-direction: column; gap: 6px; color: var(--text); text-decoration: none; }
+.vgrid img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: var(--viewport); border: 1px solid var(--line); }
+.vgrid a:hover img, .vgrid a:focus-visible img { border-color: var(--accent); }
+.vgrid a:hover b { color: var(--accent); }
+.vgrid b { font: 500 21px/1.25 var(--display); }
+.vmeta { font-family: var(--mono); font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+.vline { font-size: 15.5px; line-height: 1.5; color: var(--muted); }
+
 /* ---------------------------------------------------------------- facts grid, lists, tables */
 
 .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); border-top: 1px solid var(--line); border-left: 1px solid var(--line); font-family: var(--mono); }

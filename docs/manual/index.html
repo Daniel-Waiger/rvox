@@ -5437,7 +5437,7 @@ From cache:   yes
 <tr>
 <td>9</td>
 <td><a href="#tutorial.9">Count with a classifier</a></td>
-<td>3:38</td>
+<td>3:56</td>
 <td>project <code>particle_study</code></td>
 <td>6</td>
 </tr>
@@ -6275,7 +6275,7 @@ From cache:   yes
 <p><a id="tutorial.9"></a></p>
 <h2 id="tutorial-9-count-with-a-classifier">Tutorial 9: Count with a classifier</h2>
 <p><video controls preload="none" poster="img/08/video-09.jpg" aria-label="Video 9: Count with a classifier. A frame of the video with the title."><source src="video/09-count-with-a-classifier.mp4" type="video/mp4"></video></p>
-<p><em>Click the picture to play the video (3:38).</em></p>
+<p><em>Click the picture to play the video (3:56).</em></p>
 <p><strong>What this tutorial shows</strong></p>
 <ul>
 <li>Count the particles of the whole region.</li>
@@ -6290,8 +6290,21 @@ From cache:   yes
 <li>Open <code>specimen_03</code> on the <strong>3D view</strong> tab. Open the sections <strong>Count</strong> and <strong>Review</strong>.</li>
 </ul>
 <p>Look at the picture and guess how many particles there are. Then let the program count.</p>
-<h3 id="count-2">Count</h3>
+<h3 id="choose-the-class">Choose the class</h3>
+<p>The row <strong>Count the class</strong> sets which voxels are the objects. Check it before you count.</p>
 <ol>
+<li>
+<p>Click the list <strong>Count the class</strong>.</p>
+<p>The list shows the classes of the classifier: <strong>Particle</strong>, <strong>Specimen</strong>, <strong>Background</strong> and <strong>Hair</strong>.</p>
+</li>
+<li>
+<p>Click <strong>Particle</strong>.</p>
+</li>
+</ol>
+<p><img alt="The Count section with the list Count the class open. The list shows four classes." src="img/08/t09-class.png"></p>
+<p><em>Choose the class that the program counts.</em></p>
+<h3 id="count-2">Count</h3>
+<ol start="3">
 <li>
 <p>Click <strong>Count from the classifier result</strong>.</p>
 <p>Each voxel gets a class. Then touching <strong>Particle</strong> voxels become one object. The count is <strong>69 particles</strong>.</p>
@@ -6303,7 +6316,7 @@ From cache:   yes
 </ol>
 <p>The limits decide which objects count. An object counts as one particle from 28 to 50 µm. These limits come from the 40 µm of the project.</p>
 <h3 id="set-the-size-limits">Set the size limits</h3>
-<ol start="3">
+<ol start="5">
 <li>Click the second field of <strong>One particle</strong>.</li>
 <li>Type <code>90</code>.</li>
 <li>
@@ -6313,19 +6326,19 @@ From cache:   yes
 </ol>
 <p><img alt="The Count section: 62 particles, the objects found and rejected, and the histogram of diameters with two white lines." src="img/08/t09-count.png"></p>
 <p><em>The histogram of the diameters. An object between the white lines is one particle.</em></p>
-<ol start="6">
+<ol start="8">
 <li>
 <p>Click <strong>Shape limits</strong>.</p>
 <p>Two histograms show: <strong>sphericity at least</strong> 0.60 and <strong>elongation at most</strong> 2.50.</p>
 </li>
 </ol>
 <p>Shape limits take out objects that are not round, or long and thin. A piece of a hair is long and thin.</p>
-<ol start="7">
+<ol start="9">
 <li>Click <strong>Shape limits</strong> again to close it.</li>
 </ol>
 <p>A clump is an object much larger than a typical particle. The program counts it as more than one particle, from its volume.</p>
 <h3 id="find-what-is-missed">Find what is missed</h3>
-<ol start="8">
+<ol start="10">
 <li>Click the <strong>Slice view</strong> tab and go to slice 57.</li>
 <li>
 <p>Zoom in on the small particle at the lower left.</p>
@@ -6333,7 +6346,7 @@ From cache:   yes
 </li>
 </ol>
 <p>Only its core got the class <strong>Particle</strong>. The edge got the class <strong>Hair</strong>. So the object is too small, and the limit rejects it. The program saw only large particles before.</p>
-<ol start="10">
+<ol start="12">
 <li>Select <strong>Paint</strong> and set the radius to 1.0.</li>
 <li>Click <strong>Particle</strong>.</li>
 <li>Paint over the whole small particle.</li>
@@ -6350,7 +6363,7 @@ From cache:   yes
 <p><img alt="The slice before and after Train now. Before, only the core of a small particle is pale. After, the whole spot is yellow." src="img/08/t09-small.png"></p>
 <p><em>The classifier now knows a small particle.</em></p>
 <h3 id="count-again">Count again</h3>
-<ol start="16">
+<ol start="18">
 <li>Click <strong>Save as v2</strong>.</li>
 <li>Click the <strong>3D view</strong> tab.</li>
 <li>
@@ -6363,7 +6376,7 @@ From cache:   yes
 <h3 id="check-against-the-marked-particles">Check against the marked particles</h3>
 <p>A software tool marked 42 clear particles of this region, from a list of bright spots. A second look gave 53. Some small bright spots are doubtful, and this is normal for real data.</p>
 <p>Version 2 found 38 of the 42 clear particles. Version 1 found 30. Compare the places, not only the numbers.</p>
-<ol start="19">
+<ol start="21">
 <li>
 <p>Click <strong>Save result</strong>.</p>
 <p>The count is a draft until you save it. The mark <strong>S</strong> of the scan turns green.</p>
@@ -6372,7 +6385,7 @@ From cache:   yes
 <p><img alt="The 3D view with the coloured objects and the Count section with 67 particles." src="img/08/t09-result.jpg"></p>
 <p><em>The count of version 2.</em></p>
 <p>The same number does not mean the same objects. Look at what was counted.</p>
-<p>For the controls, see <a href="#count">Count</a>, <a href="#count.from-classifier">Count from the classifier</a>, <a href="#count.histogram">Histogram</a>, <a href="#count.shape">Shape limits</a> and <a href="#count.save">Save result</a>.</p>
+<p>For the controls, see <a href="#count">Count</a>, <a href="#count.class">Count the class</a>, <a href="#count.from-classifier">Count from the classifier</a>, <a href="#count.histogram">Histogram</a>, <a href="#count.shape">Shape limits</a> and <a href="#count.save">Save result</a>.</p>
 <hr>
 <p><a id="tutorial.10"></a></p>
 <h2 id="tutorial-10-count-all-scans-and-review">Tutorial 10: Count all scans and review</h2>

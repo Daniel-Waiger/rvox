@@ -33,7 +33,7 @@ In this chapter:
 | 6 | [Train a classifier](#tutorial.6) | 4:05 | project `particle_study`, `specimen_03` | 5 |
 | 7 | [Check a classifier](#tutorial.7) | 4:23 | project `particle_study` | 6 |
 | 8 | [The prediction in 3D](#tutorial.8) | 3:23 | project `particle_study` | 6 |
-| 9 | [Count with a classifier](#tutorial.9) | 3:38 | project `particle_study` | 6 |
+| 9 | [Count with a classifier](#tutorial.9) | 3:56 | project `particle_study` | 6 |
 | 10 | [Count all scans and review](#tutorial.10) | 3:42 | project `particle_study`, with `specimen_06` to `specimen_14` added | 9 |
 | 11 | [Pick and count by hand](#tutorial.11) | 3:03 | `specimen_05` | 1 |
 | 12 | [Compare groups](#tutorial.12) | 4:05 | project `particle_study`, 12 scans | 9 and 10 |
@@ -880,7 +880,7 @@ For the controls, see [Prediction in 3D](09-analysis.md#predict), [Show only the
 
 [![Video 9: Count with a classifier. A frame of the video with the title.](img/08/video-09.jpg)](video/09-count-with-a-classifier.mp4)
 
-*Click the picture to play the video (3:38).*
+*Click the picture to play the video (3:56).*
 
 **What this tutorial shows**
 
@@ -897,13 +897,27 @@ For the controls, see [Prediction in 3D](09-analysis.md#predict), [Show only the
 
 Look at the picture and guess how many particles there are. Then let the program count.
 
+### Choose the class
+
+The row **Count the class** sets which voxels are the objects. Check it before you count.
+
+1. Click the list **Count the class**.
+
+    The list shows the classes of the classifier: **Particle**, **Specimen**, **Background** and **Hair**.
+
+2. Click **Particle**.
+
+![The Count section with the list Count the class open. The list shows four classes.](img/08/t09-class.png)
+
+*Choose the class that the program counts.*
+
 ### Count
 
-1. Click **Count from the classifier result**.
+3. Click **Count from the classifier result**.
 
     Each voxel gets a class. Then touching **Particle** voxels become one object. The count is **69 particles**.
 
-2. Read **Found by the program** and **Rejected**.
+4. Read **Found by the program** and **Rejected**.
 
     The program found 260 objects and rejected 221 of them.
 
@@ -911,9 +925,9 @@ The limits decide which objects count. An object counts as one particle from 28 
 
 ### Set the size limits
 
-3. Click the second field of **One particle**.
-4. Type `90`.
-5. Press `Enter`.
+5. Click the second field of **One particle**.
+6. Type `90`.
+7. Press `Enter`.
 
     Some particles are larger than 50 µm. The count is **62 particles**.
 
@@ -921,34 +935,34 @@ The limits decide which objects count. An object counts as one particle from 28 
 
 *The histogram of the diameters. An object between the white lines is one particle.*
 
-6. Click **Shape limits**.
+8. Click **Shape limits**.
 
     Two histograms show: **sphericity at least** 0.60 and **elongation at most** 2.50.
 
 Shape limits take out objects that are not round, or long and thin. A piece of a hair is long and thin.
 
-7. Click **Shape limits** again to close it.
+9. Click **Shape limits** again to close it.
 
 A clump is an object much larger than a typical particle. The program counts it as more than one particle, from its volume.
 
 ### Find what is missed
 
-8. Click the **Slice view** tab and go to slice 57.
-9. Zoom in on the small particle at the lower left.
+10. Click the **Slice view** tab and go to slice 57.
+11. Zoom in on the small particle at the lower left.
 
     It is a small spot with a pale core and a green edge.
 
 Only its core got the class **Particle**. The edge got the class **Hair**. So the object is too small, and the limit rejects it. The program saw only large particles before.
 
-10. Select **Paint** and set the radius to 1.0.
-11. Click **Particle**.
-12. Paint over the whole small particle.
-13. Go to slice 160 and paint one more whole small particle.
-14. Click **Train now**.
+12. Select **Paint** and set the radius to 1.0.
+13. Click **Particle**.
+14. Paint over the whole small particle.
+15. Go to slice 160 and paint one more whole small particle.
+16. Click **Train now**.
 
     It trains one time, without **Live update**.
 
-15. Go to slice 57.
+17. Go to slice 57.
 
     The whole small spot is yellow.
 
@@ -958,9 +972,9 @@ Only its core got the class **Particle**. The edge got the class **Hair**. So th
 
 ### Count again
 
-16. Click **Save as v2**.
-17. Click the **3D view** tab.
-18. Click **Count from the classifier result**.
+18. Click **Save as v2**.
+19. Click the **3D view** tab.
+20. Click **Count from the classifier result**.
 
     The count is **67 particles**, made with version 2.
 
@@ -974,7 +988,7 @@ A software tool marked 42 clear particles of this region, from a list of bright 
 
 Version 2 found 38 of the 42 clear particles. Version 1 found 30. Compare the places, not only the numbers.
 
-19. Click **Save result**.
+21. Click **Save result**.
 
     The count is a draft until you save it. The mark **S** of the scan turns green.
 
@@ -984,7 +998,7 @@ Version 2 found 38 of the 42 clear particles. Version 1 found 30. Compare the pl
 
 The same number does not mean the same objects. Look at what was counted.
 
-For the controls, see [Count](09-analysis.md#count), [Count from the classifier](09-analysis.md#count.from-classifier), [Histogram](09-analysis.md#count.histogram), [Shape limits](09-analysis.md#count.shape) and [Save result](09-analysis.md#count.save).
+For the controls, see [Count](09-analysis.md#count), [Count the class](09-analysis.md#count.class), [Count from the classifier](09-analysis.md#count.from-classifier), [Histogram](09-analysis.md#count.histogram), [Shape limits](09-analysis.md#count.shape) and [Save result](09-analysis.md#count.save).
 
 ---
 

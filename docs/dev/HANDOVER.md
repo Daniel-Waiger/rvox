@@ -487,7 +487,7 @@ numbers, undo, a view of the inside only, "Save substack", "Save all"). The desi
   after the owner approves it. Three were opened: the intro video with the scan name hidden,
   the 13 video tutorials with chapter 8 and the workshop walkthrough, and the fixes of this
   section.
-- **Tutorials:** 13 videos (40:45). Tutorials 1 to 4 use two reduced example scans; 5 to 13
+- **Tutorials:** 13 videos (41:03). Tutorials 1 to 4 use two reduced example scans; 5 to 13
   use twelve full-resolution regions of one other scan, in the groups "Hairy part" and "Thin
   sheet". The first recording of 5 to 12 on the first scans was thrown away: the class for
   particles lay on parts of the specimen itself. The example data must hold real particles.
@@ -498,7 +498,9 @@ numbers, undo, a view of the inside only, "Save substack", "Save all"). The desi
   7 to 12. The full-quality recordings and the upload package for a video channel are kept
   outside the repository.
 - **This section's fixes change the Count section** (one new row, "Count the class"). The
-  videos of tutorials 9 to 12 were recorded before it and do not show the list.
+  videos of tutorials 9 to 12 were recorded again with the published 0.3.0 package; tutorial
+  9 shows the list. **Run on all** took 13 s in the take that is kept; one earlier take on
+  the same day took almost 4 minutes (cause not known).
 - **Workshop:** `docs/workshop/` holds the walkthrough with neutral words. The owner keeps a
   package outside the repository with the full scan, twelve named substacks, the walkthrough
   in the words of the data, and reference results.
