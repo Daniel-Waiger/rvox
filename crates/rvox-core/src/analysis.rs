@@ -558,9 +558,8 @@ pub struct SecondPass {
     /// The features of the vote images. [`FeatureKind::Smoothed`] only.
     pub context: FeatureSet,
     pub forest: Forest,
-    /// Share of correct answers of the second forest on labelled voxels that each tree did not
-    /// see, with votes of forests that did not see their stroke either (0..1).
-    pub oob_accuracy: Option<f32>,
+    /// Share of correct answers on labelled voxels of strokes that neither forest had seen (0..1).
+    pub held_out_accuracy: Option<f32>,
     /// Training time of the second pass in seconds.
     pub seconds: f32,
     /// Ids of the datasets whose labels trained it.

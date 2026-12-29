@@ -187,7 +187,7 @@ mod tests {
         forest.num_features = 5;
         forest.nodes[0].feature = 4;
         let context = SecondPass::new_context(Neighbourhood::Volume3D);
-        c.second = Some(SecondPass { context, forest, oob_accuracy: Some(0.75), seconds: 1.5, datasets: vec!["scan_01".into()] });
+        c.second = Some(SecondPass { context, forest, held_out_accuracy: Some(0.75), seconds: 1.5, datasets: vec!["scan_01".into()] });
         c
     }
 

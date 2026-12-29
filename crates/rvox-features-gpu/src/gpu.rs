@@ -364,8 +364,14 @@ impl GpuFeatures {
         max_core_voxels_for_limits(l.max_buffer_size, l.max_storage_buffer_binding_size, channels, halo)
     }
 
+    /// A buffer of [`work_buffer`](Self::work_buffer) is not needed any more: all work that uses it
+    /// is submitted.
+    pub fn recycle_buffer(&self, buffer: wgpu::Buffer) {
+        self.scratch.give(buffer);
+    }
+
     /// A large buffer whose first contents do not matter, a used one when there is one.
-    pub(crate) fn work_buffer(&self, label: &str, size: u64, usage: wgpu::BufferUsages) -> wgpu::Buffer {
+    pub fn work_buffer(&self, label: &str, size: u64, usage: wgpu::BufferUsages) -> wgpu::Buffer {
         self.scratch.take(size, usage).unwrap_or_else(|| self.buffer(label, size, usage))
     }
 

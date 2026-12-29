@@ -46,11 +46,13 @@
 
 mod check;
 mod compute;
+mod context;
 mod grey;
 mod predictor;
 mod run;
 mod samples;
 mod scan;
+mod second;
 mod session;
 mod smooth;
 
@@ -61,4 +63,5 @@ pub use predictor::{Prediction, Predictor};
 pub use run::{classify_volume, classify_volume_inside};
 pub use scan::{Focus, Inside, ScanRequest, ScanRun, Show, classify_scan, classify_scan_inside, classify_scan_reduced};
 pub use samples::{ScanSamples, feature_set_um, features_key};
+pub use second::{FOLDS, SecondSource, SecondTrained, VotesFrom, train_second};
 pub use session::{CheckKind, CheckReport, LoadScan, Retrain, ScanCheck, Session, SessionEvent, TrainReport};

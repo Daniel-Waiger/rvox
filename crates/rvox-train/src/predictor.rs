@@ -1,11 +1,12 @@
 //! A classifier that is ready to run on regions of a volume.
 
 use crate::compute::Compute;
-use crate::scan::CardForest;
+use crate::context::{margin, second_votes, votes_box};
+use crate::scan::{CardForest, Model};
 use crate::smooth::{Votes, grow};
 use rvox_core::{
     BitMask, Block, BlockF32, BlockU8, CancelToken, Dims, Error, FeatureSet, Forest, IntensityWindow, Neighbours,
-    PixelClassifier, Result, Volume, VoxelBox,
+    PixelClassifier, Result, SecondPass, Volume, VoxelBox,
 };
 use rvox_features_gpu::GpuFeatures;
 use rvox_forest_gpu::GpuForest;
@@ -19,6 +20,14 @@ const GPU_TILE_SIDE: u32 = 192;
 /// Tile side of [`classify_volume`](crate::classify_volume) on the graphics card: one step
 /// of the progress bar.
 const GPU_RUN_SIDE: u32 = 128;
+/// Largest tile side of a second pass on the graphics card. The first pass is made for the voxels
+/// up to 28 around a tile too, so small tiles make the same voxels several times: with a side of
+/// 128 it is `(184 / 128)^3 = 3` times the work, with 256 1.8 times.
+const GPU_SECOND_SIDE: u32 = 256;
+/// Largest sum of the big buffers of one tile of a second pass, in bytes.
+const SECOND_BYTES: u128 = 3 << 30;
+/// Largest tile side of a second pass on the processor.
+const CPU_SECOND_SIDE: u32 = 160;
 /// Largest region, in voxels, for which the graphics path also reads the class
 /// probabilities back to give the uncertainty (8 million voxels, a slice of about
 /// 2900 x 2900). A larger region gets labels only.
@@ -54,6 +63,8 @@ pub struct Predictor {
     window: IntensityWindow,
     /// "Use the neighbours" of the classifier.
     neighbours: Neighbours,
+    /// The second pass, when the setting asks for it.
+    second: Option<SecondPass>,
     gpu: Option<GpuParts>,
     /// More cards for a run over a whole scan.
     helpers: Vec<(wgpu::Device, wgpu::Queue)>,
@@ -95,6 +106,20 @@ impl Predictor {
         if let Some(f) = set.features.iter().find(|f| !usable(f.sigma_vox)) {
             return Err(Error::invalid(format!("feature scale {} voxels is not usable", f.sigma_vox)));
         }
+        let second = classifier.second_in_use().cloned();
+        if classifier.neighbours.second_pass() && second.is_none() {
+            return Err(Error::invalid("the second pass of the classifier is not trained"));
+        }
+        if let Some(s) = &second {
+            rvox_forest::validate(&s.forest)?;
+            let wanted = set.channels() + SecondPass::context_channels(&s.context, classifier.classes.len());
+            if s.forest.num_features as usize != wanted || s.forest.num_classes != forest.num_classes {
+                return Err(Error::invalid("the second pass of the classifier does not fit its first pass"));
+            }
+            if s.context.features.is_empty() || !s.context.features.iter().all(|f| usable(f.sigma_vox)) {
+                return Err(Error::invalid("a scale of the second pass is not usable"));
+            }
+        }
         if !window.lo.is_finite() || !window.hi.is_finite() {
             return Err(Error::invalid("the intensity window is not a finite number"));
         }
@@ -104,6 +129,7 @@ impl Predictor {
             set: set.clone(),
             window,
             neighbours: classifier.neighbours,
+            second,
             gpu: None,
             helpers: compute.helpers.clone(),
             cards: OnceLock::new(),
@@ -147,8 +173,14 @@ impl Predictor {
         self.neighbours.reach(self.set.neighbourhood)
     }
 
-    /// The classes of `region` with a mask: with smoothing the voxels outside it do not vote
-    /// and get no class. Without smoothing the mask changes nothing here; the caller cuts.
+    /// How far around a voxel the second pass looks at the votes of the first one; all 0 without a
+    /// second pass.
+    pub(crate) fn context_margin(&self) -> [u32; 3] {
+        self.second.as_ref().map_or([0; 3], |s| margin(&s.context))
+    }
+
+    /// The classes of `region` with a mask: with smoothing or a second pass the voxels outside it
+    /// do not vote and get no class. Without them the mask changes nothing here; the caller cuts.
     pub fn classify_inside(&self, volume: &Volume, region: VoxelBox, mask: Option<&BitMask>, cancel: &CancelToken) -> Result<Prediction> {
         self.run_inside(volume, region, mask, cancel, region.voxels() <= UNCERTAINTY_MAX_VOXELS)
     }
@@ -161,11 +193,12 @@ impl Predictor {
     /// Side of the tiles of a run over the whole volume.
     pub(crate) fn run_side(&self) -> u32 {
         let limit = self.tile_limit.unwrap_or(u32::MAX);
-        let Some(gpu) = &self.gpu else { return CPU_TILE_SIDE.min(limit) };
-        let mut side = GPU_RUN_SIDE.min(limit);
+        let second = self.second.is_some();
+        let Some(gpu) = &self.gpu else { return if second { CPU_SECOND_SIDE } else { CPU_TILE_SIDE }.min(limit) };
+        let mut side = if second { GPU_SECOND_SIDE } else { GPU_RUN_SIDE }.min(limit);
         // With smoothing the card holds the voxels around the tile too.
         let reach = self.reach();
-        while side > 16 && !self.fits(gpu, [0, 1, 2].map(|a| side + 2 * reach[a])) {
+        while side > 16 && !self.fits_voted(gpu, [0, 1, 2].map(|a| side + 2 * reach[a])) {
             side = side.div_ceil(2);
         }
         side
@@ -177,7 +210,12 @@ impl Predictor {
     pub(crate) fn cards(&self) -> &[CardForest] {
         self.cards.get_or_init(|| {
             let Some(main) = &self.gpu else { return Vec::new() };
-            let first = match CardForest::new(&main.device, &main.queue, main.features.clone(), &self.forest, self.neighbours) {
+            let model = Model {
+                forest: &self.forest,
+                second: self.second.as_ref().map(|s| (&s.forest, &s.context)),
+                smooth: self.neighbours.smoothing() > 0,
+            };
+            let first = match CardForest::new(&main.device, &main.queue, main.features.clone(), model) {
                 Ok(Some(c)) => c,
                 Ok(None) => {
                     log::info!("the classifier is too large for the fast shader, the general one is used");
@@ -190,7 +228,7 @@ impl Predictor {
             };
             let mut cards = vec![first];
             for (device, queue) in &self.helpers {
-                let made = GpuFeatures::new(device, queue).and_then(|f| CardForest::new(device, queue, Arc::new(f), &self.forest, self.neighbours));
+                let made = GpuFeatures::new(device, queue).and_then(|f| CardForest::new(device, queue, Arc::new(f), model));
                 match made {
                     Ok(Some(c)) => cards.push(c),
                     Ok(None) => {}
@@ -249,8 +287,8 @@ impl Predictor {
         if region.is_empty() {
             return Ok(Prediction { labels: Block::new(region.size), uncertainty: None, used_gpu: false });
         }
-        if self.neighbours.smoothing() > 0 {
-            return self.run_smoothed(volume, region, mask, cancel);
+        if self.neighbours.smoothing() > 0 || self.second.is_some() {
+            return self.run_voted(volume, region, mask, cancel);
         }
         if let Some(gpu) = &self.gpu {
             match self.run_gpu(gpu, volume, region, cancel, gpu_uncertainty) {
@@ -345,17 +383,46 @@ impl Predictor {
         Ok(Prediction { labels, uncertainty: unsure, used_gpu: true })
     }
 
-    /// The smoothed classes: the votes of each tile and the voxels around it, then the sums on
-    /// the processor. A run over a whole scan sums on the card (`scan/smooth.wgsl`); the two
-    /// give the same classes.
-    fn run_smoothed(&self, volume: &Volume, region: VoxelBox, mask: Option<&BitMask>, cancel: &CancelToken) -> Result<Prediction> {
+    /// [`fits`](Self::fits) for a tile whose votes are made: with a second pass its first pass
+    /// covers more voxels.
+    fn fits_voted(&self, gpu: &GpuParts, t: [u32; 3]) -> bool {
+        let Some(second) = &self.second else { return self.fits(gpu, t) };
+        let m = margin(&second.context);
+        let first = [0, 1, 2].map(|a| t[a] + 2 * m[a]);
+        let voxels = |t: [u32; 3]| t.iter().map(|&v| u128::from(v)).product::<u128>();
+        self.fits(gpu, first) && self.fits(gpu, t) && self.second_bytes(voxels(t), voxels(first)) <= SECOND_BYTES
+    }
+
+    /// Bytes of the large buffers of a tile of a second pass on the card: the image features, the
+    /// input and the two work buffers of the first pass, its votes, and the context.
+    fn second_bytes(&self, tile: u128, first: u128) -> u128 {
+        let Some(second) = &self.second else { return 0 };
+        let classes = second.forest.num_classes as usize;
+        let context = SecondPass::context_channels(&second.context, classes) + second.context.channels();
+        first * (4 * (self.set.channels() as u128 + 3) + (classes as u128 + 1).div_ceil(4) * 4) + tile * 4 * context as u128
+    }
+
+    /// The classes from the votes of the last pass: the votes of each tile and the voxels around it
+    /// that count, then the sums on the processor (over one voxel without smoothing). A run over a
+    /// whole scan sums on the card (`scan/smooth.wgsl`); the two give the same classes.
+    fn run_voted(&self, volume: &Volume, region: VoxelBox, mask: Option<&BitMask>, cancel: &CancelToken) -> Result<Prediction> {
         let reach = self.reach();
         let grown = |t: [u32; 3]| [0, 1, 2].map(|a| t[a] + 2 * reach[a]);
         let limit = self.tile_limit.unwrap_or(u32::MAX);
-        let side = if self.gpu.is_some() { GPU_RUN_SIDE.min(limit) } else { CPU_TILE_SIDE.min(limit) };
+        let side = match (self.gpu.is_some(), self.second.is_some()) {
+            (true, false) => GPU_RUN_SIDE,
+            // A slice is thin: its tiles can be wide.
+            (true, true) => 2 * GPU_SECOND_SIDE,
+            (false, false) => CPU_TILE_SIDE,
+            (false, true) => CPU_SECOND_SIDE,
+        }
+        .min(limit);
         let fits = |t: [u32; 3]| match &self.gpu {
-            Some(gpu) => self.fits(gpu, grown(t)),
-            None => rvox_features::largest_input(&self.set, grown(t)) <= CPU_MAX_INPUT_VOXELS,
+            Some(gpu) => self.fits_voted(gpu, grown(t)),
+            None => {
+                let m = self.context_margin();
+                rvox_features::largest_input(&self.set, [0, 1, 2].map(|a| grown(t)[a] + 2 * m[a])) <= CPU_MAX_INPUT_VOXELS
+            }
         };
         let tiles = plan_tiles(region, side, fits)
             .ok_or_else(|| Error::invalid("the largest feature scale is too large, choose smaller scales"))?;
@@ -363,20 +430,8 @@ impl Predictor {
         let mut unsure: BlockF32 = Block::new(region.size);
         let mut used_gpu = self.gpu.is_some();
         for tile in tiles {
-            cancel.check()?;
-            let at = grow(tile, reach, volume.dims());
-            let votes = match self.votes_gpu(volume, at, cancel) {
-                Some(Ok(v)) => v,
-                Some(Err(Error::Cancelled)) => return Err(Error::Cancelled),
-                other => {
-                    if let Some(Err(e)) = other {
-                        self.fell_back(&e);
-                    }
-                    used_gpu = false;
-                    let features = rvox_features::compute_region(volume, at, &self.set, self.window, cancel)?;
-                    Votes::from_features(at, &self.forest, &features)
-                }
-            };
+            let (votes, by_card) = self.votes(volume, grow(tile, reach, volume.dims()), mask, cancel)?;
+            used_gpu &= by_card;
             let (classes, u) = votes.smooth(tile, reach, mask);
             paste(&mut labels, region, tile, &classes);
             paste(&mut unsure, region, tile, &u);
@@ -384,12 +439,36 @@ impl Predictor {
         Ok(Prediction { labels, uncertainty: Some(unsure), used_gpu })
     }
 
+    /// The votes of the last pass for the voxels of `at`, and whether a card made them.
+    pub(crate) fn votes(&self, volume: &Volume, at: VoxelBox, mask: Option<&BitMask>, cancel: &CancelToken) -> Result<(Votes, bool)> {
+        cancel.check()?;
+        match self.votes_gpu(volume, at, mask, cancel) {
+            Some(Ok(v)) => return Ok((v, true)),
+            Some(Err(Error::Cancelled)) => return Err(Error::Cancelled),
+            Some(Err(e)) => self.fell_back(&e),
+            None => {}
+        }
+        let first_at = self.second.as_ref().map_or(at, |s| votes_box(at, &s.context, volume.dims()));
+        let features = rvox_features::compute_region(volume, first_at, &self.set, self.window, cancel)?;
+        let first = Votes::from_features(first_at, &self.forest, &features);
+        Ok((
+            match &self.second {
+                None => first,
+                Some(s) => second_votes(&first, &features, at, &s.context, &s.forest, mask, cancel)?,
+            },
+            false,
+        ))
+    }
+
     /// The votes of a box from the graphics card: with the fast shader, else with the general
-    /// one. `None`: there is no card.
-    fn votes_gpu(&self, volume: &Volume, at: VoxelBox, cancel: &CancelToken) -> Option<Result<Votes>> {
+    /// one. `None`: there is no card, or a forest of a second pass that does not fit the fast one.
+    fn votes_gpu(&self, volume: &Volume, at: VoxelBox, mask: Option<&BitMask>, cancel: &CancelToken) -> Option<Result<Votes>> {
         let gpu = self.gpu.as_ref()?;
         if let Some(card) = self.cards().first() {
-            return Some(card.votes(volume, at, &self.set, self.window, cancel));
+            return Some(card.votes(volume, at, &self.set, self.window, mask, cancel));
+        }
+        if self.second.is_some() {
+            return None;
         }
         Some((|| {
             let features = if self.set.is_reduced() {

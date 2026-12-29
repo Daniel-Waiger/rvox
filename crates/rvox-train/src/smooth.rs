@@ -126,6 +126,17 @@ impl Votes {
         Self { at, classes, own, votes }
     }
 
+    /// Which voxels of the box the mask keeps; `None`: no mask.
+    pub fn inside(&self, mask: Option<&BitMask>) -> Option<Vec<bool>> {
+        let ([ox, oy, oz], [sx, sy, sz]) = (self.at.origin, self.at.size);
+        mask.map(|m| {
+            (0..sz)
+                .flat_map(|z| (0..sy).flat_map(move |y| (0..sx).map(move |x| (x + ox, y + oy, z + oz))))
+                .map(|(x, y, z)| m.get(x, y, z))
+                .collect()
+        })
+    }
+
     /// The smoothed classes of the voxels of `tile` (inside the box of the votes, which holds
     /// every neighbour of it that the scan has) and how unsure each is, `1 - (first score -
     /// second score) / sum of the scores`: 0 = clear, 1 = a tie.
@@ -136,14 +147,7 @@ impl Votes {
         let off = [0, 1, 2].map(|a| (tile.origin[a] - self.at.origin[a]) as usize);
         let core = tile.size.map(|s| s as usize);
         let out_len = core[0] * core[1] * core[2];
-        let inside: Option<Vec<bool>> = mask.map(|m| {
-            let [ox, oy, oz] = self.at.origin;
-            let [sx, sy, sz] = self.at.size;
-            (0..sz)
-                .flat_map(|z| (0..sy).flat_map(move |y| (0..sx).map(move |x| (x + ox, y + oy, z + oz))))
-                .map(|(x, y, z)| m.get(x, y, z))
-                .collect()
-        });
+        let inside = self.inside(mask);
         // The range of the neighbours of position `i` on an axis of `len` voxels.
         let span = |i: usize, axis: usize, len: usize| i.saturating_sub(reach[axis] as usize)..(i + reach[axis] as usize + 1).min(len);
 

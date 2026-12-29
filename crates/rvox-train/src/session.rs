@@ -122,6 +122,7 @@ impl Spatial {
             trained_voxel_um: smallest_voxel_um(volume),
             training: TrainingInfo::default(),
             neighbours: self.neighbours,
+            second: None,
         };
         let predictor = Predictor::new(&classifier, &self.compute, self.window)?;
         // The voxels of one block are classified together, in the box around them.
