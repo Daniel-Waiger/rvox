@@ -93,7 +93,7 @@ wait settled
 wait 1
 # The lower half of the slice, where nothing is painted, without the strokes.
 click train.overlay.labels
-move win:0.75,0.99
+move win:0.5,0.044
 wait 0.5
 shot m09-second-before crop=region.slice pad=0 cursor=off
 shot second-01-first-pass caption=off cursor=off
@@ -107,7 +107,7 @@ click text:"Second pass"
 # Nothing trains without a click.
 wait 2
 wait target text:"not trained: click Train now"
-move win:0.75,0.99
+move win:0.5,0.044
 wait 0.5
 shot second-03-not-trained caption=off cursor=off
 click train.now
@@ -116,7 +116,7 @@ shot second-04-training caption=off cursor=off
 wait gone text:"in training" timeout=120
 wait 2
 wait settled
-move win:0.75,0.99
+move win:0.5,0.044
 wait 0.5
 shot m09-second-after crop=region.slice pad=0 cursor=off
 shot second-05-second-pass caption=off cursor=off
@@ -196,6 +196,6 @@ wait settled
 step train
 slice xy 20
 wait 3
-move win:0.75,0.99
+move win:0.5,0.044
 wait 0.5
 shot second-15-other-scan caption=off cursor=off

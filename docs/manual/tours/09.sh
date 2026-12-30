@@ -72,6 +72,7 @@ if [ -f "$D/m09-second-before.png" ]; then
   $PICS fit "$D/second.png" $OUT/second-pass.png 1400
 fi
 take analysis-second-pass second-panel second-panel
+for p in groups merged 3d labels; do take analysis-propose propose-$p propose-$p; done
 RAW=$SHOTS
 ann $OUT/analysis-tab.png analysis-project m09-analysis-tab -- \
   "region.section.project;side=left" "region.section.train;side=left" "region.section.count;side=left" "region.section.all-scans;side=left" \

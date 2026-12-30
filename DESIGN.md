@@ -86,6 +86,7 @@ Cargo workspace, one crate per responsibility. Library crates depend only on
 | `rvox-features-gpu` | The same features as wgpu compute shaders. |
 | `rvox-forest` | Random forest: training and prediction on the CPU, classifier files. |
 | `rvox-forest-gpu` | Random-forest prediction as a wgpu compute shader. |
+| `rvox-cluster` | e-means clustering (groups of similar rows without a teacher), and Lloyd's k-means to compare with. |
 | `rvox-labels` | Sparse brush labels with undo; label and object-id volume files. |
 | `rvox-objects` | Connected components, clean-up of bit masks, distance map, watershed split, object measurements and rules, object table CSV. |
 | `rvox-pick` | Picking in the 3-D view on the CPU: first visible voxel, 3-D wand, spray, find similar. |
@@ -106,6 +107,16 @@ the steps Mask to Compare, and All scans). The shared data types and the exact
 numeric definitions are in `rvox-core/src/analysis.rs`. The GPU and the CPU path of the
 classifier must give the same classes: `rvox-forest-gpu/tests/pipeline.rs` checks this.
 `docs/dev/analysis-math.md` lists every formula.
+
+### How classes are proposed
+
+"Propose classes" of the step Train (`crates/rvox-train/src/propose.rs`): 262 144 random voxels of the
+scan or of the mask, their features from the graphics card, standardised, then e-means
+(`rvox-cluster`). The result is a `Proposal` (`groups.rs`): centres, the table of the groups, and
+how the features were standardised. `Predictor::of_groups` makes a classifier of it that gives each
+voxel its nearest centre, so slices, the 3-D picture and a run over a whole scan use the code of the
+trained classifiers, with `scan/centres.wgsl` in place of `scan/forest.wgsl`. `seed_voxels` chooses the
+few voxels that become painted labels. Nothing trains by itself.
 
 ### How a prediction of a whole scan runs
 

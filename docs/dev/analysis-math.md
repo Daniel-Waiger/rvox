@@ -191,6 +191,18 @@ computed on the full volume as before. The definition is in `rvox-core/src/analy
 | held-out share = right answers on each part, by a second forest trained on the other parts | `second.rs`, `train_second` | The figure in the line "Second pass". Neither forest saw the strokes that it is tested on. |
 | bytes of a tile = first × (4 (channels + 3) + vote bytes) + tile × 4 × context channels | `predictor.rs`, `second_bytes` | The large buffers of one tile. The side of the tile (256 at most) shrinks in steps of 32 until this is at most 3 GiB. |
 
+## Proposed classes (`rvox-cluster/src`, `rvox-train/src/propose.rs`, `groups.rs`)
+
+| Formula | Where | In words |
+|---|---|---|
+| z = (v - mean) / width, width = standard deviation / weight | `propose.rs`, `spread`, `weights` | Each channel gets the same spread. Then "Smoothed" has the weight 1 and all other features 0.25: they are near 0 in most voxels and very large at borders, and with equal weights those few voxels take a group for themselves. |
+| N <- (1 - a) N + a n, S <- (1 - a) S + a s, centre = S / N | `emeans.rs`, `State::update` | n rows with the sum s of one batch went to this centre. The centre is a running mean that forgets old batches. |
+| B = 0.00181 k^-0.024 n^1.028 T^0.900 | `emeans.rs`, `recipe` | Rows of a batch, rounded to a power of two, at most n / 2. k centres, n rows, T passes. 8 times as large above 16 channels. |
+| a0 = 1.117 k^-0.560 B^0.964 n^-0.431 T^-0.138, from 0.0001 to 1 | same | The first step. It falls along a cosine to a tenth. |
+| R <- (1 - a) R + a sum(d2 - d1); U <- (1 - a) U + a sum((u y) y) | `emeans.rs`, `State::update` | R: what it would cost to do without a centre (d1, d2: squared distances to the nearest and the second centre). U: the long axis of its rows (y = row - centre, u = direction of U). |
+| move when R < 0.3 median(R) and (2/pi) \|U\| > R | `choose_splits` | Every 5 batches: a centre of little use goes to split the centre with the longest axis. The halves start at c -/+ u sqrt(2 \|U\| / (pi N)). |
+| clear = 1 - sqrt(d_own / d_next) | `groups.rs`, `clearness` | How clearly a voxel belongs to its group: 1 on the centre, 0 half way to the next group. Labels come from the clearer half of each group. |
+
 ## Honest checks (`rvox-train/src/check.rs`)
 
 | Formula | Where | In words |

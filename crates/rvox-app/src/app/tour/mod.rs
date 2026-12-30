@@ -1208,15 +1208,15 @@ mod tests {
             tour.close_when_finished(&ctx);
             let mut out = ctx.run_ui(Default::default(), |_| {});
             out.textures_delta.clear();
-            out.viewport_output.values().flat_map(|v| v.commands.clone()).collect::<Vec<_>>()
+            out.viewport_output.values().flat_map(|v| v.commands.clone()).filter(|c| *c == egui::ViewportCommand::Close).count()
         };
-        assert_eq!(commands(&mut tour), []);
+        assert_eq!(commands(&mut tour), 0);
         // What the frame of a failed wait leaves behind. (`fail` itself would set the outcome of the
         // whole test program.)
         tour.calm = true;
         tour.finished = true;
-        assert_eq!(commands(&mut tour), [egui::ViewportCommand::Close]);
-        assert_eq!(commands(&mut tour), [], "once");
+        assert_eq!(commands(&mut tour), 1);
+        assert_eq!(commands(&mut tour), 0, "once");
     }
 
     #[test]

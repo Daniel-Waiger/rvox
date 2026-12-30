@@ -13,7 +13,7 @@ wait settled
 wait 0.5
 wait target mask.kept
 shot mask-01-otsu caption=off cursor=off
-move win:0.75,0.99
+move win:0.5,0.044
 wait 0.5
 shot m09-mask crop=region.window pad=0 cursor=off
 
@@ -61,7 +61,7 @@ click mask.log
 wait settled
 wait 2
 shot mask-07-clean-up caption=off cursor=off
-move win:0.75,0.99
+move win:0.5,0.044
 wait 0.5
 shot m09-mask-advanced crop=advanced.mask,mask.log,mask.specks,mask.holes,mask.grow pad=10 cursor=off
 click mask.log
@@ -71,7 +71,7 @@ click mask.use
 wait target mask.state timeout=30
 wait 0.5
 shot mask-08-in-use caption=off cursor=off
-move win:0.75,0.99
+move win:0.5,0.044
 wait 0.5
 shot m09-mask-in-use crop=mask.histogram,mask.clear,mask.state pad=14 cursor=off
 
@@ -80,7 +80,7 @@ click mask.show
 wait settled
 wait 2
 shot mask-09-3d caption=off cursor=off
-move win:0.75,0.99
+move win:0.5,0.044
 wait 0.5
 shot m09-mask-3d crop=region.viewport pad=0 cursor=off
 click mask.show
@@ -92,7 +92,7 @@ wait target region.result.mask
 wait target train.inside
 wait 0.5
 shot mask-10-result-line caption=off cursor=off
-move win:0.75,0.99
+move win:0.5,0.044
 wait 0.5
 shot m09-mask-line crop=region.section.mask,region.result.mask,region.section.train pad=8 cursor=off
 

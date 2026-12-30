@@ -38,7 +38,7 @@ drag wipe.handle.xy slice.xy:0.62,0.93 dur=1.0
 wait 0.5
 shot wipe-03-dragged caption=off
 # The manual picture: the slice area with the line.
-move win:0.75,0.99
+move win:0.5,0.044
 wait 0.5
 shot m09-train-wipe crop=region.slice pad=0 cursor=off
 

@@ -27,14 +27,14 @@ click propose.run
 wait target propose.merge timeout=60
 wait settled
 wait 1
-move win:0.75,0.99
+move win:0.5,0.044
 wait 0.5
 shot m09-propose-groups caption=off cursor=off
 shot m09-propose-window crop=region.window.propose pad=6 cursor=off
 
-# The two darkest groups are both background: the second one is its border.
-click propose.group.1
+# The specimen and the border around its parts become one group.
 click propose.group.2
+click propose.group.3
 wait 0.3
 shot propose-02-selected caption=off cursor=off
 click propose.merge
@@ -46,14 +46,23 @@ type "Background"
 click propose.name.2
 key Ctrl+A
 type "Specimen"
+click propose.name.3
+key Ctrl+A
+type "Shell"
+click propose.name.4
+key Ctrl+A
+type "Dense ball"
 key Enter
 wait 0.5
-move win:0.75,0.99
+move win:0.5,0.044
 wait 0.5
 shot m09-propose-merged caption=off cursor=off
 
 click propose.show3d
 wait target predict.state timeout=120
+# Only the parts, without the air and the noise in it.
+click predict.only
+click text[1]:"Specimen"
 wait settled
 wait 1
 shot m09-propose-3d caption=off cursor=off
@@ -65,7 +74,7 @@ click propose.use-as-classes
 wait gone propose.run timeout=60
 wait settled
 wait 1
-move win:0.75,0.99
+move win:0.5,0.044
 wait 0.5
 wait gone train.trained
 shot m09-propose-labels caption=off cursor=off
@@ -85,7 +94,7 @@ click train.now
 wait target train.trained timeout=60
 wait settled
 wait 1
-move win:0.75,0.99
+move win:0.5,0.044
 wait 0.5
 shot m09-propose-trained caption=off cursor=off
 

@@ -11,7 +11,7 @@ wait loaded
 tab analysis
 wait 0.5
 shot train-00-start caption=off cursor=off
-move win:0.75,0.99
+move win:0.5,0.044
 wait 0.5
 shot m09-start crop=analysis.start,analysis.start.new,analysis.start.try pad=60 cursor=off
 click analysis.start.try
@@ -31,7 +31,7 @@ click text:Background
 drag slice.xy:0.05,0.06 slice.xy:0.25,0.05 dur=0.8
 drag slice.xy:0.94,0.60 slice.xy:0.94,0.92 dur=0.8
 # Live update is off: the strokes are only stored.
-move win:0.75,0.99
+move win:0.5,0.044
 wait 2
 shot train-02a-live-off caption=off cursor=off
 click train.live
@@ -41,7 +41,7 @@ move text:"Weakest class"
 wait 4
 shot train-02-prediction caption=off cursor=off
 # Manual pictures (the "m09-" shots) go to docs/manual/img/09 without that prefix.
-move win:0.75,0.99
+move win:0.5,0.044
 wait 0.5
 shot m09-train crop=region.window pad=0 cursor=off
 
@@ -60,7 +60,7 @@ wait 0.5
 click train.overlay.uncertainty
 wait 1
 shot train-05-uncertainty caption=off cursor=off
-move win:0.75,0.99
+move win:0.5,0.044
 wait 0.5
 shot m09-uncertainty crop=region.slice pad=0 cursor=off
 click train.overlay.uncertainty
@@ -74,7 +74,7 @@ plane xy
 wheel region.panel.side -20 dur=0.5
 wait 1
 shot train-07-features-training caption=off cursor=off
-move win:0.75,0.99
+move win:0.5,0.044
 wait 0.5
 shot m09-features crop=train.features,train.feature.smoothed,train.feature.ridge,train.features-on pad=10 cursor=off
 

@@ -39,6 +39,7 @@ Command line of the tour:
 | `--tour <script>` | Run this script. |
 | `--tour-out <dir>` | Folder for everything the tour writes (default `tour-out`). Relative file names in the script (`shot`, `record`, `dump-targets`) are relative to it. |
 | `--tour-check` | Only parse and validate the script (commands, argument types) and exit. Errors are printed as `file:line N: message` and the exit code is not 0. |
+| `--tour-timeout <seconds>` | Longest time of the whole tour, 3600 at the start; 0 = no limit. After it the program stops with an error, also when its window does not react. |
 | `--tour-frames <N>` | Debug: while recording, also save every N-th video frame as PNG in `<tour-out>/frames`. Use it to look at a video without a player. |
 
 A run ends by itself when the script ends. The exit code is **0** when every step worked. If a step
@@ -62,6 +63,28 @@ code is not 0. Progress is printed to the console (`[tour] line 12: ...`). While
   right, green = middle) and an amber "held" look while a button is down.
 * **Waits are real.** `wait loaded`, `wait settled` and `wait target` wait for the program (they have
   time-outs in real seconds). A plain `wait 1.5` waits 1.5 seconds of *tour* time.
+
+### The end of a tour
+
+A tour works in the frames of the window. A frame that was asked for does not always come, so the
+end of a tour does not depend on one:
+
+* A tour that fails closes the window in the same frame. (Before 0.4.0 it asked for one more frame.
+  When it failed in `wait target` that frame often did not come, also on a window in plain sight, and
+  the program stayed until something drew the window again. One run stayed for 8.5 hours.)
+* A watchdog thread (`crates/rvox-app/src/app/tour/watchdog.rs`), which needs no frame, ends the
+  PROCESS with exit code 1 when the program is still there 15 seconds after a tour failed or 60 seconds
+  after it passed, after `--tour-timeout`, and when the window worked on no frame for 300 seconds. The
+  log then has its last lines, and a video that was being recorded is lost.
+* A tour also fails when the window runs without being drawn for 20 seconds, because the controls
+  of the script exist only in a window that is drawn.
+
+**Minimised window, disconnected Remote Desktop session.** A tour works on a minimised window, also
+its pictures (tried). What happens while a Remote Desktop session is disconnected was NOT tried. What
+the code says: Windows may then send the window no request to paint. After 250 ms eframe
+runs only the logic of the program and leaves the interface out, so the tour finds no control; it then
+fails after 20 seconds with "the window was not drawn". If the graphics driver holds a picture back, the
+watchdog ends the run. So: do not count on tours in a session that is disconnected.
 
 ## Script syntax
 
@@ -285,7 +308,8 @@ control goes beyond the edge):
 }
 ```
 
-Tips for good pictures: `wait settled` before `shot`; use `caption=off cursor=off` for pictures
+Tips for good pictures: put the pointer where nothing has a tooltip, for example `move win:0.5,0.044` (the empty
+part of the tab bar; the status bar has tooltips at the right); `wait settled` before `shot`; use `caption=off cursor=off` for pictures
 for the manual (the cursor is useful in videos, not in stills); `pad` gives the control some air;
 `crop=region.tooltip,<control>` shows a tooltip with its control.
 
@@ -407,6 +431,10 @@ after a new start. `count-draft.png` is the two `m09-count-draft*` shots joined 
 `analysis-smooth.tour` shows "Smooth the result" on the phantom. `analysis-second-pass.tour` trains a
 second pass on the scans of `cargo run --release -p rvox-app --example make_shells_scan -- <folder>`,
 two scans of hollow objects that only their core tells apart; its top says how to run it.
+
+`analysis-propose.tour` finds groups on the phantom, merges and names them, shows them in 3D, uses them as
+classes and trains. `analysis-propose-project.tour` proves on a new demo project that the groups are kept
+with their scan and respect the mask.
 
 `analysis-lock-hold.tour`, `analysis-lock.tour` and `analysis-lock-free.tour` run two programs
 on one project; the top of `analysis-lock.tour` says in which order.

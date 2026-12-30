@@ -76,6 +76,9 @@ struct SliceJob {
     job: Job<Prediction>,
 }
 
+/// The rule of the proposal of this number, on the graphics card.
+type Ready = (u64, Arc<Predictor>);
+
 /// The state of "Propose classes".
 #[derive(Default)]
 pub(super) struct Propose {
@@ -94,7 +97,7 @@ pub(super) struct Propose {
     labels: Option<Job<Vec<Vec<[u32; 3]>>>>,
     slice: Option<SliceJob>,
     /// The rule on the graphics card, for the slices.
-    ready: Arc<Mutex<Option<(u64, Arc<Predictor>)>>>,
+    ready: Arc<Mutex<Option<Ready>>>,
     panes: [Pane; 3],
     serial: u64,
     on_screen: (Vec<SliceRef>, Option<Instant>),
