@@ -17,7 +17,7 @@ record start 06-light.mp4 fps=30 quality=60
 title "Light in the 3D view" sub="- See what light does to a surface\n- Set the direction with one click or with a ball\n- Move the light in the picture with the L key\n- Fix the light to the specimen" dur=8
 
 # 1 | Before the recording: view set, no preset. | The grey specimen.
-caption "This is a real scan, loaded at a quarter of its resolution."
+caption "This is a copy of a real scan, at a quarter of its resolution."
 wait 6
 # 2 | Click **Light** off in **Render**. | A flat picture.
 caption "Clear Light. Without light the surface looks flat."

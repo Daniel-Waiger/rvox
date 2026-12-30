@@ -1,10 +1,9 @@
 # Video tutorial 1: Look at a dataset. Script: scripts/01-look-at-a-dataset.md.
 # Run it through make.sh. Output: 01-look-at-a-dataset.mp4. State: none (the program has just started).
-# A DRAFT for RVox 0.4.0: it has never been run. See the UNVERIFIED comments and ../08/RECORDING.md.
 window 1600 900
 text-scale 1.2
 record start 01-look-at-a-dataset.mp4 fps=30 quality=60
-title "Look at a dataset" sub="- Open a dataset and read its size\n- Turn, move and zoom the 3D view\n- Choose a render mode, a preset and a window\n- Cut into the volume\n- Look at slices in three planes" dur=8
+title "Look at a dataset" sub="- Open a dataset and read its size\n- Turn, move and zoom the 3D view\n- Choose a render mode, a preset and a window\n- Cut into the volume\n- Look at slices in three planes" dur=15.5
 
 # 1 | Open **File**, highlight **Open folder...**, close the menu, then open the dataset with `open`. | The menu, then the specimen in the 3D view.
 caption "Click File, then Open folder. Choose the folder with the slices."
@@ -17,10 +16,10 @@ open ${RVOX_TUTORIAL_DATA}/specimen_01
 wait loaded timeout=300
 wait settled
 # 2 | No action. | The grey block in a box. The status bar names the dataset.
-caption "This is a real scan, loaded at a quarter of its resolution."
-wait 5
-caption "Each voxel is 14.17 µm wide, not 3.54 µm."
-wait 5
+caption "This is a copy of a real scan, at a quarter of its resolution."
+wait 6.2
+caption "Each voxel of the copy is 14.17 µm wide."
+wait 5.5
 # 3 | Highlight the three tabs. | **3D view**, **Slices**, **Analysis**.
 caption "Three tabs: 3D view, Slices and Analysis."
 highlight region.tabs dur=4
@@ -34,7 +33,7 @@ wait 1
 caption "Click the coloured bar of a section to fold it."
 wait 1
 click region.section.dataset
-wait 2
+wait 3.0
 # 6 | Left drag, right drag, wheel. | The volume turns, moves and grows.
 caption "Left drag turns the volume. Right drag moves it. The wheel zooms."
 wait 0.8
@@ -78,7 +77,6 @@ wait 3
 # 11 | Click the first **Window** field of **Colours**, type 30, press `Enter`. | The haze is gone.
 caption "The haze is the container and noise. Set the Window start to 30."
 wait 2
-# UNVERIFIED: the lower Window field of the section Colours shows "1" and is the first text "1" on the screen.
 click text[1]:"1"
 key Ctrl+A
 type "30" rate=4
@@ -88,7 +86,7 @@ wait settled
 wait 3
 # 12 | No action. | No change.
 caption "The window hides grey values. It does not change the data."
-wait 5
+wait 5.1
 # 13 | Fold **Colours**. Open **Camera**, click **Bottom**. | The view from below.
 caption "Open the Camera section. Click Bottom for a view from below."
 wait 0.8
@@ -113,7 +111,6 @@ wait 1.2
 hold shift
 move region.viewport@0.5,0.4
 wait 1
-# UNVERIFIED: the drag points must start on the top face of the box in the new, wider 3D view.
 drag region.viewport@0.5,0.4 region.viewport@0.5,0.6 dur=1.6
 release shift
 wait settled
@@ -141,6 +138,7 @@ wait 1
 wheel region.slice.xy -8 dur=1.6
 wait 0.5
 drag slice.index@0.5,0.5 slice.index@0.3,0.5 dur=1.4
+move slice.xy:0.9,0.3
 wait settled
 wait 1.5
 # 20 | Click **XZ**. | A slice in the XZ plane.
@@ -162,5 +160,5 @@ drag slice.xy:0.35,0.5 slice.xy:0.6,0.4 dur=3
 wait settled
 wait 2.5
 caption
-title "You can open a dataset, turn it, cut it, and look at its slices." sub="Next: Tutorial 2, Find your way" dur=7
+title "You can open a dataset, turn it, cut it, and look at its slices." sub="Next: Tutorial 2, Find your way" dur=8.5
 record stop

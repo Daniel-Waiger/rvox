@@ -10,7 +10,9 @@
 #   RVOX_TUTORIAL_DATA  folder of the example data (PLAN.md, "The example data"); required
 #   RVOX                path of rvox.exe          (default: target/release/rvox.exe)
 #   OUT                 folder for the raw output (default: tour-out/manual/08). It also keeps
-#                       the project states after tutorials 7, 9, 14, 15 and 17 (OUT/projects).
+#                       the project states after tutorials 7, 9, 14, 15 and 17 (OUT/projects) and
+#                       the finished recordings (OUT/masters). These are 25 to 60 MB each: never put
+#                       them into the repository. shrink.sh makes the small copies for it.
 #   RVOX_TUTORIAL_WORK  folder for the projects and exports; required for tutorials 2, 4,
 #                       7 to 15, 17 and 18. The videos show this path: use a short name without
 #                       a user name, for example P:/tutorial. Its particle_study.rvoxproj and
@@ -26,7 +28,7 @@ OUT="${OUT:-tour-out/manual/08}"
 export RVOX_TUTORIAL_DATA
 export RVOX_NO_UPDATE=1
 TOURS=docs/manual/tours/08
-VID=docs/manual/video
+MASTERS="$OUT/masters"
 
 # The recording tours, in the order of the work (PLAN.md). A tutorial that needs a project or
 # more variables gets them in prepare(), below.
@@ -128,10 +130,10 @@ record() {
     wait                                  # for the first program of tutorial 18
     case "$name" in 07-*|09-*|14-*|15-*|17-*) keep_project "${name%%-*}" ;; esac
   )
-  cp "$out/$name.mp4" "$VID/"
+  cp "$out/$name.mp4" "$MASTERS/"
 }
 
-mkdir -p "$VID"
+mkdir -p "$MASTERS"
 for name in "${ALL[@]}"; do
   if [ $# -gt 0 ]; then
     case " $* " in *" ${name%%-*} "*) ;; *) continue ;; esac

@@ -15,7 +15,7 @@ record start 05-make-a-movie.mp4 fps=30 quality=60
 title "Make a movie" sub="- Make a full turn with one click\n- Make your own path with keyframes\n- Store a cut and the light in a keyframe\n- Export the movie as an MP4 file" dur=8
 
 # 1 | Before the recording: preset, window, sections folded. | The orange specimen without haze.
-caption "This is a real scan, loaded at a quarter of its resolution." pos=top
+caption "This is a copy of a real scan, at a quarter of its resolution." pos=top
 wait 6
 # 2 | Open **Camera**, click **Iso**. Open **Movie**. | The start view and the section Movie.
 caption "Click Iso in Camera. Then open the Movie section." pos=top

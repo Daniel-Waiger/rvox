@@ -12,9 +12,9 @@ record start 03-measure-a-structure.mp4 fps=30 quality=60
 title "Measure a structure" sub="- Measure a distance with a line\n- Outline a structure with the magic wand\n- Measure the same structure on more slices\n- Read its volume and export the table" dur=8
 
 # 1 | `open` before the recording, tab **Slices**. | Slice XY 219.
-caption "This is a real scan, loaded at a quarter of its resolution."
+caption "This is a copy of a real scan, at a quarter of its resolution."
 wait 5
-caption "Each voxel is 14.17 µm wide, not 3.54 µm."
+caption "Each voxel of the copy is 14.17 µm wide."
 wait 4
 # 2 | Click the slice number, type 245, press `Enter`. | Slice 245 with a large bright oval.
 caption "Click the slice number, type 245 and press Enter."
