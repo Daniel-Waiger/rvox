@@ -1367,7 +1367,10 @@ pub(super) fn check_state(app: &RvoxApp) -> StepState {
         if let Some(a) = r.accuracy {
             let (more, warn) = changed.take().map(|(words, warn)| (format!(" \u{b7} {words}"), warn)).unwrap_or_default();
             // Formula: percent = share of right answers * 100, rounded.
-            lines.push(StepLine { text: format!("{}: {:.0} % right{more}", r.title, a * 100.0), warn });
+            let score = format!("{:.0} % right{more}", a * 100.0);
+            // The line is cut at the edge of the panel: the words of the warning must fit, so they stand
+            // without the title.
+            lines.push(StepLine { text: if warn { score } else { format!("{}: {score}", r.title) }, warn });
         }
     }
     if train.grey.warning.is_some() {

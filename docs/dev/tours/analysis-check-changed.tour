@@ -95,6 +95,7 @@ shot m09-changed-panel crop=train.check.strokes,train.check.changed.warning,trai
 step train
 wait 0.5
 wait target region.result.check
+wait target text:"100 % right · 19 % changed, not checked"
 shot changed-05-closed crop=region.result.check pad=30 cursor=off
 step check
 

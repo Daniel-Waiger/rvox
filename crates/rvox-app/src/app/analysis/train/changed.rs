@@ -71,12 +71,12 @@ fn name(classes: &[ClassDef], k: usize) -> String {
     classes.get(k).map_or_else(|| format!("Class {}", k + 1), |c| c.name.clone())
 }
 
-/// "Background → Hair 27 %".
+/// "Background ➡ Hair 27 %".
 pub(in crate::app) fn words_of(classes: &[ClassDef], m: &Move) -> String {
     move_words(&name(classes, m.from), &name(classes, m.to), m.share)
 }
 
-/// What the neighbours changed in a stored result: "31 % of the voxels changed (Background → Hair 27 %)".
+/// What the neighbours changed in a stored result: "31 % of the voxels changed (Background ➡ Hair 27 %)".
 pub(in crate::app) fn changed_words(s: &rvox_core::ResultSummary) -> Option<String> {
     let share = share_text(s.changed?);
     Some(if s.changed_most.is_empty() { format!("{share} of the voxels changed") } else { format!("{share} of the voxels changed ({})", s.changed_most) })
@@ -378,7 +378,7 @@ mod tests {
         let text = warning("The second pass", "this slice", &classes, &changes, &checked, &m);
         assert_eq!(
             text,
-            "The second pass changed 27 % of this slice (Background \u{2192} Hair 27 %). The check covers 0 of those voxels: its number says nothing about this change. Look at the slice, or paint some voxels there and check again."
+            "The second pass changed 27 % of this slice (Background \u{27a1} Hair 27 %). The check covers 0 of those voxels: its number says nothing about this change. Look at the slice, or paint some voxels there and check again."
         );
     }
 }

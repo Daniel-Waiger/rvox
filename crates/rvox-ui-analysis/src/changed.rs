@@ -74,9 +74,9 @@ pub enum ChangedAction {
     PaintHere,
 }
 
-/// "Background → Hair 27 %".
+/// "Background ➡ Hair 27 %". (The thin arrow is not in the fonts of the window.)
 pub fn move_words(from: &str, to: &str, share: f64) -> String {
-    format!("{from} \u{2192} {to} {}", share_text(share))
+    format!("{from} \u{27a1} {to} {}", share_text(share))
 }
 
 fn share_rows(ui: &mut Ui, name: &str, view: &ShareView, only: Option<(usize, usize)>) -> Option<ChangedAction> {
@@ -164,7 +164,7 @@ mod tests {
 
     #[test]
     fn a_change_in_words() {
-        assert_eq!(move_words("Background", "Hair", 0.271), "Background \u{2192} Hair 27 %");
-        assert_eq!(move_words("a", "b", 0.0042), "a \u{2192} b 0.4 %");
+        assert_eq!(move_words("Background", "Hair", 0.271), "Background \u{27a1} Hair 27 %");
+        assert_eq!(move_words("a", "b", 0.0042), "a \u{27a1} b 0.4 %");
     }
 }
