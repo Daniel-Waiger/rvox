@@ -981,3 +981,12 @@ Reasoned, not measured: every rule for a card of less than 45 GB, another maker,
 40 threads, a rotating, network or full drive, and battery. The laptop in the tour has faked numbers on this card. Not tested: a
 real laptop, a screen of 60 Hz or more at the computer itself, a card that offers no `Mailbox`, a graphics error during the
 test of the window, a real change of hardware, the folder dialog of the cache.
+
+Also in this change:
+
+- **Unit tests wrote the settings file of the person who ran them.** A test of `state.rs` finishes a load, which saves the
+  settings, and its state had no folder of its own. `cargo test` therefore replaced `settings.json` by the default values. A
+  test now writes nothing there (`AppState::save_settings`; the test `tests_do_not_write_the_settings_of_the_user`).
+- Checks on 2026-12-30 (Windows): `cargo test --workspace --no-fail-fast` 1410 passed, 0 failed, 16 ignored; clippy 0; manual and site checks 0
+  problems. Tours run: the three of this section, `layout-palettes`, `layout-tool-rules`, `crop-full`, `analysis-train`,
+  `analysis-second-pass`, `analysis-predict3d`, `demo-phantom`, `run-log` (ends in a crash on purpose), `run-log-message`.

@@ -202,6 +202,8 @@ impl AppState {
     pub fn save_settings(&mut self) {
         let r = match &self.settings_dir {
             Some(d) => self.settings.save_to(d),
+            // A test must never write into the settings of the person who runs it.
+            None if cfg!(test) => Ok(()),
             None => self.settings.save(),
         };
         self.settings_dirty = false; // never retry every frame
@@ -1286,6 +1288,52 @@ mod tests {
         st.start_load(dir.path().to_path_buf(), false);
         st.cancel_load();
         assert!(!st.is_loading());
+    }
+
+    #[test]
+    fn tests_do_not_write_the_settings_of_the_user() {
+        let file = Settings::default_dir().map(|d| d.join(rvox_session::SETTINGS_FILE));
+        let time = |f: &Option<PathBuf>| f.as_ref().and_then(|f| std::fs::metadata(f).ok()?.modified().ok());
+        let before = time(&file);
+        let mut st = state();
+        st.settings.add_recent("d");
+        st.save_settings();
+        assert_eq!(time(&file), before);
+        assert!(!st.settings_dirty && st.status.is_none());
+    }
+
+    #[test]
+    fn a_load_that_main_memory_cannot_hold_is_stopped() {
+        let info = |step: u32| LoadInfo {
+            name: "large".into(),
+            stack: Some(Arc::new(rvox_core::SliceStack {
+                dir: ".".into(),
+                name: "large".into(),
+                files: Vec::new(),
+                info: rvox_core::dataset::SliceInfo { width: 3712, height: 3712, voxel: rvox_core::VoxelType::U8, format: rvox_core::dataset::SliceFormat::Png },
+                scan: Default::default(),
+            })),
+            source_dims: Dims::new(3712, 3712, 2511),
+            target_dims: Dims::new(3712, 3712, 2511).decimated(step),
+            step,
+            voxel: rvox_core::VoxelType::U8,
+            from_cache: false,
+        };
+        let mut st = state();
+        let small = rvox_system::System { threads: 8, memory: Some(16 << 30), ..Default::default() };
+        st.limits = Limits::new(&small, LoadOptions::default());
+        st.start_load("nonexistent-dir-for-test".into(), false);
+        st.handle_event(LoadEvent::Started(info(3)));
+        assert!(st.is_loading() && st.error_dialog.is_none(), "1/3 fits");
+        st.handle_event(LoadEvent::Started(info(1)));
+        assert!(!st.is_loading());
+        let text = st.error_dialog.take().unwrap();
+        assert!(text.contains("needs 32.2 GB of memory") && text.contains("Choose Auto (1/3)"), "{text}");
+        // An unknown computer sets no limit.
+        let mut st = state();
+        st.start_load("nonexistent-dir-for-test".into(), false);
+        st.handle_event(LoadEvent::Started(info(1)));
+        assert!(st.is_loading());
     }
 
     #[test]
