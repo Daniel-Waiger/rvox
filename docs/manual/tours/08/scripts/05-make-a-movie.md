@@ -36,8 +36,8 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 | 11 | Click **Export movie**. | Click Export movie. | The window **Export** with **Movie**. | 4 |
 | 12 | Click **1920x1080**. | Choose the size. A larger size takes more time. | The size. | 7 |
 | 13 | Highlight **Movie quality**. | A higher quality makes a larger file. | The slider. | 5 |
-| 14 | Highlight **Choose file and start...**. | Click Choose file and start. Choose a name and save. | The button. | 7 |
-| 15 | Close the window. | The program makes the movie and tells you when it is ready. | The 3D view. | 6 |
+| 14 | Highlight **Choose file and start...**. | Click Choose file and start. A file window opens, not shown here. | The button. | 7 |
+| 15 | Close the window. | Choose a name. The program then makes the movie and says when it is ready. | The 3D view. | 6 |
 
 ## Closing card
 
