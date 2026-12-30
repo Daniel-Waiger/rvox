@@ -10,7 +10,7 @@
 //!
 //! | Function | Edits | Returns |
 //! |---|---|---|
-//! | [`load_options_panel`]`(ui, &mut LoadOptions, Option<&SliceStack>)` | decimation, quality, budget, ROI, preview, cache, threads | `bool` changed |
+//! | [`load_options_panel`]`(ui, &mut LoadOptions, Option<LoadScan>, &Limits)` | decimation, quality, budget, ROI, preview, cache, threads | `bool` changed |
 //! | [`render_panel`]`(ui, &mut RenderSettings)` | mode, iso, quality, opacity, light on or off | `bool` changed |
 //! | [`render_panel_advanced`]`(ui, &mut RenderSettings, camera_rotation)` | sampling, window, lighting (directions as seen by this camera), background, jitter, overlay toggles | `bool` changed |
 //! | [`light::light_ball`]`(ui, view_dir)` | nothing | `(Response, Option<Vec3>)` picked light direction |
@@ -64,7 +64,7 @@ pub mod util;
 pub use camera_panel::{CameraPanelOutput, ViewRequest, camera_panel};
 pub use clip_panel::{ClipPanelOutput, ClipRequest, clip_panel};
 pub use info_panel::{info_panel, info_panel_advanced};
-pub use load_options::{LoadOutcome, load_options_panel, load_outcome};
+pub use load_options::{LoadOutcome, LoadScan, load_options_panel, load_outcome};
 pub use overlay::{paint_axes_gizmo, paint_bounding_box, paint_light_marker, paint_scale_bar};
 pub use progress::progress_row;
 pub use render_panel::{render_panel, render_panel_advanced};

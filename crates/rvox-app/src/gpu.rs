@@ -27,6 +27,10 @@ pub fn select_adapter(adapters: &[wgpu::Adapter], surface: Option<&wgpu::Surface
         Some(a) => {
             let i = a.get_info();
             log::info!("selected GPU: {} ({:?})", i.name, i.backend);
+            // For the system check: which ways to show a picture this window has with this card.
+            let modes = surface.map(|s| s.get_capabilities(a).present_modes).unwrap_or_default();
+            log::info!("present modes of the window: {modes:?}");
+            crate::system::note_modes(modes);
             Ok((*a).clone())
         }
         None => Err("no graphics adapter can draw to the window; install or update the graphics driver".into()),
@@ -101,11 +105,18 @@ pub fn summarize(info: &wgpu::AdapterInfo, selected: bool) -> AdapterSummary {
 /// System report with the real adapter list; `selected` marks the adapter in use
 /// (when `None`, the best-scoring one is marked).
 pub fn collect_diagnostics(settings: &Settings, selected: Option<&wgpu::AdapterInfo>) -> Diagnostics {
-    let infos = rvox_render::list_adapters(backend_pref(settings.gpu_backend));
+    let mut found = rvox_render::enumerate(backend_pref(settings.gpu_backend));
+    found.sort_by_key(|a| -adapter_score(&a.get_info()));
+    let infos: Vec<wgpu::AdapterInfo> = found.iter().map(|a| a.get_info()).collect();
     let same = |a: &wgpu::AdapterInfo, b: &wgpu::AdapterInfo| a.name == b.name && a.backend == b.backend;
     // Two identical GPUs have identical names: mark only the first match.
     let first = selected.and_then(|s| infos.iter().position(|a| same(a, s))).unwrap_or(0);
     let adapters = infos.iter().enumerate().map(|(i, a)| summarize(a, i == first)).collect();
-    let cache_dir = settings.cache_dir.clone().or_else(rvox_cache::Cache::default_dir);
-    Diagnostics::collect(adapters, cache_dir.as_deref(), rvox_session::log_path().as_deref())
+    let cache_dir = crate::system::cache_folder(settings);
+    let mut d = Diagnostics::collect(adapters, cache_dir.as_deref(), rvox_session::log_path().as_deref());
+    // The same detection as the system check.
+    let (system, _) = crate::system::detect(&found, selected.or(infos.first()), settings);
+    d.system = vec![("Kind".into(), rvox_system::rules::heading(&system))];
+    d.system.extend(system.lines());
+    d
 }

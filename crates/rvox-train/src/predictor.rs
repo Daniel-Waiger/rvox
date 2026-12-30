@@ -79,6 +79,8 @@ pub struct Predictor {
     gpu: Option<GpuParts>,
     /// More cards for a run over a whole scan.
     helpers: Vec<(wgpu::Device, wgpu::Queue)>,
+    /// Tiles that a card has at a time.
+    tiles: usize,
     /// What a run over a whole scan needs on each card, made when it is first asked for.
     cards: OnceLock<Vec<CardForest>>,
     /// Set after the first log line about a fallback, so that it is written once.
@@ -147,6 +149,7 @@ impl Predictor {
             second,
             gpu: None,
             helpers: compute.helpers.clone(),
+            tiles: compute.tiles,
             cards: OnceLock::new(),
             warned: AtomicBool::new(false),
             tile_limit: None,
@@ -191,6 +194,7 @@ impl Predictor {
             voting: None,
             gpu: None,
             helpers: compute.helpers.clone(),
+            tiles: compute.tiles,
             cards: OnceLock::new(),
             warned: AtomicBool::new(false),
             tile_limit: None,
@@ -321,6 +325,11 @@ impl Predictor {
     /// The graphics card does the work (as long as it gives no error).
     pub(crate) fn is_gpu(&self) -> bool {
         self.gpu.is_some()
+    }
+
+    /// Tiles that a card has at a time in a run over a whole scan.
+    pub(crate) fn tiles_at_a_time(&self) -> usize {
+        self.tiles
     }
 
     pub(crate) fn main_queue(&self) -> Option<&wgpu::Queue> {

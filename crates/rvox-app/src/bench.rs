@@ -318,11 +318,8 @@ fn gpu_tile(g: &GpuContext, set: &FeatureSet, forest: &Forest, largest: u32) -> 
     Ok(GpuTile { side, features, forest, labels, label_bytes, probs, prob_bytes })
 }
 
-/// A run over a whole scan with several tiles in flight, on one card and, when there are more
-/// of the same model, on all. The labels come back to the processor and are not stored.
-fn whole_scan(g: &GpuContext, set: &FeatureSet, forest: &Forest, side: u32) -> Result<Vec<String>> {
-    let volume = test_volume(side)?;
-    let classifier = PixelClassifier {
+fn test_classifier(set: &FeatureSet, forest: &Forest) -> PixelClassifier {
+    PixelClassifier {
         name: "benchmark".into(),
         version: 1,
         classes: (1..=CLASSES).map(|c| ClassDef { name: format!("Class {c}"), color: [0; 3] }).collect(),
@@ -332,7 +329,37 @@ fn whole_scan(g: &GpuContext, set: &FeatureSet, forest: &Forest, side: u32) -> R
         training: Default::default(),
         neighbours: Default::default(),
         second: None,
-    };
+    }
+}
+
+/// Features and prediction of a cube of `side` voxels per axis on one card, in million voxels per
+/// second: the better of two runs, after one that is not counted. For the system check.
+pub(crate) fn predict_speed(device: &wgpu::Device, queue: &wgpu::Queue, side: u32, cancel: &CancelToken) -> Result<f64> {
+    let set = feature_set();
+    let forest = test_forest(&set, 2000, cancel)?;
+    let volume = test_volume(side)?;
+    let p = Predictor::new(&test_classifier(&set, &forest), &Compute::gpu(device, queue), IntensityWindow::default())?;
+    let request = ScanRequest { volume: &volume, region: VoxelBox::of_dims(volume.dims()), file: None, show: None, focus: None };
+    let mut best = Duration::MAX;
+    for run in 0..3 {
+        cancel.check()?;
+        let start = Instant::now();
+        let done = classify_scan(&p, request, cancel, None)?;
+        if !done.used_gpu {
+            return Err(Error::Gpu("the processor had to take over".into()));
+        }
+        if run > 0 {
+            best = best.min(start.elapsed());
+        }
+    }
+    Ok(volume.dims().voxels() as f64 / best.as_secs_f64() / 1e6)
+}
+
+/// A run over a whole scan with several tiles in flight, on one card and, when there are more
+/// of the same model, on all. The labels come back to the processor and are not stored.
+fn whole_scan(g: &GpuContext, set: &FeatureSet, forest: &Forest, side: u32) -> Result<Vec<String>> {
+    let volume = test_volume(side)?;
+    let classifier = test_classifier(set, forest);
     let one = Compute::gpu(&g.device, &g.queue);
     let mut ways = vec![one.clone()];
     let others = rvox_render::same_model_cards(&g.adapter_info);
