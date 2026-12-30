@@ -15,7 +15,7 @@ Codex published 0.4.0 at `616837a` after checking the Windows package. The follo
 
 Codex used Sol at medium effort for the planner, GPU work and overlay. The parent integrated the preview path, reviewed each part and ran the checks and measurements.
 
-* **Planning.** `rvox-core/src/mask.rs` counts set bits and finds tight bounds using the packed words. `rvox-train/src/scan/{focus,masked_tiles,mod}.rs` plans disjoint boxes in scan coordinates. Empty grid tiles disappear. A sparse tile can split once along a subset of the three axes if the estimated saving covers the extra margins and submission cost. The planner snaps internal boundaries to display reduction cells. It leaves the original volume and mask available to filters on both sides of a boundary.
+* **Planning.** `rvox-core/src/mask.rs` counts set bits and finds tight bounds using the packed words. `rvox-train/src/scan/{focus,masked_tiles,mod}.rs` plans disjoint boxes in scan coordinates. Empty grid tiles disappear. A sparse tile can split along a subset of the three axes if the estimated saving covers the extra margins and submission cost. PR #24 permits one further split for narrow margins if the expanded work decreases. Each initial tile produces at most twelve boxes. The planner snaps internal boundaries to display reduction cells. It leaves the original volume and mask available to filters on both sides of a boundary.
 * **Slices.** `predictor.rs` crops the boxes of CPU and GPU previews, including group prediction and the two passes. `classify_inside` clears holes and validates the mask dimensions. `session.rs` no longer clears the same labels a second time. The normal preview can still work on gaps inside a box.
 * **Whole scans.** `scan/card.rs`, `forest.rs`, `smooth.rs`, `changes.rs` and their shaders skip masked-out forest and group decisions. Cleared outputs have class zero. The second forest checks the first vote in its existing binding. Smoothing ignores missing votes. Changes compare only voxels with a class. Uniform raw intensity alone is insufficient to assume uniform context for a masked neighbour run.
 * **Memory failures.** On a tile allocation failure the card finishes its other submissions, releases idle feature buffers and retries with a single tile. Repeated failure lowers the tile volume on that card, with a bounded number of reductions. Subtiles are assembled before publishing the parent tile, progress or counts. The existing fallback remains available if recovery fails. This handles allocation errors. It cannot recover a lost device or a system crash.
@@ -108,3 +108,19 @@ Checkpoint e542d78 preserved partial work. The entries below describe its integr
 * Regenerated the registry from the shortened tooltips after the review. The benchmark endpoint regression passed with both 70 and 254 included.
 
 * Verified 1456 passing workspace tests, 16 ignored, release Clippy with warnings denied, release build, and the UI tour through apply. The manual flags controls added after 0.4.0. All 644 topics and 18 site pages checked. Existing tutorial checker reported 127 warnings and zero errors.
+
+## Final review of PR #24, 31 December 2026
+
+On a full-volume second-pass GPU check with the same synthetic classifier, the estimate matched measured core voxels at every tested minimum. One run per setting. The check counts changes on the GPU without exporting the full volume. The estimate time is an independent planning run. The scan time includes its own planning and excludes loading, thresholding and cleanup.
+
+| Minimum kept | Cleanup (s) | Estimate (s) | Tiles | First tile (s) | Scan (s) |
+|---|---:|---:|---:|---:|---:|
+| Off | 0 | 1.20 | 1602 | 1.59 | 104.46 |
+| 2 voxels | 8.46 | 1.19 | 1579 | 1.53 | 106.73 |
+| 15 voxels | 0.55 | 1.17 | 1564 | 1.52 | 105.08 |
+
+The first cleanup includes creating the component index. The next reuses it. Both exclude copying the input mask. The probe peaked at 41.81 GiB of process working memory. This includes the scan and mask copies and does not measure GPU memory. No speedup from filtering was demonstrated. Choose a cutoff from the measurement protocol.
+
+Separate file comparisons on a 64-slice sample showed zero differing decoded labels across the old and final planners in both single-pass and second-pass runs with the same mask. Full-volume label equality was not tested. Keep filtering opt-in. Local thickness and a sparse class texture remain separate investigations.
+
+* Independent Sol review approved code and documentation. Codex approves the bounded planner and the calibrated opt-in controls. There is no new release or installer change.
