@@ -192,6 +192,9 @@ impl Draft {
 
     /// Was the draft made on a volume of this size?
     pub fn fits(&self, dims: Dims, voxel_um: [f64; 3]) -> bool {
+        if self.classified.as_ref().and_then(|c| rvox_core::ThresholdRule::from_text(&c.mask)).is_some_and(|r| r.needs_calibration()) {
+            return self.dims == dims && self.voxel_um == voxel_um;
+        }
         self.dims == dims && (0..3).all(|a| (self.voxel_um[a] - voxel_um[a]).abs() <= 1e-6 * voxel_um[a].abs())
     }
 }
@@ -323,6 +326,14 @@ mod tests {
         assert_eq!(Draft::read(&text).unwrap(), draft);
         assert!(draft.fits(Dims::new(8, 9, 10), [2.5; 3]));
         assert!(!draft.fits(Dims::new(8, 9, 10), [5.0; 3]) && !draft.fits(Dims::new(4, 9, 10), [2.5; 3]));
+        let almost = [2.500000001; 3];
+        assert!(draft.fits(draft.dims, almost));
+        let mut physical = draft.clone();
+        let mut rule = rvox_core::ThresholdRule::manual(rvox_core::Keep::Above, 70, 255);
+        rule.set_extent(rvox_core::ExtentMinimum { um: 2.5000000005, all_axes: false });
+        physical.classified.as_mut().unwrap().mask = rule.text();
+        assert!(physical.fits(draft.dims, draft.voxel_um));
+        assert!(!physical.fits(draft.dims, almost));
         assert!(Draft::read("{}").is_err());
         assert!(Draft::read(&text.replace("\"version\":1", "\"version\":9")).is_err());
     }

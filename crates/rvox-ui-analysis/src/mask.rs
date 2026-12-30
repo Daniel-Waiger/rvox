@@ -542,6 +542,12 @@ fn keep_row(ui: &mut Ui, state: &mut MaskState) {
 }
 
 fn removed_preview(ui: &mut Ui, view: &MaskView, state: &mut MaskState) -> Option<MaskAction> {
+    let trivial = state.active_physical().and_then(|m| m.voxels(view.spacing_um?).ok()) == Some(1);
+    if trivial {
+        state.preview_removed = false;
+        ui.label("Every selected voxel meets this minimum. No objects are removed.");
+        return None;
+    }
     let has_cutoff = state.has_removal_cutoff();
     if !has_cutoff && !state.preview_removed {
         return None;

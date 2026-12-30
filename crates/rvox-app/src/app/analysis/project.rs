@@ -643,7 +643,9 @@ fn apply_voxel_size(app: &mut RvoxApp, id: &str) {
     let Some(v) = app.state.volume.as_mut() else { return };
     let want = loaded_voxel_um(entry.voxel_um, v.meta.decimation);
     let have = v.spacing_um();
-    if want.iter().zip(have).all(|(a, b)| (a - b).abs() <= 1e-9 * a.abs()) {
+    // The same exact spacing must feed the physical mask here and in batch.
+    // Even a small difference can move a cutoff past an integer boundary.
+    if want == have {
         if !v.meta.spacing_known {
             v.meta.spacing_known = true;
             app.analysis.mask.calibration_changed();

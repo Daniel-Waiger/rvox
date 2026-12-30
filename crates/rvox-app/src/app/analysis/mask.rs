@@ -423,6 +423,11 @@ pub(super) fn for_3d(app: &mut RvoxApp) -> Option<Arc<Built>> {
 /// The words of the 3D view of the step.
 pub(super) fn legend(app: &RvoxApp) -> (bool, String) {
     let s = &app.analysis.mask;
+    if let (Some(volume), Some(h)) = (&app.state.volume, &app.state.histogram)
+        && rule_of(&s.ui, h.voxel.max_value()).resolved(volume).is_err()
+    {
+        return (false, "Check the physical minimum and voxel spacing.".into());
+    }
     match &s.job {
         Some(_) => (false, "Making the mask ...".into()),
         None if s.shown.is_none() && s.in_use.is_none() => (false, "No mask is shown".into()),

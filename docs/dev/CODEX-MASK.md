@@ -90,3 +90,5 @@ Checkpoint e542d78 preserved partial work. The entries below describe its integr
 * Calibration provenance and UI coverage. Physical results in projects retain their source spacing. The current or stale status checks it at review and commit. Legacy voxel rules remain independent of this field. Added narrow and wide UI tests for uncalibrated drafts, preview and apply.
 
 * Full-volume planner test with inclusive 70 to 254 and no cleanup. One headless second-pass run per version on the same 3.8 percent selection took 105.63 s and 108.98 s with unrestricted second subdivision. Cores fell just 0.20 percent and tiles rose from 1602 to 1684. Both showed 2.50 percent changed. Keep one level when two margins span the smallest child side. Extra splits still require reduced expanded volume and at most 12 tiles per original.
+
+* Boundary review. Use exact project spacing in both interactive and batch processing. Physical drafts require an exact match, with the original tolerance retained for voxel rules. Invalid drafts no longer suggest a visible 3D result. A one-voxel physical minimum explains that it removes nothing.
