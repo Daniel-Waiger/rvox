@@ -9,6 +9,8 @@
 //! The limit is 2^31 - 1 runs. A mask of fine noise over a very large scan has more; the steps
 //! then give an error and leave the mask as it was.
 
+mod extent;
+
 use crate::Connectivity;
 use crate::components::{Run, earlier_rows, touching_runs};
 use rayon::prelude::*;
@@ -17,6 +19,14 @@ use rvox_core::{BitMask, CancelToken, Dims, Error, Result, mask::fill_bits};
 /// Mark of a root in the union-find array. The other 31 bits of a root are its weight.
 const ROOT: u32 = 1 << 31;
 const MAX_WEIGHT: u32 = ROOT - 1;
+
+fn indexed_root(run: usize, entry: u32) -> usize {
+    if entry & ROOT != 0 { run } else { entry as usize }
+}
+
+fn wrong_mask() -> Error {
+    Error::invalid("the mask no longer matches the component index")
+}
 
 /// Append the runs of one row: stretches of set bits, or of clear bits when `clear`.
 fn row_runs(row: &[u64], nx: u32, tail: u64, clear: bool, runs: &mut Vec<Run>) {
@@ -213,14 +223,14 @@ impl Parts {
         Ok(Parts { first, parent })
     }
 
-    /// Set or clear the runs of every component selected by its weight. Count a component
+    /// Set or clear the runs of every component selected by its root and weight. Count a component
     /// only when painting its root run.
     fn paint(
         &self,
         mask: &mut BitMask,
         clear: bool,
         on: bool,
-        pick: impl Fn(u32) -> bool + Sync,
+        pick: impl Fn(usize, u32) -> bool + Sync,
         cancel: Option<&CancelToken>,
     ) -> Result<SpeckStats> {
         let d = mask.dims();
@@ -228,7 +238,6 @@ impl Parts {
         if slice_words == 0 {
             return Ok(SpeckStats::default());
         }
-        let wrong_mask = || Error::invalid("the mask no longer matches the component index");
         mask.words_mut()
             .par_chunks_mut(slice_words)
             .enumerate()
@@ -237,15 +246,16 @@ impl Parts {
                     cancel.check()?;
                 }
                 let mut runs = Vec::new();
-                let mut entries = self.parent[self.first[z]..self.first[z + 1]].iter();
+                let mut entries = self.first[z]..self.first[z + 1];
                 let mut stats = SpeckStats::default();
                 for row in slice.chunks_mut(row_words) {
                     runs.clear();
                     row_runs(row, d.x, tail, clear, &mut runs);
                     for r in &runs {
-                        let &entry = entries.next().ok_or_else(wrong_mask)?;
-                        let root = if entry & ROOT != 0 { entry } else { self.parent[entry as usize] };
-                        if pick(root & MAX_WEIGHT) {
+                        let run = entries.next().ok_or_else(wrong_mask)?;
+                        let entry = self.parent[run];
+                        let root = indexed_root(run, entry);
+                        if pick(root, self.parent[root] & MAX_WEIGHT) {
                             fill_bits(row, r.start, r.end, on);
                             stats.voxels += u64::from(r.end - r.start);
                             stats.objects += u64::from(entry & ROOT != 0);
@@ -317,7 +327,7 @@ impl SpeckIndex {
         if minimum <= 1 {
             return Ok(SpeckStats::default());
         }
-        let stats = self.parts.paint(mask, false, false, |size| size < minimum, Some(cancel))?;
+        let stats = self.parts.paint(mask, false, false, |_, size| size < minimum, Some(cancel))?;
         cancel.check()?;
         Ok(stats)
     }
@@ -347,7 +357,7 @@ pub fn remove_small_objects_with_stats(
     }
     let parts = Parts::find(mask, false, conn, |_, _, r| r.end - r.start, cancel)?;
     cancel.check()?;
-    parts.paint(mask, false, false, |size| size < min, None)
+    parts.paint(mask, false, false, |_, size| size < min, None)
 }
 
 /// Fill the holes: every group of background voxels (6 neighbours, the counterpart of objects
@@ -361,7 +371,7 @@ pub fn fill_holes(mask: &mut BitMask, cancel: &CancelToken) -> Result<u64> {
     };
     let parts = Parts::find(mask, true, Connectivity::Six, at_border, cancel)?;
     cancel.check()?;
-    Ok(parts.paint(mask, true, true, |border| border == 0, None)?.voxels)
+    Ok(parts.paint(mask, true, true, |_, border| border == 0, None)?.voxels)
 }
 
 #[cfg(test)]
