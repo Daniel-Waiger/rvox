@@ -715,7 +715,7 @@ fn minimum_controls(ui: &mut Ui, view: &MaskView, state: &mut MaskState) {
                 Ok([x, y, z]) => {
                     let axes = if minimum.all_axes { "all axes" } else { "any axis" };
                     let spans = format!("Minimum spans in loaded voxels ({axes}) · X {x}, Y {y}, Z {z}");
-                    tip(ui.label(spans), extent_topic(minimum.all_axes));
+                    ui.label(spans);
                 }
                 Err(error) => {
                     rvox_ui_help::warn_line(ui, &error.to_string());

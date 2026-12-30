@@ -60,7 +60,7 @@ Measure the actual application with a saved user classifier and the renderer hol
 
 ## Codex follow-up on physical masks and tile planning
 
-Recovery checkpoint. Work is in progress on this development branch. Do not install this checkpoint.
+Checkpoint e542d78 preserved partial work. The entries below describe its integration and review.
 
 * Physical minimums in the threshold rule store the chosen units. Legacy voxel rules keep the original version and serialized form. Mask processing resolves against calibrated loaded spacing. App and UI integration is in progress.
 * The benchmark now accepts an inclusive upper limit. Use both limits for comparisons.
@@ -86,3 +86,5 @@ Recovery checkpoint. Work is in progress on this development branch. Do not inst
 * Interactive extent filtering. The cache key includes the three calibrated minimum spans and the any or all choice. Switching between size metrics reuses only the source component index. A test compares the interactive result with both processing paths on an anisotropic scan.
 
 * Review correction. A running count or unsaved physical result holds its calibration. A saved result from another calibration stays on disk and must be counted again. The extent controls use separate units and reset when switching between extent and volume criteria.
+
+* Calibration provenance and UI coverage. Physical results in projects retain their source spacing. The current or stale status checks it at review and commit. Legacy voxel rules remain independent of this field. Added narrow and wide UI tests for uncalibrated drafts, preview and apply.
