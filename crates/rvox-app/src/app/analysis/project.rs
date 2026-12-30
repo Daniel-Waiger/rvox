@@ -643,12 +643,19 @@ fn apply_voxel_size(app: &mut RvoxApp, id: &str) {
     let Some(v) = app.state.volume.as_mut() else { return };
     let want = loaded_voxel_um(entry.voxel_um, v.meta.decimation);
     let have = v.spacing_um();
-    if want.iter().zip(have).all(|(a, b)| (a - b).abs() <= 1e-9 * a.abs()) {
+    // The same exact spacing must feed the physical mask here and in batch.
+    // Even a small difference can move a cutoff past an integer boundary.
+    if want == have {
+        if !v.meta.spacing_known {
+            v.meta.spacing_known = true;
+            app.analysis.mask.calibration_changed();
+        }
         return;
     }
     match v.set_spacing_um(want) {
         Ok(()) => {
             v.meta.spacing_known = true;
+            app.analysis.mask.calibration_changed();
             app.state.invalidate_render();
             app.state.info(format!("Voxel size of the project used: {} µm.", ui_analysis::common::short(want[0], 3)));
         }
@@ -1535,9 +1542,19 @@ fn project_part(app: &mut RvoxApp, ui: &mut egui::Ui) {
         sync_settings(app);
     }
     if let Some((id, v)) = set_voxel.filter(|(_, v)| *v > 0.0) {
-        edit(app, |w| w.set_voxel_um(&id, [v; 3]));
-        apply_voxel_size(app, &id);
-        sync_settings(app);
+        if app.analysis.batch.is_running() || app.analysis.predict.is_running() {
+            app.state.warn("Wait for analysis to finish before changing the voxel size.");
+        } else if let Some(why) = app.analysis.count.calibration_blocker() {
+            app.state.warn(why);
+        } else {
+            let previous = app.state.volume.as_ref().map(|v| v.spacing_um());
+            edit(app, |w| w.set_voxel_um(&id, [v; 3]));
+            apply_voxel_size(app, &id);
+            if previous != app.state.volume.as_ref().map(|v| v.spacing_um()) {
+                app.analysis.count.calibration_changed();
+            }
+            sync_settings(app);
+        }
     }
     if open_other {
         pick(app, &ctx, PickFor::OpenProject);

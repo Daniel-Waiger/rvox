@@ -12,7 +12,7 @@ use crate::error::{Error, Result};
 use serde::{Deserialize, Serialize};
 
 /// Version of the stored form of a [`ThresholdRule`].
-pub const THRESHOLD_RULE_VERSION: u32 = 1;
+pub const THRESHOLD_RULE_VERSION: u32 = 2;
 /// Smallest and largest number of classes of [`ThresholdMethod::KMeans`].
 pub const KMEANS_CLASSES: std::ops::RangeInclusive<u8> = 2..=6;
 /// Largest distance of the grow step, in voxels.
@@ -109,6 +109,72 @@ impl KeptRange {
     }
 }
 
+/// Physical length of the longest or shortest edge of a component's axis-aligned box.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ExtentMinimum {
+    pub um: f64,
+    /// True for shortest edge (all three must qualify), false for longest.
+    pub all_axes: bool,
+}
+
+impl ExtentMinimum {
+    pub fn voxels(self, spacing: [f64; 3]) -> Result<[u32; 3]> {
+        if !self.um.is_finite() || self.um <= 0.0 || !spacing.iter().all(|s| s.is_finite() && *s > 0.0) {
+            return Err(Error::invalid("An extent needs a positive length and calibrated voxel sizes."));
+        }
+        let n = spacing.map(|s| minimum_count(self.um / s));
+        if n.iter().any(|v| !v.is_finite() || *v > f64::from(u32::MAX)) {
+            return Err(Error::unsupported("The minimum extent exceeds the supported axis length."));
+        }
+        Ok(n.map(|v| (v as u32).max(1)))
+    }
+}
+
+fn minimum_count(n: f64) -> f64 {
+    let rounded = n.round();
+    if (n - rounded).abs() <= 8.0 * f64::EPSILON * n { rounded } else { n.ceil() }
+}
+
+/// A minimum connected volume. Diameter means that of a sphere of equal volume.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub enum PhysicalMinimum {
+    VolumeUm3(f64),
+    DiameterUm(f64),
+}
+
+impl PhysicalMinimum {
+    pub fn volume_um3(self) -> f64 {
+        match self {
+            Self::VolumeUm3(v) => v,
+            Self::DiameterUm(d) => std::f64::consts::PI / 6.0 * d.powi(3),
+        }
+    }
+
+    pub fn diameter_um(self) -> f64 {
+        match self {
+            Self::DiameterUm(d) => d,
+            Self::VolumeUm3(v) => (v * (6.0 / std::f64::consts::PI)).cbrt(),
+        }
+    }
+
+    pub fn voxels(self, spacing: [f64; 3]) -> Result<u64> {
+        let volume = self.volume_um3();
+        let voxel = spacing.iter().product::<f64>();
+        if !spacing.iter().all(|v| v.is_finite() && *v > 0.0) || !voxel.is_finite() || voxel <= 0.0 {
+            return Err(Error::invalid("A physical minimum needs a known voxel size on all three axes."));
+        }
+        if !volume.is_finite() || volume <= 0.0 {
+            return Err(Error::invalid("The minimum object size must be positive and finite."));
+        }
+        // A round trip through the sphere diameter can move an integer boundary by a few ulps.
+        let min = minimum_count(volume / voxel);
+        if !min.is_finite() || min > i32::MAX as f64 {
+            return Err(Error::unsupported("The object minimum exceeds 2147483647 loaded voxels."));
+        }
+        Ok((min as u64).max(1))
+    }
+}
+
 /// A threshold and the clean-up steps. The steps run in the order of the fields.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ThresholdRule {
@@ -119,6 +185,11 @@ pub struct ThresholdRule {
     /// Remove objects of fewer voxels than this (26 neighbours). 0 or 1: remove nothing.
     #[serde(default)]
     pub min_object_voxels: u64,
+    /// Preserve the input units. A physical rule is resolved anew on every scan.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub physical: Option<PhysicalMinimum>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub extent: Option<ExtentMinimum>,
     /// Fill the holes: background that does not reach the border of the volume.
     #[serde(default)]
     pub fill_holes: bool,
@@ -147,7 +218,42 @@ impl ThresholdRule {
     }
 
     fn new(source: ThresholdSource, keep: Keep) -> Self {
-        Self { version: THRESHOLD_RULE_VERSION, source, keep, min_object_voxels: 0, fill_holes: false, grow_voxels: 0 }
+        Self { version: 1, source, keep, min_object_voxels: 0, physical: None, extent: None, fill_holes: false, grow_voxels: 0 }
+    }
+
+    /// Keep legacy voxel rules byte-compatible with old result identifiers.
+    pub fn set_physical(&mut self, minimum: PhysicalMinimum) {
+        self.version = THRESHOLD_RULE_VERSION;
+        self.physical = Some(minimum);
+        self.extent = None;
+        self.min_object_voxels = 0;
+    }
+
+    pub fn set_extent(&mut self, minimum: ExtentMinimum) {
+        self.version = THRESHOLD_RULE_VERSION;
+        self.extent = Some(minimum);
+        self.physical = None;
+        self.min_object_voxels = 0;
+    }
+
+    pub fn needs_calibration(&self) -> bool {
+        self.physical.is_some() || self.extent.is_some()
+    }
+
+    /// Make a disposable rule in loaded voxels. Never save this in place of the input rule.
+    pub fn resolved(&self, volume: &crate::Volume) -> Result<Self> {
+        self.check()?;
+        let mut rule = *self;
+        if self.needs_calibration() && !volume.meta.spacing_known {
+            return Err(Error::invalid("Set the scan voxel size before using a physical object minimum."));
+        }
+        if let Some(extent) = rule.extent {
+            extent.voxels(volume.spacing_um())?;
+        }
+        if let Some(size) = rule.physical.take() {
+            rule.min_object_voxels = size.voxels(volume.spacing_um())?;
+        }
+        Ok(rule)
     }
 
     /// Refuse a rule that cannot be run.
@@ -157,6 +263,16 @@ impl ThresholdRule {
                 "threshold rule of version {} (this program reads up to {THRESHOLD_RULE_VERSION})",
                 self.version
             )));
+        }
+        if let Some(e) = self.extent
+            && (self.version < 2 || self.min_object_voxels != 0 || self.physical.is_some() || !e.um.is_finite() || e.um <= 0.0)
+        {
+            return Err(Error::invalid("Invalid extent minimum or conflicting size units."));
+        }
+        if let Some(size) = self.physical
+            && (self.version < 2 || self.min_object_voxels != 0 || !size.volume_um3().is_finite() || size.volume_um3() <= 0.0)
+        {
+            return Err(Error::invalid("Invalid physical object minimum or conflicting size units."));
         }
         match self.source {
             ThresholdSource::Manual { lower, upper } => {
@@ -267,7 +383,7 @@ impl ThresholdRule {
 
     /// There is a step after the threshold.
     pub fn has_clean_up(&self) -> bool {
-        self.min_object_voxels > 1 || self.fill_holes || self.grow_voxels > 0
+        self.needs_calibration() || self.min_object_voxels > 1 || self.fill_holes || self.grow_voxels > 0
     }
 
     /// The method in words: "Manual", "Otsu", "2 levels", "Clusters 3".
@@ -321,7 +437,15 @@ impl ThresholdRule {
                 format!("{}, {side}{classes}", self.method_words())
             }
         };
-        if self.min_object_voxels > 1 {
+        if let Some(e) = self.extent {
+            let which = if e.all_axes { "shortest" } else { "longest" };
+            text.push_str(&format!(", minimum {which} box edge {} \u{b5}m", e.um));
+        } else if let Some(size) = self.physical {
+            match size {
+                PhysicalMinimum::VolumeUm3(v) => text.push_str(&format!(", minimum volume {v} \u{b5}m\u{b3}")),
+                PhysicalMinimum::DiameterUm(d) => text.push_str(&format!(", minimum equivalent diameter {d} \u{b5}m")),
+            }
+        } else if self.min_object_voxels > 1 {
             text.push_str(&format!(", specks under {} voxels removed", self.min_object_voxels));
         }
         if self.fill_holes {
@@ -336,6 +460,33 @@ impl ThresholdRule {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn physical_cutoff_uses_loaded_spacing_and_preserves_input() {
+        use PhysicalMinimum::*;
+        let extent = ExtentMinimum { um: 12.0, all_axes: false };
+        assert_eq!(extent.voxels([1.0, 2.0, 5.0]).unwrap(), [12, 6, 3]);
+        let size = DiameterUm(20.0);
+        assert_eq!(size.voxels([6.6794; 3]).unwrap(), 15);
+        assert_eq!(size.voxels([13.3588; 3]).unwrap(), 2);
+        assert_eq!(VolumeUm3(48.0).voxels([2.0, 3.0, 4.0]).unwrap(), 2);
+        assert_eq!(VolumeUm3(48.001).voxels([2.0, 3.0, 4.0]).unwrap(), 3);
+        assert!(size.voxels([0.0; 3]).is_err());
+        assert!(DiameterUm(f64::NAN).voxels([1.0; 3]).is_err());
+        assert!(VolumeUm3(1e30).voxels([1.0; 3]).is_err());
+        let mut rule = ThresholdRule::manual(Keep::Between, 70, 254);
+        let old = rule.text();
+        assert!(!old.contains("physical"));
+        assert_eq!(ThresholdRule::from_text(&old).unwrap().text(), old);
+        rule.set_physical(size);
+        let mut v = crate::Volume::from_u8(crate::Dims::new(1,1,1), [6.6794;3], vec![70]).unwrap();
+        assert!(rule.resolved(&v).is_err());
+        v.meta.spacing_known = true;
+        assert_eq!(rule.resolved(&v).unwrap().min_object_voxels, 15);
+        v.set_spacing_um([13.3588;3]).unwrap();
+        assert_eq!(rule.resolved(&v).unwrap().min_object_voxels, 2);
+        assert_eq!(ThresholdRule::from_text(&rule.text()).unwrap().physical, Some(size));
+    }
+
     use super::*;
 
     #[test]

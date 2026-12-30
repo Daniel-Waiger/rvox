@@ -37,6 +37,52 @@ mod smooth;
 
 pub(crate) use card::{CardForest, Model};
 pub use focus::Focus;
+
+/// Full-volume GPU planning estimate for the current classifier, before hardware limits,
+/// preview reduction or memory retries. Does not allocate GPU resources or evaluate features.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TileEstimate {
+    side: u32,
+    halo: [u32; 3],
+}
+
+impl TileEstimate {
+    pub fn for_classifier(model: &rvox_core::PixelClassifier) -> Option<Self> {
+        let feature = model.features.halo();
+        let reach = model.neighbours.reach(model.features.neighbourhood);
+        let (side, context) = if model.neighbours.second_pass() {
+            let second = model.second_in_use()?;
+            (crate::predictor::GPU_SECOND_SIDE, crate::context::margin(&second.context))
+        } else {
+            (crate::predictor::GPU_RUN_SIDE, [0; 3])
+        };
+        let halo = std::array::from_fn(|a| feature[a].saturating_add(reach[a]).saturating_add(context[a]));
+        Some(Self { side, halo })
+    }
+
+    /// Number of core voxels, including gaps and excluding feature margins.
+    pub fn core_voxels(self, mask: &BitMask, cancel: &CancelToken) -> Result<u64> {
+        cancel.check()?;
+        let dims = mask.dims();
+        let mut tiles = Tiles::new(dims, VoxelBox::of_dims(dims), self.side, [1.0; 3]);
+        let ((_, pruned), _) = tiles.mask(mask, masked_tiles::MaskPlan::new(1, self.halo), cancel);
+        cancel.check()?;
+        Ok(dims.voxels() as u64 - pruned)
+    }
+}
+
+#[test]
+fn estimated_core_volume_excludes_empty_grid_cells() {
+    let estimate = TileEstimate { side: 128, halo: [7; 3] };
+    let mut mask = BitMask::new(Dims::new(384, 32, 32));
+    mask.set(1, 4, 7, true);
+    mask.set(383, 31, 6, true);
+    let token = CancelToken::new();
+    assert_eq!(estimate.core_voxels(&mask, &token).unwrap(), 2);
+    token.cancel();
+    assert!(estimate.core_voxels(&mask, &token).is_err());
+}
+
 pub(crate) use masked_tiles::crop_masked_tiles;
 
 use crate::changes::Changes;

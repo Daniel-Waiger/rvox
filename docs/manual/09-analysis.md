@@ -487,21 +487,47 @@ Look at the slices before you use a limit. A method uses only the numbers of vox
 <a id="mask.advanced"></a>
 ### Clean the mask
 
-![The fold Advanced of the step Mask with four controls](img/09/mask-advanced.png)
+**Version note.** RVox 0.4.0 accepts a minimum in voxels. The development version also offers physical units, a resolution warning, a preview of removed objects and a tile estimate.
 
-*The fold **Advanced**.*
+![Mask size settings with a preview of 27 removed objects](img/09/mask-advanced.png)
+
+*On this example scan, a sphere diameter of 30 µm gives a minimum of 15 voxels. The preview shows that the filter removes 27 single voxels.*
 
 | Control | Function |
 |---|---|
 | <a id="mask.log"></a>**Log scale** | Shows the logarithm of the numbers in the histogram. Small groups of voxels are then visible. |
-| <a id="mask.specks"></a>**Remove specks under** | Removes groups of fewer voxels than this number. 0 turns it off. |
+| <a id="mask.specks"></a>**Remove specks under** | Removes smaller groups in 3D. Two voxels can touch at a face, an edge or a corner. Set the minimum to 0 to keep all groups. |
+| <a id="mask.specks.unit"></a>**Voxels** | Keep groups with at least this many loaded voxels. Set 2 to remove only isolated voxels. |
+| <a id="mask.specks.volume"></a>**Volume (µm³)** | Keep groups with at least this volume in cubic micrometres. |
+| <a id="mask.specks.diameter"></a>**Sphere diameter (µm)** | Keep groups with at least the volume of a sphere of this diameter. A thin fibre can have the same volume as a round particle. |
+| <a id="mask.extent.long"></a>**Longest extent (µm)** | Keep a group if at least one side of its box reaches the minimum. This can keep long, thin groups. |
+| <a id="mask.extent.short"></a>**Shortest extent (µm)** | Keep a group if all three sides of its box reach the minimum. The sides follow the scan axes. A thin diagonal group can have a large box. |
+| <a id="mask.specks.spacing"></a>**Loaded voxel spacing** | The three edge lengths give the volume of one loaded voxel. The program rounds the minimum count up. |
+| <a id="mask.resolution"></a>**Spatial resolution estimate (user entered)** | Enter the measured resolution in micrometres. Set 0 if you do not know it. The value controls a warning only. |
+| <a id="mask.tiles"></a>**Estimate tile coverage** | With a trained classifier and a mask, estimate the part of the scan in the graphics card tiles. |
+| <a id="mask.tiles.cancel"></a>**Cancel estimate** | Stop the estimate. The mask stays the same. |
 | <a id="mask.holes"></a>**Fill holes** | Adds voxels that kept voxels close in on all sides, in 3D. |
 | <a id="mask.grow"></a>**Grow by** | Adds all voxels within this distance of a kept voxel, at most 64 voxels. 0 turns it off. |
 | <a id="mask.cancel"></a>**Cancel** | Stops the work. |
 
 The steps run in the order of the table, on the whole scan. They start when you let go of a control. While they run, a line shows the work and the slice shows the threshold without them.
 
-A mask with very many separate pieces, for example noise in a very large scan, cannot be cleaned. The program then keeps the threshold without the clean-up, and a warning says so. Use narrower limits.
+A mask with very many separate pieces can prevent the clean-up. If it fails, the program does not apply the new mask. Use narrower limits.
+
+**Choose a unit.** A physical minimum needs a known voxel size. The project keeps the value and the unit. The program calculates the minimum count again for each loaded scan. At a voxel size of 2 µm on all axes, a volume of 80 µm³ needs 10 voxels. At 4 µm, the same volume needs 2 voxels.
+
+The voxel spacing alone does not give the spatial resolution. **Use as mask** saves the resolution estimate for the open project scan. A warning shows if the selected equivalent sphere diameter is below the estimate.
+
+<a id="mask.removed.preview"></a>
+**Preview removed objects.** Set a minimum size and select this check box. The slice shows the effect of the size setting before **Fill holes** and **Grow by**.
+
+<a id="mask.removed.legend"></a>
+The colour key shows which groups stay and which groups the size setting removes. Read the number of removed objects and voxels. The percentage uses the voxels that passed the grey value limits.
+
+<a id="mask.removed.only"></a>
+Select **Removed only** to hide the groups that stay. Check the other slice directions. A single square on one slice can belong to a larger group on the next slice. Clear **Preview removed objects** to see the final result. Select **Use as mask** to apply it.
+
+The tile estimate includes gaps inside tiles. If the program kept the original selection in memory, it can compare the coverage before and after clean-up. Device limits, display size and extra voxels for filters can change the work. The estimate does not give a time.
 
 <a id="mask.use"></a>
 ### Use the mask

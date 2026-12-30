@@ -7,6 +7,8 @@
 //!   objects". Until it is there, the slices show the plain threshold.
 //! * The mask in use ([`InUse`]) belongs to the loaded volume. The project keeps only its rule.
 
+mod cleanup;
+
 use super::super::{RvoxApp, Tab};
 use super::{Picture, Step, steps};
 use crate::palette;
@@ -34,6 +36,7 @@ const BARS: usize = 256;
 const DRAG_PIXELS: u64 = 2 << 20;
 /// Opacity of the kept voxels on a slice.
 const TINT: f32 = 0.5;
+const REMOVED: Color32 = Color32::from_rgb(255, 69, 87);
 /// A stored rule is run without a click when the scan has at most this many voxels: that takes
 /// less than about a second. The first number is for a plain threshold, the second with clean-up.
 const QUICK_VOXELS: [u64; 2] = [1 << 30, 1 << 26];
@@ -43,17 +46,26 @@ const QUICK_VOXELS: [u64; 2] = [1 << 30, 1 << 26];
 struct Key {
     range: KeptRange,
     specks: u64,
+    extent: Option<([u32; 3], bool)>,
     holes: bool,
     grow: u32,
 }
 
 impl Key {
     fn new(rule: &ThresholdRule, range: KeptRange) -> Self {
-        Self { range, specks: if rule.min_object_voxels > 1 { rule.min_object_voxels } else { 0 }, holes: rule.fill_holes, grow: rule.grow_voxels }
+        Self { range, extent: None, specks: if rule.min_object_voxels > 1 { rule.min_object_voxels } else { 0 }, holes: rule.fill_holes, grow: rule.grow_voxels }
+    }
+
+    fn for_volume(rule: &ThresholdRule, range: KeptRange, volume: &Volume) -> rvox_core::Result<Self> {
+        let mut key = Self::new(&rule.resolved(volume)?, range);
+        if let Some(extent) = rule.extent {
+            key.extent = Some((extent.voxels(volume.spacing_um())?, extent.all_axes));
+        }
+        Ok(key)
     }
 
     fn is_plain(&self) -> bool {
-        self.specks == 0 && !self.holes && self.grow == 0
+        self.extent.is_none() && self.specks == 0 && !self.holes && self.grow == 0
     }
 }
 
@@ -61,12 +73,18 @@ impl Key {
 pub(super) struct Built {
     key: Key,
     pub mask: Arc<BitMask>,
+    summary: Option<String>,
+    before_growth: Option<Arc<BitMask>>,
     /// Kept share of the voxels, 0 to 1.
     kept: f64,
-    /// Why the clean-up was left out.
-    plain_because: Option<String>,
     /// A number of its own, to know its pictures.
     pub serial: u64,
+}
+
+impl Built {
+    fn can_preview(&self) -> bool {
+        self.summary.is_some() && ((!self.key.holes && self.key.grow == 0) || self.before_growth.is_some())
+    }
 }
 
 /// The mask in force.
@@ -105,6 +123,8 @@ struct PaneKey {
     slice: SliceRef,
     volume: u64,
     what: What,
+    preview: bool,
+    only_removed: bool,
     step: u32,
     color: Color32,
 }
@@ -123,10 +143,26 @@ struct Bars {
     to: u32,
 }
 
+struct Estimate {
+    serial: u64,
+    model_rev: u64,
+    cancel: CancelToken,
+    result: Receiver<String>,
+    message: Option<String>,
+}
+
+impl Drop for Estimate {
+    fn drop(&mut self) {
+        self.cancel.cancel();
+    }
+}
+
 /// State of the step.
 #[derive(Default)]
 pub(in crate::app) struct Screen {
     ui: MaskState,
+    cache: cleanup::Cache,
+    estimate: Option<Estimate>,
     bars: Option<Bars>,
     /// The thresholds of the method for a volume.
     thresholds: Option<(u64, ThresholdMethod, Vec<u32>)>,
@@ -189,7 +225,13 @@ fn rule_of(ui: &MaskState, max_value: u32) -> ThresholdRule {
             rule
         }
     };
-    rule.min_object_voxels = if ui.specks > 1 { u64::from(ui.specks) } else { 0 };
+    if let Some(extent) = ui.active_extent() {
+        rule.set_extent(extent);
+    } else if let Some(minimum) = ui.active_physical() {
+        rule.set_physical(minimum);
+    } else if ui.extent.is_none() && ui.physical.is_none() && ui.specks > 1 {
+        rule.min_object_voxels = u64::from(ui.specks);
+    }
     rule.fill_holes = ui.fill_holes;
     rule.grow_voxels = ui.grow;
     rule
@@ -205,6 +247,9 @@ fn state_of(stored: &MaskRule, before: &MaskState) -> MaskState {
             Keep::Below => MaskKeep::Below,
             Keep::Between => MaskKeep::Between,
         },
+        physical: rule.physical,
+        extent: rule.extent,
+        resolution_um: before.resolution_um,
         specks: u32::try_from(rule.min_object_voxels).unwrap_or(u32::MAX),
         fill_holes: rule.fill_holes,
         grow: rule.grow_voxels,
@@ -302,6 +347,22 @@ impl Screen {
         self.painting
     }
 
+    /// In-place project calibration does not change the volume generation. Discard
+    /// physical jobs immediately, before a count or prediction can use the old cutoff.
+    pub(super) fn calibration_changed(&mut self) {
+        if self.job.as_ref().is_some_and(|j| j.rule.rule.needs_calibration()) {
+            self.stop();
+        }
+        self.held = None;
+        self.panes = Default::default();
+        self.estimate = None;
+        if self.in_use.as_ref().is_some_and(|m| m.stored.rule.needs_calibration()) {
+            self.in_use = None;
+            self.rev += 1;
+            self.home = None;
+        }
+    }
+
     fn stop(&mut self) {
         if let Some(j) = self.job.take() {
             j.cancel.cancel();
@@ -324,7 +385,8 @@ fn present(app: &mut RvoxApp) -> Option<(MaskRule, Key)> {
     let range = range_of(app, &rule)?;
     // Limits that are set by hand are the same numbers anyway.
     let each = if matches!(rule.source, ThresholdSource::Manual { .. }) { ForEachScan::SameNumbers } else { each };
-    Some((MaskRule { rule, each, lower: range.min, upper: range.max }, Key::new(&rule, range)))
+    let key = Key::for_volume(&rule, range, app.state.volume.as_ref()?).ok()?;
+    Some((MaskRule { rule, each, lower: range.min, upper: range.max }, key))
 }
 
 /// The grey values that a rule keeps on the loaded scan. The thresholds of a method are kept.
@@ -361,6 +423,11 @@ pub(super) fn for_3d(app: &mut RvoxApp) -> Option<Arc<Built>> {
 /// The words of the 3D view of the step.
 pub(super) fn legend(app: &RvoxApp) -> (bool, String) {
     let s = &app.analysis.mask;
+    if let (Some(volume), Some(h)) = (&app.state.volume, &app.state.histogram)
+        && rule_of(&s.ui, h.voxel.max_value()).resolved(volume).is_err()
+    {
+        return (false, "Check the physical minimum and voxel spacing.".into());
+    }
     match &s.job {
         Some(_) => (false, "Making the mask ...".into()),
         None if s.shown.is_none() && s.in_use.is_none() => (false, "No mask is shown".into()),
@@ -370,7 +437,7 @@ pub(super) fn legend(app: &RvoxApp) -> (bool, String) {
 
 /// Make the mask of the whole scan in a thread.
 fn start(app: &mut RvoxApp, ctx: &egui::Context, rule: MaskRule, key: Key, then: Then) {
-    let (Some(volume), Some(histogram)) = (app.state.volume.clone(), app.state.histogram.clone()) else { return };
+    let Some(volume) = app.state.volume.clone() else { return };
     let s = &mut app.analysis.mask;
     if let Some(j) = s.job.as_mut().filter(|j| j.key == key) {
         // It is made already: now something waits for it.
@@ -380,22 +447,23 @@ fn start(app: &mut RvoxApp, ctx: &egui::Context, rule: MaskRule, key: Key, then:
         return;
     }
     s.stop();
+    s.estimate = None;
     // The mask of another rule makes room.
     s.shown = None;
     s.held = None;
     s.serial += 1;
     let serial = s.serial;
     let (tx, rx) = channel();
+    let cache = s.cache.clone();
     let (cancel, stage) = (CancelToken::new(), Arc::new(AtomicU8::new(0)));
     let (stop, report, ctx) = (cancel.clone(), stage.clone(), ctx.clone());
     std::thread::spawn(move || {
         let d = volume.dims();
         let job = rvox_session::Job::start(format!("mask of {} x {} x {} voxels, {}", d.x, d.y, d.z, rule.rule.text()));
-        let done = rvox_proc::build_mask(&volume, &rule.rule, Some(&histogram), &stop, &|s| {
+        let done = cache.build(&volume, key, serial, &stop, &|s| {
             report.store(s as u8, Ordering::Relaxed);
             ctx.request_repaint();
-        })
-        .map(|b| Built { key, kept: b.outcome.mask.fraction(), mask: Arc::new(b.outcome.mask), plain_because: b.plain_because, serial });
+        });
         match &done {
             Ok(b) => job.ok(format!("{:.1} % of the voxels kept", b.kept * 100.0)),
             Err(e) => job.failed(e),
@@ -447,7 +515,13 @@ fn act_with(app: &mut RvoxApp, ctx: &egui::Context, built: Arc<Built>, rule: Mas
 }
 
 fn put_in_force(app: &mut RvoxApp, built: Arc<Built>, stored: MaskRule, keep_rule: bool) {
-    let words = words_of(&stored.rule, built.key.range, built.kept);
+    let mut words = words_of(&stored.rule, built.key.range, built.kept);
+    if let Some(extent) = stored.rule.extent {
+        let edge = if extent.all_axes { "shortest" } else { "longest" };
+        words.push_str(&format!(", minimum {edge} extent {} \u{b5}m", extent.um));
+    } else if stored.rule.physical.is_some() {
+        words.push_str(&format!(", minimum {} loaded voxels", built.key.specks.max(1)));
+    }
     let s = &mut app.analysis.mask;
     if s.in_use.is_none() {
         s.only_inside = true;
@@ -464,13 +538,31 @@ fn put_in_force(app: &mut RvoxApp, built: Arc<Built>, stored: MaskRule, keep_rul
 /// Keep the rule in the project (or take it out).
 fn store_rule(app: &mut RvoxApp, rule: Option<MaskRule>) {
     let Some(w) = app.analysis.workspace.as_mut().filter(|w| !w.store().is_read_only()) else { return };
-    if w.store().project().mask == rule {
+    let mut changed = false;
+    if rule.is_some()
+        && let Some(id) = &app.analysis.scan
+        && let Some(scan) = w.store_mut().project_mut().datasets.iter_mut().find(|d| &d.id == id)
+    {
+        let entered = app.analysis.mask.ui.resolution_um;
+        let resolution = (entered.is_finite() && entered > 0.0).then_some(entered);
+        changed = scan.user_resolution_um != resolution;
+        scan.user_resolution_um = resolution;
+    }
+    if !changed && w.store().project().mask == rule {
         return;
     }
     w.store_mut().project_mut().mask = rule;
     if let Err(e) = w.save() {
         app.state.error(format!("The rule of the mask could not be kept in the project: {e}"));
     }
+}
+
+fn scan_resolution(app: &RvoxApp) -> f64 {
+    app.analysis.workspace.as_ref()
+        .and_then(|w| w.store().dataset(app.analysis.scan.as_deref()?))
+        .and_then(|scan| scan.user_resolution_um)
+        .filter(|v| v.is_finite() && *v > 0.0)
+        .unwrap_or(0.0)
 }
 
 /// The rule of the open project.
@@ -491,8 +583,11 @@ fn follow(app: &mut RvoxApp, ctx: &egui::Context) {
     }
     let other_volume = app.analysis.mask.home.as_ref().map(|h| h.2) != home.as_ref().map(|h| h.2);
     app.analysis.mask.home = home;
+    app.analysis.mask.ui.resolution_um = scan_resolution(app);
     let s = &mut app.analysis.mask;
     if other_volume {
+        s.estimate = None;
+        s.cache = cleanup::Cache::default();
         s.stop();
         s.shown = None;
         s.held = None;
@@ -526,7 +621,14 @@ fn make_again(app: &mut RvoxApp, ctx: &egui::Context) {
     let mut run = stored;
     run.rule = stored.for_scan();
     let Some(range) = range_of(app, &run.rule) else { return };
-    let key = Key::new(&run.rule, range);
+    let Some(volume) = app.state.volume.as_ref() else { return };
+    let key = match Key::for_volume(&run.rule, range, volume) {
+        Ok(rule) => rule,
+        Err(e) => {
+            app.state.error(format!("Cannot apply the stored mask. {e}"));
+            return;
+        }
+    };
     if let Some(b) = app.analysis.mask.whole(&key).cloned() {
         act_with(app, ctx, b, stored, Then::Again);
         return;
@@ -577,7 +679,7 @@ pub(super) fn prepare_slice(app: &mut RvoxApp, ctx: &egui::Context, volume: &Vol
     if !app.analysis.mask.painting {
         return;
     }
-    let Some((_, key)) = present(app) else { return };
+    let Some((_, key)) = present(app) else { app.analysis.mask.panes = Default::default(); return };
     let generation = app.state.volume_gen();
     let s = &mut app.analysis.mask;
     let whole = s.whole(&key).cloned();
@@ -593,13 +695,26 @@ pub(super) fn prepare_slice(app: &mut RvoxApp, ctx: &egui::Context, volume: &Vol
     }
     let color = palette::mask_color(palette::current());
     let pane = &mut s.panes[axis_slot(slice.axis)];
-    let now = PaneKey { slice, volume: generation, what, step, color };
+    let preview = s.ui.preview_removed && whole.as_ref().is_some_and(|b| b.can_preview());
+    let only_removed = preview && s.ui.removed_only;
+    let now = PaneKey { slice, volume: generation, what, step, color, preview, only_removed };
     if pane.as_ref().is_some_and(|(k, _)| *k == now) {
         return;
     }
     let begun = Instant::now();
     let colors = (color, Color32::TRANSPARENT);
     let (pixels, size) = match whole.filter(|_| !key.is_plain()) {
+        Some(b) if preview => {
+            let filtered = b.before_growth.as_ref().unwrap_or(&b.mask);
+            let (mut pixels, size) = rvox_proc::range_slice(volume, slice.axis, slice.index, key.range, step, (REMOVED, Color32::TRANSPARENT));
+            let (kept, _) = rvox_proc::mask_slice(filtered, slice.axis, slice.index, step, (true, false));
+            for (pixel, keep) in pixels.iter_mut().zip(kept) {
+                if keep {
+                    *pixel = if only_removed { Color32::TRANSPARENT } else { color };
+                }
+            }
+            (pixels, size)
+        }
         Some(b) => rvox_proc::mask_slice(&b.mask, slice.axis, slice.index, step, colors),
         None => rvox_proc::range_slice(volume, slice.axis, slice.index, key.range, step, colors),
     };
@@ -637,26 +752,39 @@ fn view_of(app: &mut RvoxApp) -> MaskView {
     if let Some(why) = why_not {
         return MaskView { why_not: Some(why.into()), ..Default::default() };
     }
-    let Some((rule, key)) = present(app) else { return MaskView { why_not: Some("This scan has no histogram.".into()), ..Default::default() } };
+    let spacing_um = app.state.volume.as_ref().filter(|v| v.meta.spacing_known).map(|v| v.spacing_um());
+    let (rule, key, warning) = if let Some((rule, key)) = present(app) {
+        (Some(rule), key, String::new())
+    } else {
+        // Keep the histogram and the active mask controls available when a draft lacks calibration.
+        let Some(h) = app.state.histogram.as_ref() else {
+            return MaskView { why_not: Some("This scan has no histogram.".into()), ..Default::default() };
+        };
+        let draft = rule_of(&app.analysis.mask.ui, h.voxel.max_value());
+        let why = app.state.volume.as_ref().and_then(|v| draft.resolved(v).err()).map(|e| e.to_string()).unwrap_or_default();
+        let range = range_of(app, &draft).unwrap_or(KeptRange::NOTHING);
+        (None, Key::new(&draft, range), why)
+    };
     let generation = app.state.volume_gen();
     let offer = project_rule(app)
         .filter(|_| app.analysis.scan.is_some() && app.analysis.mask.in_use.is_none())
         .map_or_else(String::new, |m| m.for_scan().words());
     let has_project = app.analysis.has_project() && app.analysis.scan.is_some();
+    let resolution_changed = has_project && app.analysis.mask.ui.resolution_um != scan_resolution(app);
     let in_3d = in_3d(app);
     let Some(h) = app.state.histogram.as_ref() else { return MaskView::default() };
     let s = &mut app.analysis.mask;
     if s.bars.as_ref().is_none_or(|b| b.volume != generation) {
         s.bars = Some(bars_of(h, generation));
     }
-    let whole = s.whole(&key).cloned();
+    let whole = rule.and_then(|_| s.whole(&key).cloned());
     let (bars, from, to) = s.bars.as_ref().map(|b| (b.bars.clone(), b.from, b.to)).unwrap_or_default();
-    let warning = whole
-        .as_ref()
-        .and_then(|b| b.plain_because.as_ref())
-        .map_or_else(String::new, |why| format!("The clean-up was not possible, so the mask is the plain threshold: {why}."));
     MaskView {
         why_not: None,
+        spacing_um,
+        removed_color: REMOVED,
+        preview_available: whole.as_ref().is_some_and(|b| b.can_preview()),
+        cleanup_summary: whole.as_ref().and_then(|b| b.summary.clone()),
         bars,
         from,
         to,
@@ -667,11 +795,52 @@ fn view_of(app: &mut RvoxApp) -> MaskView {
         run: s.job.as_ref().map(|j| RunView { label: stage_words(j.stage.load(Ordering::Relaxed)).into(), fraction: None }),
         warning,
         in_use: s.in_use.as_ref().map_or_else(String::new, |m| m.words.clone()),
-        same_as_in_use: s.in_use.as_ref().is_some_and(|m| m.stored.for_scan() == rule.for_scan() && m.built.key == key),
+        same_as_in_use: !resolution_changed && s.in_use.as_ref().is_some_and(|m| Some(m.stored.for_scan()) == rule.map(|r| r.for_scan()) && m.built.key == key),
         offer,
         in_3d,
         color: palette::mask_color(palette::current()),
         has_project,
+    }
+}
+
+fn estimate_tiles(app: &mut RvoxApp, ui: &mut egui::Ui) {
+    let Some((_, key)) = present(app) else { return };
+    let (Some(model), model_rev, _) = app.analysis.train.model() else { return };
+    let Some(volume) = app.state.volume.as_ref() else { return };
+    if app.analysis.train.not_ready().is_some() {
+        return;
+    }
+    let s = &mut app.analysis.mask;
+    let Some(built) = s.whole(&key).cloned() else { return };
+    let serial = built.serial;
+    if s.estimate.as_ref().is_some_and(|e| (e.serial, e.model_rev) != (serial, model_rev)) {
+        s.estimate = None;
+    }
+    if let Some(job) = s.estimate.as_mut() {
+        if job.message.is_none() {
+            match job.result.try_recv() {
+                Ok(message) => job.message = Some(message),
+                Err(TryRecvError::Disconnected) => job.message = Some("The estimate stopped.".into()),
+                Err(TryRecvError::Empty) => ui.ctx().request_repaint_after(Duration::from_millis(150)),
+            }
+        }
+        if let Some(message) = &job.message {
+            ui.label(message);
+        } else if rvox_ui_help::tip(ui.button("Cancel estimate"), "mask.tiles.cancel").clicked() {
+            s.estimate = None;
+        }
+    } else if rvox_ui_help::tip(ui.add_enabled(s.job.is_none(), egui::Button::new("Estimate tile coverage")), "mask.tiles").clicked() {
+        let voxel = volume.spacing_um().into_iter().fold(f64::INFINITY, f64::min);
+        let Some(plan) = rvox_train::TileEstimate::for_classifier(&model.at_voxel_size(voxel)) else { return };
+        let cache = s.cache.clone();
+        let (tx, result) = channel();
+        let cancel = CancelToken::new();
+        let token = cancel.clone();
+        std::thread::spawn(move || {
+            let message = cache.estimate(plan, &built, &token).unwrap_or_else(|e| e.to_string());
+            let _ = tx.send(message);
+        });
+        s.estimate = Some(Estimate { serial, model_rev, cancel, result, message: None });
     }
 }
 
@@ -688,7 +857,10 @@ pub(super) fn step(app: &mut RvoxApp, ui: &mut egui::Ui) {
     }
     let action = mask_panel(ui, &view, &mut app.analysis.mask.ui);
     if view.why_not.is_none() {
-        rvox_ui_help::advanced(ui, "mask", |ui| mask_advanced(ui, &view, &mut app.analysis.mask.ui));
+        rvox_ui_help::advanced(ui, "mask", |ui| {
+            mask_advanced(ui, &view, &mut app.analysis.mask.ui);
+            estimate_tiles(app, ui);
+        });
     }
     let Some(action) = action else { return };
     let ctx = ui.ctx().clone();
@@ -724,10 +896,7 @@ pub(super) fn step(app: &mut RvoxApp, ui: &mut egui::Ui) {
 pub(super) fn step_state(app: &RvoxApp) -> StepState {
     let s = &app.analysis.mask;
     if let Some(m) = &s.in_use {
-        let mut lines = vec![StepLine { text: m.words.clone(), warn: false }];
-        if m.built.plain_because.is_some() {
-            lines.push(StepLine { text: "Without the clean-up: it was not possible.".into(), warn: true });
-        }
+        let lines = vec![StepLine { text: m.words.clone(), warn: false }];
         return StepState { lines, todo: String::new() };
     }
     let todo = if s.job.as_ref().is_some_and(|j| j.then != Then::Show) {
@@ -784,6 +953,35 @@ mod tests {
         ui.upper = 7;
         assert_eq!(rule_of(&ui, 255), a);
         assert_eq!(a.kept_range(&[], 255), KeptRange { min: 40, max: 255 });
+    }
+
+    #[test]
+    fn changing_calibration_invalidates_only_physical_selections() {
+        let mut s = Screen::default();
+        for physical in [false, true] {
+            let mut rule = ThresholdRule::manual(Keep::Between, 70, 254);
+            if physical {
+                rule.set_physical(rvox_core::PhysicalMinimum::DiameterUm(20.0));
+            }
+            let stored = MaskRule { rule, each: ForEachScan::SameNumbers, lower: 70, upper: 254 };
+            let key = Key::new(&rule, KeptRange { min: 70, max: 254 });
+            let mask = Arc::new(BitMask::new(rvox_core::Dims::new(1, 1, 1)));
+            let built = Arc::new(Built { key, mask, summary: None, before_growth: None, kept: 0.0, serial: 1 });
+            s.in_use = Some(InUse { built, stored, words: String::new() });
+            s.calibration_changed();
+            assert_eq!(s.in_use.is_none(), physical);
+        }
+        assert_eq!(s.rev, 1);
+    }
+
+    #[test]
+    fn physical_rule_round_trips_without_using_stale_voxel_count() {
+        let ui = MaskState { specks: 500, physical: Some(rvox_core::PhysicalMinimum::DiameterUm(20.0)), ..Default::default() };
+        let rule = rule_of(&ui, 255);
+        assert_eq!(rule.min_object_voxels, 0);
+        let stored = MaskRule { rule, each: ForEachScan::SameNumbers, lower: 70, upper: 254 };
+        assert_eq!(stored.for_scan().physical, ui.physical);
+        assert_eq!(rule_of(&state_of(&stored, &ui), 255), rule);
     }
 
     #[test]

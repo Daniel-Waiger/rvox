@@ -1,8 +1,9 @@
 //! Step 1, Mask: the histogram of the scan with its limits, the method, what is kept, and what
 //! to do with it.
 
-use crate::common::{RunView, hint, run_row, short, warning_box, write_control};
+use crate::common::{RunView, counted, hint, run_row, short, warning_box, write_control};
 use egui::{Align2, Color32, FontId, Pos2, Rect, Sense, Stroke, Ui, vec2};
+use rvox_core::{ExtentMinimum, PhysicalMinimum};
 use rvox_ui_help::tip;
 
 /// How the limits are found.
@@ -77,6 +78,16 @@ pub struct MaskState {
     pub log: bool,
     /// Objects of fewer voxels are removed; 0 = off.
     pub specks: u32,
+    /// The physical cutoff replaces `specks` when selected. A zero input leaves cleanup off.
+    pub physical: Option<PhysicalMinimum>,
+    /// The extent cutoff replaces the volume cutoff when selected. Zero leaves cleanup off.
+    pub extent: Option<ExtentMinimum>,
+    /// User-entered estimate of spatial resolution in µm. Zero means unknown.
+    pub resolution_um: f64,
+    /// Display removed components on the slices.
+    pub preview_removed: bool,
+    /// Hide retained components while previewing removed components.
+    pub removed_only: bool,
     pub fill_holes: bool,
     /// Distance in voxels; 0 = off.
     pub grow: u32,
@@ -97,6 +108,11 @@ impl Default for MaskState {
             same_numbers: false,
             log: false,
             specks: 0,
+            physical: None,
+            extent: None,
+            resolution_um: 0.0,
+            preview_removed: false,
+            removed_only: false,
             fill_holes: false,
             grow: 0,
             drag: None,
@@ -164,6 +180,95 @@ impl MaskState {
             (self.lower, self.upper) = range;
         }
     }
+
+    fn minimum_unit(&self) -> MinimumUnit {
+        if let Some(extent) = self.extent {
+            return MinimumUnit::Extent { all_axes: extent.all_axes };
+        }
+        match self.physical {
+            None => MinimumUnit::Voxels,
+            Some(PhysicalMinimum::VolumeUm3(_)) => MinimumUnit::Volume,
+            Some(PhysicalMinimum::DiameterUm(_)) => MinimumUnit::Diameter,
+        }
+    }
+
+    fn set_minimum_unit(&mut self, unit: MinimumUnit, spacing: Option<[f64; 3]>) {
+        if unit == self.minimum_unit() {
+            return;
+        }
+        if let MinimumUnit::Extent { all_axes } = unit {
+            let um = self.extent.map_or(0.0, |extent| extent.um);
+            self.extent = Some(ExtentMinimum { um, all_axes });
+            self.physical = None;
+            self.specks = 0;
+            return;
+        }
+        if self.extent.take().is_some() {
+            self.physical = None;
+            self.specks = 0;
+        }
+        if unit == MinimumUnit::Voxels {
+            self.specks = self.active_physical()
+                .and_then(|minimum| minimum.voxels(spacing?).ok())
+                .unwrap_or(0) as u32;
+            self.physical = None;
+            return;
+        }
+        let physical = self.physical.unwrap_or_else(|| {
+            PhysicalMinimum::VolumeUm3(spacing.map_or(0.0, |[x, y, z]| f64::from(self.specks) * (x * y * z)))
+        });
+        self.physical = Some(match unit {
+            MinimumUnit::Volume => PhysicalMinimum::VolumeUm3(physical.volume_um3()),
+            MinimumUnit::Diameter => PhysicalMinimum::DiameterUm(physical.diameter_um()),
+            MinimumUnit::Voxels | MinimumUnit::Extent { .. } => unreachable!(),
+        });
+    }
+
+    pub fn active_physical(&self) -> Option<PhysicalMinimum> {
+        if self.extent.is_some() {
+            return None;
+        }
+        self.physical.filter(|minimum| match minimum {
+            PhysicalMinimum::VolumeUm3(value) | PhysicalMinimum::DiameterUm(value) => *value != 0.0,
+        })
+    }
+
+    pub fn active_extent(&self) -> Option<ExtentMinimum> {
+        self.extent.filter(|extent| extent.um != 0.0)
+    }
+
+    fn cutoff_valid(&self, spacing: Option<[f64; 3]>) -> bool {
+        self.active_physical().is_none_or(|minimum| spacing.is_some_and(|spacing| minimum.voxels(spacing).is_ok()))
+            && self.active_extent().is_none_or(|minimum| spacing.is_some_and(|spacing| minimum.voxels(spacing).is_ok()))
+    }
+
+    fn has_removal_cutoff(&self) -> bool {
+        match self.minimum_unit() {
+            MinimumUnit::Voxels => self.specks > 1,
+            MinimumUnit::Volume | MinimumUnit::Diameter => self.active_physical().is_some(),
+            MinimumUnit::Extent { .. } => self.active_extent().is_some(),
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum MinimumUnit {
+    Voxels,
+    Volume,
+    Diameter,
+    Extent { all_axes: bool },
+}
+
+impl MinimumUnit {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Voxels => "Voxels",
+            Self::Volume => "Volume (µm³)",
+            Self::Diameter => "Sphere diameter (µm)",
+            Self::Extent { all_axes: false } => "Longest extent (µm)",
+            Self::Extent { all_axes: true } => "Shortest extent (µm)",
+        }
+    }
 }
 
 /// What the program knows.
@@ -187,6 +292,11 @@ pub struct MaskView {
     pub run: Option<RunView>,
     /// A warning about the mask that is shown, for example that the clean-up was not possible.
     pub warning: String,
+    /// Calibrated voxel spacing of the loaded volume in µm along X, Y and Z.
+    pub spacing_um: Option<[f64; 3]>,
+    /// Counts and share removed by the size filter for the current selection.
+    pub cleanup_summary: Option<String>,
+    pub preview_available: bool,
     /// The mask in use in words; empty without one.
     pub in_use: String,
     /// What is shown is the mask in use already.
@@ -197,6 +307,8 @@ pub struct MaskView {
     pub in_3d: bool,
     /// Colour of the kept bars: that of the kept voxels in the pictures.
     pub color: Color32,
+    /// Colour of voxels removed by the size filter in the slice preview.
+    pub removed_color: Color32,
     /// A project is open, so that the rule is kept for its scans.
     pub has_project: bool,
 }
@@ -429,6 +541,48 @@ fn keep_row(ui: &mut Ui, state: &mut MaskState) {
     });
 }
 
+fn removed_preview(ui: &mut Ui, view: &MaskView, state: &mut MaskState) -> Option<MaskAction> {
+    let trivial = state.active_physical().and_then(|m| m.voxels(view.spacing_um?).ok()) == Some(1);
+    if trivial {
+        state.preview_removed = false;
+        ui.label("Every selected voxel meets this minimum. No objects are removed.");
+        return None;
+    }
+    let has_cutoff = state.has_removal_cutoff();
+    if !has_cutoff && !state.preview_removed {
+        return None;
+    }
+    let enabled = state.preview_removed || (has_cutoff && state.cutoff_valid(view.spacing_um));
+    let preview = tip(ui.add_enabled(enabled, egui::Checkbox::new(&mut state.preview_removed, "Preview removed objects")), "mask.removed.preview");
+    if !state.preview_removed {
+        return None;
+    }
+    ui.add_enabled_ui(!view.in_3d && view.preview_available, |ui| {
+        tip(ui.checkbox(&mut state.removed_only, "Removed only"), "mask.removed.only");
+    });
+    if !view.in_3d && let Some(summary) = &view.cleanup_summary {
+        if !view.preview_available {
+            ui.label(summary);
+            return None;
+        }
+        let swatch = |ui: &mut Ui, color: Color32| {
+            let (rect, _) = ui.allocate_exact_size(vec2(10.0, 10.0), Sense::hover());
+            ui.painter().rect_filled(rect, 1.5, color);
+        };
+        let legend = ui.horizontal_wrapped(|ui| {
+            if !state.removed_only {
+                swatch(ui, view.color);
+                ui.label("Retained");
+            }
+            swatch(ui, view.removed_color);
+            ui.label("Removed by size");
+        });
+        tip(legend.response, "mask.removed.legend");
+        ui.label(summary);
+    }
+    (preview.changed() && view.in_3d).then_some(MaskAction::Show3d(false))
+}
+
 /// The main part of the step Mask.
 pub fn mask_panel(ui: &mut Ui, view: &MaskView, state: &mut MaskState) -> Option<MaskAction> {
     if let Some(why) = &view.why_not {
@@ -473,22 +627,27 @@ pub fn mask_panel(ui: &mut Ui, view: &MaskView, state: &mut MaskState) -> Option
         warning_box(ui, &view.warning);
     }
     let some = view.range.is_some() && view.kept > 0.0;
+    let cutoff_valid = state.cutoff_valid(view.spacing_um);
     ui.horizontal_wrapped(|ui| {
-        let can = some && !view.same_as_in_use;
+        let can = some && cutoff_valid && !view.same_as_in_use;
         if write_control(ui, can, egui::Button::new("Use as mask"), "mask.use").clicked() {
             action = Some(MaskAction::Use);
         }
-        if tip(ui.add_enabled(some, egui::Button::new("Count these objects")), "mask.count").clicked() {
+        if tip(ui.add_enabled(some && cutoff_valid, egui::Button::new("Count these objects")), "mask.count").clicked() {
             action = Some(MaskAction::Count);
         }
     });
     if !some {
         hint(ui, "Nothing is kept. Move a limit or choose another method.");
     }
+    if !cutoff_valid {
+        rvox_ui_help::warn_line(ui, "Check the physical cutoff and scan calibration in Advanced.");
+    }
     let mut in_3d = view.in_3d;
     if tip(ui.checkbox(&mut in_3d, "Show in 3D"), "mask.show").changed() {
         action = Some(MaskAction::Show3d(in_3d));
     }
+    action = removed_preview(ui, view, state).or(action);
     if !view.in_use.is_empty() {
         ui.separator();
         let line = ui.add(egui::Label::new(format!("In use: {}", view.in_use)).wrap());
@@ -507,12 +666,7 @@ pub fn mask_panel(ui: &mut Ui, view: &MaskView, state: &mut MaskState) -> Option
 /// The fold **Advanced** of the step Mask.
 pub fn mask_advanced(ui: &mut Ui, view: &MaskView, state: &mut MaskState) {
     tip(ui.checkbox(&mut state.log, "Log scale"), "mask.log");
-    ui.horizontal_wrapped(|ui| {
-        ui.label("Remove specks under");
-        let field = egui::DragValue::new(&mut state.specks).range(0..=1_000_000_000).speed(1.0).update_while_editing(false);
-        tip(ui.add(field), "mask.specks");
-        ui.label("voxels");
-    });
+    minimum_controls(ui, view, state);
     tip(ui.checkbox(&mut state.fill_holes, "Fill holes"), "mask.holes");
     ui.horizontal_wrapped(|ui| {
         ui.label("Grow by");
@@ -522,6 +676,91 @@ pub fn mask_advanced(ui: &mut Ui, view: &MaskView, state: &mut MaskState) {
     if view.kept_is_plain && view.run.is_none() {
         hint(ui, "The clean-up runs when you let go of the control.");
     }
+}
+
+fn minimum_controls(ui: &mut Ui, view: &MaskView, state: &mut MaskState) {
+    ui.horizontal_wrapped(|ui| {
+        ui.label("Remove specks under");
+        let mut unit = state.minimum_unit();
+        let combo = egui::ComboBox::from_id_salt("rvox_mask_minimum_unit").selected_text(unit.label()).show_ui(ui, |ui| {
+            for option in [
+                MinimumUnit::Voxels,
+                MinimumUnit::Volume,
+                MinimumUnit::Diameter,
+                MinimumUnit::Extent { all_axes: false },
+                MinimumUnit::Extent { all_axes: true },
+            ] {
+                ui.selectable_value(&mut unit, option, option.label());
+            }
+        });
+        tip(combo.response, "mask.specks.unit");
+        state.set_minimum_unit(unit, view.spacing_um);
+        if let Some(extent) = &mut state.extent {
+            physical_field(ui, &mut extent.um, " µm", extent_topic(extent.all_axes));
+            return;
+        }
+        match &mut state.physical {
+            None => {
+                let field = egui::DragValue::new(&mut state.specks).range(0..=i32::MAX as u32).speed(1.0).update_while_editing(false);
+                tip(ui.add(field), "mask.specks");
+            }
+            Some(PhysicalMinimum::VolumeUm3(value)) => physical_field(ui, value, " µm³", "mask.specks.volume"),
+            Some(PhysicalMinimum::DiameterUm(value)) => physical_field(ui, value, " µm", "mask.specks.diameter"),
+        }
+    });
+    if let Some([x, y, z]) = view.spacing_um {
+        tip(ui.label(format!("Loaded voxel spacing (X × Y × Z) {x} × {y} × {z} µm")), "mask.specks.spacing");
+        if let Some(minimum) = state.active_physical() {
+            match minimum.voxels([x, y, z]) {
+                Ok(voxels) => {
+                    ui.label(format!("Minimum retained size {}", counted(voxels, "voxel", "voxels")));
+                }
+                Err(error) => {
+                    rvox_ui_help::warn_line(ui, &error.to_string());
+                }
+            }
+        }
+        if let Some(minimum) = state.active_extent() {
+            match minimum.voxels([x, y, z]) {
+                Ok([x, y, z]) => {
+                    let axes = if minimum.all_axes { "all axes" } else { "any axis" };
+                    let spans = format!("Minimum spans in loaded voxels ({axes}) · X {x}, Y {y}, Z {z}");
+                    ui.label(spans);
+                }
+                Err(error) => {
+                    rvox_ui_help::warn_line(ui, &error.to_string());
+                }
+            }
+        }
+    } else if state.physical.is_some() || state.extent.is_some() {
+        tip(rvox_ui_help::warn_line(ui, "Physical cleanup requires calibrated voxel spacing."), "mask.specks.spacing");
+    }
+    ui.horizontal_wrapped(|ui| {
+        ui.label("Spatial resolution estimate (user entered)");
+        physical_field(ui, &mut state.resolution_um, " µm", "mask.resolution");
+        if state.resolution_um == 0.0 {
+            ui.weak("Unknown");
+        }
+    });
+    if let Some(minimum) = state.active_physical()
+        && minimum.diameter_um() < state.resolution_um
+    {
+        tip(rvox_ui_help::warn_line(ui, "The equivalent sphere diameter is below the entered spatial resolution."), "mask.resolution");
+    }
+    if let Some(minimum) = state.active_extent()
+        && minimum.um < state.resolution_um
+    {
+        tip(rvox_ui_help::warn_line(ui, "The extent cutoff is below the entered spatial resolution."), "mask.resolution");
+    }
+}
+
+fn extent_topic(all_axes: bool) -> &'static str {
+    if all_axes { "mask.extent.short" } else { "mask.extent.long" }
+}
+
+fn physical_field(ui: &mut Ui, value: &mut f64, suffix: &str, topic: &str) {
+    let field = egui::DragValue::new(value).range(0.0..=f64::MAX).speed(0.1).max_decimals(10).suffix(suffix).update_while_editing(false);
+    tip(ui.add(field), topic);
 }
 
 #[cfg(test)]
@@ -580,5 +819,64 @@ mod tests {
     #[test]
     fn shares_as_text() {
         assert_eq!([0.0, 0.0001, 0.004, 0.0834, 0.18, 1.0].map(percent_text), ["0 %", "under 0.1 %", "0.4 %", "8.3 %", "18 %", "100 %"]);
+    }
+
+    #[test]
+    fn physical_units_convert_without_rounding_to_loaded_voxels() {
+        let spacing = Some([6.6794; 3]);
+        let mut state = MaskState { specks: 7, physical: Some(PhysicalMinimum::DiameterUm(20.0)), ..Default::default() };
+        state.set_minimum_unit(MinimumUnit::Volume, spacing);
+        let Some(PhysicalMinimum::VolumeUm3(volume)) = state.physical else { panic!("expected physical volume") };
+        assert!((volume - 4188.790204786391).abs() < 1e-9);
+        state.set_minimum_unit(MinimumUnit::Diameter, None);
+        let Some(PhysicalMinimum::DiameterUm(diameter)) = state.physical else { panic!("expected physical diameter") };
+        assert!((diameter - 20.0).abs() < 1e-12);
+        state.set_minimum_unit(MinimumUnit::Voxels, spacing);
+        assert_eq!(state.physical, None);
+        assert_eq!(state.specks, 15);
+    }
+
+    #[test]
+    fn entering_physical_units_from_voxels_uses_calibration() {
+        let mut state = MaskState { specks: 12, ..Default::default() };
+        state.set_minimum_unit(MinimumUnit::Volume, Some([2.0, 3.0, 4.0]));
+        assert_eq!(state.physical, Some(PhysicalMinimum::VolumeUm3(288.0)));
+        state.set_minimum_unit(MinimumUnit::Voxels, None);
+        state.set_minimum_unit(MinimumUnit::Volume, None);
+        assert_eq!(state.physical, Some(PhysicalMinimum::VolumeUm3(0.0)));
+        assert_eq!(state.active_physical(), None);
+    }
+
+    #[test]
+    fn extent_units_keep_only_extent_values_when_switching() {
+        let spacing = Some([2.0, 3.0, 4.0]);
+        let mut state = MaskState { specks: 12, ..Default::default() };
+        let longest = MinimumUnit::Extent { all_axes: false };
+        let shortest = MinimumUnit::Extent { all_axes: true };
+        state.set_minimum_unit(longest, spacing);
+        assert_eq!(state.specks, 0);
+        assert_eq!(state.extent, Some(ExtentMinimum { um: 0.0, all_axes: false }));
+        assert_eq!(state.active_extent(), None);
+        assert!(!state.has_removal_cutoff());
+        assert!(state.cutoff_valid(None));
+
+        state.extent.as_mut().unwrap().um = 12.0;
+        state.set_minimum_unit(shortest, spacing);
+        assert_eq!(state.active_extent(), Some(ExtentMinimum { um: 12.0, all_axes: true }));
+        assert!(state.has_removal_cutoff());
+        assert!(state.cutoff_valid(spacing));
+        assert!(!state.cutoff_valid(None));
+
+        state.set_minimum_unit(MinimumUnit::Diameter, spacing);
+        assert_eq!(state.extent, None);
+        assert_eq!(state.physical, Some(PhysicalMinimum::DiameterUm(0.0)));
+        state.physical = Some(PhysicalMinimum::DiameterUm(20.0));
+        state.set_minimum_unit(longest, spacing);
+        assert_eq!(state.physical, None);
+        assert_eq!(state.active_extent(), None);
+        state.extent.as_mut().unwrap().um = 20.0;
+        state.set_minimum_unit(MinimumUnit::Voxels, spacing);
+        assert_eq!(state.extent, None);
+        assert_eq!(state.specks, 0);
     }
 }

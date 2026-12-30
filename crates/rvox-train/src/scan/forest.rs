@@ -400,11 +400,8 @@ impl ScanForest {
 }
 
 #[cfg(test)]
-#[path = "../../examples/common/mod.rs"]
-mod synthetic;
-
-#[cfg(test)]
 mod tests {
+    use crate::synthetic;
     use super::*;
     use rvox_core::{Dims, IntensityWindow};
     use rvox_features_gpu::GpuFeatures;

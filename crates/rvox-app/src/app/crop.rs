@@ -12,6 +12,7 @@
 
 mod paint;
 mod save;
+pub(super) use save::free_memory;
 
 use super::{RvoxApp, analysis, v2};
 use crate::crophandles::{self, Drag, Handle, View, align_to_view, region_from_outline, shortest_edge};

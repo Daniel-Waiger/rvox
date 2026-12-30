@@ -997,6 +997,24 @@ let mut state = MaskState { method: MaskMethod::Clusters, keep: MaskKeep::Betwee
 }
 
 #[test]
+fn physical_preview_is_separate_from_applying_the_mask() {
+    for width in [NARROW, WIDE] {
+        let mut view = MaskView { run: None, preview_available: true, cleanup_summary: Some("Removed 2 objects.".into()), ..mask_sample() };
+        let mut state = MaskState { physical: Some(rvox_core::PhysicalMinimum::DiameterUm(20.0)), ..Default::default() };
+        assert!(actions_of(width, "mask.use", &mut |ui| mask_panel(ui, &view, &mut state)).is_empty());
+        assert!(actions_of(width, "mask.count", &mut |ui| mask_panel(ui, &view, &mut state)).is_empty());
+        assert_eq!(actions_of(width, "mask.clear", &mut |ui| mask_panel(ui, &view, &mut state)), [MaskAction::Clear]);
+        view.spacing_um = Some([2.0, 3.0, 4.0]);
+        assert!(actions_of(width, "mask.removed.preview", &mut |ui| mask_panel(ui, &view, &mut state)).is_empty());
+        assert!(state.preview_removed);
+        assert!(actions_of(width, "mask.removed.only", &mut |ui| mask_panel(ui, &view, &mut state)).is_empty());
+        assert!(state.removed_only);
+        assert_eq!(actions_of(width, "mask.use", &mut |ui| mask_panel(ui, &view, &mut state)), [MaskAction::Use]);
+        assert_eq!(state.physical, Some(rvox_core::PhysicalMinimum::DiameterUm(20.0)));
+    }
+}
+
+#[test]
 fn a_click_on_the_mask_histogram_moves_the_limit() {
     let view = MaskView { run: None, ..mask_sample() };
     let mut state = MaskState::default();

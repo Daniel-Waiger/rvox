@@ -3,7 +3,7 @@
 use crate::files::{atomic_write, classifier_path, hash_text, is_safe_id, plain_parts, result_path, safe_id};
 use crate::store::ProjectStore;
 use crate::time::now_rfc3339;
-use rvox_core::{ClassifierRef, Error, PixelClassifier, Result, ResultRef, ReviewStatus};
+use rvox_core::{ClassifierRef, Error, PixelClassifier, Result, ResultRef, ReviewStatus, ThresholdRule};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 
@@ -68,7 +68,7 @@ pub enum StaleReason {
     ClassifierFileChanged,
     /// The object rules differ.
     RulesChanged,
-    /// Made with another mask than the one in force, or one of the two without a mask.
+    /// The mask rule or its physical calibration differs.
     MaskChanged,
 }
 
@@ -91,6 +91,8 @@ struct Provenance<'a> {
     mask: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     mask_words: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    mask_source_voxel_um: Option<[f64; 3]>,
     labels_file: &'a Path,
     objects_file: &'a Path,
     app_version: &'a str,
@@ -266,6 +268,11 @@ impl ProjectStore {
     ) -> Result<ResultRef> {
         self.writable()?;
         let (rules_text, mask) = split_mask(rules_text);
+        let mask_source_voxel_um = if name != PICKS_NAME && ThresholdRule::from_text(mask).is_some_and(|rule| rule.needs_calibration()) {
+            self.dataset(dataset_id).map(|dataset| dataset.voxel_um)
+        } else {
+            None
+        };
         let relative = format!("results/{dataset_id}/{run}");
         let labels_file = PathBuf::from(format!("{relative}/labels.rvseg"));
         let objects_file = PathBuf::from(format!("{relative}/objects.csv"));
@@ -290,6 +297,7 @@ impl ProjectStore {
             classifier_hash: hash,
             rules_hash: hash_text(rules_text),
             mask: mask.to_string(),
+            mask_source_voxel_um,
             labels_file,
             objects_file,
             review: ReviewStatus::NotStarted,
@@ -306,6 +314,9 @@ impl ProjectStore {
         let dataset = self
             .dataset(&result.dataset_id)
             .ok_or_else(|| Error::NotFound(format!("no dataset {:?} in the project", result.dataset_id)))?;
+        if !result.calibration_matches(dataset.voxel_um) {
+            return Err(Error::invalid("The scan voxel size changed while making the physical mask result. Make the count again."));
+        }
         let labels = result_path(&self.folder, &result.labels_file, &result.dataset_id)?;
         result_path(&self.folder, &result.objects_file, &result.dataset_id)?;
         let key = (result.dataset_id.clone(), result.classifier_name.clone(), result.classifier_version);
@@ -321,7 +332,8 @@ impl ProjectStore {
             rules_hash: &result.rules_hash,
             rules: self.rules.get(&key).filter(|t| hash_text(t) == result.rules_hash).map(String::as_str),
             mask: Some(result.mask.as_str()).filter(|m| !m.is_empty()),
-            mask_words: rvox_core::ThresholdRule::from_text(&result.mask).map(|r| r.words()),
+            mask_words: ThresholdRule::from_text(&result.mask).map(|r| r.words()),
+            mask_source_voxel_um: result.mask_source_voxel_um,
             labels_file: &result.labels_file,
             objects_file: &result.objects_file,
             app_version: &result.app_version,
@@ -361,6 +373,7 @@ impl ProjectStore {
     /// Compare the newest result of a dataset that was made with `classifier_name` with the
     /// latest version of that classifier and with the given rules. The first reason that
     /// applies is reported: older version, changed classifier file, changed rules, changed mask.
+    /// A physical mask also depends on its recorded calibration.
     /// `rules_text` can hold the mask in force ([`with_mask`]). It says nothing about picked
     /// objects, and without a mask in force the objects of a mask stay current.
     pub fn result_status(&self, dataset_id: &str, classifier_name: &str, rules_text: &str) -> ResultStatus {
@@ -374,10 +387,11 @@ impl ProjectStore {
             return ResultStatus::None;
         };
         let (rules_text, mask) = split_mask(rules_text);
+        let calibration_changed = || self.dataset(dataset_id).is_some_and(|dataset| !result.calibration_matches(dataset.voxel_um));
         if is_mask_result(result) {
             return if hash_text(&mask_rules(rules_text)) != result.rules_hash {
                 ResultStatus::Stale(StaleReason::RulesChanged)
-            } else if !mask.is_empty() && mask != result.mask {
+            } else if (!mask.is_empty() && mask != result.mask) || calibration_changed() {
                 ResultStatus::Stale(StaleReason::MaskChanged)
             } else {
                 ResultStatus::Current
@@ -411,7 +425,7 @@ impl ProjectStore {
         if hash_text(rules_text) != result.rules_hash {
             return ResultStatus::Stale(StaleReason::RulesChanged);
         }
-        if mask != result.mask {
+        if mask != result.mask || calibration_changed() {
             return ResultStatus::Stale(StaleReason::MaskChanged);
         }
         ResultStatus::Current
@@ -516,6 +530,7 @@ mod tests {
 
         // A classifier count inside the mask: the hash of the rules is that without a mask.
         let r = s.begin_result("a", &c, &masked).unwrap();
+        assert_eq!(r.mask_source_voxel_um, None);
         assert_eq!((r.rules_hash.as_str(), r.mask.as_str()), (hash_text(rules).as_str(), mask.as_str()));
         s.commit_result(r.clone()).unwrap();
         assert_eq!(s.result_status("a", "c", &masked), ResultStatus::Current);
@@ -542,7 +557,44 @@ mod tests {
         s.save().unwrap();
         let text = std::fs::read_to_string(s.folder().join("project.json")).unwrap();
         assert_eq!(text.matches("\"mask\"").count(), 2, "{text}");
+        assert!(!text.contains("mask_source_voxel_um"));
         assert_eq!(ProjectStore::open(s.folder()).unwrap().project(), s.project());
+        s.project_mut().datasets[0].voxel_um = [3.0; 3];
+        assert_eq!(s.result_status("a", "c", &masked), ResultStatus::Current);
+    }
+
+    #[test]
+    fn physical_mask_results_track_source_calibration() {
+        let (_d, mut s) = project_with(&["a"]);
+        let classifier = s.add_classifier(&classifier("c")).unwrap();
+        let mut rule = ThresholdRule::manual(rvox_core::Keep::Above, 97, 0);
+        rule.set_physical(rvox_core::PhysicalMinimum::DiameterUm(20.0));
+        let classifier_rules = with_mask("rules", &rule.text());
+        rule.set_extent(rvox_core::ExtentMinimum { um: 12.0, all_axes: true });
+        let mask_rules = with_mask("rules", &rule.text());
+
+        let by_classifier = s.begin_result("a", &classifier, &classifier_rules).unwrap();
+        let by_mask = s.begin_mask_result("a", &mask_rules).unwrap();
+        for result in [&by_classifier, &by_mask] {
+            assert_eq!(result.mask_source_voxel_um, Some([2.5; 3]));
+            s.commit_result(result.clone()).unwrap();
+            let file = s.resolve_file(&result.objects_file).unwrap().with_file_name("provenance.json");
+            let p: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
+            assert_eq!(p["mask"], result.mask.as_str());
+            assert_eq!(p["mask_source_voxel_um"], serde_json::json!([2.5, 2.5, 2.5]));
+        }
+        assert_eq!(s.result_status("a", "c", &classifier_rules), ResultStatus::Current);
+        assert_eq!(s.result_status("a", MASK_NAME, &mask_rules), ResultStatus::Current);
+
+        let pending = s.begin_mask_result("a", &with_mask("new rules", &rule.text())).unwrap();
+        s.project_mut().datasets[0].voxel_um = [2.5, 3.0, 2.5];
+        assert!(s.commit_result(pending).is_err());
+        assert_eq!(s.newest_result("a"), Some(&by_mask));
+        s.save().unwrap();
+        let s = ProjectStore::open(s.folder()).unwrap();
+        assert_eq!(s.newest_result("a"), Some(&by_mask));
+        assert_eq!(s.result_status("a", "c", &classifier_rules), ResultStatus::Stale(StaleReason::MaskChanged));
+        assert_eq!(s.result_status("a", MASK_NAME, "rules"), ResultStatus::Stale(StaleReason::MaskChanged));
     }
 
     #[test]
