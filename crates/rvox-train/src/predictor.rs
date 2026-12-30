@@ -18,9 +18,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 const CPU_TILE_SIDE: u32 = 96;
 /// Largest tile side on the graphics card (the device limits can make it smaller).
 const GPU_TILE_SIDE: u32 = 192;
-/// Tiles of the groups of a proposal that the card gets before the processor waits for them. A
-/// slice of 2048 x 2048 voxels has 121 tiles.
-const GROUP_TILES_AT_ONCE: usize = 256;
+/// Bytes on the card of the tiles that it gets before the processor waits for them: see
+/// [`batches`]. One tile is always taken, however large.
+const BATCH_BYTES: u128 = 256 << 20;
 /// Tile side of [`classify_volume`](crate::classify_volume) on the graphics card: one step
 /// of the progress bar.
 const GPU_RUN_SIDE: u32 = 128;
@@ -388,7 +388,7 @@ impl Predictor {
         let limit = self.tile_limit.unwrap_or(u32::MAX);
         if let (Some(gpu), Some(card)) = (&self.gpu, self.cards().first()) {
             let tiles = plan_tiles(region, GPU_TILE_SIDE.min(limit), |t| self.fits(gpu, t)).unwrap_or_default();
-            let done = tiles.chunks(GROUP_TILES_AT_ONCE).try_for_each(|tiles| {
+            let done = batches(&tiles, |t| self.label_cost(t)).into_iter().try_for_each(|tiles| {
                 tiles.iter().try_for_each(|&tile| self.check_memory(tile))?;
                 card.labels(volume, tiles, &self.set, self.window, cancel, |tile, of| paste(&mut labels, region, tile, &of.data))
             });
@@ -463,34 +463,90 @@ impl Predictor {
     ) -> Result<Prediction> {
         let forest = gpu.forest.as_ref().ok_or_else(|| Error::Gpu("there is no forest".into()))?;
         let fits = |t: [u32; 3]| self.fits(gpu, t);
-        let reduced = self.set.is_reduced();
         let side = GPU_TILE_SIDE.min(self.tile_limit.unwrap_or(u32::MAX));
         let tiles = plan_tiles(region, side, fits)
             .ok_or_else(|| Error::Gpu("the buffer limits of this device are too small for one tile".into()))?;
 
         let mut labels: BlockU8 = Block::new(region.size);
         let mut unsure: Option<BlockF32> = with_uncertainty.then(|| Block::new(region.size));
-        for tile in tiles {
-            cancel.check()?;
-            let features = if reduced {
-                let levels = rvox_features::tile_levels(volume, tile, &self.set, self.window)?;
-                gpu.features.compute_levels_to_buffer(&levels, self.window, &self.set)?
-            } else {
-                let raw = rvox_features::tile_input_raw(volume, tile, &self.set);
-                gpu.features.compute_raw_to_buffer(&raw, self.window, &self.set)?
-            };
-            let prediction = forest.predict(&features.buffer, features.voxels, features.channels)?;
-            let classes = forest.read_labels(&prediction)?;
-            if classes.len() != tile.voxels() {
-                return Err(Error::Gpu(format!("{} labels came back for {} voxels", classes.len(), tile.voxels())));
-            }
-            paste(&mut labels, region, tile, &classes);
-            if let Some(unsure) = &mut unsure {
-                let probs = forest.read_probs(&prediction)?;
-                paste(unsure, region, tile, &uncertainty(&probs, tile.voxels(), prediction.classes as usize));
-            }
+        for tiles in batches(&tiles, |t| self.label_cost(t)) {
+            self.forest_batch(gpu, forest, volume, tiles, with_uncertainty, cancel, |tile, classes, probs| {
+                paste(&mut labels, region, tile, &classes);
+                if let Some(unsure) = &mut unsure {
+                    paste(unsure, region, tile, &uncertainty(&probs, tile.voxels(), self.forest.num_classes as usize));
+                }
+            })?;
         }
         Ok(Prediction { labels, uncertainty: unsure, used_gpu: true })
+    }
+
+    /// Run the forest over some boxes on the card and read them back with one wait. `each` takes
+    /// the classes of one box after the other, and its probabilities when `with_probs` asks for
+    /// them (else an empty list).
+    #[allow(clippy::too_many_arguments)]
+    fn forest_batch(
+        &self,
+        gpu: &GpuParts,
+        forest: &GpuForest,
+        volume: &Volume,
+        boxes: &[VoxelBox],
+        with_probs: bool,
+        cancel: &CancelToken,
+        mut each: impl FnMut(VoxelBox, Vec<u8>, Vec<f32>),
+    ) -> Result<()> {
+        let _keep = gpu.features.keep_buffers();
+        let mut made = Vec::with_capacity(boxes.len());
+        for &at in boxes {
+            cancel.check()?;
+            let features = if self.set.is_reduced() {
+                let levels = rvox_features::tile_levels(volume, at, &self.set, self.window)?;
+                gpu.features.compute_levels_to_buffer(&levels, self.window, &self.set)?
+            } else {
+                let raw = rvox_features::tile_input_raw(volume, at, &self.set);
+                gpu.features.compute_raw_to_buffer(&raw, self.window, &self.set)?
+            };
+            made.push(forest.predict(&features.buffer, features.voxels, features.channels)?);
+            gpu.features.recycle(features);
+        }
+        let mut sources = Vec::new();
+        for (p, at) in made.iter().zip(boxes) {
+            // A copy takes whole words.
+            sources.push((&p.labels, (at.voxels() as u64).next_multiple_of(4)));
+            if with_probs {
+                sources.push((&p.probs, p.voxels as u64 * u64::from(p.classes) * 4));
+            }
+        }
+        let mut read = forest.read_many(&sources)?.into_iter();
+        cancel.check()?;
+        for &at in boxes {
+            let mut classes = read.next().ok_or_else(|| Error::Gpu("labels of a tile are missing".into()))?;
+            classes.truncate(at.voxels());
+            let probs: Vec<f32> = if with_probs { read.next().map(|b| bytemuck::pod_collect_to_vec(&b)).unwrap_or_default() } else { Vec::new() };
+            if classes.len() != at.voxels() || (with_probs && probs.len() != at.voxels() * self.forest.num_classes as usize) {
+                return Err(Error::Gpu(format!("too few values came back for {} voxels", at.voxels())));
+            }
+            each(at, classes, probs);
+        }
+        Ok(())
+    }
+
+    /// Bytes on the card of a tile in work whose classes are read: its input, the feature values,
+    /// and the classes and probabilities with their copies for the processor.
+    fn label_cost(&self, t: VoxelBox) -> u128 {
+        // Two bytes for a voxel of the input, four for one of a reduced copy.
+        let input = rvox_features::largest_input(&self.set, t.size).saturating_mul(4);
+        let classes = u128::from(self.forest.num_classes);
+        input + t.voxels() as u128 * (8 * classes + 2)
+    }
+
+    /// As [`label_cost`](Self::label_cost) for a tile whose votes are read.
+    fn vote_cost(&self, at: VoxelBox) -> u128 {
+        let m = self.context_margin();
+        let first = [0, 1, 2].map(|a| at.size[a] + 2 * m[a]);
+        let input = rvox_features::largest_input(&self.set, first).saturating_mul(4);
+        // The votes of a voxel: its class and one byte for each class, in words of 4 bytes.
+        let votes = (u128::from(self.forest.num_classes) + 1).div_ceil(4) * 4;
+        input + at.voxels() as u128 * 2 * votes
     }
 
     /// [`fits`](Self::fits) for a tile whose votes are made: with a second pass its first pass
@@ -540,31 +596,41 @@ impl Predictor {
         let mut unsure: BlockF32 = Block::new(region.size);
         let mut used_gpu = self.gpu.is_some();
         let _keep = self.gpu.as_ref().map(|g| g.features.keep_buffers());
-        // The next tile is the last one.
-        let mut tiles: Vec<VoxelBox> = tiles.into_iter().rev().collect();
-        while let Some(tile) = tiles.pop() {
+        // The next batch is the last one.
+        let mut todo: Vec<Vec<VoxelBox>> = batches(&tiles, |t| self.vote_cost(grow(t, reach, volume.dims()))).into_iter().rev().map(<[_]>::to_vec).collect();
+        while let Some(batch) = todo.pop() {
             cancel.check()?;
-            let at = grow(tile, reach, volume.dims());
-            let (votes, by_card) = match self.votes_gpu(volume, at, mask, cancel) {
+            let at: Vec<VoxelBox> = batch.iter().map(|&t| grow(t, reach, volume.dims())).collect();
+            let (votes, by_card) = match self.votes_gpu(volume, &at, mask, cancel) {
                 Some(Ok(v)) => (v, true),
                 Some(Err(Error::Cancelled)) => return Err(Error::Cancelled),
-                // Perhaps the card has no memory for a tile of this size: in parts.
-                Some(Err(e)) if tile.size.iter().any(|&s| s > SMALLEST_RETRY) => {
-                    log::debug!("a tile of {:?} voxels is made in parts: {e}", tile.size);
-                    tiles.extend(parts_of(tile));
+                // Perhaps the card has no memory for so much at once: tile by tile.
+                Some(Err(e)) if batch.len() > 1 => {
+                    log::debug!("{} tiles are made one by one: {e}", batch.len());
+                    todo.extend(batch.iter().rev().map(|&t| vec![t]));
+                    continue;
+                }
+                // Or none for a tile of this size: in parts.
+                Some(Err(e)) if batch[0].size.iter().any(|&s| s > SMALLEST_RETRY) => {
+                    log::debug!("a tile of {:?} voxels is made in parts: {e}", batch[0].size);
+                    todo.extend(parts_of(batch[0]).into_iter().map(|p| vec![p]));
                     continue;
                 }
                 other => {
                     if let Some(Err(e)) = other {
                         self.fell_back(&e);
                     }
-                    (self.votes_cpu(volume, at, mask, cancel)?, false)
+                    let votes = at.iter().map(|&at| self.votes_cpu(volume, at, mask, cancel)).collect::<Result<Vec<_>>>()?;
+                    (votes, false)
                 }
             };
             used_gpu &= by_card;
-            let (classes, u) = votes.smooth(tile, reach, mask);
-            paste(&mut labels, region, tile, &classes);
-            paste(&mut unsure, region, tile, &u);
+            for (tile, votes) in batch.into_iter().zip(votes) {
+                cancel.check()?;
+                let (classes, u) = votes.smooth(tile, reach, mask);
+                paste(&mut labels, region, tile, &classes);
+                paste(&mut unsure, region, tile, &u);
+            }
         }
         Ok(Prediction { labels, uncertainty: Some(unsure), used_gpu })
     }
@@ -595,12 +661,13 @@ impl Predictor {
         context_features(&Votes::from_features(at, &self.forest, &features), core, context, mask, cancel)
     }
 
-    /// The votes of a box from the graphics card: with the fast shader, else with the general
-    /// one. `None`: there is no card, or a forest of a second pass that does not fit the fast one.
-    fn votes_gpu(&self, volume: &Volume, at: VoxelBox, mask: Option<&BitMask>, cancel: &CancelToken) -> Option<Result<Votes>> {
+    /// The votes of some boxes from the graphics card, with one wait: with the fast shader, else
+    /// with the general one. `None`: there is no card, or a forest of a second pass that does not
+    /// fit the fast one.
+    fn votes_gpu(&self, volume: &Volume, at: &[VoxelBox], mask: Option<&BitMask>, cancel: &CancelToken) -> Option<Result<Vec<Votes>>> {
         let gpu = self.gpu.as_ref()?;
         let forest = gpu.forest.as_ref()?;
-        if let Err(e) = self.check_memory(at) {
+        if let Err(e) = at.iter().try_for_each(|&at| self.check_memory(at)) {
             return Some(Err(e));
         }
         if let Some(card) = self.cards().first() {
@@ -609,19 +676,12 @@ impl Predictor {
         if self.second.is_some() {
             return None;
         }
-        Some((|| {
-            let features = if self.set.is_reduced() {
-                let levels = rvox_features::tile_levels(volume, at, &self.set, self.window)?;
-                gpu.features.compute_levels_to_buffer(&levels, self.window, &self.set)?
-            } else {
-                let raw = rvox_features::tile_input_raw(volume, at, &self.set);
-                gpu.features.compute_raw_to_buffer(&raw, self.window, &self.set)?
-            };
-            let prediction = forest.predict(&features.buffer, features.voxels, features.channels)?;
-            let probs = forest.read_probs(&prediction)?;
+        let mut votes = Vec::with_capacity(at.len());
+        let made = self.forest_batch(gpu, forest, volume, at, true, cancel, |at, _, probs| {
             let n = at.voxels();
-            Ok(Votes::from_probs(at, prediction.classes as usize, |c, v| probs[c * n + v]))
-        })())
+            votes.push(Votes::from_probs(at, self.forest.num_classes as usize, |c, v| probs[c * n + v]));
+        });
+        Some(made.map(|()| votes))
     }
 
     fn run_cpu(&self, volume: &Volume, region: VoxelBox, cancel: &CancelToken) -> Result<Prediction> {
@@ -641,6 +701,26 @@ impl Predictor {
         }
         Ok(Prediction { labels, uncertainty: Some(unsure), used_gpu: false })
     }
+}
+
+/// Split `tiles` into runs that the card gets at once, each of at most [`BATCH_BYTES`] by `cost`
+/// (a single larger tile is a run of its own). The processor waits once for each run, not once for
+/// each tile: in the window a wait lasts until the next picture is on the screen, 30 to 90 ms.
+fn batches(tiles: &[VoxelBox], cost: impl Fn(VoxelBox) -> u128) -> Vec<&[VoxelBox]> {
+    let mut out = Vec::new();
+    let (mut from, mut bytes) = (0, 0u128);
+    for (i, &t) in tiles.iter().enumerate() {
+        let more = cost(t);
+        if i > from && bytes.saturating_add(more) > BATCH_BYTES {
+            out.push(&tiles[from..i]);
+            (from, bytes) = (i, 0);
+        }
+        bytes = bytes.saturating_add(more);
+    }
+    if from < tiles.len() {
+        out.push(&tiles[from..]);
+    }
+    out
 }
 
 /// Cut `region` into tiles of at most `side` voxels per axis that all pass `fits`. The
@@ -730,6 +810,16 @@ mod tests {
         let tiles = plan_tiles(region, 100, |t| t[0] * t[1] * t[2] <= 20).unwrap();
         assert_eq!(tiles[0].size, [5, 4, 1]);
         assert!(plan_tiles(region, 100, |_| false).is_none());
+    }
+
+    #[test]
+    fn batches_keep_the_order_and_the_limit() {
+        let tiles = VoxelBox::tiles(Dims::new(10, 1, 1), [1, 1, 1]);
+        let third = BATCH_BYTES / 3;
+        let runs = batches(&tiles, |t| if t.origin[0] == 4 { 2 * BATCH_BYTES } else { third });
+        assert_eq!(runs.iter().map(|r| r.len()).collect::<Vec<_>>(), [3, 1, 1, 3, 2]);
+        assert_eq!(runs.concat(), tiles);
+        assert!(batches(&[], |_| 1).is_empty());
     }
 
     #[test]

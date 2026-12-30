@@ -196,10 +196,52 @@ impl CardForest {
         }
     }
 
-    /// The votes of the last pass for the voxels of `at`, read back: for the slices on screen,
-    /// which are smoothed on the processor, and for the training of a second pass.
-    pub(crate) fn votes(&self, volume: &Volume, at: VoxelBox, set: &FeatureSet, window: IntensityWindow, mask: Option<&BitMask>, cancel: &CancelToken) -> Result<Votes> {
-        Ok(self.votes_and(volume, at, set, window, mask, None, cancel)?.0)
+    /// The votes of the last pass for the voxels of some boxes, read back with one wait: for the
+    /// slices on screen, which are smoothed on the processor. See [`labels`](Self::labels) for why
+    /// there is one wait.
+    pub(crate) fn votes(&self, volume: &Volume, boxes: &[VoxelBox], set: &FeatureSet, window: IntensityWindow, mask: Option<&BitMask>, cancel: &CancelToken) -> Result<Vec<Votes>> {
+        let CardForest { device, queue, classes, .. } = self;
+        let last = self.voting()?;
+        let _keep = self.features.keep_buffers();
+        let memory = device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
+        let validation = device.push_error_scope(wgpu::ErrorFilter::Validation);
+        use wgpu::BufferUsages as U;
+        let buffer = |size, usage| device.create_buffer(&wgpu::BufferDescriptor { label: Some("rvox votes"), size, usage, mapped_at_creation: false });
+        // The votes of all boxes, one after the other.
+        let total = boxes.iter().map(|b| vote_bytes(b.size, *classes)).sum();
+        let staging = buffer(total, U::COPY_DST | U::MAP_READ);
+        let mut from = 0;
+        let made = boxes.iter().try_for_each(|&at| {
+            cancel.check()?;
+            let bytes = vote_bytes(at.size, *classes);
+            let votes = buffer(bytes, U::STORAGE | U::COPY_SRC | U::COPY_DST);
+            self.classify(&|at| self.compute(volume, at, set, window), volume.dims(), at, mask, last, &votes)?;
+            let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("rvox votes") });
+            encoder.copy_buffer_to_buffer(&votes, 0, &staging, from, bytes);
+            queue.submit([encoder.finish()]);
+            from += bytes;
+            Ok::<_, Error>(())
+        });
+        let state = Arc::new(AtomicU8::new(WORKING));
+        let note = state.clone();
+        staging.slice(..).map_async(wgpu::MapMode::Read, move |r| note.store(if r.is_ok() { READY } else { FAILED }, Ordering::Release));
+        if let Some(e) = [validation.pop(), memory.pop()].map(pollster::block_on).into_iter().flatten().next() {
+            return Err(Error::Gpu(format!("the votes of a part of the scan could not be made: {e}")));
+        }
+        made?;
+        wait_for(device, &state)?;
+        cancel.check()?;
+        let data = staging.slice(..).get_mapped_range().map_err(|e| Error::Gpu(format!("could not map the votes: {e}")))?;
+        let mut from = 0;
+        Ok(boxes
+            .iter()
+            .map(|&at| {
+                let bytes = vote_bytes(at.size, *classes) as usize;
+                let votes = votes_of(at, *classes, &data[from..from + bytes]);
+                from += bytes;
+                votes
+            })
+            .collect())
     }
 
     /// The context features of the voxels of `core` with the votes of this one-pass classifier.
@@ -210,7 +252,7 @@ impl CardForest {
         Ok(finish(&votes, core, context.channels(), smoothed, mask.is_some()))
     }
 
-    /// [`votes`](Self::votes), and the smoothed vote images of a box within `at`.
+    /// The votes of one box, and the smoothed vote images of a box within it.
     #[allow(clippy::too_many_arguments)]
     fn votes_and(
         &self,
@@ -252,17 +294,7 @@ impl CardForest {
         };
         wait_for(device, &state)?;
         let data = staging.slice(..).get_mapped_range().map_err(|e| Error::Gpu(format!("could not map the votes: {e}")))?;
-        let n = at.voxels();
-        let words = vote_words(*classes) as usize * 4;
-        let classes = *classes as usize;
-        let own = data.chunks_exact(words).map(|v| v[0]).collect();
-        let mut out = vec![0u8; classes * n];
-        for (v, bytes) in data.chunks_exact(words).enumerate() {
-            for c in 0..classes {
-                out[c * n + v] = bytes[1 + c];
-            }
-        }
-        Ok((Votes { at, classes, own, votes: out }, smoothed))
+        Ok((votes_of(at, *classes, &data), smoothed))
     }
 
     /// The mask of the voxels of a box, for `VoteImages`.
@@ -283,6 +315,22 @@ impl CardForest {
     fn images<'a>(&self, votes: &'a wgpu::Buffer, at: VoxelBox, dims: Dims, mask: Option<&'a wgpu::Buffer>) -> VoteImages<'a> {
         VoteImages { votes, words: vote_words(self.classes), at, dims, mask }
     }
+}
+
+/// The votes of the voxels of a box from the bytes that the card wrote: for each voxel its own
+/// class, then the vote of each class.
+fn votes_of(at: VoxelBox, classes: u32, data: &[u8]) -> Votes {
+    let n = at.voxels();
+    let words = vote_words(classes) as usize * 4;
+    let classes = classes as usize;
+    let own = data.chunks_exact(words).map(|v| v[0]).collect();
+    let mut out = vec![0u8; classes * n];
+    for (v, bytes) in data.chunks_exact(words).enumerate() {
+        for c in 0..classes {
+            out[c * n + v] = bytes[1 + c];
+        }
+    }
+    Votes { at, classes, own, votes: out }
 }
 
 /// Wait until the work of the card set `state`.
