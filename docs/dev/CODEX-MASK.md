@@ -65,3 +65,5 @@ Recovery checkpoint. Work is in progress on this development branch. Do not inst
 * Units and replay. Physical inputs use the original requested value on every scan. Changing to voxels uses the current effective count. Component tests cover corner links across slices and word boundaries, repeated cutoffs and cancellation. The inclusive benchmark harness is built for the one-level reference.
 
 * Preview and component reuse. The worker caches one calibrated scan selection by range and volume generation, limited to one eighth of available RAM and 8 GiB. The removed-only overlay compares raw inclusion with the size-filtered result before hole filling or growth. It uses a packed intermediate mask only when those later operations need it and memory allows. UI jobs keep the applied mask separate. Added a parity test against project processing.
+
+* Resolution warning. Use as mask saves a user-entered resolution for this scan only. Zero clears it. Loading another scan restores its own value. Missing metadata stays unknown in legacy projects. The warning does not modify any cutoff.

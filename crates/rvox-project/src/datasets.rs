@@ -157,6 +157,7 @@ impl ProjectStore {
             fingerprint: print,
             dims,
             voxel_um,
+            user_resolution_um: None,
             levels: BTreeMap::new(),
             notes: String::new(),
         });

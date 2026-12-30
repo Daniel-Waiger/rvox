@@ -218,6 +218,7 @@ fn state_of(stored: &MaskRule, before: &MaskState) -> MaskState {
             Keep::Between => MaskKeep::Between,
         },
         physical: rule.physical,
+        resolution_um: before.resolution_um,
         specks: u32::try_from(rule.min_object_voxels).unwrap_or(u32::MAX),
         fill_holes: rule.fill_holes,
         grow: rule.grow_voxels,
@@ -485,13 +486,31 @@ fn put_in_force(app: &mut RvoxApp, built: Arc<Built>, stored: MaskRule, keep_rul
 /// Keep the rule in the project (or take it out).
 fn store_rule(app: &mut RvoxApp, rule: Option<MaskRule>) {
     let Some(w) = app.analysis.workspace.as_mut().filter(|w| !w.store().is_read_only()) else { return };
-    if w.store().project().mask == rule {
+    let mut changed = false;
+    if rule.is_some()
+        && let Some(id) = &app.analysis.scan
+        && let Some(scan) = w.store_mut().project_mut().datasets.iter_mut().find(|d| &d.id == id)
+    {
+        let entered = app.analysis.mask.ui.resolution_um;
+        let resolution = (entered.is_finite() && entered > 0.0).then_some(entered);
+        changed = scan.user_resolution_um != resolution;
+        scan.user_resolution_um = resolution;
+    }
+    if !changed && w.store().project().mask == rule {
         return;
     }
     w.store_mut().project_mut().mask = rule;
     if let Err(e) = w.save() {
         app.state.error(format!("The rule of the mask could not be kept in the project: {e}"));
     }
+}
+
+fn scan_resolution(app: &RvoxApp) -> f64 {
+    app.analysis.workspace.as_ref()
+        .and_then(|w| w.store().dataset(app.analysis.scan.as_deref()?))
+        .and_then(|scan| scan.user_resolution_um)
+        .filter(|v| v.is_finite() && *v > 0.0)
+        .unwrap_or(0.0)
 }
 
 /// The rule of the open project.
@@ -512,10 +531,10 @@ fn follow(app: &mut RvoxApp, ctx: &egui::Context) {
     }
     let other_volume = app.analysis.mask.home.as_ref().map(|h| h.2) != home.as_ref().map(|h| h.2);
     app.analysis.mask.home = home;
+    app.analysis.mask.ui.resolution_um = scan_resolution(app);
     let s = &mut app.analysis.mask;
     if other_volume {
         s.cache = cleanup::Cache::default();
-        s.ui.resolution_um = 0.0;
         s.stop();
         s.shown = None;
         s.held = None;
@@ -697,6 +716,7 @@ fn view_of(app: &mut RvoxApp) -> MaskView {
         .filter(|_| app.analysis.scan.is_some() && app.analysis.mask.in_use.is_none())
         .map_or_else(String::new, |m| m.for_scan().words());
     let has_project = app.analysis.has_project() && app.analysis.scan.is_some();
+    let resolution_changed = has_project && app.analysis.mask.ui.resolution_um != scan_resolution(app);
     let in_3d = in_3d(app);
     let Some(h) = app.state.histogram.as_ref() else { return MaskView::default() };
     let s = &mut app.analysis.mask;
@@ -724,7 +744,7 @@ fn view_of(app: &mut RvoxApp) -> MaskView {
         run: s.job.as_ref().map(|j| RunView { label: stage_words(j.stage.load(Ordering::Relaxed)).into(), fraction: None }),
         warning,
         in_use: s.in_use.as_ref().map_or_else(String::new, |m| m.words.clone()),
-        same_as_in_use: s.in_use.as_ref().is_some_and(|m| m.stored.for_scan() == rule.for_scan() && m.built.key == key),
+        same_as_in_use: !resolution_changed && s.in_use.as_ref().is_some_and(|m| m.stored.for_scan() == rule.for_scan() && m.built.key == key),
         offer,
         in_3d,
         color: palette::mask_color(palette::current()),

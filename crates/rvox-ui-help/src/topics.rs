@@ -380,7 +380,7 @@ pub(crate) const ALL: &[Topic] = &[
     t("mask.specks.volume", "Minimum volume", "Remove components below this volume in cubic micrometres. Zero turns the size filter off."),
     t("mask.specks.diameter", "Equivalent sphere diameter", "Remove components smaller than a sphere of this diameter. The comparison uses volume. Zero turns the size filter off."),
     t("mask.specks.spacing", "Loaded voxel spacing", "The loaded voxel edges along X, Y and Z. The minimum retained count is the physical cutoff divided by the voxel volume and rounded up."),
-    t("mask.resolution", "Spatial resolution estimate", "Enter a known resolution in micrometres, or zero if unknown. The estimate provides an advisory warning and has no effect on the cutoff."),
+    t("mask.resolution", "Spatial resolution estimate", "Enter a known resolution in micrometres, or zero if unknown. Use as mask saves it for this project scan. It only controls a warning."),
     t("mask.removed.preview", "Preview removed objects", "Show the size filter result on the orthogonal slices. Close the preview by clearing the checkbox. Use as mask applies the current settings."),
     t("mask.removed.only", "Removed only", "Hide retained voxels from the preview so that small removed components are easier to see."),
     t("mask.removed.legend", "Removed object colours", "These colours show which selected voxels are retained or removed by the size filter on the loaded scan, before hole filling and growth."),
