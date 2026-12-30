@@ -8,6 +8,7 @@ At the first start the program offers settings for the computer. Then the window
 
 Opening card, 15.5 seconds. The title is the name of the tutorial. The lines are:
 
+- Take the settings for your computer
 - Open a dataset and read its size
 - Turn, move and zoom the 3D view
 - Choose a render mode, a preset and a window
@@ -24,28 +25,36 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 
 | No. | Action | Caption on the screen | The viewer must see | Seconds |
 |---|---|---|---|---|
-| 1 | Open **File**, highlight **Open folder...**, close the menu, then open the dataset with `open`. | Click File, then Open folder. (then) A file window opens, not shown here. Choose the folder with the slices. | The menu, then the specimen in the 3D view. | 11 |
-| 2 | No action. | This is a copy of a real scan, at a quarter of its resolution. (then) The program loads all voxels of this copy. Each is 14.17 µm wide. | The grey block in a box. The status bar names the dataset. | 13 |
-| 3 | Highlight the three tabs. | Three tabs: 3D view, Slices and Analysis. | **3D view**, **Slices**, **Analysis**. | 6 |
-| 4 | Highlight **Dimensions** and **Voxel size** in **Dataset**. | Read the Dataset section. All sizes in µm use the voxel size. | The numbers of the scan. | 7 |
-| 5 | Click the bar of **Dataset**. | Click the coloured bar of a section to fold it. | The sections below move up. | 6 |
-| 6 | Left drag, right drag, wheel. | Left drag turns the volume. Right drag moves it. The wheel zooms. | The volume turns, moves and grows. | 10 |
-| 7 | Double-click the 3D view. | Double-click the view to fit the volume again. | The whole box is in view again. | 5 |
-| 8 | Open the list **Mode** and choose **Max intensity (MIP)**. | Choose Max intensity: the brightest voxel on each line of sight. | A transparent, white specimen. | 8 |
-| 9 | Choose **Composite** again. | Choose Composite again. It uses colour, opacity and light. | The grey block is back. | 5 |
-| 10 | Fold **Render**. In **Colours**, open **Preset** and choose **Hot metal**. | In Colours, a preset sets colour and opacity for each grey value. | Orange specimen with a red haze. | 8 |
-| 11 | Click the first **Window** field of **Colours**, type 30, press `Enter`. | The haze is the container and noise. Set the Window start to 30. | The haze is gone. | 7 |
-| 12 | No action. | The window hides grey values. It does not change the data. | No change. | 5 |
-| 13 | Fold **Colours**. Open **Camera**, click **Bottom**. | Open the Camera section. Click Bottom for a view from below. | The view from below. | 7 |
-| 14 | Click **Iso**. Open **Clipping**. | Click Iso. Then open the Clipping section. | The standard view and the three clipping ranges. | 5 |
-| 15 | `Shift` + drag the top face of the box down. | Hold Shift and drag the top face down. This cuts in. | The inside of the specimen. | 9 |
-| 16 | Highlight **Z (slices)**. | A dense part shows bright. Clipping shows where the cut is. | The dense structure in yellow. | 6 |
-| 17 | Click **Reset box**. | Click Reset box to remove the cut. | The whole specimen. | 4 |
-| 18 | Click the tab **Slices**. | Click Slices. It shows one flat slice of the volume. | One flat slice. | 6 |
-| 19 | Wheel 8 notches, then drag the **Slice** slider. | Turn the wheel to change the slice. The slider goes further. | The slice number changes. | 10 |
-| 20 | Click **XZ**. | XZ is another direction through the same volume. | A slice in the XZ plane. | 5 |
-| 21 | Click **Ortho**. | Ortho shows the three directions together. | Three panes. | 5 |
-| 22 | Drag in the XY pane. | Drag in one pane. The other panes follow the crosshair. | The other panes follow the crosshair. | 9 |
+| 1 | No action. | At the first start, RVox looks at your computer. (then) It offers settings that fit, and says why. | The window **Set up RVox for this computer** with its list. | 10 |
+| 2 | Click **Use these settings**. | Click Use these settings. Nothing changes before you click. | The window closes. | 6 |
+| 3 | Open **Tools**, highlight **System check...**. | To see the offer again, click Tools, then System check. | The menu. | 6 |
+| 4 | Click **File**, then **Open folder...**. The folder comes from `RVOX_OPEN_FOLDER`. | Click File, then Open folder. Choose the folder with the slices. (then) The folder window of Windows is not shown here. | The menu, then the specimen in the 3D view. | 10 |
+| 5 | No action. | This is a copy of a real scan, at a quarter of its resolution. (then) The program loads all voxels of this copy. Each is 14.17 µm wide. | The grey block in a box. The status bar names the dataset. | 13 |
+| 6 | Highlight the three tabs. | Three tabs: 3D view, Slices and Analysis. | **3D view**, **Slices**, **Analysis**. | 6 |
+| 7 | Highlight **Dimensions** and **Voxel size** in **Dataset**. | Read the Dataset section. All sizes in µm use the voxel size. | The numbers of the scan. | 7 |
+| 8 | Click **Load options...** in **Dataset**. | Load options sets how much detail the program loads. | The window **Load options**. | 6 |
+| 9 | Highlight **Decimation**. | Auto takes the finest step that fits your computer. | The list with **Auto**. | 5 |
+| 10 | Highlight the table of the steps. | The table shows what each step needs, and whether it fits. | What each step needs, and whether it fits. | 5 |
+| 11 | Type 50 in **Threads**, press `Enter`. | A number that is too high shows a warning sign and the reason. | A line with a warning sign. | 8 |
+| 12 | Click **Use the recommended values**, then close the window. | Click Use the recommended values, then close the window. | The line is gone. | 6 |
+| 13 | Click the bar of **Dataset**. | Click the coloured bar of a section to fold it. | The sections below move up. | 6 |
+| 14 | Left drag, right drag, wheel. | Left drag turns the volume. Right drag moves it. The wheel zooms. | The volume turns, moves and grows. | 10 |
+| 15 | Double-click the 3D view. | Double-click the view to fit the volume again. | The whole box is in view again. | 5 |
+| 16 | Open the list **Mode** and choose **Max intensity (MIP)**. | Choose Max intensity: the brightest voxel on each line of sight. | A transparent, white specimen. | 8 |
+| 17 | Choose **Composite** again. | Choose Composite again. It uses colour, opacity and light. | The grey block is back. | 5 |
+| 18 | Fold **Render**. In **Colours**, open **Preset** and choose **Hot metal**. | In Colours, a preset sets colour and opacity for each grey value. | Orange specimen with a red haze. | 8 |
+| 19 | Click the first **Window** field of **Colours**, type 30, press `Enter`. | The haze is the container and noise. Set the Window start to 30. | The haze is gone. | 7 |
+| 20 | No action. | The window hides grey values. It does not change the data. | No change. | 5 |
+| 21 | Fold **Colours**. Open **Camera**, click **Bottom**. | Open the Camera section. Click Bottom for a view from below. | The view from below. | 7 |
+| 22 | Click **Iso**. Open **Clipping**. | Click Iso. Then open the Clipping section. | The standard view and the three clipping ranges. | 5 |
+| 23 | `Shift` + drag the top face of the box down. | Hold Shift and drag the top face down. This cuts in. | The inside of the specimen. | 9 |
+| 24 | Highlight **Z (slices)**. | A dense part shows bright. Clipping shows where the cut is. | The dense structure in yellow. | 6 |
+| 25 | Click **Reset box**. | Click Reset box to remove the cut. | The whole specimen. | 4 |
+| 26 | Click the tab **Slices**. | Click Slices. It shows one flat slice of the volume. (then) The rings in the middle are a fault of the scan. | One flat slice. | 12 |
+| 27 | Wheel 8 notches, then drag the **Slice** slider. | Turn the wheel to change the slice. The slider goes further. | The slice number changes. | 10 |
+| 28 | Click **XZ**. | XZ is another direction through the same volume. | A slice in the XZ plane. | 5 |
+| 29 | Click **Ortho**. | Ortho shows the three directions together. | Three panes. | 5 |
+| 30 | Drag in the XY pane. | Drag in one pane. The other panes follow the crosshair. | The other panes follow the crosshair. | 9 |
 
 ## Closing card
 
