@@ -72,6 +72,12 @@
             "View > Palette: Standard, Colour-blind safe, High contrast and Grey only.",
             "Yellow is only for warnings, and each warning has a sign and a text."
           ]
+        },
+        {
+          "title": "The prediction of a slice comes much sooner",
+          "text": [
+            "On large slices it takes less than a second where it took several. Live update follows."
+          ]
         }
       ]
     },
