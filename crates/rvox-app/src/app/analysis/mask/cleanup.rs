@@ -15,6 +15,23 @@ struct Entry {
 }
 
 impl Cache {
+    /// A cached plain mask makes a direct before/after comparison cheap. Avoid a second
+    /// full-volume import or allocation when memory constraints preclude that comparison.
+    pub(super) fn estimate(&self, plan: rvox_train::TileEstimate, built: &Built, cancel: &CancelToken) -> Result<String> {
+        let cache = self.0.lock().map_err(|_| Error::other("The mask worker stopped."))?;
+        let fraction = |m: &BitMask| -> Result<f64> {
+            Ok(100.0 * plan.core_voxels(m, cancel)? as f64 / m.dims().voxels() as f64)
+        };
+        let after = fraction(&built.mask)?;
+        let message = if let Some(raw) = cache.as_ref().filter(|c| c.range == built.key.range && !built.key.is_plain()) {
+            let before = fraction(&raw.plain)?;
+            format!("Estimated tile coverage before clean-up {before:.2}%, after {after:.2}%.")
+        } else {
+            format!("Estimated tile coverage {after:.2}% of the scan.")
+        };
+        Ok(message)
+    }
+
     pub(super) fn build(
         &self,
         volume: &Volume,

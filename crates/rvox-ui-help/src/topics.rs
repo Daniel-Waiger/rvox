@@ -375,6 +375,8 @@ pub(crate) const ALL: &[Topic] = &[
     t("mask.state", "The mask in use", "The method, the limits and the kept share of the mask that is in force."),
     t("mask.cancel", "Cancel", "Stop making the mask. The plain threshold stays on the slices."),
     t("mask.log", "Log scale", "Show the logarithm of the numbers, so that small groups of voxels can be seen."),
+    t("mask.tiles", "Estimate tile coverage", "Estimate the scan share inside GPU tiles for this classifier. Includes gaps. The result is a volume estimate, not a time."),
+    t("mask.tiles.cancel", "Cancel estimate", "Stop the tile estimate. The applied mask stays the same."),
     t("mask.specks", "Remove specks under", "Remove 3D connected components smaller than this many loaded voxels. Zero removes nothing."),
     t("mask.specks.unit", "Minimum size unit", "Set the cutoff in voxels, physical volume or equivalent sphere diameter. Physical cutoffs are converted using the calibrated voxel spacing of each loaded scan."),
     t("mask.specks.volume", "Minimum volume", "Remove components below this volume in cubic micrometres. Zero turns the size filter off."),

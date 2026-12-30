@@ -67,3 +67,5 @@ Recovery checkpoint. Work is in progress on this development branch. Do not inst
 * Preview and component reuse. The worker caches one calibrated scan selection by range and volume generation, limited to one eighth of available RAM and 8 GiB. The removed-only overlay compares raw inclusion with the size-filtered result before hole filling or growth. It uses a packed intermediate mask only when those later operations need it and memory allows. UI jobs keep the applied mask separate. Added a parity test against project processing.
 
 * Resolution warning. Use as mask saves a user-entered resolution for this scan only. Zero clears it. Loading another scan restores its own value. Missing metadata stays unknown in legacy projects. The warning does not modify any cutoff.
+
+* Tile estimate. Advanced offers an on-demand calculation with the active classifier when a full mask exists. It runs the same planner with the default GPU side, class feature margins and no display reduction. Cached threshold data gives a before and after comparison. The estimate excludes filter margins, retries and device limits.

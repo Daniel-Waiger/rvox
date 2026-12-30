@@ -130,11 +130,26 @@ struct Bars {
     to: u32,
 }
 
+struct Estimate {
+    serial: u64,
+    plan: rvox_train::TileEstimate,
+    cancel: CancelToken,
+    result: Receiver<String>,
+    message: Option<String>,
+}
+
+impl Drop for Estimate {
+    fn drop(&mut self) {
+        self.cancel.cancel();
+    }
+}
+
 /// State of the step.
 #[derive(Default)]
 pub(in crate::app) struct Screen {
     ui: MaskState,
     cache: cleanup::Cache,
+    estimate: Option<Estimate>,
     bars: Option<Bars>,
     /// The thresholds of the method for a volume.
     thresholds: Option<(u64, ThresholdMethod, Vec<u32>)>,
@@ -395,6 +410,7 @@ fn start(app: &mut RvoxApp, ctx: &egui::Context, rule: MaskRule, key: Key, then:
         return;
     }
     s.stop();
+    s.estimate = None;
     // The mask of another rule makes room.
     s.shown = None;
     s.held = None;
@@ -534,6 +550,7 @@ fn follow(app: &mut RvoxApp, ctx: &egui::Context) {
     app.analysis.mask.ui.resolution_um = scan_resolution(app);
     let s = &mut app.analysis.mask;
     if other_volume {
+        s.estimate = None;
         s.cache = cleanup::Cache::default();
         s.stop();
         s.shown = None;
@@ -752,6 +769,41 @@ fn view_of(app: &mut RvoxApp) -> MaskView {
     }
 }
 
+fn estimate_tiles(app: &mut RvoxApp, ui: &mut egui::Ui) {
+    let Some(plan) = app.analysis.train.model().0.and_then(rvox_train::TileEstimate::for_classifier) else { return };
+    let Some((_, key)) = present(app) else { return };
+    let s = &mut app.analysis.mask;
+    let Some(built) = s.whole(&key).cloned() else { return };
+    let serial = built.serial;
+    if s.estimate.as_ref().is_some_and(|e| (e.serial, e.plan) != (serial, plan)) {
+        s.estimate = None;
+    }
+    if let Some(job) = s.estimate.as_mut() {
+        if job.message.is_none() {
+            match job.result.try_recv() {
+                Ok(message) => job.message = Some(message),
+                Err(TryRecvError::Disconnected) => job.message = Some("The estimate stopped.".into()),
+                Err(TryRecvError::Empty) => ui.ctx().request_repaint_after(Duration::from_millis(150)),
+            }
+        }
+        if let Some(message) = &job.message {
+            ui.label(message);
+        } else if rvox_ui_help::tip(ui.button("Cancel estimate"), "mask.tiles.cancel").clicked() {
+            s.estimate = None;
+        }
+    } else if rvox_ui_help::tip(ui.add_enabled(s.job.is_none(), egui::Button::new("Estimate tile coverage")), "mask.tiles").clicked() {
+        let cache = s.cache.clone();
+        let (tx, result) = channel();
+        let cancel = CancelToken::new();
+        let token = cancel.clone();
+        std::thread::spawn(move || {
+            let message = cache.estimate(plan, &built, &token).unwrap_or_else(|e| e.to_string());
+            let _ = tx.send(message);
+        });
+        s.estimate = Some(Estimate { serial, plan, cancel, result, message: None });
+    }
+}
+
 /// The step Mask.
 pub(super) fn step(app: &mut RvoxApp, ui: &mut egui::Ui) {
     let view = view_of(app);
@@ -765,7 +817,10 @@ pub(super) fn step(app: &mut RvoxApp, ui: &mut egui::Ui) {
     }
     let action = mask_panel(ui, &view, &mut app.analysis.mask.ui);
     if view.why_not.is_none() {
-        rvox_ui_help::advanced(ui, "mask", |ui| mask_advanced(ui, &view, &mut app.analysis.mask.ui));
+        rvox_ui_help::advanced(ui, "mask", |ui| {
+            mask_advanced(ui, &view, &mut app.analysis.mask.ui);
+            estimate_tiles(app, ui);
+        });
     }
     let Some(action) = action else { return };
     let ctx = ui.ctx().clone();
