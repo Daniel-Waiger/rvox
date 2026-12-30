@@ -509,7 +509,7 @@ fn groups_are_added_to_classes_that_are_in_use_and_respect_the_brush() {
     labels_of_groups(&mut s).unwrap();
     let session = s.session.as_ref().unwrap();
     let names: Vec<&str> = session.classes().iter().map(|c| c.name.as_str()).collect();
-    assert_eq!(names, ["Particle", "Specimen", "Background", "Group 3", "Group 4"]);
+    assert_eq!(names, ["Particle", "Specimen", "Background", "Group 2", "Group 3"]);
     assert!(before.iter().all(|&([x, y, z], class)| session.labels().get(x, y, z) == class + 1), "painted voxels stay");
 }
 

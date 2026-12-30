@@ -21,7 +21,7 @@
 //! as classes.
 
 use crate::compute::Compute;
-use crate::groups::{GROUPS, Group, Proposal, clearness};
+use crate::groups::{GROUPS, Group, Proposal, clearness, first_name};
 use rayon::prelude::*;
 use rvox_cluster::{EMeans, Rng, emeans};
 use rvox_core::{BitMask, CancelToken, Dims, Error, FeatureKind, FeatureSet, IntensityWindow, Progress, Result, Volume, VoxelBox};
@@ -394,7 +394,7 @@ pub fn propose(r: &ProposeRequest, compute: &Compute, cancel: &CancelToken, prog
         .iter()
         .enumerate()
         .map(|(i, &j)| Group {
-            name: format!("Group {}", i + 1),
+            name: first_name(i),
             centres: vec![i as u8],
             share: (count[j] as f64 / points.len() as f64) as f32,
             grey: if count[j] > 0 { of(j) as f32 } else { 0.0 },

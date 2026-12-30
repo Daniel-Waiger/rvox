@@ -16,6 +16,11 @@ const FORMAT: u32 = 1;
 /// Smallest and largest number of groups that can be asked for.
 pub const GROUPS: (u32, u32) = (2, 8);
 
+/// The name of a group that the user did not name, from its place in the table (0 = the first).
+pub(crate) fn first_name(place: usize) -> String {
+    format!("Group {}", place + 1)
+}
+
 /// One group of the table: one centre, or several that the user merged.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Group {
@@ -62,7 +67,8 @@ impl Proposal {
     }
 
     /// Merge the groups with these places in the table into the first of them, which keeps its
-    /// name. False when there are not two.
+    /// name. The groups behind them move up, and those that the user did not name are named after
+    /// their new place. False when there are not two.
     pub fn merge(&mut self, places: &[usize]) -> bool {
         let mut places: Vec<usize> = places.iter().copied().filter(|&p| p < self.groups.len()).collect();
         places.sort_unstable();
@@ -70,6 +76,7 @@ impl Proposal {
         if places.len() < 2 {
             return false;
         }
+        let unnamed: Vec<bool> = self.groups.iter().enumerate().map(|(i, g)| g.name == first_name(i)).collect();
         for &p in places[1..].iter().rev() {
             let other = self.groups.remove(p);
             let first = &mut self.groups[places[0]];
@@ -83,6 +90,12 @@ impl Proposal {
             first.ticked |= other.ticked;
         }
         self.groups[places[0]].centres.sort_unstable();
+        let mut unnamed = unnamed.into_iter().enumerate().filter(|(i, _)| !places[1..].contains(i)).map(|(_, u)| u);
+        for (i, g) in self.groups.iter_mut().enumerate() {
+            if unnamed.next() == Some(true) {
+                g.name = first_name(i);
+            }
+        }
         true
     }
 
@@ -235,6 +248,7 @@ pub(crate) mod tests {
         assert!((own - 0.32).abs() < 1e-4 && (next - 13.52).abs() < 1e-3, "{own} {next}");
         assert_eq!(p.groups[0].name, "Group 1");
         assert!((p.groups[0].share - 0.8).abs() < 1e-6 && (p.groups[0].grey - 43.75).abs() < 1e-3);
+        assert_eq!(p.groups[1].name, "Group 2", "named after its new place");
         assert!(!p.merge(&[1]) && !p.merge(&[1, 1]) && !p.merge(&[0, 9]));
         // A channel without any spread does not count.
         p.width[1] = 0.0;

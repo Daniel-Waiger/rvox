@@ -274,6 +274,10 @@ pub struct Cli {
     /// Folder for the pictures, data and videos a tour writes (default: `tour-out`).
     #[arg(long, value_name = "DIR", requires = "tour")]
     pub tour_out: Option<PathBuf>,
+    /// Longest time of a tour in seconds; the program then stops with an error, also when its
+    /// window does not react. 0: no limit.
+    #[arg(long, value_name = "SECONDS", requires = "tour", default_value_t = crate::app::tour::watchdog::DEFAULT_TIMEOUT)]
+    pub tour_timeout: u64,
     /// Only parse and validate the tour script, then exit (no window).
     #[arg(long, requires = "tour")]
     pub tour_check: bool,

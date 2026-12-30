@@ -582,7 +582,8 @@ pub(super) fn window(app: &mut RvoxApp, ctx: &egui::Context) {
         return;
     }
     let view = view(app);
-    let at = rvox_ui_help::rect_of(ctx, "region.central").map_or(egui::pos2(20.0, 110.0), |r| r.left_top() + egui::vec2(14.0, 44.0));
+    // Below the legend of the 3-D view, above the scale bar.
+    let at = rvox_ui_help::rect_of(ctx, "region.central").map_or(egui::pos2(20.0, 600.0), |r| r.left_bottom() + egui::vec2(14.0, -44.0));
     let train = &mut app.analysis.train;
     let mut open = true;
     let action = propose_window(ctx, at, &mut open, &view, &mut train.propose.ui);

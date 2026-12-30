@@ -118,8 +118,9 @@ fn table(ui: &mut Ui, view: &ProposeView, state: &mut ProposeState, busy: bool, 
             tip(ui.label(share), "propose.share");
             tip(ui.label(short(f64::from(g.grey), 0)), "propose.grey");
             let mut name = g.name.clone();
-            let edit = egui::TextEdit::singleline(&mut name).id_salt(("propose_name", i)).desired_width(130.0);
-            if tip(place(ui.add_enabled(!busy, edit), "name", i), "propose.name").changed() {
+            let edit = egui::TextEdit::singleline(&mut name).id_salt(("propose_name", i));
+            let size = egui::vec2(140.0, ui.spacing().interact_size.y);
+            if tip(place(ui.add_enabled_ui(!busy, |ui| ui.add_sized(size, edit)).inner, "name", i), "propose.name").changed() {
                 *action = Some(ProposeAction::Rename(i, name));
             }
             let mut ticked = g.ticked;
@@ -200,11 +201,13 @@ pub fn propose_panel(ui: &mut Ui, view: &ProposeView, state: &mut ProposeState) 
 /// The title of the window.
 pub const PROPOSE_TITLE: &str = "Propose classes";
 
-/// The window "Propose classes". `at`: its place when it opens for the first time.
+/// The window "Propose classes". `at`: the place of its lower left corner when it opens for the first
+/// time.
 pub fn propose_window(ctx: &Context, at: egui::Pos2, open: &mut bool, view: &ProposeView, state: &mut ProposeState) -> Option<ProposeAction> {
     egui::Window::new(PROPOSE_TITLE)
         .open(open)
         .resizable(false)
+        .pivot(egui::Align2::LEFT_BOTTOM)
         .default_pos(at)
         .show(ctx, |ui| {
             ui.set_width((ctx.content_rect().width() - 40.0).clamp(200.0, 420.0));
