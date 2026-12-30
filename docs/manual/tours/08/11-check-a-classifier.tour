@@ -71,13 +71,13 @@ click train.check.strokes
 move win:0.2,0.75
 wait target train.check.confusion timeout=300
 wait 5
-# 10 | Highlight the Particle row and recall. | Recall 97 %.
+# 10 | Highlight the Particle row and recall. | Recall 86 %.
 caption "Recall: of the painted particle voxels, the share found."
-highlight text:"97 %" dur=7 wait=off
+highlight text:"86 %" dur=7 wait=off
 wait 8
-# 11 | Highlight precision. | Precision 80 %.
+# 11 | Highlight precision. | Precision 72 %.
 caption "Precision: of the voxels called Particle, the share right."
-highlight text:"80 %" dur=7 wait=off
+highlight text:"72 %" dur=7 wait=off
 wait 8
 # 12 | Highlight the table of answers. | Specimen voxels called Particle.
 caption "The lower table shows which class takes which voxels."
@@ -87,7 +87,7 @@ caption "It tests only voxels that you painted. Elsewhere, look yourself."
 wait 5.5
 # 13 | Highlight a warning. | Too few strokes.
 caption "A warning says when too few strokes are behind a number."
-highlight text:"Particle: too few for a sure number (2 strokes)." dur=6 wait=off
+highlight text:"Particle: too few for a sure number (73 voxels)." dur=6 wait=off
 wait 7
 # 14 | Open the project line, click `specimen_04`. Back to **2 Train**, slice 251. | The slice of the second region.
 caption "Fourth, and best: a region where it learned nothing."
@@ -168,9 +168,9 @@ click train.check.score
 move win:0.2,0.75
 wait gone train.check.cancel timeout=300
 wait 4
-# 18 | Highlight the result. | 95 % right.
+# 18 | Highlight the result. | 99 % right.
 caption "A score on a region that it never saw." pos=top
-highlight text:"specimen_04, neighbours off: 95 % right" dur=5 wait=off
+highlight text:"specimen_04, neighbours off: 99 % right" dur=5 wait=off
 wait 6
 # 19 | No action. | No change.
 caption "But few particle voxels: read the warning. Paint at difficult places too." pos=top
@@ -187,8 +187,8 @@ wait 2
 caption "A warning says that its grey values differ." pos=top
 highlight train.grey dur=6 wait=off
 wait 7
-caption "Look: SHEET" pos=top
-move slice.xy:0.35,0.50 dur=1.0
+caption "Look at the slice: almost the whole sheet is called Hair." pos=top
+move slice.xy:0.37,0.50 dur=1.0
 wait 5
 caption "The classifier never saw a sheet. Paint Specimen here before you trust it." pos=top
 wait 6

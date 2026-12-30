@@ -1,6 +1,5 @@
 # Video tutorial 16: Pick and count by hand. Script: scripts/16-pick-by-hand.md.
 # Run it through make.sh. Output: 16-pick-by-hand.mp4. State: no project; the scan open on the 3D view tab.
-# A DRAFT for RVox 0.4.0: it has never been run. See the UNVERIFIED comments and ../08/RECORDING.md.
 window 1600 900
 text-scale 1.2
 panels timeline=off
@@ -14,7 +13,7 @@ wait settled
 move win:0.62,0.93
 wait 3
 record start 16-pick-by-hand.mp4 fps=30 quality=60
-title "Pick and count by hand" sub="- Find a view that shows only the particles\n- Try the analysis without a project\n- Pick some particles, let the program find the others\n- Set the size limits and correct the clumps" dur=14
+title "Pick and count by hand" sub="- Find a view that shows only the particles\n- Try the analysis without a project\n- Pick some particles, let the program find the others\n- Set the size limits and look at the doubtful objects" dur=17
 
 # 1 | Before the recording: the sheet on the **3D view** tab. | The grey sheet.
 caption "This thin sheet carries particles as bright spots."
@@ -36,7 +35,6 @@ wait 0.7
 click text:"Isosurface"
 wait settled
 wait 1
-# UNVERIFIED: the first Window field of Colours shows "64" (0.25 of 255) and is the first text "64" on the screen.
 click text[1]:"64"
 key Ctrl+A
 type "204" rate=5
@@ -65,34 +63,37 @@ wait 0.8
 click count.pick.wand
 wait target status.tool timeout=5
 wait 3
-# 7 | Click three particles. | **3 particles**.
+# 7 | Click three particles. | **Picked by you** 3, but the number is 5.
 caption "Click three particles of a usual size."
 wait 1.2
-# UNVERIFIED: the three picks. They are converted from window points of the last recording; click real particles of middle size.
-click region.viewport@0.62,0.52
+click region.viewport@0.6711,0.5194
 wait 1.5
-click region.viewport@0.41,0.74
+click region.viewport@0.3176,0.6737
 wait 1.5
-click region.viewport@0.32,0.73
+click region.viewport@0.3523,0.7238
 move win:0.62,0.93
 wait 1
 highlight count.total dur=3 wait=off
 wait 3.5
-# 8 | **Find all like these**. | Many more objects.
+# 8 | No action. | 5, with 2 violet picks.
+caption "It says 5: two are larger than the upper limit, so they count as clumps."
+highlight count.lines dur=5 wait=off
+wait 6
+# 9 | **Find all like these**. | Many more objects.
 caption "Find all like these searches for similar objects."
 wait 1.5
 click count.pick.find
 move win:0.62,0.93
-wait target count.pick.find timeout=60
 wait 3
 wait settled
-highlight count.total dur=3 wait=off
-wait 4
-# 9 | Highlight **Found by the program**. | The number.
+wheel region.panel.side@0.5,0.5 20 dur=0.6
+move win:0.62,0.93
+wait 3
+# 10 | Highlight **Found by the program**. | The number.
 caption "Many are very small. Hairs or noise: nobody can tell."
-highlight count.lines dur=7 wait=off
-wait 8
-# 10 | Limits 28 and 90. | **In n clumps**.
+highlight count.lines dur=5 wait=off
+wait 6
+# 11 | Limits 28 and 90, then clear **Clump rule**. | 53, then 32.
 caption "Set the limits to 28 and 90 µm."
 wait 1
 click count.limit.min
@@ -105,56 +106,51 @@ key Ctrl+A
 type "90" rate=5
 key Enter
 move win:0.62,0.93
-wait 1.5
+wait 2.5
+caption "53, but 31 of them are an estimate from 10 large objects."
 highlight count.lines dur=4 wait=off
-wait 4
-# 11 | Step **5 Review**, click a clump. | It is selected.
-caption "In Review, violet clumps are large single particles."
+wait 5.1
+caption "Our particles differ in size. Open Advanced and clear Clump rule." pos=top
+wait 0.8
+click count.by-hand
+wait 0.6
+click advanced.count
+wait 0.6
+click count.clump-rule
+move win:0.62,0.93
+wait 2
+caption "Now 32: each object counts one time."
+highlight count.total dur=3 wait=off
+wait 3.5
+click advanced.count
+move win:0.62,0.93
+wait 0.5
+# 12 | Step **5 Review**, click the first row, `A`. | It is selected, then accepted.
+caption "Review lists objects near a limit, the least certain first."
 wait 1
 click region.section.review
-wait 1
-# UNVERIFIED: the text of the first clump row (ids follow from the picks).
-click text:"#30  clump ×2  ·  41 µm  ·  0.50"
-wait 5
-# 12 | **It is one** ten times. | No clump left.
-caption "Look at each and click It is one."
-wait 1.5
-# UNVERIFIED: the number of clumps in the queue.
-click count.review.one
-wait 1.1
-click count.review.one
-wait 1.1
-click count.review.one
-wait 1.1
-click count.review.one
-wait 1.1
-click count.review.one
-wait 1.1
-click count.review.one
-wait 1.1
-click count.review.one
-wait 1.1
-click count.review.one
-wait 1.1
-click count.review.one
-wait 1.1
-click count.review.one
 move win:0.62,0.93
+wait 4
+caption "Click a row to see the object. Press A to accept or R to reject."
+wait 1
+click text:"#56  particle  ·  28.1 µm  ·  0.52"
 wait 3
+key A
+wait 2.5
 # 13 | Step **4 Count**, highlight the number. | The count.
-caption "A tool marked 36 clear ones here. Compare them."
+caption "A tool marked 36 clear particles here, not a person. Compare the places."
 wait 0.8
 click region.section.count
 move win:0.62,0.93
 wait 1
-highlight count.total dur=6 wait=off
-wait 6
+highlight count.total dur=5 wait=off
+wait 5
 # 14 | No action. | No change.
-caption "Missed ones are mostly below the size limit."
-wait 6
+caption "29 of the 36 are in the count. Six of the others are too small for the limit."
+wait 9.4
 # 15 | No action. | No change.
 caption "Picking is fast for one scan. Many scans need a classifier."
-wait 7
+wait 6
 # 16 | Highlight **Export table...** and the grey **Save result**. | A reason below it.
 caption "Without a project, export the table. Saving needs one." pos=top
 wait 0.8

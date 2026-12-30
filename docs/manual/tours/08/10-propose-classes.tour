@@ -160,8 +160,12 @@ wait settled
 move win:0.2,0.4
 wait 4.5
 # 15 | Slice 60. | The middle of many hairs has the class Particle.
-caption "Look at slice 60. Many hairs here are called Particle. That is wrong."
+caption "Look at slice 60. Many hair centres are called Particle. That is wrong."
 slice xy 60
+hold ctrl
+wheel slice.xy:0.50,0.30 -2 dur=0.5
+release ctrl
+move win:0.2,0.4
 wait settled
 wait 5.5
 # 16 | Key `1`, seven short strokes of **Hair**, **Train now**. | The hairs have the class Hair.

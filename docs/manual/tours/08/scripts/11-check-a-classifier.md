@@ -32,18 +32,18 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 | 7 | No action. | It tests voxels next to the ones it learned from. (then) Neighbours are almost equal, so the test is easy. | No change. | 10 |
 | 8 | Open step **3 Check**. | Open step 3, Check: the honest check. | The step Check. | 6 |
 | 9 | Click **Check held-out strokes**. | Whole strokes are left out of training, then classified. | A table and warnings. | 9 |
-| 10 | Highlight the Particle row and recall. | Recall: of the painted particle voxels, the share found. | Recall 97 %. | 8 |
-| 11 | Highlight precision. | Precision: of the voxels called Particle, the share right. | Precision 80 %. | 8 |
-| 12 | Highlight the table of answers. | The lower table shows which class takes which voxels. | Specimen voxels called Particle. | 7 |
+| 10 | Highlight the Particle row and recall. | Recall: of the painted particle voxels, the share found. | Recall 86 %. | 8 |
+| 11 | Highlight precision. | Precision: of the voxels called Particle, the share right. | Precision 72 %. | 8 |
+| 12 | Highlight the table of answers. | The lower table shows which class takes which voxels. (then) It tests only voxels that you painted. Elsewhere, look yourself. | Specimen voxels called Particle. | 13 |
 | 13 | Highlight a warning. | A warning says when too few strokes are behind a number. | Too few strokes. | 7 |
 | 14 | Open the project line, click `specimen_04`. Back to **2 Train**, slice 251. | Fourth, and best: a region where it learned nothing. | The slice of the second region. | 14 |
-| 15 | **Paint**, radius 1.0, fourteen strokes. | Paint some strokes here. They are the right answers. | Strokes of four classes. | 37 |
-| 16 | Highlight the warning about the strokes. | These strokes test only. Keep Live update off. | **The classifier does not include the latest strokes...** | 7 |
+| 15 | **Paint**, radius 1.0, fifteen strokes. | Hide the prediction, so that it does not lead you. (then) Paint some strokes here. They are the right answers. | Strokes of four classes. | 45 |
+| 16 | Highlight the warning about the strokes. | These strokes only test. Keep Live update off, and ignore this warning. | **The classifier does not include the latest strokes...** | 11 |
 | 17 | Click `specimen_03`, step **3 Check**, choose `specimen_04`, **Score on this scan**. | Back on the first region, open Check. (then) Choose specimen_04 and click Score on this scan. | A score. | 18 |
-| 18 | Highlight the result. | A score on a region that it never saw. | 95 % right. | 6 |
-| 19 | No action. | Paint test strokes at difficult places too. | No change. | 6 |
-| 20 | Open `specimen_05`. | The third region is a thin sheet. (then) A warning says that its grey values differ. (then) The region holds no thick wall. The scan is the same. | The amber warning about grey values. | 20 |
-| 21 | Click **All scans**. | A warning is not proof. Find the reason, then look. | The column **Grey values**. | 11 |
+| 18 | Highlight the result. | A score on a region that it never saw. | 99 % right. | 6 |
+| 19 | No action. | But few particle voxels: read the warning. Paint at difficult places too. | No change. | 6 |
+| 20 | Open `specimen_05`. | The third region is a thin sheet. (then) A warning says that its grey values differ. (then) Look at the slice: almost the whole sheet is called Hair. (then) The classifier never saw a sheet. Paint Specimen here before you trust it. | The amber warning about grey values. | 26 |
+| 21 | Click **All scans**. | All scans shows this warning for each scan. Always look at the slices too. | The column **Grey values**. | 10 |
 
 ## Closing card
 
@@ -51,17 +51,15 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 
 ## Numbers
 
-"From the last recording" means the 0.3.0 videos. Read each number again in the new take.
-
-| What | Value | Mark |
+| What | Value | Where it was read |
 |---|---|---|
-| Out-of-bag | 100 % | from the last recording |
-| Held-out strokes | 96 % right; Particle recall 97 %, precision 72 % | from the last recording |
-| Score on specimen_04 | 95 % right | from the last recording |
-| Grey values | same (9 %) for specimen_04, differs (38 %) for specimen_05 | from the last recording |
+| Out-of-bag | 100 % | the step **2 Train** |
+| Held-out strokes | 98 % right; Particle: recall 86 %, precision 72 %, from 73 voxels | the step **3 Check** |
+| Score on `specimen_04` | 99 % right on 717 voxels, 48 of them Particle | the step **3 Check** |
+| Grey values | same (9 %) for `specimen_04`, differs (38 %) for `specimen_05` | the table **All scans** |
 
 ## Notes for the recorder
 
-- The numbers follow from the strokes of Tutorial 9. They can all change.
-- No caption states a number. The highlights name numbers of the last recording: change them after the trial.
+- Hide the prediction before you paint the test strokes. Else the painter follows its colours.
+- The score is good, but the third region shows that the classifier fails on a sheet: almost the whole sheet is Hair. Do not leave this out.
 - Run it on a copy of the project: the test strokes on `specimen_04` must not reach Tutorial 14.

@@ -1,19 +1,17 @@
 # Plan of the video tutorials (RVox 0.4.0)
 
 Eighteen videos. All are recorded again for the layout with three tabs. The scripts are in `scripts/`, one recording tour
-for each is beside this file, and `draft/08-tutorials.md` is the draft of the written chapter. `RECORDING.md` is the
-checklist for the recording job. `make.sh` records.
+for each is beside this file. `RECORDING.md` says how to record again. `make.sh` records.
 
-**State on 2026-12-30: text only.** No tour of this round has been run or checked with `--tour-check`. No video and no
-picture exists. Numbers in the scripts are from the 0.3.0 videos or are still to be measured. The videos and pictures in
-`docs/manual/video` and `docs/manual/img/08`, and the live chapter 8, are still those of 0.3.0.
+**State on 2026-12-30: recorded.** The videos are in `docs/manual/video`, the pictures in `docs/manual/img/08`, and the
+written chapter is `docs/manual/08-tutorials.md`. The full-quality recordings are kept outside the repository.
 
 `trial/` holds the trial tours of 0.3.0. They use the old layout and do not run now. `FINDINGS.md` is the record of the
 trials of 0.3.0.
 
 ## The set
 
-| No. | Tutorial | Length target | Old no. | Data | State at the start | Teaches |
+| No. | Tutorial | Length | Old no. | Data | State at the start | Teaches |
 |---|---|---|---|---|---|---|
 | 1 | [Look at a dataset](scripts/01-look-at-a-dataset.md) | 2:45 | 1 | `specimen_01` | none (the program has just started) | Open a scan, find a view, cut into it and step through slices. |
 | 2 | [Find your way](scripts/02-find-your-way.md) | 2:45 | new | `specimen_01` | the specimen open on the **3D view** tab | Tool rules, the status chip, Advanced folds, palettes, the run log and Save a report. |
@@ -26,7 +24,7 @@ trials of 0.3.0.
 | 9 | [Train a classifier](scripts/09-train-a-classifier.md) | 4:45 | 6 | project `particle_study`, `specimen_03` | the project after Tutorial 7 | Classes, painting, Live update, finding and correcting mistakes, saving a version. |
 | 10 | [Start from proposed classes](scripts/10-propose-classes.md) | 3:00 | new | project `particle_study`, `specimen_03` | a copy of the project after Tutorial 7 (not kept) | The program groups voxels with no painting and offers the groups as classes. |
 | 11 | [Check a classifier](scripts/11-check-a-classifier.md) | 4:40 | 7 | project `particle_study`, `specimen_03` to `specimen_05` | a copy of the project after Tutorial 9 (not kept) | By eye, by uncertainty, and by the honest check on strokes and on another region. |
-| 12 | [Use the neighbours](scripts/12-use-the-neighbours.md) | 3:45 | new | project `particle_study`, `specimen_03` | a copy of the project after Tutorial 9 (not kept) | Smooth the result and Second pass: when each helps and what it costs. |
+| 12 | [Use the neighbours](scripts/12-use-the-neighbours.md) | 3:45 | new | project `particle_study`, `specimen_03` | the project after Tutorial 7 with a classifier of few strokes (not kept) | Smooth the result and Second pass: when each helps, when a good score hides a bad picture, and the cure. |
 | 13 | [The prediction in 3D](scripts/13-prediction-in-3d.md) | 3:40 | 8 | project `particle_study`, `specimen_03` | a copy of the project after Tutorial 9 (not kept) | Colour the whole scan by class, show one class, look inside, export the masks. |
 | 14 | [Count with a classifier](scripts/14-count-with-a-classifier.md) | 4:30 | 9 | project `particle_study`, `specimen_03` | the project after Tutorial 9 | Count the class, the size and shape limits, what is missed, save the result. |
 | 15 | [Count all scans and review](scripts/15-review-a-count.md) | 4:30 | 10 | project `particle_study`, all 12 regions | the project after Tutorial 14, with `specimen_06` to `specimen_14` in `RVOX_ANALYSIS_ADD_SCAN` | Run on all scans, then decide about doubtful objects, and know what a review misses. |
@@ -34,7 +32,7 @@ trials of 0.3.0.
 | 17 | [Compare groups](scripts/17-compare-groups.md) | 4:40 | 12 | project `particle_study`, all 12 regions | the project after Tutorial 15 | Groups, the dot plot, what the test says and does not say, pairs, and the export. |
 | 18 | [Updates, sharing and speed](scripts/18-updates-sharing-speed.md) | 2:20 | 13 | project `particle_study` | the project after Tutorial 17, held open by a second program | Update and go back, open a project that is in use, run the speed test. |
 
-The targets add up to about 61 minutes. No video may be longer than 5:00. The old set had 41 minutes.
+No video is longer than 5:00.
 
 Tutorials 1 to 6 show the viewer. Tutorials 7 to 17 are one course about the analysis, in the order of the steps of the
 **Analysis** tab. Tutorial 18 stands alone. A person who has only a few bright objects can go from 1 to 16.
@@ -47,8 +45,11 @@ Tutorials 1 to 6 show the viewer. Tutorials 7 to 17 are one course about the ana
   and Use the neighbours (12). No tutorial was merged or split.
 - Tutorial 5 of the old set now starts on the start page of the **Analysis** tab, not in the **Project** menu.
 - Captions have 14 words or fewer. Counts that depend on the strokes are mostly shown with a highlight and not said.
-- Tutorial 10 is written from the description of a feature that is being built. If the feature is not in the release,
-  leave it out and renumber 11 to 18.
+- Tutorial 10 teaches the order that works on real data: first a mask, then **Propose** inside the mask.
+- Tutorials 8, 14, 15, 16 turn off the **Clump rule**: the particles differ in size, and with the rule on a large
+  particle counts as several. 0.3.0 had no switch for this.
+- Tutorial 12 starts from its own classifier with fewer strokes (`prepare/12-few-strokes.tour`). It shows a good score
+  with a bad picture, and then the cure.
 
 ## The example data
 
@@ -100,13 +101,15 @@ the program. The videos say so: a title card at the start, and the words "an exa
 
 1. Use a release build of the version that will be released.
 2. Window 1600 x 900. `text-scale 1.2`, 30 frames per second, quality 60.
-3. Opening card `dur=8`, closing card `dur=7`.
+3. A caption or a card stays until a voice has read it, and 0.3 seconds more. `../narration.py` checks this with the
+   measured speech in `speech.json`.
 4. A caption has 14 words or fewer and one idea. Use `pos=top` when the control is low in the window.
 5. Use folders with neutral names for projects and exports, for example `P:/tutorial`.
 6. Never show **Tools** > **Diagnostics...**, **Log...**, the log folder or a log file: they show full paths.
 7. No species, no names of parts of the body, no words of one use case, no maker or product of a scanner. Say particle,
    object, specimen, region, structure, hair, part with hairs, thin sheet.
-8. Every number that a caption or a highlight states is read again in the recording. When it differs, change the text,
+8. Look at the picture behind each score. When the picture is visibly wrong, correct the strokes or say it in a caption.
+9. Every number that a caption or a highlight states is read again in the recording. When it differs, change the text,
    not the picture.
 
 ## Project states
@@ -119,7 +122,8 @@ again alone.
 | 7 | no project | `after07` |
 | 8, 10 | `after07` | nothing (a copy) |
 | 9 | `after07` | `after09` |
-| 11, 12, 13 | `after09` | nothing (a copy) |
+| 11, 13 | `after09` | nothing (a copy) |
+| 12 | `after07`, then `prepare/12-few-strokes.tour` | nothing (a copy) |
 | 14 | `after09` | `after14` |
 | 15 | `after14`, with `specimen_06` to `specimen_14` added | `after15` |
 | 17 | `after15` | `after17` |
