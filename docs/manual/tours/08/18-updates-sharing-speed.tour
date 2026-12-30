@@ -61,7 +61,7 @@ wait 4
 caption "Or click Check for updates."
 wait 3
 # 9 | No action. | The menu.
-caption "It shows the changes before it installs, and keeps yours."
+caption "It shows the changes before it installs, and it keeps your old version."
 wait 7
 # 10 | Click **What's new...**. | The window.
 caption "What's new lists the changes of each version, offline."
