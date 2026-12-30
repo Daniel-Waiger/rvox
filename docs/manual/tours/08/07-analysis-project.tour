@@ -1,12 +1,11 @@
 # Video tutorial 7: Make an analysis project. Script: scripts/07-analysis-project.md.
 # Run it through make.sh. Output: 07-analysis-project.mp4. State: no project; the three scans are in RVOX_ANALYSIS_ADD_SCAN.
-# A DRAFT for RVox 0.4.0: it has never been run. See the UNVERIFIED comments and ../08/RECORDING.md.
 window 1600 900
 text-scale 1.2
 panels timeline=off
 wait 2
 record start 07-analysis-project.mp4 fps=30 quality=60
-title "Make an analysis project" sub="- What a project is and when you need one\n- The six steps of the Analysis tab\n- Check if a scan can show your objects\n- Plan the number of specimens" dur=8
+title "Make an analysis project" sub="- What a project is and when you need one\n- The six steps of the Analysis tab\n- Check if a scan can show your objects\n- Plan the number of specimens" dur=13.5
 
 # 1 | Click the tab **Analysis**. | The start page.
 caption "To count objects in many scans, open the Analysis tab."
@@ -16,7 +15,7 @@ wait 3.5
 # 2 | Highlight the three buttons. | The start page.
 caption "Without a project you can try the steps on one scan."
 highlight analysis.start.try dur=4
-wait 1
+wait 1.1
 caption "A project keeps your scans, groups, classifiers and results."
 highlight analysis.start.new dur=4
 wait 1
@@ -26,7 +25,6 @@ wait 5
 # 4 | Click **New project...**. | The window **New analysis project** with three scans.
 caption "Click New project."
 wait 1
-# UNVERIFIED: the button of the start page fills the list from RVOX_ANALYSIS_ADD_SCAN as the menu entry does.
 click analysis.start.new
 wait target project.new.create timeout=30
 move win:0.2,0.75
@@ -44,16 +42,16 @@ wait 3
 # 6 | Highlight **Add scans...** and the list. | Three scans.
 caption "Add scans lists the scan folders. Here three are listed."
 wait 1
-highlight project.new.add-scans dur=6 wait=off
-highlight text:"specimen_03" dur=6 wait=off
-highlight text:"specimen_04" dur=6 wait=off
-highlight text:"specimen_05" dur=6 wait=off
-wait 7
+highlight project.new.add-scans dur=2
+highlight text:"specimen_03" dur=1.3
+highlight text:"specimen_04" dur=1.3
+highlight text:"specimen_05" dur=1.3
+wait 0.5
 # 7 | No action. | No change.
 caption "These are three regions of one real scan."
 wait 4
 caption "Each voxel is 6.68 µm wide, at full resolution."
-wait 4
+wait 5.5
 # 8 | Highlight the question above the table. | The resolution table.
 caption "Can these scans show the particles that you want?"
 wait 0.8
@@ -71,9 +69,11 @@ wait 5
 # 10 | Point at the first small picture. | A few grey squares.
 caption "Three voxels across: the particle looks like noise."
 wait 0.8
-# UNVERIFIED: the place of the first of the three pictures below the table.
-move project.new.resolution@0.12,1.7 dur=1.0
-wait 6
+move project.new.resolution@0.12,1.6 dur=1.0
+move project.new.resolution@0.08,1.8 dur=0.7
+move project.new.resolution@0.13,1.9 dur=0.7
+move win:0.2,0.75
+wait 3
 # 11 | Type 60. | **Good**.
 caption "Type 60. Nine voxels lie across, and the answer is Good."
 wait 1.2
@@ -136,28 +136,24 @@ highlight region.datasets dur=4 wait=off
 wait 5
 # 19 | Highlight the project line and the marks. | The legend **L**, **S**, **R**.
 caption "The project line opens a scan with one click."
-highlight region.project dur=4 wait=off
+highlight region.section.project dur=4 wait=off
 wait 5
 caption "L: painted. S: has a result. R: reviewed."
 highlight project.legend dur=5 wait=off
 wait 6
-# 20 | Click the project line to fold it, then point at the six steps. | The steps 1 to 6.
+# 20 | Click the project line to fold it, then highlight the six steps. | The steps 1 to 6.
 caption "Then follow the steps: Mask, Train, Check, Count, Review, Compare."
 wait 0.8
 click region.section.project@0.3,0.5
 wait 1
-move region.section.mask dur=0.8
-wait 0.8
-move region.section.train dur=0.6
-wait 0.6
-move region.section.check dur=0.6
-wait 0.6
-move region.section.count dur=0.6
-wait 0.6
-move region.section.review dur=0.6
-wait 0.6
-move region.section.compare dur=0.6
-wait 2
+move win:0.2,0.75
+highlight region.section.mask dur=0.9
+highlight region.section.train dur=0.9
+highlight region.section.check dur=0.9
+highlight region.section.count dur=0.9
+highlight region.section.review dur=0.9
+highlight region.section.compare dur=0.9
+wait 1
 caption
-title "You know if your scans can show your particles, and you have a project." sub="Next: Tutorial 8, Mask and count" dur=7
+title "You know if your scans can show your particles, and you have a project." sub="Next: Tutorial 8, Mask and count" dur=8.5
 record stop
