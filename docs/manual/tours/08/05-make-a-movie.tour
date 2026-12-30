@@ -31,12 +31,16 @@ wait 1.5
 click flight.turntable
 wait 4.5
 # 4 | Click **Play**. | The volume turns.
-caption "Click Play. The volume turns one time around." pos=top
+caption "Click Play. The volume turns until you stop it." pos=top
 wait 0.8
 click flight.play
 wait 7.2
-# 5 | Click **Advanced**, **Clear**. | An empty timeline.
-caption "Open Advanced and click Clear to start over." pos=top
+# 5 | Click **Stop**, **&#124;<**, **Advanced**, **Clear**. | An empty timeline.
+caption "Click Stop. Open Advanced and click Clear to start over." pos=top
+wait 0.6
+click flight.play
+wait 1.2
+click flight.rewind
 wait 0.8
 click advanced.movie
 wait 0.6
@@ -76,7 +80,7 @@ wait settled
 wait 0.8
 click flight.add-key
 wait 3
-# 10 | **|<**, **Play**. | Cut, turn and light change smoothly.
+# 10 | **&#124;<**, **Play**. | Cut, turn and light change smoothly.
 caption "Play it. The program fills the views between the keyframes." pos=top
 wait 1
 click flight.rewind
