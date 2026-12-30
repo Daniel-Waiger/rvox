@@ -2455,6 +2455,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "rvox-cluster"
+version = "0.4.0"
+dependencies = [
+ "rvox-core",
+]
+
+[[package]]
 name = "rvox-core"
 version = "0.4.0"
 dependencies = [
