@@ -1,5 +1,6 @@
 //! A classifier that is ready to run on regions of a volume.
 
+use crate::changes::Changes;
 use crate::compute::Compute;
 use crate::groups::{Centres, Proposal};
 use crate::context::{context_features, margin, second_votes, votes_box};
@@ -50,8 +51,21 @@ pub struct Prediction {
     /// How unsure each answer is: 0 = clear, 1 = a tie between two classes. `None` when it
     /// was not computed (a very large region on the graphics card).
     pub uncertainty: Option<BlockF32>,
+    /// With "Use the neighbours": the class + 1 that the first pass alone gives each voxel (see
+    /// [`Changes`]); 0 where there is no class.
+    pub first: Option<BlockU8>,
     /// True when the whole region was computed on the graphics card.
     pub used_gpu: bool,
+}
+
+impl Prediction {
+    /// What the neighbours changed in a scan of `classes` classes; `None` when they are not used.
+    pub fn changes(&self, classes: usize) -> Option<Changes> {
+        let first = self.first.as_ref()?;
+        let mut out = Changes::new(classes);
+        out.add_box(VoxelBox::new([0; 3], first.size), &first.data, &self.labels.data);
+        Some(out)
+    }
 }
 
 /// The graphics card part of a predictor.
@@ -86,6 +100,8 @@ pub struct Predictor {
     tile_limit: Option<u32>,
     /// For a test: the card gives an error for a box of more voxels, as one without the memory.
     fail_above: Option<usize>,
+    /// For a measurement: see [`leave_changes_out`](Self::leave_changes_out).
+    pub(crate) uncounted: bool,
 }
 
 impl Predictor {
@@ -151,6 +167,7 @@ impl Predictor {
             warned: AtomicBool::new(false),
             tile_limit: None,
             fail_above: None,
+            uncounted: false,
         };
         if let Some((device, queue)) = &compute.gpu {
             if forest.num_classes > rvox_forest_gpu::MAX_CLASSES {
@@ -195,6 +212,7 @@ impl Predictor {
             warned: AtomicBool::new(false),
             tile_limit: None,
             fail_above: None,
+            uncounted: false,
         };
         if let Some((device, queue)) = &compute.gpu {
             match GpuFeatures::new(device, queue) {
@@ -222,6 +240,12 @@ impl Predictor {
         self.fail_above = Some(voxels);
     }
 
+    /// For a measurement: a run over a scan does not count what the neighbours changed.
+    #[doc(hidden)]
+    pub fn leave_changes_out(&mut self) {
+        self.uncounted = true;
+    }
+
     /// The error of [`fail_above`](Self::fail_above), when it is set.
     pub(crate) fn check_memory(&self, at: VoxelBox) -> Result<()> {
         match self.fail_above {
@@ -233,6 +257,15 @@ impl Predictor {
     /// How far the smoothing of this classifier reaches on each axis; all 0 without it.
     pub(crate) fn reach(&self) -> [u32; 3] {
         self.neighbours.reach(self.set.neighbourhood)
+    }
+
+    /// Something follows the first pass: smoothing, a second pass, or both.
+    pub(crate) fn uses_neighbours(&self) -> bool {
+        self.neighbours.smoothing() > 0 || self.second.is_some()
+    }
+
+    pub(crate) fn classes(&self) -> usize {
+        self.forest.num_classes as usize
     }
 
     /// How far around a voxel the second pass looks at the votes of the first one; all 0 without a
@@ -363,12 +396,12 @@ impl Predictor {
             return Err(Error::invalid(format!("region {region:?} is outside the volume {dims:?}")));
         }
         if region.is_empty() {
-            return Ok(Prediction { labels: Block::new(region.size), uncertainty: None, used_gpu: false });
+            return Ok(Prediction { labels: Block::new(region.size), uncertainty: None, first: None, used_gpu: false });
         }
         if let Some(groups) = &self.groups {
             return self.run_groups(groups, volume, region, cancel);
         }
-        if self.neighbours.smoothing() > 0 || self.second.is_some() {
+        if self.uses_neighbours() {
             return self.run_voted(volume, region, mask, cancel);
         }
         if let Some(gpu) = &self.gpu {
@@ -393,7 +426,7 @@ impl Predictor {
                 card.labels(volume, tiles, &self.set, self.window, cancel, |tile, of| paste(&mut labels, region, tile, &of.data))
             });
             match done {
-                Ok(()) if !tiles.is_empty() => return Ok(Prediction { labels, uncertainty: None, used_gpu: true }),
+                Ok(()) if !tiles.is_empty() => return Ok(Prediction { labels, uncertainty: None, first: None, used_gpu: true }),
                 Err(Error::Cancelled) => return Err(Error::Cancelled),
                 Ok(()) => self.fell_back(&Error::Gpu("the buffer limits of this device are too small for one tile".into())),
                 Err(e) => self.fell_back(&e),
@@ -407,7 +440,7 @@ impl Predictor {
             let of: Vec<u8> = (0..tile.voxels()).map(|v| groups.nearest(|c| features[c].data[v]).0).collect();
             paste(&mut labels, region, tile, &of);
         }
-        Ok(Prediction { labels, uncertainty: None, used_gpu: false })
+        Ok(Prediction { labels, uncertainty: None, first: None, used_gpu: false })
     }
 
     /// Write one log line for the first fallback of this predictor.
@@ -477,7 +510,7 @@ impl Predictor {
                 }
             })?;
         }
-        Ok(Prediction { labels, uncertainty: unsure, used_gpu: true })
+        Ok(Prediction { labels, uncertainty: unsure, first: None, used_gpu: true })
     }
 
     /// Run the forest over some boxes on the card and read them back with one wait. `each` takes
@@ -593,11 +626,32 @@ impl Predictor {
         let tiles = plan_tiles(region, side, fits)
             .ok_or_else(|| Error::invalid("the largest feature scale is too large, choose smaller scales"))?;
         let mut labels: BlockU8 = Block::new(region.size);
+        let mut first: BlockU8 = Block::new(region.size);
         let mut unsure: BlockF32 = Block::new(region.size);
+        let used_gpu = self.voted_tiles(volume, &tiles, mask, cancel, |tile, classes, of_first, u| {
+            paste(&mut labels, region, tile, &classes);
+            paste(&mut first, region, tile, &of_first);
+            paste(&mut unsure, region, tile, &u);
+        })?;
+        Ok(Prediction { labels, uncertainty: Some(unsure), first: Some(first), used_gpu })
+    }
+
+    /// The work of [`run_voted`](Self::run_voted) for some boxes, which must fit the card. `each`
+    /// takes for one box after the other the classes, the classes of the first pass and how unsure
+    /// they are. True: the card did all.
+    fn voted_tiles(
+        &self,
+        volume: &Volume,
+        tiles: &[VoxelBox],
+        mask: Option<&BitMask>,
+        cancel: &CancelToken,
+        mut each: impl FnMut(VoxelBox, Vec<u8>, Vec<u8>, Vec<f32>),
+    ) -> Result<bool> {
+        let reach = self.reach();
         let mut used_gpu = self.gpu.is_some();
         let _keep = self.gpu.as_ref().map(|g| g.features.keep_buffers());
         // The next batch is the last one.
-        let mut todo: Vec<Vec<VoxelBox>> = batches(&tiles, |t| self.vote_cost(grow(t, reach, volume.dims()))).into_iter().rev().map(<[_]>::to_vec).collect();
+        let mut todo: Vec<Vec<VoxelBox>> = batches(tiles, |t| self.vote_cost(grow(t, reach, volume.dims()))).into_iter().rev().map(<[_]>::to_vec).collect();
         while let Some(batch) = todo.pop() {
             cancel.check()?;
             let at: Vec<VoxelBox> = batch.iter().map(|&t| grow(t, reach, volume.dims())).collect();
@@ -628,11 +682,45 @@ impl Predictor {
             for (tile, votes) in batch.into_iter().zip(votes) {
                 cancel.check()?;
                 let (classes, u) = votes.smooth(tile, reach, mask);
-                paste(&mut labels, region, tile, &classes);
-                paste(&mut unsure, region, tile, &u);
+                each(tile, classes, votes.first_of(tile, mask), u);
             }
         }
-        Ok(Prediction { labels, uncertainty: Some(unsure), used_gpu })
+        Ok(used_gpu)
+    }
+
+    /// The classes of some small boxes, and those of the
+    /// first pass when the neighbours are used, with few waits for the card: for looks at many places
+    /// of a scan. Voxels outside the mask get the class 0.
+    pub(crate) fn classify_boxes(
+        &self,
+        volume: &Volume,
+        boxes: &[VoxelBox],
+        mask: Option<&BitMask>,
+        cancel: &CancelToken,
+        mut each: impl FnMut(VoxelBox, Vec<u8>, Option<Vec<u8>>),
+    ) -> Result<()> {
+        if self.uses_neighbours() {
+            return self.voted_tiles(volume, boxes, mask, cancel, |at, classes, first, _| each(at, classes, Some(first))).map(|_| ());
+        }
+        let mut cut = |at: VoxelBox, mut classes: Vec<u8>| -> Result<()> {
+            mask.map_or(Ok(()), |m| m.clear_outside(at, &mut classes))?;
+            each(at, classes, None);
+            Ok(())
+        };
+        if let Some(gpu) = &self.gpu
+            && let Some(forest) = &gpu.forest
+        {
+            let mut done: Vec<(VoxelBox, Vec<u8>)> = Vec::with_capacity(boxes.len());
+            let made = batches(boxes, |t| self.label_cost(t))
+                .into_iter()
+                .try_for_each(|b| self.forest_batch(gpu, forest, volume, b, false, cancel, |at, classes, _| done.push((at, classes))));
+            match made {
+                Ok(()) => return done.into_iter().try_for_each(|(at, classes)| cut(at, classes)),
+                Err(Error::Cancelled) => return Err(Error::Cancelled),
+                Err(e) => self.fell_back(&e),
+            }
+        }
+        boxes.iter().try_for_each(|&at| cut(at, self.run_cpu(volume, at, cancel)?.labels.data))
     }
 
     /// The votes of the last pass for the voxels of `at`, on the processor.
@@ -642,7 +730,10 @@ impl Predictor {
         let first = Votes::from_features(first_at, self.voting.as_ref().unwrap_or(&self.forest), &features);
         match &self.second {
             None => Ok(first),
-            Some(s) => second_votes(&first, &features, at, &s.context, &s.forest, mask, cancel),
+            Some(s) => {
+                let votes = second_votes(&first, &features, at, &s.context, &s.forest, mask, cancel)?;
+                Ok(Votes { first: Some(first.first_of(at, None)), ..votes })
+            }
         }
     }
 
@@ -699,7 +790,7 @@ impl Predictor {
             paste(&mut labels, region, tile, &classes.data);
             paste(&mut unsure, region, tile, &u.data);
         }
-        Ok(Prediction { labels, uncertainty: Some(unsure), used_gpu: false })
+        Ok(Prediction { labels, uncertainty: Some(unsure), first: None, used_gpu: false })
     }
 }
 

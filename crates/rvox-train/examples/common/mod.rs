@@ -213,3 +213,83 @@ pub fn strokes(d: Dims, of: &dyn Fn(u32, u32, u32) -> u8) -> Vec<([u32; 3], u8)>
     }
     out
 }
+
+/// The classes of [`hairs`].
+pub const HAIR_CLASSES: [&str; 4] = ["Particle", "Specimen", "Hair", "Background"];
+
+/// Rows of thin hairs on a specimen, with open air on the other side: the hairs lie along x between
+/// 60 and 200, 3 voxels across and 7 from middle to middle, so the gaps between them are background.
+/// A few bright particles lie in the specimen. Nothing of the scan is hard for one pass. A second
+/// pass that saw background in the open air only takes the gaps for hair. Gives the scan and the
+/// class (index in [`HAIR_CLASSES`]) of every voxel. Made for scans of 240 x 240 voxels.
+pub fn hairs(d: Dims, noise: i32) -> (Volume, Vec<u8>) {
+    let mut grey = vec![0u8; d.voxels()];
+    let mut class = vec![0u8; d.voxels()];
+    for (i, (g, c)) in grey.iter_mut().zip(&mut class).enumerate() {
+        let (x, y, z) = (i as u32 % d.x, i as u32 / d.x % d.y, i as u32 / (d.x * d.y));
+        let (mean, of) = hair_scene(x, y, z);
+        let h = hash(i as u64 + 991);
+        let n = if noise == 0 { 0 } else { ((h & 0xffff) as i32 % (2 * noise + 1) + (h >> 16) as i32 % (2 * noise + 1)) / 2 - noise };
+        *g = (mean + n).clamp(0, 255) as u8;
+        *c = of;
+    }
+    (Volume::from_u8(d, [1.0; 3], grey).unwrap(), class)
+}
+
+/// Grey value and class of a voxel of [`hairs`].
+fn hair_scene(x: u32, y: u32, z: u32) -> (i32, u8) {
+    // Particles of 9 voxels across, one in each cell of 40 of the specimen.
+    let c = |v: u32| (v % 40) as i32 - 20;
+    if x < 56 && c(x).pow(2) + c(y).pow(2) + c(z).pow(2) <= 20 {
+        return (225, 0);
+    }
+    if x < 60 {
+        return (150, 1);
+    }
+    // The hairs, bent a little; each second layer is moved by half a gap.
+    let bend = (3.0 * (x as f32 / 30.0).sin()).round() as i32;
+    let (row, layer) = (y as i32 + bend, z as i32 / 7);
+    let (a, b) = ((row + if layer % 2 == 0 { 0 } else { 3 }).rem_euclid(7) - 3, z as i32 % 7 - 3);
+    if x < 200 && (30..210).contains(&y) && a * a + b * b <= 2 {
+        return (110, 2);
+    }
+    (30, 3)
+}
+
+/// A few strokes as a user paints them on slice `z` of [`hairs`]: on particles, in the specimen,
+/// along hairs, and two for the background in the open air. `gaps`: some between the hairs too.
+/// `z % 7` should be 3, a slice through the middle of a layer of hairs.
+pub fn hair_strokes(z: u32, gaps: bool) -> Vec<([u32; 3], u8)> {
+    let mut out = Vec::new();
+    let mut line = |from: [u32; 2], to: [u32; 2], half: u32, class: u8| {
+        let steps = from[0].abs_diff(to[0]).max(from[1].abs_diff(to[1])).max(1);
+        for s in 0..=steps {
+            let at = |a: usize| (from[a] as i64 + (i64::from(to[a]) - i64::from(from[a])) * i64::from(s) / i64::from(steps)) as u32;
+            for v in at(1).saturating_sub(half)..=at(1) + half {
+                for u in at(0).saturating_sub(half)..=at(0) + half {
+                    // The brush follows its class, as a careful user does.
+                    if hair_scene(u, v, z).1 == class && !out.contains(&([u, v, z], class)) {
+                        out.push(([u, v, z], class));
+                    }
+                }
+            }
+        }
+    };
+    for y in [20, 60, 100, 140] {
+        line([19, y], [21, y], 2, 0);
+    }
+    for y in [38, 78, 118, 158] {
+        line([8, y], [48, y], 2, 1);
+    }
+    for y in [45, 73, 101, 129] {
+        line([80, y], [130, y], 2, 2);
+    }
+    line([215, 40], [215, 90], 3, 3);
+    line([225, 130], [225, 190], 3, 3);
+    if gaps {
+        for y in [52, 80, 108, 136] {
+            line([140, y], [180, y], 2, 3);
+        }
+    }
+    out
+}

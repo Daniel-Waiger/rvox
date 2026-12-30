@@ -1076,6 +1076,7 @@ fn finish_count(app: &mut RvoxApp, done: CountJob, result: rvox_core::Result<Cou
         table.set_counted_class(&old.table.summary().counted_class.clone());
         let before = old.table.summary();
         table.set_neighbours(before.second_pass, before.smoothing);
+        table.set_changed(before.changed, &before.changed_most);
         // The label file stays with the new table, and so do the decisions of the user.
         temp = old.temp;
         old.temp = false;
@@ -1959,6 +1960,10 @@ fn method_line(s: &Screen, chosen: Option<&str>) -> String {
             let made = match (o.table.summary().second_pass, o.table.summary().smoothing) {
                 (false, 0) => made,
                 (second, radius) => format!("{made}, {}", rvox_core::neighbours_words(second, radius)),
+            };
+            let made = match super::train::changed_words(o.table.summary()) {
+                Some(words) => format!("{made}: {words}"),
+                None => made,
             };
             let made = match rvox_core::ThresholdRule::from_text(&o.mask) {
                 Some(rule) if matches!(o.method, Some(Method::Mask)) => format!("{made} ({})", rule.words()),

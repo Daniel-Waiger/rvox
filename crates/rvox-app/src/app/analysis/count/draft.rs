@@ -140,6 +140,8 @@ fn build(app: &RvoxApp, home: &Home) -> Option<Draft> {
         counted_class: o.table.summary().counted_class.clone(),
         smoothing: o.table.summary().smoothing,
         second_pass: o.table.summary().second_pass,
+        changed: o.table.summary().changed,
+        changed_most: o.table.summary().changed_most.clone(),
         tiling_line: o.tiling_line.clone(),
         table: TableDraft::of(&o.table),
         dropped: o.dropped.clone(),
@@ -289,6 +291,7 @@ fn put_back(app: &mut RvoxApp, ctx: &egui::Context, home: &Home, draft: &Draft) 
         let mut table = c.table.table(&rules, &name)?;
         table.set_counted_class(&c.counted_class);
         table.set_neighbours(c.second_pass, c.smoothing);
+        table.set_changed(c.changed, &c.changed_most);
         if !same {
             table.apply_rules(&rules);
         }

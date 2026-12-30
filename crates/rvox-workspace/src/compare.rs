@@ -140,6 +140,8 @@ pub struct ComparePoint {
     pub version: u32,
     /// The class that was counted; empty for picked objects and when it was not recorded.
     pub class: String,
+    /// Share of the voxels whose class the neighbours changed; `None`: not used or not recorded.
+    pub changed: Option<f64>,
 }
 
 impl ComparePoint {
@@ -291,6 +293,7 @@ impl Workspace {
             method: result.classifier_name.clone(),
             version: result.classifier_version,
             class: summary.counted_class,
+            changed: summary.changed,
         })
     }
 

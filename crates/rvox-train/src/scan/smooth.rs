@@ -24,7 +24,7 @@ struct Params {
 }
 
 /// The bits of the voxels of `at`, x fastest, 32 in a word.
-fn mask_bits(mask: &BitMask, at: VoxelBox) -> Vec<u32> {
+pub(super) fn mask_bits(mask: &BitMask, at: VoxelBox) -> Vec<u32> {
     let [ox, oy, oz] = at.origin;
     let [sx, sy, sz] = at.size;
     let mut words = vec![0u32; at.voxels().div_ceil(32)];

@@ -11,7 +11,10 @@
 //!
 //! `ways` is a list of: `file` (one card, tiles from the processor, to a file), `file2` (all
 //! cards), `picture` (one card, from the volume texture into the overlay), `picture2` (all
-//! cards), `both2` (all cards, picture and file: the 3-D view of the program).
+//! cards), `both2` (all cards, picture and file: the 3-D view of the program), `count` and `count2`
+//! (no labels leave the card: the step Check counts what the neighbours changed).
+//!
+//! `uncounted`: do not compare the first pass with the result, to see what that costs.
 
 mod common;
 
@@ -79,13 +82,16 @@ fn main() {
     let file = folder.join("labels.rvseg");
     let mut renderer = VolumeRenderer::new(&g.device, &g.queue, wgpu::TextureFormat::Rgba8UnormSrgb).unwrap();
     for way in text("ways=").unwrap_or("file,file2,picture,picture2,both2").split(',') {
-        let shows = !way.starts_with("file");
+        let shows = !way.starts_with("file") && !way.starts_with("count");
         if shows && !renderer.has_volume() {
             renderer.set_volume(&g.device, &g.queue, &volume).unwrap();
         }
         let mut p = Predictor::new(&classifier, if way.ends_with('2') { &all } else { &one }, IntensityWindow::default()).unwrap();
         if let Some(side) = text("side=").and_then(|v| v.parse().ok()) {
             p.set_tile_limit(side);
+        }
+        if has("uncounted") {
+            p.leave_changes_out();
         }
         for run in 0..value("runs=", 3) {
             let show = shows.then(|| {
@@ -94,13 +100,16 @@ fn main() {
             });
             let whole = VoxelBox::of_dims(d);
             let focus = Focus::new(whole, [d.x as f32 / 2.0, d.y as f32 / 2.0, d.z as f32]);
-            let request = ScanRequest { volume: &volume, region: whole, file: (!way.starts_with("picture")).then_some(&file), show: show.as_ref(), focus: shows.then_some(&focus) };
+            let request = ScanRequest { volume: &volume, region: whole, file: (!way.starts_with("picture") && !way.starts_with("count")).then_some(&file), show: show.as_ref(), focus: shows.then_some(&focus) };
             let inside = mask.as_ref().map(|mask| Inside { mask, skipped: None });
             let r = classify_scan_inside(&p, request, LabelReduction::new(1), inside, &CancelToken::new(), None).unwrap();
             println!(
                 "{way:<9} run {run}: {:>6.2} s, {:>6.1} Mvoxel/s, first tile {:.3} s, {} cards, {} of {} tiles from the texture, {} skipped",
                 r.seconds, d.voxels() as f64 / f64::from(r.seconds) / 1e6, r.first_seconds, r.cards, r.from_texture, r.tiles, r.skipped
             );
+            if let Some(c) = r.changes.filter(|_| run == 0) {
+                println!("          {:.2} % changed", c.share() * 100.0);
+            }
         }
     }
     if has("preview") {

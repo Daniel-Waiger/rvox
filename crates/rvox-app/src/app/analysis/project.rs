@@ -1344,6 +1344,7 @@ fn table_row(row: &ScanRow, factors: &[FactorView], voxel_known: bool) -> ScanRo
             Some((_, version)) => format!("v{version}"),
             None => String::new(),
         },
+        changed: row.summary.as_ref().and_then(|s| Some((s.changed?, s.changed_most.clone()))),
         count: row.summary.as_ref().map(|s| s.total),
         draft: row.draft,
         review: review_mark(row.review, row.summary.as_ref().map_or(0, |s| s.to_review)),

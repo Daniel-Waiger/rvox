@@ -816,6 +816,14 @@ pub struct ResultSummary {
     /// The classes were made with a second pass.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub second_pass: bool,
+    /// Share (0 to 1) of the voxels whose class "Use the neighbours" changed, against the first pass
+    /// alone. `None`: not used, or not recorded.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub changed: Option<f64>,
+    /// The largest of these changes in words, for example "Background → Hair 27 %"; empty without
+    /// one.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub changed_most: String,
     /// A person looked at the count as a whole and said that it is right. This is how a
     /// count without any doubtful object becomes "reviewed".
     pub checked: bool,

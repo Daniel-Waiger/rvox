@@ -402,6 +402,7 @@ pub fn run_count(input: CountInput, cancel: &CancelToken, progress: &CountProgre
     let voxel = volume.spacing_um().into_iter().fold(f64::INFINITY, f64::min);
     let mut used_gpu = false;
     let mut class_list = None;
+    let mut changes = None;
     if let Some(folder) = labels.parent().filter(|_| classifier.is_some() || mask.is_some()) {
         std::fs::create_dir_all(folder).map_err(|e| rvox_core::Error::io(folder, e))?;
     }
@@ -421,7 +422,9 @@ pub fn run_count(input: CountInput, cancel: &CancelToken, progress: &CountProgre
         let window = feature_window();
         let predictor = Predictor::new(&classifier, &crate::app::analysis::with_all_cards(compute), window)?;
         let inside = mask.as_deref().map(|mask| Inside { mask, skipped: Some(&progress.skipped) });
-        used_gpu = classify_volume_inside(&predictor, &volume, &labels, inside, cancel, Some(&progress.classify))?.used_gpu;
+        let run = classify_volume_inside(&predictor, &volume, &labels, inside, cancel, Some(&progress.classify))?;
+        used_gpu = run.used_gpu;
+        changes = run.changes;
         neighbours = classifier.neighbours;
         class_list = Some(classifier.classes);
     }
@@ -477,6 +480,11 @@ pub fn run_count(input: CountInput, cancel: &CancelToken, progress: &CountProgre
         result.table.set_counted_class(&class.name);
     }
     result.table.set_neighbours(neighbours.second_pass(), neighbours.smoothing());
+    if let Some(c) = &changes {
+        let most = c.moves().first().map(|m| crate::app::analysis::train::move_words(class_list.as_deref().unwrap_or_default(), m));
+        result.table.set_changed(Some(c.share()), &most.unwrap_or_default());
+        log::info!("use the neighbours: {}", crate::app::analysis::train::changed_words(result.table.summary()).unwrap_or_default());
+    }
     Ok(CountOutput { result, settings, settings_made, used_gpu })
 }
 
