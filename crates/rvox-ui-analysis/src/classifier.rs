@@ -93,6 +93,8 @@ pub enum ClassifierAction {
     RecolorClass(usize, [u8; 3]),
     /// Remove the class; its painted voxels are erased.
     RemoveClass(usize),
+    /// Open the window "Propose classes".
+    Propose,
     Undo,
     Redo,
 }
@@ -171,6 +173,9 @@ fn class_list(ui: &mut Ui, view: &ClassifierView, state: &mut ClassifierState, a
         }
         if write_control(ui, active.is_some(), egui::Button::new("Remove"), "train.class.remove").clicked() {
             state.confirm_remove = Some(state.active);
+        }
+        if tip(ui.button("Propose classes..."), "train.class.propose").clicked() {
+            *action = Some(ClassifierAction::Propose);
         }
     });
     if let Some(i) = state.confirm_remove {

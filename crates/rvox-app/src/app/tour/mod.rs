@@ -1037,6 +1037,7 @@ impl Tour {
             ("crop-save", "crop_save"),
             ("crop-done", "crop_done"),
             ("load-options", "Load options"),
+            ("propose", rvox_ui_analysis::PROPOSE_TITLE),
         ] {
             // egui makes the id of a window from the text of its title atoms; the crop windows set
             // their own id.

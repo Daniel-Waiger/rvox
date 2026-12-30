@@ -1,6 +1,6 @@
 //! A prediction of the built-in phantom goes to files and comes back.
 
-use super::super::job::{Work, classify};
+use super::super::job::{Rule, Work, classify};
 use super::*;
 use rvox_core::{FeatureKind, IntensityWindow, Neighbourhood, Volume, phantom};
 use rvox_train::{Compute, Focus, Session, feature_set_um};
@@ -40,7 +40,7 @@ fn predicted_in(volume: &Volume, folder: &Path, region: VoxelBox) -> (PathBuf, V
     let labels = folder.join("labels.rvseg");
     let work = Work {
         volume: volume.clone(),
-        classifier,
+        rule: Rule::Classifier(Box::new(classifier)),
         compute: Compute::cpu(),
         path: labels.clone(),
         inside: None,

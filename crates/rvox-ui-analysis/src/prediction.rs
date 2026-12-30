@@ -37,6 +37,9 @@ pub struct PredictionResultView {
     pub part: Option<String>,
     /// The run was stopped before its end: the result cannot be exported.
     pub unfinished: bool,
+    /// The colours are the groups of a proposal, not the classes of a classifier. They cannot be
+    /// exported: a group is not a class until the user checks it.
+    pub groups: bool,
     pub classes: Vec<PredictionClassView>,
 }
 
@@ -112,7 +115,7 @@ pub fn prediction_panel(ui: &mut Ui, view: &PredictionView, state: &mut Predicti
     if only && let Some(clip) = &view.clip {
         ui.add(egui::Label::new(egui::RichText::new(clip).weak().small()).wrap());
     }
-    let label = if view.result.is_some() { "Make the prediction again" } else { "Show prediction in 3D" };
+    let label = if view.result.as_ref().is_some_and(|r| !r.groups) { "Make the prediction again" } else { "Show prediction in 3D" };
     let can_run = view.ready && view.run.is_none();
     if tip(ui.add_enabled(can_run, egui::Button::new(label)), "predict.run").clicked() {
         action = Some(PredictionAction::Run);
@@ -149,10 +152,11 @@ pub fn prediction_panel(ui: &mut Ui, view: &PredictionView, state: &mut Predicti
         let running = view.run.is_some();
         let line = (!running || !result.current).then(|| ui.horizontal_top(|ui| {
             icon(ui, if result.current { Icon::Check } else { Icon::Warn });
-            let text = if result.current {
-                "Current: made with the classifier in force."
-            } else {
-                "Not current: the classifier or the mask changed after this prediction was made."
+            let text = match (result.groups, result.current) {
+                (false, true) => "Current: made with the classifier in force.",
+                (false, false) => "Not current: the classifier or the mask changed after this prediction was made.",
+                (true, true) => "Groups of \"Propose classes\". They are not classes of a classifier, so they cannot be exported.",
+                (true, false) => "Not current: the proposed groups or the mask changed after this picture was made.",
             };
             ui.add(egui::Label::new(text).wrap());
         }));
@@ -164,11 +168,11 @@ pub fn prediction_panel(ui: &mut Ui, view: &PredictionView, state: &mut Predicti
 
     // The choice of the colours matters only when there are two things to choose from, or
     // when the colours of the prediction can be turned off.
-    if view.result.is_some() {
+    if let Some(groups) = view.result.as_ref().map(|r| r.groups) {
         ui.add_space(4.0);
         ui.horizontal_wrapped(|ui| {
             tip(ui.label("Colours in 3D"), "predict.layer");
-            for (choice, text) in [(OverlayChoice::Prediction, "Prediction"), (OverlayChoice::Objects, "Objects"), (OverlayChoice::Off, "None")] {
+            for (choice, text) in [(OverlayChoice::Prediction, if groups { "Groups" } else { "Prediction" }), (OverlayChoice::Objects, "Objects"), (OverlayChoice::Off, "None")] {
                 let enabled = choice != OverlayChoice::Objects || view.has_objects;
                 if tip(ui.add_enabled(enabled, egui::Button::selectable(view.layer == choice, text)), "predict.layer").clicked() {
                     action = Some(PredictionAction::Choose(choice));
@@ -191,7 +195,7 @@ pub fn prediction_panel(ui: &mut Ui, view: &PredictionView, state: &mut Predicti
             tip(ui.label("Opacity"), "predict.opacity");
             tip(ui.add(egui::Slider::new(&mut state.opacity, 0.05..=1.0).fixed_decimals(2)), "predict.opacity");
         });
-        if tip(ui.add_enabled(view.export.is_none() && view.run.is_none() && !result.unfinished, egui::Button::new("Export prediction...")), "predict.export").clicked() {
+        if !result.groups && tip(ui.add_enabled(view.export.is_none() && view.run.is_none() && !result.unfinished, egui::Button::new("Export prediction...")), "predict.export").clicked() {
             action = Some(PredictionAction::Export);
         }
     }

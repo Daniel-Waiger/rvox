@@ -26,7 +26,7 @@ use super::super::RvoxApp;
 use super::count;
 use egui::Color32;
 use export::{ExportSpec, Exported};
-use job::{LabelFile, Slab, Work};
+use job::{LabelFile, Rule, Slab, Work};
 use rvox_core::{CancelToken, ClassDef, Dims, Progress, VoxelBox};
 use rvox_render::{OverlayStyle, OverlayTexture};
 use rvox_train::{Focus, ScanRun, Show};
@@ -84,6 +84,8 @@ struct Made {
     mask: String,
     /// Tiles without a voxel of the mask.
     skipped: u32,
+    /// These are the groups of "Propose classes": `model_rev` is the number of the proposal.
+    groups: bool,
     /// The classes of that classifier.
     classes: Vec<ClassDef>,
     /// Name and version of that classifier, when it is a stored one.
@@ -133,6 +135,14 @@ enum Owner {
     Mask,
 }
 
+/// What gives the voxels their colour.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Source {
+    Classifier,
+    /// The groups of "Propose classes".
+    Groups,
+}
+
 /// State of the 3-D prediction.
 #[derive(Default)]
 pub(in crate::app) struct Screen {
@@ -159,7 +169,7 @@ pub(in crate::app) struct Screen {
     folder: Option<Receiver<Option<PathBuf>>>,
     message: Option<String>,
     /// "Show in 3D" was clicked before the scan was on the graphics card: start when it is.
-    wanted: bool,
+    wanted: Option<Source>,
     /// Number of temporary label files made.
     runs: u32,
 }
@@ -183,6 +193,11 @@ impl Screen {
         self.result.as_ref().is_none_or(|m| m.region == VoxelBox::of_dims(m.dims))
     }
 
+    /// The result is that of proposed groups.
+    fn is_groups(&self) -> bool {
+        self.result.as_ref().is_some_and(|m| m.groups)
+    }
+
     fn layer(&self) -> OverlayChoice {
         self.chooser.layer(self.result.is_some())
     }
@@ -197,7 +212,7 @@ impl Screen {
 
     /// Stop the classification and the sending and forget the result.
     fn drop_result(&mut self) {
-        self.wanted = false;
+        self.wanted = None;
         self.stop_run();
         self.upload = None;
         self.on_gpu = false;
@@ -233,16 +248,19 @@ fn on_card(app: &RvoxApp) -> bool {
 }
 
 /// Why a prediction cannot be made now.
-fn why_not(app: &RvoxApp) -> Option<&'static str> {
+fn why_not(app: &RvoxApp, source: Source) -> Option<&'static str> {
+    let classifier = source == Source::Classifier;
     if app.state.volume.is_none() {
         Some("Open a scan first.")
     } else if app.state.preview_only {
         Some("Wait until the scan has loaded completely.")
     } else if !on_card(app) {
         Some("Wait until the scan is on the graphics card.")
-    } else if app.analysis.train.model().0.is_none() {
+    } else if !classifier && app.analysis.train.proposal().is_none() {
+        Some("Propose groups first.")
+    } else if classifier && app.analysis.train.model().0.is_none() {
         Some("Train a classifier first: paint some voxels of two classes or more on the slices.")
-    } else if let Some(why) = app.analysis.train.not_ready() {
+    } else if let Some(why) = app.analysis.train.not_ready().filter(|_| classifier) {
         Some(why)
     } else if app.analysis.batch.is_running() || (count::job::count_running() && app.analysis.predict.run.is_none()) {
         Some("Wait until the count has ended.")
@@ -281,14 +299,29 @@ fn focus_of(app: &RvoxApp, volume: &rvox_core::Volume) -> (VoxelBox, [f32; 3]) {
 
 /// Classify the scan, or the part of it in the clip box, in a thread. The picture fills
 /// meanwhile.
-fn start(app: &mut RvoxApp, ctx: &egui::Context) {
-    if why_not(app).is_some() || app.analysis.predict.run.is_some() {
+fn start(app: &mut RvoxApp, ctx: &egui::Context, source: Source) {
+    if why_not(app, source).is_some() || app.analysis.predict.run.is_some() {
         return;
     }
     let Some(volume) = app.state.volume.clone() else { return };
-    let (Some(model), model_rev, _) = app.analysis.train.model() else { return };
-    let model = model.clone();
-    let classifier = app.analysis.classifier.as_ref().filter(|(_, c)| c.same_answers(&model)).map(|(r, _)| (r.name.clone(), r.version));
+    let mut classifier = None;
+    let (mut inside, mask_rev) = (app.analysis.mask.inside(), app.analysis.mask.rev());
+    let (rule, model_rev, classes, neighbours, class_rank) = match source {
+        Source::Classifier => {
+            let (Some(model), rev, _) = app.analysis.train.model() else { return };
+            let model = model.clone();
+            classifier = app.analysis.classifier.as_ref().filter(|(_, c)| c.same_answers(&model)).map(|(r, _)| (r.name.clone(), r.version));
+            let rank = rank_of_classes(&model.classes, app.analysis.classes_of(&model));
+            (Rule::Classifier(Box::new(model.clone())), rev, model.classes, model.neighbours, rank)
+        }
+        Source::Groups => {
+            // The mask that the groups were found in, not the one of the training.
+            let Some((proposal, mask, rev)) = app.analysis.train.proposal() else { return };
+            inside = mask;
+            let shares: Vec<f32> = proposal.groups.iter().map(|g| g.share).collect();
+            (Rule::Groups(Box::new(proposal)), rev, app.analysis.train.groups_as_classes(), Default::default(), rank_of_groups(&shares))
+        }
+    };
     let compute = super::compute(app);
     let dims = volume.dims();
     let (clip, near) = focus_of(app, &volume);
@@ -299,9 +332,7 @@ fn start(app: &mut RvoxApp, ctx: &egui::Context) {
     app.analysis.predict.chooser.prediction_made();
     app.analysis.count.orbit();
     hand_over(app, Owner::Prediction);
-    let (inside, mask_rev) = (app.analysis.mask.inside(), app.analysis.mask.rev());
     let mask_words = app.analysis.mask.in_words().filter(|_| inside.is_some()).map_or_else(String::new, |(w, _)| w.to_string());
-    let class_rank = rank_of_classes(&model.classes, app.analysis.classes_of(&model));
     let Some(g) = app.gpu.as_mut() else { return };
     // The old overlay goes first: a card may not have room for two (one byte for each voxel).
     g.renderer.clear_overlay();
@@ -334,10 +365,11 @@ fn start(app: &mut RvoxApp, ctx: &egui::Context) {
         mask_rev,
         mask: mask_words,
         skipped: 0,
-        classes: model.classes.clone(),
+        groups: source == Source::Groups,
+        classes,
         rank: class_rank,
         classifier,
-        neighbours: model.neighbours,
+        neighbours,
         region,
         coverage: Coverage::Stopped(0.0),
         device: String::new(),
@@ -350,12 +382,13 @@ fn start(app: &mut RvoxApp, ctx: &egui::Context) {
     let (stop, report, ctx) = (cancel.clone(), progress.clone(), ctx.clone());
     let file = made.file.clone();
     let skipped = Arc::new(AtomicU32::new(0));
-    let work = Work { volume, classifier: model, compute, path, region, inside, skipped: skipped.clone(), show, reduce, focus: focus.clone() };
+    let work = Work { volume, rule, compute, path, region, inside, skipped: skipped.clone(), show, reduce, focus: focus.clone() };
     let thread = std::thread::spawn(move || {
         // The file is deleted only after this thread has stopped writing it.
         let _file = file;
         let d = work.volume.dims();
-        let job = rvox_session::Job::start(format!("prediction in 3D of a scan of {} x {} x {} voxels", d.x, d.y, d.z));
+        let what = if source == Source::Groups { "proposed groups" } else { "prediction" };
+        let job = rvox_session::Job::start(format!("{what} in 3D of a scan of {} x {} x {} voxels", d.x, d.y, d.z));
         let done = job::classify(work, &stop, &report);
         match &done {
             Ok(r) => job.ok(format!("{} voxels, {}", r.voxels, if r.complete { "complete" } else { "not complete" })),
@@ -426,15 +459,17 @@ fn finish_run(app: &mut RvoxApp, run: Run, outcome: rvox_core::Result<ScanRun>) 
         run.longest[1].as_millis()
     );
     let part = if made.mask.is_empty() { "" } else { " inside the mask" };
+    let of = if made.groups { "groups" } else { "prediction" };
+    let is = if made.groups { "are" } else { "is" };
     let text = match &made.coverage {
         Coverage::Whole if !part.is_empty() => format!(
-            "The prediction{part} is ready ({:.1} s on {}; {}).",
+            "The {of}{part} {is} ready ({:.1} s on {}; {}).",
             done.seconds,
             made.device,
             super::skipped_words(done.skipped, done.tiles.into())
         ),
-        Coverage::Whole => format!("The prediction of the whole scan is ready ({:.1} s on {}).", done.seconds, made.device),
-        Coverage::Box(_) => format!("The prediction inside the clip box is ready ({:.1} s on {}).", done.seconds, made.device),
+        Coverage::Whole => format!("The {of} of the whole scan {is} ready ({:.1} s on {}).", done.seconds, made.device),
+        Coverage::Box(_) => format!("The {of} inside the clip box {is} ready ({:.1} s on {}).", done.seconds, made.device),
         Coverage::Stopped(share) => format!("Prediction stopped: {} % of the scan has a class.", percent(*share)),
     };
     let factor = app.gpu.as_ref().filter(|_| run.overlay.is_some()).map_or(1, |g| g.renderer.overlay_factor());
@@ -469,9 +504,10 @@ fn watch_run(app: &mut RvoxApp) {
 
 /// Once per frame.
 pub(super) fn poll(app: &mut RvoxApp, ctx: &egui::Context) {
-    if app.analysis.predict.wanted && on_card(app) {
-        app.analysis.predict.wanted = false;
-        show(app, ctx);
+    if on_card(app)
+        && let Some(source) = app.analysis.predict.wanted.take()
+    {
+        show_source(app, ctx, source);
     }
     if let Some(run) = &app.analysis.predict.run {
         let outcome = match run.rx.try_recv() {
@@ -745,8 +781,11 @@ fn filling(s: &Screen) -> bool {
     s.owner == Owner::Prediction && s.run.as_ref().is_some_and(|r| r.overlay.is_some())
 }
 
-/// The prediction is current: the classifier that made it is in force.
+/// The prediction is current: the classifier (or the proposal) that made it is in force.
 fn current(app: &RvoxApp) -> bool {
+    if let Some(m) = app.analysis.predict.result.as_ref().filter(|m| m.groups) {
+        return app.analysis.train.proposal().is_some_and(|(_, _, rev)| rev == m.model_rev);
+    }
     let (model, rev, _) = app.analysis.train.model();
     let mask = app.analysis.mask.rev();
     app.analysis.predict.result.as_ref().is_some_and(|m| m.mask_rev == mask && is_current(m.model_rev, rev, model.is_some()))
@@ -756,12 +795,13 @@ fn current(app: &RvoxApp) -> bool {
 fn shown_classes(app: &RvoxApp) -> Vec<ClassDef> {
     let (_, _, now) = app.analysis.train.model();
     let current = current(app);
-    app.analysis.predict.result.as_ref().map_or_else(Vec::new, |m| classes_to_show(&m.classes, now, current))
+    let groups = app.analysis.train.groups_as_classes();
+    app.analysis.predict.result.as_ref().map_or_else(Vec::new, |m| classes_to_show(&m.classes, if m.groups { &groups } else { now }, current))
 }
 
 fn view(app: &RvoxApp) -> PredictionView {
     let s = &app.analysis.predict;
-    let why = why_not(app);
+    let why = why_not(app, Source::Classifier);
     let result = s.result.as_ref().map(|m| {
         let d = m.dims;
         let summary = if s.run.is_some() {
@@ -775,6 +815,7 @@ fn view(app: &RvoxApp) -> PredictionView {
             summary,
             part: m.coverage.text(d),
             unfinished: !m.coverage.is_finished(),
+            groups: m.groups,
             classes: shown_classes(app)
                 .into_iter()
                 .map(|c| PredictionClassView { shown: s.visibility.is_shown(&c.name), name: c.name, color: c.color })
@@ -783,9 +824,10 @@ fn view(app: &RvoxApp) -> PredictionView {
     });
     let run = if let Some(run) = &s.run {
         let p = &run.progress;
-        let label = if s.whole() { "Giving every voxel a class" } else { "Giving the voxels in the clip box a class" };
+        let what = if s.is_groups() { "group" } else { "class" };
+        let label = if s.whole() { format!("Giving every voxel a {what}") } else { format!("Giving the voxels in the clip box a {what}") };
         let skipped = run.skipped.load(Ordering::Relaxed);
-        let label = if skipped > 0 { format!("{label} ({})", super::skipped_words(skipped, p.total())) } else { label.to_string() };
+        let label = if skipped > 0 { format!("{label} ({})", super::skipped_words(skipped, p.total())) } else { label };
         Some(RunView { label, fraction: (p.total() > 0).then(|| p.fraction()) })
     } else {
         s.upload.as_ref().filter(|_| s.owner == Owner::Prediction).map(|up| RunView {
@@ -833,6 +875,17 @@ fn rank_of_classes(classes: &[ClassDef], (counted, specimen): (u8, Option<u8>)) 
     rank
 }
 
+/// The same for proposed groups: the smaller a group, the higher its rank.
+fn rank_of_groups(shares: &[f32]) -> [u8; 256] {
+    let mut order: Vec<usize> = (0..shares.len().min(255)).collect();
+    order.sort_by(|&a, &b| shares[b].total_cmp(&shares[a]));
+    let mut rank = [0; 256];
+    for (place, group) in order.into_iter().enumerate() {
+        rank[group + 1] = place as u8 + 1;
+    }
+    rank
+}
+
 /// The prediction in the step Train, while the picture is the 3D view.
 pub(super) fn panel(app: &mut RvoxApp, ui: &mut egui::Ui) {
     if let Some(w) = &app.analysis.train.grey.warning {
@@ -844,7 +897,7 @@ pub(super) fn panel(app: &mut RvoxApp, ui: &mut egui::Ui) {
     let ctx = ui.ctx().clone();
     ctx.request_repaint();
     match action {
-        PredictionAction::Run => start(app, &ctx),
+        PredictionAction::Run => start(app, &ctx, Source::Classifier),
         PredictionAction::Cancel => {
             let s = &mut app.analysis.predict;
             if let Some(run) = &s.run {
@@ -883,16 +936,25 @@ pub(super) fn panel(app: &mut RvoxApp, ui: &mut egui::Ui) {
 
 /// "Show in 3D": show the prediction, and make it when there is none of the classifier in force.
 pub(super) fn show(app: &mut RvoxApp, ctx: &egui::Context) {
+    show_source(app, ctx, Source::Classifier);
+}
+
+/// The same for the groups of "Propose classes".
+pub(super) fn show_groups(app: &mut RvoxApp, ctx: &egui::Context) {
+    show_source(app, ctx, Source::Groups);
+}
+
+fn show_source(app: &mut RvoxApp, ctx: &egui::Context, source: Source) {
     if app.analysis.predict.run.is_some() {
         return;
     }
-    if current(app) {
+    if current(app) && app.analysis.predict.is_groups() == (source == Source::Groups) {
         app.analysis.predict.choose_layer(OverlayChoice::Prediction);
-    } else if why_not(app).is_none() {
-        start(app, ctx);
+    } else if why_not(app, source).is_none() {
+        start(app, ctx, source);
     } else {
         // The scan goes to the card now that the 3D view shows: start when it is there.
-        app.analysis.predict.wanted = !on_card(app);
+        app.analysis.predict.wanted = (!on_card(app)).then_some(source);
     }
 }
 
@@ -943,7 +1005,7 @@ fn start_export(app: &mut RvoxApp, ctx: &egui::Context, folder: PathBuf) {
     let current = current(app);
     let classes = shown_classes(app);
     let s = &mut app.analysis.predict;
-    let Some(made) = s.result.clone().filter(|m| s.run.is_none() && m.coverage.is_finished()) else {
+    let Some(made) = s.result.clone().filter(|m| s.run.is_none() && m.coverage.is_finished() && !m.groups) else {
         app.state.warn("This prediction is not complete, so it cannot be exported. Make it again.");
         return;
     };
@@ -1009,11 +1071,11 @@ pub(in crate::app) fn paint_viewport(app: &RvoxApp, painter: &egui::Painter, rec
                     return;
                 }
                 let of = if s.whole() { "scan" } else { "clip box" };
-                lines.push((None, format!("Prediction: {} % of the {of}", percent(run.progress.fraction())), Color32::WHITE));
+                lines.push((None, format!("{}: {} % of the {of}", if s.is_groups() { "Groups" } else { "Prediction" }, percent(run.progress.fraction())), Color32::WHITE));
             } else if !s.on_gpu {
                 return;
             } else {
-                lines.push((None, "Colours: prediction".into(), Color32::WHITE));
+                lines.push((None, if s.is_groups() { "Colours: proposed groups" } else { "Colours: prediction" }.into(), Color32::WHITE));
                 match s.result.as_ref().map(|m| m.coverage) {
                     Some(Coverage::Box(_)) => lines.push((None, "Only the voxels of one box have a class".into(), amber)),
                     Some(Coverage::Stopped(share)) => {
@@ -1023,7 +1085,8 @@ pub(in crate::app) fn paint_viewport(app: &RvoxApp, painter: &egui::Painter, rec
                 }
             }
             if !current(app) {
-                lines.push((None, "Not current: the classifier or the mask changed".into(), amber));
+                let why = if s.is_groups() { "Not current: the proposed groups changed" } else { "Not current: the classifier or the mask changed" };
+                lines.push((None, why.into(), amber));
             }
             let classes = shown_classes(app);
             let shown: Vec<&ClassDef> = classes.iter().filter(|c| s.visibility.is_shown(&c.name)).collect();

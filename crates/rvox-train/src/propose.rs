@@ -2,7 +2,7 @@
 //!
 //! 1. **Sample.** 262 144 voxels ([`SAMPLES`]) at random places of the scan, or of the mask. The
 //!    scaling laws of e-means were fitted for 100 000 rows and more, and their share of a group is
-//!    then right to about half a percent; more rows change nothing that a user sees. The
+//!    then right to about 1 percent; more rows change nothing that a user sees. The
 //!    voxels come from 2048 small blocks at random places, 128 random voxels from each: the features
 //!    need the voxels around, and a block shares them. A scan (or a mask) with fewer voxels is
 //!    used whole.

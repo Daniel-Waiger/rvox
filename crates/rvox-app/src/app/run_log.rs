@@ -216,6 +216,7 @@ fn windows(app: &RvoxApp) -> HashSet<&'static str> {
         (app.run_log.report.open, "save a report"),
         (app.run_log.crashed.is_some(), "not closed correctly"),
         (a.has_dialog(), "project or run on all"),
+        (a.train.is_propose_open(), "propose classes"),
     ]
     .into_iter()
     .filter_map(|(up, name)| up.then_some(name))
