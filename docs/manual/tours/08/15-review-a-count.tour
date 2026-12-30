@@ -96,7 +96,7 @@ wait 2
 key A
 wait 1.5
 # 8 | Press `R`. | One particle fewer.
-caption "This one is a part of the wall, not a particle. Press R to reject it."
+caption "This is a part of the wall, not a particle. Press R to reject it."
 wait 3.5
 key R
 wait 1.5
@@ -110,7 +110,7 @@ key A
 wait 1
 key A
 wait 1
-caption "This one is a little too small for the limit, but it is a clear particle."
+caption "This one is a little too small, but it is a clear particle."
 wait 2.5
 click count.review.one
 wait 1.2
@@ -119,7 +119,7 @@ key A
 wait 1
 key R
 wait 1
-caption "Do two particles touch in one object? Then type 2 and click It is 2."
+caption "Two particles touch in one object? Type 2 and click It is 2."
 highlight count.review.n dur=3 wait=off
 key A
 wait 0.9

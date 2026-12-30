@@ -57,7 +57,7 @@ caption "Many objects were found, and many were rejected by limits."
 highlight count.lines dur=7 wait=off
 wait 8
 # 6 | Point at the histogram. | Bars between the two white lines.
-caption "Between the white lines, an object is one particle. A larger one is a clump."
+caption "Between the white lines: one particle. A larger object is a clump."
 highlight count.histogram dur=6 wait=off
 wait 6.5
 caption "The limits come from the 40 µm of the project."

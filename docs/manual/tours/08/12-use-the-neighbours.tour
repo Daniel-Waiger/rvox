@@ -55,90 +55,89 @@ move slice.xy:0.478,0.312
 wait settled
 wait 5
 move win:0.2,0.75
-# 6 | No action. | Large objects keep their shape.
-caption "Large objects keep their shape. No new training."
+# 6 | No action. | No change.
+caption "No new training. A run over the scan takes about a fifth longer."
 wait 5
 caption "Tiny objects can vanish. Compare with Off first."
-wait 5
-# 7 | Open **Advanced**, point at the radius. | **Smoothing radius (voxels)**.
-caption "Under Advanced, the radius sets how far it looks."
-fold train open
-wait 0.8
-wheel region.panel.side@0.5,0.5 -20 dur=0.8
-move win:0.2,0.75
-highlight train.smooth-radius dur=3.5
-fold train close
-# 8 | No action. | No change.
-caption "A run over the scan takes about a fifth longer."
-wait 5
-# 9 | Choose **Second pass**. | **not trained: click Train now**.
-caption "Second pass also learns from the surroundings."
+wait 4.5
+# 7 | Choose **Second pass**, click **Train now**. | The hairs run together.
+caption "Second pass also learns from the surroundings of each voxel."
 click train.neighbours
 wait 0.6
 click text:"Second pass"
 move win:0.2,0.75
-wait target text:"not trained: click Train now" timeout=10
 wait 3
-# 10 | No action. | No change.
-caption "Use it when two things look alike but sit differently."
-wait 5
-caption "For example: a spot on a hair, or a hair end."
-wait 5.1
-# 11 | Click **Train now**. | Training, then new colours.
-caption "Click Train now. Both passes are trained."
+caption "It can help when two things look alike but sit differently. Click Train now."
+wait 1
 click train.now
-wait target text:"in training" timeout=30
 move win:0.2,0.75
+wait 0.5
 wait gone text:"in training" timeout=600
 wait settled timeout=60
 wait 4
-# 12 | Step **3 Check**, **Check held-out strokes**. | 97 % right again.
-caption "Run the honest check again and compare."
+# 8 | Step **3 Check**, **Check held-out strokes**. | 97 % right, and a warning.
+caption "Run the honest check again."
 click region.section.check
 wait 0.8
 click train.check.strokes
 move win:0.2,0.75
+wait 0.5
 wait gone train.check.cancel timeout=600
-wait 1
-highlight train.check.table dur=4 wait=off
-wait 4
-caption "Again 97 percent."
-wait 5.5
-# 13 | Point between the hairs. | The hairs run together into one green area.
-caption "But look at the slice. The hairs now run together."
-move slice.xy:0.59,0.42 dur=1.0
+wait target train.check.changed.warning timeout=60
 wait 1.5
-move slice.xy:0.50,0.45 dur=1.0
-wait 2
+caption "Again 97 percent. But a warning shows."
+wait 3.4
+caption "The second pass changed 14 percent of this slice."
+highlight train.check.changed.warning dur=5 wait=off
+wait 6.9
+caption "Only 1 of 1496 checked voxels changed like this. The score cannot judge it."
+highlight train.check.changed.warning dur=5 wait=off
+wait 7.6
+# 9 | Click the bar of **3 Check** two times. | The line of the closed step.
+caption "The closed step says it too: changed, not checked."
+click region.section.check
 move win:0.2,0.75
-caption "We painted no Background between the hairs. The check cannot show it."
-wait 6
-caption "So the second pass made the picture worse, with a good score."
+wait 0.8
+highlight region.result.check dur=3
+wait 1
+click region.section.check
+move win:0.2,0.75
+wait 0.5
+# 10 | Tick **Show changed voxels**. | Bright green between the hairs.
+caption "Click Show changed voxels. Green places were Background and are now Hair."
+wait 0.8
+click train.check.changed.show
+move win:0.2,0.75
 wait 5
-# 14 | Back to **2 Train**, **Paint** on, radius 1.0, key `3`, three strokes in wide gaps. | Three strokes of Background.
-caption "The cure: paint where the classes meet."
-click region.section.train
-wait 0.6
-click train.paint
+caption "They are the dark gaps between the hairs. So this change is wrong."
+wait 5
+# 11 | **Paint here**, radius 1.0, key `3`, three strokes in wide gaps. | The brush is on; three strokes of Background.
+caption "The cure: click Paint here, and press 3 for Background."
+wait 0.8
+click train.check.changed.paint
+wait 0.8
 hold shift
 wheel slice.xy:0.50,0.42 -4 dur=0.6
 release shift
 key 3
-wait 2
-caption "Press 3 and paint Background in three gaps between the hairs."
+wait 1.5
+caption "Paint three gaps, where the classes meet."
 drag slice.xy:0.695,0.235 slice.xy:0.697,0.310 dur=0.8
 drag slice.xy:0.614,0.440 slice.xy:0.616,0.480 dur=0.8
 drag slice.xy:0.528,0.455 slice.xy:0.530,0.500 dur=0.8
-wait 1
-# 15 | **Train now**. | Many hairs are apart; near the wall they still touch.
-caption "Click Train now. Better, but near the wall they still touch."
+wait 0.5
+# 12 | Clear **Show changed voxels**, **Train now**. | Many hairs are apart; near the wall they still touch.
+caption "Hide the green and click Train now."
+click train.check.changed.show
 click train.now
 move win:0.2,0.75
 wait 0.5
 wait gone text:"in training" timeout=600
 wait settled
-wait 4.5
-# 16 | Five strokes in narrow gaps, **Train now**. | Most hairs are separate; a few still touch.
+wait 1
+caption "Better, but near the wall they still touch."
+wait 4
+# 13 | Five strokes in narrow gaps, **Train now**. | Most hairs are separate; a few still touch.
 caption "Paint five short strokes in the narrow gaps too."
 drag slice.xy:0.6095,0.2295 slice.xy:0.610,0.289 dur=0.7
 drag slice.xy:0.6257,0.301 slice.xy:0.652,0.298 dur=0.7
@@ -155,46 +154,44 @@ wait settled
 click train.paint
 move win:0.2,0.75
 wait 4
-# 17 | Slice 160. | Mostly separate hairs on a slice without strokes.
+# 14 | Slice 160. | Mostly separate hairs on a slice without strokes.
 caption "On slice 160 we painted nothing. Most hairs are separate there too."
 slice xy 160
 wait settled
 wait 5.5
-# 18 | Step **3 Check**, **Check held-out strokes**. | 97 % right again.
-caption "Check again: still 97 percent. The score did not show the change."
+# 15 | Slice 60, step **3 Check**, **Check held-out strokes**. | 97 % right again, no warning.
+caption "Back on slice 60, check again: still 97 percent, but the warning is gone."
+slice xy 60
 click region.section.check
-wait 0.8
+wait 0.5
 click train.check.strokes
 move win:0.2,0.75
+wait 0.5
 wait gone train.check.cancel timeout=600
 wait 1
-highlight train.check.table dur=4 wait=off
+wait gone train.check.changed.warning
 wait 4
-caption "The check only knows the voxels that you painted. Look at the slices."
-wait 5.5
-# 19 | Back to **2 Train**, slice 90, then **Off**. | Yellow spots in the wall with **Off**, none with the second pass.
-caption "Slice 90 with the second pass: no yellow spots in the wall."
-click region.section.train
-move win:0.2,0.75
+# 16 | Slice 90. | The end of the hollow has the class Hair.
+caption "No warning does not mean no mistake."
+wait 1
 slice xy 90
 wait settled
-wait 4
-caption "With Off, some wall voxels are called Particle. Here the switch helps."
+move slice.xy:0.622,0.462 dur=1.0
+wait 1.5
+caption "On slice 90, the dark end of the hollow is still called Hair."
+wait 5
+# 17 | Step **2 Train**, **Off**. | Yellow spots in the wall.
+caption "Compare with Off: here some wall voxels are called Particle."
+click region.section.train
 click train.neighbours
 wait 0.6
 click text:"Off"
 move win:0.2,0.75
 wait settled
 wait 5
-caption "Both still call the dark end of the hollow Hair. Paint Background there too."
-move slice.xy:0.622,0.462 dur=1.0
+# 18 | No action. | No change.
+caption "The price of the second pass: twice the run time, and more card memory."
 wait 5
-move win:0.2,0.75
-# 20 | No action. | No change.
-caption "The price: twice the run time, and more card memory."
-wait 4.5
-caption "Program versions before 0.4 cannot open such a classifier."
-wait 5.3
 caption
-title "Look at the slice, not only at the score. Paint where the classes meet." sub="Next: Tutorial 13, The prediction in 3D" dur=8.1
+title "Read the warning, look at the slice, and paint where the classes meet." sub="Next: Tutorial 13, The prediction in 3D" dur=8.1
 record stop

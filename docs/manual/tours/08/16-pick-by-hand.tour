@@ -76,7 +76,7 @@ wait 1
 highlight count.total dur=3 wait=off
 wait 3.5
 # 8 | No action. | 5, with 2 violet picks.
-caption "It says 5: two are larger than the upper limit, so they count as clumps."
+caption "It says 5: two are above the upper limit, so they count as clumps."
 highlight count.lines dur=5 wait=off
 wait 6
 # 9 | **Find all like these**. | Many more objects.
@@ -131,7 +131,7 @@ wait 1
 click region.section.review
 move win:0.62,0.93
 wait 4
-caption "Click a row to see the object. Press A to accept or R to reject."
+caption "Click a row to see the object. A accepts it, R rejects it."
 wait 1
 click text:"#56  particle  ·  28.1 µm  ·  0.52"
 wait 3
@@ -146,7 +146,7 @@ wait 1
 highlight count.total dur=5 wait=off
 wait 5
 # 14 | No action. | No change.
-caption "29 of the 36 are in the count. Six of the others are too small for the limit."
+caption "29 of the 36 are in the count. Six others are too small."
 wait 9.4
 # 15 | No action. | No change.
 caption "Picking is fast for one scan. Many scans need a classifier."
