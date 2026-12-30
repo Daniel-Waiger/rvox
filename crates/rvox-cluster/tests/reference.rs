@@ -65,7 +65,7 @@ fn equals_the_original_code() {
         let worst = got.centres.iter().zip(c.centres).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max);
         let ours = loss(&x, c.d, &got.centres);
         println!("{name}: loss {ours:.6}, original {:.6}; largest difference of a centre {worst:.1e}", c.loss);
-        assert!(worst < 2e-3, "{name}: {worst}");
+        assert!(worst < 1e-4, "{name}: {worst}");
         assert!((ours / c.loss - 1.0).abs() < 1e-4, "{name}: {ours} for {}", c.loss);
         for (a, b) in got.objective.iter().zip(c.objective) {
             assert!((a / b - 1.0).abs() < 1e-3, "{name}: {:?}", got.objective);
