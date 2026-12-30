@@ -256,6 +256,7 @@ pub struct MaskView {
     pub spacing_um: Option<[f64; 3]>,
     /// Counts and share removed by the size filter for the current selection.
     pub cleanup_summary: Option<String>,
+    pub preview_available: bool,
     /// The mask in use in words; empty without one.
     pub in_use: String,
     /// What is shown is the mask in use already.
@@ -512,10 +513,14 @@ fn removed_preview(ui: &mut Ui, view: &MaskView, state: &mut MaskState) -> Optio
     if !state.preview_removed {
         return None;
     }
-    ui.add_enabled_ui(!view.in_3d, |ui| {
+    ui.add_enabled_ui(!view.in_3d && view.preview_available, |ui| {
         tip(ui.checkbox(&mut state.removed_only, "Removed only"), "mask.removed.only");
     });
     if !view.in_3d && let Some(summary) = &view.cleanup_summary {
+        if !view.preview_available {
+            ui.label(summary);
+            return None;
+        }
         let legend = ui.horizontal_wrapped(|ui| {
             if !state.removed_only {
                 ui.label(egui::RichText::new("■").color(view.color));

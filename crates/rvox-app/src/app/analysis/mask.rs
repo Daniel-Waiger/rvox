@@ -72,6 +72,12 @@ pub(super) struct Built {
     pub serial: u64,
 }
 
+impl Built {
+    fn can_preview(&self) -> bool {
+        self.summary.is_some() && ((!self.key.holes && self.key.grow == 0) || self.before_growth.is_some())
+    }
+}
+
 /// The mask in force.
 struct InUse {
     built: Arc<Built>,
@@ -130,7 +136,7 @@ struct Bars {
 
 struct Estimate {
     serial: u64,
-    plan: rvox_train::TileEstimate,
+    model_rev: u64,
     cancel: CancelToken,
     result: Receiver<String>,
     message: Option<String>,
@@ -670,8 +676,7 @@ pub(super) fn prepare_slice(app: &mut RvoxApp, ctx: &egui::Context, volume: &Vol
     }
     let color = palette::mask_color(palette::current());
     let pane = &mut s.panes[axis_slot(slice.axis)];
-    let preview = s.ui.preview_removed && whole.as_ref().is_some_and(|b| b.summary.is_some()
-        && ((!key.holes && key.grow == 0) || b.before_growth.is_some()));
+    let preview = s.ui.preview_removed && whole.as_ref().is_some_and(|b| b.can_preview());
     let only_removed = preview && s.ui.removed_only;
     let now = PaneKey { slice, volume: generation, what, step, color, preview, only_removed };
     if pane.as_ref().is_some_and(|(k, _)| *k == now) {
@@ -759,6 +764,7 @@ fn view_of(app: &mut RvoxApp) -> MaskView {
         why_not: None,
         spacing_um,
         removed_color: REMOVED,
+        preview_available: whole.as_ref().is_some_and(|b| b.can_preview()),
         cleanup_summary: whole.as_ref().and_then(|b| b.summary.clone()),
         bars,
         from,
@@ -779,12 +785,16 @@ fn view_of(app: &mut RvoxApp) -> MaskView {
 }
 
 fn estimate_tiles(app: &mut RvoxApp, ui: &mut egui::Ui) {
-    let Some(plan) = app.analysis.train.model().0.and_then(rvox_train::TileEstimate::for_classifier) else { return };
     let Some((_, key)) = present(app) else { return };
+    let (Some(model), model_rev, _) = app.analysis.train.model() else { return };
+    let Some(volume) = app.state.volume.as_ref() else { return };
+    if app.analysis.train.not_ready().is_some() {
+        return;
+    }
     let s = &mut app.analysis.mask;
     let Some(built) = s.whole(&key).cloned() else { return };
     let serial = built.serial;
-    if s.estimate.as_ref().is_some_and(|e| (e.serial, e.plan) != (serial, plan)) {
+    if s.estimate.as_ref().is_some_and(|e| (e.serial, e.model_rev) != (serial, model_rev)) {
         s.estimate = None;
     }
     if let Some(job) = s.estimate.as_mut() {
@@ -801,6 +811,8 @@ fn estimate_tiles(app: &mut RvoxApp, ui: &mut egui::Ui) {
             s.estimate = None;
         }
     } else if rvox_ui_help::tip(ui.add_enabled(s.job.is_none(), egui::Button::new("Estimate tile coverage")), "mask.tiles").clicked() {
+        let voxel = volume.spacing_um().into_iter().fold(f64::INFINITY, f64::min);
+        let Some(plan) = rvox_train::TileEstimate::for_classifier(&model.at_voxel_size(voxel)) else { return };
         let cache = s.cache.clone();
         let (tx, result) = channel();
         let cancel = CancelToken::new();
@@ -809,7 +821,7 @@ fn estimate_tiles(app: &mut RvoxApp, ui: &mut egui::Ui) {
             let message = cache.estimate(plan, &built, &token).unwrap_or_else(|e| e.to_string());
             let _ = tx.send(message);
         });
-        s.estimate = Some(Estimate { serial, plan, cancel, result, message: None });
+        s.estimate = Some(Estimate { serial, model_rev, cancel, result, message: None });
     }
 }
 
@@ -922,6 +934,25 @@ mod tests {
         ui.upper = 7;
         assert_eq!(rule_of(&ui, 255), a);
         assert_eq!(a.kept_range(&[], 255), KeptRange { min: 40, max: 255 });
+    }
+
+    #[test]
+    fn changing_calibration_invalidates_only_physical_selections() {
+        let mut s = Screen::default();
+        for physical in [false, true] {
+            let mut rule = ThresholdRule::manual(Keep::Between, 70, 254);
+            if physical {
+                rule.set_physical(rvox_core::PhysicalMinimum::DiameterUm(20.0));
+            }
+            let stored = MaskRule { rule, each: ForEachScan::SameNumbers, lower: 70, upper: 254 };
+            let key = Key::new(&rule, KeptRange { min: 70, max: 254 });
+            let mask = Arc::new(BitMask::new(rvox_core::Dims::new(1, 1, 1)));
+            let built = Arc::new(Built { key, mask, summary: None, before_growth: None, kept: 0.0, serial: 1 });
+            s.in_use = Some(InUse { built, stored, words: String::new() });
+            s.calibration_changed();
+            assert_eq!(s.in_use.is_none(), physical);
+        }
+        assert_eq!(s.rev, 1);
     }
 
     #[test]

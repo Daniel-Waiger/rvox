@@ -73,3 +73,5 @@ Recovery checkpoint. Work is in progress on this development branch. Do not inst
 * Manual and tour. Chapter 9 documents physical unit conversion, preview interpretation and the distinction between tile volume and time. Added a calibrated phantom UI tour for the new controls. Manual build check passed. Tour execution follows the app build.
 
 * Review correction. Manual calibration changes now invalidate active physical masks, cancel obsolete jobs and force the normal replay check. Invalid draft units leave the histogram and current mask controls available. Unknown RAM uses a conservative 64 MiB cache allowance.
+
+* Review correction. The estimate now uses the same calibrated classifier as Predict and is invalidated with its revision. The legend and removed-only switch require an available size preview. A regression test covers an in-place change to scan calibration.
