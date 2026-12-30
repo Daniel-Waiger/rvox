@@ -6,6 +6,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+bytemuck = { workspace = true, features = ["extern_crate_alloc"] }
 rvox-core = { workspace = true }
 rvox-dataset = { workspace = true }
 rvox-decode = { workspace = true }

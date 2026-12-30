@@ -77,6 +77,7 @@ Cargo workspace, one crate per responsibility. Library crates depend only on
 | `rvox-render` | wgpu volume renderer and WGSL ray marcher; headless rendering. |
 | `rvox-anim` | Keyframe interpolation, turntable, frame sampling. |
 | `rvox-export` | PNG / TIFF, image sequences, MJPEG AVI, overlay burn-in. |
+| `rvox-system` | What the computer has (`System`), the rules of the system check (`rules`) and the limits of the load options (`limits`). |
 | `rvox-session` | Project files, settings, logging, diagnostics. |
 | `rvox-ui-tf` | egui transfer-function editor and histogram widget. |
 | `rvox-ui-panels` | egui panels (load options, render, clipping, timeline, info) and overlay painters. |

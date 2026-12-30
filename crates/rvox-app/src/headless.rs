@@ -248,8 +248,12 @@ fn update(action: crate::update::UpdateCommand, mut settings: Settings) -> Resul
 
 /// Run a headless command.
 pub fn run(cmd: Command, backend: Option<GpuBackend>) -> Result<()> {
-    let settings = Settings::load();
+    let mut settings = Settings::load();
     let backend = backend.unwrap_or(settings.gpu_backend);
+    if matches!(cmd, Command::Render { .. } | Command::Turntable { .. } | Command::Info { .. }) && !Settings::file_exists() {
+        // Without settings of a user, the load options are those that fit this computer.
+        settings.load_options = crate::system::start_load_options(backend, &settings);
+    }
     match cmd {
         Command::Annotate { input, spec, out } => crate::imgtools::annotate::run_annotate(&input, &spec, &out).map_err(|e| anyhow!("{e}")),
         Command::Compose { a, b, out, labels, arrow } => crate::imgtools::compose::run_compose(&a, &b, &out, labels.as_deref(), arrow).map_err(|e| anyhow!("{e}")),

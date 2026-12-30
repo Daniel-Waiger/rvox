@@ -453,6 +453,8 @@ pub enum WindowName {
     Export,
     ExportMovie,
     Diagnostics,
+    SystemCheck,
+    LoadOptions,
     Log,
     Help,
     About,
@@ -849,7 +851,7 @@ fn parse_line(tokens: &[String]) -> PResult<Cmd> {
         "show" => Cmd::Show(one_of(
             &a.word("window")?,
             "window",
-            &[("export", WindowName::Export), ("export-movie", WindowName::ExportMovie), ("diagnostics", WindowName::Diagnostics), ("log", WindowName::Log), ("help", WindowName::Help), ("about", WindowName::About)],
+            &[("export", WindowName::Export), ("export-movie", WindowName::ExportMovie), ("diagnostics", WindowName::Diagnostics), ("system-check", WindowName::SystemCheck), ("load-options", WindowName::LoadOptions), ("log", WindowName::Log), ("help", WindowName::Help), ("about", WindowName::About)],
         )?),
         "close-windows" => Cmd::CloseWindows,
         "recorder" => {

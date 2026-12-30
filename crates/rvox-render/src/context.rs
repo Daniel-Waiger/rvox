@@ -76,6 +76,11 @@ pub fn list_adapters(pref: BackendPref) -> Vec<wgpu::AdapterInfo> {
     infos
 }
 
+/// All adapters visible for `pref`, for their limits and memory ([`crate::card_facts`]).
+pub fn enumerate(pref: BackendPref) -> Vec<wgpu::Adapter> {
+    pollster::block_on(new_instance(pref).enumerate_adapters(pref.backends()))
+}
+
 /// Features and limits RVox wants from `adapter`: 16-bit normalised textures
 /// when available and the largest 3-D texture, buffer and storage-buffer
 /// binding sizes the adapter offers. Pass the result to `request_device` (the GUI does this when eframe
