@@ -36,8 +36,8 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 | 11 | Turn the view. | The outline goes through the whole volume, away from you. | The region goes through the whole volume. | 5 |
 | 12 | Click the box in the list. | Click a region in the list to select it. | The box is selected. | 5 |
 | 13 | Click **Save substack...**. | Click Save substack. The window shows the size. | The window with the size. | 5 |
-| 14 | No action. | A scan loaded at reduced size offers full resolution here. | The window. | 5 |
-| 15 | Click **Choose folder and save...**. | Choose a folder. The program makes a new folder there. | **Substack saved**. | 5 |
+| 14 | No action. | This scan is complete. After a reduced load you can choose full resolution here. | The window. | 8 |
+| 15 | Click **Choose folder and save...**. | Click Choose folder and save. The folder window is not shown here. (then) The program made a new folder with the name of the region. | **Substack saved**. | 12 |
 | 16 | Click **Open the substack**. | Click Open the substack. The part is now a scan. | The part as a scan. | 5 |
 | 17 | Open **Dataset**. | Dimensions are smaller. The voxel size is the same. | Smaller dimensions, the same voxel size. | 9 |
 
