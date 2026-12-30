@@ -254,7 +254,7 @@ NOTE: The step **4 Count** has the list **Count the class**. Look at it before y
 4. Put the pointer on the slice. Press `2`. Paint two strokes on the wall of the specimen.
 5. Press `3`. Paint one stroke in the air and one in the hollow part.
 6. Set the brush radius to `1.0`.
-7. Press `4`. Paint along two or three long hairs.
+7. Press `4`, zoom in, and paint along two or three long hairs. The stroke must lie on the hair, not in the dark gap beside it.
 
 NOTE: A stroke must stay inside its thing. If a stroke goes over the edge, click **Undo** and paint it again.
 
@@ -289,18 +289,22 @@ NOTE: A stroke must stay inside its thing. If a stroke goes over the edge, click
 *Left: hairs with yellow cores. Right: after seven short strokes of **Hair**.*
 
 4. Go back to slice `90`. Look for yellow on the bright wall. Press `2` and paint there.
-5. Now make a mistake on purpose. Press `1` and paint along one hair.
+5. Look at the dark gaps between the hairs. Where they have the class **Hair**, press `3` and paint short strokes of **Background**. Paint one stroke beside the wall and one in the air too.
+
+   *Paint where two classes meet. The checks of Part 5 look at painted voxels only.*
+
+6. Now make a mistake on purpose. Press `1` and paint along one hair.
 
    *Yellow edges show on almost all hairs. One wrong stroke can spoil the result.*
 
-6. Click **Undo**.
-7. Clear **Paint**. Go to slice `160`, where you did not paint.
-8. Look: are the hairs green, the wall blue and the particle yellow?
-9. If not, select **Paint** and correct the largest mistake. Then look at one more slice.
-10. Click **Live update** to stop it.
-11. Click **Save as v1**.
+7. Click **Undo**.
+8. Clear **Paint**. Go to slice `120`, where you did not paint.
+9. Look: are the hairs green, the wall blue and the gaps purple?
+10. If not, select **Paint** and correct the largest mistake. Then look at one more slice.
+11. Click **Live update** to stop it.
+12. Click **Save as v1**.
 
-**Result:** The status bar says that version 1 is saved. **Reference:** 1479 painted voxels from about 20 strokes.
+**Result:** The status bar says that version 1 is saved. **Reference:** 2108 painted voxels from 27 strokes.
 
 *Video: Tutorial 9, Train a classifier. Tutorial 10 shows another start: the program proposes the classes.*
 
@@ -337,7 +341,9 @@ For each class you get two numbers. **Recall**: of the voxels that you painted a
 7. Open the step **3 Check**.
 8. Click **Check held-out strokes**.
 
-**Reference:** Out-of-bag 100 % right. Held-out strokes 96 % right. For **Particle**: recall 97 %, precision 72 %. The lower table says why: 24 voxels of the wall got the class **Particle**.
+**Reference:** Out-of-bag 100 % right. Held-out strokes 98 % right. For **Particle**: recall 86 %, precision 72 %. The lower table says why: 20 voxels of the wall got the class **Particle**.
+
+CAUTION: The check only knows the voxels that you painted. A slice can look wrong next to a score of 98 %. Look at the slices.
 
 ![The table of the held-out strokes with recall and precision for four classes](img/11-heldout.png)
 
@@ -357,11 +363,11 @@ Now test on another part:
 13. Open the list **choose a scan** and select `specimen_04`.
 14. Click **Score on this scan**.
 
-**Reference:** 95 % right on a part that the classifier never saw. For **Particle**: recall 94 %, precision 100 %, from only 48 voxels.
+**Reference:** 99 % right on a part that the classifier never saw. For **Particle**: recall 94 %, precision 100 %, from only 48 voxels.
 
 CAUTION: The strokes on `specimen_04` are now in the project. When you train again, the classifier learns from them too. Then this scan is no longer a test. Use a third scan for the next test.
 
-**The warning about grey values.** Click `specimen_05`. An amber box says that its grey values differ by 38 % from the training scan. The classifier uses grey values as they are, so such a warning can be serious: two scans with different reconstruction settings do not fit together. Here it is harmless. It is the same scan, but a thin sheet has no thick wall, so its typical "material" is darker. **A warning is a question, not an answer.** Look for the reason, then look at the prediction.
+**The warning about grey values.** Click `specimen_05`. An amber box says that its grey values differ by 38 % from the training scan. The classifier uses grey values as they are, so such a warning can be serious: two scans with different reconstruction settings do not fit together. Here it is the same scan, but a thin sheet has no thick wall, so its typical "material" is darker. Now look at the slice: almost the whole sheet has the class **Hair**. The classifier never saw a sheet. **A warning is a question, not an answer.** Look for the reason, then look at the prediction.
 
 *Video: Tutorial 11, Check a classifier. Tutorial 12 shows two switches that use the neighbours of a voxel.*
 
@@ -410,7 +416,7 @@ The classifier gives a class to each *voxel*. You want *objects*. So the program
 
 The limits are your decision, and they change the number. Choose them once, with a reason, and use the same ones for all scans.
 
-**The clump rule is the largest source of error in this example.** The particles have different sizes. A large single particle has more than 1.6 times the volume of a typical one, so the program counts it as 2 to 7. You can switch the rule off: **Clump rule**, under **Advanced** of the step **4 Count**. Then particles that touch count as one. Here the rule stays on, and the *review* corrects it: a person decides about each doubtful object.
+**The clump rule is the largest source of error in this example.** The particles have different sizes. A large single particle has more than 1.6 times the volume of a typical one, so the program counts it as 2 to 7. For such particles, switch the rule off: **Clump rule**, under **Advanced** of the step **4 Count**. Then each object counts one time, also when two particles touch.
 
 ### Steps: count
 
@@ -425,7 +431,7 @@ The limits are your decision, and they change the number. Choose them once, with
 3. Open **Advanced**, then **Shape limits**. Look at the two histograms. Bright bars count, grey bars do not.
 4. Close **Advanced**.
 
-**Reference:** 69 with the limits 28 to 50 µm, 62 with 28 to 90 µm.
+**Reference:** 74 with the limits 28 to 50 µm, 70 with 28 to 90 µm. 38 of the 70 are an estimate from 11 clumps.
 
 Now look for particles that the program misses:
 
@@ -439,27 +445,29 @@ Now look for particles that the program misses:
 9. Click **Train now**. Look at slice `57` again.
 10. Click **Save as v2**.
 11. Open the step **4 Count**. Click **Count from the classifier result**.
-12. Click **Save result**.
+12. Look at the violet objects in the 3D view. Most are one large particle.
+13. Open **Advanced** and clear **Clump rule**. Close **Advanced**.
+14. Click **Save result**.
 
 ![A small object before and after the correction: first with a pale core, then yellow](img/13-small.jpg)
 
 *Slice 57, the lower left part. Left: version 1. Right: version 2.*
 
-**Reference:** 67 particles with version 2: 39 single objects and 9 clumps that count as 28.
+**Reference:** With version 2, 69 particles with the clump rule: 39 single objects and 9 clumps that count as 30. Without the rule: 48.
 
 ![The step Count with numbered lines](img/14-count.png)
 
-*The step **4 Count**.*
+*The step **4 Count** in the version before 0.4.0, with the clump rule.*
 
 | No. | Control or line | Meaning |
 |---|---|---|
 | 1 | Large number | The count of this scan. |
-| 2 | **In 9 clumps** | Nine objects count as 28. Look at these first. |
+| 2 | **In 9 clumps** | Nine objects count as several. Without the clump rule, this line is 0. |
 | 3 | Histogram | The diameter of each object. The white lines are the size limits. |
 | 4 | **One particle** | The size limits as numbers. |
 | 5 | **Save result** | Only a saved result takes part in the comparison. |
 
-Think about this: 62 and 67 look similar. But version 1 counts 39 objects and version 2 counts 48. The clumps hide the difference. **A similar number does not mean the same objects.**
+Think about this: 70 with version 1 and 69 with version 2 look equal. But they are not the same objects. **A similar number does not mean the same objects.**
 
 ### Steps: review
 
@@ -484,11 +492,11 @@ CAUTION: The decisions are a draft until you save them. The comparison does not 
 
 6. Open the step **4 Count**. Click **Save result** again.
 
-**Result:** The mark **R** next to `specimen_03` in the bar **Project** has a colour. **Reference:** 24 objects to review. After the review the count is 53, not 67.
+**Result:** The mark **R** next to `specimen_03` in the bar **Project** has a colour. **Reference:** 19 objects to review. After the review the count is 49.
 
 **What a review does not show.** The queue holds only objects that the program doubts. When the program is sure and wrong, you do not see it. In the reference, one clear particle is long, so the shape limit takes it out, and it never comes up. Look over the 3D view for bright objects without a colour.
 
-**How good is 53?** We do not know: no person has counted this part by hand. A software assistant that helped to write this text marked the clear particles in a list of bright spots: 42 at the first look, 53 at the second. Two looks, two numbers: near 28 µm nobody can say for sure what is a particle and what is the base of a hair. In a real study, one or two persons count a few parts by hand, without knowing the result of the program, and you report how well the numbers agree.
+**How good is 49?** We do not know: no person has counted this part by hand. A software assistant that helped to write this text marked the clear particles in a list of bright spots: 42 at the first look, 53 at the second. 41 of the 42 are in the reviewed count. Two looks, two numbers: near 28 µm nobody can say for sure what is a particle and what is the base of a hair. In a real study, one or two persons count a few parts by hand, without knowing the result of the program, and you report how well the numbers agree.
 
 *Videos: Tutorial 14, Count with a classifier, and Tutorial 15, Count all scans and review.*
 
@@ -521,14 +529,14 @@ CAUTION: Do not select **All 12 scans**. It counts the scan that you reviewed ag
 
 | Hairy part | Count | Thin sheet | Count |
 |---|---|---|---|
-| `specimen_03` (reviewed) | 53 | `specimen_05` | 66 |
-| `specimen_06` | 142 | `specimen_10` | 0 |
-| `specimen_04` | 46 | `specimen_11` | 15 |
-| `specimen_07` | 195 | `specimen_12` | 19 |
-| `specimen_08` | 237 | `specimen_13` | 41 |
-| `specimen_09` | 228 | `specimen_14` | 2 |
+| `specimen_03` (reviewed) | 49 | `specimen_05` | 44 |
+| `specimen_04` | 36 | `specimen_10` | 0 |
+| `specimen_06` | 107 | `specimen_11` | 7 |
+| `specimen_07` | 131 | `specimen_12` | 12 |
+| `specimen_08` | 149 | `specimen_13` | 35 |
+| `specimen_09` | 165 | `specimen_14` | 0 |
 
-NOTE: Mixing one reviewed count with eleven that are not reviewed is not fair either: the review lowered the count from 67 to 53. We do it here because of the time. In a real study, review all scans or none. Select **Hide group names while I label and review** before you do it. Then you do not know the group, and you cannot favour the result that you hope for.
+NOTE: Mixing one reviewed count with eleven that are not reviewed is not fair either: the review changes a count. We do it here because of the time. In a real study, review all scans or none. Select **Hide group names while I label and review** before you do it. Then you do not know the group, and you cannot favour the result that you hope for.
 
 *Video: Tutorial 15, Count all scans and review.*
 
@@ -562,15 +570,15 @@ The white line is the **median**: the middle value. Half of the dots are above i
 | 4 | **Effect** | See below. |
 | 5 | **Where the numbers come from** (under **Advanced**) | Classifier, limits and filters. Each exported table has these lines. |
 
-**Reference:** Medians 168.5 and 17. Mann-Whitney U 34, p 0.00866 (exact), effect -0.89.
+**Reference:** Medians 119 and 9.5. Mann-Whitney U 35, p 0.00433 (exact), effect -0.94. The picture is from the version before 0.4.0 and shows the counts with the clump rule.
 
 ### The Mann-Whitney test in plain words
 
-**What it does.** Take each possible pair of one hairy part and one sheet. There are 6 x 6 = 36 pairs. In how many does the hairy part have more particles? Here in 34. That is **U**. If the kind of part made no difference, you would expect about 18.
+**What it does.** Take each possible pair of one hairy part and one sheet. There are 6 x 6 = 36 pairs. In how many does the hairy part have more particles? Here in 35. That is **U**. If the kind of part made no difference, you would expect about 18.
 
 The test uses only the *order* of the values, not how far apart they are. So it does not need values that follow a bell curve, and one extreme count cannot dominate it.
 
-**What p means.** Suppose the names "hairy part" and "thin sheet" were dealt at random to the twelve counts. How often would the groups then be separated at least as clearly as here? There are 924 ways to deal twelve counts into two groups of six. In 8 of them the separation is as clear, or clearer. 8 / 924 = 0.00866. That is **p**.
+**What p means.** Suppose the names "hairy part" and "thin sheet" were dealt at random to the twelve counts. How often would the groups then be separated at least as clearly as here? There are 924 ways to deal twelve counts into two groups of six. In 4 of them the separation is as clear, or clearer. 4 / 924 = 0.00433. That is **p**.
 
 **What p does not mean.** It is not the probability that there is no difference. It is not the size of the difference. It is not the probability that you are wrong. A *large* p does not show that the groups are equal: it can also mean that you have too few samples.
 
@@ -578,13 +586,13 @@ The test uses only the *order* of the values, not how far apart they are. So it 
 
 **Why 3 against 3 can never work.** Six counts can be dealt into two groups of 3 in only 20 ways. The best possible result, all of one group above all of the other, is 1 of the 20. Its mirror, all below, is another 1. So the smallest possible p is 2 / 20 = 0.1. This is why the program warned you in Part 3. With 4 and 4 it is 2 / 70 = 0.029, with 6 and 6 it is 2 / 924 = 0.002.
 
-**The effect size** says how clearly the groups are ordered, from -1 to +1. Here the first group wins 34 pairs and the second wins 2, so the effect is (2 - 34) / 36 = -0.89. The minus sign says only that the *second* group (the thin sheet) is lower. 0 means no order at all, 1 or -1 means no overlap. The name is *rank-biserial correlation*. The effect does not depend on the number of samples in the way that p does. Always report both.
+**The effect size** says how clearly the groups are ordered, from -1 to +1. Here the first group wins 35 pairs and the second wins 1, so the effect is (1 - 35) / 36 = -0.94. The minus sign says only that the *second* group (the thin sheet) is lower. 0 means no order at all, 1 or -1 means no overlap. The name is *rank-biserial correlation*. The effect does not depend on the number of samples in the way that p does. Always report both.
 
 ### Steps: another question to the same data
 
 1. In the list **Measure**, select **Mean particle diameter (µm)**.
 
-   **Reference:** medians 35.24 and 34.05 µm, p 0.662. One sheet part has no particles, so it has no diameter and takes no part.
+   **Reference:** medians 38.55 and 37.66 µm, p 0.762. Two sheet parts have no particles, so they have no diameter and take no part.
 
 2. Read the last note: a large p does not show that the groups are the same.
 3. Select **Particles per specimen** again.
@@ -606,7 +614,7 @@ Two of the hairy parts are much wider than the others. So you can also make thre
 4. In the new column, select the group of each scan. **Wide hairy** is for `specimen_08` and `specimen_09`.
 5. Open the step **6 Compare**. In the list **Group by**, select **Shape**.
 
-**Reference:** Kruskal-Wallis H 7.82, p 0.00519 (exact), effect 0.71. For three groups the effect is another number (epsilon squared): 0 means no difference in order, 1 means the largest possible.
+**Reference:** Kruskal-Wallis H 8.52, p 0.00173 (exact), effect 0.77. For three groups the effect is another number (epsilon squared): 0 means no difference in order, 1 means the largest possible.
 
 ![The comparison of three groups with the table of the pairs](img/17-pairs.png)
 
@@ -619,7 +627,7 @@ Here is a trap. Each test has a small risk to give a low p by luck. With three t
 | Pair | p | p (Holm) |
 |---|---|---|
 | Narrow hairy and Wide hairy | 0.133 | 0.143 |
-| Narrow hairy and Sheet | 0.0381 | 0.114 |
+| Narrow hairy and Sheet | 0.0190 | 0.0571 |
 | Wide hairy and Sheet | 0.0714 | 0.143 |
 
 Use the column **p (Holm)**. No pair is below 0.05. The groups are too small: the group **Wide hairy** has 2 members. "At least one group differs, but we cannot say which" is a correct and complete answer.
@@ -634,7 +642,7 @@ Decide the groups *before* you see the counts. If you try several groupings and 
 > - **All twelve substacks come from ONE specimen.** They are not independent. The test treats them as if they came from twelve different specimens. So **this p-value shows how the tool works. It is not a finding about this kind of specimen.** The true number of independent samples is one.
 > - **The substacks differ in size,** from 8.4 to 21.0 mm³. The program compares the count of each substack, not the count for each mm³. Here the sheets are the larger pieces and have fewer particles, so the size does not make the difference. But it could in your data. Cut all parts to the same size, or divide by a size that has a meaning.
 > - **Nobody checked the counts by hand.** Only one of twelve counts is reviewed.
-> - **The clump rule makes counts too high.** An object with more than 1.6 times the typical volume counts as several. In `specimen_03`, the review took the count from 67 to 53.
+> - **Without the clump rule, two particles that touch count as one.** With the rule, a large particle counts as several. Neither is exact.
 > - **The classifier learned from one hairy part only,** and from no sheet. It can be better on one group than on the other. That alone can make a difference between groups.
 > - **A count is not an efficiency.** How many particles a part *holds* does not say how well it *collects* them.
 
@@ -673,11 +681,11 @@ A number without its history is worth little. In half a year you will ask: which
 |---|---|
 | Data | One specimen, voxel size 6.68 µm, 12 parts (6 and 6) of 8.4 to 21.0 mm³ |
 | Program | RVox 0.4.0, classifier `particles` version 2, trained on 1 of 12 parts |
-| Check of the classifier | 95 % right on a part that was not used in the training (668 voxels) |
-| Limits | 28 to 90 µm, sphericity 0.6 or more, elongation 2.5 or less |
+| Check of the classifier | 99 % right on a part that was not used in the training (717 voxels) |
+| Limits | 28 to 90 µm, sphericity 0.6 or more, elongation 2.5 or less, no clump rule |
 | Review | 1 of 12 counts reviewed |
-| Result | Medians 168.5 and 17 particles for each part |
-| Test | Mann-Whitney U = 34, n = 6 and 6, exact p = 0.0087, rank-biserial correlation -0.89 |
+| Result | Medians 119 and 9.5 particles for each part |
+| Test | Mann-Whitney U = 35, n = 6 and 6, exact p = 0.0043, rank-biserial correlation -0.94 |
 | Limits of the study | All parts come from one specimen: a demonstration, not a finding |
 
 Show the plot with all dots, not only the medians.
@@ -702,15 +710,16 @@ Training pays when you have many scans, or when other things are as bright as yo
 6. Click three particles of a usual size. Do not take the largest ones.
 7. Click **Find all like these**.
 8. Set **One particle** to `28` and `90`.
-9. Open the step **5 Review**. Click each clump. Click **It is one** when it is one particle.
+9. Open **Advanced** and clear **Clump rule**.
+10. Open the step **5 Review**. Look at the doubtful objects.
 
-**Result:** Picked objects are amber, found ones are pale blue, clumps are violet. **Reference:** 97 after the search, 51 with the limits, 32 after the ten clumps are corrected.
+**Result:** Picked objects are amber, found ones are pale blue, clumps are violet. **Reference:** 99 after the search, 53 with the limits, 32 without the clump rule.
 
 ![The picked and found objects on black](img/18-pick.jpg)
 
 *After **Find all like these**. The sheet is hidden by the window.*
 
-The classifier gave 66 for the same scan, without a review. Two methods, two numbers: 32 and 66. Most of the difference is the clump rule. So **count all scans of a study in the same way**, and never mix picked counts with classifier counts.
+The classifier gave 44 for the same scan, without a review. Two methods, two numbers: 32 and 44. So **count all scans of a study in the same way**, and never mix picked counts with classifier counts.
 
 NOTE: Without a project, the program does not keep this count. Click **Export table...** before you close it. To save a picked count, open the scan from a project.
 
@@ -731,7 +740,7 @@ NOTE: Without a project, the program does not keep this count. Click **Export ta
 | The colours do not follow your strokes. | **Live update** is off. It goes off when you open a scan. | Click **Live update**, or **Train now**. |
 | Everything is yellow after a stroke. | The stroke has the wrong class. | Click **Undo**. |
 | The count is in the thousands. | The program counts the wrong class. | Look at **Count the class** in the step **4 Count**. |
-| The count is far too high, with many clumps. | Large single objects count as several. | Review the clumps. Click **It is one**. |
+| The count is far too high, with many clumps. | Large single objects count as several. | Clear **Clump rule** under **Advanced** of the step **4 Count**, or review the clumps and click **It is one**. |
 | **Save result** is grey. | The classifier is not saved, or the scan is not in a project. | Read the line below the button. Save the classifier. |
 | A scan has no dot in **Compare**. | It has no saved result, or no group. | Read the list **Scans without a value**. |
 | "The project is in use" | Another program has it open. | Close the other one, or click **Open read-only**. |

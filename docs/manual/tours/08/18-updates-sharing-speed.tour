@@ -1,6 +1,5 @@
 # Video tutorial 18: Updates, sharing and speed. Script: scripts/18-updates-sharing-speed.md.
 # Run it through make.sh. Output: 18-updates-sharing-speed.mp4. State: the project after Tutorial 17, held open by a second program.
-# A DRAFT for RVox 0.4.0: it has never been run. See the UNVERIFIED comments and ../08/RECORDING.md.
 window 1600 900
 text-scale 1.2
 panels timeline=off
