@@ -248,19 +248,23 @@ pub(super) fn skipped_words(skipped: u32, done: u64) -> String {
 /// Where heavy analysis work runs: the graphics card of the window, or the CPU without one.
 pub(super) fn compute(app: &RvoxApp) -> rvox_train::Compute {
     match &app.gpu {
-        Some(g) => rvox_train::Compute::gpu(&g.rs.device, &g.rs.queue),
+        Some(g) => {
+            let s = &app.state.settings;
+            rvox_train::Compute::gpu(&g.rs.device, &g.rs.queue).with_tiles(s.tiles as usize).on_one_card(!s.all_cards)
+        }
         None => rvox_train::Compute::cpu(),
     }
 }
 
 /// The same, and all other graphics cards of the same model, for a run over a whole scan. The
 /// other cards are opened at the first call, which takes a moment: call this in the thread of
-/// the run. `RVOX_ONE_CARD` (any value) keeps to the card of the window, for measurements.
+/// the run. The setting "Cards for predictions: One" of the system check and `RVOX_ONE_CARD` (any
+/// value, for measurements) keep to the card of the window.
 pub(super) fn with_all_cards(compute: rvox_train::Compute) -> rvox_train::Compute {
     type Card = (wgpu::Device, wgpu::Queue);
     static OTHERS: std::sync::Mutex<Vec<(String, Vec<Card>)>> = std::sync::Mutex::new(Vec::new());
     let Some(info) = compute.adapter_info() else { return compute };
-    if std::env::var_os("RVOX_ONE_CARD").is_some() {
+    if compute.is_one_card() || std::env::var_os("RVOX_ONE_CARD").is_some() {
         return compute;
     }
     let key = format!("{:?} {}", info.backend, info.device_pci_bus_id);

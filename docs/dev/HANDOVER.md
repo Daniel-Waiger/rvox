@@ -917,3 +917,76 @@ draws as often as it is asked.
   `tour-scripting.md`, "The end of a tour", says what is known of minimised and disconnected windows.
 - Tours put the pointer on the tab bar (`win:0.5,0.044`), not on the load statistics of the status bar, whose
   tooltip could get into a picture.
+
+
+## 25. System check and load limits (2026-12-30, version 0.4.0)
+
+"System check and load limits" of the layout brief: at the first start RVox looks at the computer and offers settings;
+Load options has soft and hard limits from the system. Manual: chapter 1, "The first start" and "Load options"; chapter 7,
+"System check" with the rules.
+
+| Part | Where |
+|---|---|
+| What the computer has (`System`), one line for each part, fingerprint | `rvox-system/src/lib.rs`, `os.rs` |
+| The rules: ONE table in words (`RULES`), in code (`recommend`), "What decides speed" (`factors`) | `rvox-system/src/rules.rs` |
+| Needs of a scan, soft and hard limits | `rvox-system/src/limits.rs` |
+| Another computer for tests and tours (`RVOX_FAKE_SYSTEM`) | `rvox-system/src/fake.rs` |
+| Memory of a card (Vulkan budget, DXGI) | `rvox-render/src/facts.rs`, example `card_memory` |
+| Measurements, settings to choices and back | `rvox-app/src/system.rs` |
+| Window, line "The hardware changed" | `rvox-app/src/app/system_check.rs` |
+| Pictures of the window without waiting, rate held by the program | `rvox-app/src/app/pacing.rs` |
+| Load options | `rvox-ui-panels/src/load_options.rs` |
+
+Rules that hold from now on:
+
+- **A rule stands in three places**: `RULES`, `recommend` and the manual. A test compares the first and the last.
+- **Nothing is applied without a click.** The one exception: a new installation (no settings file) starts with the load
+  options of the computer, because there are no values of a user yet. The commands `render`, `turntable` and `info` do the same.
+- **Saved values are never changed by a limit.** `Limits::hold` cuts them for the load only.
+- **Tours know nothing of the computer** unless `RVOX_SYSTEM_CHECK` is set, so their pictures are the same everywhere.
+  `RVOX_SETTINGS_DIR` and `RVOX_CACHE_DIR` keep a normal start away from the settings and the cache of the user.
+- A new setting that has no other place in the program gets its control in `edit` of `system_check.rs`.
+
+Limits, and how they were checked (card with 44.5 GB, driver 572.61, second card of the server):
+
+| Texture | Interface | Result |
+|---|---|---|
+| 3712 x 3712 x 2511, 8 bit, 32.2 GB | Vulkan | made, written and read back; takes 32.24 GB |
+| 3500 x 3500 x 3600, 41.1 GB | Vulkan | taken |
+| 3600 x 3600 x 3700, 44.7 GB | Vulkan | refused |
+| 2048 x 2048 x 1000, 3.91 GB | DirectX 12 | taken |
+| 2048 x 2048 x 1020, 3.98 GB; 2048 x 2048 x 2048, 8 GB | DirectX 12 | **refused: out of memory** |
+
+- The hard limit of the card is its memory less 5 percent and 0.5 GB (41.7 GB here). The number that we compute for a texture was
+  never below the measured one, and at most 2 percent above it.
+- **DirectX 12 takes no volume of 4 GB or more in one piece**, whatever the card has. Before, the fixed budget of 4 GB hid this.
+- The driver of NVIDIA names 4 GB as its largest piece and gives much more. For cards of other makers this was not tried: the
+  recommended budget stays at the piece that the driver names, and more gives a line.
+- The loader no longer ends the program when main memory is not enough (`try_zeroed_vec`), and a load that cannot fit is stopped.
+
+In the window, a scan of 3712 x 3712 x 2511 voxels (`make_large_scan`): 1/3 with the values of before; full resolution with the
+recommended ones, 40 s to load and 21 s to send to the card, no cache.
+
+**Not waiting for the screen.** `Mailbox`, else `Immediate`, and only when the surface offers it; eframe can change it while the
+program runs. The program sleeps before a picture, to the rate of the screen. The wait does not come back: 83 ms with `Fifo`,
+1.4 to 1.6 ms with `Mailbox` at 32 pictures per second (the rate of this Remote Desktop session). With DirectX 12 there is no
+such wait here (1.6 ms and 1.0 ms), so the rule asks for a gain of two times. `analysis-second-pass.tour`:
+"train the second pass" 1.35 s to 0.33 s, a slice of 240 x 240 0.15 s to 0.06 s, "check the classifier" 4.6 s to 1.8 s. On
+battery, and after an error of the card, the window waits again.
+
+The check takes 3.1 s here, 1 s of it for the test of the window. The time of a picture grows with the SQUARE of the side
+(0.68, 2.0 and 10.4 ms for 256, 512 and 1024 voxels), not with the side.
+
+Reasoned, not measured: every rule for a card of less than 45 GB, another maker, integrated or software graphics, fewer than
+40 threads, a rotating, network or full drive, and battery. The laptop in the tour has faked numbers on this card. Not tested: a
+real laptop, a screen of 60 Hz or more at the computer itself, a card that offers no `Mailbox`, a graphics error during the
+test of the window, a real change of hardware, the folder dialog of the cache.
+
+Also in this change:
+
+- **Unit tests wrote the settings file of the person who ran them.** A test of `state.rs` finishes a load, which saves the
+  settings, and its state had no folder of its own. `cargo test` therefore replaced `settings.json` by the default values. A
+  test now writes nothing there (`AppState::save_settings`; the test `tests_do_not_write_the_settings_of_the_user`).
+- Checks on 2026-12-30 (Windows): `cargo test --workspace --no-fail-fast` 1410 passed, 0 failed, 16 ignored; clippy 0; manual and site checks 0
+  problems. Tours run: the three of this section, `layout-palettes`, `layout-tool-rules`, `crop-full`, `analysis-train`,
+  `analysis-second-pass`, `analysis-predict3d`, `demo-phantom`, `run-log` (ends in a crash on purpose), `run-log-message`.

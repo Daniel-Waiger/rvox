@@ -14,6 +14,12 @@ pub const SETTINGS_BAD_FILE: &str = "settings.bad.json";
 /// Maximum number of recent files kept.
 pub const MAX_RECENT: usize = 20;
 
+/// The folder of the settings file in place of the one of the user (tests, tours, a second
+/// installation).
+pub const ENV_DIR: &str = "RVOX_SETTINGS_DIR";
+/// The folder of the volume cache in place of that of the settings (tests, tours).
+pub const ENV_CACHE_DIR: &str = "RVOX_CACHE_DIR";
+
 /// GPU backend preference.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -82,6 +88,16 @@ pub struct Settings {
     pub open_folds: Vec<String>,
     /// Folders of analysis projects, most recent first.
     pub recent_projects: Vec<PathBuf>,
+    /// All cards of the model of the window's card work on a prediction of a whole scan.
+    pub all_cards: bool,
+    /// Tiles that a card has at a time in such a run.
+    pub tiles: u32,
+    /// The colours in the 3-D view have 1 voxel for at least this many on each axis.
+    pub overlay_factor: u32,
+    /// Wait for the refresh of the screen after each picture of the window.
+    pub wait_for_screen: bool,
+    /// The computer for which the user answered the offer of the system check. `None`: never.
+    pub checked_system: Option<String>,
 }
 
 /// Maximum number of recent analysis projects kept.
@@ -106,6 +122,11 @@ impl Default for Settings {
             palette: "standard".into(),
             open_folds: Vec::new(),
             recent_projects: Vec::new(),
+            all_cards: true,
+            tiles: 3,
+            overlay_factor: 1,
+            wait_for_screen: true,
+            checked_system: None,
         }
     }
 }
@@ -120,8 +141,23 @@ fn same_path(a: &Path, b: &Path) -> bool {
 
 impl Settings {
     /// Per-user config directory (`directories`, app name `rvox`), if known.
+    /// [`ENV_DIR`] instead when it is set.
     pub fn default_dir() -> Option<PathBuf> {
+        if let Some(d) = std::env::var_os(ENV_DIR).filter(|d| !d.is_empty()) {
+            return Some(PathBuf::from(d));
+        }
         ProjectDirs::from("", "", "rvox").map(|d| d.config_dir().to_path_buf())
+    }
+
+    /// The user has a settings file: RVox ran here before.
+    pub fn file_exists() -> bool {
+        Self::default_dir().is_some_and(|d| d.join(SETTINGS_FILE).exists())
+    }
+
+    /// The folder of the volume cache: [`ENV_CACHE_DIR`], that of the settings, or `usual`.
+    pub fn cache_folder(&self, usual: Option<PathBuf>) -> Option<PathBuf> {
+        let asked = std::env::var_os(ENV_CACHE_DIR).filter(|d| !d.is_empty()).map(PathBuf::from);
+        asked.or_else(|| self.cache_dir.clone()).or(usual)
     }
 
     /// Load from the per-user config dir; defaults if unavailable.
@@ -212,6 +248,8 @@ impl Settings {
             self.ui_scale = 1.0;
         }
         self.ui_scale = self.ui_scale.clamp(0.5, 4.0);
+        self.tiles = self.tiles.clamp(1, 8);
+        self.overlay_factor = self.overlay_factor.clamp(1, 8);
         for q in [&mut self.interactive_quality, &mut self.final_quality] {
             if !q.is_finite() || *q <= 0.0 {
                 *q = 1.0;
@@ -247,6 +285,8 @@ mod tests {
         std::fs::write(d.path().join(SETTINGS_FILE), r#"{"ui_scale": 1.0}"#).unwrap();
         let mut s = Settings::load_from(d.path());
         assert_eq!((s.palette.as_str(), s.open_folds.len(), s.recent_projects.len()), ("standard", 0, 0));
+        // Nor those of the system check: they keep the way of before, and the check is offered.
+        assert_eq!((s.all_cards, s.tiles, s.overlay_factor, s.wait_for_screen, &s.checked_system), (true, 3, 1, true, &None));
         s.palette = "grey".into();
         s.open_folds = vec!["advanced.render".into()];
         for i in 0..12 {

@@ -28,8 +28,10 @@ use std::time::{Duration, Instant};
 pub(crate) mod tour;
 mod analysis;
 mod crop;
+mod pacing;
 pub(crate) mod run_log;
 mod side;
+mod system_check;
 mod tool_rules;
 mod update_ui;
 
@@ -269,6 +271,8 @@ pub struct RvoxApp {
     crop: crop::Screen,
     /// The steps in the run log, the message after a crash and "Save a report".
     run_log: run_log::RunLogUi,
+    /// The system check: what the computer has, the offer, and how the window draws.
+    check: system_check::Check,
 }
 
 impl RvoxApp {
@@ -308,11 +312,6 @@ impl RvoxApp {
         rvox_ui_help::set_open_folds(&cc.egui_ctx, state.settings.open_folds.iter().cloned());
         if (state.settings.ui_scale - 1.0).abs() > 0.01 {
             cc.egui_ctx.set_zoom_factor(state.settings.ui_scale.clamp(0.5, 3.0));
-        }
-        if let Some(n) = cli.phantom {
-            state.load_phantom(n);
-        } else if let Some(p) = &cli.path {
-            state.open_path(p);
         }
         let mut debug_face = None;
         if let Some(spec) = &cli.carve {
@@ -413,7 +412,16 @@ impl RvoxApp {
             show_load_options: false,
             crop: crop::Screen::default(),
             run_log,
+            check: Default::default(),
         };
+        // Before the first load, which needs the limits of the computer.
+        system_check::begin(&mut app, &cc.egui_ctx);
+        system_check::use_card_settings(&mut app);
+        if let Some(n) = cli.phantom {
+            app.state.load_phantom(n);
+        } else if let Some(p) = &cli.path {
+            app.state.open_path(p);
+        }
         match cli.plane.as_deref() {
             Some("xy") | None => {}
             Some("xz") => app.slice.plane = Axis::Y,
@@ -747,8 +755,11 @@ impl RvoxApp {
         let now = Instant::now();
         self.state.poll_load();
         for e in self.gpu_errors.drain() {
-            self.state.error(e);
+            if !system_check::gpu_error(self, &e) {
+                self.state.error(e);
+            }
         }
+        system_check::poll(self, ctx);
         self.poll_dialog(ctx);
         self.poll_task();
         self.pump_movie();
@@ -1079,6 +1090,10 @@ impl RvoxApp {
             });
             tip(m_view.response, "menu.view");
             let m_tools = ui.menu_button("Tools", |ui| {
+                if tip(ui.button("System check..."), "menu.tools.system-check").clicked() {
+                    system_check::open_asked(self, &ctx);
+                    ui.close();
+                }
                 if tip(ui.button("Diagnostics..."), "menu.tools.diagnostics").clicked() {
                     self.open_diagnostics();
                     ui.close();
@@ -1883,6 +1898,7 @@ impl RvoxApp {
         self.export_done_window(ctx);
         self.clear_cache_window(ctx);
         self.load_options_window(ctx);
+        system_check::window(self, ctx);
         // Error dialog.
         if let Some(msg) = self.state.error_dialog.clone() {
             let mut close = false;
@@ -2121,8 +2137,9 @@ fn write_volume(v: &Volume, path: &Path, fmt: VolFormat, cancel: &CancelToken, p
 }
 
 impl eframe::App for RvoxApp {
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        system_check::begin_frame(self, frame);
         rvox_ui_help::set_forced_hover(&ctx, self.hover.as_deref());
         run_log::keys(&ctx);
         self.begin_frame(&ctx);
@@ -2131,6 +2148,8 @@ impl eframe::App for RvoxApp {
         probe.note(ui, "region.menu");
         self.status_bar(ui);
         probe.note(ui, "region.status");
+        system_check::changed_line(self, ui);
+        probe.note(ui, "region.changed");
         if self.show_timeline && self.tab == Tab::View3d {
             self.wide_timeline(ui);
         }
@@ -2187,6 +2206,7 @@ impl eframe::App for RvoxApp {
         run_log::on_exit(self);
         analysis::on_exit(self);
         crop::on_exit(self);
+        system_check::on_exit(self);
         self.update.shutdown();
         self.state.cancel_load();
         self.cancel_movie();

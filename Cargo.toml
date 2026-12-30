@@ -21,6 +21,7 @@ rvox-camera = { path = "crates/rvox-camera" }
 rvox-render = { path = "crates/rvox-render" }
 rvox-anim = { path = "crates/rvox-anim" }
 rvox-export = { path = "crates/rvox-export" }
+rvox-system = { path = "crates/rvox-system" }
 rvox-session = { path = "crates/rvox-session" }
 rvox-ui-tf = { path = "crates/rvox-ui-tf" }
 rvox-ui-panels = { path = "crates/rvox-ui-panels" }

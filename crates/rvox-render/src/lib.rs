@@ -101,10 +101,12 @@
 
 mod context;
 mod crop;
+mod facts;
 mod overlay;
 mod renderer;
 
-pub use context::{BackendPref, GpuContext, adapter_score, device_descriptor, list_adapters, same_model_cards};
+pub use context::{BackendPref, GpuContext, adapter_score, device_descriptor, enumerate, list_adapters, same_model_cards};
+pub use facts::{card_facts, card_facts_of, free_memory};
 pub use crop::{CropView, crop_mask};
 pub use overlay::{MAX_OVERLAY_FACTOR, OVERLAY_FACTOR_VAR, OverlayStyle, OverlayTexture};
 pub use renderer::{MAX_RAY_STEPS, VolumeRenderer, VolumeUpload};

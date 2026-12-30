@@ -14,10 +14,7 @@ use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::mpsc::SyncSender;
 use std::time::{Duration, Instant};
 
-/// Tiles that a card has at a time: one in work, the others waiting. More would only make the
-/// window wait longer for its turn on the card.
-const IN_FLIGHT: usize = 3;
-/// The same for a second pass, whose tiles are 8 times as large: about 0.15 s each.
+/// The most tiles at a time of a second pass, whose tiles are 8 times as large: about 0.15 s each.
 const IN_FLIGHT_SECOND: usize = 2;
 /// Longest wait for one tile.
 const TIMEOUT: Duration = Duration::from_secs(120);
@@ -406,7 +403,8 @@ impl<'a> Card<'a> {
     }
 
     fn work(&mut self, any: &mut bool) -> Result<()> {
-        let most = if self.parts.second.is_some() { IN_FLIGHT_SECOND } else { IN_FLIGHT };
+        let wanted = self.shared.p.tiles_at_a_time();
+        let most = if self.parts.second.is_some() { wanted.min(IN_FLIGHT_SECOND) } else { wanted };
         loop {
             while self.flights.len() < most
                 && let Some(tile) = self.shared.next()

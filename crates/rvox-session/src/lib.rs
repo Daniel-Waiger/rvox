@@ -64,5 +64,5 @@ pub use logging::{error_lines,
     install_panic_hook, local_stamp, log_header, log_path, recent_log_lines,
 };
 pub use project::{RELATIVE_FIELD, load_project, save_project};
-pub use settings::{GpuBackend, MAX_RECENT, SETTINGS_BAD_FILE, SETTINGS_FILE, Settings, WindowState};
+pub use settings::{ENV_CACHE_DIR, ENV_DIR as ENV_SETTINGS_DIR, GpuBackend, MAX_RECENT, SETTINGS_BAD_FILE, SETTINGS_FILE, Settings, WindowState};
 pub use util::{atomic_write, deep_merge, relative_to};

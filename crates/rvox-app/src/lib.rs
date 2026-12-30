@@ -19,5 +19,6 @@ pub mod report;
 pub mod sections;
 pub mod slicetab;
 pub mod state;
+pub mod system;
 pub mod tools;
 pub mod update;

@@ -232,6 +232,8 @@ pub fn run_action(app: &mut RvoxApp, ctx: &Context, cmd: &Cmd) -> Result<(), Str
             WindowName::Export => app.open_export(ExportKind::Image),
             WindowName::ExportMovie => app.open_export(ExportKind::Movie),
             WindowName::Diagnostics => app.open_diagnostics(),
+            WindowName::SystemCheck => super::super::system_check::open_asked(app, ctx),
+            WindowName::LoadOptions => app.show_load_options = true,
             WindowName::Log => app.show_log = true,
             WindowName::Help => app.show_help = true,
             WindowName::About => app.show_about = true,
