@@ -211,7 +211,7 @@ pub fn apply_rule(
     let range = rule.kept_range(&thresholds, voxel.max_value());
     let at = region.unwrap_or_else(|| VoxelBox::of_dims(volume.dims()));
     let mut mask = threshold_mask(volume, at, range, cancel)?;
-    clean_up(&mut mask, rule, cancel, &|_| {})?;
+    clean_up(&mut mask, rule, volume.spacing_um(), cancel, &|_| {})?;
     Ok(RuleOutcome { mask, thresholds, range })
 }
 
@@ -245,10 +245,10 @@ pub fn build_mask(
 ) -> Result<BuiltMask> {
     let rule = &rule.resolved(volume)?;
     stage(MaskStage::Threshold);
-    let plain = ThresholdRule { min_object_voxels: 0, fill_holes: false, grow_voxels: 0, ..*rule };
+    let plain = ThresholdRule { min_object_voxels: 0, extent: None, fill_holes: false, grow_voxels: 0, ..*rule };
     rule.check()?;
     let mut outcome = apply_rule(volume, &plain, histogram, None, cancel)?;
-    let cleaned = clean_up(&mut outcome.mask, rule, cancel, stage);
+    let cleaned = clean_up(&mut outcome.mask, rule, volume.spacing_um(), cancel, stage);
     let plain_because = match cleaned {
         Ok(()) => None,
         Err(Error::Cancelled) => return Err(Error::Cancelled),
@@ -263,8 +263,12 @@ pub fn build_mask(
     Ok(BuiltMask { outcome, plain_because })
 }
 
-fn clean_up(mask: &mut BitMask, rule: &ThresholdRule, cancel: &CancelToken, stage: &dyn Fn(MaskStage)) -> Result<()> {
-    if rule.min_object_voxels > 1 {
+fn clean_up(mask: &mut BitMask, rule: &ThresholdRule, spacing: [f64; 3], cancel: &CancelToken, stage: &dyn Fn(MaskStage)) -> Result<()> {
+    if let Some(extent) = rule.extent {
+        stage(MaskStage::Specks);
+        let index = rvox_objects::SpeckIndex::new(mask, cancel)?;
+        index.filter_extent(mask, extent.voxels(spacing)?, extent.all_axes, cancel)?;
+    } else if rule.min_object_voxels > 1 {
         stage(MaskStage::Specks);
         remove_small_objects(mask, rule.min_object_voxels, Connectivity::TwentySix, cancel)?;
     }

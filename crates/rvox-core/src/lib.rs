@@ -61,7 +61,7 @@ pub use reduce::LabelReduction;
 pub use project::{DatasetRef, PROJECT_VERSION, Project};
 pub use render::{Background, ClipBox, ClipPlane, LightSpace, Lighting, RenderMode, RenderSettings, Sampling};
 pub use tf::{Curve, CurveInterp, CurvePoint, TfLut, TransferFunction};
-pub use threshold::{ForEachScan, Keep, KeptRange, MaskRule, PhysicalMinimum, THRESHOLD_RULE_VERSION, ThresholdMethod, ThresholdRule, ThresholdSource};
+pub use threshold::{ExtentMinimum, ForEachScan, Keep, KeptRange, MaskRule, PhysicalMinimum, THRESHOLD_RULE_VERSION, ThresholdMethod, ThresholdRule, ThresholdSource};
 pub use volume::{ByteSource, Dims, Volume, VolumeMeta, VoxelType};
 
 pub use glam;
