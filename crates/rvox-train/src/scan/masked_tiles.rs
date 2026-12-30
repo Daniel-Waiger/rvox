@@ -22,6 +22,7 @@ pub(crate) fn crop_masked_tiles(
 /// some fixed work and require a saving beyond the cost estimate before splitting.
 const TILE_OVERHEAD: u128 = 32 * 32 * 32;
 const MIN_HALF: u32 = 32;
+const MAX_TILES_PER_BASE: usize = 12;
 
 pub(super) struct MaskPlan {
     alignment: u32,
@@ -50,12 +51,33 @@ impl MaskPlan {
             return Some((Vec::new(), 0));
         };
         let core = self.aligned(bounds, base);
-        let mut best = vec![core];
         // Dense boxes would need to retain most of their voxels after any split.
-        if count <= core.voxels() as u64 / 2 {
-            self.split(mask, core, cancel, &mut best);
+        let Some(first) = (count <= core.voxels() as u64 / 2)
+            .then(|| self.split(mask, core, cancel, MAX_TILES_PER_BASE))
+            .flatten()
+        else {
+            return Some((vec![core], count));
+        };
+
+        // The first split already counted each child's occupancy. Only revisit sparse children,
+        // and only once. The extra scans cover at most the disjoint cores from the first split.
+        let dims = mask.dims();
+        let mut remaining = MAX_TILES_PER_BASE - first.len();
+        let mut tiles = Vec::with_capacity(first.len());
+        for (parent, occupied) in first {
+            if remaining > 0
+                && occupied <= parent.voxels() as u64 / 2
+                && let Some(children) = self.split(mask, parent, cancel, remaining + 1)
+                && children.iter().map(|(b, _)| self.expanded_voxels(*b, dims)).sum::<u128>()
+                    < self.expanded_voxels(parent, dims)
+            {
+                remaining -= children.len() - 1;
+                tiles.extend(children.into_iter().map(|(b, _)| b));
+            } else {
+                tiles.push(parent);
+            }
         }
-        Some((best, count))
+        Some((tiles, count))
     }
 
     /// A reduced overlay cell can be written by only one tile. At the outer edges the base
@@ -74,12 +96,22 @@ impl MaskPlan {
     }
 
     fn cost(&self, tile: VoxelBox, dims: Dims) -> u128 {
-        tile.voxels() as u128 + tile.expanded(self.halo, dims).voxels() as u128 + TILE_OVERHEAD
+        tile.voxels() as u128 + self.expanded_voxels(tile, dims) + TILE_OVERHEAD
+    }
+
+    fn expanded_voxels(&self, tile: VoxelBox, dims: Dims) -> u128 {
+        tile.expanded(self.halo, dims).voxels() as u128
     }
 
     /// Examine the half-boxes once. Their bounds also give the bounds of every partition
     /// that splits along one or two of those axes, which can cost less with a wide halo.
-    fn split(&self, mask: &BitMask, core: VoxelBox, cancel: &CancelToken, best: &mut Vec<VoxelBox>) {
+    fn split(
+        &self,
+        mask: &BitMask,
+        core: VoxelBox,
+        cancel: &CancelToken,
+        max_tiles: usize,
+    ) -> Option<Vec<(VoxelBox, u64)>> {
         let mid: [u32; 3] = std::array::from_fn(|a| {
             (core.origin[a] + core.size[a] / 2) / self.alignment * self.alignment
         });
@@ -91,7 +123,7 @@ impl MaskPlan {
             })
             .fold(0, |bits, a| bits | 1 << a);
         if axes == 0 {
-            return;
+            return None;
         }
         let mut bounds = [None; 8];
         for (cell, to) in bounds
@@ -100,7 +132,7 @@ impl MaskPlan {
             .filter(|(cell, _)| cell & !axes == 0)
         {
             if cancel.is_cancelled() {
-                return;
+                return None;
             }
             let start = std::array::from_fn(|a| {
                 if cell & (1 << a) == 0 {
@@ -120,27 +152,35 @@ impl MaskPlan {
                     hi - start[a]
                 }),
             );
-            *to = mask.bounds_in(part).map(|(b, _)| b);
+            *to = mask.bounds_in(part);
         }
         let dims = mask.dims();
         let original = self.cost(core, dims);
         let mut best_cost = original;
+        let mut best = Vec::new();
         for split in (1..=axes).filter(|&s| s & !axes == 0) {
             let mut groups = [None; 8];
-            for (cell, &b) in bounds.iter().enumerate() {
-                if let Some(b) = b {
+            for (cell, &part) in bounds.iter().enumerate() {
+                if let Some((bounds, count)) = part {
                     let group = &mut groups[cell & split];
-                    *group = Some(group.map_or(b, |a| enclose(a, b)));
+                    *group = Some(group.map_or((bounds, count), |(b, n)| {
+                        (enclose(b, bounds), n + count)
+                    }));
                 }
             }
-            let boxes = groups.into_iter().flatten().map(|b| self.aligned(b, core));
-            let cost = boxes.clone().map(|b| self.cost(b, dims)).sum();
+            let boxes = groups.into_iter().flatten().map(|(b, n)| (self.aligned(b, core), n));
+            let tiles = boxes.clone().count();
+            if tiles < 2 || tiles > max_tiles {
+                continue;
+            }
+            let cost = boxes.clone().map(|(b, _)| self.cost(b, dims)).sum();
             if cost < best_cost && cost <= original - original / 8 {
                 best_cost = cost;
                 best.clear();
                 best.extend(boxes);
             }
         }
+        (!best.is_empty()).then_some(best)
     }
 }
 
@@ -232,6 +272,49 @@ mod tests {
                 .0,
             [base]
         );
+    }
+
+    #[test]
+    fn second_level_reduces_expanded_volume_along_a_clipped_diagonal() {
+        let dims = Dims::new(224, 224, 224);
+        let base = VoxelBox::new([3; 3], [220; 3]);
+        let mut mask = BitMask::new(dims);
+        for x in 0..dims.x {
+            mask.set(x, x, x, true);
+        }
+        let cancel = CancelToken::new();
+        let plan = MaskPlan::new(7, [6, 5, 4]);
+        let first = plan.split(&mask, base, &cancel, MAX_TILES_PER_BASE).unwrap();
+        let (boxes, count) = plan.tile(&mask, base, &cancel).unwrap();
+        assert_eq!(first.len(), 2);
+        assert_eq!(boxes.len(), 4);
+        assert_eq!(count, 220);
+        let before: u128 = first.iter().map(|(b, _)| plan.expanded_voxels(*b, dims)).sum();
+        let after: u128 = boxes.iter().map(|&b| plan.expanded_voxels(b, dims)).sum();
+        assert!(after < before);
+        check_coverage(&mask, base, &boxes, 7);
+    }
+
+    #[test]
+    fn second_level_respects_the_submission_limit() {
+        let dims = Dims::new(224, 224, 224);
+        let base = VoxelBox::of_dims(dims);
+        let mut mask = BitMask::new(dims);
+        for x in [0, 112] {
+            for y in [0, 112] {
+                for z in [0, 112] {
+                    for offset in [8, 100] {
+                        mask.set(x + offset, y + offset, z + offset, true);
+                    }
+                }
+            }
+        }
+        let (boxes, count) = MaskPlan::new(7, [6, 5, 4])
+            .tile(&mask, base, &CancelToken::new())
+            .unwrap();
+        assert_eq!(count, 16);
+        assert_eq!(boxes.len(), MAX_TILES_PER_BASE);
+        check_coverage(&mask, base, &boxes, 7);
     }
 
     #[test]

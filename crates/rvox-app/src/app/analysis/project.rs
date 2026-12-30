@@ -644,6 +644,7 @@ fn apply_voxel_size(app: &mut RvoxApp, id: &str) {
     let want = loaded_voxel_um(entry.voxel_um, v.meta.decimation);
     let have = v.spacing_um();
     if want.iter().zip(have).all(|(a, b)| (a - b).abs() <= 1e-9 * a.abs()) {
+        v.meta.spacing_known = true;
         return;
     }
     match v.set_spacing_um(want) {

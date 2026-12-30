@@ -12,7 +12,7 @@
 use crate::Connectivity;
 use crate::components::{Run, earlier_rows, touching_runs};
 use rayon::prelude::*;
-use rvox_core::{BitMask, CancelToken, Error, Result, mask::fill_bits};
+use rvox_core::{BitMask, CancelToken, Dims, Error, Result, mask::fill_bits};
 
 /// Mark of a root in the union-find array. The other 31 bits of a root are its weight.
 const ROOT: u32 = 1 << 31;
@@ -158,7 +158,9 @@ impl Parts {
         if total >= MAX_WEIGHT as usize {
             return Err(Error::unsupported("the mask has too many separate pieces to clean up: use narrower limits"));
         }
-        let mut parent = vec![0u32; total];
+        let mut parent = Vec::new();
+        parent.try_reserve_exact(total).map_err(|_| Error::unsupported("not enough memory to index mask components"))?;
+        parent.resize(total, 0u32);
 
         let slab = (d.z as usize).div_ceil(rayon::current_num_threads().max(1) * 2).max(1);
         let mut slabs = Vec::new();
@@ -200,49 +202,124 @@ impl Parts {
             let previous = Slice::read(mask, z as u32 - 1, clear);
             link(&mut parent, (&slice, first[z]), (&previous, first[z - 1]), -1, conn);
         }
-        for i in 0..parent.len() {
-            if parent[i] & ROOT == 0 {
-                parent[i] = root(&mut parent, i as u32);
+        for start in (0..parent.len()).step_by(65_536) {
+            cancel.check()?;
+            for i in start..(start + 65_536).min(parent.len()) {
+                if parent[i] & ROOT == 0 {
+                    parent[i] = root(&mut parent, i as u32);
+                }
             }
         }
         Ok(Parts { first, parent })
     }
 
-    fn weight(&self, run: usize) -> u32 {
-        let v = self.parent[run];
-        let v = if v & ROOT != 0 { v } else { self.parent[v as usize] };
-        v & MAX_WEIGHT
-    }
-
-    /// Set (`on`) or clear every run of the parts whose weight `pick` chooses. `clear` must be
-    /// that of [`Parts::find`]. Returns the number of voxels changed.
-    fn paint(&self, mask: &mut BitMask, clear: bool, on: bool, pick: impl Fn(u32) -> bool + Sync) -> u64 {
+    /// Set or clear the runs of every component selected by its weight. Count a component
+    /// only when painting its root run.
+    fn paint(
+        &self,
+        mask: &mut BitMask,
+        clear: bool,
+        on: bool,
+        pick: impl Fn(u32) -> bool + Sync,
+        cancel: Option<&CancelToken>,
+    ) -> Result<SpeckStats> {
         let d = mask.dims();
         let (row_words, tail, slice_words) = (mask.row_words(), mask.last_word_bits(), mask.slice_words());
         if slice_words == 0 {
-            return 0;
+            return Ok(SpeckStats::default());
         }
+        let wrong_mask = || Error::invalid("the mask no longer matches the component index");
         mask.words_mut()
             .par_chunks_mut(slice_words)
             .enumerate()
             .map(|(z, slice)| {
+                if let Some(cancel) = cancel {
+                    cancel.check()?;
+                }
                 let mut runs = Vec::new();
-                let mut number = self.first[z];
-                let mut changed = 0u64;
+                let mut entries = self.parent[self.first[z]..self.first[z + 1]].iter();
+                let mut stats = SpeckStats::default();
                 for row in slice.chunks_mut(row_words) {
                     runs.clear();
                     row_runs(row, d.x, tail, clear, &mut runs);
                     for r in &runs {
-                        if pick(self.weight(number)) {
+                        let &entry = entries.next().ok_or_else(wrong_mask)?;
+                        let root = if entry & ROOT != 0 { entry } else { self.parent[entry as usize] };
+                        if pick(root & MAX_WEIGHT) {
                             fill_bits(row, r.start, r.end, on);
-                            changed += u64::from(r.end - r.start);
+                            stats.voxels += u64::from(r.end - r.start);
+                            stats.objects += u64::from(entry & ROOT != 0);
                         }
-                        number += 1;
                     }
                 }
-                changed
+                if entries.len() != 0 {
+                    return Err(wrong_mask());
+                }
+                Ok(stats)
             })
-            .sum()
+            .try_reduce(SpeckStats::default, |a, b| {
+                Ok(SpeckStats { objects: a.objects + b.objects, voxels: a.voxels + b.voxels })
+            })
+    }
+}
+
+/// Counts removed by small-object filtering.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct SpeckStats {
+    /// Number of connected components removed.
+    pub objects: u64,
+    /// Number of foreground voxels removed.
+    pub voxels: u64,
+}
+
+/// Reusable 26-connected component index of a bit mask.
+///
+/// Stores four bytes per foreground run and one offset per slice. The caller controls
+/// retention using [Self::bytes] and invalidates the index when the source mask changes.
+pub struct SpeckIndex {
+    dims: Dims,
+    parts: Parts,
+}
+
+impl std::fmt::Debug for SpeckIndex {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SpeckIndex").field("dims", &self.dims).field("bytes", &self.bytes()).finish()
+    }
+}
+
+impl SpeckIndex {
+    /// Build the index from the full foreground mask before any cleanup.
+    pub fn new(mask: &BitMask, cancel: &CancelToken) -> Result<Self> {
+        let parts = Parts::find(mask, false, Connectivity::TwentySix, |_, _, r| r.end - r.start, cancel)?;
+        cancel.check()?;
+        Ok(Self { dims: mask.dims(), parts })
+    }
+
+    /// Bytes occupied by the index itself and its allocated backing storage.
+    pub fn bytes(&self) -> usize {
+        std::mem::size_of_val(self)
+            + self.parts.first.capacity() * std::mem::size_of::<usize>()
+            + self.parts.parent.capacity() * std::mem::size_of::<u32>()
+    }
+
+    /// Clear every component of fewer than `minimum` voxels and return the removal counts.
+    ///
+    /// Pass an unmodified copy of the original mask for each call. The index matches runs
+    /// by position in scan order, so the caller must ensure that the foreground is identical.
+    /// Discard the working mask on error, since cancellation can interrupt a filtering pass.
+    /// The cutoff is capped at 2^31 - 1 voxels, as in [remove_small_objects].
+    pub fn filter(&self, mask: &mut BitMask, minimum: u64, cancel: &CancelToken) -> Result<SpeckStats> {
+        cancel.check()?;
+        if mask.dims() != self.dims {
+            return Err(Error::invalid("the mask dimensions no longer match the component index"));
+        }
+        let minimum = minimum.min(u64::from(MAX_WEIGHT)) as u32;
+        if minimum <= 1 {
+            return Ok(SpeckStats::default());
+        }
+        let stats = self.parts.paint(mask, false, false, |size| size < minimum, Some(cancel))?;
+        cancel.check()?;
+        Ok(stats)
     }
 }
 
@@ -254,13 +331,23 @@ pub fn remove_small_objects(
     conn: Connectivity,
     cancel: &CancelToken,
 ) -> Result<u64> {
+    Ok(remove_small_objects_with_stats(mask, min_voxels, conn, cancel)?.voxels)
+}
+
+/// Remove objects with [remove_small_objects] and return both removal counts.
+pub fn remove_small_objects_with_stats(
+    mask: &mut BitMask,
+    min_voxels: u64,
+    conn: Connectivity,
+    cancel: &CancelToken,
+) -> Result<SpeckStats> {
     let min = min_voxels.min(u64::from(MAX_WEIGHT)) as u32;
     if min <= 1 {
-        return Ok(0);
+        return Ok(SpeckStats::default());
     }
     let parts = Parts::find(mask, false, conn, |_, _, r| r.end - r.start, cancel)?;
     cancel.check()?;
-    Ok(parts.paint(mask, false, false, |size| size < min))
+    parts.paint(mask, false, false, |size| size < min, None)
 }
 
 /// Fill the holes: every group of background voxels (6 neighbours, the counterpart of objects
@@ -274,7 +361,7 @@ pub fn fill_holes(mask: &mut BitMask, cancel: &CancelToken) -> Result<u64> {
     };
     let parts = Parts::find(mask, true, Connectivity::Six, at_border, cancel)?;
     cancel.check()?;
-    Ok(parts.paint(mask, true, true, |border| border == 0))
+    Ok(parts.paint(mask, true, true, |border| border == 0, None)?.voxels)
 }
 
 #[cfg(test)]

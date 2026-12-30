@@ -1,7 +1,7 @@
 //! Speed of a run over a whole scan, in the ways that the program uses.
 //!
 //! `cargo run --release -p rvox-train --example scan_speed -- 1008 1008 439 [heavy] [u16]
-//! [raw=path offset=0 threshold=100] [keep] [version=1] [noise=60] [wrong=5] [samples=20000] [runs=3] [side=...] [ways=...] [mask=ball|noise]`
+//! [raw=path offset=0 threshold=100 upper=255] [keep] [version=1] [noise=60] [wrong=5] [samples=20000] [runs=3] [side=...] [ways=...] [mask=ball|noise]`
 //!
 //! `mask=ball`: a ball in the middle that keeps 20 % of the scan. `mask=noise`: every fifth voxel
 //! at random, so that no tile can be skipped.
@@ -17,7 +17,8 @@
 //! `uncounted`: do not compare the first pass with the result, to see what that costs.
 
 //! With raw=, read a contiguous unsigned 8-bit scan after offset bytes, read-only.
-//! threshold= keeps voxels at or above that value. The classifier remains synthetic.
+//! threshold= and upper= set the inclusive bounds. With threshold= alone, upper= defaults to 255.
+//! The classifier remains synthetic.
 //! keep retains the unique temporary output directory for byte comparisons.
 
 mod common;
@@ -55,13 +56,13 @@ fn mask(d: Dims, kind: &str) -> BitMask {
     m
 }
 
-fn threshold(volume: &rvox_core::Volume, lower: u8) -> BitMask {
+fn threshold(volume: &rvox_core::Volume, lower: u8, upper: u8) -> BitMask {
     let d = volume.dims();
     let mut mask = BitMask::new(d);
     let width = mask.row_words();
     mask.words_mut().par_chunks_mut(width).zip(volume.as_u8().expect("threshold needs u8").par_chunks(d.x as usize)).for_each(|(words, row)| {
         for (word, chunk) in words.iter_mut().zip(row.chunks(64)) {
-            *word = chunk.iter().enumerate().fold(0u64, |bits, (i, &v)| bits | (u64::from(v >= lower) << i));
+            *word = chunk.iter().enumerate().fold(0u64, |bits, (i, &v)| bits | (u64::from(v >= lower && v <= upper) << i));
         }
     });
     mask
@@ -99,7 +100,9 @@ fn main() {
     let g = GpuContext::new_headless(BackendPref::Auto).unwrap();
     let one = Compute::gpu(&g.device, &g.queue);
     let all = one.clone().with_helpers(same_model_cards(&g.adapter_info));
-    let mask = text("threshold=").map(|v| threshold(&volume, v.parse().unwrap())).or_else(|| text("mask=").map(|kind| mask(d, kind)));
+    let mask = text("threshold=")
+        .map(|lower| threshold(&volume, lower.parse().unwrap(), text("upper=").map_or(u8::MAX, |upper| upper.parse().unwrap())))
+        .or_else(|| text("mask=").map(|kind| mask(d, kind)));
     if let Some(m) = &mask {
         println!("mask keeps {:.1} %", 100.0 * m.fraction());
     }
@@ -152,5 +155,22 @@ fn main() {
     }
     if has("keep") {
         println!("saved {}", folder.keep().display());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn raw_threshold_keeps_both_endpoints() {
+        let volume = rvox_core::Volume::from_u8(
+            Dims::new(4, 1, 1),
+            [1.0; 3],
+            vec![69, 70, 254, 255],
+        )
+        .unwrap();
+        assert_eq!(threshold(&volume, 70, 254).words(), &[0b0110]);
+        assert_eq!(threshold(&volume, 70, u8::MAX).words(), &[0b1110]);
     }
 }

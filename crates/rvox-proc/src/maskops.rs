@@ -195,7 +195,7 @@ pub fn apply_rule(
     region: Option<VoxelBox>,
     cancel: &CancelToken,
 ) -> Result<RuleOutcome> {
-    rule.check()?;
+    let rule = &rule.resolved(volume)?;
     cancel.check()?;
     let voxel = volume.voxel_type();
     let thresholds = match rule.source {
@@ -243,6 +243,7 @@ pub fn build_mask(
     cancel: &CancelToken,
     stage: &dyn Fn(MaskStage),
 ) -> Result<BuiltMask> {
+    let rule = &rule.resolved(volume)?;
     stage(MaskStage::Threshold);
     let plain = ThresholdRule { min_object_voxels: 0, fill_holes: false, grow_voxels: 0, ..*rule };
     rule.check()?;

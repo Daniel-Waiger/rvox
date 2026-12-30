@@ -189,7 +189,11 @@ fn rule_of(ui: &MaskState, max_value: u32) -> ThresholdRule {
             rule
         }
     };
-    rule.min_object_voxels = if ui.specks > 1 { u64::from(ui.specks) } else { 0 };
+    if let Some(minimum) = ui.active_physical() {
+        rule.set_physical(minimum);
+    } else if ui.physical.is_none() && ui.specks > 1 {
+        rule.min_object_voxels = u64::from(ui.specks);
+    }
     rule.fill_holes = ui.fill_holes;
     rule.grow_voxels = ui.grow;
     rule
@@ -205,6 +209,7 @@ fn state_of(stored: &MaskRule, before: &MaskState) -> MaskState {
             Keep::Below => MaskKeep::Below,
             Keep::Between => MaskKeep::Between,
         },
+        physical: rule.physical,
         specks: u32::try_from(rule.min_object_voxels).unwrap_or(u32::MAX),
         fill_holes: rule.fill_holes,
         grow: rule.grow_voxels,
@@ -324,7 +329,8 @@ fn present(app: &mut RvoxApp) -> Option<(MaskRule, Key)> {
     let range = range_of(app, &rule)?;
     // Limits that are set by hand are the same numbers anyway.
     let each = if matches!(rule.source, ThresholdSource::Manual { .. }) { ForEachScan::SameNumbers } else { each };
-    Some((MaskRule { rule, each, lower: range.min, upper: range.max }, Key::new(&rule, range)))
+    let resolved = rule.resolved(app.state.volume.as_ref()?).ok()?;
+    Some((MaskRule { rule, each, lower: range.min, upper: range.max }, Key::new(&resolved, range)))
 }
 
 /// The grey values that a rule keeps on the loaded scan. The thresholds of a method are kept.
@@ -434,6 +440,10 @@ fn act_with(app: &mut RvoxApp, ctx: &egui::Context, built: Arc<Built>, rule: Mas
     if then == Then::Show {
         return;
     }
+    if let Some(why) = &built.plain_because {
+        app.state.warn(format!("The requested clean-up failed. The mask was not applied. {why}"));
+        return;
+    }
     if built.kept <= 0.0 {
         app.state.warn("The mask keeps no voxel, so it is not used. Move a limit or change the clean-up.");
         return;
@@ -493,6 +503,7 @@ fn follow(app: &mut RvoxApp, ctx: &egui::Context) {
     app.analysis.mask.home = home;
     let s = &mut app.analysis.mask;
     if other_volume {
+        s.ui.resolution_um = 0.0;
         s.stop();
         s.shown = None;
         s.held = None;
@@ -526,7 +537,15 @@ fn make_again(app: &mut RvoxApp, ctx: &egui::Context) {
     let mut run = stored;
     run.rule = stored.for_scan();
     let Some(range) = range_of(app, &run.rule) else { return };
-    let key = Key::new(&run.rule, range);
+    let Some(volume) = app.state.volume.as_ref() else { return };
+    let resolved = match run.rule.resolved(volume) {
+        Ok(rule) => rule,
+        Err(e) => {
+            app.state.error(format!("Cannot apply the stored mask. {e}"));
+            return;
+        }
+    };
+    let key = Key::new(&resolved, range);
     if let Some(b) = app.analysis.mask.whole(&key).cloned() {
         act_with(app, ctx, b, stored, Then::Again);
         return;
@@ -637,7 +656,16 @@ fn view_of(app: &mut RvoxApp) -> MaskView {
     if let Some(why) = why_not {
         return MaskView { why_not: Some(why.into()), ..Default::default() };
     }
-    let Some((rule, key)) = present(app) else { return MaskView { why_not: Some("This scan has no histogram.".into()), ..Default::default() } };
+    let spacing_um = app.state.volume.as_ref().filter(|v| v.meta.spacing_known).map(|v| v.spacing_um());
+    let Some((rule, key)) = present(app) else {
+        if let (Some(v), Some(h)) = (app.state.volume.as_ref(), app.state.histogram.as_ref())
+            && let Err(e) = rule_of(&app.analysis.mask.ui, h.voxel.max_value()).resolved(v)
+        {
+            // Leave Advanced reachable so the user can correct the units.
+            return MaskView { spacing_um, warning: e.to_string(), max_value: h.voxel.max_value(), ..Default::default() };
+        }
+        return MaskView { why_not: Some("This scan has no histogram.".into()), ..Default::default() };
+    };
     let generation = app.state.volume_gen();
     let offer = project_rule(app)
         .filter(|_| app.analysis.scan.is_some() && app.analysis.mask.in_use.is_none())
@@ -657,6 +685,9 @@ fn view_of(app: &mut RvoxApp) -> MaskView {
         .map_or_else(String::new, |why| format!("The clean-up was not possible, so the mask is the plain threshold: {why}."));
     MaskView {
         why_not: None,
+        spacing_um,
+        removed_color: REMOVED,
+        cleanup_summary: whole.as_ref().and_then(|b| b.summary.clone()),
         bars,
         from,
         to,
@@ -784,6 +815,16 @@ mod tests {
         ui.upper = 7;
         assert_eq!(rule_of(&ui, 255), a);
         assert_eq!(a.kept_range(&[], 255), KeptRange { min: 40, max: 255 });
+    }
+
+    #[test]
+    fn physical_rule_round_trips_without_using_stale_voxel_count() {
+        let ui = MaskState { specks: 500, physical: Some(rvox_core::PhysicalMinimum::DiameterUm(20.0)), ..Default::default() };
+        let rule = rule_of(&ui, 255);
+        assert_eq!(rule.min_object_voxels, 0);
+        let stored = MaskRule { rule, each: ForEachScan::SameNumbers, lower: 70, upper: 254 };
+        assert_eq!(stored.for_scan().physical, ui.physical);
+        assert_eq!(rule_of(&state_of(&stored, &ui), 255), rule);
     }
 
     #[test]
