@@ -121,6 +121,12 @@ wait settled
 wait 4
 caption "The colours are cut away together with the data."
 wait 4
+caption "The cut shows another mistake: a thin layer in the hollow is called Hair."
+move region.viewport@0.60,0.35 dur=1.0
+wait 4
+move win:0.2,0.85
+caption "We count only Particle, so it does not change our count."
+wait 5
 # 11 | Back to **Analysis**, click **Make the prediction again**. | **Only the box ...**.
 caption "Only inside the clip box: the program works on this part."
 click region.tab.analysis
