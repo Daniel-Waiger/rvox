@@ -2,6 +2,8 @@
 
 This chapter has 13 written tutorials, one for each video. Tutorials 1 to 4 show the viewer, and Tutorials 5 to 12 are one course about the analysis. Tutorial 13 is about updates, sharing and speed.
 
+NOTE: **New RVox 0.4.0 tutorials are coming next week (4 to 10 January 2027).**
+
 In this chapter:
 [The 13 tutorials](#tutorial.list) -
 [Before you start](#before-you-start) -

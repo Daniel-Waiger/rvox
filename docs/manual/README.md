@@ -2,6 +2,8 @@
 
 RVox shows CT data in 3D and in slices. This manual tells you how to use each part of the program.
 
+NOTE: **New RVox 0.4.0 tutorials are coming next week (4 to 10 January 2027).**
+
 ## If you used RVox 0.3.0
 
 - At the [first start](01-get-started.md#first-start), click **Keep my settings** to keep your load and cache settings.

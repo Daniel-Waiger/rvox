@@ -170,6 +170,8 @@ Use `rvox <command> --help` for all options. The global option `--backend auto|v
 
 ## Documentation
 
+> **New RVox 0.4.0 tutorials are coming next week (4 to 10 January 2027).**
+
 - [Website](https://daniel-waiger.github.io/rvox/) - what the program does, the tutorials, the manual with a search, and what changed in each version.
 - [User manual](docs/manual/README.md) - every menu and tool in nine chapters, with before and after pictures. In the program, an **i** button opens the manual at the topic. The manual page has a search field.
 - [Intro video](docs/video/rvox-intro.mp4) - RVox in 30 seconds, without sound.
