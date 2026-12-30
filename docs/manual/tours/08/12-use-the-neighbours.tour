@@ -63,9 +63,10 @@ wait 5
 caption "Under Advanced, the radius sets how far it looks."
 fold train open
 wait 0.8
+wheel region.panel.side@0.5,0.5 -20 dur=0.8
+move win:0.2,0.75
 highlight train.smooth-radius dur=3.5
 fold train close
-move win:0.2,0.75
 # 8 | No action. | No change.
 caption "A run over the scan takes about a fifth longer."
 wait 5

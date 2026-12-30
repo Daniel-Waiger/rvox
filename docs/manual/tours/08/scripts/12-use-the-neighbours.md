@@ -29,7 +29,7 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 | 4 | Back to **2 Train**, open **Use the neighbours**. | Now open the list Use the neighbours. | The list of four choices. | 8 |
 | 5 | Choose **Smooth the result**. | Smooth the result: neighbours vote on each voxel. | The speckle is gone. | 7 |
 | 6 | No action. | Large objects keep their shape. No new training. (then) Tiny objects can vanish. Compare with Off first. | Large objects keep their shape. | 10 |
-| 7 | Open **Advanced**, point at the radius. | Under Advanced, the radius sets how far it looks. | **Smoothing radius (voxels)**. | 5 |
+| 7 | Open **Advanced**, point at the radius. | Under Advanced, the radius sets how far it looks. | **Smoothing radius (voxels)**. | 8 |
 | 8 | No action. | A run over the scan takes about a fifth longer. | No change. | 5 |
 | 9 | Choose **Second pass**. | Second pass also learns from the surroundings. | **not trained: click Train now**. | 7 |
 | 10 | No action. | Use it when two things look alike but sit differently. (then) For example: a spot on a hair, or a hair end. | No change. | 10 |

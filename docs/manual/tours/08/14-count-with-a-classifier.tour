@@ -17,6 +17,7 @@ camera bottom
 orbit 20 -20
 zoom 1.7
 intensity-window 0.25 1.0
+opacity 0.3
 wait settled
 tab analysis
 step count
@@ -57,12 +58,8 @@ highlight count.lines dur=7 wait=off
 wait 8
 # 6 | Point at the histogram. | Bars between the two white lines.
 caption "An object counts when its size lies between the white lines."
-highlight count.histogram dur=8 wait=off
-move count.histogram@0.45,0.15 dur=1.0
-wait 2
-move count.histogram@0.77,0.15 dur=1.0
-wait 3
-move win:0.1,0.75
+highlight count.histogram dur=6 wait=off
+wait 6.5
 caption "The limits come from the 40 µm of the project."
 wait 5
 # 7 | Set the second limit to 90. | A new number.
@@ -83,10 +80,9 @@ click advanced.count
 wait 0.6
 click count.shape
 wait 1
-move count.shape.sphericity.plot@0.75,0.5 dur=1.0
-wait 2
-move count.shape.elongation.plot@0.3,0.6 dur=1.0
-wait 3
+move win:0.1,0.75
+highlight count.shape.sphericity.plot dur=2.5
+highlight count.shape.elongation.plot dur=2.5
 caption "A piece of a hair is long and thin."
 wait 4
 # 9 | Fold them. Step **2 Train**, slice 57, zoom. | A small spot with a pale core.
@@ -100,14 +96,14 @@ hold ctrl
 wheel slice.xy:0.448,0.735 3 dur=0.8
 release ctrl
 wait 1
-move slice.xy:0.448,0.735 dur=1.0
+move slice.xy:0.440,0.735 dur=1.0
 wait 4
 # 10 | Point at the spot. | A yellow core with a green edge.
 caption "Only its core is Particle. The edge got Hair."
 wait 1
-move slice.xy:0.438,0.735 dur=0.8
+move slice.xy:0.430,0.714 dur=0.8
 wait 1.5
-move slice.xy:0.452,0.724 dur=0.8
+move slice.xy:0.436,0.728 dur=0.8
 wait 3
 caption "So the object is too small, and the limit rejects it."
 wait 5
@@ -157,11 +153,11 @@ highlight count.lines dur=8 wait=off
 wait 8
 # 16 | Point at clumps in 3D. | No change.
 caption "A clump is a large object, counted as several particles."
-move region.viewport@0.55,0.34 dur=1.0
+move region.viewport@0.510,0.310 dur=1.0
 wait 2
-move region.viewport@0.58,0.53 dur=0.8
+move region.viewport@0.538,0.500 dur=0.8
 wait 2
-move region.viewport@0.66,0.75 dur=0.8
+move region.viewport@0.638,0.730 dur=0.8
 wait 2
 move win:0.1,0.75
 # 17 | No action. | No change.

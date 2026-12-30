@@ -1,6 +1,5 @@
 # Video tutorial 15: Count all scans and review. Script: scripts/15-review-a-count.md.
 # Run it through make.sh. Output: 15-review-a-count.mp4. State: the project after Tutorial 14, with specimen_06 to specimen_14 in RVOX_ANALYSIS_ADD_SCAN.
-# A DRAFT for RVox 0.4.0: it has never been run. See the UNVERIFIED comments and ../08/RECORDING.md.
 window 1600 900
 text-scale 1.2
 panels timeline=off
@@ -18,6 +17,7 @@ camera bottom
 orbit 20 -20
 zoom 1.7
 intensity-window 0.25 1.0
+opacity 0.3
 wait settled
 tab analysis
 step scans
@@ -50,7 +50,6 @@ move region.datasets@0.55,0.6 dur=3.0
 wait 2
 # 4 | Read the warnings, **Close**. | The lines about grey values.
 caption "Warnings name scans with other grey values. Check them."
-# UNVERIFIED: the place of the list of warning lines in the window that shows after the run.
 move region.datasets@0.5,0.1 dur=1.0
 wait 1
 wheel region.datasets@0.5,0.1 -4 dur=1.5
@@ -69,16 +68,13 @@ caption "It lists clumps and objects close to a limit."
 wait 5
 # 6 | Click the first clump, look at a slice, click **It is one**. | A large single particle.
 caption "A clump is much larger than a typical particle."
-# UNVERIFIED: the text of the first row of the queue (ids and sizes follow from the strokes).
 click text:"#3  clump ×3  ·  57.6 µm  ·  0.50"
 wait 1.5
 wait settled
 wait 1
-# UNVERIFIED: the second text "Slices" is the button of the bar over the picture (the first is the tab).
 click text[2]:"Slices"
 wait settled
 hold ctrl
-# UNVERIFIED: the place of the object on the slice.
 wheel slice.xy:0.63,0.07 7 dur=1.0
 release ctrl
 wait 1
@@ -92,7 +88,6 @@ wait 2.5
 # 7 | **It is one** six times, **It is 2**, **It is one**. | The queue gets shorter.
 caption "Decide about each clump. Most are one particle."
 wait 1.5
-# UNVERIFIED: the number of clicks and their order follow from the queue of the new take.
 click count.review.one
 wait 0.9
 click count.review.one
@@ -177,7 +172,6 @@ zoom 1.7
 wait settled
 record resume
 wait 0.5
-# UNVERIFIED: the place of the missed particle in the 3D view.
 move region.viewport@0.72,0.43 dur=1.2
 wait 3
 caption "It is long, a limit rejects it, the program is sure."
