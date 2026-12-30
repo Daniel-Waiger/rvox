@@ -1,0 +1,29 @@
+# Check the physical minimum, size preview and restored voxels on the calibrated phantom.
+window 1600 1050
+phantom 128 noise=40
+wait loaded
+tab analysis
+click analysis.start.try
+step mask
+wait settled
+fold mask open
+wait target mask.specks.unit
+click mask.specks.unit
+click text:"Sphere diameter"
+wait target mask.specks.diameter
+click mask.specks.diameter
+key Ctrl+A
+type "3"
+key Enter
+wait target mask.removed.preview
+click mask.removed.preview
+wait target mask.removed.legend timeout=40
+wait 0.4
+shot mask-size-preview cursor=off
+click mask.removed.only
+plane ortho
+wait settled
+shot mask-size-removed cursor=off
+click mask.removed.preview
+click mask.use
+wait target mask.state timeout=30

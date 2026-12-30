@@ -8244,7 +8244,35 @@ A line below the table names the class that the shown results counted.</p>
 </tr>
 <tr>
 <td><a id="mask.specks"></a><strong>Remove specks under</strong></td>
-<td>Removes groups of fewer voxels than this number. 0 turns it off.</td>
+<td>Removes smaller groups in 3D. Two voxels can touch at a face, an edge or a corner. Set the minimum to 0 to keep all groups.</td>
+</tr>
+<tr>
+<td><a id="mask.specks.unit"></a><strong>Voxels</strong></td>
+<td>Keep groups with at least this many loaded voxels. Set 2 to remove only isolated voxels.</td>
+</tr>
+<tr>
+<td><a id="mask.specks.volume"></a><strong>Volume (µm³)</strong></td>
+<td>Keep groups with at least this volume in cubic micrometres.</td>
+</tr>
+<tr>
+<td><a id="mask.specks.diameter"></a><strong>Sphere diameter (µm)</strong></td>
+<td>Keep groups with at least the volume of a sphere of this diameter. A thin fibre can have the same volume as a round particle.</td>
+</tr>
+<tr>
+<td><a id="mask.specks.spacing"></a><strong>Loaded voxel spacing</strong></td>
+<td>The three edge lengths give the volume of one loaded voxel. The program rounds the minimum count up.</td>
+</tr>
+<tr>
+<td><a id="mask.resolution"></a><strong>Spatial resolution estimate (user entered)</strong></td>
+<td>Enter the measured resolution in micrometres. Set 0 if you do not know it. The value controls a warning only.</td>
+</tr>
+<tr>
+<td><a id="mask.tiles"></a><strong>Estimate tile coverage</strong></td>
+<td>With a trained classifier and a mask, estimate the part of the scan in the graphics card tiles.</td>
+</tr>
+<tr>
+<td><a id="mask.tiles.cancel"></a><strong>Cancel estimate</strong></td>
+<td>Stop the estimate. The mask stays the same.</td>
 </tr>
 <tr>
 <td><a id="mask.holes"></a><strong>Fill holes</strong></td>
@@ -8261,7 +8289,16 @@ A line below the table names the class that the shown results counted.</p>
 </tbody>
 </table>
 <p>The steps run in the order of the table, on the whole scan. They start when you let go of a control. While they run, a line shows the work and the slice shows the threshold without them.</p>
-<p>A mask with very many separate pieces, for example noise in a very large scan, cannot be cleaned. The program then keeps the threshold without the clean-up, and a warning says so. Use narrower limits.</p>
+<p>A mask with very many separate pieces can prevent the clean-up. If it fails, the program does not apply the new mask. Use narrower limits.</p>
+<p><strong>Choose a unit.</strong> A physical minimum needs a known voxel size. The project keeps the value and the unit. The program calculates the minimum count again for each loaded scan. At a voxel size of 2 µm on all axes, a volume of 80 µm³ needs 10 voxels. At 4 µm, the same volume needs 2 voxels.</p>
+<p>The voxel spacing alone does not give the spatial resolution. <strong>Use as mask</strong> saves the resolution estimate for the open project scan. A warning shows if the selected equivalent sphere diameter is below the estimate.</p>
+<p><a id="mask.removed.preview"></a>
+<strong>Preview removed objects.</strong> Set a minimum size and select this check box. The slice shows the effect of the size setting before <strong>Fill holes</strong> and <strong>Grow by</strong>.</p>
+<p><a id="mask.removed.legend"></a>
+The colour key shows which groups stay and which groups the size setting removes. Read the number of removed objects and voxels. The percentage uses the voxels that passed the grey value limits.</p>
+<p><a id="mask.removed.only"></a>
+Select <strong>Removed only</strong> to hide the groups that stay. Check the other slice directions. A single square on one slice can belong to a larger group on the next slice. Clear <strong>Preview removed objects</strong> to see the final result. Select <strong>Use as mask</strong> to apply it.</p>
+<p>The tile estimate includes gaps inside tiles. If the program kept the original selection in memory, it can compare the coverage before and after clean-up. Device limits, display size and extra voxels for filters can change the work. The estimate does not give a time.</p>
 <p><a id="mask.use"></a></p>
 <h3 id="use-the-mask">Use the mask</h3>
 <p class="short"><strong>In short:</strong> <strong>Use as mask</strong> makes the mask of the whole scan in the background. The closed step then shows the method, the limits and the kept share in one line.</p>

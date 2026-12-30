@@ -69,3 +69,5 @@ Recovery checkpoint. Work is in progress on this development branch. Do not inst
 * Resolution warning. Use as mask saves a user-entered resolution for this scan only. Zero clears it. Loading another scan restores its own value. Missing metadata stays unknown in legacy projects. The warning does not modify any cutoff.
 
 * Tile estimate. Advanced offers an on-demand calculation with the active classifier when a full mask exists. It runs the same planner with the default GPU side, class feature margins and no display reduction. Cached threshold data gives a before and after comparison. The estimate excludes filter margins, retries and device limits.
+
+* Manual and tour. Chapter 9 documents physical unit conversion, preview interpretation and the distinction between tile volume and time. Added a calibrated phantom UI tour for the new controls. Manual build check passed. Tour execution follows the app build.
