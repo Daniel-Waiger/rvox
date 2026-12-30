@@ -370,6 +370,24 @@ mod tests {
     use crate::label_components;
     use rvox_core::{Dims, VoxelBox};
 
+    #[test]
+    fn filtering_reuses_three_dimensional_components_and_reports_removed_counts() {
+        let mut source = BitMask::new(Dims::new(130, 8, 4));
+        source.set(63, 2, 0, true);
+        source.set(64, 3, 1, true);
+        source.set(128, 0, 3, true);
+        source.set_run(6, 0, 2, 12);
+        let token = CancelToken::new();
+        let index = SpeckIndex::new(&source, &token).unwrap();
+        for (cutoff, objects, voxels) in [(2, 1, 1), (3, 2, 3), (11, 3, 13), (1, 0, 0)] {
+            let mut work = source.clone();
+            assert_eq!(index.filter(&mut work, cutoff, &token).unwrap(), SpeckStats { objects, voxels });
+            assert_eq!(work, remove_by_ids(&source, cutoff, Connectivity::TwentySix));
+        }
+        token.cancel();
+        assert!(index.filter(&mut source.clone(), 3, &token).is_err());
+    }
+
     fn noise(dims: Dims, percent: u64, seed: u64) -> BitMask {
         let mut state = seed;
         let mut m = BitMask::new(dims);

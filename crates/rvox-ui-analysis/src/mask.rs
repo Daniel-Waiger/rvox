@@ -191,6 +191,9 @@ impl MaskState {
             return;
         }
         if unit == MinimumUnit::Voxels {
+            self.specks = self.active_physical()
+                .and_then(|minimum| minimum.voxels(spacing?).ok())
+                .unwrap_or(0) as u32;
             self.physical = None;
             return;
         }
@@ -204,7 +207,7 @@ impl MaskState {
         });
     }
 
-    fn active_physical(&self) -> Option<PhysicalMinimum> {
+    pub fn active_physical(&self) -> Option<PhysicalMinimum> {
         self.physical.filter(|minimum| match minimum {
             PhysicalMinimum::VolumeUm3(value) | PhysicalMinimum::DiameterUm(value) => *value != 0.0,
         })
@@ -635,7 +638,7 @@ fn minimum_controls(ui: &mut Ui, view: &MaskView, state: &mut MaskState) {
         state.set_minimum_unit(unit, view.spacing_um);
         match &mut state.physical {
             None => {
-                let field = egui::DragValue::new(&mut state.specks).range(0..=u32::MAX).speed(1.0).update_while_editing(false);
+                let field = egui::DragValue::new(&mut state.specks).range(0..=i32::MAX as u32).speed(1.0).update_while_editing(false);
                 tip(ui.add(field), "mask.specks");
             }
             Some(PhysicalMinimum::VolumeUm3(value)) => physical_field(ui, value, " µm³", "mask.specks.volume"),
@@ -746,7 +749,7 @@ mod tests {
         assert!((diameter - 20.0).abs() < 1e-12);
         state.set_minimum_unit(MinimumUnit::Voxels, spacing);
         assert_eq!(state.physical, None);
-        assert_eq!(state.specks, 7);
+        assert_eq!(state.specks, 15);
     }
 
     #[test]

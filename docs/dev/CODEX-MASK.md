@@ -52,7 +52,7 @@ The extra `preview` runs on the real slab used adjacent XY slices, skipping the 
 ## What remains
 
 Measure the actual application with a saved user classifier and the renderer holding the full scan before drawing conclusions about peak memory or interactive latency. The benchmark deliberately avoided concurrent disk workloads. Full-scan results have one timing per version, while the smaller cases provide the exact label comparisons. No feature or classifier format changed.
- 
+
 ## Codex follow-up on physical masks and tile planning
 
 Recovery checkpoint. Work is in progress on this development branch. Do not install this checkpoint.
@@ -61,3 +61,5 @@ Recovery checkpoint. Work is in progress on this development branch. Do not inst
 * The benchmark now accepts an inclusive upper limit. Use both limits for comparisons.
 * Component index and second subdivision edits are checkpointed pending integration and validation.
 * The owner wants each task committed locally and a Claude handover entry after every task. Always serialize heavy disk jobs.
+
+* Units and replay. Physical inputs use the original requested value on every scan. Changing to voxels uses the current effective count. Component tests cover corner links across slices and word boundaries, repeated cutoffs and cancellation. The inclusive benchmark harness is built for the one-level reference.
