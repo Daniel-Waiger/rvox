@@ -168,9 +168,9 @@ click train.check.score
 move win:0.2,0.75
 wait gone train.check.cancel timeout=300
 wait 4
-# 18 | Highlight the result. | 95 % right.
+# 18 | Highlight the result. | 99 % right.
 caption "A score on a region that it never saw." pos=top
-highlight text:"specimen_04, neighbours off: 95 % right" dur=5 wait=off
+highlight text:"specimen_04, neighbours off: 99 % right" dur=5 wait=off
 wait 6
 # 19 | No action. | No change.
 caption "But few particle voxels: read the warning. Paint at difficult places too." pos=top

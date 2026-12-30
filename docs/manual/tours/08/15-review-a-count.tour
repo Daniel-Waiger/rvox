@@ -24,7 +24,7 @@ step scans
 move win:0.1,0.75
 wait 3
 record start 15-review-a-count.mp4 fps=30 quality=60
-title "Count all scans and review" sub="- Count all other scans with one click\n- Decide about the objects that the program is not sure about\n- What the review does not show\n- Export the objects" dur=12.1
+title "Count all scans and review" sub="- Count all other scans with one click\n- Decide about the doubtful objects\n- What the review does not show\n- Export the objects" dur=12.1
 
 # 1 | Before the recording: **All scans**, 12 rows. | One count, the others empty.
 caption "One region is counted. Nine more were added, 12 in all."
@@ -45,112 +45,99 @@ wait 4
 # 3 | Point down the column **Count**. | Eleven new numbers.
 caption "All use the same classifier and the same limits."
 highlight region.datasets dur=4 wait=off
-move region.datasets@0.55,0.2 dur=1.0
-move region.datasets@0.55,0.6 dur=3.0
+move region.datasets@0.225,0.34 dur=1.0
+move region.datasets@0.225,0.70 dur=3.0
+move win:0.6,0.9
 wait 2
 # 4 | Read the warnings, **Close**. | The lines about grey values.
 caption "Warnings name scans with other grey values. Check them."
-move region.datasets@0.5,0.1 dur=1.0
+move region.datasets@0.35,0.12 dur=1.0
 wait 1
-wheel region.datasets@0.5,0.1 -4 dur=1.5
+wheel region.datasets@0.35,0.12 -4 dur=1.5
 wait 3
 click scans.run-all.close
 wait 0.5
-# 5 | Click `specimen_03`, step **5 Review**. | The queue.
+# 5 | Click `specimen_03`, step **5 Review**. | The queue with 19 objects.
 caption "Open the first region, then step 5, Review."
 click text[1]:"specimen_03"
 wait loaded timeout=300
 wait settled
 click region.section.review
+move win:0.1,0.75
 wait settled
 wait 2
-caption "It lists clumps and objects close to a limit."
+caption "It lists 19 objects close to a limit, the least certain first."
 wait 5
-# 6 | Click the first clump, look at a slice, click **It is one**. | A large single particle.
-caption "A clump is much larger than a typical particle."
-click text:"#3  clump ×3  ·  57.6 µm  ·  0.50"
-wait 1.5
-wait settled
+# 6 | Click the first row, look at a slice, click **It is one**. | A bright, long particle on a hair.
+caption "Click the first one. A limit rejected it, because it is long."
+wait 0.8
+click text:"#418  elongated  ·  63.5 µm  ·  0.52"
 wait 1
 click text[2]:"Slices"
 wait settled
 hold ctrl
-wheel slice.xy:0.63,0.07 7 dur=1.0
+wheel slice.xy:0.4415,0.105 6 dur=1.0
 release ctrl
-wait 1
-move slice.xy:0.66,0.085 dur=1.0
+move slice.xy:0.475,0.150 dur=0.8
 wait 3
-caption "This is one large particle. Click It is one."
-click analysis.picture
-wait settled
+caption "On the slice it is one bright particle. Click It is one."
+wait 1.5
 click count.review.one
+move slice.xy:0.475,0.150
 wait 2.5
-# 7 | **It is one** six times, **It is 2**, **It is one**. | The queue gets shorter.
-caption "Decide about each clump. Most are one particle."
-wait 1.5
-click count.review.one
-wait 0.9
-click count.review.one
-wait 0.9
-click count.review.one
-wait 0.9
-click count.review.one
-wait 0.9
-click count.review.one
-wait 0.9
-click count.review.one
-wait 1.5
-caption "One is two that touch: click It is 2."
-highlight count.review.n dur=1.5
-click text:"It is 2"
-wait 0.9
-click count.review.one
-wait 2
-# 8 | **It is one** on a long object. | No more in the queue.
-caption "This one is long, so a limit rejected it."
-wait 4
-caption "It is a real particle with an odd shape. Click It is one."
-wait 1
-click count.review.one
-wait 3
-# 9 | Press `A`. | The queue moves on.
-caption "Press A when the program is right."
+# 7 | Press `A` two times. | The queue gets shorter.
+caption "Press A when the program is right, for a particle or for debris."
 wait 2.5
 key A
+wait 2
+key A
+wait 1.5
+# 8 | Press `R`. | One particle fewer.
+caption "This one is a part of the wall, not a particle. Press R to reject it."
+wait 3.5
+key R
+wait 1.5
+# 9 | **It is one**, `A`, `A`, **It is one**, `A`, `R`, nine times `A`. | **Nothing to review.**
+caption "Another long one: It is one. Then go on in the same way."
 wait 1.5
 click count.review.one
-wait 1
-key A
-wait 2
-# 10 | `R`, `R`, `A`, `A`, `R`, **It is one**, `R`, **It is one**, `A`, `A`, `A`. | **Nothing to review.**
-caption "Press R for a piece of a hair."
-wait 2
-key R
-wait 1
-key R
-wait 1
-key A
-wait 1
-key A
-wait 1
-key R
-wait 1
-caption "Use It is one for a small particle that was rejected."
-click count.review.one
-wait 1
-key R
-wait 1
-click count.review.one
-wait 1
-key A
-wait 1
-key A
-wait 1
-key A
+wait 1.2
 move win:0.1,0.75
-wait 3
-# 11 | Step **4 Count**, **Save result**. | The count after the review.
-caption "Back in Count, the number includes your decisions." pos=top
+key A
+wait 1
+key A
+wait 1
+caption "This one is a little too small for the limit, but it is a clear particle."
+wait 2.5
+click count.review.one
+wait 1.2
+move win:0.1,0.75
+key A
+wait 1
+key R
+wait 1
+caption "Do two particles touch in one object? Then type 2 and click It is 2."
+highlight count.review.n dur=3 wait=off
+key A
+wait 0.9
+key A
+wait 0.9
+key A
+wait 0.9
+key A
+wait 0.9
+key A
+wait 0.9
+key A
+wait 0.9
+key A
+wait 0.9
+key A
+wait 0.9
+key A
+wait 2
+# 10 | Step **4 Count**, **Save result**. | The count after the review.
+caption "Back in Count, the number includes our decisions: 49." pos=top
 wait 0.5
 click region.section.count
 wait 1
@@ -159,10 +146,10 @@ wait 4
 click count.save
 move win:0.1,0.75
 wait 4
-# 12 | No action. | No change.
-caption "Now 40 of the 42 marked particles are in the count."
+# 11 | No action. | No change.
+caption "Now 41 of the 42 marked particles are in the count."
 wait 6
-# 13 | Set the view again (not in the video), point at a missed particle. | A grey object.
+# 12 | Set the view again (not in the video), point at a missed particle. | A grey object.
 caption "Here is one that is missing."
 record pause
 camera fit
@@ -172,14 +159,14 @@ zoom 1.7
 wait settled
 record resume
 wait 0.5
-move region.viewport@0.72,0.43 dur=1.2
+move region.viewport@0.722,0.415 dur=1.2
 wait 3
 caption "It is long, a limit rejects it, the program is sure."
 wait 5
-# 14 | No action. | No change.
+# 13 | No action. | No change.
 caption "So an empty review does not mean nothing is missed."
 wait 7
-# 15 | Highlight **Export table...**, open **Advanced**, highlight **Export object volume...**. | Both buttons.
+# 14 | Highlight **Export table...**, open **Advanced**, highlight **Export object volume...**. | Both buttons.
 caption "Export table saves one line for each object." pos=top
 move win:0.1,0.75
 wait 0.8
@@ -190,7 +177,7 @@ click advanced.count
 wait 0.8
 highlight count.export.volume dur=3.5 wait=off
 wait 4.5
-# 16 | Click **All scans**. | **reviewed** for one scan only.
+# 15 | Click **All scans**. | **reviewed** for one scan only.
 caption "Eleven counts are not reviewed. Review all for your study."
 wait 0.8
 click region.section.all-scans
