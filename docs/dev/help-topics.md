@@ -356,12 +356,12 @@ Each id is also the anchor of its section in the user manual (`index.html#<id>`)
 | `mask.tiles` | Estimate tile coverage | Estimate the scan share inside GPU tiles for this classifier. Includes gaps. The result is a volume estimate, not a time. |
 | `mask.tiles.cancel` | Cancel estimate | Stop the tile estimate. The applied mask stays the same. |
 | `mask.specks` | Remove specks under | Remove 3D connected components smaller than this many loaded voxels. Zero removes nothing. |
-| `mask.specks.unit` | Minimum size criterion | Choose a volume cutoff in voxels, cubic micrometres or equivalent sphere diameter, or an extent cutoff in micrometres. Physical cutoffs use the calibrated voxel spacing of each loaded scan. |
+| `mask.specks.unit` | Minimum size criterion | Choose voxel count, volume, equivalent sphere diameter or box extent. Physical units need calibrated spacing. |
 | `mask.specks.volume` | Minimum volume | Remove components below this volume in cubic micrometres. Zero turns the size filter off. |
 | `mask.specks.diameter` | Equivalent sphere diameter | Remove components smaller than a sphere of this diameter. The comparison uses volume. Zero turns the size filter off. |
 | `mask.extent.long` | Longest extent | Keep a 3D component if its bounding box spans at least the cutoff along any of the scan axes X, Y or Z. Zero turns the filter off. |
 | `mask.extent.short` | Shortest extent | Keep a 3D component if its bounding box spans at least the cutoff along all three scan axes X, Y and Z. Zero turns the filter off. |
-| `mask.specks.spacing` | Loaded voxel spacing | The loaded voxel edges along X, Y and Z. Divide a volume cutoff by the voxel volume and an extent cutoff by the spacing along each axis. The required counts round up to whole voxels. |
+| `mask.specks.spacing` | Loaded voxel spacing | Loaded voxel sizes along X, Y and Z. Physical limits round up to whole voxels. |
 | `mask.resolution` | Spatial resolution estimate | Enter a known resolution in micrometres, or zero if unknown. Use as mask saves it for this project scan. It only controls a warning. |
 | `mask.removed.preview` | Preview removed objects | Show the size filter result on the orthogonal slices. Close the preview by clearing the checkbox. Use as mask applies the current settings. |
 | `mask.removed.only` | Removed only | Hide retained voxels from the preview so that small removed components are easier to see. |

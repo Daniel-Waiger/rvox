@@ -104,3 +104,5 @@ Checkpoint e542d78 preserved partial work. The entries below describe its integr
 * Clippy follow-up from PR #23. The forest and training vote tests now share a single test-only synthetic module. No runtime path changed.
 
 * The calibrated phantom now tests a 30 micrometre sphere cutoff with isolated noise. The 3 micrometre case legitimately kept every voxel. Paint legend swatches directly to avoid a missing font glyph.
+
+* Regenerated the registry from the shortened tooltips after the review. The benchmark endpoint regression passed with both 70 and 254 included.
