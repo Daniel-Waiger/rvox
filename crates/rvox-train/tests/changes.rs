@@ -38,6 +38,7 @@ struct Case {
 }
 
 /// Train, look at a slice, check the strokes: what a user does.
+#[allow(clippy::too_many_arguments)]
 fn run(name: &str, volume: &Volume, names: &[&str], painted: &[([u32; 3], u8)], mode: NeighbourUse, z: u32, truth: Option<&[u8]>, compute: &Compute) -> Case {
     let classes = names.iter().map(|n| ClassDef { name: (*n).into(), color: [0; 3] }).collect();
     let mut s = Session::new("scan", volume.clone(), classes, features(volume), IntensityWindow::default());
@@ -81,6 +82,14 @@ fn run(name: &str, volume: &Volume, names: &[&str], painted: &[([u32; 3], u8)], 
                     worse += u32::from(a == t + 1);
                 }
                 println!("    now right {better}, now wrong {worse}");
+            }
+            if let Some(truth) = truth {
+                let first = &prediction.first.as_ref().unwrap().data;
+                let here = &truth[d.slice_len() * z as usize..];
+                for m in slice.moves().iter().take(4) {
+                    let of = |k: usize| first.iter().zip(&prediction.labels.data).zip(here).filter(|((a, b), t)| (usize::from(**a), usize::from(**b), usize::from(**t)) == (m.from + 1, m.to + 1, k)).count();
+                    println!("    {} -> {}: now right {}, now wrong {}", names[m.from], names[m.to], of(m.to), of(m.from));
+                }
             }
             print("sample", check.changes.as_ref().unwrap());
             print("checked voxels", check.score.changes.as_ref().unwrap());
@@ -133,6 +142,43 @@ fn shells(mode: NeighbourUse, compute: &Compute) -> Case {
 fn hairs(mode: NeighbourUse, cure: u8, compute: &Compute) -> Case {
     let (v, truth) = synthetic::hairs(Dims::new(240, 240, 80), 20);
     run(["hairs", "hairs, gaps painted", "hairs, gaps and edge painted"][usize::from(cure)], &v, &synthetic::HAIR_CLASSES, &synthetic::hair_strokes(39, cure), mode, 39, Some(&truth), compute)
+}
+
+/// The strokes of a tour on the slice `z` of a scan of 240 x 240 voxels, with its brush of radius 1:
+/// `key N` chooses the class, `drag` paints through its points.
+fn tour_strokes(tour: &str, z: u32) -> Vec<([u32; 3], u8)> {
+    let mut class = 0;
+    let mut out = std::collections::BTreeMap::new();
+    for line in tour.lines() {
+        if let Some(k) = line.strip_prefix("key ").and_then(|k| k.parse::<u8>().ok()) {
+            class = k - 1;
+        }
+        let Some(rest) = line.strip_prefix("drag ") else { continue };
+        let at = |w: &str| w.strip_prefix("slice.xy:").and_then(|p| p.split_once(',')).map(|(u, v)| [u, v].map(|f| f.parse::<f32>().unwrap() * 240.0));
+        let mut points: Vec<[f32; 2]> = rest.split(' ').filter_map(at).collect();
+        // From, to, and then the points between.
+        let to = points.remove(1);
+        points.push(to);
+        for pair in points.windows(2) {
+            for step in 0..=60 {
+                let p = [0, 1].map(|a| pair[0][a] + (pair[1][a] - pair[0][a]) * step as f32 / 60.0);
+                for (dx, dy) in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)] {
+                    let q = [p[0] as i32 + dx, p[1] as i32 + dy];
+                    if q.iter().all(|&v| (0..240).contains(&v)) {
+                        out.insert([q[0] as u32, q[1] as u32, z], class);
+                    }
+                }
+            }
+        }
+    }
+    out.into_iter().collect()
+}
+
+/// The shells with the few strokes of `analysis-second-pass.tour`, all but its last ones (Live update).
+fn shells_of_the_tour(mode: NeighbourUse, compute: &Compute) -> Case {
+    let (v, truth) = synthetic::shells(Dims::new(240, 240, 80), 20, 0);
+    let tour = include_str!("../../../docs/dev/tours/analysis-second-pass.tour").split("# Live update").next().unwrap();
+    run("shells of the tour", &v, &["Wanted shell", "Other shell", "Rest", "Bright core"], &tour_strokes(tour, 20), mode, 20, Some(&truth.iter().map(|&t| [0, 1, 3, 2][usize::from(t)]).collect::<Vec<u8>>()), compute)
 }
 
 /// The numbers of the rule, as the table in `src/changes.rs` has them.
@@ -193,4 +239,19 @@ fn a_change_that_the_check_does_not_see_warns_until_it_is_painted() {
 fn a_border_that_moved_warns() {
     let case = noisy_phantom(NeighbourUse::SecondPass, &compute());
     assert_eq!(warns(&case), [true; 2]);
+}
+
+#[test]
+fn with_few_strokes_only_the_wrong_part_of_a_right_change_can_warn() {
+    let case = shells_of_the_tour(NeighbourUse::SecondPass, &compute());
+    warns(&case);
+    let checked = case.check.score.changes.as_ref().unwrap();
+    // The two shells changed places in 9 % of the slice: right, and on painted voxels.
+    let first = case.slice.moves()[0];
+    assert!(first.share > 0.03 && first.from < 2 && first.to < 2);
+    // The shells also grew by a voxel, which is wrong and not painted. That is near the limits, so it may
+    // warn or not; nothing else may.
+    for c in [&case.slice, case.check.changes.as_ref().unwrap()] {
+        assert!(not_checked(c, checked).is_none_or(|m| m.from == 2 && m.to < 2));
+    }
 }

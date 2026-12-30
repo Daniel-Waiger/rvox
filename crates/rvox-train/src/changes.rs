@@ -26,8 +26,10 @@ use rvox_core::{Dims, VoxelBox};
 /// | thin hairs with gaps, Second pass | 14.6 % | 34 % | 0 | wrong: the gaps are filled |
 /// | the same, gaps painted | 1.4 % | 67 % | 0 | wrong: an edge became Particle |
 /// | noisy phantom, Second pass | 9.3 % | 15 % | 0.09 (0.12 in the scan) | wrong: a border moved |
+/// | two kinds of shell, few strokes | 1.1 % | 9 % | 0 | wrong: the shells grew by a voxel |
 ///
-/// The first two must not warn, the others must. Each limit lies in the middle, on a scale of
+/// The first two must not warn, the others must; the last one lies at the limit, and in the tour
+/// `analysis-second-pass` it warns (1.2 % of the slice). Each limit lies in the middle, on a scale of
 /// ratios, between the two that it separates: 5 % between 1.8 % and 14.6 %; 10 % between 3 % and 34 %;
 /// 0.15 between 0.12 and 0.20.
 pub const LARGE_SHARE: f64 = 0.05;

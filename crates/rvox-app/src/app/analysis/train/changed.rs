@@ -102,11 +102,23 @@ fn warning(by: &str, of: &str, classes: &[ClassDef], changes: &Changes, checked:
     } else {
         format!("Only {covered} of the {} checked voxels changed like this: its number says little about this change.", checked.voxels())
     };
-    format!("{by} changed {} of {of} ({}). {check} Look at the slice, or paint some voxels there and check again.", share_text(changes.share()), words_of(classes, m))
+    let what = if is_most(changes, m) {
+        format!("{by} changed {} of {of} ({}).", share_text(changes.share()), words_of(classes, m))
+    } else {
+        // Other changes are larger, and the check knows them: "those voxels" are the ones of this change.
+        format!("{by} changed {} of {of}. A part of it is {}.", share_text(changes.share()), words_of(classes, m))
+    };
+    format!("{what} {check} Look at the slice, or paint some voxels there and check again.")
+}
+
+/// Nearly all that changed (four fifths) made this move.
+fn is_most(changes: &Changes, m: &Move) -> bool {
+    m.share >= 0.8 * changes.share()
 }
 
 /// A change that the check does not cover, where it was found.
 pub(super) struct Uncovered {
+    /// Of all changes when they are nearly this one alone, else of this one.
     pub share: f64,
     text: String,
 }
@@ -156,7 +168,8 @@ impl Screen {
         places.into_iter().find_map(|(of, changes)| {
             let changes = changes?;
             let m = not_checked(changes, &checked)?;
-            Some(Uncovered { share: changes.share(), text: warning(self.changed_by(), of, classes, changes, &checked, &m) })
+            let share = if is_most(changes, &m) { changes.share() } else { m.share };
+            Some(Uncovered { share, text: warning(self.changed_by(), of, classes, changes, &checked, &m) })
         })
     }
 
@@ -380,5 +393,11 @@ mod tests {
             text,
             "The second pass changed 27 % of this slice (Background to Hair 27 %). The check covers 0 of those voxels: its number says nothing about this change. Look at the slice, or paint some voxels there and check again."
         );
+        // A small one beside a large one that is covered.
+        for _ in 0..40 {
+            changes.add(0, 1);
+        }
+        let text = warning("The second pass", "this slice", &classes, &changes, &checked, &m);
+        assert!(text.starts_with("The second pass changed 48 % of this slice. A part of it is Background to Hair 27 %. The check covers 0"), "{text}");
     }
 }

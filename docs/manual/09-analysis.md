@@ -963,7 +963,7 @@ The warning goes when the change is gone, or when the check knows the change. In
 
 A small change does not warn: smoothing takes out single voxels everywhere, also below your strokes. A large change that is right does not warn when you painted at such places.
 
-**After the check.** The check also compares a sample of the scan: 64 boxes of 64 voxels on a side. A small scan is compared completely. Its result has a line, for example "About 18 % of the scan changed". When the step is closed, its line shows both numbers: "97 % right · 31 % changed, not checked".
+**After the check.** The check also compares a sample of the scan: 64 boxes of 64 voxels on a side. A small scan is compared completely. Its result has a line, for example "About 18 % of the scan changed". When the check covers the larger changes but not a smaller one, the warning names the smaller one. When the step is closed, its line shows both numbers: "97 % right · 31 % changed, not checked".
 
 **In stored results.** Each count with a classifier that uses the neighbours keeps the share of the changed voxels. The table [All scans](#scans) then has the column **Changed**, and **Compare** shows the share for each scan and in **Where the numbers come from**.
 

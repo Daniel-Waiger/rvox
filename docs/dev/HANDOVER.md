@@ -1021,6 +1021,8 @@ How it works:
   that did not see them. So the number and its coverage belong together.
 - **The rule**: the table with the cases and the limits stands at `LARGE_SHARE` in `changes.rs`; `tests/changes.rs` runs the
   cases and prints them.
+- **The tour `analysis-second-pass` shows a warning, and it is right**: the two shells changed places correctly, but the second pass
+  also made the shells a voxel thicker (all 643 such voxels of the test are wrong), and nobody painted at that border.
 - The check looks at 64 boxes of 64 voxels on a side more, and at 48 places for a class that seems to be painted apart.
 - The texts say "Background to Hair": the fonts of the window have neither U+2192 nor U+27A1; both show as a box.
 
