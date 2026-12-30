@@ -913,13 +913,10 @@ fn uncertainty(probs: &[f32], voxels: usize, classes: usize) -> Vec<f32> {
 }
 
 #[cfg(test)]
-#[path = "../examples/common/mod.rs"]
-mod training_example;
-
-#[cfg(test)]
 mod tests {
     #[test]
     fn training_keeps_own_votes_outside_the_neighbour_mask() {
+        use crate::synthetic as training_example;
         use rvox_render::{BackendPref, GpuContext};
         let Ok(g) = GpuContext::new_headless(BackendPref::Auto) else { return };
         let features = training_example::features(false, 1);

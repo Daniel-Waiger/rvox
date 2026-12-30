@@ -52,6 +52,10 @@
 #[cfg(test)]
 extern crate self as rvox_train;
 
+#[cfg(test)]
+#[path = "../examples/common/mod.rs"]
+mod synthetic;
+
 mod changes;
 mod check;
 mod compute;
