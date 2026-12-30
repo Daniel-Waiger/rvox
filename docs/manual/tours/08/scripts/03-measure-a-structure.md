@@ -23,21 +23,21 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 
 | No. | Action | Caption on the screen | The viewer must see | Seconds |
 |---|---|---|---|---|
-| 1 | `open` before the recording, tab **Slices**. | This is a copy of a real scan, at a quarter of its resolution. (then) Each voxel of the copy is 14.17 µm wide. | Slice XY 219. | 12 |
+| 1 | `open` before the recording, tab **Slices**. | This is a copy of a real scan, at a quarter of its resolution. (then) Each voxel of this copy is 14.17 µm wide. | Slice XY 219. | 12 |
 | 2 | Click the slice number, type 245, press `Enter`. | Click the slice number, type 245 and press Enter. | Slice 245 with a large bright oval. | 6 |
 | 3 | Fold **Slice view**. | Fold the section that you do not need. | **Measure** is at the top. | 4 |
 | 4 | `Ctrl` + wheel at the bright structure. | Hold Ctrl and turn the wheel to zoom in. | The structure fills the pane. | 6 |
 | 5 | Click **Line** and drag across the structure. | Click Line. Drag across the structure. | Line 1 in the list. | 9 |
 | 6 | Highlight the row. | The row gives length, mean grey value and position. | Length, mean grey value, position. | 7 |
 | 7 | Click **Magic wand**. | Magic wand selects a connected area with a similar grey value. | **Tolerance** and **Smoothing** show. | 7 |
-| 8 | Set **Tolerance** 18 and **Smoothing** 5. | Set Tolerance to 18 and Smoothing to 5. | The two values. | 7 |
+| 8 | Set **Tolerance** 25 and **Smoothing** 8. | Set Tolerance to 25 and Smoothing to 8. | The two values. | 7 |
 | 9 | No action. | Tolerance: how far a grey value can differ from your click. (then) Smoothing averages the noise before the comparison. | No change. | 9 |
-| 10 | Click inside the structure. | Click inside the structure. | An outline around the bright oval. | 7 |
-| 11 | Point along the outline. | Check the outline. If it spills out, lower the Tolerance. | The outline follows the edge. | 8 |
-| 12 | Type **Dense** in **Label new measurements as**. | Type a label. New measurements get this name. | The label field. | 7 |
+| 10 | Type **Dense** in **Label new measurements as**. | Type a label. New measurements get this name. | The label field. | 6 |
+| 11 | Click inside the structure. | Click inside the structure. | An outline around the bright oval. | 7 |
+| 12 | Point along the outline. | Check the outline. If it spills out, lower the Tolerance. (then) If a part is missing, raise it. | The outline follows the edge. | 10 |
 | 13 | Two slices further, click. Four times (247, 249, 251, 253). | Go two slices further and click again. Repeat four times. | Four new rows. | 21 |
 | 14 | Click **By label**. | Click By label. The program adds the areas of one label. | The group **Dense** with area and volume. | 7 |
-| 15 | Highlight the volume of the group. | The volume is an estimate between the slices that you measured. | A volume in mm³. | 8 |
+| 15 | Highlight the volume of the group. | The volume is an estimate between the slices that you measured. | A volume in mm³. | 7 |
 | 16 | No action. | It covers these slices only, not the whole structure. | No change. | 6 |
 | 17 | Highlight **Export CSV...** and **Export summary CSV...**. | Export CSV saves each measurement. The summary saves label totals. | Both buttons. | 8 |
 
