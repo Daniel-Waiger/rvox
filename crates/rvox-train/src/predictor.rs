@@ -18,6 +18,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 const CPU_TILE_SIDE: u32 = 96;
 /// Largest tile side on the graphics card (the device limits can make it smaller).
 const GPU_TILE_SIDE: u32 = 192;
+/// Tiles of the groups of a proposal that the card gets before the processor waits for them. A
+/// slice of 2048 x 2048 voxels has 121 tiles.
+const GROUP_TILES_AT_ONCE: usize = 256;
 /// Tile side of [`classify_volume`](crate::classify_volume) on the graphics card: one step
 /// of the progress bar.
 const GPU_RUN_SIDE: u32 = 128;
@@ -385,11 +388,9 @@ impl Predictor {
         let limit = self.tile_limit.unwrap_or(u32::MAX);
         if let (Some(gpu), Some(card)) = (&self.gpu, self.cards().first()) {
             let tiles = plan_tiles(region, GPU_TILE_SIDE.min(limit), |t| self.fits(gpu, t)).unwrap_or_default();
-            let done = tiles.iter().try_for_each(|&tile| {
-                cancel.check()?;
-                self.check_memory(tile)?;
-                paste(&mut labels, region, tile, &card.labels(volume, tile, &self.set, self.window)?.data);
-                Ok(())
+            let done = tiles.chunks(GROUP_TILES_AT_ONCE).try_for_each(|tiles| {
+                tiles.iter().try_for_each(|&tile| self.check_memory(tile))?;
+                card.labels(volume, tiles, &self.set, self.window, cancel, |tile, of| paste(&mut labels, region, tile, &of.data))
             });
             match done {
                 Ok(()) if !tiles.is_empty() => return Ok(Prediction { labels, uncertainty: None, used_gpu: true }),

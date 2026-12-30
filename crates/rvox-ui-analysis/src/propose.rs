@@ -31,6 +31,8 @@ pub struct ProposeView {
     pub mask: Option<String>,
     /// The work that runs.
     pub run: Option<RunView>,
+    /// The groups of a slice are in work: a spinner beside "Colour the slices".
+    pub colouring: bool,
     /// The groups that were found; empty: none yet.
     pub groups: Vec<ProposeGroupView>,
     /// What the groups were made from, in one line.
@@ -185,6 +187,9 @@ pub fn propose_panel(ui: &mut Ui, view: &ProposeView, state: &mut ProposeState) 
             action = Some(ProposeAction::Merge(std::mem::take(&mut state.selected)));
         }
         tip(ui.checkbox(&mut state.show, "Colour the slices"), "propose.show");
+        if view.colouring && state.show {
+            ui.add(egui::Spinner::new().size(ui.spacing().interact_size.y - 4.0));
+        }
         if tip(ui.add_enabled(!busy, egui::Button::new("Show in 3D")), "propose.show3d").clicked() {
             action = Some(ProposeAction::Show3d);
         }

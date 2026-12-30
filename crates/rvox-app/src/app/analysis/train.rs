@@ -1000,7 +1000,7 @@ impl Screen {
             groups,
             message: self.message.clone(),
             strokes_not_trained: self.strokes_not_trained(),
-            busy: self.training.is_some() || self.second_due || self.second_training.is_some() || self.predicting.is_some(),
+            busy: self.training.is_some() || self.second_due || self.second_training.is_some() || self.predicting.is_some() || self.propose.is_colouring(),
             run: self.run_view(session),
             neighbours: session.neighbours().mode,
             radius: session.neighbours().radius,

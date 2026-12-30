@@ -894,6 +894,12 @@ e-means alone, 262 144 rows of 4 values, one thread: 0.09 to 0.15 s for 2 to 8 g
 groups, 0.12 s for 4 and 1.06 s for 8: e-means is slower for 2 or 3 groups, equal for 4 and 7 times as fast for 8.
 The features take most of the time, so this choice does not decide the speed of the button.
 
+**Colouring a slice in the window.** A wait for the card costs much more in the window than without one: 86 to
+90 ms for a tile whose work takes 2 ms. With one wait for each tile a slice of 1238 x 1238 voxels took 4.5 s.
+`CardForest::labels` now sends all tiles first and waits once: 0.2 s. `examples/slice_speed` shows this without a
+window, by keeping other work on the card. The classifier's prediction of a slice still waits for each tile: 3.3 s
+for 1238 x 1238 in the window.
+
 **Tours that end.**
 
 - A tour that failed in `wait target` left the program running: it asked for one more frame to close the window, and

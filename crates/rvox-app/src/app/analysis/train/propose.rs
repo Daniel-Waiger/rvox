@@ -118,6 +118,11 @@ impl Propose {
         self.visible && self.ui.show && self.proposal.is_some()
     }
 
+    /// The groups of a slice are in work.
+    pub fn is_colouring(&self) -> bool {
+        self.slice.is_some()
+    }
+
     pub fn is_open(&self) -> bool {
         self.open
     }
@@ -566,6 +571,7 @@ fn view(app: &RvoxApp) -> ProposeView {
         values,
         mask: app.analysis.mask.in_words().map(|(words, _)| words.to_string()).filter(|_| mask.is_some()),
         run,
+        colouring: s.is_colouring(),
         message: s.message.clone(),
         ..Default::default()
     };

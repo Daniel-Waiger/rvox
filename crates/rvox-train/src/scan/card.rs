@@ -83,19 +83,42 @@ impl CardForest {
         Ok(Self { device: device.clone(), queue: queue.clone(), features, forest, second: None, voting: OnceLock::new(), last: None, classes, smooth: None })
     }
 
-    /// The labels of the voxels of a box, read back: the groups of the slices on screen.
-    pub(crate) fn labels(&self, volume: &Volume, at: VoxelBox, set: &FeatureSet, window: IntensityWindow) -> Result<BlockU8> {
+    /// The labels of the voxels of some boxes, read back with one wait: the groups of the slices on
+    /// screen. `each` takes the labels of one box after the other.
+    ///
+    /// All boxes go to the card before the first look at it. A wait lasts until the card is done
+    /// with everything in its queue, the frames of the window too: about 90 ms in the window, for
+    /// work of 2 ms. A wait for each box made a slice of 1024 x 1024 voxels take 3.3 s.
+    pub(crate) fn labels(
+        &self,
+        volume: &Volume,
+        boxes: &[VoxelBox],
+        set: &FeatureSet,
+        window: IntensityWindow,
+        cancel: &CancelToken,
+        mut each: impl FnMut(VoxelBox, BlockU8),
+    ) -> Result<()> {
         let CardForest { device, queue, .. } = self;
+        let _keep = self.features.keep_buffers();
         let memory = device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
         let validation = device.push_error_scope(wgpu::ErrorFilter::Validation);
         use wgpu::BufferUsages as U;
-        let bytes = label_bytes(at.size);
-        let buffer = |usage| device.create_buffer(&wgpu::BufferDescriptor { label: Some("rvox labels"), size: bytes, usage, mapped_at_creation: false });
-        let (labels, staging) = (buffer(U::STORAGE | U::COPY_SRC | U::COPY_DST), buffer(U::COPY_DST | U::MAP_READ));
-        let made = self.classify(&|at| self.compute(volume, at, set, window), volume.dims(), at, None, &self.forest, &labels);
-        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("rvox labels") });
-        encoder.copy_buffer_to_buffer(&labels, 0, &staging, 0, bytes);
-        queue.submit([encoder.finish()]);
+        let buffer = |size, usage| device.create_buffer(&wgpu::BufferDescriptor { label: Some("rvox labels"), size, usage, mapped_at_creation: false });
+        // The labels of all boxes, one after the other. (The sizes are multiples of 4.)
+        let total = boxes.iter().map(|b| label_bytes(b.size)).sum();
+        let staging = buffer(total, U::COPY_DST | U::MAP_READ);
+        let mut from = 0;
+        let made = boxes.iter().try_for_each(|&at| {
+            cancel.check()?;
+            let bytes = label_bytes(at.size);
+            let labels = buffer(bytes, U::STORAGE | U::COPY_SRC | U::COPY_DST);
+            self.classify(&|at| self.compute(volume, at, set, window), volume.dims(), at, None, &self.forest, &labels)?;
+            let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("rvox labels") });
+            encoder.copy_buffer_to_buffer(&labels, 0, &staging, from, bytes);
+            queue.submit([encoder.finish()]);
+            from += bytes;
+            Ok::<_, Error>(())
+        });
         let state = Arc::new(AtomicU8::new(WORKING));
         let note = state.clone();
         staging.slice(..).map_async(wgpu::MapMode::Read, move |r| note.store(if r.is_ok() { READY } else { FAILED }, Ordering::Release));
@@ -104,8 +127,15 @@ impl CardForest {
         }
         made?;
         wait_for(device, &state)?;
+        cancel.check()?;
         let data = staging.slice(..).get_mapped_range().map_err(|e| Error::Gpu(format!("could not map the labels: {e}")))?;
-        Ok(block_of(at.size, &data, row_pitch(at.size[0])))
+        let mut from = 0;
+        for &at in boxes {
+            let bytes = label_bytes(at.size) as usize;
+            each(at, block_of(at.size, &data[from..from + bytes], row_pitch(at.size[0])));
+            from += bytes;
+        }
+        Ok(())
     }
 
     /// The last forest in the form that gives votes.
