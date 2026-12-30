@@ -1,19 +1,18 @@
 # Video tutorial 2: Find your way. Script: scripts/02-find-your-way.md.
 # Run it through make.sh. Output: 02-find-your-way.mp4. State: the specimen open on the 3D view tab.
-# A DRAFT for RVox 0.4.0: it has never been run. See the UNVERIFIED comments and ../08/RECORDING.md.
 window 1600 900
 text-scale 1.2
 open ${RVOX_TUTORIAL_DATA}/specimen_01
 wait loaded timeout=300
 wait settled
 record start 02-find-your-way.mp4 fps=30 quality=60
-title "Find your way" sub="- Find the sections and the Advanced folds\n- Know which tool has the mouse, and stop it\n- Choose a colour palette\n- Send a report when something goes wrong" dur=8
+title "Find your way" sub="- Find the sections and the Advanced folds\n- Know which tool has the mouse, and stop it\n- Choose a colour palette\n- Send a report when something goes wrong" dur=12.5
 
 # 1 | Highlight the groups **Look** and **Tools**. | Two headings with a thin bar.
-caption "Look changes the picture. Tools holds the tools and the movie."
-highlight layout.look dur=3
-highlight layout.tools dur=3
-wait 1
+caption "The controls under Look change the picture."
+highlight layout.look dur=3.5
+caption "Tools holds the tools and the movie."
+highlight layout.tools dur=3.5
 # 2 | Click **Advanced** in **Dataset**, then again. | More rows, then fewer.
 caption "Advanced holds the controls that you need less often."
 wait 0.8
@@ -31,11 +30,11 @@ wait settled
 wait 0.6
 click measure.tool.wand
 wait target status.tool timeout=5
-wait 2
+wait 2.4
 # 4 | Highlight the chip. | "Magic wand on · Esc to stop".
 caption "The status bar always names the tool that has the mouse."
 highlight status.tool dur=4
-wait 1
+wait 1.1
 # 5 | Point over the slice. | The round mark beside the pointer.
 caption "A small mark beside the pointer shows the tool too."
 move slice.xy:0.6,0.5 dur=1.2
@@ -53,7 +52,7 @@ caption "Press Esc to stop the tool. The mouse moves the view."
 wait 1.5
 key Esc
 wait gone status.tool timeout=3
-wait 3
+wait 3.5
 # 8 | Click **Line**, then the tab **3D view**, then **Slices**. | No chip after the change of tab.
 caption "One tool at a time. Another tab switches it off."
 click measure.tool.line
@@ -75,7 +74,7 @@ click menu.view.palette.safe
 wait 3.5
 # 10 | No action. | Names and numbers are on each section.
 caption "Colour is never the only signal. Warnings have a sign and text."
-wait 5
+wait 5.5
 # 11 | Menu **View** > **Palette** > **Standard**. | The first colours.
 caption "There are four palettes. Standard is the first one."
 menu View
@@ -110,5 +109,5 @@ click report.save
 wait gone report.save timeout=30
 wait 3
 caption
-title "You know which tool has the mouse, and how to report a problem." sub="Next: Tutorial 3, Measure a structure" dur=7
+title "You know which tool has the mouse, and how to report a problem." sub="Next: Tutorial 3, Measure a structure" dur=8.5
 record stop

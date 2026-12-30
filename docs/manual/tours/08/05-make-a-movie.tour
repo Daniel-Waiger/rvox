@@ -1,6 +1,5 @@
 # Video tutorial 5: Make a movie. Script: scripts/05-make-a-movie.md.
 # Run it through make.sh. Output: 05-make-a-movie.mp4. State: the specimen with preset and window.
-# A DRAFT for RVox 0.4.0: it has never been run. See the UNVERIFIED comments and ../08/RECORDING.md.
 window 1600 900
 text-scale 1.2
 open ${RVOX_TUTORIAL_DATA}/specimen_01
@@ -12,11 +11,11 @@ preset "Hot metal"
 intensity-window 0.12 0.9
 wait settled
 record start 05-make-a-movie.mp4 fps=30 quality=60
-title "Make a movie" sub="- Make a full turn with one click\n- Make your own path with keyframes\n- Store a cut and the light in a keyframe\n- Export the movie as an MP4 file" dur=8
+title "Make a movie" sub="- Make a full turn with one click\n- Make your own path with keyframes\n- Store a cut and the light in a keyframe\n- Export the movie as an MP4 file" dur=13.5
 
 # 1 | Before the recording: preset, window, sections folded. | The orange specimen without haze.
 caption "This is a copy of a real scan, at a quarter of its resolution." pos=top
-wait 6
+wait 6.2
 # 2 | Open **Camera**, click **Iso**. Open **Movie**. | The start view and the section Movie.
 caption "Click Iso in Camera. Then open the Movie section." pos=top
 wait 0.8
@@ -36,12 +35,8 @@ caption "Click Play. The volume turns one time around." pos=top
 wait 0.8
 click flight.play
 wait 7.2
-# 5 | Click **Stop**, **|<**, **Advanced**, **Clear**. | An empty timeline.
-caption "Click Stop. Open Advanced and click Clear to start over." pos=top
-wait 0.6
-click flight.play
-wait 1.2
-click flight.rewind
+# 5 | Click **Advanced**, **Clear**. | An empty timeline.
+caption "Open Advanced and click Clear to start over." pos=top
 wait 0.8
 click advanced.movie
 wait 0.6
@@ -58,7 +53,6 @@ wait 1
 hold shift
 move region.viewport@0.5,0.4
 wait 1
-# UNVERIFIED: the drag points must start on the top face of the box.
 drag region.viewport@0.5,0.4 region.viewport@0.5,0.6 dur=1.8
 release shift
 wait settled
@@ -117,5 +111,5 @@ wait 1.5
 close-windows
 wait 4.5
 caption
-title "You can make a turntable and your own path, and export both." sub="Next: Tutorial 6, Light in the 3D view" dur=7
+title "You can make a turntable and your own path, and export both." sub="Next: Tutorial 6, Light in the 3D view" dur=8.5
 record stop

@@ -1,6 +1,5 @@
 # Video tutorial 4: Cut out a part of a scan. Script: scripts/04-cut-a-part.md.
 # Run it through make.sh. Output: 04-cut-a-part.mp4. State: the specimen open on the 3D view tab.
-# A DRAFT for RVox 0.4.0: it has never been run. See the UNVERIFIED comments and ../08/RECORDING.md.
 window 1600 900
 text-scale 1.2
 open ${RVOX_TUTORIAL_DATA}/specimen_01
@@ -13,7 +12,7 @@ intensity-window 0.12 0.9
 camera iso
 wait settled
 record start 04-cut-a-part.mp4 fps=30 quality=60
-title "Cut out a part of a scan" sub="- Mark a part with a box\n- Turn it and look at the inside only\n- Draw an outline\n- Save the part as its own scan" dur=8
+title "Cut out a part of a scan" sub="- Mark a part with a box\n- Turn it and look at the inside only\n- Draw an outline\n- Save the part as its own scan" dur=13
 
 # 1 | Open **Crop region**. | **Box**, **Cylinder**, **Freeform**.
 caption "Open Crop region. It marks a part of the volume."
@@ -22,36 +21,33 @@ click region.section.crop-region
 wait 4
 # 2 | No action. | No change.
 caption "Clipping changes the picture only. A crop region can be saved."
-wait 5
+wait 5.1
 # 3 | Click **Box**. | A box with handles.
 caption "Click Box. A box with handles shows in the view."
 click crop.add.box
 wait settled
-wait 3
+wait 4.0
 # 4 | Click **Name**, type `part_a`. | The name in the list.
 caption "Give the region a name. The new folder gets this name."
 click crop.name
 key Ctrl+A
 type "part_a" rate=8
 key Enter
-wait 2.5
+wait 3.3
 # 5 | Drag the square handle **x-max**, then **z-max**. | The box gets smaller.
 caption "Drag a square to move one side of the box."
 wait 1
-# UNVERIFIED: drag distances of the crop handles for this specimen and view.
 drag crop.handle.x-max by:-90,-35 dur=1.5
 drag crop.handle.z-max by:0,70 dur=1.5
 wait settled
 wait 2
 # 6 | Drag the round handle. | The box moves.
 caption "Drag the round handle to move the whole box."
-# UNVERIFIED: drag distance that keeps the box on the specimen.
 drag crop.handle.move by:40,10 dur=1.5
 wait settled
 wait 2.5
 # 7 | Drag a ring knob. | The box turns.
 caption "Drag a coloured ring to turn the box."
-# UNVERIFIED: drag distance of the ring knob.
 drag crop.handle.turn-z by:-60,25 dur=1.8
 wait settled
 wait 2.5
@@ -74,7 +70,6 @@ wait settled
 click crop.add.freeform
 move region.viewport@0.40,0.38
 wait 0.5
-# UNVERIFIED: the outline points must enclose a part of the specimen in the Front view.
 mouse-down
 move region.viewport@0.50,0.30 dur=0.6
 move region.viewport@0.62,0.38 dur=0.6
@@ -94,7 +89,7 @@ caption "Click a region in the list to select it."
 click text:"part_a   (Box)"
 camera iso
 wait settled
-wait 2
+wait 3.5
 # 13 | Click **Save substack...**. | The window with the size.
 caption "Click Save substack. The window shows the size."
 wait 1
@@ -107,7 +102,7 @@ wait 5
 caption "Choose a folder. The program makes a new folder there."
 click crop.window.start
 wait target crop.done.open timeout=120
-wait 3
+wait 4.0
 # 16 | Click **Open the substack**. | The part as a scan.
 caption "Click Open the substack. The part is now a scan."
 click crop.done.open
@@ -122,5 +117,5 @@ highlight dataset.dimensions dur=3
 highlight dataset.voxel-size dur=3
 wait 1
 caption
-title "You can cut out a part of a scan and open it as its own scan." sub="Next: Tutorial 5, Make a movie" dur=7
+title "You can cut out a part of a scan and open it as its own scan." sub="Next: Tutorial 5, Make a movie" dur=9.5
 record stop
