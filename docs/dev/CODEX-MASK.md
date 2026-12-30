@@ -94,3 +94,5 @@ Checkpoint e542d78 preserved partial work. The entries below describe its integr
 * Boundary review. Use exact project spacing in both interactive and batch processing. Physical drafts require an exact match, with the original tolerance retained for voxel rules. Invalid drafts no longer suggest a visible 3D result. A one-voxel physical minimum explains that it removes nothing.
 
 * Precision and test corrections. JSON decoding preserves exact floating-point values, including a scan with 0.15 spacing loaded at step three. The first submission-limit fixture left too little empty space to trigger subdivision. A wider gap now tests the same 12-tile bound while keeping the planner intact.
+
+* Generated manual. Added the longest and shortest extent entries to the single-page manual. Chapter and site link checks passed. The GPU changes were reviewed and merged via PR #23 at 2594544. No release build was published.
