@@ -95,6 +95,7 @@ fn draw_empty(ui: &mut Ui) {
     assert_eq!(review_panel(ui, &Default::default(), &mut Default::default()), None);
     assert_eq!(object_table(ui, &[], &mut Default::default()), None);
     assert_eq!(compare_view(ui, &Default::default(), &mut Default::default()), None);
+    assert_eq!(propose_panel(ui, &Default::default(), &mut Default::default()), None);
 }
 
 fn draw_full(ui: &mut Ui) {
@@ -117,6 +118,49 @@ fn draw_full(ui: &mut Ui) {
     assert_eq!(review_panel(ui, &sample::review_view(), &mut ReviewState { selected: Some(118), ..Default::default() }), None);
     assert_eq!(object_table(ui, &sample::objects(), &mut Default::default()), None);
     assert_eq!(compare_view(ui, &sample::comparison(), &mut Default::default()), None);
+    let busy = ProposeView { run: Some(RunView { label: "Looking at the voxels".into(), fraction: Some(0.4) }), ..proposal() };
+    assert_eq!(propose_panel(ui, &busy, &mut Default::default()), None);
+}
+
+fn proposal() -> ProposeView {
+    let group = |i: u8, share, grey| ProposeGroupView { name: format!("Group {i}"), color: [40 * i, 90, 120], share, grey, ticked: true };
+    ProposeView {
+        values: 4,
+        mask: Some("from 40".into()),
+        groups: vec![group(1, 0.7, 12.0), group(2, 0.2995, 96.0), group(3, 0.0005, 201.0)],
+        made_from: "Made from 262 144 random voxels, 4 feature values each.".into(),
+        warning: Some("The mask changed after these groups were found.".into()),
+        ..Default::default()
+    }
+}
+
+#[test]
+fn the_groups_are_named_merged_and_used() {
+    let view = proposal();
+    let mut state = ProposeState::default();
+    let press = |id: &str, state: &mut ProposeState, view: &ProposeView| {
+        let mut w = Window::new(480.0);
+        let mut got = Vec::new();
+        w.click(id, &mut |ui| got.extend(propose_panel(ui, view, state)));
+        got
+    };
+    assert_eq!(press("propose.run", &mut state, &view), [ProposeAction::Propose]);
+    assert_eq!(press("propose.merge", &mut state, &view), [], "two groups must be selected first");
+    press("propose.group.3", &mut state, &view);
+    press("propose.group.1", &mut state, &view);
+    press("propose.group.2", &mut state, &view);
+    press("propose.group.2", &mut state, &view);
+    assert_eq!(press("propose.merge", &mut state, &view), [ProposeAction::Merge(vec![2, 0])]);
+    assert!(state.selected.is_empty());
+    assert_eq!(press("propose.tick.2", &mut state, &view), [ProposeAction::Tick(1, false)]);
+    assert_eq!(press("propose.show3d", &mut state, &view), [ProposeAction::Show3d]);
+    assert_eq!(press("propose.use-as-classes", &mut state, &view), [ProposeAction::UseAsClasses]);
+    let mut none = view.clone();
+    none.groups.iter_mut().for_each(|g| g.ticked = false);
+    assert_eq!(press("propose.use-as-classes", &mut state, &none), []);
+    let cannot = ProposeView { why_not: Some("Open a scan first.".into()), ..view };
+    assert_eq!(press("propose.run", &mut state, &cannot), []);
+    assert_eq!(actions_of(NARROW, "train.class.propose", &mut |ui| classifier_panel(ui, &sample::classifier(), &mut Default::default(), &mut false)), [ClassifierAction::Propose]);
 }
 
 #[test]

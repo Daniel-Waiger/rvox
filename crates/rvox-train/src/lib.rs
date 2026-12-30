@@ -19,6 +19,8 @@
 //!   ([`Session::score_scan`]).
 //! * [`Session::train_second`]: the second pass of "Use the neighbours" (`rvox_core::SecondPass`),
 //!   trained with votes of forests that did not see the voxel ([`train_second`]).
+//! * [`propose`]: "Propose classes", groups of voxels that look alike without any painting; a
+//!   [`Proposal`] holds them, and [`Predictor::of_groups`] gives each voxel its group.
 //! * [`GreyProfile`]: the grey levels of a scan, to notice scans with another grey scale.
 //!
 //! ```no_run
@@ -54,7 +56,9 @@ mod check;
 mod compute;
 mod context;
 mod grey;
+mod groups;
 mod predictor;
+mod propose;
 mod run;
 mod samples;
 mod scan;
@@ -65,7 +69,9 @@ mod smooth;
 pub use check::{Confusion, FEW_STROKES, FEW_VOXELS, MAX_FOLDS, Score, plan_folds, stroke_groups};
 pub use compute::Compute;
 pub use grey::{GREY_LIMIT, GreyDifference, GreyProfile, grey_difference, grey_profile};
+pub use groups::{Centres, GROUPS, Group, Proposal, clearness};
 pub use predictor::{Prediction, Predictor};
+pub use propose::{ProposeRequest, ProposeTimes, SAMPLES, SEED, SPOTS, propose, seed_voxels};
 pub use run::{classify_volume, classify_volume_inside};
 pub use scan::{Focus, Inside, ScanRequest, ScanRun, Show, classify_scan, classify_scan_inside, classify_scan_reduced};
 pub use samples::{ScanSamples, feature_set_um, features_key};

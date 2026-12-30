@@ -441,3 +441,106 @@ fn the_second_pass_waits_for_a_click_or_a_pause() {
     s.set_neighbours(|n| n.mode = NeighbourUse::Off);
     assert!(s.not_ready().is_none() && !s.second_due && s.note(MIDDLE).is_none());
 }
+
+/// Wait for a proposal of the screen, as the frames do.
+fn proposed(s: &mut Screen) {
+    s.start_propose(None, Compute::cpu());
+    let start = Instant::now();
+    while s.proposal().is_none() {
+        assert!(s.receive_propose().is_none());
+        assert!(start.elapsed() < Duration::from_secs(120), "no proposal");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+fn labels_of_groups(s: &mut Screen) -> Option<String> {
+    s.start_labels(MIDDLE, Compute::cpu());
+    let start = Instant::now();
+    loop {
+        if let Some(voxels) = s.receive_propose() {
+            return s.use_groups(&voxels);
+        }
+        assert!(start.elapsed() < Duration::from_secs(120), "no labels");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+#[test]
+fn groups_become_classes_with_a_few_labels_and_nothing_trains() {
+    let mut s = screen(None);
+    proposed(&mut s);
+    let names = |s: &Screen| s.session.as_ref().unwrap().classes().iter().map(|c| c.name.clone()).collect::<Vec<_>>();
+    assert_eq!(names(&s), ["Particle", "Specimen", "Background"], "a proposal changes no class");
+    s.propose_action(rvox_ui_analysis::ProposeAction::Rename(0, " Air ".into()));
+    s.propose_action(rvox_ui_analysis::ProposeAction::Tick(2, false));
+    let groups = s.groups_as_classes();
+    assert_eq!(groups.iter().map(|g| g.color).collect::<Vec<_>>(), crate::palette::class_colors(crate::palette::current())[..4]);
+    let line = labels_of_groups(&mut s).unwrap();
+    // The names that nobody chose are gone.
+    assert_eq!(names(&s), ["Air", "Group 2", "Group 4"]);
+    let counts = s.session.as_ref().unwrap().labels().counts();
+    assert!(counts[..3].iter().all(|&n| n > 5) && counts.iter().sum::<u64>() < 4000, "{line} {:?}", &counts[..4]);
+    // Nothing trains by itself.
+    s.train_if_due();
+    assert!(s.training.is_none() && !s.session.as_ref().unwrap().is_busy() && s.session.as_ref().unwrap().classifier().is_none());
+    // One Undo takes all of them away.
+    s.classifier_action(ClassifierAction::Undo);
+    assert!(s.session.as_ref().unwrap().labels().is_empty());
+    s.classifier_action(ClassifierAction::Redo);
+    s.train();
+    wait(&mut s, |s| s.training.is_none());
+    assert!(s.session.as_ref().unwrap().classifier().is_some(), "{:?}", s.message);
+}
+
+#[test]
+fn groups_are_added_to_classes_that_are_in_use_and_respect_the_brush() {
+    let mut s = screen(None);
+    three_strokes(&mut s);
+    let before = s.session.as_ref().unwrap().labels().labelled();
+    proposed(&mut s);
+    s.propose_action(rvox_ui_analysis::ProposeAction::Merge(vec![0, 1]));
+    // The name of a class that is there: the group goes into that class.
+    s.propose_action(rvox_ui_analysis::ProposeAction::Rename(0, "Background".into()));
+    let groups = s.groups_as_classes();
+    let session = s.session.as_ref().unwrap();
+    assert_eq!(groups.len(), 3);
+    assert_eq!(groups[0].color, session.classes()[2].color);
+    assert!(session.classes().iter().all(|c| groups[1..].iter().all(|g| g.color != c.color)));
+    labels_of_groups(&mut s).unwrap();
+    let session = s.session.as_ref().unwrap();
+    let names: Vec<&str> = session.classes().iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(names, ["Particle", "Specimen", "Background", "Group 2", "Group 3"]);
+    assert!(before.iter().all(|&([x, y, z], class)| session.labels().get(x, y, z) == class + 1), "painted voxels stay");
+}
+
+#[test]
+fn a_proposal_is_kept_with_the_scan_and_only_there() {
+    let dir = tempfile::tempdir().unwrap();
+    let t = target(dir.path(), "scan_01");
+    let file = t.labels.with_extension("proposal.json");
+    let mut s = screen(None);
+    proposed(&mut s);
+    s.save_proposal().unwrap();
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0, "nothing is stored without a project");
+    let mut s = screen(Some(t.clone()));
+    s.frozen = true;
+    proposed(&mut s);
+    s.save_proposal().unwrap();
+    assert!(!file.exists(), "a read-only project is not changed");
+    s.frozen = false;
+    s.save_proposal().unwrap();
+    let stored = rvox_train::Proposal::load(&file).unwrap();
+    assert_eq!(Some(&stored), s.proposal().as_ref().map(|p| &p.0));
+    // The next session shows it when the window asks for it, and does not write it again.
+    let mut s = screen(Some(t.clone()));
+    assert!(s.proposal().is_none());
+    s.propose.load(Some(&t), 1.0, None);
+    assert_eq!(s.proposal().unwrap().0.centres, stored.centres);
+    std::fs::write(&file, "{}").unwrap();
+    s.save_proposal().unwrap();
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "{}");
+    // A file that is broken is a message, not an error of the scan.
+    let mut s = screen(Some(t.clone()));
+    s.propose.load(Some(&t), 1.0, None);
+    assert!(s.proposal().is_none());
+}

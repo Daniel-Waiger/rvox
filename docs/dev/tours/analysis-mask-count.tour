@@ -72,6 +72,6 @@ shot mask-count-08-compare caption=off cursor=off
 click text:"Results from the mask only"
 wait 2
 shot mask-count-09-compare-mask caption=off cursor=off
-move win:0.75,0.99
+move win:0.5,0.044
 wait 0.5
 shot m09-mask-compare crop=region.compare pad=0 cursor=off

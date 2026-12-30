@@ -1,13 +1,16 @@
 //! The classifier shader of a run over a whole scan. It gives labels only, the same ones as
 //! `rvox-forest-gpu`; how it is faster is told in `forest.wgsl`. The forest of a second pass runs
 //! in the same shader, with the votes of the first pass as more channels (`context.wgsl`).
+//! The groups of "Propose classes" have their own small shader (`centres.wgsl`) in the same frame.
 
+use crate::groups::Centres;
 use bytemuck::{Pod, Zeroable};
 use rvox_core::{Error, FeatureSet, Forest, ForestNode, LEAF, Result, SecondPass, VoxelBox};
 use std::collections::VecDeque;
 
 const SOURCE: &str = include_str!("forest.wgsl");
 const CONTEXT: &str = include_str!("context.wgsl");
+const CENTRES: &str = include_str!("centres.wgsl");
 /// In place of `context.wgsl` for a forest that sees the image only.
 const NO_CONTEXT: &str = "fn add_context(voxel: u32, voxels: u32, from_voxel: u32, v: ptr<function, array<f32, CHANNELS>>) {}";
 /// Highest channel number that a node can name (255 stands for a leaf).
@@ -117,12 +120,13 @@ pub(super) fn vote_bytes(size: [u32; 3], classes: u32) -> u64 {
     size.iter().map(|&s| u64::from(s)).product::<u64>() * u64::from(vote_words(classes)) * 4
 }
 
-/// A forest on one graphics card, for tiles of a whole scan.
+/// A forest, or the centres of groups, on one graphics card, for tiles of a whole scan.
 pub(super) struct ScanForest {
     device: wgpu::Device,
     queue: wgpu::Queue,
     layout: wgpu::BindGroupLayout,
     pipeline: wgpu::ComputePipeline,
+    /// The nodes and the leaf rows of the forest; the centres and the group of each centre.
     nodes: wgpu::Buffer,
     leaf_probs: wgpu::Buffer,
     /// Channels that are image features.
@@ -134,6 +138,62 @@ pub(super) struct ScanForest {
     /// The shader gives the votes of each voxel, not its class.
     votes: bool,
     visits: u64,
+}
+
+/// The pipeline of a shader with the bindings of `forest.wgsl`, and the two buffers `data` that it
+/// reads (bindings 1 and 2). `context`: with the two bindings of `context.wgsl`.
+fn assemble(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    source: String,
+    data: [&[u8]; 2],
+    context: bool,
+) -> Result<(wgpu::BindGroupLayout, wgpu::ComputePipeline, [wgpu::Buffer; 2])> {
+    let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
+    let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("rvox scan forest"),
+        source: wgpu::ShaderSource::Wgsl(source.into()),
+    });
+    let entry = |binding, ty, has_dynamic_offset| wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: wgpu::ShaderStages::COMPUTE,
+        ty: wgpu::BindingType::Buffer { ty, has_dynamic_offset, min_binding_size: None },
+        count: None,
+    };
+    let storage = |binding, read_only| entry(binding, wgpu::BufferBindingType::Storage { read_only }, false);
+    let mut entries = vec![entry(0, wgpu::BufferBindingType::Uniform, true), storage(1, true), storage(2, true), storage(3, true), storage(4, false)];
+    if context {
+        entries.extend([storage(5, true), storage(6, true)]);
+    }
+    let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: Some("rvox scan forest"), entries: &entries });
+    let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("rvox scan forest"),
+        bind_group_layouts: &[Some(&layout)],
+        immediate_size: 0,
+    });
+    let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        label: Some("rvox scan forest"),
+        layout: Some(&pipeline_layout),
+        module: &module,
+        entry_point: Some("main"),
+        compilation_options: Default::default(),
+        cache: None,
+    });
+    let upload = |label, bytes: &[u8]| {
+        let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some(label),
+            size: bytes.len().max(8) as u64,
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        queue.write_buffer(&buffer, 0, bytes);
+        buffer
+    };
+    let buffers = [upload("rvox scan forest nodes", data[0]), upload("rvox scan forest leaves", data[1])];
+    if let Some(e) = pollster::block_on(scope.pop()) {
+        return Err(Error::Gpu(format!("could not build the classifier shader: {e}")));
+    }
+    Ok((layout, pipeline, buffers))
 }
 
 /// What a tile is classified from.
@@ -172,51 +232,8 @@ impl ScanForest {
             vote_words(forest.num_classes),
             if context.is_some() { CONTEXT } else { NO_CONTEXT }
         );
-        let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
-        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("rvox scan forest"),
-            source: wgpu::ShaderSource::Wgsl(source.into()),
-        });
-        let entry = |binding, ty, has_dynamic_offset| wgpu::BindGroupLayoutEntry {
-            binding,
-            visibility: wgpu::ShaderStages::COMPUTE,
-            ty: wgpu::BindingType::Buffer { ty, has_dynamic_offset, min_binding_size: None },
-            count: None,
-        };
-        let storage = |binding, read_only| entry(binding, wgpu::BufferBindingType::Storage { read_only }, false);
-        let mut entries = vec![entry(0, wgpu::BufferBindingType::Uniform, true), storage(1, true), storage(2, true), storage(3, true), storage(4, false)];
-        if context.is_some() {
-            entries.extend([storage(5, true), storage(6, true)]);
-        }
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: Some("rvox scan forest"), entries: &entries });
-        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("rvox scan forest"),
-            bind_group_layouts: &[Some(&layout)],
-            immediate_size: 0,
-        });
-        let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-            label: Some("rvox scan forest"),
-            layout: Some(&pipeline_layout),
-            module: &module,
-            entry_point: Some("main"),
-            compilation_options: Default::default(),
-            cache: None,
-        });
-        let upload = |label, bytes: &[u8]| {
-            let buffer = device.create_buffer(&wgpu::BufferDescriptor {
-                label: Some(label),
-                size: bytes.len().max(8) as u64,
-                usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
-                mapped_at_creation: false,
-            });
-            queue.write_buffer(&buffer, 0, bytes);
-            buffer
-        };
-        let nodes = upload("rvox scan forest nodes", bytemuck::cast_slice(&packed.nodes));
-        let leaf_probs = upload("rvox scan forest leaves", bytemuck::cast_slice(&packed.leaf_probs));
-        if let Some(e) = pollster::block_on(scope.pop()) {
-            return Err(Error::Gpu(format!("could not build the classifier shader: {e}")));
-        }
+        let data = [bytemuck::cast_slice(&packed.nodes), bytemuck::cast_slice(&packed.leaf_probs)];
+        let (layout, pipeline, [nodes, leaf_probs]) = assemble(device, queue, source, data, context.is_some())?;
         Ok(Some(Self {
             device: device.clone(),
             queue: queue.clone(),
@@ -230,6 +247,28 @@ impl ScanForest {
             votes,
             visits: forest.tree_roots.len() as u64 * u64::from(packed.depth),
         }))
+    }
+
+    /// The shader that gives each voxel the number of its nearest group.
+    pub(super) fn of_centres(device: &wgpu::Device, queue: &wgpu::Queue, centres: &Centres) -> Result<Self> {
+        let (channels, groups) = (centres.channels() as u32, centres.group.iter().copied().max().map_or(0, u32::from));
+        let source = format!("const CHANNELS: u32 = {channels}u;\nconst CENTRES: u32 = {}u;\n{CENTRES}", centres.group.len());
+        let labels: Vec<u32> = centres.group.iter().map(|&g| g.into()).collect();
+        let values: Vec<f32> = centres.weights.iter().chain(&centres.centres).copied().collect();
+        let (layout, pipeline, [nodes, leaf_probs]) = assemble(device, queue, source, [bytemuck::cast_slice(&values), bytemuck::cast_slice(&labels)], false)?;
+        Ok(Self {
+            device: device.clone(),
+            queue: queue.clone(),
+            layout,
+            pipeline,
+            nodes,
+            leaf_probs,
+            image_channels: channels,
+            smoothed: [0; 2],
+            classes: groups,
+            votes: false,
+            visits: centres.group.len() as u64,
+        })
     }
 
     /// It was made with `votes`.

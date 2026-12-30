@@ -1,0 +1,64 @@
+# "Propose classes" in a project: the groups of a scan are kept with it and come back, inside the mask
+# that they were found in, and another scan does not have them.
+#
+# Make a new demo project for each run:
+#   cargo run --release -p rvox-app --example make_analysis_demo -- <scratch>/demo
+#   RVOX_ANALYSIS_PROJECT=<scratch>/demo/demo.rvoxproj \
+#     rvox --tour docs/dev/tours/analysis-propose-project.tour --tour-out <scratch>/out
+
+window 1600 900
+step scans
+wait target text[1]:"specimen_01" timeout=60
+click text[1]:"specimen_01"
+wait loaded
+wait settled
+
+# A mask that leaves the air out.
+step mask
+wait target mask.use
+click mask.use
+wait target mask.state timeout=60
+
+step train
+wait settled
+click train.class.propose
+wait target propose.run
+wait target propose.inside
+wait gone propose.merge
+click propose.run
+wait target propose.merge timeout=60
+wait settled
+click propose.name.1
+key Ctrl+A
+type "Dark part"
+key Enter
+click propose.tick.2
+wait 2
+shot project-01-found caption=off cursor=off
+
+# The other scan has none.
+step scans
+click text[1]:"specimen_02"
+wait loaded
+wait settled
+step train
+wait settled
+click train.class.propose
+wait target propose.run
+wait 1
+wait gone propose.merge
+shot project-02-other-scan caption=off cursor=off
+
+# Back: the table, the name, the tick and the colours are there without another run.
+step scans
+click text[1]:"specimen_01"
+wait loaded
+wait settled
+step train
+wait settled
+click train.class.propose
+wait target propose.merge timeout=20
+wait target text:"Dark part"
+wait settled
+wait 2
+shot project-03-again caption=off cursor=off

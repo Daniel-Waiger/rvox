@@ -4,8 +4,9 @@ use super::forest::{ScanForest, TileInput, label_bytes, row_pitch, vote_bytes, v
 use super::smooth::Smoother;
 use super::{Done, Shared, block_of, extent, show_labels};
 use crate::context::{finish, votes_box};
+use crate::groups::Centres;
 use crate::smooth::{Votes, grow};
-use rvox_core::{BitMask, Block, BlockF32, CancelToken, Dims, Error, FeatureSet, Forest, IntensityWindow, Result, SecondPass, Volume, VoxelBox};
+use rvox_core::{BitMask, Block, BlockF32, BlockU8, CancelToken, Dims, Error, FeatureSet, Forest, IntensityWindow, Result, SecondPass, Volume, VoxelBox};
 use rvox_features_gpu::{GpuFeatureTile, GpuFeatures, TextureVolume, VoteImages, mask_rows};
 use std::collections::VecDeque;
 use std::sync::{Arc, OnceLock};
@@ -51,7 +52,8 @@ pub(crate) struct CardForest {
     /// The last forest again, one that gives votes, when the other one gives classes: for the
     /// slices on screen, which show how unsure each voxel is. Made when it is first needed.
     voting: OnceLock<Option<ScanForest>>,
-    last: Forest,
+    /// `None`: the groups of a proposal, which give no votes.
+    last: Option<Forest>,
     classes: u32,
     /// The smoothing pipelines; with them the last forest gives votes.
     smooth: Option<Smoother>,
@@ -69,9 +71,41 @@ impl CardForest {
                 None => return Ok(None),
             },
         };
-        let last = model.second.map_or(model.forest, |s| s.0).clone();
+        let last = Some(model.second.map_or(model.forest, |s| s.0).clone());
         let (device, queue, classes) = (device.clone(), queue.clone(), model.forest.num_classes);
         Ok(Some(Self { device, queue, features, forest, second, voting: OnceLock::new(), last, classes, smooth }))
+    }
+
+    /// The groups of a proposal in place of a forest.
+    pub(crate) fn of_groups(device: &wgpu::Device, queue: &wgpu::Queue, features: Arc<GpuFeatures>, centres: &Centres) -> Result<Self> {
+        let forest = ScanForest::of_centres(device, queue, centres)?;
+        let classes = u32::from(centres.group.iter().copied().max().unwrap_or(0));
+        Ok(Self { device: device.clone(), queue: queue.clone(), features, forest, second: None, voting: OnceLock::new(), last: None, classes, smooth: None })
+    }
+
+    /// The labels of the voxels of a box, read back: the groups of the slices on screen.
+    pub(crate) fn labels(&self, volume: &Volume, at: VoxelBox, set: &FeatureSet, window: IntensityWindow) -> Result<BlockU8> {
+        let CardForest { device, queue, .. } = self;
+        let memory = device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
+        let validation = device.push_error_scope(wgpu::ErrorFilter::Validation);
+        use wgpu::BufferUsages as U;
+        let bytes = label_bytes(at.size);
+        let buffer = |usage| device.create_buffer(&wgpu::BufferDescriptor { label: Some("rvox labels"), size: bytes, usage, mapped_at_creation: false });
+        let (labels, staging) = (buffer(U::STORAGE | U::COPY_SRC | U::COPY_DST), buffer(U::COPY_DST | U::MAP_READ));
+        let made = self.classify(&|at| self.compute(volume, at, set, window), volume.dims(), at, None, &self.forest, &labels);
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("rvox labels") });
+        encoder.copy_buffer_to_buffer(&labels, 0, &staging, 0, bytes);
+        queue.submit([encoder.finish()]);
+        let state = Arc::new(AtomicU8::new(WORKING));
+        let note = state.clone();
+        staging.slice(..).map_async(wgpu::MapMode::Read, move |r| note.store(if r.is_ok() { READY } else { FAILED }, Ordering::Release));
+        if let Some(e) = [validation.pop(), memory.pop()].map(pollster::block_on).into_iter().flatten().next() {
+            return Err(Error::Gpu(format!("the groups of a part of the scan could not be made: {e}")));
+        }
+        made?;
+        wait_for(device, &state)?;
+        let data = staging.slice(..).get_mapped_range().map_err(|e| Error::Gpu(format!("could not map the labels: {e}")))?;
+        Ok(block_of(at.size, &data, row_pitch(at.size[0])))
     }
 
     /// The last forest in the form that gives votes.
@@ -82,7 +116,8 @@ impl CardForest {
         }
         let context = self.second.as_ref().map(|s| &s.context);
         let made = self.voting.get_or_init(|| {
-            ScanForest::new(&self.device, &self.queue, &self.last, true, context).unwrap_or_else(|e| {
+            let forest = self.last.as_ref()?;
+            ScanForest::new(&self.device, &self.queue, forest, true, context).unwrap_or_else(|e| {
                 log::warn!("the votes shader could not be made: {e}");
                 None
             })

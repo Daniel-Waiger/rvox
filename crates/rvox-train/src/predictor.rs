@@ -1,6 +1,7 @@
 //! A classifier that is ready to run on regions of a volume.
 
 use crate::compute::Compute;
+use crate::groups::{Centres, Proposal};
 use crate::context::{context_features, margin, second_votes, votes_box};
 use crate::scan::{CardForest, Model};
 use crate::smooth::{Votes, grow};
@@ -55,12 +56,15 @@ struct GpuParts {
     device: wgpu::Device,
     queue: wgpu::Queue,
     features: Arc<GpuFeatures>,
-    forest: GpuForest,
+    /// `None`: the groups of a proposal, which have their own shader (`cards`).
+    forest: Option<GpuForest>,
 }
 
 /// A classifier ready to run. Any GPU error falls back to the CPU for that call (logged).
 pub struct Predictor {
     forest: Forest,
+    /// The groups of a proposal in place of the forest, which is then empty.
+    groups: Option<Centres>,
     set: FeatureSet,
     window: IntensityWindow,
     /// "Use the neighbours" of the classifier.
@@ -132,6 +136,7 @@ impl Predictor {
 
         let mut p = Self {
             forest: forest.clone(),
+            groups: None,
             set: set.clone(),
             window,
             neighbours: classifier.neighbours,
@@ -153,7 +158,7 @@ impl Predictor {
                         Some(f) => f,
                         None => Arc::new(GpuFeatures::new(device, queue)?),
                     };
-                    let forest = GpuForest::new(device, queue, forest)?;
+                    let forest = Some(GpuForest::new(device, queue, forest)?);
                     Ok::<_, Error>(GpuParts { device: device.clone(), queue: queue.clone(), features, forest })
                 })();
                 match parts {
@@ -163,6 +168,38 @@ impl Predictor {
             }
         }
         Ok(p)
+    }
+
+    /// The groups of a proposal ("Propose classes") as a classifier: the label of a voxel is the
+    /// number of its group (1, 2, ...). `p` must be for the voxel size of the scan
+    /// ([`Proposal::at_voxel_size`]).
+    pub fn of_groups(p: &Proposal, compute: &Compute, window: IntensityWindow) -> Result<Self> {
+        let set = &p.features;
+        if set.features.iter().any(|f| !(f.sigma_vox.is_finite() && f.sigma_vox > 0.0 && f.sigma_vox <= rvox_features::MAX_SIGMA)) {
+            return Err(Error::invalid("a feature scale of the proposal is not usable"));
+        }
+        let mut out = Self {
+            forest: Forest { num_classes: p.groups.len() as u32, num_features: set.channels() as u32, tree_roots: Vec::new(), nodes: Vec::new(), leaf_probs: Vec::new() },
+            groups: Some(p.rule()),
+            set: set.clone(),
+            window,
+            neighbours: Neighbours::default(),
+            second: None,
+            voting: None,
+            gpu: None,
+            helpers: compute.helpers.clone(),
+            cards: OnceLock::new(),
+            warned: AtomicBool::new(false),
+            tile_limit: None,
+            fail_above: None,
+        };
+        if let Some((device, queue)) = &compute.gpu {
+            match GpuFeatures::new(device, queue) {
+                Ok(f) => out.gpu = Some(GpuParts { device: device.clone(), queue: queue.clone(), features: Arc::new(f), forest: None }),
+                Err(e) => out.fell_back(&e),
+            }
+        }
+        Ok(out)
     }
 
     /// The feature pipelines, to use them again for the next classifier.
@@ -233,6 +270,21 @@ impl Predictor {
     pub(crate) fn cards(&self) -> &[CardForest] {
         self.cards.get_or_init(|| {
             let Some(main) = &self.gpu else { return Vec::new() };
+            if let Some(groups) = &self.groups {
+                let mut cards = Vec::new();
+                for (device, queue, features) in std::iter::once((&main.device, &main.queue, Some(main.features.clone()))).chain(self.helpers.iter().map(|h| (&h.0, &h.1, None))) {
+                    let features = features.map_or_else(|| GpuFeatures::new(device, queue).map(Arc::new), Ok);
+                    match features.and_then(|f| CardForest::of_groups(device, queue, f, groups)) {
+                        Ok(c) => cards.push(c),
+                        Err(e) => log::warn!("a graphics card cannot be used for the groups: {e}"),
+                    }
+                    if cards.is_empty() {
+                        // The first card is that of the window, or there is none.
+                        break;
+                    }
+                }
+                return cards;
+            }
             let model = Model {
                 forest: self.voting.as_ref().unwrap_or(&self.forest),
                 second: self.second.as_ref().map(|s| (&s.forest, &s.context)),
@@ -310,6 +362,9 @@ impl Predictor {
         if region.is_empty() {
             return Ok(Prediction { labels: Block::new(region.size), uncertainty: None, used_gpu: false });
         }
+        if let Some(groups) = &self.groups {
+            return self.run_groups(groups, volume, region, cancel);
+        }
         if self.neighbours.smoothing() > 0 || self.second.is_some() {
             return self.run_voted(volume, region, mask, cancel);
         }
@@ -322,6 +377,36 @@ impl Predictor {
             }
         }
         self.run_cpu(volume, region, cancel)
+    }
+
+    /// The group of each voxel of `region`.
+    fn run_groups(&self, groups: &Centres, volume: &Volume, region: VoxelBox, cancel: &CancelToken) -> Result<Prediction> {
+        let mut labels: BlockU8 = Block::new(region.size);
+        let limit = self.tile_limit.unwrap_or(u32::MAX);
+        if let (Some(gpu), Some(card)) = (&self.gpu, self.cards().first()) {
+            let tiles = plan_tiles(region, GPU_TILE_SIDE.min(limit), |t| self.fits(gpu, t)).unwrap_or_default();
+            let done = tiles.iter().try_for_each(|&tile| {
+                cancel.check()?;
+                self.check_memory(tile)?;
+                paste(&mut labels, region, tile, &card.labels(volume, tile, &self.set, self.window)?.data);
+                Ok(())
+            });
+            match done {
+                Ok(()) if !tiles.is_empty() => return Ok(Prediction { labels, uncertainty: None, used_gpu: true }),
+                Err(Error::Cancelled) => return Err(Error::Cancelled),
+                Ok(()) => self.fell_back(&Error::Gpu("the buffer limits of this device are too small for one tile".into())),
+                Err(e) => self.fell_back(&e),
+            }
+        }
+        let fits = |t: [u32; 3]| rvox_features::largest_input(&self.set, t) <= CPU_MAX_INPUT_VOXELS;
+        let tiles = plan_tiles(region, CPU_TILE_SIDE.min(limit), fits).ok_or_else(|| Error::invalid("the largest feature scale is too large, choose smaller scales"))?;
+        for tile in tiles {
+            cancel.check()?;
+            let features = rvox_features::compute_region(volume, tile, &self.set, self.window, cancel)?;
+            let of: Vec<u8> = (0..tile.voxels()).map(|v| groups.nearest(|c| features[c].data[v]).0).collect();
+            paste(&mut labels, region, tile, &of);
+        }
+        Ok(Prediction { labels, uncertainty: None, used_gpu: false })
     }
 
     /// Write one log line for the first fallback of this predictor.
@@ -342,7 +427,7 @@ impl Predictor {
         // Numbers per core voxel in the largest buffer: one per feature channel, at least 6
         // (the texture feature keeps 6 products per voxel).
         let per_voxel = self.set.channels().max(6) as u128;
-        let forest_voxels = u128::from(gpu.forest.max_voxels());
+        let forest_voxels = gpu.forest.as_ref().map_or(values, |f| u128::from(f.max_voxels()));
         let groups = limits.max_compute_workgroups_per_dimension;
         // With large scales on a reduced copy, the largest input block of any level counts.
         let reduced = self.set.is_reduced();
@@ -375,6 +460,7 @@ impl Predictor {
         cancel: &CancelToken,
         with_uncertainty: bool,
     ) -> Result<Prediction> {
+        let forest = gpu.forest.as_ref().ok_or_else(|| Error::Gpu("there is no forest".into()))?;
         let fits = |t: [u32; 3]| self.fits(gpu, t);
         let reduced = self.set.is_reduced();
         let side = GPU_TILE_SIDE.min(self.tile_limit.unwrap_or(u32::MAX));
@@ -392,14 +478,14 @@ impl Predictor {
                 let raw = rvox_features::tile_input_raw(volume, tile, &self.set);
                 gpu.features.compute_raw_to_buffer(&raw, self.window, &self.set)?
             };
-            let prediction = gpu.forest.predict(&features.buffer, features.voxels, features.channels)?;
-            let classes = gpu.forest.read_labels(&prediction)?;
+            let prediction = forest.predict(&features.buffer, features.voxels, features.channels)?;
+            let classes = forest.read_labels(&prediction)?;
             if classes.len() != tile.voxels() {
                 return Err(Error::Gpu(format!("{} labels came back for {} voxels", classes.len(), tile.voxels())));
             }
             paste(&mut labels, region, tile, &classes);
             if let Some(unsure) = &mut unsure {
-                let probs = gpu.forest.read_probs(&prediction)?;
+                let probs = forest.read_probs(&prediction)?;
                 paste(unsure, region, tile, &uncertainty(&probs, tile.voxels(), prediction.classes as usize));
             }
         }
@@ -512,6 +598,7 @@ impl Predictor {
     /// one. `None`: there is no card, or a forest of a second pass that does not fit the fast one.
     fn votes_gpu(&self, volume: &Volume, at: VoxelBox, mask: Option<&BitMask>, cancel: &CancelToken) -> Option<Result<Votes>> {
         let gpu = self.gpu.as_ref()?;
+        let forest = gpu.forest.as_ref()?;
         if let Err(e) = self.check_memory(at) {
             return Some(Err(e));
         }
@@ -529,8 +616,8 @@ impl Predictor {
                 let raw = rvox_features::tile_input_raw(volume, at, &self.set);
                 gpu.features.compute_raw_to_buffer(&raw, self.window, &self.set)?
             };
-            let prediction = gpu.forest.predict(&features.buffer, features.voxels, features.channels)?;
-            let probs = gpu.forest.read_probs(&prediction)?;
+            let prediction = forest.predict(&features.buffer, features.voxels, features.channels)?;
+            let probs = forest.read_probs(&prediction)?;
             let n = at.voxels();
             Ok(Votes::from_probs(at, prediction.classes as usize, |c, v| probs[c * n + v]))
         })())
