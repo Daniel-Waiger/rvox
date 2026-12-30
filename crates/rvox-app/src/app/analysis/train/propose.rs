@@ -370,8 +370,7 @@ impl Screen {
         }
         let (volume, window, compute, ready) = (session.volume().clone(), session.window(), compute(), s.ready.clone());
         let (p, mask) = (p.clone(), s.within.as_ref().map(|w| w.mask.clone()));
-        let job = Job::start(self.ctx.clone(), move |cancel, _| {
-            let region = brush::slice_region(slice, volume.dims());
+        let color = move |cancel: &CancelToken, region| {
             let known = ready.lock().unwrap_or_else(PoisonError::into_inner).as_ref().filter(|r| r.0 == rev).map(|r| r.1.clone());
             let predictor = match known {
                 Some(p) => p,
@@ -386,6 +385,13 @@ impl Screen {
                 m.clear_outside(region, &mut done.labels.data)?;
             }
             Ok(done)
+        };
+        let region = brush::slice_region(slice, session.volume().dims());
+        let job = Job::start(self.ctx.clone(), move |cancel, _| {
+            let job = rvox_session::Job::start(format!("proposed groups of a slice, {:?} voxels", region.size));
+            let done = color(cancel, region);
+            job.result(&done);
+            done
         });
         s.slice = Some(SliceJob { slice, rev, job });
     }

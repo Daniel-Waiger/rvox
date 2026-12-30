@@ -886,6 +886,9 @@ Measured on a synthetic scan of 1024^3 voxels, 8 bit (`propose_speed 1024 1024 1
 | Proposal, 21 feature values | 7.5 s | 4.4 s |
 | Groups of the whole scan, 21 feature values | 6.8 s | 4.4 s |
 
+In the window, with the phantom of 1024^3 voxels: 1.8 s from the click to the table with two cards, 2.7 s with one;
+"Show in 3D" 1.5 to 1.6 s with either.
+
 e-means alone, 262 144 rows of 4 values, one thread: 0.09 to 0.15 s for 2 to 8 groups; eight starts on eight threads
 0.15 s. The original Python code took 0.42 s for 4 groups on rows of the same kind. Lloyd with k-means++ (our code, one thread) took 0.02 s for 2
 groups, 0.12 s for 4 and 1.06 s for 8: e-means is slower for 2 or 3 groups, equal for 4 and 7 times as fast for 8.
