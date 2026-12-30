@@ -302,8 +302,9 @@ impl CardForest {
         let (votes, staging) = (buffer(U::STORAGE | U::COPY_SRC | U::COPY_DST), buffer(U::COPY_DST | U::MAP_READ));
         // Training needs the smoothed mask channel even in a fully selected box.
         let bits = mask.map(|m| self.mask_buffer(m, at));
-        let work_mask = bits.as_ref().map(|bits| TileMask { bits, at, full: false });
-        let made = self.classify(&|at| self.compute(volume, at, set, window), volume.dims(), at, work_mask, last, &votes).map(|first| self.done_with(first));
+        // Training points may be outside the voting mask. Preserve their own
+        // votes and apply the mask only when smoothing neighbours, as on CPU.
+        let made = self.classify(&|at| self.compute(volume, at, set, window), volume.dims(), at, None, last, &votes).map(|first| self.done_with(first));
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("rvox votes") });
         encoder.copy_buffer_to_buffer(&votes, 0, &staging, 0, bytes);
         queue.submit([encoder.finish()]);
@@ -735,7 +736,7 @@ impl<'a> Card<'a> {
         let tile = flight.tile;
         let pitch = row_pitch(tile.size[0]);
         if let Some(buffer) = &flight.overlay {
-            self.show_on_card(tile, buffer);
+            self.show_on_card(tile, buffer)?;
         } else if let Some(show) = self.shared.request.show && let Some(queue) = self.shared.p.main_queue() {
             show_labels(queue, &show.labels, &self.shared.reduce, tile, labels, pitch);
         }
@@ -748,8 +749,12 @@ impl<'a> Card<'a> {
         Ok(())
     }
 
-    fn show_on_card(&self, tile: VoxelBox, labels: &wgpu::Buffer) {
-        let Some(show) = self.shared.request.show else { return };
+    fn show_on_card(&self, tile: VoxelBox, labels: &wgpu::Buffer) -> Result<()> {
+        let Some(show) = self.shared.request.show else { return Ok(()) };
+        // Keep this flight queued until publication succeeds so that a card
+        // failure can return the entire tile before counts or files are updated.
+        let memory = self.parts.device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
+        let validation = self.parts.device.push_error_scope(wgpu::ErrorFilter::Validation);
         let layout = wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(row_pitch(tile.size[0])), rows_per_image: Some(tile.size[1]) };
         let [x, y, z] = tile.origin;
         let mut encoder = self.parts.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("rvox scan overlay") });
@@ -759,6 +764,12 @@ impl<'a> Card<'a> {
             extent(tile.size),
         );
         self.parts.queue.submit([encoder.finish()]);
+        let validation = pollster::block_on(validation.pop());
+        let memory = pollster::block_on(memory.pop());
+        if let Some(e) = memory.or(validation) {
+            return Err(Error::Gpu(format!("could not show the classified tile: {e}")));
+        }
+        Ok(())
     }
 
     fn send_labels(&self, tile: VoxelBox, labels: Option<BlockU8>) {

@@ -2,6 +2,11 @@
 
 30 December 2026. Branch `perf/codex-mask-review`, based on `3ec2a38`. This is development work after 0.4.0. No new version number, release or changes to the installed application.
 
+## Codex review corrections
+
+* The training API can supply sample points outside the neighbour mask. Preserve their individual votes and mask the smoothed neighbours. A GPU regression test compares these channels.
+* Direct overlay copies now have their own validation and allocation error scopes. Errors propagate while the tile remains queued, before updating counts or output files.
+
 ## Starting point
 
 Codex published 0.4.0 at `616837a` after checking the Windows package. The follow-up `3ec2a38` added the dated tutorial banners. The tutorial branches are independent. The owner asked for less work and memory use outside the mask. The old whole-scan predictor discarded grid tiles with no mask bits, then ran the full classifier on every voxel in every other tile. A small mask could still cover most grid tiles.

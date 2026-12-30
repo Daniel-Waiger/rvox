@@ -913,7 +913,33 @@ fn uncertainty(probs: &[f32], voxels: usize, classes: usize) -> Vec<f32> {
 }
 
 #[cfg(test)]
+#[path = "../examples/common/mod.rs"]
+mod training_example;
+
+#[cfg(test)]
 mod tests {
+    #[test]
+    fn training_keeps_own_votes_outside_the_neighbour_mask() {
+        use rvox_render::{BackendPref, GpuContext};
+        let Ok(g) = GpuContext::new_headless(BackendPref::Auto) else { return };
+        let features = training_example::features(false, 1);
+        let c = training_example::classifier(&features, 60, 3000, 10);
+        let p = Predictor::new(&c, &Compute::gpu(&g.device, &g.queue), IntensityWindow::default()).unwrap();
+        let card = p.cards().first().unwrap();
+        let dims = Dims::new(20, 19, 18);
+        let v = training_example::scan(dims, 60, false);
+        let at = VoxelBox::new([5, 6, 7], [3, 2, 2]);
+        let empty = BitMask::new(dims);
+        let context = SecondPass::new_context(features.neighbourhood);
+        let cancel = CancelToken::new();
+        let run = |m| card.context(&v, at, &features, IntensityWindow::default(), &context, m, &cancel).unwrap();
+        let (plain, masked) = (run(None), run(Some(&empty)));
+        assert!(plain.iter().step_by(context.channels() + 1).any(|b| b.data.iter().any(|v| *v > 0.0)));
+        for i in (0..plain.len()).step_by(context.channels() + 1) {
+            assert_eq!(plain[i].data, masked[i].data);
+        }
+    }
+
     use super::*;
 
     #[test]
