@@ -9,6 +9,7 @@ This chapter is a reference of every item in the **File**, **View**, **Tools** a
 - [View menu](#menu.view)
 - [Project menu and Analysis tab](#project-menu-07)
 - [Tools menu](#menu.tools)
+- [System check](#system)
 - [Help menu](#menu.help)
 - [Updates](#update)
 - [Keyboard shortcuts](#shortcuts)
@@ -208,12 +209,13 @@ The three overlay items are the same settings as **Box**, **Axes** and **Scale b
 
 | Item | Function |
 |---|---|
+| <a id="menu.tools.system-check"></a>**System check...** | Looks at the computer again and offers settings for it. See [System check](#system). |
 | <a id="menu.tools.diagnostics"></a>**Diagnostics...** | Opens the **Diagnostics** window. See [Diagnostics](#diagnostics). |
 | <a id="menu.tools.log"></a>**Show log** | Opens the **Log** window. See [Log](#log). |
 | <a id="menu.tools.log-folder"></a>**Open log folder** | Opens the folder of the log files in Windows Explorer. See [Run log](#run-log). |
 | <a id="menu.tools.clear-cache"></a>**Clear volume cache** | Opens the window **Clear volume cache?**. After you confirm, the program deletes all volumes that it saved on disk. |
 
-**Clear volume cache.** The program saves each loaded volume in a cache folder. The next load of the same data is then very fast (under a second for the example data). The default folder is `%LOCALAPPDATA%\rvox\cache`. The default limit is 50 GB. When the limit is reached, the program removes old entries.
+**Clear volume cache.** The program saves each loaded volume in a cache folder. The next load of the same data is then very fast (under a second for the example data). The default folder is `%LOCALAPPDATA%\rvox\cache`. The limit is 50 GB, or the size that you took from the [System check](#system). When the limit is reached, the program removes old entries.
 
 When you click the item, the window **Clear volume cache?** opens. It states the size of the cache, for example "This deletes all cached volumes (33.7 GB in 7 entries)." It also says that your datasets are not changed.
 
@@ -257,6 +259,11 @@ Log file:       C:\Users\<name>\AppData\Local\rvox\logs\rvox-run_2026-12-29_14-0
 GPU adapters (5):
   [0] *selected* NVIDIA RTX A6000 | backend Vulkan | type DiscreteGpu | driver ...
   ...
+
+This computer (System check):
+  Kind: Workstation
+  Processor: ..., 20 cores, 40 threads
+  ...
 Notes:
   - Running in a Remote Desktop (RDP) session: Windows usually hides the real GPU ...
 ```
@@ -268,6 +275,7 @@ Notes:
 | Remote session | "yes" in a Remote Desktop session. |
 | Cache, Log file | The folders and the size of the cache. |
 | GPU adapters | Each graphics adapter, its graphics API (Vulkan or Dx12), its type and its driver. `*selected*` marks the adapter that the program uses. |
+| This computer | What the [System check](#system) finds: processor, memory, cards, drivers, displays, drives and power. |
 | Notes | Warnings: no adapter was found, only a software renderer is available, or you use Remote Desktop. |
 
 Send the report when the 3D view is black or very slow, when the program names no GPU, or when the program stops. The report holds the path of your user folder. You can remove it before you send the report.
@@ -331,6 +339,106 @@ The window shows the last 300 lines, with the newest at the bottom, and the path
 *Log lines: opening a dataset and sending it to the graphics card.*
 
 The paths in the log lines hold your Windows user name. To send a log to other people, use [Save a report](#report). See [Run log](#run-log) for the files.
+
+<a id="system"></a>
+## System check
+
+**In short:** The system check looks at your computer and offers settings that fit it. It also tells which part of the computer decides speed and quality. Nothing changes without a click, and nothing is sent anywhere.
+
+**Details**
+
+RVox opens the window at the first start. **Tools** > **System check...** opens it again, with new values. The check takes a few seconds. It writes one file of 32 MB into the cache folder and removes it. It does not do this when less than 2 GB is free.
+
+![The window Set up RVox for this computer on a workstation](img/07/system-check.png)
+
+*The offer on a workstation.*
+
+| Part | Function |
+|---|---|
+| Heading | The kind of computer: **Laptop**, **Desktop** or **Workstation**. **Integrated graphics** or **Software rendering** appears when there is no separate card. |
+| <a id="system.found"></a>What was found | The graphics, the memory, the processor and the drive of the cache. |
+| <a id="system.details"></a>**Details** | All parts that RVox looked at, and the measured speeds. A part that Windows does not tell is "unknown". |
+| <a id="system.offer"></a>Offered settings | The offered value, your value now and the reason. A warning sign marks a problem, for example a drive that is nearly full. |
+| <a id="system.factors"></a>**What decides speed and quality** | Which part of the computer decides what, the setting that belongs to it, and what an upgrade brings on this computer. |
+
+The buttons:
+
+| Button | Function |
+|---|---|
+| <a id="system.use"></a>**Use these settings** | Takes all offered settings. |
+| <a id="system.keep"></a>**Keep my settings** | Changes nothing. RVox does not ask again on this computer. |
+| <a id="system.choose"></a>**Choose...** | Shows a check box for each setting. |
+| <a id="system.again"></a>**Check again** | Looks at the computer and measures again. |
+| <a id="system.cancel"></a>**Cancel** | Stops the measurement. The rules then use the usual values. |
+| <a id="system.close"></a>**Close** | Closes the window. It appears when your settings are the recommended ones. |
+
+`Enter` presses the button with the strong frame. After an update from an older version, that is **Keep my settings**.
+
+**Choose settings**
+
+1. Click **Choose...**.
+2. <a id="system.tick"></a>Select the check boxes of the settings that you want.
+3. <a id="system.edit"></a>Change a value in the column **Offered** if you want another one. This works for the settings that have no other place in the program: cache size, cards, tiles, colours in 3D and the pictures of the window.
+4. Click <a id="system.use-ticked"></a>**Use the ticked settings**, or <a id="system.back"></a>**Back** to return to the full offer.
+
+<a id="system.cache-folder"></a>**Cache folder...** selects another folder for the volume cache. The old folder stays as it is. Clear the cache first if you do not need it.
+
+The load options count for the next load. Click **Reload with these options** in **Load options** to load the open dataset again.
+
+![The window on a small laptop](img/07/system-check-laptop.png)
+
+*The offer on a laptop with 6 GB of card memory, on battery (a simulated computer).*
+
+<a id="system.changed"></a>
+### The hardware changed
+
+**In short:** When a part of the computer is a different one, RVox shows one line and offers the check.
+
+**Details**
+
+RVox remembers the graphics cards, their memory, the memory of the computer, the number of threads and the drive of the cache. When one of them changes, the line "The hardware changed. Run the system check?" appears above the status bar at the next start. This also occurs when a Remote Desktop session uses another graphics adapter. An update of RVox does not cause it.
+
+| Button | Function |
+|---|---|
+| <a id="system.changed.run"></a>**System check...** | Opens the window. |
+| <a id="system.changed.not-now"></a>**Not now** | Hides the line. RVox asks again only when the hardware changes again. |
+
+<a id="system-rules"></a>
+### The rules
+
+**In short:** RVox makes each offer with a fixed rule. This table shows all rules.
+
+**Details**
+
+The last column says where a rule comes from. "Measured" rules come from tests on a workstation with two cards of 45 GB. "Reasoned" rules come from the needs of the program. They were not tested on such a computer.
+
+| Setting | What decides | Rule | Basis |
+|---|---|---|---|
+| **Memory budget** | Card memory, memory | The smaller of two sizes. Card: its memory less 5 % and 1 GB, and of that 8/9 (the rest is for the colours in 3D). Memory: half of it without a reserve of 10 % (2 to 16 GB), because two volumes can be open for a moment. Integrated graphics: a third. DirectX 12: less than 4 GB. A card that is not from NVIDIA: the largest piece that its driver promises. | measured with 45 GB, reasoned for less |
+| **Max dimension** | Card | The longest side that the card can hold. | from the card |
+| **Decimation** | None | Auto: the finest step inside the memory budget and the max dimension. | from the program |
+| **Loading quality** | Threads, drive of the cache | Best with 12 threads or more and a cache on a solid-state drive. Else Fast. | reasoned |
+| **Threads** | Threads | Auto: all threads, 12 at most. More were not faster. | measured |
+| **Preview size** | Threads, kind of graphics | 256 voxels with 16 threads or more and a separate card, 128 with 4 threads or less, else 192. | reasoned |
+| **Cache** | Drive of the cache, free space | On. Off on a network drive, below 40 GB of free space, or when the drive writes less than 30 MB/s. | reasoned |
+| **Cache size** | Free space | A quarter of the free space and the present cache together, 10 GB to 500 GB, and never less than the present cache. | reasoned |
+| **Render quality** | Measured picture time | 2 when a picture of a large volume takes 100 ms or less with it, else 1, else 0.5. Not measured: 1, and 0.5 without a separate card. | measured with one card, reasoned for others |
+| **Quality while moving** | Measured picture time | 1 when a picture takes 33 ms or less with it, else 0.5, else 0.25. Not measured: 0.5, and 0.25 without a separate card. | measured with one card, reasoned for others |
+| **Cards for predictions** | Cards of one model, power | All cards of the model of the window's card. One card on battery. | measured with two cards |
+| **Tiles at a time** | Kind of graphics, card memory | 3 with a separate card of 8 GB or more, 2 with less or with integrated graphics, 1 without a card. | 3 measured, 2 and 1 reasoned |
+| **Colours in 3D** | Kind of graphics, card memory | As fine as the card takes. At most half resolution below 6 GB and with integrated graphics. | reasoned |
+| **Pictures of the window** | Test of the window, power, kind of graphics | Do not wait for the screen, when the test worked, the computer is on mains power and the card is not software. Else wait. | measured in Remote Desktop with one card |
+
+<a id="system-pictures"></a>
+### Pictures of the window
+
+**In short:** RVox can draw the window without waiting for the screen. Training and slice colours then wait less for the graphics card.
+
+**Details**
+
+Normally each picture of the window waits for the screen, and each question of the program to the graphics card waits too. With **Do not wait**, that stops. RVox then limits the number of pictures itself, to the rate of the screen. So the fan and the battery do not have more work.
+
+RVox offers this only when a short test in the window worked. RVox waits for the screen again while a laptop is on battery. It also does this after an error of the graphics card.
 
 <a id="run-log"></a>
 ## Run log
@@ -664,7 +772,8 @@ The messages are in [Export window](04-flight-recorder-and-export.md#export): th
 - The **Export** window opens at the top left of the program window. Move it if it covers a control.
 - **Turntable** in the **Movie** section switches **Loop** on.
 - The **Diagnostics** and **Log** windows show your Windows user name in paths.
-- A fixed decimation step can give a volume that is too large for the graphics card. The program only shows a warning.
+- Before a dataset is open, a fixed decimation step can be too large for the graphics card. The slices then work, and the 3D view shows a message.
+- The system check knows only what Windows tells. A drive behind a disk controller can show as "unknown kind" or "rotating".
 - The `render` command always draws the overlays.
 - Versions before 0.2.0 cannot update themselves. Download the new version by hand one time.
 - RVox keeps only one earlier version.

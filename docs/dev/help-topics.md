@@ -44,6 +44,7 @@ Each id is also the anchor of its section in the user manual (`index.html#<id>`)
 | `menu.view.side-panel` | Side panel | Show or hide the panel on the right side. |
 | `menu.view.timeline` | Wide timeline | Show the timeline of the section Movie below the 3D view, over its whole width. |
 | `menu.tools` | Tools | Check the system, read the log and clear the cache. |
+| `menu.tools.system-check` | System check... | Look at this computer again, and see which settings fit it. |
 | `menu.tools.diagnostics` | Diagnostics... | Show a report about your graphics card and system. Use it for support. |
 | `menu.tools.log` | Show log | Open a window with the latest log lines. |
 | `menu.tools.log-folder` | Open log folder | Open the folder that holds the log files. |
@@ -108,11 +109,11 @@ Each id is also the anchor of its section in the user manual (`index.html#<id>`)
 | `dataset.decimation` | Decimation | Shrink factor used at load time. 1/2 means half the voxels on each axis. |
 | `load` | Load options | Set how RVox reads a dataset: size, speed and region. They count for the next load. |
 | `load.line` | How it was loaded | The resolution of the loaded volume. Load options changes it and loads again. |
-| `load.decimation` | Decimation | Shrink factor on every axis while loading. Auto fits the memory budget. |
+| `load.decimation` | Decimation | Shrink factor on every axis while loading. Auto fits the memory budget. A step that does not fit is grey. |
 | `load.decimation.auto` | Auto | Use the smallest step that fits the memory budget and the texture limit. |
 | `load.quality` | Quality | Fast reads only every n-th slice file. Best averages all slice files. |
-| `load.memory` | Memory budget | Largest volume that RVox loads. Auto decimation uses this value. |
-| `load.max-dim` | Max dimension | Longest edge in voxels. The graphics card sets this limit. |
+| `load.memory` | Memory budget | Largest volume that Auto loads. The control stops at what this computer can hold. |
+| `load.max-dim` | Max dimension | Longest edge in voxels. The graphics card sets the limit of this control. |
 | `load.threads` | Threads | Number of worker threads for reading. 0 means automatic. |
 | `load.preview` | Preview | Show a coarse volume first. The full volume replaces it when ready. |
 | `load.preview-size` | Preview size | Longest edge of the preview volume, in voxels. |
@@ -122,7 +123,8 @@ Each id is also the anchor of its section in the user manual (`index.html#<id>`)
 | `load.roi.x` | X (columns) | First column (inclusive) and end column (exclusive) to load. |
 | `load.roi.y` | Y (rows) | First row (inclusive) and end row (exclusive) to load. |
 | `load.roi.reset` | Reset ROI | Set the region to the whole dataset. |
-| `load.outcome` | Result of a load | Shows what the current options give: result size, step and memory. |
+| `load.outcome` | Result of a load | What each step needs of main memory and of the card. Click a step to choose it. |
+| `load.recommended` | Use the recommended values | Take the load options that the system check recommends for this computer. |
 | `load.reload` | Reload with these options | Load the dataset again with the options above. |
 | `render` | Render | Set how the 3-D view draws the volume: mode, quality, light and overlays. |
 | `render.mode` | Mode | Composite shows opacity and colour. MIP shows the brightest voxel on each ray. |
@@ -232,7 +234,7 @@ Each id is also the anchor of its section in the user manual (`index.html#<id>`)
 | `camera.fov` | field of view | Vertical opening angle of the camera. It also sets the size in orthographic mode. |
 | `flight` | Movie | Record a camera path with keyframes. Play it back or export it as a movie. |
 | `flight.play` | Play / Stop | Play the animation or stop it. |
-| `flight.rewind` | \|< | Go back to the start of the animation. |
+| `flight.rewind` | |< | Go back to the start of the animation. |
 | `flight.fps` | fps | Frames per second for playback and export. |
 | `flight.loop` | Loop | Play the animation again when it ends. |
 | `flight.scrub` | Scrub bar | Click or drag to move the playhead. The red line is the playhead. |
@@ -609,3 +611,22 @@ Each id is also the anchor of its section in the user manual (`index.html#<id>`)
 | `dialog.error.copy` | Copy message | Copy the message to the clipboard. |
 | `dialog.error.log-folder` | Open log folder | Open the folder that holds the log files. |
 | `help.info` | Open the manual | Open the user manual at this topic in your web browser. |
+| `system` | System check | What this computer has, and the settings that fit it. Nothing changes without a click. |
+| `system.found` | What was found | The parts that decide speed and quality. Details shows all of them. |
+| `system.details` | Details | All parts that RVox looked at, and the measured speeds. |
+| `system.offer` | Offered settings | For each setting: the recommended value, your value now, and the reason. |
+| `system.factors` | What decides speed and quality | Which part of the computer decides what, and which setting belongs to it. |
+| `system.use` | Use these settings | Take all offered settings. The load options count for the next load. |
+| `system.keep` | Keep my settings | Change nothing. RVox does not ask again on this computer. |
+| `system.choose` | Choose... | Tick the settings that you want to take, and change some of them here. |
+| `system.tick` | Tick of a setting | Take this setting when you click Use the ticked settings. |
+| `system.edit` | Value of a setting | Change the offered value. This setting has no other place in the program. |
+| `system.use-ticked` | Use the ticked settings | Take only the settings with a tick. |
+| `system.cache-folder` | Cache folder... | Choose another folder for the volume cache, for example on a faster drive. |
+| `system.back` | Back | Go back to the whole offer without a change. |
+| `system.close` | Close | Close the window. Your settings are the recommended ones. |
+| `system.again` | Check again | Look at the computer and measure again. |
+| `system.cancel` | Cancel | Stop measuring. RVox then uses the usual values for what it did not measure. |
+| `system.changed` | The hardware changed | A part of the computer is not the one of the last check, so other settings can fit better. |
+| `system.changed.run` | System check... | Look at the computer and show the settings that fit it. |
+| `system.changed.not-now` | Not now | Hide this line. RVox asks again only when the hardware changes again. |

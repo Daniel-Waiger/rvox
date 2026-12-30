@@ -6,6 +6,7 @@ This chapter shows the RVox window, how to open a dataset and what the program d
 
 - [What RVox is](#what-rvox-is)
 - [The window at a glance](#the-window-at-a-glance)
+- [The first start](#first-start)
 - [Open a dataset](#open-a-dataset)
 - [What happens while a dataset loads](#what-happens-while-a-dataset-loads)
 - [Dataset section](#dataset)
@@ -55,6 +56,25 @@ The window has the same parts on all tabs. The side panel shows other sections o
 | 5 | Status bar | The same status bar as on the other tabs. |
 
 The third tab, **Analysis**, has six numbered steps in its side panel. See [Analysis](09-analysis.md).
+
+<a id="first-start"></a>
+## The first start
+
+**In short:** At the first start on a computer, RVox looks at the computer and offers settings that fit it. Nothing changes until you click.
+
+**Details**
+
+The window **Set up RVox for this computer** opens. RVox looks at the graphics card, the memory, the processor and the drive. Then it measures them for a few seconds. **Cancel** stops the measurement.
+
+1. Read the table. It shows the offered value, your value now and the reason.
+2. Click **Use these settings** to take all of them, or **Keep my settings** to change nothing.
+3. Open a dataset.
+
+On a new installation, the values of **Load options** come from the computer from the start. A computer with a large graphics card loads larger scans at full resolution.
+
+If you used an older version of RVox, you see the offer one time. Your settings stay until you click **Use these settings**.
+
+You can open the window again with **Tools** > **System check...**. All controls and the rules are in [System check](07-menus-and-tools.md#system).
 
 ## Open a dataset
 
@@ -215,9 +235,17 @@ Open the window with **File** > **Load options...**, or with the button **Load o
 
 The program saves your load options for the next start. It uses them for each dataset that you open.
 
+<a id="load-limits"></a>**Limits.** Each number has limits that come from your computer:
+
+- **Recommended range.** The control shows no message.
+- **Above the recommended range.** You can use the value. A line with a warning sign says what happens, for example "This needs 34.6 GB of card memory; 30.0 GB is free."
+- **More than the computer can hold.** The control stops there, and a line says why.
+
+The program does not change a value that you saved before, also when it is above a limit. It then loads with the highest value that fits.
+
 ![The window Load options with ten numbered controls](img/01/load-options.png)
 
-*The window **Load options** with the default values.*
+*The window **Load options**. The values depend on your computer.*
 
 | No. | Control | Function |
 |---|---|---|
@@ -229,8 +257,10 @@ The program saves your load options for the next start. It uses them for each da
 | 6 | **Preview**, **Cache** | Two check boxes. See [Preview](#load.preview) and [Cache](#load.cache). |
 | 7 | **Preview size** | The size of the preview. See [Preview size](#load.preview-size). |
 | 8 | **Region of interest** | Loads only a box of the dataset. See [Region of interest](#load.roi). |
-| 9 | Result block | Shows what a load with these options gives. See [Result of a load](#load.outcome). |
+| 9 | Table of the steps | Shows what each step needs, and whether it fits. See [Result of a load](#load.outcome). |
 | 10 | **Reload with these options** | Loads the dataset again. See [Reload](#load.reload). |
+
+<a id="load.recommended"></a>**Use the recommended values** takes all load options from the [System check](07-menus-and-tools.md#system). It does not change the region of interest.
 
 ### Decimation
 
@@ -249,9 +279,11 @@ The list has these entries: **Auto**, **1 (full)**, **1/2**, **1/3**, **1/4**, *
 
 | Entry | Result |
 |---|---|
-| <a id="load.decimation.auto"></a>**Auto** | The program uses the smallest step that fits the memory budget and the maximum dimension. The graphics card can lower the maximum dimension. The example dataset (4032 x 4032 x 1755 voxels, 8 bit) gets step 2. |
-| **1 (full)** | Every voxel. The volume can be too large for the graphics card. |
+| <a id="load.decimation.auto"></a>**Auto** | The program uses the smallest step that fits the memory budget and the maximum dimension. The graphics card can lower the maximum dimension. The example dataset (4032 x 4032 x 1755 voxels, 8 bit) needs 26.6 GB at full resolution. It gets step 1 with a budget of 27 GB or more, and step 2 with 4 GB. |
+| **1 (full)** | Every voxel. |
 | **1/2** to **1/8** | A fixed step. The program uses it, whatever the memory budget is. |
+
+A step that your computer cannot hold is grey. Keep the pointer on it to read the reason. When no dataset is open, the program does not know the size. It then stops a load that needs more memory than the computer has, and tells you the step to use.
 
 ![Two 3D views of the same specimen: decimation 1/2 on the left and decimation 1/8 on the right](img/01/decimation-before-after.jpg)
 
@@ -264,7 +296,7 @@ To change the decimation:
 3. Click **Reload with these options**.
 4. Look at **Dimensions** in the **Dataset** section. The size has changed.
 
-NOTE: The result block shows the size and the memory before you reload. A warning in yellow appears when the result exceeds the limits.
+NOTE: The table of the steps shows the size and the memory before you reload.
 
 CAUTION: A new decimation loads a different volume. The program drops the measurements of the old volume.
 
@@ -282,22 +314,28 @@ NOTE: The cache keeps a separate volume for each quality.
 ### Memory budget
 
 <a id="load.memory"></a>
-**In short:** The memory budget is the largest volume that **Auto** decimation loads. The default is 4 GB.
+**In short:** The memory budget is the largest volume that **Auto** decimation loads. The recommended value depends on your computer.
 
 **Details**
 
-The range is 0.05 GB to 1024 GB. A fixed step ignores the budget. The program shows the warning **Warning: result exceeds the memory budget.** when a fixed step gives a larger volume.
+The text beside the control shows the recommended value and the highest value. The highest value is the smaller one of these sizes:
+
+- The memory of the graphics card without 5 percent and 0.5 GB. The window and the driver need that part.
+- The memory of the computer without a tenth of it (2 GB to 16 GB). For integrated graphics it is half of that, because the volume is in the memory twice.
+- Less than 4 GB with DirectX 12, because DirectX 12 takes no larger volume in one piece.
+
+A fixed step ignores the budget. The table of the steps shows what it needs.
 
 ### Max dimension
 
 <a id="load.max-dim"></a>
-**In short:** The maximum dimension is the longest edge that **Auto** decimation allows. The default is 2048 voxels.
+**In short:** The maximum dimension is the longest edge that **Auto** decimation allows. The recommended value is the limit of the graphics card.
 
 **Details**
 
-The range is 64 to 16384 voxels. The graphics card limits the size of a 3D texture. The program uses the lower value of your setting and the limit of the graphics card. A fixed step ignores the limit. The program then shows the warning **Warning: longest edge N exceeds the M voxel limit.** The program only warns and still loads the volume. The graphics card can refuse such a volume.
+The range is 64 voxels to the longest edge that the graphics card can hold. That is 16384 voxels for many cards with Vulkan and 2048 voxels with DirectX 12. When you type a larger value, the control stops at the limit. A fixed step with a longer edge is grey.
 
-NOTE: If the graphics card refuses the volume, use a larger decimation step or **Auto**.
+NOTE: If the graphics card refuses a volume, use a larger decimation step or **Auto**. Other programs can use the memory of the card too.
 
 ### Threads
 
@@ -306,7 +344,7 @@ NOTE: If the graphics card refuses the volume, use a larger decimation step or *
 
 **Details**
 
-The range is 0 to 256. The program shows the value 0 as **auto**. It then selects the number. The **Dataset** section shows the number that the last load used.
+The highest value is four times the number of threads of the processor, but not more than 256. A line appears when you select more threads than the processor has. The program shows the value 0 as **auto**. It then uses all threads of the processor, but not more than 12. The **Dataset** section shows the number that the last load used.
 
 ### Preview and Preview size
 
@@ -318,7 +356,7 @@ The range is 0 to 256. The program shows the value 0 as **auto**. It then select
 Keep **Preview** on for a large dataset on a slow disk. The preview appears in a fraction of a second. Switch it off to skip the extra pass.
 
 <a id="load.preview-size"></a>
-**Preview size** is the longest edge of the preview in voxels. The range is 32 to 1024 voxels and the default is 192. The control is only visible when **Preview** is on. The preview step is the larger one of two values: the step for this size and the step of the full volume. The example preview has 192 x 192 x 84 voxels (decimation 1/21).
+**Preview size** is the longest edge of the preview in voxels. The range is 32 to 1024 voxels. The recommended value is 128, 192 or 256, for your processor and graphics. The control is only visible when **Preview** is on. The preview step is the larger one of two values: the step for this size and the step of the full volume. The example preview has 192 x 192 x 84 voxels (decimation 1/21).
 
 ### Cache
 
@@ -330,7 +368,7 @@ Keep **Preview** on for a large dataset on a slow disk. The preview appears in a
 With **Cache** on, the program writes the volume to the cache after you have it. It reads the volume from the cache the next time. The program makes a new cache entry when one of these things changes: the folder, the files, the decimation step, the quality or the region.
 
 - The cache folder is `%LOCALAPPDATA%\rvox\cache`.
-- The cache holds at most 50 GB. The program removes the oldest entries first.
+- The cache has a limit. It is 50 GB without the system check. The [System check](07-menus-and-tools.md#system) offers a size for the drive, and another folder. The program removes the oldest entries first.
 - **Tools** > **Clear volume cache** deletes all entries after you confirm. See [Menus and tools](07-menus-and-tools.md).
 
 The example dataset needs 0.04 seconds from the cache.
@@ -355,14 +393,14 @@ Select the check box. The three ranges appear. They show the whole dataset. All 
 | 3 | <a id="load.roi.x"></a>**X (columns)** | The first column (included) and the end column (not included). |
 | 4 | <a id="load.roi.y"></a>**Y (rows)** | The first row (included) and the end row (not included). |
 | 5 | <a id="load.roi.reset"></a>**Reset ROI** | Sets the region to the whole dataset. |
-| 6 | Result block | Shows the size of the region as **Source**. |
+| 6 | Table of the steps | Shows the size and the memory for the region. |
 | 7 | **Reload with these options** | Loads the region. |
 
 To load a region:
 
 1. Select **Region of interest**.
 2. Click a number, type a new value and press `Enter`. Set the end values first.
-3. Check the **Source** and **Result** rows.
+3. Check the table of the steps.
 4. Click **Reload with these options**.
 
 The program makes sure that each range holds at least one voxel. It swaps a first value that is larger than the end value.
@@ -376,18 +414,23 @@ CAUTION: A region loads a different volume. The program drops the measurements o
 ### Result of a load
 
 <a id="load.outcome"></a>
-**In short:** The result block shows what a load with the current options gives, before you load.
+**In short:** The table shows what each decimation step needs, before you load. It says which steps fit, and which step **Auto** takes and why.
 
 **Details**
 
-| Row | What it shows |
-|---|---|
-| **Source** | The size of the dataset, or of the region of interest, in source voxels. |
-| **Step** | The decimation step. For **Auto**, it is the step that the program calculates. |
-| **Result** | The size of the loaded volume in voxels. |
-| **Memory** | The size of the loaded volume in GB and in MB. |
+![The window Load options on a small laptop: the table of the steps, step 1 does not fit](img/01/load-limits.png)
 
-The block is only visible when the program knows the stack. A volume file has no result block.
+*A scan of 3712 x 3712 x 2511 voxels on a laptop with 6 GB of card memory and 16 GB of memory. Full resolution does not fit. **Auto** takes 1/3.*
+
+| Column | What it shows |
+|---|---|
+| **Step** | The decimation step. Click a step to select it. The step in use is marked. |
+| **Voxels** | The size of the loaded volume. |
+| **Memory** | The main memory for the load, with the buffers of the reading threads. |
+| **Card** | The memory of the graphics card for the volume. |
+| Last column | **fits**, **tight** (above the recommended range or above the free memory) or **does not fit**. **(Auto)** marks the step that **Auto** takes. |
+
+The line below the table says why **Auto** takes its step. The table is only visible when a dataset is open.
 
 ### Reload
 

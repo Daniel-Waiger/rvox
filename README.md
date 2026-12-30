@@ -243,7 +243,7 @@ In the diagram, "UI crates" are `rvox-ui-tf`, `rvox-ui-panels`, `rvox-ui-slice`,
 - The user manual and the tooltips were written with one example scan first. The 13 video tutorials use example scans: tutorials 1 to 4 use reduced copies of two scans, and tutorials 5 to 13 use 12 regions of one other scan. Windows file dialogs are described in words; a script cannot show them.
 - There is no installer. Download the zip from the Releases page, or build from source. The program is not code-signed.
 - The download was tested on Windows Server 2019 only. Windows 10 and 11 are expected to work, but are not tested.
-- The program was tested with a discrete NVIDIA GPU only. Integrated graphics is expected to work, but is not tested: 3-D rotation is slower, and the volume uses the main memory of the computer. If the computer has 8 GB of memory or less, set a lower **Memory budget** in the load options.
+- The program was tested with a discrete NVIDIA GPU only. Integrated graphics is expected to work, but is not tested: 3-D rotation is slower, and the volume uses the main memory of the computer. The system check at the first start offers settings for such a computer; its rules for them are reasoned, not tested.
 - Load times on cold disks and network shares are not measured.
 
 ## License
