@@ -134,7 +134,7 @@ impl AppState {
             settings_dirty: false,
             cache: None,
             gpu_max_dim: 2048,
-            limits: Limits::new(&Default::default(), LoadOptions { max_dim: 16384, max_bytes: 1 << 40, ..Default::default() }),
+            limits: Limits { side: 16384, ..Limits::new(&Default::default(), LoadOptions::default()) },
             dataset_path: None,
             project_path: None,
             volume: None,

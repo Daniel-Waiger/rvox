@@ -104,7 +104,7 @@ pub const RULES: [Rule; 14] = [
         Setting::Frames,
         "Pictures of the window",
         "Test of the window, power, kind of graphics",
-        "Do not wait for the screen, when the test worked, the computer is on mains power and the card is not software. Else wait.",
+        "Do not wait for the screen, when the test worked and made a wait for the card at least twice as short, the computer is on mains power and the card is not software. Else wait.",
         "measured in Remote Desktop with one card",
     ),
 ];
@@ -349,7 +349,7 @@ pub fn recommend(s: &System, speeds: &Speeds, cache_used: u64) -> Offer {
     } else if s.cache.kind == crate::DriveKind::Rotating {
         (format!("The second load is faster. But the drive{at} is a rotating one: a solid-state drive would be better."), true)
     } else {
-        (format!("The second load of a scan is much faster. Drive{at}: {}.", s.cache.kind.words()), false)
+        (format!("The second load of a scan is much faster. The drive{at} is of the kind \"{}\".", s.cache.kind.words()), false)
     };
     say(Setting::Cache, text, warn);
 
@@ -361,12 +361,14 @@ pub fn recommend(s: &System, speeds: &Speeds, cache_used: u64) -> Offer {
         say(Setting::CacheSize, "The free space is not known: the usual value.".into(), false);
     }
 
-    // Render quality, and quality while moving. A picture needs time for each sample along a ray,
-    // so it grows with the side of the volume; while moving, a large window has 0.36 of the pixels.
+    // Render quality, and quality while moving. The time of a picture grows with the square of the
+    // side: a longer way through the volume, and neighbours that lie further apart in the memory of
+    // the card. (Measured: 0.68 ms for 256 voxels, 2.0 for 512, 10.4 for 1024.) While moving, a
+    // large window has 0.36 of the pixels.
     let side = cube(c.load.max_bytes).min(2000);
     match speeds.picture_ms {
         Some(ms) => {
-            let large = ms * f64::from(side) / f64::from(REF_SIDE);
+            let large = ms * (f64::from(side) / f64::from(REF_SIDE)).powi(2);
             c.render_quality = [2.0, 1.0].into_iter().find(|q| large * f64::from(*q) <= 100.0).unwrap_or(0.5);
             let time = |q: f32, part: f64| format!("About {:.0} ms for a picture of {side} voxels on each side.", (large * f64::from(q) * part).max(1.0));
             say(Setting::RenderQuality, time(c.render_quality, 1.0), false);
@@ -420,7 +422,12 @@ pub fn recommend(s: &System, speeds: &Speeds, cache_used: u64) -> Offer {
 
     // Pictures of the window
     let mains = s.power == Power::Mains || s.power == Power::Unknown && !s.laptop;
-    c.wait_for_screen = !(speeds.fast_works == Some(true) && mains && !software);
+    // Without a clear gain (DirectX 12 here: 1.6 and 1.0 ms) the safe way stays.
+    let gain = match (speeds.wait_ms, speeds.wait_fast_ms) {
+        (Some(a), Some(b)) => a >= 2.0 * b,
+        _ => false,
+    };
+    c.wait_for_screen = !(speeds.fast_works == Some(true) && gain && mains && !software);
     say(
         Setting::Frames,
         if !c.wait_for_screen {
@@ -434,6 +441,8 @@ pub fn recommend(s: &System, speeds: &Speeds, cache_used: u64) -> Offer {
             "On battery: fewer pictures save power.".into()
         } else if speeds.fast_works == Some(false) {
             "The faster way does not work with this card or driver.".into()
+        } else if let (Some(a), Some(b)) = (speeds.wait_ms, speeds.wait_fast_ms) {
+            format!("The faster way brings little here: a wait takes {b:.1} ms in place of {a:.1} ms.")
         } else {
             "The safe way; the faster one was not tested.".into()
         },
@@ -480,7 +489,7 @@ pub fn factors(s: &System, speeds: &Speeds, offer: &Offer, scan: Option<(Dims, u
         format!("With a card of {} the open scan ({}) loads at full resolution.", gb(card_for(bytes)), gb(bytes))
     } else if let Some(c) = card {
         let twice = card_share(c * 2).min(by_memory.unwrap_or(u64::MAX));
-        format!("Now up to {} voxels on each side; with twice the card memory {}.", cube(budget) / 10 * 10, cube(twice) / 10 * 10)
+        format!("Now up to {} voxels on each side; {} with twice the card memory.", cube(budget) / 10 * 10, cube(twice) / 10 * 10)
     } else {
         "A card with more memory shows larger scans at full resolution.".to_string()
     };
@@ -493,7 +502,8 @@ pub fn factors(s: &System, speeds: &Speeds, offer: &Offer, scan: Option<(Dims, u
             Some(p) => {
                 let secs = 1e3 / p / if offer.choices.all_cards { s.same_cards().max(1) as f64 } else { 1.0 };
                 let time = if secs < 90.0 { format!("{:.0} s", secs.max(1.0)) } else { format!("{:.0} min", secs / 60.0) };
-                format!("Now about {time} for a prediction of 1000 x 1000 x 1000 voxels. A second equal card halves it.")
+                let more = if s.same_cards() > 1 { "Each more equal card shortens it." } else { "A second equal card halves it." };
+                format!("Now about {time} for a prediction of 1000 x 1000 x 1000 voxels. {more}")
             }
             None => "A second card of the same model halves the time of a prediction.".into(),
         },
@@ -574,7 +584,7 @@ mod tests {
         }
     }
 
-    const FAST: Speeds = Speeds { upload: Some(5000.0), picture_ms: Some(3.0), predict: Some(300.0), write: Some(900.0), read: Some(2000.0), wait_ms: Some(80.0), wait_fast_ms: Some(0.3), fast_rate: Some(60.0), fast_works: Some(true) };
+    const FAST: Speeds = Speeds { upload: Some(5000.0), picture_ms: Some(0.6), predict: Some(300.0), write: Some(900.0), read: Some(2000.0), wait_ms: Some(80.0), wait_fast_ms: Some(0.3), fast_rate: Some(60.0), fast_works: Some(true) };
 
     #[test]
     fn a_workstation() {
@@ -614,8 +624,10 @@ mod tests {
         assert_eq!(gb(o.choices.load.max_bytes), "4.1 GB");
         assert_eq!((o.choices.load.quality, o.choices.load.preview_max_dim, o.choices.tiles), (LoadQuality::Fast, 192, 2));
         assert!(o.choices.wait_for_screen, "no faster pictures on battery");
-        let mains = recommend(&System { power: Power::Mains, ..s }, &FAST, 0);
-        assert!(!mains.choices.wait_for_screen);
+        let mains = System { power: Power::Mains, ..s };
+        assert!(!recommend(&mains, &FAST, 0).choices.wait_for_screen);
+        let no_gain = recommend(&mains, &Speeds { wait_ms: Some(1.6), wait_fast_ms: Some(1.0), ..FAST }, 0);
+        assert!(no_gain.choices.wait_for_screen && no_gain.advice.iter().any(|a| a.reason.contains("brings little")));
     }
 
     #[test]

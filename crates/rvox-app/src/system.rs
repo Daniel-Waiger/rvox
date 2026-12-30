@@ -34,6 +34,15 @@ pub fn detect(adapters: &[wgpu::Adapter], window: Option<&wgpu::AdapterInfo>, se
     (s, cache.map_or(0, |c| rvox_session::dir_size(&c)))
 }
 
+/// The load options that fit this computer, for a command that runs without settings of a user.
+pub fn start_load_options(backend: rvox_session::GpuBackend, settings: &Settings) -> rvox_core::LoadOptions {
+    let adapters = rvox_render::enumerate(crate::gpu::backend_pref(backend));
+    // The card that the command will use: the best one.
+    let best = adapters.iter().map(|a| a.get_info()).max_by_key(rvox_render::adapter_score);
+    let (s, used) = detect(&adapters, best.as_ref(), settings);
+    rvox_system::rules::recommend(&s, &Speeds::default(), used).choices.load
+}
+
 /// The settings that the check looks at.
 pub fn choices(s: &Settings) -> Choices {
     Choices {
@@ -236,7 +245,15 @@ fn card(adapter: &wgpu::Adapter, link: &Link, s: &mut Speeds, begin: &dyn Fn(u8)
 
 /// The middle time of one picture of the built-in phantom with quality 1.
 fn picture_ms(device: &wgpu::Device, queue: &wgpu::Queue, renderer: &mut VolumeRenderer, software: bool, cancel: &CancelToken) -> Result<f64> {
-    let side = if software { 64 } else { REF_SIDE };
+    if !software {
+        return picture_ms_of(device, queue, renderer, REF_SIDE, 9, cancel);
+    }
+    // As the rules: the time grows with the square of the side.
+    let side = 64;
+    Ok(picture_ms_of(device, queue, renderer, side, 2, cancel)? * (f64::from(REF_SIDE) / f64::from(side)).powi(2))
+}
+
+fn picture_ms_of(device: &wgpu::Device, queue: &wgpu::Queue, renderer: &mut VolumeRenderer, side: u32, runs: u32, cancel: &CancelToken) -> Result<f64> {
     let volume = rvox_core::phantom::cube(side);
     let window = rvox_proc::auto_window(&rvox_proc::histogram(&volume), 0.5, 99.9);
     renderer.set_volume(device, queue, &volume)?;
@@ -257,7 +274,7 @@ fn picture_ms(device: &wgpu::Device, queue: &wgpu::Queue, renderer: &mut VolumeR
     });
     let view = target.create_view(&Default::default());
     let mut times = Vec::new();
-    for i in 0..if software { 2 } else { 9 } {
+    for i in 0..runs {
         cancel.check()?;
         let t = Instant::now();
         renderer.render(device, queue, &view, PICTURE, &camera, &settings)?;
@@ -268,7 +285,7 @@ fn picture_ms(device: &wgpu::Device, queue: &wgpu::Queue, renderer: &mut VolumeR
         }
     }
     times.sort_by(f64::total_cmp);
-    Ok(times[times.len() / 2] * f64::from(REF_SIDE) / f64::from(side))
+    Ok(times[times.len() / 2])
 }
 
 /// A file that is removed when the value goes, whatever happens.
@@ -499,6 +516,19 @@ mod tests {
         let s = measure(&Subject { adapter: None, window: None, offers_fast: false, cache: None }, &link);
         assert_eq!(s, Speeds::default());
         assert_eq!(speed_lines(&s).len(), 6);
+    }
+
+    /// The rules take the time of a picture to grow with the square of the side of the volume.
+    /// `--ignored --nocapture` prints the time of four sizes.
+    #[test]
+    #[ignore = "a look at the card, not a test of the code"]
+    fn picture_times_of_four_sizes() {
+        let g = rvox_render::GpuContext::new_headless(Default::default()).unwrap();
+        let mut r = VolumeRenderer::new(&g.device, &g.queue, wgpu::TextureFormat::Rgba8Unorm).unwrap();
+        for side in [128, 256, 512, 1024] {
+            let ms = picture_ms_of(&g.device, &g.queue, &mut r, side, 9, &CancelToken::new()).unwrap();
+            println!("{side} voxels on each side: {ms:.2} ms");
+        }
     }
 
     #[test]

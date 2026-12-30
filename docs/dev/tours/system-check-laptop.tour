@@ -20,6 +20,7 @@ wait gone system.keep timeout=5
 load-options step=6 cache=off
 open ${RVOX_LARGE_SCAN}
 wait loaded timeout=600
+load-options step=auto
 show load-options
 wait target load.outcome
 move win:0.5,0.044

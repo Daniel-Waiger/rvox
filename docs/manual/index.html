@@ -830,7 +830,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <p><strong>Details</strong></p>
 <p>Select the check box. The three ranges appear. They show the whole dataset. All numbers are voxels of the source dataset, not voxels of the decimated volume.</p>
 <p><img alt="The window Load options with a region of interest set" src="img/01/roi-fields.png"></p>
-<p><em>The region Z 700 to 1300, X 1500 to 2900 and Y 1100 to 2900.</em></p>
+<p><em>The region at first: the whole dataset.</em></p>
 <table>
 <thead>
 <tr>
@@ -5363,7 +5363,7 @@ Benchmark time: 2 s
 <tr>
 <td><strong>Pictures of the window</strong></td>
 <td>Test of the window, power, kind of graphics</td>
-<td>Do not wait for the screen, when the test worked, the computer is on mains power and the card is not software. Else wait.</td>
+<td>Do not wait for the screen, when the test worked and made a wait for the card at least twice as short, the computer is on mains power and the card is not software. Else wait.</td>
 <td>measured in Remote Desktop with one card</td>
 </tr>
 </tbody>
@@ -5373,7 +5373,7 @@ Benchmark time: 2 s
 <p class="short"><strong>In short:</strong> RVox can draw the window without waiting for the screen. Training and slice colours then wait less for the graphics card.</p>
 <p><strong>Details</strong></p>
 <p>Normally each picture of the window waits for the screen, and each question of the program to the graphics card waits too. With <strong>Do not wait</strong>, that stops. RVox then limits the number of pictures itself, to the rate of the screen. So the fan and the battery do not have more work.</p>
-<p>RVox offers this only when a short test in the window worked. RVox waits for the screen again while a laptop is on battery. It also does this after an error of the graphics card.</p>
+<p>RVox offers this only when a short test in the window worked and made the wait at least twice as short. RVox waits for the screen again while a laptop is on battery. It also does this after an error of the graphics card.</p>
 <p><a id="run-log"></a></p>
 <h2 id="run-log-2">Run log</h2>
 <p class="short"><strong>In short:</strong> RVox writes one log file for each run. It records your steps, the work in the background, warnings, errors and a crash. The files stay on your computer for 7 days.</p>

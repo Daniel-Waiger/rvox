@@ -245,7 +245,14 @@ impl Limits {
         let bytes = before.voxels() as u64 * scan.voxel.bytes() as u64;
         let name = if step == 2 { "full resolution".to_string() } else { format!("1/{}", step - 1) };
         let why = if bytes > held.max_bytes {
-            format!("{name} needs {}, the budget is {}", gb(bytes), gb(held.max_bytes))
+            let (needs, budget) = (gb(bytes), gb(held.max_bytes));
+            if needs == budget {
+                // 4.03 and 4.00: one decimal would hide the reason.
+                let two = |b: u64| format!("{:.2} GB", b as f64 / GIB as f64);
+                format!("{name} needs {}, the budget is {}", two(bytes), two(held.max_bytes))
+            } else {
+                format!("{name} needs {needs}, the budget is {budget}")
+            }
         } else {
             format!("{name} has a side of {} voxels, the limit is {}", before.max_dim(), held.max_dim)
         };
@@ -351,6 +358,8 @@ mod tests {
         assert_eq!(rows[2].zone, Zone::Fine);
         let (step, why) = small.auto_reason(&s, &LoadOptions { max_bytes: 3 * G, ..Default::default() });
         assert_eq!((step, why.as_str()), (3, "Auto takes 1/3: 1/2 needs 4.0 GB, the budget is 3.0 GB."));
+        let (_, why) = small.auto_reason(&s, &LoadOptions::default());
+        assert_eq!(why, "Auto takes 1/3: 1/2 needs 4.03 GB, the budget is 4.00 GB.");
         let (step, why) = small.auto_reason(&scan(3000, 100, 100), &LoadOptions::default());
         assert_eq!((step, why.as_str()), (2, "Auto takes 1/2: full resolution has a side of 3000 voxels, the limit is 2048."));
     }

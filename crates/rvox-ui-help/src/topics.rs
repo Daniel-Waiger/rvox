@@ -119,7 +119,7 @@ pub(crate) const ALL: &[Topic] = &[
     // ----------------------------------------------------------- load options
     t("load", "Load options", "Set how RVox reads a dataset: size, speed and region. They count for the next load."),
     t("load.line", "How it was loaded", "The resolution of the loaded volume. Load options changes it and loads again."),
-    t("load.decimation", "Decimation", "Shrink factor on every axis while loading. Auto fits the memory budget. A step that does not fit is grey."),
+    t("load.decimation", "Decimation", "Shrink factor on every axis. Auto fits the memory budget. A grey step does not fit this computer."),
     t("load.decimation.auto", "Auto", "Use the smallest step that fits the memory budget and the texture limit."),
     t("load.quality", "Quality", "Fast reads only every n-th slice file. Best averages all slice files."),
     t("load.memory", "Memory budget", "Largest volume that Auto loads. The control stops at what this computer can hold."),

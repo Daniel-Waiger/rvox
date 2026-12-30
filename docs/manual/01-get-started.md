@@ -384,7 +384,7 @@ Select the check box. The three ranges appear. They show the whole dataset. All 
 
 ![The window Load options with a region of interest set](img/01/roi-fields.png)
 
-*The region Z 700 to 1300, X 1500 to 2900 and Y 1100 to 2900.*
+*The region at first: the whole dataset.*
 
 | No. | Control | Function |
 |---|---|---|

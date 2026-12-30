@@ -122,11 +122,12 @@ fn step_name(step: u32) -> String {
 pub fn load_options_panel(ui: &mut Ui, opts: &mut LoadOptions, scan: Option<LoadScan>, limits: &Limits) -> bool {
     let mut changed = false;
     // Existing values above a limit are shown as they are (`clamp_existing_to_range`), with a line.
-    let number = |ui: &mut Ui, drag: egui::DragValue, topic: &str| tip(ui.add(drag.clamp_existing_to_range(false)), topic).changed();
+    // A typed number counts when it is complete: else the limit would change it digit by digit.
+    let number = |ui: &mut Ui, drag: egui::DragValue, topic: &str| tip(ui.add(drag.clamp_existing_to_range(false).update_while_editing(false)), topic).changed();
 
     let rows = scan.map(|s| (s, FIXED_STEPS.map(|n| limits.step(&s.part(opts), n, opts))));
-    tip(ui.label("Decimation"), "load.decimation");
     ui.horizontal(|ui| {
+        tip(ui.label("Decimation"), "load.decimation");
         let text = match opts.decimation {
             Decimation::Auto => "Auto".to_string(),
             Decimation::Fixed(s) => step_name(s),
@@ -172,7 +173,8 @@ pub fn load_options_panel(ui: &mut Ui, opts: &mut LoadOptions, scan: Option<Load
         ui.weak(format!("recommended {}, at most {top:.1} GB", rvox_system::gb(limits.recommended.max_bytes)));
     });
     let (most, why) = limits.budget_most();
-    if opts.max_bytes as f64 >= (most as f64 / GIB * 10.0).floor() / 10.0 * GIB {
+    // One byte less: the control rounds down.
+    if opts.max_bytes as f64 + 1.0 >= (most as f64 / GIB * 10.0).floor() / 10.0 * GIB {
         zone_line(ui, &Zone::Hard(why));
     } else {
         zone_line(ui, &limits.budget(opts.max_bytes));

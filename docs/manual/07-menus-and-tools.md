@@ -427,7 +427,7 @@ The last column says where a rule comes from. "Measured" rules come from tests o
 | **Cards for predictions** | Cards of one model, power | All cards of the model of the window's card. One card on battery. | measured with two cards |
 | **Tiles at a time** | Kind of graphics, card memory | 3 with a separate card of 8 GB or more, 2 with less or with integrated graphics, 1 without a card. | 3 measured, 2 and 1 reasoned |
 | **Colours in 3D** | Kind of graphics, card memory | As fine as the card takes. At most half resolution below 6 GB and with integrated graphics. | reasoned |
-| **Pictures of the window** | Test of the window, power, kind of graphics | Do not wait for the screen, when the test worked, the computer is on mains power and the card is not software. Else wait. | measured in Remote Desktop with one card |
+| **Pictures of the window** | Test of the window, power, kind of graphics | Do not wait for the screen, when the test worked and made a wait for the card at least twice as short, the computer is on mains power and the card is not software. Else wait. | measured in Remote Desktop with one card |
 
 <a id="system-pictures"></a>
 ### Pictures of the window
@@ -438,7 +438,7 @@ The last column says where a rule comes from. "Measured" rules come from tests o
 
 Normally each picture of the window waits for the screen, and each question of the program to the graphics card waits too. With **Do not wait**, that stops. RVox then limits the number of pictures itself, to the rate of the screen. So the fan and the battery do not have more work.
 
-RVox offers this only when a short test in the window worked. RVox waits for the screen again while a laptop is on battery. It also does this after an error of the graphics card.
+RVox offers this only when a short test in the window worked and made the wait at least twice as short. RVox waits for the screen again while a laptop is on battery. It also does this after an error of the graphics card.
 
 <a id="run-log"></a>
 ## Run log

@@ -472,7 +472,8 @@ fn table(ui: &mut egui::Ui, offer: &mut Offer, now: &Choices, mut ticks: Option<
             if a.warn {
                 warn_line(ui, &a.reason);
             } else {
-                ui.add(egui::Label::new(RichText::new(&a.reason).weak()).wrap());
+                let reason = RichText::new(&a.reason);
+                ui.add(egui::Label::new(if same { reason.weak() } else { reason }).wrap());
             }
             ui.end_row();
         }

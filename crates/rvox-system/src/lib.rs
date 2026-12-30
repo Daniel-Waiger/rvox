@@ -338,7 +338,8 @@ impl System {
                 ),
             ));
         }
-        for d in &self.drivers {
+        // Only those of the cards above: old and virtual adapters leave their drivers behind.
+        for d in self.drivers.iter().filter(|d| self.cards.iter().any(|c| c.name == d.card)) {
             v.push(("Driver".into(), format!("{}: {}, {}", d.card, d.version, d.date.clone().unwrap_or_else(|| "date unknown".into()))));
         }
         if self.displays.is_empty() {
@@ -417,7 +418,7 @@ mod tests {
         if cfg!(windows) {
             assert!(s.memory.is_some_and(|m| m > GIB) && s.memory_free.is_some());
             assert!(s.processor.as_deref().is_some_and(|p| !p.trim().is_empty()));
-            assert!(s.cores.is_some_and(|c| c >= 1 && c <= 4096));
+            assert!(s.cores.is_some_and(|c| (1..=4096).contains(&c)));
             assert!(s.cache.free.is_some() && s.cache.name.ends_with(':'), "{:?}", s.cache);
         }
     }
