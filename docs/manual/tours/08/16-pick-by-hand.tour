@@ -110,7 +110,7 @@ wait 2.5
 caption "53, but 31 of them are an estimate from 10 large objects."
 highlight count.lines dur=4 wait=off
 wait 5.1
-caption "Our particles differ in size. Open Advanced and clear Clump rule."
+caption "Our particles differ in size. Open Advanced and clear Clump rule." pos=top
 wait 0.8
 click count.by-hand
 wait 0.6
