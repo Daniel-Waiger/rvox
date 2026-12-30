@@ -2087,7 +2087,7 @@ fn view_of(app: &RvoxApp) -> CountView {
         } else {
             (if j.from_mask { "Step 1 of 2: writing the voxels of the mask" } else { "Step 1 of 2: giving every voxel a class" }, &j.progress.classify)
         };
-        let label = if !second && skipped > 0 { format!("{label} ({})", super::skipped_words(skipped, p.total())) } else { label.to_string() };
+        let label = if !second && skipped > 0 { format!("{label} ({})", super::skipped_words(skipped)) } else { label.to_string() };
         RunView { label, fraction: (p.total() > 0).then(|| p.fraction()) }
     });
     CountView {

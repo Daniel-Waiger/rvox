@@ -16,13 +16,12 @@ struct Params {
     off: vec3<u32>,       // the tile within that box
     pitch: u32,           // bytes from one row of labels to the next, a multiple of 4
     size: vec3<u32>,      // voxels of the tile
-    masked: u32,          // 1: voxels whose bit in `mask` is 0 do not count
+    pad: u32,
 }
 
 @group(0) @binding(0) var<uniform> params: Params;
 @group(0) @binding(1) var<storage, read> votes: array<u32>;
 @group(0) @binding(2) var<storage, read> labels: array<u32>;
-@group(0) @binding(3) var<storage, read> mask: array<u32>;
 // CLASSES * CLASSES numbers of voxels, then one for each slice along x, y and z.
 @group(0) @binding(4) var<storage, read_write> counts: array<atomic<u32>>;
 @group(0) @binding(5) var<storage, read_write> first_labels: array<u32>;
@@ -47,14 +46,13 @@ fn count(@builtin(global_invocation_id) gid: vec3<u32>) {
     var pair = 0u;
     var run = 0u;
     for (var x = 0u; x < size.x; x++) {
-        let voxel = x + size.x * row;
-        if (params.masked != 0u && ((mask[voxel / 32u] >> (voxel % 32u)) & 1u) == 0u) {
-            continue;
-        }
         let byte = x + params.pitch * row;
         let last = (labels[byte / 4u] >> (8u * (byte % 4u))) & 0xffu;
+        if (last == 0u) {
+            continue;
+        }
         let first = first_class(x, y, z);
-        if (last == 0u || first == 0u) {
+        if (first == 0u) {
             continue;
         }
         if (first == last) {

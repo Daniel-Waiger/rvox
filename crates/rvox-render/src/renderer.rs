@@ -1,7 +1,7 @@
 //! The ray-marching volume renderer.
 
 use crate::crop::{CropView, MASK_EDGE, mask_texture};
-use crate::overlay::{Overlay, OverlayStyle, OverlayTexture};
+use crate::overlay::{Overlay, OverlayStyle, OverlayTexture, preview_budget};
 use rvox_core::{
     CameraState, Dims, Error, Frame, LabelReduction, LightSpace, Lighting, Projection, RenderMode, RenderSettings, Result, Sampling, TfLut, Volume,
     VoxelBox, VoxelType,
@@ -426,8 +426,25 @@ impl VolumeRenderer {
     /// [`update_overlay`](Self::update_overlay), so that no frame has to send the whole volume.
     /// `dims` must be the size of the volume that is set. Nothing is sent by this call.
     pub fn begin_overlay(&mut self, device: &wgpu::Device, dims: Dims) -> Result<()> {
+        self.begin_overlay_storage(device, dims, false, u64::MAX)
+    }
+
+    /// Begin a class preview whose dense texture payload is bounded before allocation.
+    /// `free` is the current adapter memory headroom, if known. The full class map can be
+    /// stored separately when the display needs reduction or the GPU cannot hold it.
+    pub fn begin_class_preview(&mut self, device: &wgpu::Device, dims: Dims, free: Option<u64>) -> Result<()> {
+        self.begin_overlay_storage(device, dims, false, preview_budget(free, false))
+    }
+
+    /// Begin a binary mask preview, one bit per voxel. The budget and texture limits may
+    /// require spatial reduction. Supply bytes with [`write_overlay_reduced`](Self::write_overlay_reduced).
+    pub fn begin_mask_preview(&mut self, device: &wgpu::Device, dims: Dims, free: Option<u64>) -> Result<()> {
+        self.begin_overlay_storage(device, dims, true, preview_budget(free, true))
+    }
+
+    fn begin_overlay_storage(&mut self, device: &wgpu::Device, dims: Dims, packed: bool, budget: u64) -> Result<()> {
         self.ready_for_overlay(device, dims)?;
-        self.overlay.make_empty(device, dims)?;
+        self.overlay.make_empty(device, dims, packed, budget)?;
         self.bind_group = None;
         Ok(())
     }
@@ -476,10 +493,15 @@ impl VolumeRenderer {
         Ok(())
     }
 
-    /// Voxels of the volume per voxel of the overlay texture, on each axis. 1 = full resolution,
+    /// Voxels of the volume per logical overlay voxel, on each axis. 1 = full resolution,
     /// also without an overlay.
     pub fn overlay_factor(&self) -> u32 {
         self.overlay.reduction().factor
+    }
+
+    /// Whether the preview budget increased the factor of the current overlay.
+    pub fn overlay_budget_limited(&self) -> bool {
+        self.overlay.labels().is_some_and(OverlayTexture::budget_limited)
     }
 
     /// How labels are reduced for the overlay that there is.
@@ -508,8 +530,9 @@ impl VolumeRenderer {
         }
     }
 
-    /// Replace the labels of a box of the overlay texture with labels that are reduced already
-    /// (box and labels in texels). At factor 1 the same as `update_overlay`.
+    /// Replace a box of the overlay texture with texel bytes. For a class overlay the bytes
+    /// are reduced labels, and at factor 1 this is the same as `update_overlay`. For a binary
+    /// mask they are packed rows with bit `x % 8` for reduced voxel `x` in texel `x / 8`.
     pub fn write_overlay_reduced(&mut self, queue: &wgpu::Queue, at: VoxelBox, labels: &[u8]) -> Result<()> {
         self.overlay.write_reduced(queue, at, labels)
     }
@@ -773,7 +796,12 @@ impl VolumeRenderer {
                 (s.sampling == Sampling::Linear) as u32,
                 (s.clip_plane.enabled as u32) | ((has_vol as u32) << 1),
             ],
-            ov: [self.overlay.opacity(), if self.overlay.labelled_only() { 1.0 } else { 0.0 }, self.overlay.reduction().factor as f32, 0.0],
+            ov: [
+                self.overlay.opacity(),
+                f32::from(u8::from(self.overlay.labelled_only())),
+                self.overlay.reduction().factor as f32,
+                f32::from(u8::from(self.overlay.packed())),
+            ],
             crop_x,
             crop_y,
             crop_z,

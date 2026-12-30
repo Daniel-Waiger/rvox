@@ -516,7 +516,7 @@ A mask with very many separate pieces, for example noise in a very large scan, c
 |---|---|
 | <a id="mask.state"></a>**In use** | The mask that is in force. It stays when you change the controls. Click **Use as mask** again to replace it. |
 | <a id="mask.clear"></a>**Clear mask** | Removes the mask, and its rule from the project. |
-| <a id="mask.show"></a>**Show in 3D** | Shows the kept voxels in the 3D view. Clear the check box to go back to the slices. When the graphics card has too little free memory, the colour has [a lower resolution](#predict.reduced). The mask does not change. |
+| <a id="mask.show"></a>**Show in 3D** | Shows the kept voxels in the 3D view. Clear the check box to go back to the slices. For large scans the colour can have [a lower resolution](#predict.reduced) to save graphics memory. The mask does not change. |
 | <a id="mask.again"></a>**Make the mask of the project** | Shows when the project has a rule and the open scan has no mask yet. |
 
 ![The kept voxels of the phantom in the 3D view](img/09/mask-3d.png)
@@ -1054,7 +1054,11 @@ The colours are those of the classes in the step **Train**. A class with "backgr
 In the modes MIP, minimum and average, the first coloured class on each line of sight gives the colour. Clear the check box of an outer class to see the colour of an inner class.
 
 <a id="predict.reduced"></a>
-**A large scan and a full graphics card.** The colours need one byte of graphics memory for each voxel, in addition to the scan. When the card has no room for that, the program makes the colours at half the resolution, or less. A line in the step and the status line say so. A block of voxels takes one colour. When the block holds several classes, the class of [Count the class](#count.class) wins, then the other classes, then the specimen, then the background. So small objects do not vanish, but they can look a little larger. The slices, the counts, the measurements and the exports keep the full resolution. The same applies to the colours of counted and picked objects. There, the selected object wins, then a clump, a picked, a found and a rejected object.
+**Graphics memory for the colours.** The 3D view keeps the scan in memory. It also uses one byte per displayed voxel for the classes. For a mask alone, one byte stores up to eight voxels.
+
+RVox limits the memory for the mask and for a prediction with a mask. This leaves room for calculations. If necessary, RVox uses a lower resolution for the colours. A line in the step and the status line say so. The mask and the saved classes keep their original resolution.
+
+**How RVox selects a colour.** A block of voxels takes one colour. When the block holds several classes, the class of [Count the class](#count.class) wins, then the other classes, then the specimen, then the background. So small objects do not vanish, but they can look a little larger. The slices, the counts, the measurements and the exports keep the full resolution. The same applies to the colours of counted and picked objects. There, the selected object wins, then a clump, a picked, a found and a rejected object.
 
 The picture has room for one set of colours. The newest action decides: a new prediction shows the prediction, and a pick or a count shows the objects. The box at the top left of the picture says which colours you see.
 
@@ -1062,7 +1066,11 @@ The program classifies again only when you click. A scan that you open removes t
 
 The work runs on the graphics card. When the computer has more than one graphics card of the same model, the program uses all of them. The line below **Current** then shows, for example, **made in 9.0 s on 2 graphics cards**. Cards of different models can round numbers differently, so the program does not mix them. Without a usable graphics card the processor does the work, which takes much longer.
 
-**With a mask.** When [Only inside the mask](#train.inside) is on, the program leaves out each part of the scan without a voxel of the mask. The progress line says how many of these parts (tiles) it skipped, for example **32 of 125 tiles skipped, outside the mask**.
+**With a mask.** When [Only inside the mask](#train.inside) is on, RVox skips empty tiles. A tile is a box of voxels. RVox makes the other boxes smaller where possible. It can split a box when this saves work.
+
+When the prediction ends, compare **Mask kept** with **Tiles covered**. Both numbers refer to the part of the scan that you selected. For example, the mask can keep 3 % of the voxels while the boxes cover 20 %. A box can include gaps between objects. Filters also read nearby grey values outside the boxes. The figures do not include this extra work.
+
+If a tile needs too much graphics memory, RVox tries again with less work at a time. It can divide the tile into smaller boxes. A small mask does not free the memory of the loaded scan. The 3D colours also need memory. To limit the prediction to one area, use **Only inside the clip box**.
 
 NOTE: [Count from the classifier result](#count) always classifies the whole scan again, or all of the mask when there is one. It does not use a prediction of a part.
 

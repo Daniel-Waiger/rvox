@@ -1,12 +1,12 @@
-//! The label overlay: a second volume with one byte per voxel and a small colour table.
+//! The label overlay and its colour table. A mask stores eight labels per byte.
 //!
-//! The labels live in an `R8Uint` 3-D texture (one byte per voxel, read with `textureLoad`, so
-//! two labels are never blended into a third one). The colours live in a 256 x 1 sRGB texture:
+//! The labels live in an `R8Uint` 3-D texture, read with `textureLoad` for discrete labels.
+//! Class overlays store one byte per voxel. The colours live in a 256 x 1 sRGB texture:
 //! texel `k` is the colour of label `k`. It is a texture and not a part of the uniform block
 //! because it is written only when the colours change (the uniform block is written for every
 //! frame) and because the texture converts the sRGB colours to linear light by itself.
 //!
-//! When the card has no room for one byte per voxel, the label texture is made smaller by a
+//! When the card has no room for the full texture, the texture is made smaller by a
 //! whole factor per axis ([`rvox_core::LabelReduction`] says which label a block takes). The
 //! callers still give boxes and labels of the volume; this module reduces them, so it is the
 //! one place that knows the factor. (A run that writes the texture itself asks for the factor.)
@@ -142,6 +142,33 @@ fn write_checked(
     }
 }
 
+/// The logical overlay dimensions reduced by `factor`, with eight mask voxels per x texel.
+fn storage_dims(dims: Dims, factor: u32, packed: bool) -> Dims {
+    let mut size = dims.decimated(factor);
+    if packed {
+        size.x = size.x.div_ceil(8);
+    }
+    size
+}
+
+/// Plan against a fraction of current headroom, leaving the rest for rendering, GPU
+/// classification, driver texture padding, and transfers. Use a fixed cap as well: the
+/// adapter's estimate can include shared memory or vary between allocation and first use.
+pub(crate) fn preview_budget(free: Option<u64>, packed: bool) -> u64 {
+    let cap = if packed { 4 << 30 } else { 1 << 30 };
+    free.map_or(256 << 20, |bytes| (bytes / 4).min(cap))
+}
+
+fn preview_plan(dims: Dims, min_factor: u32, limit: u32, packed: bool, budget: u64) -> Option<(u32, bool)> {
+    let fitting_dims = (min_factor..=MAX_OVERLAY_FACTOR).find(|&factor| storage_dims(dims, factor, packed).max_dim() <= limit)?;
+    let fitting_budget = (fitting_dims..=MAX_OVERLAY_FACTOR).find(|&factor| {
+        let size = storage_dims(dims, factor, packed);
+        let slice_bytes = u64::from(size.x) * u64::from(size.y);
+        slice_bytes.checked_mul(u64::from(size.z)).is_some_and(|bytes| bytes <= budget)
+    })?;
+    Some((fitting_budget, fitting_budget > fitting_dims))
+}
+
 /// The label texture of an overlay. A copy of this value keeps the texture alive, so that a
 /// thread can go on filling it while the renderer shows another overlay.
 #[derive(Clone, Debug)]
@@ -150,13 +177,15 @@ pub struct OverlayTexture {
     view: wgpu::TextureView,
     /// The size of the volume that the labels belong to.
     dims: Dims,
-    /// Voxels of the volume per voxel of the texture, on each axis.
+    /// Voxels of the volume per logical overlay voxel, on each axis.
     factor: u32,
+    packed: bool,
+    budget_limited: bool,
 }
 
 impl OverlayTexture {
-    /// `R8Uint`, one label per block of [`factor`](Self::factor) voxels per axis (size
-    /// `dims.decimated(factor)`), with the usage `COPY_DST`.
+    /// `R8Uint` with the usage `COPY_DST`. Dense class overlays have one label per
+    /// block of [`factor`](Self::factor) voxels per axis.
     pub fn texture(&self) -> &wgpu::Texture {
         &self.texture
     }
@@ -166,9 +195,19 @@ impl OverlayTexture {
         self.dims
     }
 
-    /// Voxels of the volume per voxel of the texture, on each axis; 1 = one label per voxel.
+    /// Voxels of the volume per logical overlay voxel, on each axis. 1 means full resolution.
     pub fn factor(&self) -> u32 {
         self.factor
+    }
+
+    /// Dimensions of the stored texels. Binary masks pack eight voxels along x into each texel.
+    pub fn storage_dims(&self) -> Dims {
+        storage_dims(self.dims, self.factor, self.packed)
+    }
+
+    /// The preview budget required a higher factor than the texture size and minimum factor.
+    pub fn budget_limited(&self) -> bool {
+        self.budget_limited
     }
 }
 
@@ -183,18 +222,6 @@ fn label_texture(device: &wgpu::Device, dims: [u32; 3], usage: wgpu::TextureUsag
         usage,
         view_formats: &[],
     })
-}
-
-/// An overlay texture must have a voxel on each axis and fit into a 3-D texture of the card.
-fn check_size(device: &wgpu::Device, dims: Dims) -> Result<()> {
-    let limit = device.limits().max_texture_dimension_3d;
-    if dims.voxels() == 0 || dims.max_dim() > limit {
-        return Err(Error::Gpu(format!(
-            "cannot make an overlay of {}x{}x{} voxels: this GPU supports 1 to {limit} voxels per axis",
-            dims.x, dims.y, dims.z
-        )));
-    }
-    Ok(())
 }
 
 fn texture_error(dims: Dims, e: wgpu::Error) -> Error {
@@ -273,16 +300,23 @@ impl Overlay {
         LabelReduction { factor: self.labels.as_ref().map_or(1, |l| l.factor), rank: self.rank }
     }
 
-    /// Make the label texture of a volume of `dims`: at full size, else reduced by the smallest
-    /// factor that the card has room for. It is all 0.
-    fn create(&self, device: &wgpu::Device, dims: Dims) -> Result<OverlayTexture> {
-        check_size(device, dims)?;
+    /// Make a zeroed label texture with the smallest usable reduction factor.
+    fn create(&self, device: &wgpu::Device, dims: Dims, packed: bool, budget: u64) -> Result<OverlayTexture> {
+        if dims.as_array().contains(&0) {
+            return Err(Error::invalid("the overlay needs at least one voxel per axis"));
+        }
+        let limit = device.limits().max_texture_dimension_3d;
+        let Some((min_factor, budget_limited)) = preview_plan(dims, self.min_factor, limit, packed, budget) else {
+            return Err(Error::Gpu(format!(
+                "the overlay needs to fit {limit} texels per axis and {budget} bytes at a reduction factor of up to {MAX_OVERLAY_FACTOR}"
+            )));
+        };
         let usage = wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST;
         let mut first = None;
-        for factor in self.min_factor..=MAX_OVERLAY_FACTOR {
+        for factor in min_factor..=MAX_OVERLAY_FACTOR {
             let oom = device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
             let val = device.push_error_scope(wgpu::ErrorFilter::Validation);
-            let size = dims.decimated(factor);
+            let size = storage_dims(dims, factor, packed);
             let texture = label_texture(device, size.as_array(), usage);
             let e_val = pollster::block_on(val.pop());
             let e_oom = pollster::block_on(oom.pop());
@@ -292,7 +326,7 @@ impl Overlay {
                         log::warn!("{e}; the colours of the 3-D view are reduced by {factor} per axis");
                     }
                     let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-                    return Ok(OverlayTexture { texture, view, dims, factor });
+                    return Ok(OverlayTexture { texture, view, dims, factor, packed, budget_limited });
                 }
                 Some(e) => {
                     first.get_or_insert_with(|| texture_error(size, e));
@@ -313,6 +347,10 @@ impl Overlay {
             self.labels = None;
         }
         drop
+    }
+
+    pub(crate) fn packed(&self) -> bool {
+        self.labels.as_ref().is_some_and(|l| l.packed)
     }
 
     pub(crate) fn labels(&self) -> Option<&OverlayTexture> {
@@ -354,11 +392,11 @@ impl Overlay {
         let all = VoxelBox::of_dims(dims);
         box_upload(dims, all, data.len())?;
         // A texture of the right size is used again: no new memory, no new bind group.
-        let old = self.labels.as_ref().filter(|l| l.dims == dims && l.factor >= self.min_factor).cloned();
+        let old = self.labels.as_ref().filter(|l| !l.packed && l.dims == dims && l.factor >= self.min_factor).cloned();
         let new = old.is_none();
         let target = match old {
             Some(t) => t,
-            None => self.create(device, dims)?,
+            None => self.create(device, dims, false, u64::MAX)?,
         };
         if let Err(e) = write_checked(device, queue, &target, all, data, self.rank) {
             if !new {
@@ -375,8 +413,8 @@ impl Overlay {
     /// Make a label texture of `dims` with no labels in it (all 0), to be filled box by box.
     /// Nothing is sent: wgpu clears a new texture on the graphics card. After an error the old
     /// labels stay.
-    pub(crate) fn make_empty(&mut self, device: &wgpu::Device, dims: Dims) -> Result<()> {
-        self.labels = Some(self.create(device, dims)?);
+    pub(crate) fn make_empty(&mut self, device: &wgpu::Device, dims: Dims, packed: bool, budget: u64) -> Result<()> {
+        self.labels = Some(self.create(device, dims, packed, budget)?);
         Ok(())
     }
 
@@ -387,6 +425,9 @@ impl Overlay {
         let Some(l) = &self.labels else {
             return Err(Error::invalid("there is no overlay to change; set the whole overlay first"));
         };
+        if l.packed {
+            return Err(Error::invalid("a packed mask needs packed texel bytes"));
+        }
         box_upload(l.dims, at, data.len())?;
         if reduction.whole_blocks(at, l.dims.as_array()) != at {
             return Err(Error::invalid(format!(
@@ -404,12 +445,12 @@ impl Overlay {
         self.write_reduced(queue, out, &data)
     }
 
-    /// Replace the labels of one box of the TEXTURE with labels that are reduced already.
+    /// Replace a box in texture coordinates with its stored texels.
     pub(crate) fn write_reduced(&mut self, queue: &wgpu::Queue, at: VoxelBox, data: &[u8]) -> Result<()> {
         let Some(l) = &self.labels else {
             return Err(Error::invalid("there is no overlay to change; set the whole overlay first"));
         };
-        let b = box_upload(l.dims.decimated(l.factor), at, data.len())?;
+        let b = box_upload(l.storage_dims(), at, data.len())?;
         write_box(queue, &l.texture, b, data, || {
             queue.submit(std::iter::empty());
         });
@@ -437,6 +478,37 @@ impl Overlay {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn preview_fits_texture_limits_and_memory_before_allocation() {
+        let dims = Dims::new(2049, 2047, 2045);
+        let free = Some(8 << 30);
+        assert_eq!(preview_budget(free, false), 1 << 30);
+        assert_eq!(preview_budget(free, true), 2 << 30);
+        assert_eq!(preview_budget(None, false), 256 << 20);
+        assert_eq!(preview_budget(Some(3), false), 0);
+
+        assert_eq!(preview_plan(dims, 1, 4096, false, preview_budget(free, false)), Some((2, true)));
+        assert_eq!(preview_plan(dims, 1, 2048, true, preview_budget(free, true)), Some((1, false)));
+        assert_eq!(preview_plan(dims, 1, 1024, false, preview_budget(free, false)), Some((3, false)));
+        assert_eq!(preview_plan(dims, 4, 4096, true, preview_budget(free, true)), Some((4, false)));
+        assert_eq!(preview_plan(dims, 1, 4096, false, 1), None);
+
+        let large_scan = Dims::new(3712, 3712, 2511);
+        let reported = Some(9 << 30);
+        assert_eq!(preview_plan(large_scan, 1, 4096, false, preview_budget(reported, false)), Some((4, true)));
+        assert_eq!(preview_plan(large_scan, 1, 4096, true, preview_budget(reported, true)), Some((2, true)));
+        assert_eq!(preview_plan(large_scan, 1, 4096, false, preview_budget(None, false)), Some((6, true)));
+        assert_eq!(preview_plan(large_scan, 1, 4096, true, preview_budget(None, true)), Some((3, true)));
+    }
+
+    #[test]
+    fn packed_rows_round_up_after_spatial_reduction() {
+        let dims = Dims::new(129, 9, 7);
+        assert_eq!(storage_dims(dims, 1, true), Dims::new(17, 9, 7));
+        assert_eq!(storage_dims(dims, 2, true), Dims::new(9, 5, 4));
+        assert_eq!(storage_dims(dims, 2, false), Dims::new(65, 5, 4));
+    }
 
     #[test]
     fn colour_table_has_label_k_at_texel_k() {

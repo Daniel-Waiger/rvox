@@ -1,6 +1,8 @@
 //! The order of the tiles of a run.
 
-use rvox_core::{Dims, VoxelBox};
+use super::masked_tiles::MaskPlan;
+use rayon::prelude::*;
+use rvox_core::{BitMask, CancelToken, Dims, VoxelBox};
 use std::sync::Mutex;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -51,18 +53,25 @@ impl Tiles {
         self.left.len()
     }
 
-    /// Leave out the tiles that `keep` refuses. Gives their number and their voxels.
-    pub(super) fn keep(&mut self, keep: impl Fn(&VoxelBox) -> bool) -> (u32, u64) {
-        let (mut tiles, mut voxels) = (0, 0);
-        self.left.retain(|t| {
-            let stays = keep(t);
-            if !stays {
-                tiles += 1;
-                voxels += t.voxels() as u64;
+    /// Crop the grid tiles to the mask and split them where doing so saves enough work.
+    pub(super) fn mask(&mut self, mask: &BitMask, plan: MaskPlan, cancel: &CancelToken) -> ((u32, u64), Option<u64>) {
+        let planned: Vec<_> = self.left.par_iter().map(|&tile| plan.tile(mask, tile, cancel)).collect();
+        let (mut skipped, mut pruned, mut mask_voxels) = (0, 0, Some(0));
+        let originals = std::mem::take(&mut self.left);
+        for (tile, planned) in originals.into_iter().zip(planned) {
+            let Some((boxes, count)) = planned else {
+                mask_voxels = None;
+                self.left.push(tile);
+                continue;
+            };
+            if let Some(total) = &mut mask_voxels {
+                *total += count;
             }
-            stays
-        });
-        (tiles, voxels)
+            skipped += u32::from(boxes.is_empty());
+            pruned += (tile.voxels() - boxes.iter().map(VoxelBox::voxels).sum::<usize>()) as u64;
+            self.left.extend(boxes.into_iter().rev());
+        }
+        ((skipped, pruned), mask_voxels)
     }
 
     pub(super) fn give_back(&mut self, tile: VoxelBox) {
@@ -108,6 +117,73 @@ mod tests {
         let part = all(Tiles::new(dims, region, 32, [1.0; 3]), None);
         assert_eq!(part.iter().map(|t| (t.origin[0], t.size[0])).collect::<Vec<_>>(), [(30, 2), (32, 32), (64, 6)]);
         assert_eq!(part.iter().map(|t| t.voxels()).sum::<usize>(), region.voxels());
+    }
+
+    #[test]
+    fn masked_volume_accounting_includes_voxels_pruned_from_nonempty_tiles() {
+        let dims = Dims::new(136, 40, 32);
+        let mut mask = BitMask::new(dims);
+        mask.set(2, 3, 1, true);
+        mask.set(133, 12, 17, true);
+        let region = VoxelBox::of_dims(dims);
+        let cancel = CancelToken::new();
+        let mut tiles = Tiles::new(dims, region, 32, [1.0; 3]);
+        let ((skipped, pruned), count) = tiles.mask(&mask, MaskPlan::new(1, [0; 3]), &cancel);
+        assert_eq!((skipped, count), (8, Some(2)));
+        let wanted = [VoxelBox::new([2, 3, 1], [1; 3]), VoxelBox::new([133, 12, 17], [1; 3])];
+        let focused = Focus::new(wanted[1], [130.0, 12.0, 17.0]);
+        assert_eq!(tiles.take(Some(&focused)), Some(wanted[1]));
+        tiles.give_back(wanted[1]);
+        assert_eq!(all(tiles, None), wanted.into_iter().rev().collect::<Vec<_>>());
+        assert_eq!(pruned + wanted.iter().map(|b| b.voxels() as u64).sum::<u64>(), region.voxels() as u64);
+
+        cancel.cancel();
+        let mut unfinished = Tiles::new(dims, region, 32, [1.0; 3]);
+        assert_eq!(unfinished.mask(&mask, MaskPlan::new(1, [0; 3]), &cancel), ((0, 0), None));
+        assert_eq!(unfinished.len(), 10);
+    }
+
+    #[test]
+    fn masked_tiles_cover_a_clipped_grid_without_sharing_reduced_cells() {
+        let dims = Dims::new(169, 102, 100);
+        let region = VoxelBox::new([3, 4, 5], [164, 92, 89]);
+        let points = [[3, 4, 5], [83, 83, 83], [84, 83, 83], [166, 95, 93]];
+        let mut mask = BitMask::new(dims);
+        for [x, y, z] in points.into_iter().chain([[2, 4, 5], [167, 95, 93]]) {
+            mask.set(x, y, z, true);
+        }
+        let reduction = rvox_core::LabelReduction::new(7);
+        let mut tiles = Tiles::new(dims, region, 84, [1.0; 3]);
+        let ((skipped, pruned), count) = tiles.mask(
+            &mask,
+            MaskPlan::new(reduction.factor, [2; 3]),
+            &CancelToken::new(),
+        );
+        assert_eq!((skipped, count), (5, Some(4)));
+        assert_eq!(tiles.len(), 4, "two separated points split the first grid tile");
+        assert_eq!(
+            pruned + tiles.left.iter().map(|b| b.voxels() as u64).sum::<u64>(),
+            region.voxels() as u64
+        );
+        for p in points {
+            assert_eq!(tiles.left.iter().filter(|tile| tile.contains(p)).count(), 1);
+        }
+        for (i, tile) in tiles.left.iter().enumerate() {
+            assert_eq!(tile.intersect(&region), *tile);
+            for prev in &tiles.left[..i] {
+                assert!(
+                    reduction
+                        .reduced_box(*tile)
+                        .intersect(&reduction.reduced_box(*prev))
+                        .is_empty(),
+                    "{tile:?} and {prev:?} share a reduced cell"
+                );
+            }
+        }
+        let focus = Focus::new(VoxelBox::new(points[1], [1; 3]), [3.0, 4.0, 5.0]);
+        assert!(tiles.take(Some(&focus)).unwrap().contains(points[1]));
+        focus.set(VoxelBox::new(points[0], [1; 3]), [83.0; 3]);
+        assert!(tiles.take(Some(&focus)).unwrap().contains(points[0]));
     }
 
     #[test]

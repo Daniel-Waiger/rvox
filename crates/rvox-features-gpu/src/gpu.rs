@@ -374,6 +374,13 @@ impl GpuFeatures {
         self.scratch.give(buffer);
     }
 
+    /// Release idle buffers after an allocation failure, even while a run is keeping buffers.
+    pub fn clear_cached_buffers(&self) {
+        if let Ok(mut free) = self.scratch.free.lock() {
+            free.clear();
+        }
+    }
+
     /// A large buffer whose first contents do not matter, a used one when there is one.
     pub fn work_buffer(&self, label: &str, size: u64, usage: wgpu::BufferUsages) -> wgpu::Buffer {
         self.scratch.take(size, usage).unwrap_or_else(|| self.buffer(label, size, usage))

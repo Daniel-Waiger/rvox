@@ -2,9 +2,8 @@
 //! makes the labels: no voxel is classified for it.
 
 use super::forest::{label_bytes, row_pitch, vote_words};
-use super::smooth::mask_bits;
 use bytemuck::{Pod, Zeroable};
-use rvox_core::{BitMask, Error, Result, VoxelBox};
+use rvox_core::{Error, Result, VoxelBox};
 
 const SOURCE: &str = include_str!("changes.wgsl");
 /// Side of a workgroup.
@@ -19,7 +18,7 @@ struct Params {
     off: [u32; 3],
     pitch: u32,
     size: [u32; 3],
-    masked: u32,
+    pad: u32,
 }
 
 /// The votes of a first pass: byte 0 of a voxel is its class.
@@ -73,14 +72,14 @@ impl Counter {
         b
     }
 
-    fn record(&self, encoder: &mut wgpu::CommandEncoder, pipeline: &wgpu::ComputePipeline, first: FirstPass, tile: VoxelBox, masked: bool, more: &[(u32, &wgpu::Buffer)]) {
+    fn record(&self, encoder: &mut wgpu::CommandEncoder, pipeline: &wgpu::ComputePipeline, first: FirstPass, tile: VoxelBox, more: &[(u32, &wgpu::Buffer)]) {
         let params = Params {
             from_size: first.at.size,
             words: vote_words(self.classes),
             off: [0, 1, 2].map(|a| tile.origin[a] - first.at.origin[a]),
             pitch: row_pitch(tile.size[0]),
             size: tile.size,
-            masked: u32::from(masked),
+            pad: 0,
         };
         let params = self.filled(bytemuck::bytes_of(&params), wgpu::BufferUsages::UNIFORM);
         let entries: Vec<_> = [(0, &params), (1, first.votes)].iter().chain(more).map(|&(binding, b)| wgpu::BindGroupEntry { binding, resource: b.as_entire_binding() }).collect();
@@ -93,14 +92,12 @@ impl Counter {
 
     /// Record the count for `tile`, whose `labels` are made before in the queue. The buffer of
     /// [`count_bytes`] can be copied from.
-    pub(super) fn count(&self, encoder: &mut wgpu::CommandEncoder, first: FirstPass, labels: &wgpu::Buffer, tile: VoxelBox, mask: Option<&BitMask>) -> wgpu::Buffer {
+    pub(super) fn count(&self, encoder: &mut wgpu::CommandEncoder, first: FirstPass, labels: &wgpu::Buffer, tile: VoxelBox) -> wgpu::Buffer {
         use wgpu::BufferUsages as U;
         let size = count_bytes(self.classes, tile.size);
         // A new buffer holds zeros.
         let counts = self.device.create_buffer(&wgpu::BufferDescriptor { label: Some("rvox changes"), size, usage: U::STORAGE | U::COPY_SRC, mapped_at_creation: false });
-        let bits = mask.map_or_else(|| vec![0], |m| mask_bits(m, tile));
-        let bits = self.filled(bytemuck::cast_slice(&bits), U::STORAGE);
-        self.record(encoder, &self.count, first, tile, mask.is_some(), &[(2, labels), (3, &bits), (4, &counts)]);
+        self.record(encoder, &self.count, first, tile, &[(2, labels), (4, &counts)]);
         counts
     }
 
@@ -109,7 +106,7 @@ impl Counter {
         use wgpu::BufferUsages as U;
         let size = label_bytes(tile.size);
         let out = self.device.create_buffer(&wgpu::BufferDescriptor { label: Some("rvox first classes"), size, usage: U::STORAGE | U::COPY_SRC, mapped_at_creation: false });
-        self.record(encoder, &self.first, first, tile, false, &[(5, &out)]);
+        self.record(encoder, &self.first, first, tile, &[(5, &out)]);
         out
     }
 }

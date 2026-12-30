@@ -25,17 +25,19 @@
 //! With the neighbours in use, the first pass is compared with the result on the way
 //! (`scan/changes.wgsl`): `tests/scan_changes.rs`.
 //!
-//! With a mask ([`classify_scan_inside`]) the tiles without a voxel of the mask are left out, and
-//! the labels of the others are cut on the processor: `tests/scan_mask.rs`.
+//! With a mask, skip empty grid tiles and crop or subdivide mixed tiles. The feature filters
+//! still read their full surroundings. The mask selects the output and which neighbours vote.
 
 mod card;
 mod changes;
 mod focus;
 mod forest;
+mod masked_tiles;
 mod smooth;
 
 pub(crate) use card::{CardForest, Model};
 pub use focus::Focus;
+pub(crate) use masked_tiles::crop_masked_tiles;
 
 use crate::changes::Changes;
 use crate::predictor::Predictor;
@@ -83,8 +85,8 @@ pub struct ScanRequest<'a> {
 /// A mask for a run: only its voxels get a class.
 #[derive(Clone, Copy, Debug)]
 pub struct Inside<'a> {
-    /// Of the size of the scan. The features still see the voxels around it, so the class of a
-    /// voxel inside is that of a run without a mask.
+    /// Of the size of the scan. Feature filters see the surrounding voxels. With smoothing
+    /// or a second pass, only voxels in the mask contribute votes.
     pub mask: &'a BitMask,
     /// Gets the number of tiles that are left out because they hold no voxel of the mask, as
     /// soon as it is known: before the first tile is classified.
@@ -97,9 +99,11 @@ pub struct ScanRun {
     /// Voxels of the tiles that got a class. With a mask, voxels outside it are counted here when
     /// their tile holds a voxel of the mask.
     pub voxels: u64,
-    /// Tiles without a voxel of the mask: they were not classified.
+    /// Number of masked voxels in the requested region, when mask planning finished.
+    pub mask_voxels: Option<u64>,
+    /// Grid tiles without a voxel of the mask: they were not classified.
     pub skipped: u32,
-    /// Every voxel of the region got a class (false after a cancel).
+    /// All requested work finished, including skipped space outside the mask.
     pub complete: bool,
     /// Tiles that got a class.
     pub tiles: u32,
@@ -222,8 +226,8 @@ pub fn classify_scan_reduced(
 /// progress does not count them), and voxels outside it get the label 0, "no class", in the file
 /// and in the overlay. With `None` it is the run without a mask.
 ///
-/// The labels of the card go through the processor then, also for the picture: that is where the
-/// mask is.
+/// The masked region is covered by disjoint boxes. A box can include unmasked space
+/// between objects. Overlay reduction never divides a display cell between boxes.
 pub fn classify_scan_inside(
     p: &Predictor,
     request: ScanRequest,
@@ -251,7 +255,14 @@ pub fn classify_scan_inside(
         side = (side - side % reduce.factor).max(reduce.factor);
     }
     let mut tiles = Tiles::new(dims, region, side, request.volume.spacing_um());
-    let left_out = mask.map_or((0, 0), |m| tiles.keep(|t| m.any_in(*t)));
+    let (left_out, mask_voxels) = mask.map_or(((0, 0), None), |m| {
+        let alignment = if request.show.is_some() { reduce.factor } else { 1 };
+        let feature = p.features().halo();
+        let reach = p.reach();
+        let context = p.context_margin();
+        let halo = std::array::from_fn(|a| feature[a].saturating_add(reach[a]).saturating_add(context[a]));
+        tiles.mask(m, masked_tiles::MaskPlan::new(alignment, halo), cancel)
+    });
     if let Some(s) = inside.and_then(|i| i.skipped) {
         s.store(left_out.0, Ordering::Relaxed);
     }
@@ -262,6 +273,7 @@ pub fn classify_scan_inside(
     let writer = request.file.map(|path| DenseWriter::<u8>::create(path, dims)).transpose()?;
     let nothing = ScanRun {
         voxels: 0,
+        mask_voxels,
         skipped: left_out.0,
         complete: false,
         tiles: 0,
@@ -338,6 +350,12 @@ pub fn classify_scan_inside(
     }
     run.used_gpu &= run.cards > 0 || run.even_tiles == run.tiles && !cards.is_empty();
     run.seconds = started.elapsed().as_secs_f32();
+    if let Some(kept) = run.mask_voxels {
+        log::info!(
+            "mask: {kept} of {} requested voxels kept, {} voxels in finished tile cores (excludes filter margins), {} empty grid tiles skipped, complete={}",
+            region.voxels(), run.voxels, run.skipped, run.complete
+        );
+    }
     Ok(run)
 }
 

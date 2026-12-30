@@ -72,7 +72,13 @@ fn a_run_counts_what_the_neighbours_changed() {
                 let request = ScanRequest { volume: &volume, region: VoxelBox::of_dims(DIMS), file: None, show: None, focus: None };
                 let inside = mask.map(|mask| Inside { mask, skipped: None });
                 let run = classify_scan_inside(&p, request, LabelReduction::new(1), inside, &CancelToken::new(), None).unwrap();
-                assert!(run.complete && run.used_gpu && (limit == 1000 || run.even_tiles > 0), "{name}");
+                assert!(run.complete && run.used_gpu, "{name}: {run:?}");
+                // The same grey value can have different neighbours at the edge of the mask.
+                if mask.is_some() {
+                    assert_eq!(run.even_tiles, 0, "{name}");
+                } else if limit == 40 {
+                    assert!(run.even_tiles > 0, "{name}");
+                }
                 assert_eq!(run.changes.as_ref(), Some(&want), "{name}, tiles of {limit}");
             }
         }
