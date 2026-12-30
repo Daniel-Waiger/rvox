@@ -13,6 +13,32 @@
 
 use rvox_core::{Dims, VoxelBox};
 
+/// A move is large from this share of all voxels on.
+///
+/// The limits of the rule come from three kinds of scans (`tests/changes.rs` prints the numbers), each
+/// with a few strokes. `share` is that of the largest move on a slice, `part` the part of its new class
+/// that came by this move, `covered` its share of the checked voxels divided by `share`:
+///
+/// | Scan | share | part | covered | the change is |
+/// |---|---|---|---|---|
+/// | noisy phantom, Smooth the result | 1.8 % | 3 % | 0.20 | small, speckle |
+/// | two kinds of shell, Second pass | 2.1 % | 41 % | 5.0 | right, and painted |
+/// | thin hairs with gaps, Second pass | 15.4 % | 34 % | 0 | wrong: the gaps are filled |
+/// | noisy phantom, Second pass | 9.3 % | 15 % | 0.09 (0.12 in the scan) | wrong: a border moved |
+///
+/// The first two must not warn, the others must. Each limit lies in the middle, on a scale of
+/// ratios, between the two that it separates: 5 % between 1.8 % and 15.4 %; 10 % between 3 % and 34 %;
+/// 0.15 between 0.12 and 0.20.
+pub const LARGE_SHARE: f64 = 0.05;
+/// A move is also large when this part of its new class came by it: in a scan that is mostly air the
+/// objects are few voxels.
+pub const LARGE_PART: f64 = 0.10;
+/// But not below this share of all voxels: a class of a few voxels has no part that says much.
+pub const LEAST_SHARE: f64 = 0.005;
+/// A check covers a move when the move has at least this much of the share among the checked voxels
+/// that it has in the scan. (1: as often among them as anywhere.)
+pub const COVERED: f64 = 0.15;
+
 /// Voxels that went from one class to another.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Move {
@@ -125,6 +151,19 @@ impl Changes {
         out
     }
 
+    /// The part of the class `m.to` in the result that came by this move (0 to 1).
+    pub fn part_of_class(&self, m: &Move) -> f64 {
+        let after: u64 = (0..self.classes).map(|from| self.get(from, m.to)).sum();
+        m.voxels as f64 / after.max(1) as f64
+    }
+
+    /// Add the voxels of another check or scan of the same classes.
+    pub fn add_all(&mut self, other: &Changes) {
+        if other.classes == self.classes {
+            self.table.iter_mut().zip(&other.table).for_each(|(a, b)| *a += b);
+        }
+    }
+
     /// The slices at right angles to `axis` (0 = x) with the most changed voxels, in their order:
     /// at most `most`, none with less than a quarter of the voxels of the first one, and none near
     /// another one (a twentieth of the scan), because slices next to each other look alike.
@@ -142,5 +181,68 @@ impl Changes {
         }
         out.sort_unstable();
         out.into_iter().map(|i| i as u32).collect()
+    }
+}
+
+/// The largest move of `changes` that a check says nothing about: it is large ([`LARGE_SHARE`],
+/// [`LARGE_PART`]), and among the voxels that the check tested (`checked`) it is rare or missing
+/// ([`COVERED`]). `None`: there is none, or nothing was checked.
+pub fn not_checked(changes: &Changes, checked: &Changes) -> Option<Move> {
+    let tested = checked.voxels();
+    changes.moves().into_iter().filter(|_| tested > 0).find(|m| {
+        let large = m.share >= LARGE_SHARE || m.share >= LEAST_SHARE && changes.part_of_class(m) >= LARGE_PART;
+        large && (checked.get(m.from, m.to) as f64 / tested as f64) < COVERED * m.share
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 1000 voxels of class 0 and 1000 of class 1, of which `moved` went from 0 to 1.
+    fn table(moved: u64) -> Changes {
+        Changes { classes: 2, table: vec![1000 - moved, moved, 0, 1000], slices: Default::default() }
+    }
+
+    #[test]
+    fn a_large_move_that_no_checked_voxel_made_is_found() {
+        let checked = |n: u64| Changes { classes: 2, table: vec![500 - n, n, 0, 500], slices: Default::default() };
+        // 15 % of the voxels: 0.15 * 0.15 = 2.25 % of the 1000 checked ones are enough.
+        let m = not_checked(&table(300), &checked(0)).unwrap();
+        assert_eq!((m.from, m.to, m.voxels, m.share), (0, 1, 300, 0.15));
+        assert!(not_checked(&table(300), &checked(22)).is_some() && not_checked(&table(300), &checked(23)).is_none());
+        // 4.5 % of the voxels, 8 % of the class: small. 1 % of the voxels, but half of the class: large.
+        assert!(not_checked(&table(90), &checked(0)).is_none());
+        let mostly_air = Changes { classes: 2, table: vec![9800, 100, 0, 100], slices: Default::default() };
+        assert!(not_checked(&mostly_air, &checked(0)).is_some());
+        // Nothing was checked: there is no number that could mislead.
+        assert!(not_checked(&table(300), &Changes::new(2)).is_none());
+    }
+
+    #[test]
+    fn a_box_is_counted_by_pair_and_by_slice() {
+        let mut c = Changes::with_slices(3, Dims::new(4, 3, 2));
+        // 3 x 1 x 2 voxels from (1, 2, 0) on: one without a class, two that changed.
+        c.add_box(VoxelBox::new([1, 2, 0], [3, 1, 2]), &[1, 2, 1, 0, 1, 1], &[1, 2, 3, 0, 1, 3]);
+        assert_eq!((c.voxels(), c.changed(), c.get(0, 2), c.share()), (5, 2, 2, 0.4));
+        assert_eq!(c.slices, [vec![0, 0, 0, 2], vec![0, 0, 2], vec![1, 1]]);
+        assert_eq!(c.moves(), [Move { from: 0, to: 2, voxels: 2, share: 0.4 }]);
+        assert_eq!(c.part_of_class(&c.moves()[0]), 1.0);
+        // The counts of the card in the same order.
+        let mut d = Changes::with_slices(3, Dims::new(4, 3, 2));
+        d.add_counts(VoxelBox::new([1, 2, 0], [3, 1, 2]), &[2, 0, 2, 0, 1, 0, 0, 0, 0, 0, 0, 2, 2, 1, 1]);
+        assert_eq!(c, d);
+    }
+
+    #[test]
+    fn busy_slices_lie_apart() {
+        let mut c = Changes::with_slices(2, Dims::new(1, 1, 100));
+        for (z, n) in [(10, 50), (11, 60), (12, 40), (40, 30), (70, 14), (90, 20)] {
+            c.slices[2][z] = n;
+        }
+        // 12 is next to 11, 70 has less than a quarter of 60.
+        assert_eq!(c.busy_slices(2, 10), [11, 40, 90]);
+        assert_eq!(c.busy_slices(2, 2), [11, 40]);
+        assert!(c.busy_slices(0, 10).is_empty());
     }
 }

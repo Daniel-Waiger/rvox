@@ -6,7 +6,7 @@ mod synthetic;
 
 use rvox_core::{ClassDef, Dims, FeatureKind, FeatureSet, IntensityWindow, NeighbourUse, Neighbours, Volume, VoxelBox, phantom};
 use rvox_render::{BackendPref, GpuContext};
-use rvox_train::{Changes, CheckReport, Compute, Session, SessionEvent, feature_set_um};
+use rvox_train::{not_checked, Changes, CheckReport, Compute, Session, SessionEvent, feature_set_um};
 use std::time::Duration;
 
 fn compute() -> Compute {
@@ -38,7 +38,7 @@ struct Case {
 }
 
 /// Train, look at a slice, check the strokes: what a user does.
-fn run(name: &str, volume: &Volume, names: &[&str], painted: &[([u32; 3], u8)], mode: NeighbourUse, z: u32, compute: &Compute) -> Case {
+fn run(name: &str, volume: &Volume, names: &[&str], painted: &[([u32; 3], u8)], mode: NeighbourUse, z: u32, truth: Option<&[u8]>, compute: &Compute) -> Case {
     let classes = names.iter().map(|n| ClassDef { name: (*n).into(), color: [0; 3] }).collect();
     let mut s = Session::new("scan", volume.clone(), classes, features(volume), IntensityWindow::default());
     for class in 0..names.len() as u8 {
@@ -72,6 +72,16 @@ fn run(name: &str, volume: &Volume, names: &[&str], painted: &[([u32; 3], u8)], 
         };
         if let Some(slice) = prediction.changes(names.len()) {
             print("slice", &slice);
+            if let Some(truth) = truth {
+                let first = &prediction.first.as_ref().unwrap().data;
+                let here = &truth[d.slice_len() * z as usize..];
+                let (mut better, mut worse) = (0, 0);
+                for ((&a, &b), &t) in first.iter().zip(&prediction.labels.data).zip(here).filter(|((a, b), _)| a != b) {
+                    better += u32::from(b == t + 1);
+                    worse += u32::from(a == t + 1);
+                }
+                println!("    now right {better}, now wrong {worse}");
+            }
             print("sample", check.changes.as_ref().unwrap());
             print("checked voxels", check.score.changes.as_ref().unwrap());
             out = Some(Case { slice, check });
@@ -87,6 +97,8 @@ fn noisy_phantom(mode: NeighbourUse, compute: &Compute) -> Case {
     let noise = 120u8;
     let v = phantom::cube(96);
     let mut data = v.as_u8().unwrap().to_vec();
+    // The dense ball, everything else that is not air, and the air.
+    let truth: Vec<u8> = data.iter().map(|&g| if g == 250 { 0 } else if g > 0 { 1 } else { 2 }).collect();
     for (i, value) in data.iter_mut().enumerate() {
         let mut h = (i as u64 + 1).wrapping_mul(0x9e37_79b9_7f4a_7c15);
         h = (h ^ (h >> 31)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
@@ -108,28 +120,66 @@ fn noisy_phantom(mode: NeighbourUse, compute: &Compute) -> Case {
             }
         }
     }
-    run("noisy phantom", &v, &["Particle", "Specimen", "Background"], &painted, mode, 48, compute)
+    run("noisy phantom", &v, &["Particle", "Specimen", "Background"], &painted, mode, 48, Some(&truth), compute)
 }
 
 fn shells(mode: NeighbourUse, compute: &Compute) -> Case {
     let d = Dims::new(240, 240, 80);
     let (v, truth) = synthetic::shells(d, 20, 0);
     let painted = synthetic::strokes(d, &|x, y, z| truth[d.index(x, y, z)]);
-    run("shells", &v, &synthetic::SHELL_CLASSES, &painted, mode, 45, compute)
+    run("shells", &v, &synthetic::SHELL_CLASSES, &painted, mode, 45, Some(&truth), compute)
 }
 
 fn hairs(mode: NeighbourUse, gaps: bool, compute: &Compute) -> Case {
-    let (v, _) = synthetic::hairs(Dims::new(240, 240, 80), 20);
-    run(if gaps { "hairs, gaps painted" } else { "hairs" }, &v, &synthetic::HAIR_CLASSES, &synthetic::hair_strokes(38, gaps), mode, 38, compute)
+    let (v, truth) = synthetic::hairs(Dims::new(240, 240, 80), 20);
+    run(if gaps { "hairs, gaps painted" } else { "hairs" }, &v, &synthetic::HAIR_CLASSES, &synthetic::hair_strokes(39, gaps), mode, 39, Some(&truth), compute)
+}
+
+/// The numbers of the rule, as the table in `src/changes.rs` has them.
+fn warns(case: &Case) -> [bool; 2] {
+    let checked = case.check.score.changes.as_ref().unwrap();
+    let of = |what: &str, c: &Changes| {
+        let m = c.moves()[0];
+        let covered = checked.get(m.from, m.to) as f64 / checked.voxels() as f64 / m.share;
+        let found = not_checked(c, checked);
+        println!("  {what}: share {:.1} %, part {:.0} %, covered {covered:.2}: {found:?}", m.share * 100.0, c.part_of_class(&m) * 100.0);
+        found.is_some()
+    };
+    [of("slice", &case.slice), of("sample", case.check.changes.as_ref().unwrap())]
+}
+
+fn right(case: &Case) -> f32 {
+    case.check.score.confusion.accuracy().unwrap()
 }
 
 #[test]
-fn numbers() {
+fn small_or_painted_changes_do_not_warn() {
     let c = compute();
-    for mode in [NeighbourUse::Smooth, NeighbourUse::SecondPass, NeighbourUse::Both] {
-        noisy_phantom(mode, &c);
-        shells(mode, &c);
-        hairs(mode, false, &c);
-        hairs(mode, true, &c);
-    }
+    assert_eq!(warns(&noisy_phantom(NeighbourUse::Smooth, &c)), [false; 2], "speckle");
+    let case = shells(NeighbourUse::SecondPass, &c);
+    assert_eq!(warns(&case), [false; 2], "a right change that was painted");
+    assert!(right(&case) > 0.98 && case.check.changes.unwrap().changed() > 200_000);
+}
+
+#[test]
+fn a_change_that_the_check_does_not_see_warns_until_it_is_painted() {
+    let c = compute();
+    let case = hairs(NeighbourUse::SecondPass, false, &c);
+    assert_eq!(warns(&case), [true; 2]);
+    // The number of the check is perfect: that is the trap.
+    assert!(right(&case) > 0.99, "{}", right(&case));
+    let m = case.slice.moves()[0];
+    assert_eq!((synthetic::HAIR_CLASSES[m.from], synthetic::HAIR_CLASSES[m.to]), ("Background", "Hair"));
+    // Background was painted in the open air only, 25 voxels from the nearest hair or more.
+    assert_eq!((case.check.apart.as_slice(), case.check.reach), (&[3][..], 16));
+    // The cure: a few strokes between the hairs.
+    let cured = hairs(NeighbourUse::SecondPass, true, &c);
+    assert_eq!(warns(&cured), [false; 2]);
+    assert!(cured.slice.share() < 0.01 && cured.check.apart.is_empty());
+}
+
+#[test]
+fn a_border_that_moved_warns() {
+    let case = noisy_phantom(NeighbourUse::SecondPass, &compute());
+    assert_eq!(warns(&case), [true; 2]);
 }

@@ -218,9 +218,9 @@ pub fn strokes(d: Dims, of: &dyn Fn(u32, u32, u32) -> u8) -> Vec<([u32; 3], u8)>
 pub const HAIR_CLASSES: [&str; 4] = ["Particle", "Specimen", "Hair", "Background"];
 
 /// Rows of thin hairs on a specimen, with open air on the other side: the hairs lie along x between
-/// 60 and 200, 3 voxels across and 7 from middle to middle, so the gaps between them are background.
-/// A few bright particles lie in the specimen. Nothing of the scan is hard for one pass. A second
-/// pass that saw background in the open air only takes the gaps for hair. Gives the scan and the
+/// 60 and 200, 5 voxels across and 9 from middle to middle, so the gaps between them are background.
+/// A few bright particles lie in the specimen. The grey value tells all classes apart. A second pass
+/// that saw background in the open air only takes the gaps for hair. Gives the scan and the
 /// class (index in [`HAIR_CLASSES`]) of every voxel. Made for scans of 240 x 240 voxels.
 pub fn hairs(d: Dims, noise: i32) -> (Volume, Vec<u8>) {
     let mut grey = vec![0u8; d.voxels()];
@@ -246,11 +246,11 @@ fn hair_scene(x: u32, y: u32, z: u32) -> (i32, u8) {
     if x < 60 {
         return (150, 1);
     }
-    // The hairs, bent a little; each second layer is moved by half a gap.
+    // The hairs, bent a little; each second layer is moved by a third of the way.
     let bend = (3.0 * (x as f32 / 30.0).sin()).round() as i32;
-    let (row, layer) = (y as i32 + bend, z as i32 / 7);
-    let (a, b) = ((row + if layer % 2 == 0 { 0 } else { 3 }).rem_euclid(7) - 3, z as i32 % 7 - 3);
-    if x < 200 && (30..210).contains(&y) && a * a + b * b <= 2 {
+    let (row, layer) = (y as i32 + bend, z as i32 / 9);
+    let (a, b) = ((row + if layer % 2 == 0 { 0 } else { 3 }).rem_euclid(9) - 3, z as i32 % 9 - 3);
+    if x < 200 && (30..210).contains(&y) && a * a + b * b <= 5 {
         return (110, 2);
     }
     (30, 3)
@@ -258,7 +258,7 @@ fn hair_scene(x: u32, y: u32, z: u32) -> (i32, u8) {
 
 /// A few strokes as a user paints them on slice `z` of [`hairs`]: on particles, in the specimen,
 /// along hairs, and two for the background in the open air. `gaps`: some between the hairs too.
-/// `z % 7` should be 3, a slice through the middle of a layer of hairs.
+/// `z % 9` should be 3, a slice through the middle of a layer of hairs.
 pub fn hair_strokes(z: u32, gaps: bool) -> Vec<([u32; 3], u8)> {
     let mut out = Vec::new();
     let mut line = |from: [u32; 2], to: [u32; 2], half: u32, class: u8| {
@@ -284,8 +284,8 @@ pub fn hair_strokes(z: u32, gaps: bool) -> Vec<([u32; 3], u8)> {
     for y in [45, 73, 101, 129] {
         line([80, y], [130, y], 2, 2);
     }
-    line([215, 40], [215, 90], 3, 3);
-    line([225, 130], [225, 190], 3, 3);
+    line([228, 40], [228, 90], 3, 3);
+    line([228, 130], [228, 190], 3, 3);
     if gaps {
         for y in [52, 80, 108, 136] {
             line([140, y], [180, y], 2, 3);

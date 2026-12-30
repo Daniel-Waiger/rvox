@@ -68,7 +68,7 @@ mod second;
 mod session;
 mod smooth;
 
-pub use changes::{Changes, Move};
+pub use changes::{Changes, Move, not_checked};
 pub use check::{Confusion, FEW_STROKES, FEW_VOXELS, MAX_FOLDS, Score, plan_folds, stroke_groups};
 pub use compute::Compute;
 pub use grey::{GREY_LIMIT, GreyDifference, GreyProfile, grey_difference, grey_profile};

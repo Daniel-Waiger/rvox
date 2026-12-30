@@ -103,3 +103,18 @@ pub(crate) fn painted_apart(p: &Predictor, volume: &Volume, mask: Option<&BitMas
     }
     Ok(out)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rvox_core::{FeatureKind, FeatureSet, FeatureSpec};
+
+    #[test]
+    fn the_reach_follows_the_largest_scale() {
+        let set = |sigma_vox| FeatureSet { features: vec![FeatureSpec { kind: FeatureKind::Smoothed, sigma_vox }], ..Default::default() };
+        assert_eq!([1.0, 2.0, 5.2, 40.0].map(|s| reach(&set(s), None)), [2, 4, 11, MOST_REACH]);
+        let second = SecondPass { context: SecondPass::new_context(Neighbourhood::Volume3D), ..Default::default() };
+        // The context looks 2, 4 and 8 voxels far.
+        assert_eq!((reach(&set(2.0), Some(&second)), reach(&set(12.0), Some(&second))), (16, 24));
+    }
+}
