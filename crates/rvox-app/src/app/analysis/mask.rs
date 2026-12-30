@@ -7,6 +7,8 @@
 //!   objects". Until it is there, the slices show the plain threshold.
 //! * The mask in use ([`InUse`]) belongs to the loaded volume. The project keeps only its rule.
 
+mod cleanup;
+
 use super::super::{RvoxApp, Tab};
 use super::{Picture, Step, steps};
 use crate::palette;
@@ -34,6 +36,7 @@ const BARS: usize = 256;
 const DRAG_PIXELS: u64 = 2 << 20;
 /// Opacity of the kept voxels on a slice.
 const TINT: f32 = 0.5;
+const REMOVED: Color32 = Color32::from_rgb(255, 69, 87);
 /// A stored rule is run without a click when the scan has at most this many voxels: that takes
 /// less than about a second. The first number is for a plain threshold, the second with clean-up.
 const QUICK_VOXELS: [u64; 2] = [1 << 30, 1 << 26];
@@ -61,6 +64,8 @@ impl Key {
 pub(super) struct Built {
     key: Key,
     pub mask: Arc<BitMask>,
+    summary: Option<String>,
+    before_growth: Option<Arc<BitMask>>,
     /// Kept share of the voxels, 0 to 1.
     kept: f64,
     /// Why the clean-up was left out.
@@ -105,6 +110,8 @@ struct PaneKey {
     slice: SliceRef,
     volume: u64,
     what: What,
+    preview: bool,
+    only_removed: bool,
     step: u32,
     color: Color32,
 }
@@ -127,6 +134,7 @@ struct Bars {
 #[derive(Default)]
 pub(in crate::app) struct Screen {
     ui: MaskState,
+    cache: cleanup::Cache,
     bars: Option<Bars>,
     /// The thresholds of the method for a volume.
     thresholds: Option<(u64, ThresholdMethod, Vec<u32>)>,
@@ -376,7 +384,7 @@ pub(super) fn legend(app: &RvoxApp) -> (bool, String) {
 
 /// Make the mask of the whole scan in a thread.
 fn start(app: &mut RvoxApp, ctx: &egui::Context, rule: MaskRule, key: Key, then: Then) {
-    let (Some(volume), Some(histogram)) = (app.state.volume.clone(), app.state.histogram.clone()) else { return };
+    let Some(volume) = app.state.volume.clone() else { return };
     let s = &mut app.analysis.mask;
     if let Some(j) = s.job.as_mut().filter(|j| j.key == key) {
         // It is made already: now something waits for it.
@@ -392,16 +400,16 @@ fn start(app: &mut RvoxApp, ctx: &egui::Context, rule: MaskRule, key: Key, then:
     s.serial += 1;
     let serial = s.serial;
     let (tx, rx) = channel();
+    let cache = s.cache.clone();
     let (cancel, stage) = (CancelToken::new(), Arc::new(AtomicU8::new(0)));
     let (stop, report, ctx) = (cancel.clone(), stage.clone(), ctx.clone());
     std::thread::spawn(move || {
         let d = volume.dims();
         let job = rvox_session::Job::start(format!("mask of {} x {} x {} voxels, {}", d.x, d.y, d.z, rule.rule.text()));
-        let done = rvox_proc::build_mask(&volume, &rule.rule, Some(&histogram), &stop, &|s| {
+        let done = cache.build(&volume, key, serial, &stop, &|s| {
             report.store(s as u8, Ordering::Relaxed);
             ctx.request_repaint();
-        })
-        .map(|b| Built { key, kept: b.outcome.mask.fraction(), mask: Arc::new(b.outcome.mask), plain_because: b.plain_because, serial });
+        });
         match &done {
             Ok(b) => job.ok(format!("{:.1} % of the voxels kept", b.kept * 100.0)),
             Err(e) => job.failed(e),
@@ -457,7 +465,10 @@ fn act_with(app: &mut RvoxApp, ctx: &egui::Context, built: Arc<Built>, rule: Mas
 }
 
 fn put_in_force(app: &mut RvoxApp, built: Arc<Built>, stored: MaskRule, keep_rule: bool) {
-    let words = words_of(&stored.rule, built.key.range, built.kept);
+    let mut words = words_of(&stored.rule, built.key.range, built.kept);
+    if stored.rule.physical.is_some() {
+        words.push_str(&format!(", minimum {} loaded voxels", built.key.specks.max(1)));
+    }
     let s = &mut app.analysis.mask;
     if s.in_use.is_none() {
         s.only_inside = true;
@@ -503,6 +514,7 @@ fn follow(app: &mut RvoxApp, ctx: &egui::Context) {
     app.analysis.mask.home = home;
     let s = &mut app.analysis.mask;
     if other_volume {
+        s.cache = cleanup::Cache::default();
         s.ui.resolution_um = 0.0;
         s.stop();
         s.shown = None;
@@ -596,7 +608,7 @@ pub(super) fn prepare_slice(app: &mut RvoxApp, ctx: &egui::Context, volume: &Vol
     if !app.analysis.mask.painting {
         return;
     }
-    let Some((_, key)) = present(app) else { return };
+    let Some((_, key)) = present(app) else { app.analysis.mask.panes = Default::default(); return };
     let generation = app.state.volume_gen();
     let s = &mut app.analysis.mask;
     let whole = s.whole(&key).cloned();
@@ -612,13 +624,27 @@ pub(super) fn prepare_slice(app: &mut RvoxApp, ctx: &egui::Context, volume: &Vol
     }
     let color = palette::mask_color(palette::current());
     let pane = &mut s.panes[axis_slot(slice.axis)];
-    let now = PaneKey { slice, volume: generation, what, step, color };
+    let preview = s.ui.preview_removed && whole.as_ref().is_some_and(|b| b.summary.is_some()
+        && ((!key.holes && key.grow == 0) || b.before_growth.is_some()));
+    let only_removed = preview && s.ui.removed_only;
+    let now = PaneKey { slice, volume: generation, what, step, color, preview, only_removed };
     if pane.as_ref().is_some_and(|(k, _)| *k == now) {
         return;
     }
     let begun = Instant::now();
     let colors = (color, Color32::TRANSPARENT);
     let (pixels, size) = match whole.filter(|_| !key.is_plain()) {
+        Some(b) if preview => {
+            let filtered = b.before_growth.as_ref().unwrap_or(&b.mask);
+            let (mut pixels, size) = rvox_proc::range_slice(volume, slice.axis, slice.index, key.range, step, (REMOVED, Color32::TRANSPARENT));
+            let (kept, _) = rvox_proc::mask_slice(filtered, slice.axis, slice.index, step, (true, false));
+            for (pixel, keep) in pixels.iter_mut().zip(kept) {
+                if keep {
+                    *pixel = if only_removed { Color32::TRANSPARENT } else { color };
+                }
+            }
+            (pixels, size)
+        }
         Some(b) => rvox_proc::mask_slice(&b.mask, slice.axis, slice.index, step, colors),
         None => rvox_proc::range_slice(volume, slice.axis, slice.index, key.range, step, colors),
     };
