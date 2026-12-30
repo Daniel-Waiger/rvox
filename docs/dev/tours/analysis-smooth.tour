@@ -42,7 +42,7 @@ key Enter
 wait 0.5
 wheel region.panel.side 30 dur=0.5
 wait 1
-move win:0.75,0.99
+move win:0.5,0.044
 wait 0.5
 shot m09-smooth-before crop=region.slice pad=0 cursor=off
 
@@ -54,7 +54,7 @@ shot m09-smooth-list crop=region.window pad=0 cursor=off
 click text:"Smooth the result"
 wait settled
 wait 1
-move win:0.75,0.99
+move win:0.5,0.044
 wait 0.5
 shot m09-smooth-after crop=region.slice pad=0 cursor=off
 shot smooth-02-on caption=off cursor=off

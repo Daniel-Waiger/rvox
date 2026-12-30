@@ -595,6 +595,7 @@ The controls **Name**, **This slice** / **3-D ball**, **Uncertainty**, **Wipe li
 | <a id="train.class.add"></a>**Add class...** | Adds a class. |
 | <a id="train.class.rename"></a>**Rename** | Gives the active class a new name. |
 | <a id="train.class.remove"></a>**Remove** | Removes the active class and its painted voxels. The program asks first. |
+| <a id="train.class.propose"></a>**Propose classes...** | Opens the window [Propose classes](#propose). |
 | <a id="train.tool"></a>**Brush** / **Eraser** | The brush paints the active class. The eraser removes labels. A click on one of them also turns **Paint** on. |
 | <a id="train.brush"></a>**brush radius, voxels** | 0.5 to 60. `Shift` + wheel on the slice image changes it too. |
 | <a id="train.paint-in"></a>**This slice** / **3-D ball** | A flat disc on one slice, or a ball through several slices. |
@@ -638,6 +639,72 @@ The classes have a function in the count:
 
 - The objects to count are the voxels of one class. You choose it with [Count the class](#count.class). You can give your classes any names.
 - A class with "specimen" in its name gives the surface area of the specimen.
+
+<a id="propose"></a>
+### Propose classes
+
+**In short:** The program finds groups of voxels that look alike. You do not paint anything. You name the groups, use them as classes, and then correct them with the brush.
+
+**Details**
+
+Use it at the start of the work on a scan, when you do not know yet which classes the scan has.
+
+![The window Propose classes and a slice with one colour for each group](img/09/propose-groups.jpg)
+
+*Five groups of the built-in phantom. Group 1 is the air. Group 3 is only the border between the other parts.*
+
+1. Open the step **2 Train** and click **Propose classes...**. The window opens.
+2. Set **Number of groups**. Choose one or two more than you expect.
+3. Click **Propose**. The program colours the slice and fills the table. This takes some seconds.
+4. Move to other slices. The program colours them too.
+5. Click the numbers of two groups that are one material. Click **Merge**.
+6. Type a name for each group. Clear **Use as class** for a group that you do not want.
+7. Click **Use as classes**. The program makes the classes and paints a few voxels of each.
+8. Correct the labels with the brush and the eraser. Then click **Train now**.
+
+![The same slice after a merge, with names in the table](img/09/propose-merged.jpg)
+
+*Groups 2 and 3 are one group now. The groups have names.*
+
+| Control | Function |
+|---|---|
+| <a id="propose.k"></a>**Number of groups** | 2 to 8. The start value is 4. |
+| <a id="propose.use"></a>**Use** | **Features ticked in Advanced**: the [features](#train.features) of the classifier. **Grey value only**: the smoothed grey value. |
+| <a id="propose.inside"></a>**Only inside the mask** | Shows when the scan has a [mask](#mask.use). On: the program looks at the voxels of the mask only, and the other voxels get no group. |
+| <a id="propose.run"></a>**Propose** | Finds the groups. The work never starts by itself. Your classes and your labels do not change. |
+| <a id="propose.cancel"></a>**Cancel** | Stops the work. |
+| <a id="propose.group"></a>**Group** | The number and the colour. Group 1 is the darkest. Click a number to select the group for **Merge**. |
+| <a id="propose.share"></a>**Share** | The share of the voxels in this group. It comes from a random sample, so it can be wrong by about 1 %. |
+| <a id="propose.grey"></a>**Mean grey** | The mean grey value of the group, as stored in the scan. |
+| <a id="propose.name"></a>**Name** | The name of the class. When you type the name of a class that you have, the group adds its labels to that class. |
+| <a id="propose.tick"></a>**Use as class** | Only groups with a tick become classes. |
+| <a id="propose.merge"></a>**Merge** | Puts the selected groups into one. You cannot undo a merge. Click **Propose again** to start again. |
+| <a id="propose.show"></a>**Colour the slices** | Off: shows the plain slice. |
+| <a id="propose.show3d"></a>**Show in 3D** | Gives each voxel of the scan its group and colours the 3D view. |
+| <a id="propose.use-as-classes"></a>**Use as classes** | Makes the classes and paints the labels. The program does not train. |
+
+![The 3D view with the groups Specimen, Shell and Dense ball](img/09/propose-3d.jpg)
+
+*The groups in 3D, without the background. The groups are not classes, so you cannot export them.*
+
+**The labels.** The program does not paint all voxels of a group. It selects at most 100 places for each group: 30 in the slice that you see, and 70 in the other slices. At each place it paints a spot of at most 13 voxels. The places are random, but only where a voxel clearly belongs to its group. Voxels that you painted before do not change. One click on **Undo** removes all these labels.
+
+![A slice with small spots of labels in four colours](img/09/propose-labels.jpg)
+
+*The new classes and their labels, before the training.*
+
+**The classes.** The groups replace the three first classes when you did not paint, rename or train anything yet. After that, the groups are added to your classes.
+
+**What is stored.** With a project, the program keeps the groups with the scan. They show again when you open the window. Without a project, they stay until you open another scan or close the program.
+
+NOTE: The groups are a start, not a result. A group is not a class until you check it.
+
+- The groups follow the grey value and the texture. They do not know what a thing is. Two materials that look the same are in one group.
+- A border between a dark and a bright part has middle grey values. It can be a group of its own, or a part of a third material. Merge it, or clear its tick and paint the border yourself.
+- A material with very few voxels gets a group only when its grey value is far from all others.
+- The [mask](#analysis.mask) helps. Without the air, all groups are for the specimen.
+
+The method is e-means, a fast form of k-means (Bessa and others, 2026). It looks at 262 144 random voxels. The same scan and the same settings give the same groups.
 
 <a id="train.features"></a>
 ### Features
@@ -1385,6 +1452,7 @@ The column **p (Holm)** corrects each p-value for the number of pairs. Use that 
 ## Limits
 
 - The scans of one project must have the same grey scale. The classifier uses the stored grey values. Reconstruct all scans of a project with the same settings. The program [warns](#train.grey) when they differ, but it does not correct them.
+- [Proposed classes](#propose) follow the grey value and the texture only. Check each group before you use it.
 - A mask is a threshold for the whole scan. It cannot follow grey values that change from one side of the scan to the other.
 - There are no regions of a specimen. The column **Region** of the object table is empty.
 - The shape limits use two simple measures. They cannot tell every shape apart.

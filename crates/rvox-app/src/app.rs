@@ -2248,6 +2248,9 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
     }
     let options = eframe::NativeOptions { viewport, wgpu_options: wgpu_configuration(backend), ..Default::default() };
     let cli2 = cli.clone();
+    if tour_run {
+        tour::watchdog::start(tour::watchdog::Limits::new(cli.tour_timeout));
+    }
     eframe::run_native("RVox", options, Box::new(move |cc| Ok(Box::new(RvoxApp::new(cc, &cli2, settings)))))
         .map_err(|e| anyhow!("the window could not be created: {e}. Run `rvox diagnostics` to check the graphics setup."))?;
     match tour::outcome() {

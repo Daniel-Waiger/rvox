@@ -835,3 +835,85 @@ switch that acts like one); a second card of another model; 16-bit data in the w
 several scans in the window (the session tests cover it); a real mouse during Live update. In the tests the
 two passes were not worse than one, but a second pass can learn surroundings that another scan does
 not have; no test shows how much that costs.
+
+
+## 24. Propose classes, and tours that end (2026-12-30, version 0.4.0)
+
+"Propose classes" of the layout brief: RVox finds groups of voxels that look alike, without painting; the user
+names, merges and takes them as classes with a few labels, corrects with the brush, and trains. Manual:
+chapter 9, "Propose classes". Formulas: `analysis-math.md`, "Proposed classes".
+
+| Part | Where |
+|---|---|
+| e-means, Lloyd to compare with, random generator | crate `rvox-cluster` |
+| Sample, standardise, cluster, choose labels | `rvox-train/src/propose.rs` (`propose`, `seed_voxels`) |
+| `Proposal` (the stored file), merge, the rule "nearest centre" | `rvox-train/src/groups.rs` |
+| The rule on the card, for slices and whole scans | `rvox-train/src/scan/centres.wgsl`, `ScanForest::of_centres`, `Predictor::of_groups` |
+| Window (no files, no threads) | `rvox-ui-analysis/src/propose.rs` |
+| State, threads, colours, groups to classes, storage | `rvox-app/src/app/analysis/train/propose.rs` |
+| 3-D view | `predict3d.rs`: `Source::Groups`; `predict3d/job.rs`: `Rule::Groups` |
+
+How it works:
+
+- **The algorithm** is e-means (arXiv:2611.09501, code in faiss `contrib/e_means`, MIT; notice in
+  `THIRD-PARTY-LICENSES`, which the package script adds to the licences of the download). It is a new
+  implementation of the plain form with revival by cost and the closing pass. The constants are those of the
+  `main` branch of faiss on 2026-12-30 (README). The released package 1.16.1 has older constants for the batch and the
+  step, and the tables of the paper have others again.
+- **Proof.** `rvox-cluster/tests/reference.rs` holds results of the original Python code on five data sets (its
+  random numbers were replaced by our generator, nothing else): the same revivals and relabelled rows, centres equal
+  to 5e-6. `tests/against_lloyd.rs`: the median loss is that of Lloyd with k-means++ to 3 %.
+- **Sample.** 262 144 voxels from 2048 blocks of 16 x 16 x 16 at random places of the scan or the mask; fixed seed.
+- **Weights.** Each channel is divided by its standard deviation; then all features but "Smoothed" count a quarter.
+  With equal weights the few border voxels took a group and two materials fell together: 50 to 94 % of the voxels
+  right on six synthetic scenes, 89 to 99.7 % with a quarter.
+- **Eight starts**, the best stays: with 4 groups a single start ended at 3 times the loss in 1 of 10 runs.
+- **Labels.** At most 100 spots of at most 13 voxels for each group, 30 of them in the shown slice, from the clearer
+  half of its voxels. One Undo step.
+- **Classes.** The groups take the place of the three first classes only when nothing was painted, renamed or trained,
+  in this scan or in another one of the project: label numbers of other scans must keep their class. Else they are added.
+- **Storage.** `labels/<scan>.proposal.json`. Nothing in `project.json`, so older projects and versions are not touched.
+- The colours are not stored: they are those that the classes of the groups will get, from the palette in force.
+- The groups cannot be exported or counted: a group is not a class until the user checks it.
+
+Measured on a synthetic scan of 1024^3 voxels, 8 bit (`propose_speed 1024 1024 1024 [heavy]`), 4 groups:
+
+| | One card | Two cards |
+|---|---|---|
+| Proposal, 4 feature values | 2.5 s | 1.5 s |
+| First coloured slice, from the click | 2.6 s | 1.6 s |
+| Groups of the whole scan, to a file | 2.9 s | 1.9 s |
+| Proposal, 21 feature values | 7.5 s | 4.4 s |
+| Groups of the whole scan, 21 feature values | 6.8 s | 4.4 s |
+
+In the window, with the phantom of 1024^3 voxels: 1.8 s from the click to the table with two cards, 2.7 s with one;
+"Show in 3D" 1.5 to 1.6 s with either.
+
+e-means alone, 262 144 rows of 4 values, one thread: 0.09 to 0.15 s for 2 to 8 groups; eight starts on eight threads
+0.15 s. The original Python code took 0.42 s for 4 groups on rows of the same kind. Lloyd with k-means++ (our code, one thread) took 0.02 s for 2
+groups, 0.12 s for 4 and 1.06 s for 8: e-means is slower for 2 or 3 groups, equal for 4 and 7 times as fast for 8.
+The features take most of the time, so this choice does not decide the speed of the button.
+
+**Waiting for the card in the window.** With vertical sync (`Fifo`, the eframe default) a frame's submission waits
+on the card for a free picture of the window, and wgpu chains every later submission to it. So a wait for any work
+lasts until the next pictures are on the screen: about 30 ms for a blocking wait and 90 ms in the polling loop of
+`scan/card.rs` on the build server (Remote Desktop), 0.2 ms with `Mailbox` or `Immediate` in a trial. Rule: **submit all
+tiles, then wait once** (`Predictor`: `batches`, at most 256 MiB on the card for a run of tiles; `GpuForest::read_many`;
+`CardForest::labels` and `votes`). `examples/slice_speed` shows the cost without a window, by keeping other work on the
+card. In the window, a slice of 1238 x 1238 voxels: one pass 3.3 to 0.35 s, smoothed 9.2 to 0.6 s.
+
+Still one wait for each tile: the features of the strokes for a second pass (`card.context`, "train the second pass"
+3.0 s, 0.8 s with `Mailbox`), and each exported frame (`renderer.rs`, not measured). A present mode that does not
+block would help every such place; it was not changed, because it needs a check of what the adapter offers and then
+draws as often as it is asked.
+
+**Tours that end.**
+
+- A tour that failed in `wait target` left the program running: it asked for one more frame to close the window, and
+  that frame did not come. This was not a matter of the Remote Desktop session: it happened in both of two tries, on a
+  window in plain sight. The run of 8.5 hours failed in exactly that way (its log has the error at 00:49 and the end at 09:23,
+  when the reconnected session drew the window). The window is now closed in the frame of the failure.
+- `app/tour/watchdog.rs` ends the process when that does not work, and `--tour-timeout` limits every tour.
+  `tour-scripting.md`, "The end of a tour", says what is known of minimised and disconnected windows.
+- Tours put the pointer on the tab bar (`win:0.5,0.044`), not on the load statistics of the status bar, whose
+  tooltip could get into a picture.

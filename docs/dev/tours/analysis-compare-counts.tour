@@ -22,7 +22,7 @@ click text:"Classifier, else picked (mixed)"
 wait 3
 shot counts-mixed caption=off cursor=off
 # Manual pictures (the "m09-" shots) go to docs/manual/img/09 without that prefix.
-move win:0.75,0.99
+move win:0.5,0.044
 wait 0.5
 shot m09-compare-mixed cursor=off
 

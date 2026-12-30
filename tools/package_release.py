@@ -215,6 +215,8 @@ def third_party(out):
             lines += ["(This library ships no licence file. Its licence is named above;", " the standard text of that licence applies.)", ""]
         for f in files:
             lines += [f"--- {f.name} ---", f.read_text(encoding="utf-8", errors="replace").strip(), ""]
+    # Published code of others that parts of our source follow.
+    lines += [(ROOT / "THIRD-PARTY-LICENSES").read_text(encoding="utf-8").strip(), ""]
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(out.name, len(third), "libraries,", out.stat().st_size // 1024, "KB;", len(missing), "without a licence file")
     return missing

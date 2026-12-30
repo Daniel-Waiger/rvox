@@ -5,6 +5,14 @@
       "date": "2026-12-29",
       "items": [
         {
+          "title": "Propose classes: a start without painting",
+          "text": [
+            "Step 2, Train: RVox finds groups of voxels that look alike and colours the slices and the 3D view.",
+            "Merge and name them, then use them as classes with a few labels. You correct and train as before.",
+            "Groups follow grey value and texture, not meaning. The method is e-means (2026)."
+          ]
+        },
+        {
           "title": "Second pass: classes that their surroundings tell apart",
           "text": [
             "Use the neighbours: Second pass learns again from the first result around each voxel.",
@@ -63,6 +71,12 @@
           "text": [
             "View > Palette: Standard, Colour-blind safe, High contrast and Grey only.",
             "Yellow is only for warnings, and each warning has a sign and a text."
+          ]
+        },
+        {
+          "title": "The prediction of a slice comes much sooner",
+          "text": [
+            "On large slices it takes less than a second where it took several. Live update follows."
           ]
         }
       ]

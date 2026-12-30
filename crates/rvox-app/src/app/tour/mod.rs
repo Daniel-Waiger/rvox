@@ -12,6 +12,7 @@ mod motion;
 mod overlay;
 pub mod script;
 mod target;
+pub mod watchdog;
 
 use super::{RvoxApp, Tab};
 use crate::cli::Cli;
@@ -24,6 +25,11 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 use target::{SidecarEntry, TargetSource, crop_box, reading_order, resolve_point, resolve_rect, sidecar_entries};
 
+/// A tour fails when the window runs without being drawn for this long, and at least this many
+/// times. The controls of the script are only there when the window is drawn.
+const NOT_DRAWN: std::time::Duration = std::time::Duration::from_secs(20);
+const NOT_DRAWN_FRAMES: u32 = 10;
+
 /// Result of the tour, read by `run()` after the window closed.
 static OUTCOME: Mutex<Option<Result<(), String>>> = Mutex::new(None);
 
@@ -33,6 +39,8 @@ pub fn outcome() -> Option<Result<(), String>> {
 }
 
 fn set_outcome(r: Result<(), String>) {
+    // From here on the program has a short time to end by itself.
+    watchdog::ended(r.as_ref().err().map(String::as_str));
     if let Ok(mut o) = OUTCOME.lock()
         && o.is_none()
     {
@@ -285,6 +293,8 @@ pub struct Tour {
     rec_paused: bool,
     captured_frame: u64,
     keep_every: Option<u64>,
+    /// The last frame that the window drew, and the calls of [`Tour::frame`] since then.
+    drawn: (Instant, u32),
     finished: bool,
     close_sent: bool,
 }
@@ -337,6 +347,7 @@ impl Tour {
             rec_paused: false,
             captured_frame: 0,
             keep_every: cli.tour_frames,
+            drawn: (Instant::now(), 0),
             finished: false,
             close_sent: false,
         })
@@ -381,6 +392,11 @@ impl Tour {
 
     fn frame(&mut self, app: &mut RvoxApp, ctx: &Context, raw: &mut egui::RawInput) {
         self.frame += 1;
+        watchdog::beat(|| format!("line {} (`{}`)", self.cur_line, self.cur_src));
+        self.drawn.1 += 1;
+        if !self.finished && self.drawn.1 > NOT_DRAWN_FRAMES && self.drawn.0.elapsed() > NOT_DRAWN {
+            self.fail(format!("the window was not drawn for {} s (is the Remote Desktop session disconnected?)", NOT_DRAWN.as_secs()));
+        }
         ctx.set_pixels_per_point(1.0);
         raw.events.retain(|e| !is_user_input(e));
         raw.hovered_files.clear();
@@ -408,26 +424,32 @@ impl Tour {
         if !self.ready {
             self.check_size(ctx);
         }
-        if self.finished {
-            if !self.close_sent {
-                self.close_sent = true;
-                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-            }
-        } else if self.ready {
+        if self.ready && !self.finished {
             self.slice_geom = slice_geometry(app);
             self.calm = false;
             self.tick(app, ctx, &mut ev);
         }
+        self.close_when_finished(ctx);
         if ev.is_empty() { self.idle_frames += 1 } else { self.idle_frames = 0 }
         raw.events.extend(ev);
         self.repaint(ctx);
+    }
+
+    /// Close the window in the frame in which the tour failed: nothing says that there will be another
+    /// one. (A tour that failed while it waited for a control was left running for hours: the next
+    /// frame that it had asked for never came, until something else drew the window again.)
+    fn close_when_finished(&mut self, ctx: &Context) {
+        if self.finished && !self.close_sent {
+            self.close_sent = true;
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        }
     }
 
     /// Ask for the next frame. A person who waits for a control to appear does not move the
     /// mouse, and the window then draws only now and then. Drawing without a pause would hold
     /// up background work that shares the graphics card with the window.
     fn repaint(&self, ctx: &Context) {
-        if self.calm && (self.rec.is_none() || self.rec_paused) {
+        if self.calm && !self.finished && (self.rec.is_none() || self.rec_paused) {
             ctx.request_repaint_after(std::time::Duration::from_millis(100));
         } else {
             ctx.request_repaint();
@@ -986,6 +1008,7 @@ impl Tour {
         if ctx.will_discard() {
             return;
         }
+        self.drawn = (Instant::now(), 0);
         self.texts = Arc::new(scan_texts(ctx));
         self.record_regions(app, ctx);
         let screen = self.screen;
@@ -1017,9 +1040,8 @@ impl Tour {
             overlay::paint_cursor(&p, self.pos, self.down.iter().any(|d| *d));
         }
         self.request_captures(ctx);
-        if !self.finished {
-            self.repaint(ctx);
-        }
+        // Also after the end: the window closes in a frame.
+        self.repaint(ctx);
     }
 
     /// Regions the application does not record itself: windows, menu buttons, tab buttons, panes.
@@ -1037,6 +1059,7 @@ impl Tour {
             ("crop-save", "crop_save"),
             ("crop-done", "crop_done"),
             ("load-options", "Load options"),
+            ("propose", rvox_ui_analysis::PROPOSE_TITLE),
         ] {
             // egui makes the id of a window from the text of its title atoms; the crop windows set
             // their own id.
@@ -1169,6 +1192,32 @@ pub fn end_ui(app: &mut RvoxApp, ctx: &Context) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_tour_that_fails_closes_the_window_in_the_same_frame() {
+        use clap::Parser;
+        let dir = tempfile::tempdir().unwrap();
+        let script = dir.path().join("a.tour");
+        std::fs::write(&script, "wait target text:\"never there\"\n").unwrap();
+        let cli = Cli::parse_from(["rvox", "--tour", script.to_str().unwrap(), "--tour-out", dir.path().to_str().unwrap()]);
+        assert_eq!(cli.tour_timeout, watchdog::DEFAULT_TIMEOUT);
+        let mut tour = Tour::from_cli(&cli).unwrap();
+        let ctx = Context::default();
+        let commands = |tour: &mut Tour| {
+            // As the window calls it: before the pass of the frame.
+            tour.close_when_finished(&ctx);
+            let mut out = ctx.run_ui(Default::default(), |_| {});
+            out.textures_delta.clear();
+            out.viewport_output.values().flat_map(|v| v.commands.clone()).filter(|c| *c == egui::ViewportCommand::Close).count()
+        };
+        assert_eq!(commands(&mut tour), 0);
+        // What the frame of a failed wait leaves behind. (`fail` itself would set the outcome of the
+        // whole test program.)
+        tour.calm = true;
+        tour.finished = true;
+        assert_eq!(commands(&mut tour), 1);
+        assert_eq!(commands(&mut tour), 0, "once");
+    }
 
     #[test]
     fn section_keys() {

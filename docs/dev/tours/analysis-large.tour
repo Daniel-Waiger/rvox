@@ -29,7 +29,7 @@ click train.feature.smoothed
 click train.feature.blob
 wait 0.5
 shot large-01-features caption=off cursor=off
-move win:0.75,0.99
+move win:0.5,0.044
 wait 0.5
 shot m09-features-large crop=train.features,train.feature.smoothed,train.features-on pad=10 cursor=off
 wheel region.panel.side 30 dur=0.5

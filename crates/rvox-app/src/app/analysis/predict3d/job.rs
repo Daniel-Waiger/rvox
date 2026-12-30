@@ -8,7 +8,7 @@ use rvox_core::{BitMask, Block, BlockU8, CancelToken, Dims, LabelReduction, Pixe
 use std::sync::Arc;
 use std::sync::atomic::AtomicU32;
 use rvox_labels::DenseReader;
-use rvox_train::{Compute, Focus, Inside, Predictor, ScanRequest, ScanRun, Show, classify_scan_inside};
+use rvox_train::{Compute, Focus, Inside, Predictor, Proposal, ScanRequest, ScanRun, Show, classify_scan_inside};
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, sync_channel};
 
@@ -27,10 +27,17 @@ impl Drop for LabelFile {
     }
 }
 
+/// What gives each voxel its label.
+pub enum Rule {
+    Classifier(Box<PixelClassifier>),
+    /// The groups of "Propose classes", for the voxel size of the volume.
+    Groups(Box<Proposal>),
+}
+
 /// Everything that a run needs, owned by its thread.
 pub struct Work {
     pub volume: Volume,
-    pub classifier: PixelClassifier,
+    pub rule: Rule,
     pub compute: Compute,
     /// The label file: voxel value = class number (class index + 1), 0 = not classified.
     pub path: PathBuf,
@@ -53,9 +60,14 @@ pub struct Work {
 pub fn classify(work: Work, cancel: &CancelToken, progress: &Progress) -> Result<ScanRun> {
     // "Run on all" waits while this runs: one run over a whole scan at a time.
     let _running = Running::start();
-    let voxel = work.volume.spacing_um().into_iter().fold(f64::INFINITY, f64::min);
-    let classifier = at_voxel_size(&work.classifier, voxel);
-    let predictor = Predictor::new(&classifier, &with_all_cards(work.compute), feature_window())?;
+    let compute = with_all_cards(work.compute);
+    let predictor = match &work.rule {
+        Rule::Classifier(c) => {
+            let voxel = work.volume.spacing_um().into_iter().fold(f64::INFINITY, f64::min);
+            Predictor::new(&at_voxel_size(c, voxel), &compute, feature_window())?
+        }
+        Rule::Groups(p) => Predictor::of_groups(p, &compute, feature_window())?,
+    };
     if let Some(folder) = work.path.parent() {
         std::fs::create_dir_all(folder).map_err(|e| rvox_core::Error::io(folder, e))?;
     }

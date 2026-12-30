@@ -11,6 +11,7 @@ mod check;
 mod files;
 pub(super) mod grey;
 mod overlay;
+mod propose;
 pub(super) mod setup;
 
 use super::super::RvoxApp;
@@ -137,6 +138,8 @@ pub(in crate::app) struct Screen {
     /// What `others` was read for: project scan and change counter.
     others_for: Option<(Option<Target>, u64)>,
     others_generation: u64,
+    /// "Propose classes".
+    propose: propose::Propose,
     /// Scores on held-out strokes and on another scan.
     checks: check::Checks,
     /// Whether the open scan has the grey scale of the training scans.
@@ -193,6 +196,7 @@ impl Default for Screen {
             others: Vec::new(),
             others_for: None,
             others_generation: 0,
+            propose: Default::default(),
             checks: Default::default(),
             grey: Default::default(),
             worker: Worker::default(),
@@ -217,14 +221,18 @@ impl Screen {
         let o = ui.opacity;
         let above = pane.labels_texture(slice).filter(|_| ui.show_labels).map(|texture| OverlayLayer { texture, opacity: (2.0 * o).min(1.0) });
         let prediction = if ui.show_uncertainty { (1.6 * o).min(1.0) } else { 0.8 * o };
-        let below = pane
-            .prediction_texture(slice)
-            .filter(|_| ui.show_prediction || ui.show_uncertainty)
-            .map(|texture| OverlayLayer { texture, opacity: prediction });
+        let groups = self.propose.is_shown();
+        let below = if groups {
+            // The groups of a proposal take the place of the classes.
+            self.propose.texture(slice).map(|texture| OverlayLayer { texture, opacity: 0.8 * o })
+        } else {
+            let shown = ui.show_prediction || ui.show_uncertainty;
+            pane.prediction_texture(slice).filter(|_| shown).map(|texture| OverlayLayer { texture, opacity: prediction })
+        };
         let brush = self.paint_on.then(|| Brush { radius: ui.brush_radius, erase: ui.tool == BrushTool::Eraser });
         // The line stays while the prediction of a new slice is on its way.
-        let wipe = (ui.wipe && (ui.show_prediction || ui.show_uncertainty)).then(|| self.wipe[axis_slot(slice.axis)]);
-        let note = self.note(slice).filter(|_| below.is_some());
+        let wipe = (ui.wipe && (groups || ui.show_prediction || ui.show_uncertainty)).then(|| self.wipe[axis_slot(slice.axis)]);
+        let note = self.note(slice).filter(|_| below.is_some() && !groups);
         SlicePaint { below, above, brush, wipe, note }
     }
 
@@ -305,6 +313,7 @@ impl Screen {
         self.predicting = None;
         self.training_ui.live_update = false;
         self.training_ui.score_scan = None;
+        self.propose.close();
         self.checks = Default::default();
         self.model_input = 0;
         self.held = false;
@@ -895,6 +904,8 @@ impl Screen {
                 self.setup_changed();
                 self.labels_changed();
             }
+            // The caller opens the window.
+            ClassifierAction::Propose => {}
             ClassifierAction::Undo => {
                 if session.labels_mut().undo() {
                     self.labels_changed();
@@ -989,7 +1000,7 @@ impl Screen {
             groups,
             message: self.message.clone(),
             strokes_not_trained: self.strokes_not_trained(),
-            busy: self.training.is_some() || self.second_due || self.second_training.is_some() || self.predicting.is_some(),
+            busy: self.training.is_some() || self.second_due || self.second_training.is_some() || self.predicting.is_some() || self.propose.is_colouring(),
             run: self.run_view(session),
             neighbours: session.neighbours().mode,
             radius: session.neighbours().radius,
@@ -1054,6 +1065,7 @@ fn classifier_key(app: &RvoxApp) -> Option<(String, u32, String)> {
 
 /// Save the work of the open scan; report a failure in the status bar.
 fn save_now(app: &mut RvoxApp) {
+    propose::save(app);
     match app.analysis.train.save() {
         Ok(true) => app.analysis.touch(),
         Ok(false) => {}
@@ -1204,7 +1216,8 @@ pub(in crate::app) fn poll(app: &mut RvoxApp, ctx: &egui::Context) {
         let (scans, compute) = (other_scans_to_load(app), super::compute(app));
         app.analysis.train.train_second(scans, &compute);
     }
-    if app.shows_slices() {
+    propose::poll(app, ctx);
+    if app.shows_slices() && !app.analysis.train.propose.is_shown() {
         let slices = if app.slice.is_ortho() { ORTHO_PANES.map(|a| app.slice.slice_of(a)).to_vec() } else { vec![app.slice.slice_ref()] };
         let gpu = super::compute(app);
         app.analysis.train.predict_next(slices, || gpu);
@@ -1366,9 +1379,13 @@ fn classes_part(app: &mut RvoxApp, ui: &mut egui::Ui) {
     if let Some(action) = classifier_panel(ui, &view, &mut train.classifier_ui, &mut train.paint_on) {
         // Removing a class renumbers the labels: they are written with the new list at once.
         let renumbers = matches!(action, ClassifierAction::RemoveClass(_));
+        let proposes = action == ClassifierAction::Propose;
         train.classifier_action(action);
         if renumbers {
             save_now(app);
+        }
+        if proposes {
+            propose::open(app);
         }
     }
     if let Some(text) = saved {
@@ -1579,6 +1596,7 @@ pub(in crate::app) fn prepare_slice(app: &mut RvoxApp, ctx: &egui::Context, volu
     let pane = &mut train.panes[plane];
     pane.refresh_labels(ctx, plane, slice, session.labels(), session.classes(), (train.labels_rev, train.colour_rev));
     pane.refresh_prediction(ctx, plane, slice, session.classes(), train.classifier_ui.show_uncertainty, train.colour_rev);
+    train.prepare_groups(ctx, slice);
 }
 
 /// After a slice was shown: apply brush strokes, the class keys and the brush size change.
@@ -1605,7 +1623,9 @@ pub(in crate::app) fn after_slice(app: &mut RvoxApp, out: &SliceViewOutput, _vol
 }
 
 /// Dialogs.
-pub(in crate::app) fn windows(_app: &mut RvoxApp, _ctx: &egui::Context) {}
+pub(in crate::app) fn windows(app: &mut RvoxApp, ctx: &egui::Context) {
+    propose::window(app, ctx);
+}
 
 /// The program closes.
 pub(in crate::app) fn on_exit(app: &mut RvoxApp) {

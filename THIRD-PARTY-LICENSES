@@ -1,0 +1,42 @@
+Third-party notices for the source code of RVox
+===============================================
+
+The licence texts of the libraries (Rust crates) in the program are not in this file:
+tools/package_release.py collects them, with the text below, into THIRD-PARTY-LICENSES.txt of the
+download.
+
+This file names published code of others that parts of the source code of RVox follow closely. No
+file of it is included and no library of it is linked.
+
+==============================================================================
+Faiss, contrib/e_means ("e-means")
+Licence: MIT
+Source:  https://github.com/facebookresearch/faiss/tree/main/contrib/e_means
+
+crates/rvox-cluster/src/emeans.rs is a new implementation in Rust of the plain e-means algorithm. It
+follows the paper "e-means: outperforming k-means (in one-tenth the epochs)" (Bessa, Mazaré,
+Szilvasy, Cabannes, Touvron, Picard, Douze, Jégou, arXiv:2611.09501, 2026) and the Python and C++ code
+of its authors in Faiss, with their constants. crates/rvox-cluster/tests/reference.rs holds numbers
+that their code gave.
+
+MIT License
+
+Copyright (c) Facebook, Inc. and its affiliates.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

@@ -14,7 +14,7 @@ pub fn machine() -> Machine {
 }
 
 #[cfg(windows)]
-pub use windows::{install_exception_handler, local_offset_millis, stack_addresses, total_memory};
+pub use windows::{end_process, install_exception_handler, local_offset_millis, stack_addresses, total_memory};
 #[cfg(windows)]
 use windows::os_name;
 
@@ -32,13 +32,18 @@ mod other {
     pub(super) fn os_name() -> String {
         format!("{} {}", std::env::consts::OS, std::env::consts::ARCH)
     }
+    /// End this process at once.
+    pub fn end_process(code: i32) -> ! {
+        std::process::exit(code)
+    }
+
     pub fn stack_addresses() -> Vec<String> {
         Vec::new()
     }
     pub fn install_exception_handler(_log: &std::fs::File) {}
 }
 #[cfg(not(windows))]
-pub use other::{install_exception_handler, local_offset_millis, stack_addresses, total_memory};
+pub use other::{end_process, install_exception_handler, local_offset_millis, stack_addresses, total_memory};
 #[cfg(not(windows))]
 use other::os_name;
 
@@ -107,12 +112,23 @@ mod windows {
         fn SetThreadStackGuarantee(bytes: *mut u32) -> i32;
         fn WriteFile(h: *mut c_void, data: *const u8, len: u32, written: *mut u32, overlapped: *mut c_void) -> i32;
         fn FlushFileBuffers(h: *mut c_void) -> i32;
+        fn GetCurrentProcess() -> *mut c_void;
+        fn TerminateProcess(h: *mut c_void, code: u32) -> i32;
     }
 
     #[link(name = "ntdll")]
     unsafe extern "system" {
         fn RtlGetVersion(v: *mut OsVersionInfo) -> i32;
         fn RtlCaptureStackBackTrace(skip: u32, count: u32, frames: *mut *const c_void, hash: *mut u32) -> u16;
+    }
+
+    /// End this process at once. The ordinary way out runs the code of every library first, and
+    /// that can wait for the thread that hangs.
+    pub fn end_process(code: i32) -> ! {
+        // SAFETY: `GetCurrentProcess` gives a constant that stands for this process and needs no
+        // closing; `TerminateProcess` takes no pointer.
+        unsafe { TerminateProcess(GetCurrentProcess(), code as u32) };
+        std::process::exit(code)
     }
 
     pub fn local_offset_millis() -> i64 {

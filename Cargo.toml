@@ -30,6 +30,7 @@ rvox-ui-slice = { path = "crates/rvox-ui-slice" }
 rvox-ui-help = { path = "crates/rvox-ui-help" }
 rvox-features = { path = "crates/rvox-features" }
 rvox-features-gpu = { path = "crates/rvox-features-gpu" }
+rvox-cluster = { path = "crates/rvox-cluster" }
 rvox-forest = { path = "crates/rvox-forest" }
 rvox-labels = { path = "crates/rvox-labels" }
 rvox-update = { path = "crates/rvox-update" }
