@@ -321,13 +321,31 @@ impl GpuForest {
     /// Copy the first `len` values of a GPU buffer to the CPU. Blocks until they are there.
     fn read_back<T: Pod>(&self, source: &wgpu::Buffer, len: usize) -> Result<Vec<T>> {
         // Formula: bytes = number of values * bytes of one value (4 for f32, 1 for a label).
-        let bytes = (len * size_of::<T>()) as u64;
+        let bytes = self.read_many(&[(source, (len * size_of::<T>()) as u64)])?;
+        Ok(bytes.first().map_or_else(Vec::new, |b| bytemuck::pod_collect_to_vec(b)))
+    }
+
+    /// Copy the starts of several buffers to the CPU with one wait. `sources`: each buffer (usage
+    /// `COPY_SRC`) and the number of its bytes that are wanted, a multiple of 4. Blocks until they
+    /// are there.
+    ///
+    /// Read the results of many tiles with one call: in a program that draws a window with vertical
+    /// sync, each wait can last until the next picture is on the screen.
+    pub fn read_many(&self, sources: &[(&wgpu::Buffer, u64)]) -> Result<Vec<Vec<u8>>> {
+        let total = sources.iter().map(|s| s.1).sum::<u64>();
+        if total == 0 {
+            return Ok(vec![Vec::new(); sources.len()]);
+        }
         let (staging, submission) = scoped(&self.device, "could not copy the result", || {
             let usage = wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ;
-            let staging = new_buffer(&self.device, "rvox forest readback", bytes, usage);
+            let staging = new_buffer(&self.device, "rvox forest readback", total, usage);
             let mut encoder =
                 self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("rvox forest readback") });
-            encoder.copy_buffer_to_buffer(source, 0, &staging, 0, bytes);
+            let mut at = 0;
+            for &(source, bytes) in sources {
+                encoder.copy_buffer_to_buffer(source, 0, &staging, at, bytes);
+                at += bytes;
+            }
             let submission = self.queue.submit([encoder.finish()]);
             (staging, submission)
         })?;
@@ -343,14 +361,21 @@ impl GpuForest {
             Ok(Err(e)) => return Err(Error::Gpu(format!("could not read back the result: {e}"))),
             Err(_) => return Err(Error::Gpu("the GPU read back never finished".into())),
         }
-        let mut out = vec![T::zeroed(); len];
-        {
+        let out = {
             let data = staging
                 .slice(..)
                 .get_mapped_range()
                 .map_err(|e| Error::Gpu(format!("could not map the result: {e}")))?;
-            bytemuck::cast_slice_mut::<T, u8>(&mut out).copy_from_slice(&data);
-        }
+            let mut at = 0;
+            sources
+                .iter()
+                .map(|&(_, bytes)| {
+                    let part = data[at..at + bytes as usize].to_vec();
+                    at += bytes as usize;
+                    part
+                })
+                .collect()
+        };
         staging.unmap();
         Ok(out)
     }

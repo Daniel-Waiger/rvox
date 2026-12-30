@@ -118,7 +118,7 @@ fn draw_full(ui: &mut Ui) {
     assert_eq!(review_panel(ui, &sample::review_view(), &mut ReviewState { selected: Some(118), ..Default::default() }), None);
     assert_eq!(object_table(ui, &sample::objects(), &mut Default::default()), None);
     assert_eq!(compare_view(ui, &sample::comparison(), &mut Default::default()), None);
-    let busy = ProposeView { run: Some(RunView { label: "Looking at the voxels".into(), fraction: Some(0.4) }), ..proposal() };
+    let busy = ProposeView { run: Some(RunView { label: "Looking at the voxels".into(), fraction: Some(0.4) }), colouring: true, ..proposal() };
     assert_eq!(propose_panel(ui, &busy, &mut Default::default()), None);
 }
 

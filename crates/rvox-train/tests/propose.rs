@@ -110,6 +110,36 @@ fn a_mask_and_merged_groups_are_respected() {
 }
 
 #[test]
+fn a_slice_in_tiles_is_the_whole_scan_inside_a_mask_too() {
+    let cancel = CancelToken::new();
+    let mut mask = BitMask::new(DIMS);
+    (0..DIMS.z).for_each(|z| (0..DIMS.y).for_each(|y| mask.set_run(y, z, (y + z) % 50, 90 + (y * z) % 60)));
+    let r = request(4, Some(mask.clone()));
+    let Some(compute) = compute() else { return };
+    let (p, _) = propose(&r, &compute, &cancel, None).unwrap();
+    let mut predictor = Predictor::of_groups(&p, &compute, r.window).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("groups");
+    let whole = VoxelBox::of_dims(DIMS);
+    let request = ScanRequest { volume: &r.volume, region: whole, file: Some(&file), show: None, focus: None };
+    classify_scan_inside(&predictor, request, LabelReduction::new(1), Some(Inside { mask: &mask, skipped: None }), &cancel, None).unwrap();
+    let mut got = DenseReader::<u8>::open(&file).unwrap();
+    // Many tiles go to the card together. Their sides here are no multiples of 4.
+    predictor.set_tile_limit(27);
+    let slices = [VoxelBox::new([0, 0, 47], [DIMS.x, DIMS.y, 1]), VoxelBox::new([0, 61, 0], [DIMS.x, 1, DIMS.z]), VoxelBox::new([23, 0, 0], [1, DIMS.y, DIMS.z])];
+    for slice in slices {
+        let mut shown = predictor.classify(&r.volume, slice, &cancel).unwrap();
+        assert!(shown.used_gpu);
+        mask.clear_outside(slice, &mut shown.labels.data).unwrap();
+        let want = got.read_box(slice).unwrap().data;
+        assert!(want.contains(&0) && want.iter().any(|&l| l > 0));
+        assert_eq!(shown.labels.data.iter().zip(&want).filter(|(a, b)| a != b).count(), 0, "{slice:?}");
+    }
+    cancel.cancel();
+    assert!(matches!(predictor.classify(&r.volume, slices[0], &cancel), Err(rvox_core::Error::Cancelled)));
+}
+
+#[test]
 fn labels_are_few_clear_and_in_the_shown_slice_too() {
     let cancel = CancelToken::new();
     let r = request(4, None);

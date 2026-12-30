@@ -894,6 +894,19 @@ e-means alone, 262 144 rows of 4 values, one thread: 0.09 to 0.15 s for 2 to 8 g
 groups, 0.12 s for 4 and 1.06 s for 8: e-means is slower for 2 or 3 groups, equal for 4 and 7 times as fast for 8.
 The features take most of the time, so this choice does not decide the speed of the button.
 
+**Waiting for the card in the window.** With vertical sync (`Fifo`, the eframe default) a frame's submission waits
+on the card for a free picture of the window, and wgpu chains every later submission to it. So a wait for any work
+lasts until the next pictures are on the screen: about 30 ms for a blocking wait and 90 ms in the polling loop of
+`scan/card.rs` on the build server (Remote Desktop), 0.2 ms with `Mailbox` or `Immediate` in a trial. Rule: **submit all
+tiles, then wait once** (`Predictor`: `batches`, at most 256 MiB on the card for a run of tiles; `GpuForest::read_many`;
+`CardForest::labels` and `votes`). `examples/slice_speed` shows the cost without a window, by keeping other work on the
+card. In the window, a slice of 1238 x 1238 voxels: one pass 3.3 to 0.35 s, smoothed 9.2 to 0.6 s.
+
+Still one wait for each tile: the features of the strokes for a second pass (`card.context`, "train the second pass"
+3.0 s, 0.8 s with `Mailbox`), and each exported frame (`renderer.rs`, not measured). A present mode that does not
+block would help every such place; it was not changed, because it needs a check of what the adapter offers and then
+draws as often as it is asked.
+
 **Tours that end.**
 
 - A tour that failed in `wait target` left the program running: it asked for one more frame to close the window, and
