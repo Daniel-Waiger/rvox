@@ -55,15 +55,19 @@ impl Cache {
         };
         let mut summary = None;
         let mut before_growth = None;
-        if key.specks > 1 {
+        if key.specks > 1 || key.extent.is_some() {
+            let filter = |index: &SpeckIndex, mask: &mut BitMask| match key.extent {
+                Some((minimum, all)) => index.filter_extent(mask, minimum, all, cancel),
+                None => index.filter(mask, key.specks, cancel),
+            };
             stage(MaskStage::Specks);
             let bytes = std::mem::size_of_val(mask.words());
             let stats = if let Some(entry) = cache.as_ref() {
-                entry.index.filter(&mut mask, key.specks, cancel)?
+                filter(&entry.index, &mut mask)?
             } else {
                 let index = SpeckIndex::new(&mask, cancel)?;
                 let plain = (bytes.saturating_add(index.bytes()) <= budget).then(|| mask.clone());
-                let stats = index.filter(&mut mask, key.specks, cancel)?;
+                let stats = filter(&index, &mut mask)?;
                 if let Some(plain) = plain {
                     *cache = Some(Entry { range: key.range, plain, index });
                 }
@@ -107,6 +111,25 @@ impl Entry {
 mod tests {
     use super::*;
     use rvox_core::{Dims, Keep, ThresholdRule};
+
+    #[test]
+    fn interactive_extent_matches_both_project_paths() {
+        let mut volume = Volume::from_u8(Dims::new(6,1,1), [2.0,1.0,1.0], vec![70,70,70,0,0,254]).unwrap();
+        volume.meta.spacing_known = true;
+        let cache = Cache::default();
+        let token = CancelToken::new();
+        for all_axes in [true, false] {
+            let mut rule = ThresholdRule::manual(Keep::Between, 70, 254);
+            rule.set_extent(rvox_core::ExtentMinimum { um: 6.0, all_axes });
+            let key = Key::for_volume(&rule, KeptRange { min: 70, max: 254 }, &volume).unwrap();
+            let built = cache.build(&volume, key, 1, &token, &|_| {}).unwrap();
+            let batch = rvox_proc::build_mask(&volume, &rule, None, &token, &|_| {}).unwrap();
+            let direct = rvox_proc::apply_rule(&volume, &rule, None, None, &token).unwrap();
+            assert_eq!(built.mask.count(), if all_axes { 0 } else { 3 });
+            assert_eq!(*built.mask, batch.outcome.mask);
+            assert_eq!(*built.mask, direct.mask);
+        }
+    }
 
     #[test]
     fn interactive_cleanup_matches_project_processing_across_cutoffs() {

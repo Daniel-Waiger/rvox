@@ -82,3 +82,5 @@ Recovery checkpoint. Work is in progress on this development branch. Do not inst
 * Review correction. The estimate now uses the same calibrated classifier as Predict and is invalidated with its revision. The legend and removed-only switch require an available size preview. A regression test covers an in-place change to scan calibration.
 
 * Component extent. SpeckIndex measures each connected component in one extra pass. Longest extent requires any physical axis to qualify and shortest extent requires all three. Cutoffs round up separately on each calibrated axis, including anisotropic scans. This is axis-aligned box geometry. Local thickness needs separate distance-based analysis.
+
+* Interactive extent filtering. The cache key includes the three calibrated minimum spans and the any or all choice. Switching between size metrics reuses only the source component index. A test compares the interactive result with both processing paths on an anisotropic scan.

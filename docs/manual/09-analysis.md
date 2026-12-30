@@ -498,6 +498,8 @@ Look at the slices before you use a limit. A method uses only the numbers of vox
 | <a id="mask.specks.unit"></a>**Voxels** | Keep groups with at least this many loaded voxels. Set 2 to remove only isolated voxels. |
 | <a id="mask.specks.volume"></a>**Volume (µm³)** | Keep groups with at least this volume in cubic micrometres. |
 | <a id="mask.specks.diameter"></a>**Sphere diameter (µm)** | Keep groups with at least the volume of a sphere of this diameter. A thin fibre can have the same volume as a round particle. |
+| <a id="mask.extent.long"></a>**Longest extent (µm)** | Keep a group if at least one side of its box reaches the minimum. This can keep long, thin groups. |
+| <a id="mask.extent.short"></a>**Shortest extent (µm)** | Keep a group if all three sides of its box reach the minimum. The sides follow the scan axes. A thin diagonal group can have a large box. |
 | <a id="mask.specks.spacing"></a>**Loaded voxel spacing** | The three edge lengths give the volume of one loaded voxel. The program rounds the minimum count up. |
 | <a id="mask.resolution"></a>**Spatial resolution estimate (user entered)** | Enter the measured resolution in micrometres. Set 0 if you do not know it. The value controls a warning only. |
 | <a id="mask.tiles"></a>**Estimate tile coverage** | With a trained classifier and a mask, estimate the part of the scan in the graphics card tiles. |

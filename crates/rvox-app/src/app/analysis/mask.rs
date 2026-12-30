@@ -46,17 +46,26 @@ const QUICK_VOXELS: [u64; 2] = [1 << 30, 1 << 26];
 struct Key {
     range: KeptRange,
     specks: u64,
+    extent: Option<([u32; 3], bool)>,
     holes: bool,
     grow: u32,
 }
 
 impl Key {
     fn new(rule: &ThresholdRule, range: KeptRange) -> Self {
-        Self { range, specks: if rule.min_object_voxels > 1 { rule.min_object_voxels } else { 0 }, holes: rule.fill_holes, grow: rule.grow_voxels }
+        Self { range, extent: None, specks: if rule.min_object_voxels > 1 { rule.min_object_voxels } else { 0 }, holes: rule.fill_holes, grow: rule.grow_voxels }
+    }
+
+    fn for_volume(rule: &ThresholdRule, range: KeptRange, volume: &Volume) -> rvox_core::Result<Self> {
+        let mut key = Self::new(&rule.resolved(volume)?, range);
+        if let Some(extent) = rule.extent {
+            key.extent = Some((extent.voxels(volume.spacing_um())?, extent.all_axes));
+        }
+        Ok(key)
     }
 
     fn is_plain(&self) -> bool {
-        self.specks == 0 && !self.holes && self.grow == 0
+        self.extent.is_none() && self.specks == 0 && !self.holes && self.grow == 0
     }
 }
 
@@ -216,9 +225,11 @@ fn rule_of(ui: &MaskState, max_value: u32) -> ThresholdRule {
             rule
         }
     };
-    if let Some(minimum) = ui.active_physical() {
+    if let Some(extent) = ui.active_extent() {
+        rule.set_extent(extent);
+    } else if let Some(minimum) = ui.active_physical() {
         rule.set_physical(minimum);
-    } else if ui.physical.is_none() && ui.specks > 1 {
+    } else if ui.extent.is_none() && ui.physical.is_none() && ui.specks > 1 {
         rule.min_object_voxels = u64::from(ui.specks);
     }
     rule.fill_holes = ui.fill_holes;
@@ -237,6 +248,7 @@ fn state_of(stored: &MaskRule, before: &MaskState) -> MaskState {
             Keep::Between => MaskKeep::Between,
         },
         physical: rule.physical,
+        extent: rule.extent,
         resolution_um: before.resolution_um,
         specks: u32::try_from(rule.min_object_voxels).unwrap_or(u32::MAX),
         fill_holes: rule.fill_holes,
@@ -338,13 +350,13 @@ impl Screen {
     /// In-place project calibration does not change the volume generation. Discard
     /// physical jobs immediately, before a count or prediction can use the old cutoff.
     pub(super) fn calibration_changed(&mut self) {
-        if self.job.as_ref().is_some_and(|j| j.rule.rule.physical.is_some()) {
+        if self.job.as_ref().is_some_and(|j| j.rule.rule.needs_calibration()) {
             self.stop();
         }
         self.held = None;
         self.panes = Default::default();
         self.estimate = None;
-        if self.in_use.as_ref().is_some_and(|m| m.stored.rule.physical.is_some()) {
+        if self.in_use.as_ref().is_some_and(|m| m.stored.rule.needs_calibration()) {
             self.in_use = None;
             self.rev += 1;
             self.home = None;
@@ -373,8 +385,8 @@ fn present(app: &mut RvoxApp) -> Option<(MaskRule, Key)> {
     let range = range_of(app, &rule)?;
     // Limits that are set by hand are the same numbers anyway.
     let each = if matches!(rule.source, ThresholdSource::Manual { .. }) { ForEachScan::SameNumbers } else { each };
-    let resolved = rule.resolved(app.state.volume.as_ref()?).ok()?;
-    Some((MaskRule { rule, each, lower: range.min, upper: range.max }, Key::new(&resolved, range)))
+    let key = Key::for_volume(&rule, range, app.state.volume.as_ref()?).ok()?;
+    Some((MaskRule { rule, each, lower: range.min, upper: range.max }, key))
 }
 
 /// The grey values that a rule keeps on the loaded scan. The thresholds of a method are kept.
@@ -499,7 +511,10 @@ fn act_with(app: &mut RvoxApp, ctx: &egui::Context, built: Arc<Built>, rule: Mas
 
 fn put_in_force(app: &mut RvoxApp, built: Arc<Built>, stored: MaskRule, keep_rule: bool) {
     let mut words = words_of(&stored.rule, built.key.range, built.kept);
-    if stored.rule.physical.is_some() {
+    if let Some(extent) = stored.rule.extent {
+        let edge = if extent.all_axes { "shortest" } else { "longest" };
+        words.push_str(&format!(", minimum {edge} extent {} \u{b5}m", extent.um));
+    } else if stored.rule.physical.is_some() {
         words.push_str(&format!(", minimum {} loaded voxels", built.key.specks.max(1)));
     }
     let s = &mut app.analysis.mask;
@@ -602,14 +617,13 @@ fn make_again(app: &mut RvoxApp, ctx: &egui::Context) {
     run.rule = stored.for_scan();
     let Some(range) = range_of(app, &run.rule) else { return };
     let Some(volume) = app.state.volume.as_ref() else { return };
-    let resolved = match run.rule.resolved(volume) {
+    let key = match Key::for_volume(&run.rule, range, volume) {
         Ok(rule) => rule,
         Err(e) => {
             app.state.error(format!("Cannot apply the stored mask. {e}"));
             return;
         }
     };
-    let key = Key::new(&resolved, range);
     if let Some(b) = app.analysis.mask.whole(&key).cloned() {
         act_with(app, ctx, b, stored, Then::Again);
         return;
