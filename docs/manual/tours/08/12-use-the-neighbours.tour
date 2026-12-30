@@ -1,0 +1,119 @@
+# Video tutorial 12: Use the neighbours. Script: scripts/12-use-the-neighbours.md.
+# Run it through make.sh. Output: 12-use-the-neighbours.mp4. State: a copy of the project after Tutorial 9 (not kept).
+# A DRAFT for RVox 0.4.0: it has never been run. See the UNVERIFIED comments and ../08/RECORDING.md.
+window 1600 900
+text-scale 1.2
+panels timeline=off
+step scans
+wait target text[1]:"specimen_03" timeout=60
+click text[1]:"specimen_03"
+wait loaded timeout=300
+wait settled
+step train
+wait settled
+slice xy 60
+wait settled
+hold ctrl
+wheel slice.xy:0.60,0.17 3 dur=0.5
+release ctrl
+move win:0.2,0.75
+wait 3
+record start 12-use-the-neighbours.mp4 fps=30 quality=60
+title "Use the neighbours" sub="- Remove speckle with Smooth the result\n- Learn from the surroundings with Second pass\n- Compare the honest check of each choice\n- Know what each one costs" dur=8
+
+# 1 | Before the recording: slice 60, zoomed on the hairs. | The prediction.
+caption "The classifier judges each voxel on its own."
+wait 6
+# 2 | Point at single wrong voxels. | Speckle.
+caption "Look for single wrong voxels and thin specks."
+# UNVERIFIED: a place with speckle on this slice.
+move slice.xy:0.57,0.17 dur=1.0
+wait 2
+move slice.xy:0.62,0.11 dur=1.0
+wait 2.5
+# 3 | Click the step **3 Check**, **Check held-out strokes**. | The score with neighbours off.
+caption "First note the honest check with neighbours off."
+click region.section.check
+wait 0.8
+click train.check.strokes
+wait gone train.check.cancel timeout=300
+wait target train.check.table timeout=60
+wait 5
+# 4 | Back to **2 Train**, open **Use the neighbours**. | The list of four choices.
+caption "Now open the list Use the neighbours."
+click region.section.train
+wait 0.8
+click train.neighbours
+wait 0.6
+move text:"Second pass" dur=0.8
+wait 3
+# 5 | Choose **Smooth the result**. | The speckle is gone.
+caption "Smooth the result: neighbours vote on each voxel."
+# UNVERIFIED: the list entries are the only texts with these words on the screen.
+click text:"Smooth the result"
+wait settled
+wait 5
+# 6 | No action. | Large objects keep their shape.
+caption "Large objects keep their shape. No new training."
+wait 5
+caption "Tiny objects can vanish. Compare with Off first."
+wait 5
+# 7 | Open **Advanced**, point at the radius. | **Smoothing radius (voxels)**.
+caption "Under Advanced, the radius sets how far it looks."
+fold train open
+wait 0.8
+move train.smooth-radius dur=1.0
+wait 4
+fold train close
+# 8 | No action. | No change.
+caption "A run over the scan takes about a fifth longer."
+wait 5
+# 9 | Choose **Second pass**. | **not trained: click Train now**.
+caption "Second pass also learns from the surroundings."
+click train.neighbours
+wait 0.6
+click text:"Second pass"
+wait target text:"not trained: click Train now" timeout=10
+wait 3
+# 10 | No action. | No change.
+caption "Use it when two things look alike but sit differently."
+wait 5
+caption "For example: a spot on a hair, or a hair end."
+wait 5
+# 11 | Click **Train now**. | Training, then new colours.
+caption "Click Train now. Both passes are trained."
+click train.now
+wait target text:"in training" timeout=30
+wait gone text:"in training" timeout=600
+wait settled timeout=60
+wait 4
+# 12 | Highlight the line **Second pass**. | Its own score.
+caption "This score comes from strokes that neither pass saw."
+highlight train.second dur=5 wait=off
+wait 6
+# 13 | Step **3 Check**, **Check held-out strokes**. | A new score.
+caption "Run the honest check again and compare."
+click region.section.check
+wait 0.8
+click train.check.strokes
+wait gone train.check.cancel timeout=600
+wait 6
+# 14 | No action. | No change.
+caption "A better number is not enough. Look at the slices."
+wait 5
+# 15 | Back to **2 Train**. | The slice.
+caption "Second pass doubles the run time and needs card memory."
+click region.section.train
+wait 5.5
+caption "Older program versions cannot open such a classifier."
+wait 5
+# 16 | Choose **Off**. | The first colours.
+caption "Back to Off. Keep a switch only when it helps."
+click train.neighbours
+wait 0.6
+# UNVERIFIED: the entry "Off" is the only text "Off" on the screen.
+click text:"Off"
+wait 5
+caption
+title "Use a switch only when the honest check and your eyes agree." sub="Next: Tutorial 13, The prediction in 3D" dur=7
+record stop

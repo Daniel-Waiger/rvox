@@ -1,0 +1,166 @@
+# Video tutorial 16: Pick and count by hand. Script: scripts/16-pick-by-hand.md.
+# Run it through make.sh. Output: 16-pick-by-hand.mp4. State: no project; the scan open on the 3D view tab.
+# A DRAFT for RVox 0.4.0: it has never been run. See the UNVERIFIED comments and ../08/RECORDING.md.
+window 1600 900
+text-scale 1.2
+panels timeline=off
+open ${RVOX_TUTORIAL_DATA}/specimen_05
+wait loaded timeout=300
+section "Dataset" close
+camera front
+zoom 2.1
+intensity-window 0.25 1.0
+wait settled
+move win:0.62,0.93
+wait 3
+record start 16-pick-by-hand.mp4 fps=30 quality=60
+title "Pick and count by hand" sub="- Find a view that shows only the particles\n- Try the analysis without a project\n- Pick some particles, let the program find the others\n- Set the size limits and correct the clumps" dur=8
+
+# 1 | Before the recording: the sheet on the **3D view** tab. | The grey sheet.
+caption "This thin sheet carries particles as bright spots."
+wait 6
+# 2 | **Mode** > **Max intensity (MIP)**. | White spots.
+caption "Set Mode to Max intensity. The particles are white."
+wait 1.2
+click render.mode
+wait 0.7
+click text:"Max intensity (MIP)"
+move win:0.62,0.93
+wait settled
+wait 4
+# 3 | **Mode** > **Isosurface**, lower window 204. | Small grey objects; the sheet is gone.
+caption "Set Isosurface. Then raise the first Window value to 204."
+wait 1.2
+click render.mode
+wait 0.7
+click text:"Isosurface"
+wait settled
+wait 1
+# UNVERIFIED: the first Window field of Colours shows "64" (0.25 of 255) and is the first text "64" on the screen.
+click text[1]:"64"
+key Ctrl+A
+type "204" rate=5
+key Enter
+move win:0.62,0.93
+wait settled
+wait 4
+# 4 | No action. | No change.
+caption "Only the brightest objects stay. No classifier is needed."
+wait 7
+# 5 | Tab **Analysis**, **Try on this scan, no project**, step **4 Count**. | The step Count.
+caption "Open Analysis and try on this scan, without a project."
+wait 1
+click region.tab.analysis
+wait 1
+click analysis.start.try
+wait 1
+click region.section.count
+wait settled
+wait 2
+# 6 | Open **By hand**, click **Wand**. | The chip **Wand on**.
+caption "Open By hand and click Wand."
+wait 0.8
+click count.by-hand
+wait 0.8
+click count.pick.wand
+wait target status.tool timeout=5
+wait 3
+# 7 | Click three particles. | **3 particles**.
+caption "Click three particles of a usual size."
+wait 1.2
+# UNVERIFIED: the three picks. They are converted from window points of the last recording; click real particles of middle size.
+click region.viewport@0.62,0.52
+wait 1.5
+click region.viewport@0.41,0.74
+wait 1.5
+click region.viewport@0.32,0.73
+move win:0.62,0.93
+wait 1
+highlight count.total dur=3 wait=off
+wait 3.5
+# 8 | **Find all like these**. | Many more objects.
+caption "Find all like these searches for similar objects."
+wait 1.5
+click count.pick.find
+move win:0.62,0.93
+wait target count.pick.find timeout=60
+wait 3
+wait settled
+highlight count.total dur=3 wait=off
+wait 4
+# 9 | Highlight **Found by the program**. | The number.
+caption "Many are very small. Hairs or noise: nobody can tell."
+highlight count.lines dur=7 wait=off
+wait 8
+# 10 | Limits 28 and 90. | **In n clumps**.
+caption "Set the limits to 28 and 90 µm."
+wait 1
+click count.limit.min
+key Ctrl+A
+type "28" rate=5
+key Enter
+wait 0.8
+click count.limit.max
+key Ctrl+A
+type "90" rate=5
+key Enter
+move win:0.62,0.93
+wait 1.5
+highlight count.lines dur=4 wait=off
+wait 4
+# 11 | Step **5 Review**, click a clump. | It is selected.
+caption "In Review, violet clumps are large single particles."
+wait 1
+click region.section.review
+wait 1
+# UNVERIFIED: the text of the first clump row (ids follow from the picks).
+click text:"#30  clump ×2  ·  41 µm  ·  0.50"
+wait 5
+# 12 | **It is one** ten times. | No clump left.
+caption "Look at each and click It is one."
+wait 1.5
+# UNVERIFIED: the number of clumps in the queue.
+click count.review.one
+wait 1.1
+click count.review.one
+wait 1.1
+click count.review.one
+wait 1.1
+click count.review.one
+wait 1.1
+click count.review.one
+wait 1.1
+click count.review.one
+wait 1.1
+click count.review.one
+wait 1.1
+click count.review.one
+wait 1.1
+click count.review.one
+wait 1.1
+click count.review.one
+move win:0.62,0.93
+wait 3
+# 13 | Step **4 Count**, highlight the number. | The count.
+caption "A tool marked 36 clear ones here. Compare them."
+wait 0.8
+click region.section.count
+move win:0.62,0.93
+wait 1
+highlight count.total dur=6 wait=off
+wait 6
+# 14 | No action. | No change.
+caption "Missed ones are mostly below the size limit."
+wait 6
+# 15 | No action. | No change.
+caption "Picking is fast for one scan. Many scans need a classifier."
+wait 7
+# 16 | Highlight **Export table...** and the grey **Save result**. | A reason below it.
+caption "Without a project, export the table. Saving needs one." pos=top
+wait 0.8
+highlight count.export dur=6 wait=off
+highlight count.save dur=6 wait=off
+wait 7
+caption
+title "You can count bright objects in one scan without training." sub="Next: Tutorial 17, Compare groups" dur=7
+record stop

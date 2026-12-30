@@ -1,0 +1,188 @@
+# Video tutorial 14: Count with a classifier. Script: scripts/14-count-with-a-classifier.md.
+# Run it through make.sh. Output: 14-count-with-a-classifier.mp4. State: the project after Tutorial 9.
+# A DRAFT for RVox 0.4.0: it has never been run. See the UNVERIFIED comments and ../08/RECORDING.md.
+window 1600 900
+text-scale 1.2
+panels timeline=off
+step scans
+wait target text[1]:"specimen_03" timeout=60
+click text[1]:"specimen_03"
+wait loaded timeout=300
+wait settled
+tab 3d
+wait settled
+section "Dataset" close
+section "Render" close
+section "Colours" close
+camera bottom
+orbit 20 -20
+zoom 1.7
+intensity-window 0.25 1.0
+wait settled
+tab analysis
+step count
+wait settled
+move win:0.1,0.75
+wait 3
+record start 14-count-with-a-classifier.mp4 fps=30 quality=60
+title "Count with a classifier" sub="- Count the particles of the whole region\n- What the size and shape limits do\n- Why small particles are missed\n- Check against a list of marked particles" dur=8
+
+# 1 | Before the recording: step **4 Count**, view set. | The grey hairs.
+caption "How many particles are there? Guess before the program counts."
+wait 6
+# 2 | Highlight **Count the class**. | **Particle**.
+caption "Count the class sets which voxels are the objects."
+highlight count.class dur=4 wait=off
+wait 5
+# 3 | Open the list, choose **Particle**. | The four classes.
+caption "Open the list and choose Particle."
+wait 1
+click count.class
+wait 3
+# UNVERIFIED: the entry "Particle" of the open list is the second text "Particle" on the screen.
+click text[2]:"Particle"
+move win:0.1,0.75
+wait 2
+# 4 | Click **Count from the classifier result**. | The number.
+caption "Count from the classifier result. Each voxel gets a class."
+wait 1.5
+click count.from-classifier
+move win:0.1,0.75
+wait target text:"Counted from the classifier particles v1." timeout=300
+wait settled
+wait 2
+caption "Then touching Particle voxels become one object."
+wait 5
+# 5 | Point at **Found by the program** and **Rejected**. | Two numbers.
+caption "Many objects were found, and many were rejected by limits."
+highlight count.lines dur=7 wait=off
+wait 8
+# 6 | Point at the histogram. | Bars between the two white lines.
+caption "An object counts when its size lies between the white lines."
+highlight count.histogram dur=8 wait=off
+move count.histogram@0.45,0.15 dur=1.0
+wait 2
+move count.histogram@0.77,0.15 dur=1.0
+wait 3
+move win:0.1,0.75
+caption "The limits come from the 40 µm of the project."
+wait 5
+# 7 | Set the second limit to 90. | A new number.
+caption "Some particles are larger. Set the second limit to 90."
+wait 1.5
+click count.limit.max
+key Ctrl+A
+type "90" rate=5
+key Enter
+move win:0.1,0.75
+wait 2
+highlight count.total dur=3 wait=off
+wait 4
+# 8 | Open **Advanced**, then **Shape limits**. | Two histograms.
+caption "Shape limits reject objects that are long or not round."
+wait 1
+click advanced.count
+wait 0.6
+click count.shape
+wait 1
+move count.shape.sphericity.plot@0.75,0.5 dur=1.0
+wait 2
+move count.shape.elongation.plot@0.3,0.6 dur=1.0
+wait 3
+caption "A piece of a hair is long and thin."
+wait 4
+# 9 | Fold them. Step **2 Train**, slice 57, zoom. | A small spot with a pale core.
+caption "Is anything missed? Look at a small particle on a slice."
+wait 0.5
+click advanced.count
+click region.section.train
+wait settled
+slice xy 57
+hold ctrl
+wheel slice.xy:0.50,0.42 5 dur=0.8
+release ctrl
+wait 1
+# UNVERIFIED: the small particle must lie at this place of the slice in the new pane.
+move slice.xy:0.448,0.735 dur=1.0
+wait 4
+# 10 | Point at the spot. | A yellow core with a green edge.
+caption "Only its core is Particle. The edge got Hair."
+wait 1
+move slice.xy:0.438,0.735 dur=0.8
+wait 1.5
+move slice.xy:0.452,0.724 dur=0.8
+wait 3
+caption "So the object is too small, and the limit rejects it."
+wait 5
+# 11 | **Paint**, brush small, two whole small particles. | Two new marks.
+caption "Paint two whole small particles. So far it saw large ones."
+wait 1
+click train.paint
+hold shift
+wheel slice.xy:0.45,0.5 -4 dur=0.6
+release shift
+# UNVERIFIED: the two strokes are those of the last recording; check that each paints a small particle.
+click text:"Particle"
+drag slice.xy:0.425,0.710 slice.xy:0.431,0.722 dur=0.8
+wait 1.5
+slice xy 160
+wait 1
+key 1
+drag slice.xy:0.486,0.352 slice.xy:0.492,0.366 dur=0.8
+move win:0.1,0.75
+wait 3
+# 12 | Click **Train now**, slice 57. | The whole spot is yellow.
+caption "Click Train now. It trains one time, without Live update."
+wait 1.2
+click train.now
+wait 2
+slice xy 57
+move slice.xy:0.448,0.735 dur=1.0
+wait 5
+# 13 | **Save as v2**, step **4 Count**, count again. | A new number.
+caption "Save version 2, then count again." pos=top
+wait 0.8
+click train.save
+wait 1.2
+click region.section.count
+wait settled
+click count.from-classifier
+move win:0.1,0.75
+wait target text:"Counted from the classifier particles v2." timeout=300
+wait settled
+wait 4
+# 14 | Highlight the number. | The count.
+caption "The number changed only a little. Is the count better?"
+highlight count.total dur=6 wait=off
+wait 7
+# 15 | Highlight the lines below the number. | **In n clumps**.
+caption "Look at the parts: single objects, and clumps."
+highlight count.lines dur=8 wait=off
+wait 8
+# 16 | Point at clumps in 3D. | No change.
+caption "A clump is a large object, counted as several particles."
+# UNVERIFIED: places of clumps in the 3D view.
+move region.viewport@0.55,0.34 dur=1.0
+wait 2
+move region.viewport@0.58,0.53 dur=0.8
+wait 2
+move region.viewport@0.66,0.75 dur=0.8
+wait 2
+move win:0.1,0.75
+# 17 | No action. | No change.
+caption "A tool marked the clear particles, not a person: 42."
+wait 6
+caption "A second look gave 53. Some spots are doubtful."
+wait 6
+# 18 | No action. | No change.
+caption "Compare the places of the objects, not only the numbers."
+wait 7
+# 19 | Click **Save result**. | The step line says saved.
+caption "A count is a draft until you click Save result." pos=top
+wait 1
+click count.save
+move win:0.1,0.75
+wait 5
+caption
+title "The same number does not mean the same objects. Look at them." sub="Next: Tutorial 15, Count all scans and review" dur=7
+record stop

@@ -1,0 +1,148 @@
+# Video tutorial 3: Measure a structure. Script: scripts/03-measure-a-structure.md.
+# Run it through make.sh. Output: 03-measure-a-structure.mp4. State: the specimen open on the Slices tab.
+# A DRAFT for RVox 0.4.0: it has never been run. See the UNVERIFIED comments and ../08/RECORDING.md.
+window 1600 900
+text-scale 1.2
+open ${RVOX_TUTORIAL_DATA}/specimen_01
+wait loaded timeout=300
+tab slice
+wait settled
+move slice.xy:0.55,0.6
+record start 03-measure-a-structure.mp4 fps=30 quality=60
+title "Measure a structure" sub="- Measure a distance with a line\n- Outline a structure with the magic wand\n- Measure the same structure on more slices\n- Read its volume and export the table" dur=8
+
+# 1 | `open` before the recording, tab **Slices**. | Slice XY 219.
+caption "This is a real scan, loaded at a quarter of its resolution."
+wait 5
+caption "Each voxel is 14.17 µm wide, not 3.54 µm."
+wait 4
+# 2 | Click the slice number, type 245, press `Enter`. | Slice 245 with a large bright oval.
+caption "Click the slice number, type 245 and press Enter."
+wait 0.8
+# UNVERIFIED: the number box of the slice shows "219" as a text of its own.
+click text:"219"
+key Ctrl+A
+type "245" rate=4
+wait 0.3
+key Enter
+wait settled
+wait 2
+# 3 | Fold **Slice view**. | **Measure** is at the top.
+caption "Fold the section that you do not need."
+wait 0.5
+click region.section.slice-view
+wait 1.5
+# 4 | `Ctrl` + wheel at the bright structure. | The structure fills the pane.
+caption "Hold Ctrl and turn the wheel to zoom in."
+wait 1.2
+hold ctrl
+wheel slice.xy:0.30,0.34 3 dur=1.5
+release ctrl
+wait settled
+wait 1.8
+# 5 | Click **Line** and drag across the structure. | Line 1 in the list.
+caption "Click Line. Drag across the structure."
+wait 1
+click measure.tool.line
+wait 0.5
+drag slice.xy:0.205,0.34 slice.xy:0.46,0.34 dur=2
+wait 3
+# 6 | Highlight the row. | Length, mean grey value, position.
+caption "The row gives length, mean grey value and position."
+wait 1
+# UNVERIFIED: the length text of line 1 is "2.572 mm" (from the last recording).
+highlight text:"2.572 mm" dur=3
+wait 3
+# 7 | Click **Magic wand**. | **Tolerance** and **Smoothing** show.
+caption "Magic wand selects a connected area with a similar grey value."
+wait 1
+click measure.tool.wand
+wait 5
+# 8 | Set **Tolerance** 18 and **Smoothing** 5. | The two values.
+caption "Set Tolerance to 18 and Smoothing to 5."
+wait 1
+click measure.tolerance
+key Ctrl+A
+type "18" rate=4
+wait 0.3
+key Enter
+wait 0.8
+click measure.smoothing
+key Ctrl+A
+type "5" rate=4
+wait 0.3
+key Enter
+wait 2
+# 9 | No action. | No change.
+caption "Tolerance: how far a grey value can differ from your click."
+wait 5
+caption "Smoothing averages the noise before the comparison."
+wait 4
+# 10 | Click inside the structure. | An outline around the bright oval.
+caption "Click inside the structure."
+wait 1
+click slice.xy:0.36,0.32
+wait settled
+wait 4.5
+# 11 | Point along the outline. | The outline follows the edge.
+caption "Check the outline. If it spills out, lower the Tolerance."
+wait 1
+move slice.xy:0.36,0.26 dur=1
+move slice.xy:0.43,0.32 dur=1.2
+move slice.xy:0.36,0.39 dur=1.2
+move slice.xy:0.27,0.34 dur=1.2
+wait 1.5
+# 12 | Type **Dense** in **Label new measurements as**. | The label field.
+caption "Type a label. New measurements get this name."
+wait 1
+click measure.new-label
+type "Dense" rate=5
+wait 0.4
+key Enter
+wait 3
+# 13 | Two slices further, click. Four times (247, 249, 251, 253). | Four new rows.
+caption "Go two slices further and click again. Repeat four times."
+wait 1
+wheel slice.xy:0.36,0.32 -2 dur=1
+wait settled
+wait 0.4
+click slice.xy:0.36,0.32
+wait 1.8
+wheel slice.xy:0.36,0.32 -2 dur=1
+wait settled
+wait 0.4
+click slice.xy:0.36,0.32
+wait 1.8
+wheel slice.xy:0.36,0.32 -2 dur=1
+wait settled
+wait 0.4
+click slice.xy:0.36,0.32
+wait 1.8
+wheel slice.xy:0.36,0.32 -2 dur=1
+wait settled
+wait 0.4
+click slice.xy:0.36,0.32
+wait 2.5
+# 14 | Click **By label**. | The group **Dense** with area and volume.
+caption "Click By label. The program adds the areas of one label."
+wait 1
+click measure.view.by-label
+wait 4.5
+# 15 | Highlight the volume of the group. | A volume in mm³.
+caption "The volume is an estimate between the slices that you measured."
+wait 1
+# UNVERIFIED: the volume text is "volume 0.5072 mm³" (from the last recording).
+highlight text:"volume 0.5072 mm³" dur=4
+wait 3
+# 16 | No action. | No change.
+caption "It covers these slices only, not the whole structure."
+wait 6
+# 17 | Highlight **Export CSV...** and **Export summary CSV...**. | Both buttons.
+caption "Export CSV saves each measurement. The summary saves label totals."
+wait 1
+highlight text:"Export CSV..." dur=3
+highlight text:"Export summary CSV..." dur=3
+wait 1
+caption
+title "You can measure lengths, areas and a volume, and save them." sub="Next: Tutorial 4, Cut out a part of a scan" dur=7
+record stop

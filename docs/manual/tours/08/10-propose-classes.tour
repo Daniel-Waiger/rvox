@@ -1,0 +1,78 @@
+# Video tutorial 10: Start from proposed classes. Script: scripts/10-propose-classes.md.
+# Run it through make.sh. Output: 10-propose-classes.mp4. State: a copy of the project after Tutorial 7 (not kept).
+# A DRAFT for RVox 0.4.0: it has never been run. See the UNVERIFIED comments and ../08/RECORDING.md.
+window 1600 900
+text-scale 1.2
+panels timeline=off
+step scans
+wait target text[1]:"specimen_03" timeout=60
+click text[1]:"specimen_03"
+wait loaded timeout=300
+wait settled
+step train
+wait settled
+slice xy 90
+wait settled
+move win:0.2,0.75
+wait 2
+record start 10-propose-classes.mp4 fps=30 quality=60
+title "Start from proposed classes" sub="- Let the program group the voxels\n- Look at the groups on the slice\n- Keep, rename or drop a group\n- Train from the kept groups" dur=8
+
+# UNVERIFIED: the whole tutorial. It is written from the layout brief ("Propose classes": e-means clustering of the feature vectors, no painting). Check every control name, the number of steps and the pictures against the finished feature.
+# 1 | Before the recording: `specimen_03`, step **2 Train**, no strokes. | A slice without colour.
+caption "Nothing is painted yet. Painting from nothing takes time."
+wait 6
+# 2 | Click **Propose classes** (name to be confirmed). | Progress, then groups.
+caption "Click Propose classes. The program groups similar voxels."
+wait 1
+# UNVERIFIED: name and id of the button "Propose classes".
+click text:"Propose classes"
+# UNVERIFIED: what says that the groups are ready.
+wait 8
+# 3 | No action. | Each group in its own colour.
+caption "It needs no painting. It compares the features of voxels."
+wait 6
+caption "A group is only a set of voxels that look alike."
+wait 6
+# 4 | Point at the groups on the slice. | Coloured areas.
+caption "Look at the slice. What does each colour show?"
+move slice.xy:0.45,0.32 dur=1.2
+wait 2
+move slice.xy:0.55,0.28 dur=1.2
+wait 2
+move slice.xy:0.35,0.50 dur=1.2
+wait 3
+# 5 | Name a group (control to be confirmed). | A name in the class list.
+caption "Give a useful group a name, for example Specimen."
+# UNVERIFIED: how a proposed group is named.
+click text:"Rename"
+key Ctrl+A
+type "Specimen" rate=6
+key Enter
+wait 4
+# 6 | Drop a group that mixes things (control to be confirmed). | One group fewer.
+caption "Drop a group that mixes two different things."
+# UNVERIFIED: how a proposed group is dropped.
+highlight text:"Remove" dur=4
+wait 4
+# 7 | Accept the groups as classes (control to be confirmed). | Classes in the list.
+caption "Keep the groups. They become classes that you can train."
+# UNVERIFIED: the button that takes the groups as classes.
+highlight text:"Use as classes" dur=4
+wait 4
+# 8 | Click **Train now**. | A prediction.
+caption "Click Train now. Then look for mistakes, as before."
+# UNVERIFIED: whether training is needed after the groups become classes.
+click train.now
+wait 6
+# 9 | Paint one correction. | The mistake is gone.
+caption "Small particles may be in no group of their own."
+wait 6
+caption "Then add a class yourself and paint a few strokes."
+wait 6
+# 10 | No action. | No change.
+caption "A proposal is a start, not a result. Check it."
+wait 6
+caption
+title "A proposal is a start. You still judge it, and you still check it." sub="Next: Tutorial 11, Check a classifier" dur=7
+record stop

@@ -1,0 +1,126 @@
+# Video tutorial 4: Cut out a part of a scan. Script: scripts/04-cut-a-part.md.
+# Run it through make.sh. Output: 04-cut-a-part.mp4. State: the specimen open on the 3D view tab.
+# A DRAFT for RVox 0.4.0: it has never been run. See the UNVERIFIED comments and ../08/RECORDING.md.
+window 1600 900
+text-scale 1.2
+open ${RVOX_TUTORIAL_DATA}/specimen_01
+wait loaded timeout=300
+section "Dataset" close
+section "Render" close
+section "Colours" close
+preset "Hot metal"
+intensity-window 0.12 0.9
+camera iso
+wait settled
+record start 04-cut-a-part.mp4 fps=30 quality=60
+title "Cut out a part of a scan" sub="- Mark a part with a box\n- Turn it and look at the inside only\n- Draw an outline\n- Save the part as its own scan" dur=8
+
+# 1 | Open **Crop region**. | **Box**, **Cylinder**, **Freeform**.
+caption "Open Crop region. It marks a part of the volume."
+wait 1
+click region.section.crop-region
+wait 4
+# 2 | No action. | No change.
+caption "Clipping changes the picture only. A crop region can be saved."
+wait 5
+# 3 | Click **Box**. | A box with handles.
+caption "Click Box. A box with handles shows in the view."
+click crop.add.box
+wait settled
+wait 3
+# 4 | Click **Name**, type `part_a`. | The name in the list.
+caption "Give the region a name. The new folder gets this name."
+click crop.name
+key Ctrl+A
+type "part_a" rate=8
+key Enter
+wait 2.5
+# 5 | Drag the square handle **x-max**, then **z-max**. | The box gets smaller.
+caption "Drag a square to move one side of the box."
+wait 1
+# UNVERIFIED: drag distances of the crop handles for this specimen and view.
+drag crop.handle.x-max by:-90,-35 dur=1.5
+drag crop.handle.z-max by:0,70 dur=1.5
+wait settled
+wait 2
+# 6 | Drag the round handle. | The box moves.
+caption "Drag the round handle to move the whole box."
+# UNVERIFIED: drag distance that keeps the box on the specimen.
+drag crop.handle.move by:40,10 dur=1.5
+wait settled
+wait 2.5
+# 7 | Drag a ring knob. | The box turns.
+caption "Drag a coloured ring to turn the box."
+# UNVERIFIED: drag distance of the ring knob.
+drag crop.handle.turn-z by:-60,25 dur=1.8
+wait settled
+wait 2.5
+# 8 | Click **Only inside**. | Only the voxels in the box.
+caption "Click Only inside to see what the program will save."
+click crop.look.inside
+wait settled
+wait 4
+# 9 | Click **All**, then **Undo**. | The box as before the turn.
+caption "Click All. Undo takes back the turn."
+click crop.look.all
+wait 0.5
+click crop.undo
+wait settled
+wait 3
+# 10 | View **Front**. Click **Freeform**, draw a line around a part. | An outline becomes a second region.
+caption "Freeform: draw a line around the part that you want."
+camera front
+wait settled
+click crop.add.freeform
+move region.viewport@0.40,0.38
+wait 0.5
+# UNVERIFIED: the outline points must enclose a part of the specimen in the Front view.
+mouse-down
+move region.viewport@0.50,0.30 dur=0.6
+move region.viewport@0.62,0.38 dur=0.6
+move region.viewport@0.60,0.55 dur=0.6
+move region.viewport@0.45,0.60 dur=0.6
+move region.viewport@0.39,0.45 dur=0.6
+mouse-up
+wait settled
+wait 2
+# 11 | Turn the view. | The region goes through the whole volume.
+caption "The outline goes through the whole volume, away from you."
+orbit 50 20
+wait settled
+wait 5
+# 12 | Click the box in the list. | The box is selected.
+caption "Click a region in the list to select it."
+click text:"part_a   (Box)"
+camera iso
+wait settled
+wait 2
+# 13 | Click **Save substack...**. | The window with the size.
+caption "Click Save substack. The window shows the size."
+wait 1
+click crop.save
+wait 3
+# 14 | No action. | The window.
+caption "A scan loaded at reduced size offers full resolution here."
+wait 5
+# 15 | Click **Choose folder and save...**. | **Substack saved**.
+caption "Choose a folder. The program makes a new folder there."
+click crop.window.start
+wait target crop.done.open timeout=120
+wait 3
+# 16 | Click **Open the substack**. | The part as a scan.
+caption "Click Open the substack. The part is now a scan."
+click crop.done.open
+wait loaded timeout=120
+wait settled
+wait 4
+# 17 | Open **Dataset**. | Smaller dimensions, the same voxel size.
+caption "Dimensions are smaller. The voxel size is the same."
+click region.section.dataset
+wait 0.6
+highlight dataset.dimensions dur=3
+highlight dataset.voxel-size dur=3
+wait 1
+caption
+title "You can cut out a part of a scan and open it as its own scan." sub="Next: Tutorial 5, Make a movie" dur=7
+record stop

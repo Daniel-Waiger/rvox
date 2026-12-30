@@ -1,0 +1,93 @@
+# Video tutorial 18: Updates, sharing and speed. Script: scripts/18-updates-sharing-speed.md.
+# Run it through make.sh. Output: 18-updates-sharing-speed.mp4. State: the project after Tutorial 17, held open by a second program.
+# A DRAFT for RVox 0.4.0: it has never been run. See the UNVERIFIED comments and ../08/RECORDING.md.
+window 1600 900
+text-scale 1.2
+panels timeline=off
+wait target project.lock.read-only timeout=30
+move win:0.2,0.75
+wait 3
+record start 18-updates-sharing-speed.mp4 fps=30 quality=60
+title "Updates, sharing and speed" sub="- Get a new version and go back\n- Share a project with another person\n- Test the speed of your computer" dur=8
+
+# 1 | The dialog **The project is in use** is open. | The dialog.
+caption "Two people share a folder. Only one can change a project."
+wait 8
+# 2 | Highlight the names. | user, workstation.
+caption "The dialog says who has it open, where, and since when."
+highlight text:"user" dur=6 wait=off
+highlight text:"workstation" dur=6 wait=off
+highlight text:"Since" dur=6 wait=off
+wait 7
+# 3 | Click **Open read-only**. | The project opens.
+caption "Click Open read-only to look at the project."
+wait 1.2
+click project.lock.read-only
+move win:0.2,0.75
+wait 3
+# 4 | Tab **Analysis**, **All scans**, point at **Run on all**. | A tooltip with the reason.
+caption "Open, compare and export work. Changing controls are grey."
+wait 0.8
+click region.tab.analysis
+click region.section.all-scans
+wait 0.8
+move scans.run-all dur=1.0
+wait 6
+# 5 | Highlight the line about read-only. | **Read-only: nothing can be changed.**
+caption "To change it, the other person closes it first."
+move win:0.2,0.75
+click region.section.project@0.3,0.5
+wait 0.5
+highlight project.lock.note dur=4 wait=off
+wait 5
+# 6 | **Project** > **Close project**. | The start page.
+caption "After a crash the lock ends by itself."
+wait 2
+click menu.project
+wait 0.8
+click menu.project.close
+move win:0.2,0.75
+wait 2
+caption "At once on the same computer, else after one hour."
+wait 5
+# 7 | Click **Help**. | The menu.
+caption "Now the updates. Click Help."
+wait 1.2
+click menu.help
+wait 2
+# 8 | Highlight **Check for updates...**. | The entry.
+caption "RVox looks for new versions once a day."
+highlight menu.help.check-updates dur=6 wait=off
+wait 4
+caption "Or click Check for updates."
+wait 3
+# 9 | No action. | The menu.
+caption "It shows the changes before it installs, and keeps yours."
+wait 7
+# 10 | Click **What's new...**. | The window.
+caption "What's new lists the changes of each version, offline."
+wait 1.2
+click menu.help.whats-new
+move win:0.2,0.75
+wait 6.5
+# 11 | **Close**, **Help**, highlight **Go back...**. | The entry is grey.
+caption "After an update, this entry brings the old version back."
+wait 0.5
+click text:"Close"
+wait 0.8
+click menu.help
+wait 0.8
+highlight menu.help.go-back dur=5 wait=off
+wait 6
+# 12 | `Esc`, title card with the command. | The card.
+caption
+key Esc
+wait 0.6
+title "rvox diagnostics --benchmark" sub="For speed, type this command in a command window.\nIt takes less than a minute." dur=9
+# 13 | Title card with a result. | The card.
+title "822 million voxels per second" sub="Read the line Run over a whole scan: voxels classified each second.\nThis is our test computer, with 2 graphics cards." dur=9
+# 14 | Title card with an example. | The card.
+title "1000 million voxels: a little over 1 second" sub="An example: the time that a scan of this size then needs." dur=8
+caption
+title "You can update safely, share a project, and test a computer." sub="Next: the user manual, chapter 9" dur=7
+record stop

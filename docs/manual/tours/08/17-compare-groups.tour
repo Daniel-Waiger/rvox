@@ -1,0 +1,287 @@
+# Video tutorial 17: Compare groups. Script: scripts/17-compare-groups.md.
+# Run it through make.sh. Output: 17-compare-groups.mp4. State: the project after Tutorial 15.
+# A DRAFT for RVox 0.4.0: it has never been run. See the UNVERIFIED comments and ../08/RECORDING.md.
+window 1600 900
+text-scale 1.2
+panels timeline=off
+step scans
+wait target text[1]:"specimen_03" timeout=60
+move win:0.1,0.75
+wait 3
+record start 17-compare-groups.mp4 fps=30 quality=60
+title "Compare groups" sub="- Put the scans into groups\n- See when there are too few scans\n- Read the dot plot, the test and the pairs\n- Export the numbers with their origin" dur=8
+
+# 1 | Title card, tour command `title`. | The card.
+title "12 regions of one specimen" sub="Grouped by the kind of part, to show how a comparison works.\nA real study needs separate specimens." dur=9
+# 2 | Point down the column **Count**. | 12 rows with a count.
+caption "Six regions have hairs, six are thin sheet."
+highlight scans.count dur=6 wait=off
+wait 3
+caption "Do the parts with hairs hold more particles?"
+wait 4
+# 3 | Open the project line, **Groups...**, type two names. | Two groups.
+caption "Open the project line, click Groups, name two groups."
+wait 1
+click region.section.project@0.3,0.5
+wait 0.6
+click project.groups
+wait 0.8
+click project.groups.level-name
+type "Hairy part" rate=10
+key Enter
+wait 0.8
+click project.groups.level-name
+type "Thin sheet" rate=10
+key Enter
+wait 2
+click project.groups.close
+wait 0.5
+click region.section.project@0.3,0.5
+move win:0.1,0.75
+wait 2
+# 4 | Choose **Hairy part** for `specimen_03`, `04`, then `06` to `09`. | Six scans in the group.
+caption "In the table, choose the group of each scan."
+wait 1
+# UNVERIFIED: the whole block of group choices: text[n] counts the "-" cells and the group names in reading order.
+click text[1]:"-"
+wait 0.6
+click text[1]:"Hairy part"
+wait 0.6
+click text[1]:"-"
+wait 0.6
+click text[2]:"Hairy part"
+wait 1.2
+record pause
+# specimen_05 stays without a group: its "-" is now the first one.
+click text[2]:"-"
+wait 0.4
+click text[3]:"Hairy part"
+wait 0.4
+click text[2]:"-"
+wait 0.4
+click text[4]:"Hairy part"
+wait 0.4
+click text[2]:"-"
+wait 0.4
+click text[5]:"Hairy part"
+wait 0.4
+click text[2]:"-"
+wait 0.4
+click text[6]:"Hairy part"
+move win:0.1,0.75
+wait 0.5
+record resume
+wait 2.5
+# 5 | Choose **Thin sheet** for `specimen_05`. | An amber warning.
+caption "With one scan in a group, no test can help."
+wait 1
+click text[1]:"-"
+wait 0.6
+click text[1]:"Thin sheet"
+move win:0.1,0.75
+wait 1
+highlight project.groups.sizes dur=6 wait=off
+wait 7
+# 6 | Choose **Thin sheet** for `10` to `14`. | No warning: 6 and 6.
+caption "Add the other sheets. Now both groups have six."
+wait 1
+click text[1]:"-"
+wait 0.6
+click text[2]:"Thin sheet"
+wait 1
+record pause
+click text[1]:"-"
+wait 0.4
+click text[3]:"Thin sheet"
+wait 0.4
+click text[1]:"-"
+wait 0.4
+click text[4]:"Thin sheet"
+wait 0.4
+click text[1]:"-"
+wait 0.4
+click text[5]:"Thin sheet"
+wait 0.4
+click text[1]:"-"
+wait 0.4
+click text[6]:"Thin sheet"
+move win:0.1,0.75
+wait 0.5
+record resume
+wait 3
+# 7 | Open step **6 Compare**. | Two groups of dots.
+caption "Open step 6, Compare. Each dot is one scan."
+wait 0.8
+click region.section.compare
+wait target compare.plot timeout=120
+wait 2
+caption "The line is the median, the middle value of the group."
+# UNVERIFIED: places of the two groups in the plot.
+move region.compare@0.25,0.25 dur=1.0
+wait 1.5
+move region.compare@0.55,0.45 dur=1.0
+wait 2
+move win:0.1,0.75
+# 8 | Highlight the two medians. | Two numbers.
+caption "The medians are 168.5 and 17 particles."
+highlight text:"median 168.5" dur=6 wait=off
+highlight text:"median 17" dur=6 wait=off
+wait 7
+# 9 | Highlight p. | The p-value.
+caption "The test asks how often chance gives such a difference."
+highlight text:"0.00866 (exact)" dur=8 wait=off
+wait 6
+caption "Here: less than one time in a hundred."
+wait 4
+# 10 | Highlight the effect. | -0.89.
+caption "The effect says how clearly the groups are ordered."
+highlight text:"-0.89 (rank-biserial correlation)" dur=8 wait=off
+wait 6
+caption "Near minus one: almost every sheet counts fewer."
+wait 5
+# 11 | Choose the measure **Mean particle diameter (µm)**. | Two almost equal medians.
+caption "Change the measure: the mean diameter barely differs."
+wait 1
+click text:"Mean particle diameter (µm)"
+move win:0.1,0.75
+wait 1
+highlight text:"0.662 (exact)" dur=5 wait=off
+wait 6
+# 12 | Highlight the last note of the test. | The note.
+caption "A large p does not show that groups are equal."
+highlight compare.test dur=6 wait=off
+wait 7
+# 13 | **Particles per specimen**, tick **Only reviewed counts**. | One dot, no test.
+caption "Tick Only reviewed counts: one scan is left."
+wait 0.8
+click text:"Particles per specimen"
+wait 1
+click compare.reviewed
+move win:0.1,0.75
+wait 6
+# 14 | Clear it. | All dots are back.
+caption "Clear it. This is an example, not a finding."
+wait 1
+click compare.reviewed
+move win:0.1,0.75
+wait 6
+# 15 | **All scans**, **Add factor...**, `Shape` with three groups. | A second column.
+caption "A second grouping: add the factor Shape."
+wait 0.8
+click region.section.all-scans
+wait 0.5
+click scans.add-factor
+wait 0.6
+click project.groups.factor-name
+type "Shape" rate=10
+click project.groups.factor-levels
+type "Narrow hairy, Wide hairy, Sheet" rate=20
+wait 1.2
+click project.groups.add-factor
+wait 1
+click project.groups.close
+move win:0.1,0.75
+wait 0.5
+record pause
+# UNVERIFIED: the block of choices in the column Shape, top to bottom: 03 04 Narrow, 05 Sheet, 06 07 Narrow, 08 09 Wide, 10 to 14 Sheet.
+click text[1]:"-"
+wait 0.4
+click text[1]:"Narrow hairy"
+wait 0.4
+click text[1]:"-"
+wait 0.4
+click text[2]:"Narrow hairy"
+wait 0.4
+click text[1]:"-"
+wait 0.4
+click text[1]:"Sheet"
+wait 0.4
+click text[1]:"-"
+wait 0.4
+click text[3]:"Narrow hairy"
+wait 0.4
+click text[1]:"-"
+wait 0.4
+click text[4]:"Narrow hairy"
+wait 0.4
+click text[1]:"-"
+wait 0.4
+click text[1]:"Wide hairy"
+wait 0.4
+click text[1]:"-"
+wait 0.4
+click text[2]:"Wide hairy"
+wait 0.4
+click text[1]:"-"
+wait 0.4
+click text[2]:"Sheet"
+wait 0.4
+click text[1]:"-"
+wait 0.4
+click text[3]:"Sheet"
+wait 0.4
+click text[1]:"-"
+wait 0.4
+click text[4]:"Sheet"
+wait 0.4
+click text[1]:"-"
+wait 0.4
+click text[5]:"Sheet"
+wait 0.4
+click text[1]:"-"
+wait 0.4
+click text[6]:"Sheet"
+move win:0.1,0.75
+wait 0.5
+record resume
+highlight text:"Shape" dur=3 wait=off
+wait 4
+# 16 | Step **6 Compare**, **Group by** > **Shape**. | Three groups.
+caption "Group by Shape. Three groups need the Kruskal-Wallis test."
+wait 0.8
+click region.section.compare
+wait 0.8
+click compare.group-by
+wait 0.8
+# UNVERIFIED: the entry "Shape" of the open list is the only text "Shape" on the screen.
+click text:"Shape"
+move win:0.1,0.75
+wait 1
+highlight text:"Kruskal-Wallis, 3 groups" dur=4 wait=off
+highlight text:"0.00519 (exact)" dur=4 wait=off
+wait 5
+# 17 | Highlight **Pairs of groups**. | Three pairs.
+caption "It says that a group differs, not which one."
+highlight compare.pairs dur=6 wait=off
+wait 6
+caption "The table of pairs shows which groups differ."
+wait 5
+# 18 | Highlight **p (Holm)**. | Three corrected values.
+caption "Use p (Holm), corrected for testing three pairs."
+highlight text:"p (Holm)" dur=8 wait=off
+wait 8
+# 19 | Highlight the pair Narrow hairy and Sheet. | 0.0381 and 0.114.
+caption "Corrected, no pair is below 0.05."
+highlight text:"0.0381" dur=7 wait=off
+highlight text:"0.114" dur=7 wait=off
+wait 5
+caption "The groups are too small: one has two scans."
+wait 5
+# 20 | Open **Advanced** of step 6. | **Where the numbers come from**.
+caption "Advanced shows where the numbers come from."
+wait 0.8
+click advanced.compare
+wait 0.8
+highlight compare.sources dur=6 wait=off
+wait 4
+caption "It names the classifier, the limits and the scans."
+wait 4
+# 21 | Highlight **Export table...**. | The button.
+caption "Export table writes values, test and origin to a CSV."
+wait 0.8
+highlight compare.export dur=5 wait=off
+move compare.export@0.8,0.7 dur=1.0
+wait 5.5
+caption
+title "Group the scans, look at the dots first, then at the test." sub="Next: Tutorial 18, Updates, sharing and speed" dur=7
+record stop
