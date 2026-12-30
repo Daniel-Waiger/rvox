@@ -59,6 +59,7 @@ pub fn scans() -> ScanTableView {
             },
             result: result(i),
             result_note: if i >= 8 { "v2".into() } else { "v3".into() },
+            changed: (i >= 8).then(|| (0.031, "Background to Particle 2 %".into())),
             count: Some(COUNTS[i]),
             draft: (i == 2).then(|| COUNTS[i] + 3),
             review: review(i),

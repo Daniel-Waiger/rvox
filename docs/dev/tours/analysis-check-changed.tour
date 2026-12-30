@@ -1,0 +1,175 @@
+# "Changed by the neighbours" of the step Check, on a synthetic scan of thin hairs with gaps. The trap: the
+# background is painted in the open air only. The second pass then takes the gaps between the hairs for hair,
+# and the honest check still gives the same number, because no painted voxel lies in a gap. The step says so,
+# shows the changed voxels, and "Paint here" leads to the brush. Four strokes in the gaps cure it.
+#
+# 1. Make the scan:
+#      cargo run --release -p rvox-app --example make_shells_scan -- <scratch>/hairs hairs
+# 2. Run the tour with a project that does not exist yet:
+#      RVOX_ANALYSIS_PROJECT=<scratch>/hairs/hairs.rvoxproj RVOX_ANALYSIS_ADD_SCAN=<scratch>/hairs/hairs_01 \
+#        rvox --tour docs/dev/tours/analysis-check-changed.tour --tour-out <scratch>/out
+#
+# The tour fails when the warning does not show in the trap, or is still there after the cure. The
+# "m09-changed-" pictures are for the manual.
+
+window 1600 900
+step scans
+wait target text[1]:"hairs_01" timeout=60
+click text[1]:"hairs_01"
+wait loaded
+wait settled
+step train
+slice xy 39
+wait 0.5
+click train.class.add
+click train.class.rename
+key Ctrl+A
+type "Hair"
+key Enter
+wait 0.5
+
+click train.paint
+# A small brush: the hairs are 5 voxels across, the gaps 4.
+hold shift
+wheel slice.xy:0.5,0.5 -4 dur=0.4
+release shift
+key 1
+drag slice.xy:0.077,0.085 slice.xy:0.094,0.085 dur=0.3
+drag slice.xy:0.077,0.252 slice.xy:0.094,0.252 dur=0.3
+drag slice.xy:0.077,0.419 slice.xy:0.094,0.419 dur=0.3
+drag slice.xy:0.077,0.585 slice.xy:0.094,0.585 dur=0.3
+key 2
+drag slice.xy:0.035,0.169 slice.xy:0.202,0.169 dur=0.6
+drag slice.xy:0.035,0.335 slice.xy:0.202,0.335 dur=0.6
+drag slice.xy:0.035,0.502 slice.xy:0.202,0.502 dur=0.6
+drag slice.xy:0.035,0.669 slice.xy:0.202,0.669 dur=0.6
+# The background, as many paint it: two strokes in the open air.
+key 3
+drag slice.xy:0.952,0.169 slice.xy:0.952,0.377 dur=0.6
+drag slice.xy:0.952,0.544 slice.xy:0.952,0.794 dur=0.6
+# Along the hairs.
+key 4
+drag slice.xy:0.335,0.198 slice.xy:0.544,0.215 via slice.xy:0.377,0.202 slice.xy:0.419,0.206 slice.xy:0.460,0.210 slice.xy:0.502,0.210 dur=0.8
+drag slice.xy:0.335,0.310 slice.xy:0.544,0.327 via slice.xy:0.377,0.315 slice.xy:0.419,0.319 slice.xy:0.460,0.323 slice.xy:0.502,0.323 dur=0.8
+drag slice.xy:0.335,0.423 slice.xy:0.544,0.440 via slice.xy:0.377,0.427 slice.xy:0.419,0.431 slice.xy:0.460,0.435 slice.xy:0.502,0.435 dur=0.8
+drag slice.xy:0.335,0.535 slice.xy:0.544,0.552 via slice.xy:0.377,0.540 slice.xy:0.419,0.544 slice.xy:0.460,0.548 slice.xy:0.502,0.548 dur=0.8
+click train.paint
+click train.now
+wait target train.trained timeout=60
+wait settled
+wait 1
+move win:0.5,0.044
+wait 0.5
+shot m09-changed-off crop=region.slice pad=0 cursor=off
+shot changed-01-off caption=off cursor=off
+
+# One pass: nothing to say in the step Check.
+step check
+click train.check.strokes
+wait target train.check.table timeout=300
+wait gone train.check.changed
+wait 1
+shot changed-02-check-off caption=off cursor=off
+
+# The trap.
+step train
+click train.neighbours
+click text:"Second pass"
+click train.now
+wait target text:"in training" timeout=20
+wait gone text:"in training" timeout=120
+wait settled
+wait 2
+shot changed-03-second-pass caption=off cursor=off
+step check
+click train.check.strokes
+wait target train.check.cancel timeout=20
+wait gone train.check.cancel timeout=300
+wait target train.check.changed.warning timeout=60
+wait 1
+move win:0.5,0.044
+wait 0.5
+shot changed-04-warning caption=off cursor=off
+shot m09-changed-panel crop=train.check.strokes,train.check.changed.warning,train.check.changed.next,train.check.changed.paint pad=12 cursor=off
+# The closed step says it too.
+step train
+wait 0.5
+wait target region.result.check
+wait target text:"100 % right · 19 % changed, not checked"
+shot changed-05-closed crop=region.result.check pad=30 cursor=off
+step check
+
+# Show them.
+click train.check.changed.show
+move win:0.5,0.044
+wait 1
+shot m09-changed-tint crop=region.slice pad=0 cursor=off
+shot changed-06-tint caption=off cursor=off
+# One change alone, and back.
+click train.check.changed.only
+wait 1
+shot changed-07-one-change caption=off cursor=off
+click train.check.changed.only
+# The whole scan, and the slices with many changes.
+click train.check.changed.scan
+wait gone train.check.changed.cancel timeout=120
+wait 0.5
+shot changed-08-scan caption=off cursor=off
+click train.check.changed.next
+wait settled
+wait 2
+shot changed-09-next-slice caption=off cursor=off
+slice xy 39
+wait 2
+
+# The cure: the step Train with the brush on, and the tint still there.
+click train.check.changed.paint
+wait target status.tool timeout=5
+wait target train.check.changed.show
+wait 1
+shot changed-10-paint-here caption=off cursor=off
+key 3
+drag slice.xy:0.544,0.231 slice.xy:0.752,0.223 via slice.xy:0.585,0.231 slice.xy:0.627,0.231 slice.xy:0.669,0.227 slice.xy:0.710,0.227 dur=0.8
+drag slice.xy:0.544,0.381 slice.xy:0.752,0.373 via slice.xy:0.585,0.381 slice.xy:0.627,0.381 slice.xy:0.669,0.377 slice.xy:0.710,0.377 dur=0.8
+drag slice.xy:0.544,0.531 slice.xy:0.752,0.523 via slice.xy:0.585,0.531 slice.xy:0.627,0.531 slice.xy:0.669,0.527 slice.xy:0.710,0.527 dur=0.8
+drag slice.xy:0.544,0.681 slice.xy:0.752,0.673 via slice.xy:0.585,0.681 slice.xy:0.627,0.681 slice.xy:0.669,0.677 slice.xy:0.710,0.677 dur=0.8
+wait 0.5
+shot changed-11-painted caption=off cursor=off
+key Esc
+wait gone status.tool
+click train.now
+wait target text:"in training" timeout=20
+wait gone text:"in training" timeout=120
+wait settled
+wait 2
+step check
+click train.check.strokes
+wait target train.check.cancel timeout=20
+wait gone train.check.cancel timeout=300
+wait 2
+wait gone train.check.changed.warning
+move win:0.5,0.044
+wait 0.5
+shot m09-changed-cured crop=region.slice pad=0 cursor=off
+shot changed-12-cured caption=off cursor=off
+
+# A count records the share, and the table of the scans shows it.
+step train
+click train.save
+wait 1
+step count
+click count.from-classifier
+wait target count.total timeout=300
+wait settled timeout=60
+wait 1
+shot changed-13-count caption=off cursor=off
+step scans
+click scans.run-all
+wait target scans.run-all.run
+click scans.run-all.all
+click scans.run-all.run
+wait target scans.run-all.close timeout=600
+wait 1
+wait target scans.changed
+shot changed-14-table caption=off cursor=off
+click scans.run-all.close

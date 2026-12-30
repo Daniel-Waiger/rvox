@@ -270,7 +270,10 @@ fn view_of(w: &Workspace, c: &Comparison) -> CompareView {
                 value: p.value,
                 stale: p.stale,
                 reviewed: p.reviewed,
-                note: made_by(&p.method, p.version),
+                note: match p.changed {
+                    Some(share) => format!("{}, {} changed by the neighbours", made_by(&p.method, p.version), rvox_ui_analysis::common::share_text(share)),
+                    None => made_by(&p.method, p.version),
+                },
                 picked: p.picked(),
             })
             .collect(),
@@ -339,6 +342,12 @@ fn provenance(w: &Workspace, request: &Request, rules: &str, c: &Comparison) -> 
     }
     for (label, n) in used {
         lines.push(format!("Values made by: {label} ({n} {})", if n == 1 { "scan" } else { "scans" }));
+    }
+    let changed: Vec<f64> = c.points.iter().filter_map(|p| p.changed).collect();
+    if let Some(most) = changed.iter().copied().reduce(f64::max) {
+        let least = changed.iter().copied().fold(most, f64::min);
+        let text = rvox_ui_analysis::common::share_text;
+        lines.push(format!("Use the neighbours changed the class of {} to {} of the voxels of a scan ({} of {} scans)", text(least), text(most), changed.len(), c.points.len()));
     }
     let (picked, classified) = c.kinds();
     if picked > 0 && classified > 0 {

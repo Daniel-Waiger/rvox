@@ -315,6 +315,19 @@ pub fn short(v: f64, decimals: usize) -> String {
     if s == "-0" { "0".into() } else { s.to_string() }
 }
 
+/// A share as percent, with one decimal below 10 %: 0.314 gives "31 %", 0.0213 "2.1 %", and a share
+/// that is there but too small for that "under 0.1 %".
+pub fn share_text(share: f64) -> String {
+    let percent = finite_or(share, 0.0).clamp(0.0, 1.0) * 100.0;
+    if percent > 0.0 && percent < 0.05 {
+        "under 0.1 %".into()
+    } else if percent < 9.95 {
+        format!("{} %", short(percent, 1))
+    } else {
+        format!("{percent:.0} %")
+    }
+}
+
 /// A voxel size in micrometres with two places ("2.50"); "-" when it is not a positive number.
 pub fn voxel_text(um: f64) -> String {
     if um.is_finite() && um > 0.0 { format!("{um:.2}") } else { "-".into() }
@@ -334,6 +347,7 @@ mod tests {
         assert_eq!(short(10.0, 2), "10");
         assert_eq!(short(-0.0001, 2), "0");
         assert_eq!(short(f64::NAN, 2), "-");
+        assert_eq!([0.314, 0.0213, 0.0, 0.0001, 0.0997, 1.0, f64::NAN].map(share_text), ["31 %", "2.1 %", "0 %", "under 0.1 %", "10 %", "100 %", "0 %"]);
         assert_eq!(voxel_text(2.5), "2.50");
         assert_eq!(voxel_text(0.0), "-");
         assert_eq!(counted(1, "scan", "scans"), "1 scan");

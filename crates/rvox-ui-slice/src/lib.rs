@@ -75,6 +75,7 @@
 //!
 //! let paint = SlicePaint {
 //!     below: prediction_tex.as_ref().map(|t| OverlayLayer { texture: t, opacity: 0.4 }),
+//!     marks: None, // over `below`, not cut by the wipe line
 //!     above: Some(OverlayLayer { texture: &labels_tex, opacity: 0.7 }),
 //!     brush: Some(Brush { radius, erase: false }), // `None`: the measuring tools work
 //!     wipe: Some(wipe), // `below` right of the line only; keep `out.wipe` when it is given

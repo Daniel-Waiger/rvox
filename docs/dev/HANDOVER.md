@@ -990,3 +990,62 @@ Also in this change:
 - Checks on 2026-12-30 (Windows): `cargo test --workspace --no-fail-fast` 1410 passed, 0 failed, 16 ignored; clippy 0; manual and site checks 0
   problems. Tours run: the three of this section, `layout-palettes`, `layout-tool-rules`, `crop-full`, `analysis-train`,
   `analysis-second-pass`, `analysis-predict3d`, `demo-phantom`, `run-log` (ends in a crash on purpose), `run-log-message`.
+
+
+## 26. The check says what the neighbours changed (2026-12-30, version 0.4.0)
+
+The trap that it catches, seen on a real scan: with a few strokes, and Background painted in the open air only, a second
+pass made one block of a region of thin hairs. The honest check gave the same number as without it, because no painted voxel lay
+between the hairs. Manual: chapter 9, "Changed by the neighbours". Formulas: `analysis-math.md`, the same name.
+
+| Part | Where |
+|---|---|
+| Counts for each pair of classes and each slice, the rule and its limits | `rvox-train/src/changes.rs` (`Changes`, `not_checked`) |
+| Sample of the scan, classes that were painted apart from all others | `rvox-train/src/coverage.rs` |
+| The count on the card; the classes of the first pass for a slice | `rvox-train/src/scan/changes.wgsl`, `scan/changes.rs` |
+| Panel (no files, no threads) | `rvox-ui-analysis/src/changed.rs` |
+| Count of the whole scan, warning, tint, "Paint here" | `rvox-app/src/app/analysis/train/changed.rs` |
+| Share in stored results | `ResultSummary::changed`, `changed_most`; column "Changed", Compare |
+| Third layer of a slice picture | `SlicePaint::marks` (`rvox-ui-slice`) |
+| Tint | `palette::changed_color`; a test holds its distance from the classes and from the warning colour |
+
+How it works:
+
+- **Nothing is classified twice for it.** A slice brings the classes of the first pass with it (`Prediction::first`,
+  `Prediction::changes`). A run over a scan compares the votes with the labels in the submission that makes them
+  (`ScanRun::changes`); so each count and "Run on all" has the numbers without asking. "Count the whole scan" is such a run
+  whose labels do not leave the card.
+- **The first pass of a second pass is that of the 32 trees that vote**, not that of all 100. In the test 0.3 to 0.4 % of the
+  voxels differ from "Off". For "Smooth the result" it is "Off" exactly.
+- **What the check covers** is counted on the voxels that the check classified itself (`Score::changes`), with the classifiers
+  that did not see them. So the number and its coverage belong together.
+- **The rule**: the table with the cases and the limits stands at `LARGE_SHARE` in `changes.rs`; `tests/changes.rs` runs the
+  cases and prints them.
+- **The tour `analysis-second-pass` shows a warning, and it is right**: the two shells changed places correctly, but the second pass
+  also made the shells a voxel thicker (all 643 such voxels of the test are wrong), and nobody painted at that border.
+- The check looks at 64 boxes of 64 voxels on a side more, and at 48 places for a class that seems to be painted apart.
+- The texts say "Background to Hair": the fonts of the window have neither U+2192 nor U+27A1; both show as a box.
+
+Measured on a synthetic scan of 1024^3 voxels, 8 bit, with and without the count (`scan_speed ... uncounted`), three runs each:
+
+| | without | with | "Count the whole scan" |
+|---|---|---|---|
+| Second pass, one card | 9.0 to 9.5 s | 8.9 to 9.5 s | 9.3 to 9.7 s |
+| Second pass, two cards | 4.4 to 4.8 s | 4.5 to 4.9 s | 4.5 to 4.7 s |
+| Smooth the result, one card | 7.0 to 7.5 s | 7.1 to 7.5 s | 7.7 to 7.9 s |
+| Smooth the result, two cards | 3.5 to 3.7 s | 3.4 to 3.5 s | 3.4 to 3.5 s |
+| Both, one card | 10.7 to 11.8 s | 11.8 to 12.4 s | 10.6 to 11.5 s |
+| Both, two cards | 5.0 to 5.2 s | 5.3 to 5.5 s | 5.0 to 5.3 s |
+
+With one of the two settings the count costs less than the runs differ among themselves; with Both about 6 % more. (Other
+programs used the cards at the same time, so take these as rough.) Few voxels changed in that
+scan (0.04 %); a scan where many change adds more numbers on the card and was not measured. A slice of 1024 x 1024 with a second
+pass takes 0.31 to 0.36 s, with the classes of the first pass.
+
+Limits: the program does not know which class is right, so a wrong change that is painted right by chance, or one below the limits,
+gives no warning. "Next slice with many changes" counts all changes, also when one is chosen. In the ortho layout the part is about the
+plane that was chosen last. A score on another scan has the sample of that scan in its line; the warning is about the open one.
+Not tested: the scan where the trap was seen, 16-bit data in the window, a real mouse, a card with little memory.
+
+Checks on 2026-12-30 (Windows): `cargo test --workspace --no-fail-fast` 1426 passed, 0 failed, 16 ignored; clippy 0; manual and site
+checks 0 problems. Tours run: `analysis-check-changed`, `analysis-second-pass`, `analysis-smooth`, `analysis-checks`, `analysis-train`.

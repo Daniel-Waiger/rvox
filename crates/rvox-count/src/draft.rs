@@ -139,6 +139,11 @@ pub struct ClassifiedDraft {
     /// The classes were made with a second pass.
     #[serde(default)]
     pub second_pass: bool,
+    /// What the neighbours changed: the share, and the largest change in words.
+    #[serde(default)]
+    pub changed: Option<f64>,
+    #[serde(default)]
+    pub changed_most: String,
     pub tiling_line: String,
     pub table: TableDraft,
     /// Objects that the surface rule left out.
@@ -302,6 +307,8 @@ mod tests {
                 counted_class: "b".into(),
                 smoothing: 1,
                 second_pass: true,
+                changed: Some(0.25),
+                changed_most: "a → b 20 %".into(),
                 tiling_line: String::new(),
                 table: TableDraft { objects: Vec::new(), checked: true, single_volume_um3: None, surface_mm2: Some(0.5) },
                 dropped: Vec::new(),

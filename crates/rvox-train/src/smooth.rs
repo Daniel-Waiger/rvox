@@ -81,6 +81,8 @@ pub(crate) struct Votes {
     pub classes: usize,
     /// The class of each voxel on its own (index + 1), x fastest.
     pub own: Vec<u8>,
+    /// For the votes of a second pass: the class of each voxel in the first pass (index + 1).
+    pub first: Option<Vec<u8>>,
     /// `votes[c * voxels + voxel]`.
     pub votes: Vec<u8>,
 }
@@ -100,7 +102,7 @@ impl Votes {
         for (c, out) in votes.chunks_exact_mut(n.max(1)).enumerate() {
             out.iter_mut().enumerate().for_each(|(v, q)| *q = quantize(p(c, v)));
         }
-        Self { at, classes, own, votes }
+        Self { at, classes, own, first: None, votes }
     }
 
     /// From the features of the box, on the processor.
@@ -123,7 +125,32 @@ impl Votes {
                 votes[c * n + v] = bytes[1 + c];
             }
         }
-        Self { at, classes, own, votes }
+        Self { at, classes, own, first: None, votes }
+    }
+
+    /// The class (index + 1) that the first pass alone gives each voxel of `tile`, a box within
+    /// that of the votes; 0 outside the mask.
+    pub fn first_of(&self, tile: VoxelBox, mask: Option<&BitMask>) -> Vec<u8> {
+        let from = self.first.as_ref().unwrap_or(&self.own);
+        let [nx, ny, _] = self.at.size.map(|s| s as usize);
+        let off = [0, 1, 2].map(|a| (tile.origin[a] - self.at.origin[a]) as usize);
+        let [sx, sy, sz] = tile.size;
+        let mut out = Vec::with_capacity(tile.voxels());
+        for z in 0..sz {
+            for y in 0..sy {
+                let start = off[0] + nx * (off[1] + y as usize + ny * (off[2] + z as usize));
+                out.extend_from_slice(&from[start..start + sx as usize]);
+                if let Some(m) = mask {
+                    let row = out.len() - sx as usize;
+                    for x in 0..sx {
+                        if !m.get(x + tile.origin[0], y + tile.origin[1], z + tile.origin[2]) {
+                            out[row + x as usize] = 0;
+                        }
+                    }
+                }
+            }
+        }
+        out
     }
 
     /// Which voxels of the box the mask keeps; `None`: no mask.

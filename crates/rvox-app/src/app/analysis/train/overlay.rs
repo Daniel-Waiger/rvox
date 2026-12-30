@@ -51,7 +51,7 @@ fn uncertainty_colour(u: f32) -> egui::Color32 {
     egui::Color32::from_rgb(mix(110.0, 255.0), mix(110.0, 225.0), mix(110.0, 0.0))
 }
 
-fn put(ctx: &egui::Context, slot: &mut Option<egui::TextureHandle>, name: &str, image: Option<egui::ColorImage>) {
+pub(super) fn put(ctx: &egui::Context, slot: &mut Option<egui::TextureHandle>, name: &str, image: Option<egui::ColorImage>) {
     match (image, slot.as_mut()) {
         (Some(image), Some(t)) => t.set(image, SLICE_TEXTURE_OPTIONS),
         (Some(image), None) => *slot = Some(ctx.load_texture(name, image, SLICE_TEXTURE_OPTIONS)),

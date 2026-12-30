@@ -494,6 +494,7 @@ Each id is also the anchor of its section in the user manual (`index.html#<id>`)
 | `train.groups` | Groups covered | Whether a scan of each group gave labels. |
 | `train.oob` | Out-of-bag check | Each tree is tested on single voxels it did not see. It reads too high. |
 | `train.grey` | Grey-scale check | The classifier uses stored grey values: scans need the same grey scale. |
+| `scans.changed` | Changed | Voxels whose class Use the neighbours changed in the stored result, against the first pass alone. |
 | `scans.grey` | Grey values | The grey scale against the training scans. Open a scan once to check it. |
 | `train.check` | Honest check | Score on whole strokes or a whole scan that the training did not see. |
 | `train.check.strokes` | Check held-out strokes | Train without some strokes and score on them, each stroke once. |
@@ -502,6 +503,15 @@ Each id is also the anchor of its section in the user manual (`index.html#<id>`)
 | `train.check.cancel` | Cancel check | Stop the running check. |
 | `train.check.table` | Score of each class | Recall: painted as the class and found. Precision: answered as the class and right. |
 | `train.check.confusion` | Table of answers | Each row: the painted class. Each column: the answer. |
+| `train.check.changed` | Changed by the neighbours | Voxels whose class differs from that of the first pass alone. The largest changes are listed. |
+| `train.check.changed.only` | One change | Click to tint only the voxels of this change. Click again for all. |
+| `train.check.changed.scan` | Count the whole scan | Count the changed voxels of the whole scan, or of the mask, in the background. |
+| `train.check.changed.cancel` | Cancel | Stop the count of the changed voxels. |
+| `train.check.changed.covered` | Checked voxels that changed | The check knows only the changes that lie on painted voxels. |
+| `train.check.changed.warning` | Changed, but not checked | Many voxels changed where nothing was painted. The number of the check says nothing about them. |
+| `train.check.changed.paint` | Paint here | Open step 2 with the brush on. The changed voxels stay tinted. |
+| `train.check.changed.show` | Show changed voxels | Tint the changed voxels on the slices in the colour beside the switch. |
+| `train.check.changed.next` | Next slice with many changes | Go to the next slice with many changed voxels. It needs the count of the whole scan. |
 | `train.weakest` | Weakest class | The class that is wrong most often. Paint more of it. |
 | `train.device` | Runs on | The graphics card or the processor that does the work. |
 | `train.cancel` | Cancel | Stop the run. |

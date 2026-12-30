@@ -998,6 +998,7 @@ impl Painting {
             };
             let paint = SlicePaint {
                 below: below.as_ref().map(|(t, o)| OverlayLayer { texture: t, opacity: *o }),
+                marks: None,
                 above: above.as_ref().map(|(t, o)| OverlayLayer { texture: t, opacity: *o }),
                 brush,
                 wipe,
@@ -1304,6 +1305,7 @@ fn overlays_are_drawn_in_fitted_and_zoomed_views() {
             if let Some(input) = input.take() {
                 let paint = SlicePaint {
                     below: p.below.as_ref().map(|(t, o)| OverlayLayer { texture: t, opacity: *o }),
+                    marks: None,
                     above: p.above.as_ref().map(|(t, o)| OverlayLayer { texture: t, opacity: *o }),
                     brush: p.brush,
                     wipe: p.wipe,

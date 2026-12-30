@@ -206,6 +206,7 @@ impl eframe::App for Demo {
                     texture: &self.prediction,
                     opacity: 0.45,
                 }),
+                marks: None,
                 above: Some(OverlayLayer { texture: &self.painted, opacity: 0.7 }),
                 brush: Some(Brush {
                     radius: self.radius,
