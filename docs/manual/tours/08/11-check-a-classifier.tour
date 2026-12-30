@@ -1,6 +1,5 @@
 # Video tutorial 11: Check a classifier. Script: scripts/11-check-a-classifier.md.
 # Run it through make.sh. Output: 11-check-a-classifier.mp4. State: a copy of the project after Tutorial 9 (not kept).
-# A DRAFT for RVox 0.4.0: it has never been run. See the UNVERIFIED comments and ../08/RECORDING.md.
 window 1600 900
 text-scale 1.2
 panels timeline=off
@@ -17,7 +16,7 @@ fold train open
 move win:0.2,0.75
 wait 3
 record start 11-check-a-classifier.mp4 fps=30 quality=60
-title "Check a classifier" sub="- Compare the prediction with the scan\n- See where the classifier is not sure\n- Why one number reads too high, and what the honest check does\n- Test the classifier on another region" dur=8
+title "Check a classifier" sub="- Compare the prediction with the scan\n- See where the classifier is not sure\n- Why one number reads too high, and what the honest check does\n- Test the classifier on another region" dur=13
 
 # 1 | Before the recording: slice 60, **Advanced** of Train open. | The coloured slice.
 caption "Every voxel gets a class. How good is that?"
@@ -37,7 +36,7 @@ drag wipe.handle.xy slice.xy:0.42,0.88 dur=3.5
 move win:0.2,0.75
 wait 2
 # 4 | **Wipe line** off, **Uncertainty** on. | Yellow outlines.
-caption "Second: Uncertainty. Strong yellow means the program is unsure."
+caption "Second: Uncertainty. Strong yellow means the program is unsure." pos=top
 wait 1
 click train.overlay.wipe
 wait 0.5
@@ -45,10 +44,10 @@ click train.overlay.uncertainty
 move win:0.2,0.75
 wait 7
 # 5 | No action. | No change.
-caption "Edges are always unsure. Whole objects in yellow need strokes."
+caption "Edges are always unsure. Whole objects in yellow need strokes." pos=top
 wait 7
 # 6 | **Uncertainty** off. Highlight **Out-of-bag check**. | 100 % right.
-caption "Third, numbers. The out-of-bag check reads too high."
+caption "Third, numbers. The out-of-bag check reads too high." pos=top
 wait 1
 click train.overlay.uncertainty
 wait 0.4
@@ -61,6 +60,8 @@ caption "Neighbours are almost equal, so the test is easy."
 wait 5
 # 8 | Open step **3 Check**. | The step Check.
 caption "Open step 3, Check: the honest check."
+fold train close
+wait 0.8
 click region.section.check
 wait 4
 # 9 | Click **Check held-out strokes**. | A table and warnings.
@@ -72,12 +73,11 @@ wait target train.check.confusion timeout=300
 wait 5
 # 10 | Highlight the Particle row and recall. | Recall 97 %.
 caption "Recall: of the painted particle voxels, the share found."
-# UNVERIFIED: "97 %" and "72 %" are from the last recording.
 highlight text:"97 %" dur=7 wait=off
 wait 8
-# 11 | Highlight precision. | Precision 72 %.
+# 11 | Highlight precision. | Precision 80 %.
 caption "Precision: of the voxels called Particle, the share right."
-highlight text:"72 %" dur=7 wait=off
+highlight text:"80 %" dur=7 wait=off
 wait 8
 # 12 | Highlight the table of answers. | Specimen voxels called Particle.
 caption "The lower table shows which class takes which voxels."
@@ -85,7 +85,6 @@ highlight train.check.confusion dur=6 wait=off
 wait 7
 # 13 | Highlight a warning. | Too few strokes.
 caption "A warning says when too few strokes are behind a number."
-# UNVERIFIED: the text of the warning and the number of strokes are from the last recording.
 highlight text:"Particle: too few for a sure number (2 strokes)." dur=6 wait=off
 wait 7
 # 14 | Open the project line, click `specimen_04`. Back to **2 Train**, slice 251. | The slice of the second region.
@@ -109,7 +108,6 @@ wait 0.4
 hold shift
 wheel slice.xy:0.5,0.4 -4 dur=0.6
 release shift
-# UNVERIFIED: the stroke positions on specimen_04 are those of the last recording.
 click text:"Particle"
 drag slice.xy:0.884,0.465 slice.xy:0.890,0.480 dur=0.6
 drag slice.xy:0.189,0.510 slice.xy:0.189,0.522 dur=0.6
@@ -153,7 +151,6 @@ caption "Choose specimen_04 and click Score on this scan." pos=top
 wait 1
 click train.check.scan
 wait 1
-# UNVERIFIED: the entry of the open list is the only text "specimen_04" on the screen (the project line is folded).
 click text:"specimen_04"
 wait 1
 click train.check.score
@@ -162,8 +159,7 @@ wait gone train.check.cancel timeout=300
 wait 4
 # 18 | Highlight the result. | 95 % right.
 caption "A score on a region that it never saw." pos=top
-# UNVERIFIED: "specimen_04: 95 % right" is from the last recording.
-highlight text:"specimen_04: 95 % right" dur=5 wait=off
+highlight text:"specimen_04, neighbours off: 95 % right" dur=5 wait=off
 wait 6
 # 19 | No action. | No change.
 caption "Paint test strokes at difficult places too." pos=top
@@ -190,5 +186,5 @@ wait 1
 highlight text:"Grey values" dur=6 wait=off
 wait 7
 caption
-title "Look at the picture, then at the honest check, then at another region." sub="Next: Tutorial 12, Use the neighbours" dur=7
+title "Look at the picture, then at the honest check, then at another region." sub="Next: Tutorial 12, Use the neighbours" dur=7.3
 record stop

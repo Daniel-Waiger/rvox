@@ -8,7 +8,7 @@ wait target project.lock.read-only timeout=30
 move win:0.2,0.75
 wait 3
 record start 18-updates-sharing-speed.mp4 fps=30 quality=60
-title "Updates, sharing and speed" sub="- Get a new version and go back\n- Share a project with another person\n- Test the speed of your computer" dur=8
+title "Updates, sharing and speed" sub="- Get a new version and go back\n- Share a project with another person\n- Test the speed of your computer" dur=8.4
 
 # 1 | The dialog **The project is in use** is open. | The dialog.
 caption "Two people share a folder. Only one can change a project."
@@ -85,7 +85,7 @@ key Esc
 wait 0.6
 title "rvox diagnostics --benchmark" sub="For speed, type this command in a command window.\nIt takes less than a minute." dur=9
 # 13 | Title card with a result. | The card.
-title "822 million voxels per second" sub="Read the line Run over a whole scan: voxels classified each second.\nThis is our test computer, with 2 graphics cards." dur=9
+title "822 million voxels per second" sub="Read the line Run over a whole scan: voxels classified each second.\nThis is our test computer, with 2 graphics cards." dur=11.8
 # 14 | Title card with an example. | The card.
 title "1000 million voxels: a little over 1 second" sub="An example: the time that a scan of this size then needs." dur=8
 caption

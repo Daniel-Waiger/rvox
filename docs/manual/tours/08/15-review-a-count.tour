@@ -24,7 +24,7 @@ step scans
 move win:0.1,0.75
 wait 3
 record start 15-review-a-count.mp4 fps=30 quality=60
-title "Count all scans and review" sub="- Count all other scans with one click\n- Decide about the objects that the program is not sure about\n- What the review does not show\n- Export the objects" dur=8
+title "Count all scans and review" sub="- Count all other scans with one click\n- Decide about the objects that the program is not sure about\n- What the review does not show\n- Export the objects" dur=12.1
 
 # 1 | Before the recording: **All scans**, 12 rows. | One count, the others empty.
 caption "One region is counted. Nine more were added, 12 in all."
@@ -205,5 +205,5 @@ wait 0.8
 highlight text:"reviewed" dur=5 wait=off
 wait 7
 caption
-title "The program counts fast. A person decides about doubtful objects." sub="Next: Tutorial 16, Pick and count by hand" dur=7
+title "The program counts fast. A person decides about doubtful objects." sub="Next: Tutorial 16, Pick and count by hand" dur=8.7
 record stop

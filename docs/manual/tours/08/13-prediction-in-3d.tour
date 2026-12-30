@@ -1,6 +1,5 @@
 # Video tutorial 13: The prediction in 3D. Script: scripts/13-prediction-in-3d.md.
 # Run it through make.sh. Output: 13-prediction-in-3d.mp4. State: a copy of the project after Tutorial 9 (not kept).
-# A DRAFT for RVox 0.4.0: it has never been run. See the UNVERIFIED comments and ../08/RECORDING.md.
 window 1600 900
 text-scale 1.2
 panels timeline=off
@@ -22,7 +21,7 @@ wait settled
 move win:0.2,0.85
 wait 3
 record start 13-prediction-in-3d.mp4 fps=30 quality=60
-title "The prediction in 3D" sub="- Colour the whole scan by class\n- Show one class only\n- Work on a part of a large scan\n- Export the class map and the masks" dur=8
+title "The prediction in 3D" sub="- Colour the whole scan by class\n- Show one class only\n- Work on a part of a large scan\n- Export the class map and the masks" dur=10.6
 
 # 1 | Before the recording: tab **3D view**, view set. | The grey hairs.
 caption "This is the hairy region. Particles sit between the hairs."
@@ -39,7 +38,6 @@ move win:0.2,0.85
 wait 4
 # 3 | Point at spots and at the wall. | Spots; the white wall hides others.
 caption "Particles show, but not in front of the white wall."
-# UNVERIFIED: the places of the white spots and of the wall in the 3D view.
 move region.viewport@0.55,0.33 dur=1.0
 wait 1.5
 move region.viewport@0.62,0.25 dur=0.8
@@ -74,7 +72,6 @@ wait 5
 # 6 | Clear **Specimen**, then **Hair**. | Only Particle is left.
 caption "Clear Specimen and Hair. Only Particle is left."
 wait 1
-# UNVERIFIED: the second text "Specimen" and "Hair" are the check boxes of the panel (the first ones are in the legend of the picture).
 click text[2]:"Specimen"
 wait 1.2
 click text[2]:"Hair"
@@ -83,7 +80,6 @@ wait settled
 wait 4
 # 7 | Point at large pieces. | No change.
 caption "The large pieces are particles. These will be counted."
-# UNVERIFIED: places of particles in the 3D view.
 move region.viewport@0.55,0.33 dur=1.0
 wait 1.3
 move region.viewport@0.62,0.25 dur=0.8
@@ -92,7 +88,6 @@ move region.viewport@0.73,0.42 dur=0.8
 wait 2.5
 # 8 | Point at the column of small pieces. | No change.
 caption "Very small pieces in a column lie in the specimen wall."
-# UNVERIFIED: the place of the column of small pieces.
 move region.viewport@0.66,0.40 dur=1.0
 wait 1
 move region.viewport@0.66,0.68 dur=3.0
@@ -112,7 +107,6 @@ click region.tab.3d
 wait 0.5
 click region.section.clipping
 wait 0.6
-# UNVERIFIED: the third "1.000" and the third "0.000" on the screen are the two Z fields.
 click text[3]:"1.000"
 key Ctrl+A
 type "0.6" rate=6
@@ -182,5 +176,5 @@ wait 7.5
 caption "After new training the picture is not current. Make it again."
 wait 7
 caption
-title "You can see one class in 3D, find mistakes, and export masks." sub="Next: Tutorial 14, Count with a classifier" dur=7
+title "You can see one class in 3D, find mistakes, and export masks." sub="Next: Tutorial 14, Count with a classifier" dur=8.8
 record stop

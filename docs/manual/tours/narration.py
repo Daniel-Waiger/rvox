@@ -1,50 +1,72 @@
 #!/usr/bin/env python3
 """How long each caption and title card of a tour stays, and how long a voice needs to read it.
 
-A voice-over is made from the caption texts afterwards, at about 170 words per minute. So each text must
-stay on the screen at least `words / 2.6 + 0.8` seconds before the next text starts.
+A voice-over is made from the caption texts afterwards. So each text must stay on the screen until the voice has
+read it, and 0.3 seconds more. `08/speech.json` holds the measured speech of each text (Kokoro-82M, voice af_heart,
+speed 0.9), so the check is exact. A text that is not in it needs `words / 2.45 + 0.8` seconds, an estimate.
 
 The time on the screen comes from the script alone: it is the sum of the waits, moves, clicks and typing
 between two texts, with the shortest time that a move can take. A wait for the program (`wait settled`,
 `wait target` ...) counts as 0 seconds. So the real time in the video is this long or longer.
 
-Numbers count as the words that a voice says: "14.17" is four words.
+A number counts as the words that a voice says, and at least 2.5 words. An unusual name and letters that
+are said one by one ("Otsu", "CSV") count 2.5, a long word 1.5. These weights were set with the
+speech of all 18 tutorials: the estimate is never shorter than the speech and the 0.3 seconds.
 
 Run:  python docs/manual/tours/narration.py [--stretch] <tour> ...
       --stretch  lengthen the last wait of each text that is too short, and write the file again
 """
+import json
 import re
 import shlex
 import sys
 from pathlib import Path
 
-WORDS_PER_SECOND = 2.6
+WORDS_PER_SECOND = 2.45
 BREATH = 0.8
+SILENCE = 0.3
+MEASURED = Path(__file__).resolve().parent / "08" / "speech.json"
+SPEECH = json.loads(MEASURED.read_text(encoding="utf-8")) if MEASURED.exists() else {}
 
 
-def number_words(token: str) -> int:
-    """Words that a voice says for a number: 25 -> 1, 160 -> 3, 14.17 -> 4."""
+NAMES = {"otsu", "mann-whitney", "kruskal-wallis", "holm", "rvox", "p-value", "isosurface"}
+
+
+def number_words(token: str) -> float:
+    """Words that a voice says for a number: 14.17 counts 4 (fourteen point one seven), at least 2.5."""
     whole, _, part = token.partition(".")
     n = int(whole)
     words = 1 if n < 100 else 3 if n < 1000 else 4
-    return words + (1 + len(part) if part else 0)
+    return max(2.5, words + (1 + len(part) if part else 0))
 
 
-def spoken_words(text: str) -> int:
+def word_weight(word: str) -> float:
+    """1 for a plain word, 2.5 for a name or letters that are said one by one, 1.5 for a long word."""
+    bare = word.strip(".,:;?!()\"'").lower()
+    if bare in NAMES or re.search(r"[A-Z]{2}", word):
+        return 2.5
+    return 1.5 if len(re.findall(r"[aeiouy]+", bare)) >= 4 else 1
+
+
+def spoken_words(text: str) -> float:
     text = text.replace("\\n", " ").replace("\n", " ")
-    total = 0
+    total = 0.0
     for token in re.split(r"[\s_]+", text):
         numbers = re.findall(r"\d+(?:\.\d+)?", token)
         if numbers:
             total += sum(number_words(n) for n in numbers)
             token = re.sub(r"\d+(?:\.\d+)?", " ", token)
             total += len(re.findall(r"[^\W\d_]{3,}|%", token))
+        elif token == "µm":
+            total += 1.5
         elif re.search(r"\w", token):
-            total += 1
+            total += word_weight(token)
     return total
 
 
 def needed(text: str) -> float:
+    if text in SPEECH:
+        return SPEECH[text] + SILENCE
     return spoken_words(text) / WORDS_PER_SECOND + BREATH
 
 

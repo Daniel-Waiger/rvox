@@ -8,7 +8,7 @@ Checks:
   3. every video in docs/manual/video is under 25 MB;
   4. no numbered step in the chapter has more than 20 words;
   5. every caption and title card of the tour scripts stays long enough for a voice to read it
-     (narration.py: words / 2.6 + 0.8 seconds);
+     (narration.py: the measured speech and 0.3 seconds);
   6. no video is longer than 5 minutes;
   7. no caption has a sign that a voice cannot say (an arrow, a slash ...);
   8. (warning only) the captions of the tour scripts have 14 words or fewer.

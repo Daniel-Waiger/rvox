@@ -1,6 +1,5 @@
 # Video tutorial 14: Count with a classifier. Script: scripts/14-count-with-a-classifier.md.
 # Run it through make.sh. Output: 14-count-with-a-classifier.mp4. State: the project after Tutorial 9.
-# A DRAFT for RVox 0.4.0: it has never been run. See the UNVERIFIED comments and ../08/RECORDING.md.
 window 1600 900
 text-scale 1.2
 panels timeline=off
@@ -25,7 +24,7 @@ wait settled
 move win:0.1,0.75
 wait 3
 record start 14-count-with-a-classifier.mp4 fps=30 quality=60
-title "Count with a classifier" sub="- Count the particles of the whole region\n- What the size and shape limits do\n- Why small particles are missed\n- Check against a list of marked particles" dur=8
+title "Count with a classifier" sub="- Count the particles of the whole region\n- What the size and shape limits do\n- Why small particles are missed\n- Check against a list of marked particles" dur=11.5
 
 # 1 | Before the recording: step **4 Count**, view set. | The grey hairs.
 caption "How many particles are there? Guess before the program counts."
@@ -39,7 +38,6 @@ caption "Open the list and choose Particle."
 wait 1
 click count.class
 wait 3
-# UNVERIFIED: the entry "Particle" of the open list is the second text "Particle" on the screen.
 click text[2]:"Particle"
 move win:0.1,0.75
 wait 2
@@ -102,7 +100,6 @@ hold ctrl
 wheel slice.xy:0.448,0.735 3 dur=0.8
 release ctrl
 wait 1
-# UNVERIFIED: the small particle must lie at this place of the slice in the new pane.
 move slice.xy:0.448,0.735 dur=1.0
 wait 4
 # 10 | Point at the spot. | A yellow core with a green edge.
@@ -121,7 +118,6 @@ click train.paint
 hold shift
 wheel slice.xy:0.45,0.5 -4 dur=0.6
 release shift
-# UNVERIFIED: the two strokes are those of the last recording; check that each paints a small particle.
 click text:"Particle"
 drag slice.xy:0.425,0.710 slice.xy:0.431,0.722 dur=0.8
 wait 1.5
@@ -161,7 +157,6 @@ highlight count.lines dur=8 wait=off
 wait 8
 # 16 | Point at clumps in 3D. | No change.
 caption "A clump is a large object, counted as several particles."
-# UNVERIFIED: places of clumps in the 3D view.
 move region.viewport@0.55,0.34 dur=1.0
 wait 2
 move region.viewport@0.58,0.53 dur=0.8
@@ -184,5 +179,5 @@ click count.save
 move win:0.1,0.75
 wait 5
 caption
-title "The same number does not mean the same objects. Look at them." sub="Next: Tutorial 15, Count all scans and review" dur=7
+title "The same number does not mean the same objects. Look at them." sub="Next: Tutorial 15, Count all scans and review" dur=8.4
 record stop

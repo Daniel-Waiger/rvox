@@ -63,10 +63,10 @@ wait target propose.inside
 wait 0.8
 highlight propose.inside dur=2
 click propose.run
-wait 1
+move win:0.2,0.4
+wait 2
 wait target propose.merge timeout=60
 wait settled
-move win:0.2,0.4
 wait 2.5
 # 7 | Point at the hairs. | The hairs have the colour of group 1.
 caption "Look at the slice. The first group shows the hairs."

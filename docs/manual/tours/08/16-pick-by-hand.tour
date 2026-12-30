@@ -14,7 +14,7 @@ wait settled
 move win:0.62,0.93
 wait 3
 record start 16-pick-by-hand.mp4 fps=30 quality=60
-title "Pick and count by hand" sub="- Find a view that shows only the particles\n- Try the analysis without a project\n- Pick some particles, let the program find the others\n- Set the size limits and correct the clumps" dur=8
+title "Pick and count by hand" sub="- Find a view that shows only the particles\n- Try the analysis without a project\n- Pick some particles, let the program find the others\n- Set the size limits and correct the clumps" dur=14
 
 # 1 | Before the recording: the sheet on the **3D view** tab. | The grey sheet.
 caption "This thin sheet carries particles as bright spots."
@@ -162,5 +162,5 @@ highlight count.export dur=6 wait=off
 highlight count.save dur=6 wait=off
 wait 7
 caption
-title "You can count bright objects in one scan without training." sub="Next: Tutorial 17, Compare groups" dur=7
+title "You can count bright objects in one scan without training." sub="Next: Tutorial 17, Compare groups" dur=7.1
 record stop
