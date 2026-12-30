@@ -1,5 +1,5 @@
 # Video tutorial 12: Use the neighbours. Script: scripts/12-use-the-neighbours.md.
-# Run it through make.sh. Output: 12-use-the-neighbours.mp4. State: a copy of the project after Tutorial 9 (not kept).
+# Run it through make.sh. Output: 12-use-the-neighbours.mp4. State: the project after Tutorial 7 with the classifier of prepare/12-few-strokes.tour (not kept).
 window 1600 900
 text-scale 1.2
 panels timeline=off

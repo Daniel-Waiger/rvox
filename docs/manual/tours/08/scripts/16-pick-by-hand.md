@@ -46,20 +46,15 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 
 ## Numbers
 
-"From the last recording" means the 0.3.0 videos. Read each number again in the new take.
-
-| What | Value | Mark |
+| What | Value | Where it was read |
 |---|---|---|
-| Window | first value 204 of 255 (0.8) | from the last recording (0.8), field value to measure |
-| Picks | three particles of middle size | to measure |
-| Results | 3; 97 (110 found); 51; 32 | from the last recording |
-| Marked particles | 36 clear (`reference/specimen_05.csv`) | from the last recording |
-| Limits | 28 and 90 µm | from the last recording |
+| Window | first value 204 of 255 | the section **Colours** |
+| After three picks | 5, because two picks are above the upper limit of 41.2 µm | the step **4 Count** |
+| With 28 to 90 µm | 53; 31 of them come from 10 clumps | the step **4 Count** |
+| Without the clump rule | 32 | the step **4 Count** |
+| Marked particles in the count | 29 of 36; 6 of the others are too small, 1 is too long | the places in the table of a trial with the same picks, compared with `../reference/specimen_05.csv` |
 
 ## Notes for the recorder
 
-- Pick particles of middle size. A large one becomes a clump itself, and it is then not in the queue (`FINDINGS.md`, G2).
-- The review moves the camera.
+- Pick particles of middle size.
 - Leave **tolerance** at its start value.
-- Caption 14 says where the misses are: check it against the new count.
-- The tour has 4 UNVERIFIED comments. `../RECORDING.md` lists them.

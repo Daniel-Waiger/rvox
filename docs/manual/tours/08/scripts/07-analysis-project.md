@@ -50,18 +50,16 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 
 ## Numbers
 
-"From the last recording" means the 0.3.0 videos. Read each number again in the new take.
-
-| What | Value | Mark |
+| What | Value | Where it was read |
 |---|---|---|
-| Name | particle_study |  |
-| Diameters | 20, 60, then 40 µm; the project keeps 40 | from the last recording |
-| Planned specimens | `1, 1`, then `6, 6` | from the last recording |
-| Voxels across at 40 µm | 6 | from the last recording |
+| Diameters | 20, 60, then 40 µm: 3, 9 and 6 voxels; the project keeps 40 | the window **New analysis project** |
+| Count starts at | 28 µm (0.7 times 40): 4.2 voxels | the limits of the step **4 Count** in Tutorial 14 |
+| Voxel size | 6.68 µm | the list of scans |
+| Planned specimens | `1, 1`, then `6, 6` | typed |
 
 ## Notes for the recorder
 
-- `RVOX_ANALYSIS_ADD_SCAN` puts the three scans into the list: the file window cannot be recorded.
+- `RVOX_ANALYSIS_ADD_SCAN` puts the three scans into the list: the file window cannot be recorded. The caption says that this is already done.
 - The window shows the full folder of the project. Use the neutral work folder.
 - The last diameter must be 40: the later tutorials use the limits that come from it.
 - Keep the project after this tutorial (`after07`).

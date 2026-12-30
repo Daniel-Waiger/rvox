@@ -52,18 +52,17 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 
 ## Numbers
 
-"From the last recording" means the 0.3.0 videos. Read each number again in the new take.
-
-| What | Value | Mark |
+| What | Value | Where it was read |
 |---|---|---|
-| Slices | 90, 60, 90, then 160 | from the last recording |
-| Classes | 1 Particle, 2 Specimen, 3 Background, 4 Hair | from the last recording |
-| Painted voxels after the first strokes / at the end | 1179 / 1479 | from the last recording; the new pane can change them |
-| Brush | radius 2.0, from the first Hair stroke 1.0 | from the last recording |
+| Slices | 90, 60, 90, 158, then 120 | the slice field |
+| Painted voxels | 1 177 after the first strokes, 2 108 at the end | **Trained on** |
+| Brush | radius 2.0, from the first Hair stroke 1.0 | the brush field |
 
 ## Notes for the recorder
 
-- The strokes decide the numbers of Tutorials 11 to 15 and 17. Read every number again after this take.
+- The strokes decide the numbers of Tutorials 11, 13 to 15 and 17. Read every number again after another take with other strokes.
+- The Hair strokes must lie on the hairs, not in the dark gap beside them.
+- The Background strokes between the hairs, beside the wall and in the air are the lesson. Without them, dark air is called Hair.
+- A few specks in the wall stay Particle. The video says so. The size limit of the count removes them.
 - Start each take from the project of Tutorial 7: the strokes are saved at once.
-- One Hair stroke of the old trial lay outside the slice pane and painted nothing. It is still left out. The pane is larger now, so check that no other stroke changes what it paints.
 - Keep the project after this tutorial (`after09`).

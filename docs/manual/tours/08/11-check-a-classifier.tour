@@ -187,8 +187,8 @@ wait 2
 caption "A warning says that its grey values differ." pos=top
 highlight train.grey dur=6 wait=off
 wait 7
-caption "Look: SHEET" pos=top
-move slice.xy:0.35,0.50 dur=1.0
+caption "Look at the slice: almost the whole sheet is called Hair." pos=top
+move slice.xy:0.37,0.50 dur=1.0
 wait 5
 caption "The classifier never saw a sheet. Paint Specimen here before you trust it." pos=top
 wait 6

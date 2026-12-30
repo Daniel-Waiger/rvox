@@ -49,18 +49,16 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 
 ## Numbers
 
-"From the last recording" means the 0.3.0 videos. Read each number again in the new take.
-
-| What | Value | Mark |
+| What | Value | Where it was read |
 |---|---|---|
-| Count with version 1, limits from the project / second limit 90 | 69, then 62 | from the last recording |
-| Found and rejected, version 1 | 260 and 221 | from the last recording |
-| Count with version 2 | 67 | from the last recording |
-| Marked particles | 42 clear; 53 in a second look (`reference/specimen_03.csv`) | from the last recording |
-| Marked particles found by each version | 30 and 38 of 42 | to measure |
+| Version 1, 28 to 50 µm, then 28 to 90 µm | 74, then 70; 252 found, 209 rejected | the step **4 Count**, scenes 4 to 7 |
+| Version 2 with the clump rule | 69; 701 found, 653 rejected; 30 of the 69 come from 9 clumps | scenes 13 to 15 |
+| Version 2 without the clump rule | 48 | scene 16 |
+| Marked particles | 42 clear; 53 in a second look (`../reference/specimen_03.csv`) | the list |
+| Marked particles in the count | 38 of 42; 3 of the others are too long, 1 is too small | the places in the saved table, compared with the list |
 
 ## Notes for the recorder
 
-- All counts change when a stroke paints another voxel. The captions state only the marked numbers, which do not change.
-- Highlights replace the old captions with counts. Add the counts to the captions only after the trial.
+- The new strokes also give more tiny specks. The video says so.
+- The clump rule is off when the result is saved, so Tutorials 15 and 17 count without it.
 - Keep the project after this tutorial (`after14`).

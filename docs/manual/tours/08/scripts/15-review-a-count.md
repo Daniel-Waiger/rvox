@@ -46,18 +46,15 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 
 ## Numbers
 
-"From the last recording" means the 0.3.0 videos. Read each number again in the new take.
-
-| What | Value | Mark |
+| What | Value | Where it was read |
 |---|---|---|
-| Counts of the 12 regions | see `FINDINGS.md` | from the last recording |
-| Count of `specimen_03` before and after the review | 67 and 53 | from the last recording |
-| Marked particles in the reviewed count | 40 of 42 (stated in scene 12) | to measure: change the caption to the new number |
-| Queue | 24 rows, the ids of the old take | to measure |
+| Counts of the 12 regions | `FINDINGS.md`, section on 0.4.0 | the table **All scans** |
+| Queue of `specimen_03` | 19 objects | the step **5 Review** |
+| Count before and after the review | 48 and 49 | the step **4 Count** |
+| Marked particles in the reviewed count | 41 of 42 | the places in the saved table, compared with the list |
 
 ## Notes for the recorder
 
-- Do a trial up to the queue first. Then write down the ids and the decisions, and change scenes 6 to 10 to match.
-- The review moves the camera. The tour sets the view again with the recording paused.
+- Each decision was made with an enlarged picture of the object on two planes. A person who knows the data must repeat it.
+- The classifier never learned from a sheet. The video says that the sheets are counted to show the steps.
 - Keep the project after this tutorial (`after15`).
-- The tour has 6 UNVERIFIED comments. `../RECORDING.md` lists them.

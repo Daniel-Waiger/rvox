@@ -4,7 +4,7 @@ Length: 2:55. Data: project `particle_study`, `specimen_03`. Tour: `../12-use-th
 
 ## What this tutorial is going to discuss
 
-A classifier looks at one voxel at a time. Two switches let it use the voxels around. **Smooth the result** takes out single wrong voxels. **Second pass** learns again, and sees the first answers around each voxel.
+A classifier looks at one voxel at a time. Two switches let it use the voxels around. **Smooth the result** takes out single wrong voxels. **Second pass** learns again, and sees the first answers around each voxel. The video shows a good score with a bad picture, and then the cure: strokes where the classes meet.
 
 Opening card, 12 seconds. The title is the name of the tutorial. The lines are:
 
@@ -15,7 +15,7 @@ Opening card, 12 seconds. The title is the name of the tutorial. The lines are:
 
 ## Before you start
 
-State at the start: a copy of the project after Tutorial 9 (not kept). Watch tutorial 11 first.
+State at the start: the project after Tutorial 7, with a classifier of few strokes that `make.sh` makes (not kept). Watch tutorial 11 first.
 
 ## Scenes
 
@@ -50,16 +50,16 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 
 ## Numbers
 
-"From the last recording" means the 0.3.0 videos. Read each number again in the new take.
-
-| What | Value | Mark |
+| What | Value | Where it was read |
 |---|---|---|
-| Score with neighbours off / smoothed / second pass | shown in step 3 Check | to measure |
-| Run time | about 1.2 times (smooth), about 2 times (second pass) | from the manual (chapter 9, measured on synthetic data) |
+| Held-out strokes, neighbours off | 97 % right | the step **3 Check**, scene 3 |
+| Held-out strokes, second pass | 97 % right, although the hairs run together | scene 12 |
+| Held-out strokes, second pass after 8 Background strokes | 97 % right | scene 18 |
+| Run time | about 1.2 times (smooth), about 2 times (second pass) | the line below the list; measured on synthetic data |
 
 ## Notes for the recorder
 
-- It is not known that either switch improves the count of this data. Measure first. If a switch does not help, say so in a caption: that is a result too.
-- The second pass loads the other scans that have painted voxels. Allow time.
-- The second pass needs about 5 to 10 GB of free graphics memory.
-- Do not save the classifier. Run it on a copy of the project.
+- It does not use the classifier of Tutorial 9. `make.sh` makes one with fewer strokes (`../prepare/12-few-strokes.tour`).
+- Say only what the slices show: most hairs are separate after the cure, a few still touch.
+- With **Off**, some voxels of the wall on slice 90 are Particle; with the second pass they are not. Both call the end of the hollow Hair.
+- Do not save the classifier.

@@ -48,18 +48,17 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 
 ## Numbers
 
-"From the last recording" means the 0.3.0 videos. Read each number again in the new take.
-
-| What | Value | Mark |
+| What | Value | Where it was read |
 |---|---|---|
-| Manual limit | about 204 of 255 (lower window 0.8 in the old recording) | to measure |
-| Kept share | shown under the method | to measure |
-| Remove specks under | 20 voxels | to measure: choose a value that takes out noise and keeps particles |
-| Count, limits 28 to 90 µm | compare with 36 clear marked particles of `specimen_05` | to measure |
+| Otsu | from 74, 1.3 % kept | the step **1 Mask**, scenes 4 to 6 |
+| 2 levels | from 115, 0.5 % kept | scene 9 |
+| Manual limit | from 206, under 0.1 % kept | scene 10 |
+| Count, 28 to 50 µm, then 28 to 90 µm | 67, then 61; 36 of the 61 come from 10 clumps | the step **4 Count**, scenes 14 to 16 |
+| Count without the clump rule | 35 | scene 17 |
+| Marked particles | 36 clear (`../reference/specimen_05.csv`) | not in the video |
 
 ## Notes for the recorder
 
-- Run it on a copy of the project after Tutorial 7, and do not keep the copy: a mask writes a rule into the project.
+- Use the Otsu mask for training. A mask of the particles only has nothing to train a classifier against.
+- Run it on a copy of the project after Tutorial 7: a mask writes a rule into the project.
 - Do not click **Save result**.
-- The captions of scenes 8 and 17 state no count. Add the measured count to scene 17 if it is stable.
-- If the threshold cannot keep the particles without the sheet, say so in the video and count with **Between** or choose another region.

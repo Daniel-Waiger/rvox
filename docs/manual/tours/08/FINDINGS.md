@@ -122,3 +122,48 @@ the particles. So the regions keep the full resolution.
 1. A person who knows the data must repeat the count by eye, at least for `specimen_03`. Which of the small bright spots
    (28 µm and less) are particles?
 2. May the 12 regions be shown in public videos?
+
+# Findings from the recording of the 0.4.0 tutorials
+
+Date: 2026-12-30. Program: 0.4.0.
+
+## The classifier
+
+- **Where nobody painted, nobody checked.** The first strokes of Tutorial 9 had no Background beside the hairs and the
+  wall. Dark air in the gaps, at the end of the hollow and in the noise around the specimen was then called Hair. The
+  checks gave 97 to 100 %, because they test painted voxels only. Six strokes of Background removed most of it.
+- **A stroke beside the thing teaches the wrong thing.** Two Hair strokes of 0.3.0 lay partly in the dark gap next to the hair.
+- **Second pass on few strokes:** the hairs run together, with 97 % in the check. Three Background strokes in wide gaps
+  separate a part of them, five more in narrow gaps most of them, also on a slice without strokes. With the first two or
+  three strokes only, the cure is not complete.
+- **A classifier that never saw a sheet** calls almost the whole sheet Hair. The particles on it are still found.
+
+## Counts without the clump rule
+
+Classifier version 2 of Tutorial 14, 28 to 90 µm, clump rule off. Only `specimen_03` is reviewed.
+
+| Hairy part | Count | Thin sheet | Count |
+|---|---|---|---|
+| `specimen_03` (reviewed) | 49 | `specimen_05` | 44 |
+| `specimen_04` | 36 | `specimen_10` | 0 |
+| `specimen_06` | 107 | `specimen_11` | 7 |
+| `specimen_07` | 131 | `specimen_12` | 12 |
+| `specimen_08` | 149 | `specimen_13` | 35 |
+| `specimen_09` | 165 | `specimen_14` | 0 |
+
+| Region | Way | Objects counted | Clear ones found |
+|---|---|---|---|
+| `specimen_03` | version 2 | 48 | 38 of 42 |
+| `specimen_03` | version 2, after the review | 49 | 41 of 42 |
+| `specimen_05` | 3 picks and **Find all like these** | 32 | 29 of 36 |
+
+"Found" means: the marked place lies inside the box around a counted object, or at most 2 voxels beside it.
+
+## Small defects of the program
+
+| No. | What | Where |
+|---|---|---|
+| H1 | The status bar keeps the first count ("Counted 74 particles") after a change of the limits or of the clump rule. | step 4 Count |
+| H2 | The message about other grey values says "See the Training section". The warning is in the step 3 Check. | status bar |
+| H3 | A step bar below a long open fold is out of view, and a click on its target fails in a tour ("outside the visible part of the side panel"). A person must scroll. | tour engine |
+| H4 | On the tab Slices the side panel takes more than half of the window when the table of measurements is wide. | tab Slices |

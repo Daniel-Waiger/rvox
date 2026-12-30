@@ -75,22 +75,10 @@ move win:0.62,0.93
 wait 1
 highlight count.total dur=3 wait=off
 wait 3.5
-# 8 | Open **Advanced**, clear **Clump rule**. | The number is 3.
-caption "It says 5. It takes two of the three for clumps of several particles."
-wait 7.2
-caption "Our particles differ in size. Open Advanced and clear Clump rule."
-wait 1
-wheel region.panel.side@0.5,0.5 -20 dur=0.6
-wait 0.3
-click advanced.count
-wait 0.6
-wheel region.panel.side@0.5,0.5 -20 dur=0.6
-wait 0.3
-click count.clump-rule
-wait 0.6
-click advanced.count
-move win:0.62,0.93
-wait 2
+# 8 | No action. | 5, with 2 violet picks.
+caption "It says 5: two are larger than the upper limit, so they count as clumps."
+highlight count.lines dur=5 wait=off
+wait 6
 # 9 | **Find all like these**. | Many more objects.
 caption "Find all like these searches for similar objects."
 wait 1.5
@@ -105,7 +93,7 @@ wait 3
 caption "Many are very small. Hairs or noise: nobody can tell."
 highlight count.lines dur=5 wait=off
 wait 6
-# 11 | Limits 28 and 90. | 32.
+# 11 | Limits 28 and 90, then clear **Clump rule**. | 53, then 32.
 caption "Set the limits to 28 and 90 µm."
 wait 1
 click count.limit.min
@@ -119,9 +107,24 @@ type "90" rate=5
 key Enter
 move win:0.62,0.93
 wait 2.5
-caption "Now 32 objects count."
+caption "53, but 31 of them are an estimate from 10 large objects."
+highlight count.lines dur=4 wait=off
+wait 5.1
+caption "Our particles differ in size. Open Advanced and clear Clump rule."
+wait 0.8
+click count.by-hand
+wait 0.6
+click advanced.count
+wait 0.6
+click count.clump-rule
+move win:0.62,0.93
+wait 2
+caption "Now 32: each object counts one time."
 highlight count.total dur=3 wait=off
 wait 3.5
+click advanced.count
+move win:0.62,0.93
+wait 0.5
 # 12 | Step **5 Review**, click the first row, `A`. | It is selected, then accepted.
 caption "Review lists objects near a limit, the least certain first."
 wait 1

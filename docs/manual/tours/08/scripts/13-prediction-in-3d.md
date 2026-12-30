@@ -48,15 +48,12 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 
 ## Numbers
 
-"From the last recording" means the 0.3.0 videos. Read each number again in the new take.
-
-| What | Value | Mark |
+| What | Value | Where it was read |
 |---|---|---|
-| Time of the prediction | shown under **Current** | to measure |
-| Size of the export | about 248 MB in the old recording | to measure |
-| Part classified with the box | 30 % of the scan in the old recording | to measure |
+| Part classified with the box | 30 % of the scan | the step **2 Train**, scene 11 |
+| Export | 1 650 files, 248 MB | the window and the status bar |
 
 ## Notes for the recorder
 
-- `RVOX_PREDICTION_EXPORT` is an empty folder that exists, in the neutral work folder. Delete its files after the take.
-- The export is about 250 MB: a heavy write. Put the work folder on a disk that can take it.
+- The cut shows a thin layer of Hair on the wall of the hollow. This is a mistake of the classifier, and the video says so.
+- `RVOX_PREDICTION_EXPORT` is an empty folder in the neutral work folder. Delete its files after the take.

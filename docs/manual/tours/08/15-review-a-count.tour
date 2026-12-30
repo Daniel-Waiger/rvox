@@ -57,6 +57,9 @@ wheel region.datasets@0.35,0.12 -4 dur=1.5
 wait 3
 click scans.run-all.close
 wait 0.5
+caption "The classifier never learned from a sheet. We count them to show the steps."
+move win:0.6,0.9
+wait 5
 # 5 | Click `specimen_03`, step **5 Review**. | The queue with 19 objects.
 caption "Open the first region, then step 5, Review."
 click text[1]:"specimen_03"
@@ -176,7 +179,9 @@ caption "Export object volume gives each object its own number." pos=top
 click advanced.count
 wait 0.8
 highlight count.export.volume dur=3.5 wait=off
-wait 4.5
+wait 4
+fold count close
+wait 0.5
 # 15 | Click **All scans**. | **reviewed** for one scan only.
 caption "Eleven counts are not reviewed. Review all for your study."
 wait 0.8
