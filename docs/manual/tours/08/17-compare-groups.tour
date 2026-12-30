@@ -277,7 +277,6 @@ wait 4
 caption "Export table writes values, test and origin to a CSV."
 wait 0.8
 highlight compare.export dur=5 wait=off
-move compare.export@0.8,0.7 dur=1.0
 wait 5.5
 caption
 title "Group the scans, look at the dots first, then at the test." sub="Next: Tutorial 18, Updates, sharing and speed" dur=7.8
