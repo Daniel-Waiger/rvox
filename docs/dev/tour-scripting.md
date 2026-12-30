@@ -472,6 +472,8 @@ start does not need them.
 | `RVOX_SETTINGS_DIR` | The folder of the settings file, for a normal start that must not touch the settings of the user. (A tour never does.) |
 | `RVOX_CACHE_DIR` | The folder of the volume cache. Set it for a tour that runs the system check: the check writes a file of 32 MB there. |
 | `RVOX_PREDICTION_EXPORT` | **Export prediction** writes into this folder, which must exist, without the folder dialog. |
+| `RVOX_OPEN_FOLDER` | **Open folder...** opens this dataset folder without the folder dialog. |
+| `RVOX_MOVIE_EXPORT` | **Choose file and start...** of a movie writes this file (`.mp4` or `.avi`) without the file dialog. Its folder must exist. |
 | `RVOX_OBJECTS_EXPORT` | **Export object volume** writes into this folder, which must exist, without the folder dialog. |
 | `RVOX_OVERLAY_FACTOR` | For tests and tours only: make the colours of the 3-D view (the label overlay) with 1 voxel for this many voxels on each axis (2 to 8), as a full graphics card would. |
 
