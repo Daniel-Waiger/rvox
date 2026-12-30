@@ -31,9 +31,9 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 | 6 | Click **Top left**. | Click Top left, a usual light for pictures of surfaces. | Light from the top left. | 7 |
 | 7 | Drag on the ball. | Drag on the ball. The bright spot is the light. | The spot and the picture change. | 9 |
 | 8 | `L` + drag in the view. | Or hold L and drag in the picture itself. | A sun marker. | 10 |
-| 9 | Highlight **Camera** in **Light moves with**. | At the start, the light moves with the camera. | **Camera** is selected. | 8 |
+| 9 | Highlight **Camera** in **Light moves with**, turn the view. | At the start, the light moves with the camera. | The bright side stays where it is in the picture. | 7 |
 | 10 | Click **Specimen**, turn the view. | Click Specimen. The light stays on the specimen as you turn. | The lit side turns away. | 11 |
-| 11 | **Camera** again, **Point light**. | Point light puts the light near the volume. | **distance** can be changed. | 8 |
+| 11 | **Camera** again, **Top left**, **Point light**, drag **distance** down. | Back to Camera, with light from the top left. (then) Point light puts the light near the volume. Make the distance small. | The near side gets brighter than the far side. | 16 |
 | 12 | Click **Reset**. | Reset sets all light values back. | The start light. | 4 |
 | 13 | No action. | Light changes the picture only, never measurements or counts. | No change. | 6 |
 | 14 | No action. | Light works in Composite and Isosurface, not in Max intensity. | No change. | 6 |
