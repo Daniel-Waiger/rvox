@@ -565,12 +565,16 @@ fn removed_preview(ui: &mut Ui, view: &MaskView, state: &mut MaskState) -> Optio
             ui.label(summary);
             return None;
         }
+        let swatch = |ui: &mut Ui, color: Color32| {
+            let (rect, _) = ui.allocate_exact_size(vec2(10.0, 10.0), Sense::hover());
+            ui.painter().rect_filled(rect, 1.5, color);
+        };
         let legend = ui.horizontal_wrapped(|ui| {
             if !state.removed_only {
-                ui.label(egui::RichText::new("■").color(view.color));
+                swatch(ui, view.color);
                 ui.label("Retained");
             }
-            ui.label(egui::RichText::new("■").color(view.removed_color));
+            swatch(ui, view.removed_color);
             ui.label("Removed by size");
         });
         tip(legend.response, "mask.removed.legend");

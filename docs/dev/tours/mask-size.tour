@@ -6,6 +6,8 @@ tab analysis
 click analysis.start.try
 step mask
 wait settled
+drag mask.histogram@0.24,0.4 mask.histogram@0.60,0.4 dur=0.6
+wait 0.4
 fold mask open
 wait target mask.specks.unit
 click mask.specks.unit
@@ -13,13 +15,14 @@ click text:"Sphere diameter (µm)"
 wait target mask.specks.diameter
 click mask.specks.diameter
 key Ctrl+A
-type "3"
+type "30"
 key Enter
 wait target mask.removed.preview
 click mask.removed.preview
 wait target mask.removed.legend timeout=40
 wait 0.4
 shot mask-size-preview cursor=off
+shot mask-advanced crop=advanced.mask,mask.log,mask.specks.diameter,mask.holes,mask.grow,mask.removed.legend pad=10 cursor=off
 click mask.removed.only
 plane ortho
 wait settled

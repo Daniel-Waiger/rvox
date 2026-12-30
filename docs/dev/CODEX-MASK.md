@@ -102,3 +102,5 @@ Checkpoint e542d78 preserved partial work. The entries below describe its integr
 * QA fixes. The workspace run flagged two four-line help tips. Shortened both without changing their controls. Clippy requested an explicit emptiness check for the remaining component runs.
 
 * Clippy follow-up from PR #23. The forest and training vote tests now share a single test-only synthetic module. No runtime path changed.
+
+* The calibrated phantom now tests a 30 micrometre sphere cutoff with isolated noise. The 3 micrometre case legitimately kept every voxel. Paint legend swatches directly to avoid a missing font glyph.
