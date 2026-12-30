@@ -138,7 +138,7 @@ wait 0.5
 wait gone text:"in training" timeout=600
 wait settled
 wait 4.5
-# 16 | Five strokes in narrow gaps, **Train now**. | The hairs are separate.
+# 16 | Five strokes in narrow gaps, **Train now**. | Most hairs are separate; a few still touch.
 caption "Paint five short strokes in the narrow gaps too."
 drag slice.xy:0.6095,0.2295 slice.xy:0.610,0.289 dur=0.7
 drag slice.xy:0.6257,0.301 slice.xy:0.652,0.298 dur=0.7
@@ -146,7 +146,7 @@ drag slice.xy:0.699,0.401 slice.xy:0.700,0.4676 dur=0.7
 drag slice.xy:0.582,0.343 slice.xy:0.5857,0.3696 dur=0.7
 drag slice.xy:0.6033,0.135 slice.xy:0.6076,0.163 dur=0.7
 wait 0.5
-caption "Train again. Now the hairs are separate."
+caption "Train again. Now most hairs are separate."
 click train.now
 move win:0.2,0.75
 wait 0.5
@@ -155,8 +155,8 @@ wait settled
 click train.paint
 move win:0.2,0.75
 wait 4
-# 17 | Slice 160. | Separate hairs on a slice without strokes.
-caption "On slice 160 we painted nothing. The hairs are separate there too."
+# 17 | Slice 160. | Mostly separate hairs on a slice without strokes.
+caption "On slice 160 we painted nothing. Most hairs are separate there too."
 slice xy 160
 wait settled
 wait 5.5
@@ -186,6 +186,10 @@ click text:"Off"
 move win:0.2,0.75
 wait settled
 wait 5
+caption "Both still call the dark end of the hollow Hair. Paint Background there too."
+move slice.xy:0.622,0.462 dur=1.0
+wait 5
+move win:0.2,0.75
 # 20 | No action. | No change.
 caption "The price: twice the run time, and more card memory."
 wait 4.5

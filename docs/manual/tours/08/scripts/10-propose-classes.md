@@ -11,7 +11,7 @@ Opening card, 13.5 seconds. The title is the name of the tutorial. The lines are
 - Let the program find groups of voxels
 - Why a mask comes first
 - Merge and name the groups, and make classes of them
-- Add what the program did not find
+- Correct what the program got wrong
 
 ## Before you start
 
@@ -27,18 +27,18 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 | 2 | Click **Propose classes...**, then **Propose**. | In Train, click Propose classes. Then click Propose. | The window, then colours on the slice. | 12 |
 | 3 | No action. | It puts voxels that look alike into groups. You paint nothing. | Each group in its own colour. | 6 |
 | 4 | Highlight the shares of groups 1 and 2. | But the air takes two of the four groups. | 55.5 % and 39.8 %. | 6 |
-| 5 | Close the window. Open step **1 Mask**, click **Use as mask**. | So make a mask first. Open step 1 and click Use as mask. | **In use:** Otsu. | 10 |
+| 5 | Close the window. Open step **1 Mask**, click **Use as mask**. | So make a mask first. Open step 1 and click Use as mask. (then) Look at the mask: the faintest hairs at the left stay outside. | **In use:** Otsu. | 15 |
 | 6 | Step **2 Train**, **Propose classes...**, **Propose again**. | Back in Train, propose again, now only inside the mask. | **Only inside the mask** is on; new colours. | 12 |
-| 7 | Point at the hairs. | Look at the slice. The first group shows the hairs. | The hairs have the colour of group 1. | 6 |
-| 8 | Click the numbers 2 and 3, then **Merge**. | Groups 2 and 3 are borders and holes. Select both and click Merge. | Three groups. | 9 |
-| 9 | Type `Hair`, `Border` and `Specimen`. | Type a name for each group: Hair, Border and Specimen. | The names in the table. | 8 |
-| 10 | Point at the two particles. | The particles are in the group of the specimen wall. (then) Both are equally bright. The program does not know what things are. | They have the colour of the wall. | 12 |
-| 11 | Click **Use as classes**. | Click Use as classes. The program paints some voxels of each. (then) It does not train yet. You check first. | Three classes; small spots of labels. | 12 |
-| 12 | **Add class...**, name `Particle`. | Now add the class that is missing: Particle. | A fourth class. | 8 |
+| 7 | Point at the hairs. | Look at the slice. Group 1 is the thin and faint hairs. | Thin hairs have the colour of group 1. | 6 |
+| 8 | Point at a bright hair, click the numbers 2 and 3, then **Merge**. | Groups 2 and 3 mix borders, holes and the middle of bright hairs. (then) They show no single thing. Select both and click Merge. | Three groups. | 13 |
+| 9 | Type `Hair`, `Mixed` and `Specimen`, clear **Use as class** of the second group. | Name them Hair, Mixed and Specimen. Mixed is no class: clear its tick. | The names; one tick less. | 9 |
+| 10 | Point at the two particles. | The particles are in the group of the specimen wall. (then) Both are bright. The program sorts by brightness, not by kind. | They have the colour of the wall. | 12 |
+| 11 | Click **Use as classes**. | Click Use as classes. The program paints some voxels of each. (then) It does not train yet. You check first. | Two classes; small spots of labels. | 12 |
+| 12 | **Add class...**, name `Particle`. | Now add the class that is missing: Particle. | A third class. | 7 |
 | 13 | **Paint** on, small brush, one stroke in each particle. | Turn on Paint. Paint one stroke in each of the two particles. | Two marks. | 11 |
 | 14 | **Paint** off, **Train now**. | Click Train now. The particles get their own colour. | A prediction inside the mask; the particles have their own colour. | 9 |
-| 15 | Slice 60. | Look at another slice. Some hairs here are called Particle. | Some hairs have the class Particle. | 6 |
-| 16 | No action. | Correct such mistakes with the brush, as in Tutorial 9. | No change. | 6 |
+| 15 | Slice 60. | Look at slice 60. Many hair centres are called Particle. That is wrong. | The middle of many hairs has the class Particle. | 8 |
+| 16 | Key `1`, seven short strokes of **Hair**, **Train now**. | Press 1 and paint Hair on some of them. (then) Train again. The hairs are Hair now, and the two particles stay. (then) Go on in this way, slice by slice, as in Tutorial 9. | The hairs have the class Hair. | 30 |
 
 ## Closing card
 
