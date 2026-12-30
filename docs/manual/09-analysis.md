@@ -487,9 +487,11 @@ Look at the slices before you use a limit. A method uses only the numbers of vox
 <a id="mask.advanced"></a>
 ### Clean the mask
 
-![The fold Advanced of the step Mask with four controls](img/09/mask-advanced.png)
+**Version note.** RVox 0.4.0 accepts a minimum in voxels. The development version also offers physical units, a resolution warning, a preview of removed objects and a tile estimate.
 
-*The fold **Advanced**.*
+![Mask size settings with a preview of 27 removed objects](img/09/mask-advanced.png)
+
+*On this example scan, a sphere diameter of 30 µm gives a minimum of 15 voxels. The preview shows that the filter removes 27 single voxels.*
 
 | Control | Function |
 |---|---|

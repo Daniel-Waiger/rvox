@@ -106,3 +106,5 @@ Checkpoint e542d78 preserved partial work. The entries below describe its integr
 * The calibrated phantom now tests a 30 micrometre sphere cutoff with isolated noise. The 3 micrometre case legitimately kept every voxel. Paint legend swatches directly to avoid a missing font glyph.
 
 * Regenerated the registry from the shortened tooltips after the review. The benchmark endpoint regression passed with both 70 and 254 included.
+
+* Verified 1456 passing workspace tests, 16 ignored, release Clippy with warnings denied, release build, and the UI tour through apply. The manual flags controls added after 0.4.0. All 644 topics and 18 site pages checked. Existing tutorial checker reported 127 warnings and zero errors.

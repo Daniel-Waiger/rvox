@@ -1,4 +1,4 @@
-# Check the physical minimum, size preview and restored voxels on the calibrated phantom.
+# Check the physical minimum, size preview and applied cutoff on the calibrated phantom.
 window 1600 1050
 phantom 128 noise=40
 wait loaded
@@ -22,7 +22,7 @@ click mask.removed.preview
 wait target mask.removed.legend timeout=40
 wait 0.4
 shot mask-size-preview cursor=off
-shot mask-advanced crop=advanced.mask,mask.log,mask.specks.diameter,mask.holes,mask.grow,mask.removed.legend pad=10 cursor=off
+shot mask-advanced crop=advanced.mask,mask.log,mask.specks.diameter,mask.holes,mask.grow,mask.removed.legend,mask.removed.preview pad=7 cursor=off
 click mask.removed.only
 plane ortho
 wait settled
