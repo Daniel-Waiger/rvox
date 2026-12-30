@@ -956,6 +956,9 @@ pub struct ResultRef {
     /// ([`ThresholdRule::text`](crate::ThresholdRule::text)); empty without a mask.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub mask: String,
+    /// Full-resolution project voxel spacing when the physical mask was made.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mask_source_voxel_um: Option<[f64; 3]>,
     /// Files inside the project folder.
     pub labels_file: PathBuf,
     pub objects_file: PathBuf,
@@ -964,6 +967,13 @@ pub struct ResultRef {
     pub app_version: String,
     /// Time of creation, RFC 3339 UTC.
     pub created: String,
+}
+
+impl ResultRef {
+    /// Whether the source calibration still agrees with this physical mask.
+    pub fn calibration_matches(&self, voxel_um: [f64; 3]) -> bool {
+        self.mask_source_voxel_um.is_none_or(|used| used == voxel_um)
+    }
 }
 
 /// The smallest object the project looks for; feeds the resolution calculator.
