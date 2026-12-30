@@ -1,7 +1,7 @@
 //! The side panels: the groups **Look** and **Tools** of the tabs 3D view and Slices, and the window
 //! with the load options. The side panel of the Analysis tab is in `analysis/steps.rs`.
 
-use super::{DialogKind, ExportKind, RvoxApp, Tab, analysis, crop};
+use super::{DialogKind, ExportKind, RvoxApp, Tab, analysis, crop, system_check};
 use crate::sections;
 use crate::slicetab::{Layout, PanelEffect, axis_slot, plane_color, plane_label};
 use egui::Color32;
@@ -197,16 +197,17 @@ impl RvoxApp {
         if !self.show_load_options {
             return;
         }
+        system_check::refresh_free(self, ctx);
         let mut open = true;
         let mut dialog = None;
         egui::Window::new("Load options").open(&mut open).collapsible(false).resizable(false).default_pos([60.0, 60.0]).show(ctx, |ui| {
-            ui.set_max_width(400.0);
+            ui.set_max_width(480.0);
             ui.horizontal(|ui| {
                 info_button(ui, "load");
                 ui.weak("For each dataset that you open from now on.");
             });
-            let stack = self.state.load_info.as_ref().and_then(|i| i.stack.as_deref());
-            if panels::load_options_panel(ui, &mut self.state.settings.load_options, stack) {
+            let scan = self.state.load_scan();
+            if panels::load_options_panel(ui, &mut self.state.settings.load_options, scan, &self.state.limits) {
                 self.state.mark_settings_dirty();
             }
             ui.separator();

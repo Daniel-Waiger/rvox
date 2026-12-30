@@ -13,6 +13,14 @@
           ]
         },
         {
+          "title": "Settings that fit your computer",
+          "text": [
+            "At the first start RVox looks at the computer and offers settings. Nothing changes without a click.",
+            "Load options show what each step needs, warn above the recommended range and stop at what fits.",
+            "Later: Tools > System check... It also says what an upgrade of the computer would bring."
+          ]
+        },
+        {
           "title": "Propose classes: a start without painting",
           "text": [
             "Step 2, Train: RVox finds groups of voxels that look alike and colours the slices and the 3D view.",

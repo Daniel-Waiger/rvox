@@ -212,6 +212,7 @@ fn windows(app: &RvoxApp) -> HashSet<&'static str> {
         (app.show_log, "log"),
         (app.show_help, "mouse controls"),
         (app.show_load_options, "load options"),
+        (app.check.is_open(), "system check"),
         (app.confirm_clear_cache, "clear volume cache"),
         (app.run_log.report.open, "save a report"),
         (app.run_log.crashed.is_some(), "not closed correctly"),

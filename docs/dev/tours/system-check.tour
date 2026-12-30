@@ -1,0 +1,49 @@
+# The first start of a new installation on this computer: the check runs, the offer, Details,
+# Choose..., one setting taken; then all of them from Tools > System check... . The faster pictures
+# are in use afterwards when the test of the window worked. No dataset is needed.
+#
+#   RVOX_SYSTEM_CHECK=first RVOX_CACHE_DIR=out/syscheck/cache \
+#     rvox --tour docs/dev/tours/system-check.tour --tour-out out/syscheck
+
+window 1600 900
+wait target system.cancel timeout=20
+shot sys-01-measuring caption=off cursor=off
+wait target system.use timeout=60
+move win:0.5,0.044
+wait 0.5
+shot sys-02-offer caption=off cursor=off
+shot m07-system-check crop=region.window.system-check pad=8 caption=off cursor=off
+click system.details
+wait 0.4
+move win:0.5,0.044
+wait 0.4
+shot sys-03-details caption=off cursor=off
+click system.details
+wait 0.3
+click system.choose
+wait target system.use-ticked
+move win:0.5,0.044
+wait 0.4
+shot sys-04-choose caption=off cursor=off
+click system.back
+wait target system.use
+click system.use
+wait gone system.use timeout=5
+wait 0.5
+shot sys-05-used caption=off cursor=off
+# The settings are in use: draw something, then look again. Nothing is left to offer.
+phantom 128
+wait loaded
+wait settled
+orbit 40 20
+wait settled
+shot sys-06-phantom caption=off cursor=off
+menu Tools
+wait 0.3
+shot m07-menu-tools crop=menu.tools,menu.tools.system-check,menu.tools.clear-cache pad=14 caption=off cursor=off
+click menu.tools.system-check
+wait target system.again timeout=60
+move win:0.5,0.044
+wait 0.4
+shot sys-07-again caption=off cursor=off
+close-menu

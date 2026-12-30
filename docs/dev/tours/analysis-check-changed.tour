@@ -13,7 +13,6 @@
 # "m09-changed-" pictures are for the manual.
 
 window 1600 900
-load-options cache=off
 step scans
 wait target text[1]:"hairs_01" timeout=60
 click text[1]:"hairs_01"

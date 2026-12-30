@@ -358,7 +358,7 @@ mod tests {
         "viewer", "viewer.navigate", "viewer.ortho",
         "status", "status.message", "status.stats", "status.gpu",
         // Section topics of the analysis chapter: anchors of the manual, no control has them.
-        "project", "scans", "train", "count", "compare", "predict", "analysis", "layout",
+        "project", "scans", "train", "count", "compare", "predict", "analysis", "layout", "system.changed",
         // Used by this crate itself.
         "layout.advanced",
     ];

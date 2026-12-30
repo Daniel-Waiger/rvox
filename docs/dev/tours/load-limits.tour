@@ -1,0 +1,47 @@
+# Load options with the limits of this computer, and a real load at full resolution: a scan of
+# 3712 x 3712 x 2511 voxels (32.2 GB) of make_large_scan. It needs 45 GB of card memory and 64 GB
+# of memory; the values of before loaded it at 1/3.
+#
+#   cargo run --release -p rvox-app --example make_large_scan -- <folder>
+#   RVOX_SYSTEM_CHECK=quiet RVOX_CACHE_DIR=out/limits/cache RVOX_LARGE_SCAN=<folder> \
+#     rvox --tour docs/dev/tours/load-limits.tour --tour-out out/limits
+
+window 1600 900
+load-options cache=off
+# With the fixed values of before: 1/3.
+open ${RVOX_LARGE_SCAN}
+wait loaded timeout=600
+show load-options
+wait target load.recommended
+move win:0.5,0.044
+wait 1.5
+shot lim-01-old-values caption=off cursor=off
+click load.recommended
+move win:0.5,0.044
+wait 1.5
+shot lim-02-recommended caption=off cursor=off
+# The cache would write 32 GB.
+load-options cache=off
+click load.reload
+wait 1
+wait loaded timeout=900
+wait settled timeout=120
+wait 1.5
+shot lim-03-full caption=off cursor=off
+# Too many threads: allowed, with a line; far too many: the control stops.
+double-click load.threads
+wait 0.2
+key Ctrl+A
+type "50"
+key Enter
+move win:0.5,0.044
+wait 0.6
+shot lim-04-threads crop=region.window.load-options pad=12 caption=off cursor=off
+double-click load.max-dim
+wait 0.2
+key Ctrl+A
+type "99999"
+key Enter
+move win:0.5,0.044
+wait 0.6
+shot lim-05-max-dim crop=region.window.load-options pad=12 caption=off cursor=off

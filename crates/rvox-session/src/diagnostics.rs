@@ -40,15 +40,17 @@ pub struct Diagnostics {
     pub remote_session: bool,
     pub session_name: Option<String>,
     pub adapters: Vec<AdapterSummary>,
+    /// What the system check found: name and value of each part. Filled by the program.
+    pub system: Vec<(String, String)>,
     pub cache_dir: Option<PathBuf>,
     pub cache_bytes: u64,
     pub log_path: Option<PathBuf>,
     pub notes: Vec<String>,
 }
 
-/// True when running inside a Remote Desktop session (`SESSIONNAME` starts with `RDP-`).
+/// True when running inside a Remote Desktop session.
 pub fn is_remote_session() -> bool {
-    session_name().map(|s| s.to_uppercase().starts_with("RDP-")).unwrap_or(false)
+    rvox_system::is_remote()
 }
 
 fn session_name() -> Option<String> {
@@ -104,6 +106,7 @@ impl Diagnostics {
             remote_session: remote,
             session_name: session_name(),
             adapters,
+            system: Vec::new(),
             cache_bytes: cache_dir.map(dir_size).unwrap_or(0),
             cache_dir: cache_dir.map(Path::to_path_buf),
             log_path: log_path.map(Path::to_path_buf).or_else(crate::logging::log_path),
@@ -148,6 +151,12 @@ impl Diagnostics {
                 a.driver,
                 a.driver_info
             );
+        }
+        if !self.system.is_empty() {
+            let _ = writeln!(s, "\nThis computer (System check):");
+            for (name, value) in &self.system {
+                let _ = writeln!(s, "  {name}: {value}");
+            }
         }
         if self.notes.is_empty() {
             let _ = writeln!(s, "\nNotes: none");

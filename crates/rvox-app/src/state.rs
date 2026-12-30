@@ -12,6 +12,7 @@ use rvox_core::{
 };
 use rvox_loader::{LoadEvent, LoadHandle, LoadInfo, LoadSource, LoadStats};
 use rvox_session::Settings;
+use rvox_system::limits::{Limits, Scan};
 use rvox_ui_panels::{TimelineState, ViewRequest};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -79,6 +80,8 @@ pub struct AppState {
     pub cache: Option<Arc<Cache>>,
     /// Largest 3-D texture edge of the GPU (limits the load decimation).
     pub gpu_max_dim: u32,
+    /// What this computer can load. Until the system is known it sets no limit.
+    pub limits: Limits,
 
     pub dataset_path: Option<PathBuf>,
     pub project_path: Option<PathBuf>,
@@ -131,6 +134,7 @@ impl AppState {
             settings_dirty: false,
             cache: None,
             gpu_max_dim: 2048,
+            limits: Limits { side: 16384, ..Limits::new(&Default::default(), LoadOptions::default()) },
             dataset_path: None,
             project_path: None,
             volume: None,
@@ -198,6 +202,8 @@ impl AppState {
     pub fn save_settings(&mut self) {
         let r = match &self.settings_dir {
             Some(d) => self.settings.save_to(d),
+            // A test must never write into the settings of the person who runs it.
+            None if cfg!(test) => Ok(()),
             None => self.settings.save(),
         };
         self.settings_dirty = false; // never retry every frame
@@ -222,7 +228,7 @@ impl AppState {
     /// Open (creating if needed) the on-disk cache from the settings.
     pub fn ensure_cache(&mut self) -> Option<Arc<Cache>> {
         if self.cache.is_none() {
-            let dir = self.settings.cache_dir.clone().or_else(Cache::default_dir);
+            let dir = crate::system::cache_folder(&self.settings);
             match dir {
                 Some(d) => match Cache::new(d.clone(), self.settings.cache_limit_bytes) {
                     Ok(c) => self.cache = Some(Arc::new(c)),
@@ -261,9 +267,9 @@ impl AppState {
         self.load.is_some()
     }
 
-    /// Options for the next load: the user's options limited to what the GPU can hold.
+    /// Options for the next load: the user's options limited to what the computer can hold.
     pub fn effective_load_options(&self) -> LoadOptions {
-        let mut o = self.settings.load_options.clone();
+        let mut o = self.limits.hold(&self.settings.load_options);
         o.max_dim = o.max_dim.min(self.gpu_max_dim.max(64));
         o
     }
@@ -360,6 +366,16 @@ impl AppState {
     pub fn handle_event(&mut self, ev: LoadEvent) {
         match ev {
             LoadEvent::Started(info) => {
+                if let Some(why) = self.too_large(&info) {
+                    if let Some(j) = self.load_job.take() {
+                        j.ok("stopped: too large for this computer");
+                    }
+                    // Dropping the handle stops the loader.
+                    self.load = None;
+                    self.warn(&why);
+                    self.error_dialog = Some(why);
+                    return;
+                }
                 self.info(format!(
                     "Loading {}: {} x {} x {} voxels, step {}{}",
                     info.name,
@@ -421,6 +437,34 @@ impl AppState {
                 self.info("Loading cancelled.");
             }
         }
+    }
+
+    /// The open scan at full size, for the table of Load options.
+    pub fn load_scan(&self) -> Option<rvox_ui_panels::LoadScan> {
+        let i = self.load_info.as_ref()?;
+        match &i.stack {
+            Some(s) => Some(rvox_ui_panels::LoadScan { full: s.dims(), voxel: s.info.voxel, one_file: false }),
+            // The size of a single file is known only when all of it was loaded.
+            None => (self.volume.as_ref()?.meta.roi.is_none()).then_some(rvox_ui_panels::LoadScan { full: i.source_dims, voxel: i.voxel, one_file: true }),
+        }
+    }
+
+    /// Why a load that has just begun cannot end well: main memory cannot hold it.
+    fn too_large(&self, info: &LoadInfo) -> Option<String> {
+        // The cache is a mapped file; a single volume file is there already when it reports.
+        if info.from_cache || info.stack.is_none() || self.load.is_none() {
+            return None;
+        }
+        let scan = Scan { dims: info.source_dims, voxel: info.voxel, one_file: false };
+        let need = self.limits.need(&scan, info.step, self.settings.load_options.quality, 1).volume;
+        let most = self.limits.memory_most().filter(|m| need > *m)?;
+        let (step, _) = self.limits.auto_reason(&scan, &self.settings.load_options);
+        Some(format!(
+            "The scan was not loaded: with step {} it needs {} of memory, and this computer can give {}. Choose Auto (1/{step}) or a region of interest in File > Load options.",
+            info.step,
+            rvox_system::gb(need),
+            rvox_system::gb(most)
+        ))
     }
 
     /// Swap a (preview or full) volume in. First volume of a load fits the camera.
@@ -1244,6 +1288,52 @@ mod tests {
         st.start_load(dir.path().to_path_buf(), false);
         st.cancel_load();
         assert!(!st.is_loading());
+    }
+
+    #[test]
+    fn tests_do_not_write_the_settings_of_the_user() {
+        let file = Settings::default_dir().map(|d| d.join(rvox_session::SETTINGS_FILE));
+        let time = |f: &Option<PathBuf>| f.as_ref().and_then(|f| std::fs::metadata(f).ok()?.modified().ok());
+        let before = time(&file);
+        let mut st = state();
+        st.settings.add_recent("d");
+        st.save_settings();
+        assert_eq!(time(&file), before);
+        assert!(!st.settings_dirty && st.status.is_none());
+    }
+
+    #[test]
+    fn a_load_that_main_memory_cannot_hold_is_stopped() {
+        let info = |step: u32| LoadInfo {
+            name: "large".into(),
+            stack: Some(Arc::new(rvox_core::SliceStack {
+                dir: ".".into(),
+                name: "large".into(),
+                files: Vec::new(),
+                info: rvox_core::dataset::SliceInfo { width: 3712, height: 3712, voxel: rvox_core::VoxelType::U8, format: rvox_core::dataset::SliceFormat::Png },
+                scan: Default::default(),
+            })),
+            source_dims: Dims::new(3712, 3712, 2511),
+            target_dims: Dims::new(3712, 3712, 2511).decimated(step),
+            step,
+            voxel: rvox_core::VoxelType::U8,
+            from_cache: false,
+        };
+        let mut st = state();
+        let small = rvox_system::System { threads: 8, memory: Some(16 << 30), ..Default::default() };
+        st.limits = Limits::new(&small, LoadOptions::default());
+        st.start_load("nonexistent-dir-for-test".into(), false);
+        st.handle_event(LoadEvent::Started(info(3)));
+        assert!(st.is_loading() && st.error_dialog.is_none(), "1/3 fits");
+        st.handle_event(LoadEvent::Started(info(1)));
+        assert!(!st.is_loading());
+        let text = st.error_dialog.take().unwrap();
+        assert!(text.contains("needs 32.2 GB of memory") && text.contains("Choose Auto (1/3)"), "{text}");
+        // An unknown computer sets no limit.
+        let mut st = state();
+        st.start_load("nonexistent-dir-for-test".into(), false);
+        st.handle_event(LoadEvent::Started(info(1)));
+        assert!(st.is_loading());
     }
 
     #[test]

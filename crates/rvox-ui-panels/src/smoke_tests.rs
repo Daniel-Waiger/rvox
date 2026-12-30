@@ -5,6 +5,9 @@ use egui::{Context, Event, Modifiers, PointerButton, Pos2, RawInput, Rect, Ui};
 use rvox_core::dataset::{ScanInfo, SliceFormat, SliceInfo};
 use rvox_core::glam::{Mat4, Quat, Vec3};
 use rvox_core::*;
+use rvox_system::limits::Limits;
+use rvox_system::rules::{Speeds, recommend};
+use rvox_system::{Card, CardKind, System};
 use std::path::PathBuf;
 
 const SCREEN: Rect = Rect { min: Pos2::new(0.0, 0.0), max: Pos2::new(420.0, 900.0) };
@@ -75,10 +78,11 @@ fn every_panel_runs_with_none_and_some() {
     let vol = phantom_volume();
     for _ in 0..3 {
         frame(&ctx, vec![], &mut |ui| {
-            for s in [None, Some(&st)] {
-                load_options_panel(ui, &mut LoadOptions::default(), s);
-                load_options_panel(ui, &mut LoadOptions { roi: Some(Roi { x0: 9, y0: 9, z0: 9, x1: 1, y1: 1, z1: 1 }), max_bytes: 0, max_dim: 0, ..Default::default() }, s);
-                load_options_panel(ui, &mut LoadOptions { decimation: Decimation::Fixed(1), ..Default::default() }, s);
+            for s in [None, Some(scan(&st))] {
+                let l = &small_computer();
+                load_options_panel(ui, &mut LoadOptions::default(), s, l);
+                load_options_panel(ui, &mut LoadOptions { roi: Some(Roi { x0: 9, y0: 9, z0: 9, x1: 1, y1: 1, z1: 1 }), max_bytes: 0, max_dim: 0, ..Default::default() }, s, l);
+                load_options_panel(ui, &mut LoadOptions { decimation: Decimation::Fixed(1), ..Default::default() }, s, l);
             }
             let mut rs = RenderSettings::default();
             render_panel(ui, &mut rs);
@@ -354,12 +358,54 @@ fn clip_panel_buttons() {
 fn load_options_checkbox_and_roi() {
     let st = stack();
     let run = |ui: &mut Ui, s: &mut LoadOptions| {
-        load_options_panel(ui, s, Some(&st));
+        load_options_panel(ui, s, Some(scan(&st)), &small_computer());
     };
     let (_, s) = scan_click(&LoadOptions::default(), &run, &|s| !s.preview).expect("preview checkbox");
     assert!(!s.preview);
     let (_, s) = scan_click(&LoadOptions::default(), &run, &|s| s.roi.is_some()).expect("roi checkbox");
     assert_eq!(s.roi, Some(Roi::full(st.dims())));
+}
+
+/// A card with 6 GB that holds sides of 2048 voxels, and 16 GB of memory.
+fn small_computer() -> Limits {
+    let gb = 1u64 << 30;
+    let s = System {
+        threads: 8,
+        memory: Some(16 * gb),
+        memory_free: Some(10 * gb),
+        cards: vec![Card { kind: CardKind::Discrete, dedicated: Some(6 * gb), free: Some(5 * gb), side: 2048, sixteen_bit: true, ..Default::default() }],
+        ..Default::default()
+    };
+    Limits::new(&s, recommend(&s, &Speeds::default(), 0).choices.load)
+}
+
+fn scan(st: &SliceStack) -> LoadScan {
+    LoadScan { full: st.dims(), voxel: st.info.voxel, one_file: false }
+}
+
+#[test]
+fn load_options_stop_at_the_hard_limits() {
+    let mut st = stack();
+    // 3000 x 3000 x 3000 voxels of 16 bit: only 1/3 and less go on this computer.
+    st.files = (0..3000).map(|i| PathBuf::from(format!("scan_rec{i:04}.bmp"))).collect();
+    let limits = small_computer();
+    let run = |ui: &mut Ui, s: &mut LoadOptions| {
+        load_options_panel(ui, s, Some(scan(&st)), &limits);
+    };
+    // The rows of the table choose their step, but not the row that does not fit.
+    let small = LoadOptions { max_bytes: 1 << 30, ..limits.recommended.clone() };
+    assert!(scan_click(&small, &run, &|s| s.decimation == Decimation::Fixed(3)).is_some(), "1/3 can be chosen");
+    assert!(scan_click(&small, &run, &|s| s.decimation == Decimation::Fixed(1)).is_none(), "full resolution cannot be chosen");
+    // Saved values above a limit are shown, and not changed without a click.
+    let big = LoadOptions { max_dim: 16384, max_bytes: 500 << 30, threads: 200, preview_max_dim: 900, ..Default::default() };
+    let mut s = big.clone();
+    let ctx = Context::default();
+    for _ in 0..3 {
+        frame(&ctx, vec![], &mut |ui| run(ui, &mut s));
+    }
+    assert_eq!(s, big);
+    let (_, s) = scan_click(&big, &run, &|s| *s == limits.recommended).expect("the button of the recommended values");
+    assert_eq!(s.max_dim, 2048);
 }
 
 #[test]
