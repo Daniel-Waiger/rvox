@@ -8,7 +8,7 @@ A hands-on workshop of about two hours. The participants know their samples, but
 
 ## What you need
 
-- RVox 0.3.0 on Windows, on a computer with a graphics card.
+- RVox 0.4.0 on Windows, on a computer with a graphics card.
 - A large scan for Parts 1 and 2.
 - Twelve small regions in two groups for Parts 3 to 11. The numbers in the walkthrough come from the regions `specimen_03` to `specimen_14` of the video tutorials.
 
@@ -24,9 +24,11 @@ The scans are not in this repository. You can use your own data: the steps stay 
 ## What to tell the participants
 
 - The regions come from one specimen. The p-value shows how the tool works. It is not a finding.
-- Keep the word "particle", "grain" or "object" in the name of the class that you count. Without it, the program counts the second class.
+- Look at **Count the class** in the step **4 Count** before you count.
 - Set **Decimation** back to **1 (full)** after Part 1.
 
 ## The pictures
 
-The pictures in `img` come from tours of the program on the neutral regions, cropped and numbered with `rvox annotate`. The strokes and the clicks are those of the trial tours of Tutorials 5 to 12.
+The pictures in `img` come from tours of the program on the neutral regions, cropped and numbered with `rvox annotate`. The strokes and the clicks are those of the trial tours of the 0.3.0 tutorials.
+
+**Out of date:** the steps in the text are those of RVox 0.4.0, but the pictures `01-load-options`, `06-new-project`, `07-datasets`, `08-strokes`, `11-heldout`, `14-count`, `15-counts`, `16-compare` and `17-pairs` still show the layout of 0.3.0. The pictures `09-cores`, `10-wipe`, `12-only`, `13-small` and `18-pick` show the data only and are still correct.

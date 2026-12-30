@@ -1,6 +1,6 @@
 # From a CT scan to a comparison of groups: counting particles on a specimen with RVox
 
-A hands-on workshop. Program: RVox 0.3.0. Time: about 2 hours.
+A hands-on workshop. Program: RVox 0.4.0. Time: about 2 hours.
 
 You start with one large CT scan. You cut small parts out of it. You teach the program what a particle looks like. The program counts the particles in twelve parts, and you compare hairy parts with a thin sheet. At the end you have a table, a plot and a test, and you know what they show and what they do not show.
 
@@ -32,6 +32,8 @@ You do not need to know RVox. You do not need to know statistics.
 
 **The data.** One voxel is 6.68 µm wide. Small bright particles, roughly 30 to 65 µm across, sit on the hairs and on a thin sheet.
 
+**The pictures.** Some pictures show the older version 0.3.0, where the same controls had other places. Follow the text.
+
 **The videos.** Each part names the [video tutorial](../manual/08-tutorials.md) that shows the same steps.
 
 **One rule for the whole day.** Look at the picture before you believe a number.
@@ -50,30 +52,30 @@ The first picture will look like a grey cylinder, because the air around the spe
 ### Steps
 
 1. Start RVox.
-2. Open the section **Load options** in the panel at the right.
-3. In the list **Decimation**, select **1/4**.
-4. Click **Open folder...** in the middle of the window.
+2. Click **File** > **Load options...**.
+3. In the list **Decimation**, select **1/4**. Close the window.
+4. Click **File** > **Open folder...**.
 5. Select the folder of your scan. Click **Select Folder**.
 
    *A coarse preview comes first. Then the program loads the reduced volume.*
 
-6. Read **Dimensions** and **Voxel size** in the section **Dataset**.
+6. Read **Dimensions** and **Voxel size** in the section **Dataset**. Click **Advanced** in this section to see **Decimation** and **Pixel size**.
 
 **Result:** **Decimation** is 1/4. **Voxel size** is four times **Pixel size**. **Pixel size** is the voxel size of the files.
 
-![The section Load options with the step 1/4](img/01-load-options.png)
+![The load options with the step 1/4](img/01-load-options.png)
 
-*The section **Load options** after the load. **Result** is the size of the loaded volume.*
+*The load options after the load, in the version before 0.4.0. They are now in a window of their own. **Result** is the size of the loaded volume.*
 
-7. Open the section **Render**.
-8. Click the first number of **Window** (**min**). Type `0.25`. Press `Enter`.
+7. Open the section **Colours**.
+8. Click the first number of **Window**. Type a quarter of the largest value, for example `64` of 255. Press `Enter`.
 
    *The air goes away.*
 
 9. Open the section **Camera**. Click **Front**.
 10. Drag with the left button in the picture to turn the volume.
 11. Drag with the right button to move it. Turn the wheel to zoom.
-12. In the list **Mode**, select **Max intensity (MIP)**.
+12. Open the section **Render**. In the list **Mode**, select **Max intensity (MIP)**.
 13. Look for small white dots on the hairs.
 14. In the list **Mode**, select **Composite** again. Click **Front** again.
 
@@ -135,12 +137,14 @@ CAUTION: The window has two choices. The one that is selected at the start saves
 
 CAUTION: The program keeps the step **1/4** for each scan that you open from now on. Set it back to **1 (full)** now. If you forget this, all later parts work on coarse voxels.
 
-1. Open **Load options**. In the list **Decimation**, select **1 (full)**.
+1. Click **File** > **Load options...**. In the list **Decimation**, select **1 (full)**.
 2. Click **File** > **Open folder...**. Select the folder of your substack.
 3. Read **Voxel size** in the section **Dataset**. It must be 6.68 µm, or the voxel size of your files.
-4. In the section **Render**, set **min** of **Window** to `0.25`. Set **Mode** to **Max intensity (MIP)**.
+4. In the section **Colours**, set the first number of **Window** to `64`. In the section **Render**, set **Mode** to **Max intensity (MIP)**.
 
 **Result:** The particles are now clear, compact spots.
+
+*Video: Tutorial 4, Cut out a part of a scan.*
 
 ### If you have time: a cylinder or a freeform region
 
@@ -166,7 +170,7 @@ Before you count, ask two questions. The program helps with both.
 
 ### Steps
 
-1. Click **Project** > **New project...**.
+1. Click the tab **Analysis**. Click **New project...**.
 2. Click **Name**. Type `particle_study`.
 3. Click **Browse...** and select an empty folder of your own.
 4. Click **Add scans...**. Select the twelve folders in your data folder. Hold `Shift` to select many.
@@ -194,22 +198,24 @@ Before you count, ask two questions. The program helps with both.
 
 Now tell the program which scan is in which group:
 
-10. Click **Groups...** at the left.
+10. Click the bar **Project** at the top of the panel to open it. Click **Groups...**.
 11. Click the field **name of a new group**. Type `Hairy part`. Press `Enter`.
 12. Type `Thin sheet`. Press `Enter`.
 13. Click **Close**.
-14. In the column **Group**, select **Hairy part** for `specimen_03`, `04`, `06`, `07`, `08` and `09`.
+14. In the table **All scans**, in the column **Group**, select **Hairy part** for `specimen_03`, `04`, `06`, `07`, `08` and `09`.
 15. Select **Thin sheet** for the other six.
 
 NOTE: After the first scan of the second group, an amber box warns that the groups are too small. The box moves the table down. Look at the name of the row before you click.
 
-**Result:** The tree at the left shows two groups with 6 scans each. The amber box is gone.
+**Result:** The opened bar **Project** shows two groups with 6 scans each. The amber box is gone.
 
-![The tab Datasets with twelve scans in two groups](img/07-datasets.png)
+![The table All scans with twelve scans in two groups](img/07-datasets.png)
 
-*The tab **Datasets**. **6 across** means 6 voxels across the smallest object.*
+*The table **All scans**. **6 across** means 6 voxels across the smallest object.*
 
-*Video: Tutorial 5, Make an analysis project.*
+The steps **1 Mask** to **6 Compare** are in the panel at the right, in the order of the work. This workshop does not use a mask. Tutorial 8 shows it.
+
+*Video: Tutorial 7, Make an analysis project.*
 
 <a id="part-4"></a>
 ## Part 4: Train a classifier (25 min)
@@ -226,17 +232,17 @@ So you show the program examples. A **class** is one kind of thing. You paint a 
 
 ### Steps: the classes
 
-1. Click `specimen_03` in the tree at the left.
-2. Click the tab **Slice view**.
-3. In the section **Slice view**, click the slice number. Type `90`. Press `Enter`.
+1. Click `specimen_03` in the table **All scans**, or in the opened bar **Project**.
+2. Open the step **2 Train**.
+3. In the bar over the picture, click the slice number. Type `90`. Press `Enter`.
 4. Hold `Ctrl` and turn the wheel to zoom in.
 
    *You see the wall, many thin hairs and two white spots. The spots are particles.*
 
-5. In the section **Classifier**, click **Add class...**. Click **Class 4**. Click **Rename**.
+5. Click **Add class...**. Click **Class 4**. Click **Rename**.
 6. Type `Hair`. Press `Enter`.
 
-CAUTION: If you give your own name to the class that you count, keep the word "particle", "grain" or "object" in it. Without such a word the program counts the *second* class, and it does not tell you.
+NOTE: The step **4 Count** has the list **Count the class**. Look at it before you count: it says which class the program counts.
 
 **Result:** The list shows **Particle**, **Specimen**, **Background** and **Hair**.
 
@@ -252,7 +258,7 @@ CAUTION: If you give your own name to the class that you count, keep the word "p
 
 NOTE: A stroke must stay inside its thing. If a stroke goes over the edge, click **Undo** and paint it again.
 
-![The slice with strokes of four classes, and the section Classifier with numbers](img/08-strokes.jpg)
+![The slice with strokes of four classes, and the panel with numbers](img/08-strokes.jpg)
 
 *After the first strokes.*
 
@@ -261,7 +267,7 @@ NOTE: A stroke must stay inside its thing. If a stroke goes over the edge, click
 | 1 | **Paint** | On: the left button paints. |
 | 2 | List of classes | A click, or the keys `1` to `4`, selects the class. |
 | 3 | **brush radius, voxels** | The size of the brush. |
-| 4 | **Overlay** | What the colours on the slice show. |
+| 4 | **Show** (before 0.4.0: **Overlay**) | What the colours on the slice show. |
 | 5 | **Live update** | On: the program trains after each stroke. |
 
 ### Steps: train and correct
@@ -296,7 +302,7 @@ NOTE: A stroke must stay inside its thing. If a stroke goes over the edge, click
 
 **Result:** The status bar says that version 1 is saved. **Reference:** 1479 painted voxels from about 20 strokes.
 
-*Video: Tutorial 6, Train a classifier.*
+*Video: Tutorial 9, Train a classifier. Tutorial 10 shows another start: the program proposes the classes.*
 
 <a id="part-5"></a>
 ## Part 5: Check the classifier (15 min)
@@ -315,7 +321,7 @@ For each class you get two numbers. **Recall**: of the voxels that you painted a
 ### Steps
 
 1. Go to slice `60` of `specimen_03`.
-2. In the row **Overlay**, click **Wipe line**.
+2. In the step **2 Train**, open **Advanced**. In the row **Overlay**, click **Wipe line**.
 3. Drag the round handle to the left and to the right. Compare each yellow spot with the slice below it.
 4. Click **Wipe line** again. Click **Uncertainty**.
 
@@ -327,9 +333,9 @@ For each class you get two numbers. **Recall**: of the voxels that you painted a
 
 *Left of the line: the slice. Right of the line: the prediction.*
 
-6. Read **Out-of-bag check** in the section **Training**.
-7. Click **Check held-out strokes**.
-8. Close the section **Classifier** to see the whole table.
+6. Read **Out-of-bag check** under **Training**.
+7. Open the step **3 Check**.
+8. Click **Check held-out strokes**.
 
 **Reference:** Out-of-bag 100 % right. Held-out strokes 96 % right. For **Particle**: recall 97 %, precision 72 %. The lower table says why: 24 voxels of the wall got the class **Particle**.
 
@@ -341,14 +347,14 @@ NOTE: A warning such as "too few for a sure number (2 strokes)" is honest advice
 
 Now test on another part:
 
-9. Click `specimen_04` in the tree. Go to slice `251`.
+9. Click `specimen_04` in the opened bar **Project**. Open the step **2 Train**. Go to slice `251`.
 10. Leave **Live update** off. Select **Paint** and set the brush radius to `1.0`.
 11. Paint three or four short strokes of each class. These strokes are the right answers of the exam.
 
    *An amber line says that the classifier does not include the latest strokes. That is what you want here.*
 
-12. Click `specimen_03` in the tree. Click the tab **Slice view**.
-13. In the section **Training**, open the list **choose a scan** and select `specimen_04`.
+12. Click `specimen_03` in the bar **Project**. Open the step **3 Check**.
+13. Open the list **choose a scan** and select `specimen_04`.
 14. Click **Score on this scan**.
 
 **Reference:** 95 % right on a part that the classifier never saw. For **Particle**: recall 94 %, precision 100 %, from only 48 voxels.
@@ -357,7 +363,7 @@ CAUTION: The strokes on `specimen_04` are now in the project. When you train aga
 
 **The warning about grey values.** Click `specimen_05`. An amber box says that its grey values differ by 38 % from the training scan. The classifier uses grey values as they are, so such a warning can be serious: two scans with different reconstruction settings do not fit together. Here it is harmless. It is the same scan, but a thin sheet has no thick wall, so its typical "material" is darker. **A warning is a question, not an answer.** Look for the reason, then look at the prediction.
 
-*Video: Tutorial 7, Check a classifier.*
+*Video: Tutorial 11, Check a classifier. Tutorial 12 shows two switches that use the neighbours of a voxel.*
 
 <a id="part-6"></a>
 ## Part 6: See the prediction in 3D (5 min)
@@ -368,9 +374,9 @@ A slice shows only a few of the objects. In 3D you see all of them at once, and 
 
 ### Steps
 
-1. Click `specimen_03` in the tree. Click the tab **3D view**.
-2. In the section **Render**, set **min** of **Window** to `0.25`.
-3. In the section **Prediction**, click **Show prediction in 3D**.
+1. Click `specimen_03` in the bar **Project**. Click the tab **3D view**.
+2. In the section **Colours**, set the first number of **Window** to `64`.
+3. Click the tab **Analysis**. In the step **2 Train**, click **Show in 3D**.
 4. Wait until the picture says **Colours: prediction**.
 5. Select **Show only the checked classes**.
 6. Clear the check boxes **Specimen** and **Hair**.
@@ -389,7 +395,7 @@ To export the classes:
 
 **Reference:** 1650 files, 248 MB. A mask is 255 where the class is and 0 elsewhere. Most image programs can open it.
 
-*Video: Tutorial 8, The prediction in 3D.*
+*Video: Tutorial 13, The prediction in 3D.*
 
 <a id="part-7"></a>
 ## Part 7: Count and review (15 min)
@@ -404,11 +410,11 @@ The classifier gives a class to each *voxel*. You want *objects*. So the program
 
 The limits are your decision, and they change the number. Choose them once, with a reason, and use the same ones for all scans.
 
-**The clump rule is the largest source of error in this example.** The particles have different sizes. A large single particle has more than 1.6 times the volume of a typical one, so the program counts it as 2 to 7. You cannot switch the rule off in this version. The *review* corrects it: a person decides about each doubtful object.
+**The clump rule is the largest source of error in this example.** The particles have different sizes. A large single particle has more than 1.6 times the volume of a typical one, so the program counts it as 2 to 7. You can switch the rule off: **Clump rule**, under **Advanced** of the step **4 Count**. Then particles that touch count as one. Here the rule stays on, and the *review* corrects it: a person decides about each doubtful object.
 
 ### Steps: count
 
-1. In the section **Count** of the tab **3D view**, click **Count from the classifier result**.
+1. Open the step **4 Count**. Look at **Count the class**: it must be **Particle**. Click **Count from the classifier result**.
 
    *A large number shows after about one second. The program calls each object a "particle".*
 
@@ -416,14 +422,14 @@ The limits are your decision, and they change the number. Choose them once, with
 
    *Some particles are larger than 50 µm. Now they are inside the limits.*
 
-3. Click **Shape limits** and look at the two histograms. Amber bars count, grey bars do not.
-4. Click **Shape limits** again to close it.
+3. Open **Advanced**, then **Shape limits**. Look at the two histograms. Bright bars count, grey bars do not.
+4. Close **Advanced**.
 
 **Reference:** 69 with the limits 28 to 50 µm, 62 with 28 to 90 µm.
 
 Now look for particles that the program misses:
 
-5. Click the tab **Slice view**. Go to slice `57`.
+5. Open the step **2 Train**. Go to slice `57`.
 6. Find a small particle with a pale core and a green edge, at the lower left.
 
    *Only its core got the class **Particle**. The edge got the class **Hair**. So the object is too small, and the size limit takes it out.*
@@ -432,7 +438,7 @@ Now look for particles that the program misses:
 8. Paint the *whole* small particle. Do the same for one more, for example on slice `160`.
 9. Click **Train now**. Look at slice `57` again.
 10. Click **Save as v2**.
-11. Click the tab **3D view**. Click **Count from the classifier result**.
+11. Open the step **4 Count**. Click **Count from the classifier result**.
 12. Click **Save result**.
 
 ![A small object before and after the correction: first with a pale core, then yellow](img/13-small.jpg)
@@ -441,9 +447,9 @@ Now look for particles that the program misses:
 
 **Reference:** 67 particles with version 2: 39 single objects and 9 clumps that count as 28.
 
-![The section Count with numbered lines](img/14-count.png)
+![The step Count with numbered lines](img/14-count.png)
 
-*The section **Count**.*
+*The step **4 Count**.*
 
 | No. | Control or line | Meaning |
 |---|---|---|
@@ -457,12 +463,12 @@ Think about this: 62 and 67 look similar. But version 1 counts 39 objects and ve
 
 ### Steps: review
 
-1. Open the section **Review**. Close the section **Count**.
+1. Open the step **5 Review**.
 
    *The queue lists the doubtful objects, the least certain first.*
 
 2. Click the first row. The view moves to the object.
-3. Click the tab **Slice view** if you are not sure. Then come back.
+3. Click **Slices** in the bar over the picture if you are not sure. Then click **3D**.
 4. Decide with one of these controls:
 
 | Your answer | Do this |
@@ -476,15 +482,15 @@ Think about this: 62 and 67 look similar. But version 1 counts 39 objects and ve
 
 CAUTION: The decisions are a draft until you save them. The comparison does not use a draft.
 
-6. Open the section **Count**. Click **Save result** again.
+6. Open the step **4 Count**. Click **Save result** again.
 
-**Result:** The mark **R** next to `specimen_03` is green. **Reference:** 24 objects to review. After the review the count is 53, not 67.
+**Result:** The mark **R** next to `specimen_03` in the bar **Project** has a colour. **Reference:** 24 objects to review. After the review the count is 53, not 67.
 
 **What a review does not show.** The queue holds only objects that the program doubts. When the program is sure and wrong, you do not see it. In the reference, one clear particle is long, so the shape limit takes it out, and it never comes up. Look over the 3D view for bright objects without a colour.
 
 **How good is 53?** We do not know: no person has counted this part by hand. A software assistant that helped to write this text marked the clear particles in a list of bright spots: 42 at the first look, 53 at the second. Two looks, two numbers: near 28 µm nobody can say for sure what is a particle and what is the base of a hair. In a real study, one or two persons count a few parts by hand, without knowing the result of the program, and you report how well the numbers agree.
 
-*Videos: Tutorial 9, Count with a classifier, and Tutorial 10, Count all scans and review.*
+*Videos: Tutorial 14, Count with a classifier, and Tutorial 15, Count all scans and review.*
 
 <a id="part-8"></a>
 ## Part 8: Count all substacks (5 min)
@@ -495,7 +501,7 @@ A comparison is fair only if each scan is counted in the same way. **Run on all*
 
 ### Steps
 
-1. Click the tab **Datasets**.
+1. Open **All scans**, below the six steps.
 2. Click **Run on all 12...**.
 
 CAUTION: Do not select **All 12 scans**. It counts the scan that you reviewed again, and your decisions are lost.
@@ -503,11 +509,11 @@ CAUTION: Do not select **All 12 scans**. It counts the scan that you reviewed ag
 3. Keep **Only scans without a current result (11)** selected.
 4. Click **Run**.
 5. Wait for **Counted 11 of 11 scans**. Click **Close**.
-6. Click `specimen_13` in the table. Look at its objects in the tab **3D view**.
+6. Click `specimen_13` in the table. Open the step **4 Count** and look at its objects.
 
 **Result:** Each row has a number in the column **Count**. The run took about 10 seconds in our test. Ten lines warn about grey values, for the reason of Part 5.
 
-![The tab Datasets after the run: a count for each scan](img/15-counts.png)
+![The table All scans after the run: a count for each scan](img/15-counts.png)
 
 *After the run and the review. Only one scan is reviewed.*
 
@@ -524,7 +530,7 @@ CAUTION: Do not select **All 12 scans**. It counts the scan that you reviewed ag
 
 NOTE: Mixing one reviewed count with eleven that are not reviewed is not fair either: the review lowered the count from 67 to 53. We do it here because of the time. In a real study, review all scans or none. Select **Hide group names while I label and review** before you do it. Then you do not know the group, and you cannot favour the result that you hope for.
 
-*Video: Tutorial 10, Count all scans and review.*
+*Video: Tutorial 15, Count all scans and review.*
 
 <a id="part-9"></a>
 ## Part 9: Compare the groups (15 min)
@@ -539,12 +545,12 @@ The white line is the **median**: the middle value. Half of the dots are above i
 
 ### Steps: two groups
 
-1. Click the tab **Compare**.
+1. Open the step **6 Compare**.
 2. Look at the dots. Do the two groups overlap?
-3. Read **Test**, **U**, **p** and **Effect** at the right.
+3. Read **Test**, **U**, **p** and **Effect** next to the plot.
 4. Read the grey notes below them.
 
-![The tab Compare with two groups, numbered](img/16-compare.png)
+![The step Compare with two groups, numbered](img/16-compare.png)
 
 *The comparison of the reference.*
 
@@ -554,7 +560,7 @@ The white line is the **median**: the middle value. Half of the dots are above i
 | 2 | **median** | The middle value of the group. |
 | 3 | **p** | See below. |
 | 4 | **Effect** | See below. |
-| 5 | **Where the numbers come from** | Classifier, limits and filters. Each exported table has these lines. |
+| 5 | **Where the numbers come from** (under **Advanced**) | Classifier, limits and filters. Each exported table has these lines. |
 
 **Reference:** Medians 168.5 and 17. Mann-Whitney U 34, p 0.00866 (exact), effect -0.89.
 
@@ -594,11 +600,11 @@ NOTE: **Particles per mm² of surface** has no value here that you can use. It n
 
 Two of the hairy parts are much wider than the others. So you can also make three groups.
 
-1. Click the tab **Datasets**. Click **Add factor...**.
+1. Open **All scans**. Click **Add factor...**.
 2. Type the name `Shape`. In **Groups**, type `Narrow hairy, Wide hairy, Sheet`.
 3. Click **Add factor**. Click **Close**.
 4. In the new column, select the group of each scan. **Wide hairy** is for `specimen_08` and `specimen_09`.
-5. Click the tab **Compare**. In the list **Group by**, select **Shape**.
+5. Open the step **6 Compare**. In the list **Group by**, select **Shape**.
 
 **Reference:** Kruskal-Wallis H 7.82, p 0.00519 (exact), effect 0.71. For three groups the effect is another number (epsilon squared): 0 means no difference in order, 1 means the largest possible.
 
@@ -640,7 +646,7 @@ Decide the groups *before* you see the counts. If you try several groupings and 
 - a rule for the place and the size of the cut, written down before the count.
 - a part of the scans counted by hand, by a person who does not know the group.
 
-*Video: Tutorial 12, Compare groups.*
+*Video: Tutorial 17, Compare groups.*
 
 <a id="part-10"></a>
 ## Part 10: Export and report (5 min)
@@ -651,22 +657,22 @@ A number without its history is worth little. In half a year you will ask: which
 
 ### Steps
 
-1. In the tab **Compare**, click **Export table...**. Select a folder and save the file.
-2. Open one scan. In the section **Count**, click **Export table...**.
+1. In the step **6 Compare**, click **Export table...**. Select a folder and save the file.
+2. Open one scan. In the step **4 Count**, click **Export table...**.
 
    *This table has one line for each object: place, diameter, shape, class.*
 
-3. If you want the objects as a volume, click **Export object volume...**.
+3. If you want the objects as a volume, open **Advanced** and click **Export object volume...**.
 4. Click **Project** > **Close project**.
 
-*Video: Tutorial 12, Compare groups.*
+*Video: Tutorial 17, Compare groups.*
 
 **What to write in a report**
 
 | Item | Example from this workshop |
 |---|---|
 | Data | One specimen, voxel size 6.68 µm, 12 parts (6 and 6) of 8.4 to 21.0 mm³ |
-| Program | RVox 0.3.0, classifier `particles` version 2, trained on 1 of 12 parts |
+| Program | RVox 0.4.0, classifier `particles` version 2, trained on 1 of 12 parts |
 | Check of the classifier | 95 % right on a part that was not used in the training (668 voxels) |
 | Limits | 28 to 90 µm, sphericity 0.6 or more, elongation 2.5 or less |
 | Review | 1 of 12 counts reviewed |
@@ -688,15 +694,15 @@ Training pays when you have many scans, or when other things are as bright as yo
 1. Click **File** > **Open folder...**. Select `specimen_05`.
 2. In the section **Camera**, click **Front**.
 3. In the section **Render**, set **Mode** to **Isosurface**.
-4. Set **min** of **Window** to `0.8`.
+4. In the section **Colours**, set the first number of **Window** to `204` (0.8 of 255).
 
    *The sheet goes away. Only the brightest objects stay.*
 
-5. In the section **Pick**, click **Wand**.
+5. Click the tab **Analysis**. Click **Try on this scan, no project**. Open the step **4 Count**, then **By hand**. Click **Wand**.
 6. Click three particles of a usual size. Do not take the largest ones.
 7. Click **Find all like these**.
-8. In the section **Count**, set **One particle** to `28` and `90`.
-9. In the section **Review**, click each clump. Click **It is one** when it is one particle.
+8. Set **One particle** to `28` and `90`.
+9. Open the step **5 Review**. Click each clump. Click **It is one** when it is one particle.
 
 **Result:** Picked objects are amber, found ones are pale blue, clumps are violet. **Reference:** 97 after the search, 51 with the limits, 32 after the ten clumps are corrected.
 
@@ -708,15 +714,15 @@ The classifier gave 66 for the same scan, without a review. Two methods, two num
 
 NOTE: Without a project, the program does not keep this count. Click **Export table...** before you close it. To save a picked count, open the scan from a project.
 
-*Video: Tutorial 11, Pick and count by hand.*
+*Video: Tutorial 16, Pick and count by hand.*
 
 <a id="trouble"></a>
 ## If something goes wrong
 
 | You see | Reason | Do this |
 |---|---|---|
-| The picture is a grey block or cylinder. | The noise of the air is visible. | Set **min** of **Window** to `0.25`. |
-| The scan is coarse, or the voxel size is 26.72 µm. | The step **1/4** is still set. | Set **Decimation** to **1 (full)**. Click **Reload with these options**. |
+| The picture is a grey block or cylinder. | The noise of the air is visible. | Set the first number of **Window** in **Colours** to `64` (of 255). |
+| The scan is coarse, or the voxel size is 26.72 µm. | The step **1/4** is still set. | Click **File** > **Load options...**. Set **Decimation** to **1 (full)**. Click **Reload with these options**. |
 | "The volume could not be shown" | The volume is too large for the graphics card. | Select a larger step, or **Auto**. |
 | A drag turns the crop region, not the view. | The pointer is on a ring. | Click **Undo** in **Crop region**. Drag beside the handles, or clear **Show regions and handles**. |
 | A message says that the free memory is too small when you save a turned region. | The box around the region is large. | Make the region smaller, or select **Keep the original voxels**. |
@@ -724,13 +730,13 @@ NOTE: Without a project, the program does not keep this count. Click **Export ta
 | The keys `1` to `4` do nothing. | The pointer is not on the slice. | Move the pointer onto the slice. |
 | The colours do not follow your strokes. | **Live update** is off. It goes off when you open a scan. | Click **Live update**, or **Train now**. |
 | Everything is yellow after a stroke. | The stroke has the wrong class. | Click **Undo**. |
-| The count is in the thousands. | The program counts the wrong class. | Look at the class names: one must have "particle", "grain" or "object". |
+| The count is in the thousands. | The program counts the wrong class. | Look at **Count the class** in the step **4 Count**. |
 | The count is far too high, with many clumps. | Large single objects count as several. | Review the clumps. Click **It is one**. |
 | **Save result** is grey. | The classifier is not saved, or the scan is not in a project. | Read the line below the button. Save the classifier. |
 | A scan has no dot in **Compare**. | It has no saved result, or no group. | Read the list **Scans without a value**. |
 | "The project is in use" | Another program has it open. | Close the other one, or click **Open read-only**. |
 
-Point at a control and wait: a short help text shows. Click the **i** in the header of a section for the manual.
+Point at a control and wait: a short help text shows. Click the **i** in the bar of a section or a step for the manual.
 
 <a id="words"></a>
 ## The words of this text
