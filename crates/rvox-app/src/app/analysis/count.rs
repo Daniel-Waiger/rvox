@@ -304,6 +304,29 @@ pub(in crate::app) struct Screen {
 }
 
 impl Screen {
+    pub(super) fn calibration_blocker(&self) -> Option<&'static str> {
+        if self.counting.is_some() || self.loading.is_some() {
+            return Some("Wait for the current count to finish before changing the voxel size.");
+        }
+        if self.other.as_ref().is_some_and(|o| (o.changed || !o.stored)
+            && rvox_core::ThresholdRule::from_text(&o.mask).is_some_and(|rule| rule.needs_calibration()))
+        {
+            return Some("Save the physical mask count before changing the voxel size.");
+        }
+        None
+    }
+
+    pub(super) fn calibration_changed(&mut self) {
+        if self.other.as_ref().is_some_and(|o| rvox_core::ThresholdRule::from_text(&o.mask).is_some_and(|rule| rule.needs_calibration())) {
+            self.other = None;
+            if self.shown == Shown::Other {
+                self.show(Shown::Picks);
+            }
+            self.draw.remake = true;
+            self.refresh();
+        }
+    }
+
     /// The overlay of the objects on `slice` for the slice viewer, when there is one.
     pub(in crate::app) fn layer(&self, slice: SliceRef) -> Option<OverlayLayer<'_>> {
         let (shown, _, texture) = self.draw.slice.as_ref()?;
@@ -1152,6 +1175,12 @@ fn start_load(app: &mut RvoxApp, ctx: &egui::Context) {
     let (Some(scan), Some(w)) = (scan, app.analysis.workspace.as_ref()) else { return };
     let store = w.store();
     let Some(result) = store.newest_result(&scan) else { return };
+    if let Some(dataset) = store.dataset(&scan)
+        && !result.calibration_matches(dataset.voxel_um)
+    {
+        app.state.warn("This result used a different voxel size. Count again with the current mask.");
+        return;
+    }
     let folder = match store.resolve_file(&result.objects_file) {
         Ok(f) => f.parent().map(Path::to_path_buf),
         Err(e) => {

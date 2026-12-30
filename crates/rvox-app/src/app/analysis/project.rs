@@ -1540,9 +1540,19 @@ fn project_part(app: &mut RvoxApp, ui: &mut egui::Ui) {
         sync_settings(app);
     }
     if let Some((id, v)) = set_voxel.filter(|(_, v)| *v > 0.0) {
-        edit(app, |w| w.set_voxel_um(&id, [v; 3]));
-        apply_voxel_size(app, &id);
-        sync_settings(app);
+        if app.analysis.batch.is_running() || app.analysis.predict.is_running() {
+            app.state.warn("Wait for analysis to finish before changing the voxel size.");
+        } else if let Some(why) = app.analysis.count.calibration_blocker() {
+            app.state.warn(why);
+        } else {
+            let previous = app.state.volume.as_ref().map(|v| v.spacing_um());
+            edit(app, |w| w.set_voxel_um(&id, [v; 3]));
+            apply_voxel_size(app, &id);
+            if previous != app.state.volume.as_ref().map(|v| v.spacing_um()) {
+                app.analysis.count.calibration_changed();
+            }
+            sync_settings(app);
+        }
     }
     if open_other {
         pick(app, &ctx, PickFor::OpenProject);

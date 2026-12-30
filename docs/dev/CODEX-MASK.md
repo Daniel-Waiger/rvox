@@ -84,3 +84,5 @@ Recovery checkpoint. Work is in progress on this development branch. Do not inst
 * Component extent. SpeckIndex measures each connected component in one extra pass. Longest extent requires any physical axis to qualify and shortest extent requires all three. Cutoffs round up separately on each calibrated axis, including anisotropic scans. This is axis-aligned box geometry. Local thickness needs separate distance-based analysis.
 
 * Interactive extent filtering. The cache key includes the three calibrated minimum spans and the any or all choice. Switching between size metrics reuses only the source component index. A test compares the interactive result with both processing paths on an anisotropic scan.
+
+* Review correction. A running count or unsaved physical result holds its calibration. A saved result from another calibration stays on disk and must be counted again. The extent controls use separate units and reset when switching between extent and volume criteria.
