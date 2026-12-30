@@ -178,13 +178,13 @@ drag slice.xy:0.694,0.485 slice.xy:0.697,0.505 dur=0.6
 drag slice.xy:0.512,0.365 slice.xy:0.519,0.380 dur=0.6
 move win:0.2,0.75
 wait 4.5
-# 16 | Point at the end of the hollow and at a gap. | Dark places with the colour of Hair.
-caption "Dark gaps and the end of the hollow are called Hair. Wrong too."
-move slice.xy:0.624,0.425 dur=1.0
+# 16 | Point at the place below the wall and at a gap. | Dark places with the colour of Hair.
+caption "Some dark gaps between the hairs are called Hair. Wrong too."
+move slice.xy:0.6475,0.757 dur=1.0
 wait 1.5
 move slice.xy:0.464,0.142 dur=1.0
 wait 2
-caption "Press 3. Paint Background there, beside the wall, and in the air."
+caption "Press 3. Paint Background in gaps, beside the wall, and in the air."
 key 3
 wait 0.3
 drag slice.xy:0.6223,0.3828 slice.xy:0.6245,0.4453 dur=0.7
@@ -195,7 +195,7 @@ drag slice.xy:0.6883,0.5828 slice.xy:0.6926,0.6266 dur=0.7
 drag slice.xy:0.8521,0.1891 slice.xy:0.9160,0.7203 dur=1
 move win:0.2,0.75
 wait 0.5
-caption "Now the gaps are Background. Paint where two classes meet."
+caption "Now most gaps are Background. Paint where two classes meet."
 wait 5
 # 17 | Press `1`, one stroke along a hair. | Yellow edges on many hairs.
 caption "Now one wrong stroke: a hair painted as Particle."
