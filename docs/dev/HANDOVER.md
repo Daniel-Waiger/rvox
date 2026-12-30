@@ -904,4 +904,3 @@ The features take most of the time, so this choice does not decide the speed of 
   `tour-scripting.md`, "The end of a tour", says what is known of minimised and disconnected windows.
 - Tours put the pointer on the tab bar (`win:0.5,0.044`), not on the load statistics of the status bar, whose
   tooltip could get into a picture.
-
