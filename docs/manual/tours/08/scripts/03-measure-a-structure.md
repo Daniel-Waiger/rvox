@@ -30,7 +30,7 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 | 5 | Click **Line** and drag across the structure. | Click Line. Drag across the structure. | Line 1 in the list. | 9 |
 | 6 | Highlight the row. | The row gives length, mean grey value and position. | Length, mean grey value, position. | 7 |
 | 7 | Click **Magic wand**. | Magic wand selects a connected area with a similar grey value. | **Tolerance** and **Smoothing** show. | 7 |
-| 8 | Set **Tolerance** 25 and **Smoothing** 8. | Set Tolerance to 25 and Smoothing to 8. | The two values. | 7 |
+| 8 | Set **Tolerance** 26 and **Smoothing** 10. | Set Tolerance to 26 and Smoothing to 10. | The two values. | 8 |
 | 9 | No action. | Tolerance: how far a grey value can differ from your click. (then) Smoothing averages the noise before the comparison. | No change. | 9 |
 | 10 | Type **Dense** in **Label new measurements as**. | Type a label. New measurements get this name. | The label field. | 6 |
 | 11 | Click inside the structure. | Click inside the structure. | An outline around the bright oval. | 7 |
@@ -47,17 +47,19 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 
 ## Numbers
 
-"From the last recording" means the 0.3.0 videos. Read each number again in the new take.
+The numbers were read in the recording with 0.4.0. Read each one again in a new take.
 
 | What | Value | Mark |
 |---|---|---|
-| Slices | 245, then 247, 249, 251, 253 | from the last recording |
-| Line 1 | 2.572 mm | from the last recording |
-| Wand | Tolerance 18, Smoothing 5 px | from the last recording |
-| Area of the first outline | 5.546 mm² | from the last recording |
-| Volume of the label Dense | 0.5072 mm³ | from the last recording |
+| Slices | 245, then 247, 249, 251, 253 | read in the take |
+| Line 1 | 2.461 mm | read in the take |
+| Wand | Tolerance 26, Smoothing 10 px | read in the take |
+| Area of the first outline | 5.675 mm² | read in the take |
+| Sum of the 5 areas | 27.31 mm² | read in the take |
+| Volume of the label Dense | 0.6966 mm³ | read in the take |
 
 ## Notes for the recorder
 
 - The points are fractions of the slice image, so the new panel width does not move them.
+- With Smoothing 8 or less, a notch stays at the lower left of slice 245. With Tolerance 29 or more, the outline spills out on some slices.
 - Do not go beyond slice 254. At 257 the wand runs into the structure next to it.

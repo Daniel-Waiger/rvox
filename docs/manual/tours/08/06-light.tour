@@ -37,26 +37,36 @@ click advanced.render
 wait 0.8
 click render.lighting
 wait 2.5
-# 5 | Click **Side**. | Strong shadows on one side.
+# 5 | Click the number of **ambient**, type 0.10, press `Enter`. | Darker shadows.
+caption "Ambient is light from all sides. Type 0.1 for darker shadows."
+wait 1
+click text:"0.35"
+key Ctrl+A
+type "0.10" rate=4
+key Enter
+move region.viewport@0.8,0.75
+wait settled
+wait 3
+# 6 | Click **Side**. | Strong shadows on one side.
 caption "Click Side. Low light shows small steps on the surface."
 wait 1
 click text:"Side"
 wait settled
 wait 4.6
-# 6 | Click **Top left**. | Light from the top left.
+# 7 | Click **Top left**. | Light from the top left.
 caption "Click Top left, a usual light for pictures of surfaces."
 wait 1
 click text:"Top left"
 wait settled
 wait 4.6
-# 7 | Drag on the ball. | The spot and the picture change.
+# 8 | Drag on the ball. | The spot and the picture change.
 caption "Drag on the ball. The bright spot is the light."
 wait 1.2
 drag render.light.ball@0.5,0.5 render.light.ball@0.15,0.6 dur=3
 move region.viewport@0.8,0.75
 wait settled
 wait 2.6
-# 8 | `L` + drag in the view. | A sun marker.
+# 9 | `L` + drag in the view. | A sun marker.
 caption "Or hold L and drag in the picture itself."
 wait 1.5
 hold l
@@ -65,7 +75,7 @@ wait 1.5
 release l
 wait settled
 wait 1.2
-# 9 | Highlight **Camera** in **Light moves with**, turn the view. | The bright side stays where it is in the picture.
+# 10 | Highlight **Camera** in **Light moves with**, turn the view. | The bright side stays where it is in the picture.
 caption "At the start, the light moves with the camera."
 wait 0.8
 highlight text:"Camera" dur=3 wait=off
@@ -73,7 +83,7 @@ drag region.viewport@0.5,0.5 region.viewport@0.62,0.5 dur=1.6
 drag region.viewport@0.62,0.5 region.viewport@0.5,0.5 dur=1.6
 wait settled
 wait 1
-# 10 | Click **Specimen**, turn the view. | The lit side turns away.
+# 11 | Click **Specimen**, turn the view. | The lit side turns away.
 caption "Click Specimen. The light stays on the specimen as you turn."
 wait 1
 click text:"Specimen"
@@ -81,16 +91,18 @@ wait 1
 drag region.viewport@0.4,0.5 region.viewport@0.62,0.5 dur=3
 wait settled
 wait 2.5
-# 11 | **Camera** again, **Top left**, **Point light**, drag **distance** down. | The near side gets brighter than the far side.
-caption "Back to Camera, with light from the top left."
-wait 0.8
+# 12 | Turn back, **Camera** again, **Top left**, **Point light**, drag **distance** down. | Only the upper left part stays bright.
+caption "Turn back. Click Camera, and Top left."
+wait 0.6
+drag region.viewport@0.62,0.5 region.viewport@0.4,0.5 dur=1.5
+wait 0.4
 click text:"Camera"
 wait 0.4
 click text:"Top left"
 move region.viewport@0.8,0.75
 wait settled
 wait 2.5
-caption "Point light puts the light near the volume. Make the distance small."
+caption "Click Point light and make the distance small."
 wait 1
 click render.light.point
 wait settled
@@ -98,17 +110,19 @@ wait 1
 drag render.light.distance@0.42,0.5 render.light.distance@0.02,0.5 dur=1.5
 move region.viewport@0.8,0.75
 wait settled
-wait 3
-# 12 | Click **Reset**. | The start light.
+wait 2
+caption "The light is now near. Only parts that face it are bright."
+wait 6.2
+# 13 | Click **Reset**. | The start light.
 caption "Reset sets all light values back."
 wait 0.8
 click render.light.reset
 wait settled
 wait 2
-# 13 | No action. | No change.
+# 14 | No action. | No change.
 caption "Light changes the picture only, never measurements or counts."
 wait 6
-# 14 | No action. | No change.
+# 15 | No action. | No change.
 caption "Light works in Composite and Isosurface, not in Max intensity."
 wait 6
 caption

@@ -2,41 +2,94 @@
 # Run it through make.sh. Output: 01-look-at-a-dataset.mp4. State: none (the program has just started).
 window 1600 900
 text-scale 1.2
-record start 01-look-at-a-dataset.mp4 fps=30 quality=60
-title "Look at a dataset" sub="- Open a dataset and read its size\n- Turn, move and zoom the 3D view\n- Choose a render mode, a preset and a window\n- Cut into the volume\n- Look at slices in three planes" dur=15.5
-
-# 1 | Open **File**, highlight **Open folder...**, close the menu, then open the dataset with `open`. | The menu, then the specimen in the 3D view.
-caption "Click File, then Open folder."
+# The first start: the window of the system check is there.
+wait target system.use timeout=60
+move win:0.09,0.6
 wait 1
-menu File
-highlight text:"Open folder..." dur=2.5
-close-menu
-wait 0.4
-caption "A file window opens, not shown here. Choose the folder with the slices."
+record start 01-look-at-a-dataset.mp4 fps=30 quality=60
+title "Look at a dataset" sub="- Take the settings for your computer\n- Open a dataset and read its size\n- Turn, move and zoom the 3D view\n- Choose a render mode, a preset and a window\n- Cut into the volume\n- Look at slices in three planes" dur=19
+
+# 1 | No action. | The window **Set up RVox for this computer** with its list.
+# Small text: the caption then covers the title of the window only, not the list of parts.
+text-scale 0.9
+caption "At the first start, RVox looks at your computer." pos=top
+wait 5.1
+caption "It offers settings that fit, and says why." pos=top
 wait 5
-open ${RVOX_TUTORIAL_DATA}/specimen_01
+# 2 | Click **Use these settings**. | The window closes.
+caption "Click Use these settings. Nothing changes before you click." pos=top
+wait 2
+click system.use
+wait gone system.use timeout=5
+wait 3
+# 3 | Open **Tools**, highlight **System check...**. | The menu.
+text-scale 1.2
+caption "To see the offer again, click Tools, then System check."
+wait 0.5
+menu Tools
+highlight menu.tools.system-check dur=3
+close-menu
+wait 1
+# 4 | Click **File**, then **Open folder...**. The folder comes from `RVOX_OPEN_FOLDER`. | The menu, then the specimen in the 3D view.
+caption "Click File, then Open folder. Choose the folder with the slices."
+wait 1.6
+menu File
+highlight text:"Open folder..." dur=2
+caption "The folder window of Windows is not shown here."
+wait 3.8
+click text:"Open folder..."
 wait loaded timeout=300
 wait settled
-# 2 | No action. | The grey block in a box. The status bar names the dataset.
+# 5 | No action. | The grey block in a box. The status bar names the dataset.
 caption "This is a copy of a real scan, at a quarter of its resolution."
 wait 6.2
 caption "The program loads all voxels of this copy. Each is 14.17 µm wide."
 wait 6.8
-# 3 | Highlight the three tabs. | **3D view**, **Slices**, **Analysis**.
+# 6 | Highlight the three tabs. | **3D view**, **Slices**, **Analysis**.
 caption "Three tabs: 3D view, Slices and Analysis."
 highlight region.tabs dur=4
 wait 1.5
-# 4 | Highlight **Dimensions** and **Voxel size** in **Dataset**. | The numbers of the scan.
+# 7 | Highlight **Dimensions** and **Voxel size** in **Dataset**. | The numbers of the scan.
 caption "Read the Dataset section. All sizes in µm use the voxel size."
 highlight dataset.dimensions dur=3
 highlight dataset.voxel-size dur=3
 wait 1
-# 5 | Click the bar of **Dataset**. | The sections below move up.
+# 8 | Click **Load options...** in **Dataset**. | The window **Load options**.
+caption "Load options sets how much detail the program loads."
+wait 1
+click text:"Load options..."
+wait 3
+# 9 | Highlight **Decimation**. | The list with **Auto**.
+caption "Auto takes the finest step that fits your computer."
+highlight load.decimation dur=3.5
+wait 1
+# 10 | Highlight the table of the steps. | What each step needs, and whether it fits.
+caption "The table shows what each step needs, and whether it fits."
+highlight load.outcome dur=4
+wait 1.3
+# 11 | Type 50 in **Threads**, press `Enter`. | A line with a warning sign.
+caption "A number that is too high shows a warning sign and the reason."
+wait 0.5
+double-click load.threads
+wait 0.2
+key Ctrl+A
+type "50" rate=4
+key Enter
+move region.viewport@0.7,0.12
+wait 4
+# 12 | Click **Use the recommended values**, then close the window. | The line is gone.
+caption "Click Use the recommended values, then close the window."
+wait 1
+click load.recommended
+wait 2
+close-windows
+wait 1
+# 13 | Click the bar of **Dataset**. | The sections below move up.
 caption "Click the coloured bar of a section to fold it."
 wait 1
 click region.section.dataset
 wait 3.0
-# 6 | Left drag, right drag, wheel. | The volume turns, moves and grows.
+# 14 | Left drag, right drag, wheel. | The volume turns, moves and grows.
 caption "Left drag turns the volume. Right drag moves it. The wheel zooms."
 wait 0.8
 drag region.viewport@0.40,0.50 region.viewport@0.52,0.46 dur=1.6
@@ -44,13 +97,13 @@ drag region.viewport@0.50,0.50 region.viewport@0.44,0.52 dur=1.4 button=right
 wheel region.viewport@0.5,0.5 3 dur=1.2
 wait settled
 wait 1
-# 7 | Double-click the 3D view. | The whole box is in view again.
+# 15 | Double-click the 3D view. | The whole box is in view again.
 caption "Double-click the view to fit the volume again."
 wait 1.5
 double-click region.viewport@0.5,0.5
 wait settled
 wait 2.3
-# 8 | Open the list **Mode** and choose **Max intensity (MIP)**. | A transparent, white specimen.
+# 16 | Open the list **Mode** and choose **Max intensity (MIP)**. | A transparent, white specimen.
 caption "Choose Max intensity: the brightest voxel on each line of sight."
 wait 1.2
 click render.mode
@@ -58,7 +111,7 @@ wait 0.9
 click text:"Max intensity (MIP)"
 wait settled
 wait 4
-# 9 | Choose **Composite** again. | The grey block is back.
+# 17 | Choose **Composite** again. | The grey block is back.
 caption "Choose Composite again. It uses colour, opacity and light."
 wait 0.8
 click render.mode
@@ -66,7 +119,7 @@ wait 0.4
 click text:"Composite"
 wait settled
 wait 2
-# 10 | Fold **Render**. In **Colours**, open **Preset** and choose **Hot metal**. | Orange specimen with a red haze.
+# 18 | Fold **Render**. In **Colours**, open **Preset** and choose **Hot metal**. | Orange specimen with a red haze.
 caption "In Colours, a preset sets colour and opacity for each grey value."
 wait 0.8
 click region.section.render
@@ -76,7 +129,7 @@ wait 0.8
 click text:"Hot metal"
 wait settled
 wait 3
-# 11 | Click the first **Window** field of **Colours**, type 30, press `Enter`. | The haze is gone.
+# 19 | Click the first **Window** field of **Colours**, type 30, press `Enter`. | The haze is gone.
 caption "The haze is the container and noise. Set the Window start to 30."
 wait 2
 click text[1]:"1"
@@ -86,10 +139,10 @@ wait 0.4
 key Enter
 wait settled
 wait 3
-# 12 | No action. | No change.
+# 20 | No action. | No change.
 caption "The window hides grey values. It does not change the data."
 wait 5.1
-# 13 | Fold **Colours**. Open **Camera**, click **Bottom**. | The view from below.
+# 21 | Fold **Colours**. Open **Camera**, click **Bottom**. | The view from below.
 caption "Open the Camera section. Click Bottom for a view from below."
 wait 0.8
 click region.section.colours
@@ -99,7 +152,7 @@ wait 0.6
 click text:"Bottom"
 wait settled
 wait 2.4
-# 14 | Click **Iso**. Open **Clipping**. | The standard view and the three clipping ranges.
+# 22 | Click **Iso**. Open **Clipping**. | The standard view and the three clipping ranges.
 caption "Click Iso. Then open the Clipping section."
 wait 0.8
 click text:"Iso"
@@ -107,7 +160,7 @@ wait settled
 wait 0.4
 click region.section.clipping
 wait 2.2
-# 15 | `Shift` + drag the top face of the box down. | The inside of the specimen.
+# 23 | `Shift` + drag the top face of the box down. | The inside of the specimen.
 caption "Hold Shift and drag the top face down. This cuts in."
 wait 1.2
 hold shift
@@ -117,24 +170,26 @@ drag region.viewport@0.5,0.4 region.viewport@0.5,0.6 dur=1.6
 release shift
 wait settled
 wait 2.5
-# 16 | Highlight **Z (slices)**. | The dense structure in yellow.
+# 24 | Highlight **Z (slices)**. | The dense structure in yellow.
 caption "A dense part shows bright. Clipping shows where the cut is."
 wait 1
 highlight clip.z dur=3.5
 wait 1.5
-# 17 | Click **Reset box**. | The whole specimen.
+# 25 | Click **Reset box**. | The whole specimen.
 caption "Click Reset box to remove the cut."
 wait 1
 click clip.reset
 wait settled
 wait 1.8
-# 18 | Click the tab **Slices**. | One flat slice.
+# 26 | Click the tab **Slices**. | One flat slice.
 caption "Click Slices. It shows one flat slice of the volume."
 wait 1
 click region.tab.slice
 wait settled
 wait 3.8
-# 19 | Wheel 8 notches, then drag the **Slice** slider. | The slice number changes.
+caption "The rings in the middle are a fault of the scan."
+wait 5.3
+# 27 | Wheel 8 notches, then drag the **Slice** slider. | The slice number changes.
 caption "Turn the wheel to change the slice. The slider goes further."
 wait 1
 wheel region.slice.xy -8 dur=1.6
@@ -143,19 +198,19 @@ drag slice.index@0.5,0.5 slice.index@0.3,0.5 dur=1.4
 move slice.xy:0.9,0.3
 wait settled
 wait 1.5
-# 20 | Click **XZ**. | A slice in the XZ plane.
+# 28 | Click **XZ**. | A slice in the XZ plane.
 caption "XZ is another direction through the same volume."
 wait 1
 click slice.plane.xz
 wait settled
 wait 2.8
-# 21 | Click **Ortho**. | Three panes.
+# 29 | Click **Ortho**. | Three panes.
 caption "Ortho shows the three directions together."
 wait 1
 click slice.ortho
 wait settled
 wait 2.8
-# 22 | Drag in the XY pane. | The other panes follow the crosshair.
+# 30 | Drag in the XY pane. | The other panes follow the crosshair.
 caption "Drag in one pane. The other panes follow the crosshair."
 wait 1.5
 drag slice.xy:0.35,0.5 slice.xy:0.6,0.4 dur=3

@@ -1,6 +1,6 @@
 # Tutorial 5: Make a movie
 
-Length: 2:13. Data: `specimen_01`. Tour: `../05-make-a-movie.tour`.
+Length: 2:13. Data: `specimen_02`. Tour: `../05-make-a-movie.tour`.
 
 ## What this tutorial is going to discuss
 
@@ -15,7 +15,7 @@ Opening card, 13.5 seconds. The title is the name of the tutorial. The lines are
 
 ## Before you start
 
-State at the start: the specimen with preset and window. Watch tutorial 1 first.
+State at the start: the second specimen in grey, window 0.12 to 0.90, **ambient** 0.10. Watch tutorial 1 first.
 
 ## Scenes
 
@@ -45,15 +45,16 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 
 ## Numbers
 
-"From the last recording" means the 0.3.0 videos. Read each number again in the new take.
+The numbers were read in the recording with 0.4.0. Read each one again in a new take.
 
 | What | Value | Mark |
 |---|---|---|
-| Turntable | 6 seconds, 7 keyframes | from the manual (chapter 4) |
-| Keyframes | start view; cut; turned view; moved light | from the last recording |
-| Export size | 1920x1080 | from the last recording |
+| Turntable | 6 seconds, 7 keyframes | read in the take |
+| Keyframes | start view; moved light; cut; turned view (3 seconds, 91 frames) | read in the take |
+| Export size | 1920x1080 | read in the take |
 
 ## Notes for the recorder
 
 - Make the cut before you turn the view. After the turn the same drag does not catch the top face.
-- The file window of the system cannot be recorded.
+- The light comes before the cut: on a cut face a change of the light can hardly be seen. The colours of **Hot metal** hide it too.
+- `RVOX_MOVIE_EXPORT` answers **Choose file and start...** without the file window. The movie is really made.

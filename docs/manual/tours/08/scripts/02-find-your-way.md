@@ -46,7 +46,7 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 
 ## Numbers
 
-"From the last recording" means the 0.3.0 videos. Read each number again in the new take.
+The numbers are from the manual.
 
 | What | Value | Mark |
 |---|---|---|

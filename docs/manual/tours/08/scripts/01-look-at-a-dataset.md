@@ -4,7 +4,7 @@ Length: 2:55. Data: `specimen_01`. Tour: `../01-look-at-a-dataset.tour`.
 
 ## What this tutorial is going to discuss
 
-The window has three tabs. This tutorial uses the first two, **3D view** and **Slices**, to look at one scan. You change only the picture. The data on the disk stays the same.
+At the first start the program offers settings for the computer. Then the window has three tabs. This tutorial uses the first two, **3D view** and **Slices**, to look at one scan. You change only the picture. The data on the disk stays the same.
 
 Opening card, 15.5 seconds. The title is the name of the tutorial. The lines are:
 
@@ -53,15 +53,19 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 
 ## Numbers
 
-"From the last recording" means the 0.3.0 videos. Read each number again in the new take.
+The numbers were read in the recording with 0.4.0. Read each one again in a new take.
 
 | What | Value | Mark |
 |---|---|---|
-| Volume | 712 x 712 x 439 voxels, 14.17 µm | from the last recording |
-| Window, lower value | 30 of 255 | from the last recording |
-| Cut | `Shift` + drag in the view **Iso**, (0.5, 0.4) to (0.5, 0.6) of the picture | to measure |
+| Volume | 712 x 712 x 439 voxels, 14.17 µm | read in the take |
+| Window, lower value | 30 of 255 | read in the take |
+| Cut | `Shift` + drag in the view **Iso**, (0.5, 0.4) to (0.5, 0.6) of the picture; the top is then at 0.395 | read in the take |
+| Threads that give a warning | 50 (the processor of the recording has 40) | depends on the computer |
 
 ## Notes for the recorder
 
+- `make.sh` sets `RVOX_SYSTEM_CHECK=first`, so the program starts as on a new computer, with a cache of its own (`RVOX_CACHE_DIR`). The values in the window are those of the computer that records.
+- `RVOX_OPEN_FOLDER` answers **Open folder...** without the folder window.
+- The captions over the system check are smaller, so that they cover only the title of the window.
 - `Shift` + drag does not cut in the view **Bottom**: the face points to the viewer. Click **Iso** first.
 - The sections **Dataset**, **Render** and **Colours** are open at the start.

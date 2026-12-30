@@ -47,12 +47,12 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 
 ## Numbers
 
-"From the last recording" means the 0.3.0 videos. Read each number again in the new take.
+The numbers were read in the recording with 0.4.0. Read each one again in a new take.
 
 | What | Value | Mark |
 |---|---|---|
-| Size of the substack | shown in the window **Save substack** | to measure |
-| Voxel size of the substack | 14.17 µm | from the manual and the data: to measure |
+| Size of the substack | 186 x 356 x 90 voxels, 6 MB | read in the take |
+| Voxel size of the substack | 14.17 µm | read in the take |
 
 ## Notes for the recorder
 

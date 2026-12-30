@@ -96,13 +96,16 @@ wait 1
 click crop.save
 wait 3
 # 14 | No action. | The window.
-caption "A scan loaded at reduced size offers full resolution here."
-wait 5
+caption "This scan is complete. After a reduced load you can choose full resolution here."
+wait 7.6
 # 15 | Click **Choose folder and save...**. | **Substack saved**.
-caption "Choose a folder. The program makes a new folder there."
+caption "Click Choose folder and save. The folder window is not shown here."
+wait 2.5
 click crop.window.start
 wait target crop.done.open timeout=120
-wait 4.0
+wait 2.5
+caption "The program made a new folder with the name of the region."
+wait 5.7
 # 16 | Click **Open the substack**. | The part as a scan.
 caption "Click Open the substack. The part is now a scan."
 click crop.done.open

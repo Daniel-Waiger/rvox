@@ -56,18 +56,18 @@ caption "Magic wand selects a connected area with a similar grey value."
 wait 1
 click measure.tool.wand
 wait 5
-# 8 | Set **Tolerance** 25 and **Smoothing** 8. | The two values.
-caption "Set Tolerance to 25 and Smoothing to 8."
+# 8 | Set **Tolerance** 26 and **Smoothing** 10. | The two values.
+caption "Set Tolerance to 26 and Smoothing to 10."
 wait 1
 click measure.tolerance
 key Ctrl+A
-type "25" rate=4
+type "26" rate=4
 wait 0.3
 key Enter
 wait 0.8
 click measure.smoothing
 key Ctrl+A
-type "8" rate=4
+type "10" rate=4
 wait 0.3
 key Enter
 wait 2
@@ -131,7 +131,7 @@ wait 4.5
 # 15 | Highlight the volume of the group. | A volume in mm³.
 caption "The volume is an estimate between the slices that you measured."
 wait 1
-highlight text:"volume 0.6972 mm³" dur=4
+highlight text:"volume 0.6966 mm³" dur=4
 wait 1.5
 # 16 | No action. | No change.
 caption "It covers these slices only, not the whole structure."

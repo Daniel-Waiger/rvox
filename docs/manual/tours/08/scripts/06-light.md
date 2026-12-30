@@ -44,14 +44,17 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 
 ## Numbers
 
-"From the last recording" means the 0.3.0 videos. Read each number again in the new take.
+The numbers were read in the recording with 0.4.0. Read each one again in a new take.
 
 | What | Value | Mark |
 |---|---|---|
-| Window | 0.12 to 0.90 | from the last recording |
-| View | `camera bottom`, `orbit 30 -30`, `zoom 1.3` | from the last recording |
+| Window | 0.12 to 0.90 | read in the take |
+| Ambient | 0.35 at the start, then 0.10 | read in the take |
+| Point light | distance 0.600, light from the top left | read in the take |
+| View | `camera bottom`, `orbit 30 -30`, `zoom 1.3` | read in the take |
 
 ## Notes for the recorder
 
+- With **ambient** at 0.35 a point light can hardly be seen. That is why the tutorial sets 0.10.
 - With the preset **Hot metal** the light is hard to see. Use the grey start colours.
 - The check box is now **Light** and is a main control of **Render**. The other light controls are under **Advanced** > **Lighting**.
