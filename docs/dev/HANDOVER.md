@@ -1049,3 +1049,33 @@ Not tested: the scan where the trap was seen, 16-bit data in the window, a real 
 
 Checks on 2026-12-30 (Windows): `cargo test --workspace --no-fail-fast` 1426 passed, 0 failed, 16 ignored; clippy 0; manual and site
 checks 0 problems. Tours run: `analysis-check-changed`, `analysis-second-pass`, `analysis-smooth`, `analysis-checks`, `analysis-train`.
+
+## 27. The 18 video tutorials of 0.4.0 (2026-12-30)
+
+The course, the data and the order are in `docs/manual/tours/08/PLAN.md`; how to record again in `RECORDING.md`; what was learned
+in `FINDINGS.md` (the last part). The written chapter is `docs/manual/08-tutorials.md`.
+
+| Part | Where |
+|---|---|
+| Tours, one for each video | `docs/manual/tours/08/NN-*.tour`; `make.sh NN` records, `shrink.sh` makes the small copy |
+| The classifier of Tutorial 12 | `docs/manual/tours/08/prepare/12-few-strokes.tour` |
+| Time that a voice needs | `docs/manual/tours/narration.py`, measured speech in `08/speech.json` |
+| Check | `docs/manual/tours/check_tutorials.py`: 18 videos, 5 minutes, 25 MB, the voice time, signs that a voice cannot say |
+| Pictures of the chapter | `docs/manual/tours/08/make_pictures.py` (times of the last takes) |
+
+- **Room for a voice-over.** Every caption stays until the voice has read it, and 0.3 s more. The words-per-minute rule was too
+  short for captions with numbers, so the check uses the measured speech of each text (Kokoro-82M, af_heart, speed 0.9).
+- **A score is not a picture.** The first takes had a good score beside a wrong picture in five tutorials (9, 11, 12, 13 and,
+  with the count, 14). The cause was the same: no Background was painted beside the hairs. The strokes of Tutorial 9 are new, so
+  all numbers of 11, 13 to 15 and 17 are new too. Where a mistake stays, a caption names it.
+- **The clump rule is off in 8, 14, 15, 16 and 17.** The particles differ in size, and with the rule a large one counts as 2 to 7.
+- **The warning of section 26 on the real scan:** with few strokes the second pass changed 14 % of slice 60 (Background to Hair
+  13 %), 1 of 1496 checked voxels changed in the same way, the score stayed at 97 %, and the warning showed. After three strokes in
+  wide gaps 3.9 % changed and the warning was gone, while hairs near the wall still touched. After five more in narrow gaps most
+  hairs were separate. The line about a class that was painted only far from the others did not show: the Background stroke in the
+  hollow lies near the wall.
+- **Traps of the tour engine:** a step bar below a long open fold is out of reach (close the fold first); a stroke outside the visible
+  part of a slice lands on the bar over the picture; a tool goes off when the step changes, and the next drag then moves the picture;
+  two takes with the same tour are equal to the pixel, so an old and a new master can be compared frame by frame.
+- **Not verified:** the marks of the particles come from a software tool, the decisions of the review in Tutorial 15 too. A person who
+  knows the data must repeat both. The file windows of the system are not in the videos; captions say so.

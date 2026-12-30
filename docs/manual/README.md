@@ -21,7 +21,7 @@ RVox shows CT data in 3D and in slices. This manual tells you how to use each pa
 | 5 | [Slices](05-slice-view.md) | Planes, slices, the orthogonal views and the crosshair |
 | 6 | [Measure](06-measure.md) | Line, freehand, polygon and magic wand; labels; totals; export |
 | 7 | [Menus and tools](07-menus-and-tools.md) | Each menu item, the palettes, updates, diagnostics, the command line, problems |
-| 8 | [Tutorials](08-tutorials.md) | 13 tutorials with videos: the viewer, the analysis from project to group comparison, updates and sharing |
+| 8 | [Tutorials](08-tutorials.md) | 18 tutorials with videos: the viewer, the analysis from project to group comparison, updates and sharing |
 | 9 | [Analysis: count objects and compare groups](09-analysis.md) | The Analysis tab: projects, train a classifier, check it, count particles, review, compare groups |
 
 ## Words in this manual
