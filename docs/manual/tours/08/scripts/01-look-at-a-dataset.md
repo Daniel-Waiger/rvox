@@ -1,6 +1,6 @@
 # Tutorial 1: Look at a dataset
 
-Length: 2:55. Data: `specimen_01`. Tour: `../01-look-at-a-dataset.tour`.
+Length: 4:01. Data: `specimen_01`. Tour: `../01-look-at-a-dataset.tour`.
 
 ## What this tutorial is going to discuss
 

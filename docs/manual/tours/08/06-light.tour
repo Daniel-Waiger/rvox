@@ -107,7 +107,7 @@ wait 1
 click render.light.point
 wait settled
 wait 1
-drag render.light.distance@0.42,0.5 render.light.distance@0.02,0.5 dur=1.5
+drag render.light.distance@0.225,0.5 render.light.distance@0.02,0.5 dur=1.5
 move region.viewport@0.8,0.75
 wait settled
 wait 2

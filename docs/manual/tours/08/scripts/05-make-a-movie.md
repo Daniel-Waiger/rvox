@@ -1,6 +1,6 @@
 # Tutorial 5: Make a movie
 
-Length: 2:13. Data: `specimen_02`. Tour: `../05-make-a-movie.tour`.
+Length: 2:23. Data: `specimen_02`. Tour: `../05-make-a-movie.tour`.
 
 ## What this tutorial is going to discuss
 

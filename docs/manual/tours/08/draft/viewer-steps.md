@@ -186,3 +186,14 @@ No change of the steps.
 5. Click **Reset** to set all light values back.
 
 NOTE: Light works in **Composite** and **Isosurface** mode. It changes no measurement and no count.
+
+## Lengths
+
+| Tutorial | Video |
+|---|---|
+| 1 | 4:01 |
+| 2 | 2:10 |
+| 3 | 2:42 |
+| 4 | 2:13 |
+| 5 | 2:23 |
+| 6 | 2:26 |

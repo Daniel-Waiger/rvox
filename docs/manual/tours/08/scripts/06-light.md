@@ -1,6 +1,6 @@
 # Tutorial 6: Light in the 3D view
 
-Length: 2:03. Data: `specimen_02`. Tour: `../06-light.tour`.
+Length: 2:26. Data: `specimen_02`. Tour: `../06-light.tour`.
 
 ## What this tutorial is going to discuss
 

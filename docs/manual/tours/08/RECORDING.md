@@ -21,6 +21,9 @@ The text is ready as a draft. Nothing here was run: no build, no program, no vid
 | `RVOX`, `OUT` | the release program, the folder of the raw recordings | you (optional) |
 | `RVOX_NO_UPDATE` | 1 | `make.sh` |
 | `RVOX_TOUR_WORK` | the work folder | `make.sh` |
+| `RVOX_SYSTEM_CHECK`, `RVOX_CACHE_DIR` | `first`, work folder `cache` (1). Record 1 with no other program on the graphics card: it measures the card | `make.sh` |
+| `RVOX_OPEN_FOLDER` | `specimen_01` (1) | `make.sh` |
+| `RVOX_MOVIE_EXPORT` | `movie/my_movie.mp4` in the work folder (5) | `make.sh` |
 | `RVOX_REPORT_DIR` | work folder `report` (2) | `make.sh` |
 | `RVOX_CROP_EXPORT` | work folder `substacks` (4) | `make.sh` |
 | `RVOX_ANALYSIS_ADD_SCAN` | 03 to 05 (7); 06 to 14 (15) | `make.sh` |

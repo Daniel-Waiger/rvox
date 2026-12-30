@@ -1,6 +1,6 @@
 # Tutorial 4: Cut out a part of a scan
 
-Length: 2:03. Data: `specimen_01`. Tour: `../04-cut-a-part.tour`.
+Length: 2:13. Data: `specimen_01`. Tour: `../04-cut-a-part.tour`.
 
 ## What this tutorial is going to discuss
 
