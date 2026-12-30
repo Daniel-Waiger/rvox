@@ -4,7 +4,7 @@
 
 use crate::changes::Changes;
 use crate::predictor::Predictor;
-use rvox_core::{BitMask, CancelToken, Neighbourhood, Result, SecondPass, Volume, VoxelBox};
+use rvox_core::{BitMask, CancelToken, FeatureSet, Neighbourhood, Result, Volume, VoxelBox};
 use std::collections::HashMap;
 
 /// Side of the boxes of the sample, and their number: 16.8 million voxels, all of a scan of 256
@@ -53,8 +53,8 @@ pub(crate) fn sample_changes(p: &Predictor, volume: &Volume, mask: Option<&BitMa
 /// of its second pass, at most 32. The weights of a scale `s` lie to 95 % within `2 s` on each axis,
 /// so a voxel farther than this from another class has features that know nothing of it.
 /// Example: a second pass with its scales 2, 4 and 8 gives 16 voxels.
-pub(crate) fn reach(features: &rvox_core::FeatureSet, second: Option<&SecondPass>) -> u32 {
-    let context = second.into_iter().flat_map(|s| &s.context.features);
+pub(crate) fn reach(features: &FeatureSet, context: Option<&FeatureSet>) -> u32 {
+    let context = context.into_iter().flat_map(|c| &c.features);
     let largest = features.features.iter().chain(context).map(|f| f.sigma_vox).fold(0.5, f32::max);
     ((2.0 * largest).ceil() as u32).min(MOST_REACH)
 }
@@ -107,14 +107,14 @@ pub(crate) fn painted_apart(p: &Predictor, volume: &Volume, mask: Option<&BitMas
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rvox_core::{FeatureKind, FeatureSet, FeatureSpec};
+    use rvox_core::{FeatureKind, FeatureSpec, SecondPass};
 
     #[test]
     fn the_reach_follows_the_largest_scale() {
         let set = |sigma_vox| FeatureSet { features: vec![FeatureSpec { kind: FeatureKind::Smoothed, sigma_vox }], ..Default::default() };
         assert_eq!([1.0, 2.0, 5.2, 40.0].map(|s| reach(&set(s), None)), [2, 4, 11, MOST_REACH]);
-        let second = SecondPass { context: SecondPass::new_context(Neighbourhood::Volume3D), ..Default::default() };
+        let context = SecondPass::new_context(Neighbourhood::Volume3D);
         // The context looks 2, 4 and 8 voxels far.
-        assert_eq!((reach(&set(2.0), Some(&second)), reach(&set(12.0), Some(&second))), (16, 24));
+        assert_eq!((reach(&set(2.0), Some(&context)), reach(&set(12.0), Some(&context))), (16, 24));
     }
 }

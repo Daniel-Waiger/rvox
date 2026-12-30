@@ -19,7 +19,9 @@ pub struct OverlayLayer<'a> {
 pub struct SlicePaint<'a> {
     /// Drawn first, directly over the slice (for example the predicted classes).
     pub below: Option<OverlayLayer<'a>>,
-    /// Drawn over `below` (for example the painted labels).
+    /// Drawn over `below`, not cut by the wipe line (for example voxels to look at).
+    pub marks: Option<OverlayLayer<'a>>,
+    /// Drawn over `marks` (for example the painted labels).
     pub above: Option<OverlayLayer<'a>>,
     /// `Some`: the left button paints (see [`crate::BrushEvent`]).
     pub brush: Option<Brush>,

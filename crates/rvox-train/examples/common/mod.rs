@@ -238,9 +238,9 @@ pub fn hairs(d: Dims, noise: i32) -> (Volume, Vec<u8>) {
 
 /// Grey value and class of a voxel of [`hairs`].
 fn hair_scene(x: u32, y: u32, z: u32) -> (i32, u8) {
-    // Particles of 9 voxels across, one in each cell of 40 of the specimen.
+    // Particles of 9 voxels across, one in each cell of 40 of the specimen, the first at z = 39.
     let c = |v: u32| (v % 40) as i32 - 20;
-    if x < 56 && c(x).pow(2) + c(y).pow(2) + c(z).pow(2) <= 20 {
+    if x < 56 && c(x).pow(2) + c(y).pow(2) + c(z + 21).pow(2) <= 20 {
         return (225, 0);
     }
     if x < 60 {

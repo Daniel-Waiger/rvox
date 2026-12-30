@@ -72,6 +72,12 @@ if [ -f "$D/m09-second-before.png" ]; then
   $PICS fit "$D/second.png" $OUT/second-pass.png 1400
 fi
 take analysis-second-pass second-panel second-panel
+D="$SHOTS/analysis-check-changed"
+if [ -f "$D/m09-changed-tint.png" ]; then
+  "$RVOX" compose "$D/m09-changed-tint.png" "$D/m09-changed-cured.png" --labels "Second pass, not checked" "Gaps painted" --out "$D/changed.png" > /dev/null
+  $PICS fit "$D/changed.png" $OUT/check-changed.png 1400
+fi
+take analysis-check-changed changed-panel check-changed-panel
 # Slices with noise: as PNG they would be 0.8 MB each.
 D="$SHOTS/analysis-propose"
 if [ -f "$D/m09-propose-groups.png" ]; then

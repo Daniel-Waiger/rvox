@@ -49,7 +49,7 @@ fn a_run_counts_what_the_neighbours_changed() {
     c.neighbours = Neighbours::default();
     let off = Predictor::new(&c, &compute, IntensityWindow::default()).unwrap();
     let off = off.classify(&volume, VoxelBox::of_dims(DIMS), &CancelToken::new()).unwrap();
-    assert!(off.first.is_none() && off.changes(3).is_none());
+    assert!(off.first.is_none() && off.changes.is_none());
     for mode in [NeighbourUse::Smooth, NeighbourUse::SecondPass, NeighbourUse::Both] {
         c.neighbours = Neighbours { mode, radius: 2 };
         for mask in [None, Some(mask())] {

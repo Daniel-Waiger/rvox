@@ -6,7 +6,7 @@ mod synthetic;
 
 use rvox_core::{ClassDef, Dims, FeatureKind, FeatureSet, IntensityWindow, NeighbourUse, Neighbours, Volume, VoxelBox, phantom};
 use rvox_render::{BackendPref, GpuContext};
-use rvox_train::{not_checked, Changes, CheckReport, Compute, Session, SessionEvent, feature_set_um};
+use rvox_train::{Changes, CheckReport, Compute, Session, SessionEvent, feature_set_um, not_checked};
 use std::time::Duration;
 
 fn compute() -> Compute {
@@ -70,7 +70,7 @@ fn run(name: &str, volume: &Volume, names: &[&str], painted: &[([u32; 3], u8)], 
                 println!("    {} -> {}: {:.2} % ({:.0} % of the class after)", names[m.from], names[m.to], m.share * 100.0, m.voxels as f64 / after as f64 * 100.0);
             }
         };
-        if let Some(slice) = prediction.changes(names.len()) {
+        if let Some(slice) = prediction.changes.clone() {
             print("slice", &slice);
             if let Some(truth) = truth {
                 let first = &prediction.first.as_ref().unwrap().data;

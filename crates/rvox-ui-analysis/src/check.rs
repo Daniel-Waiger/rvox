@@ -1,6 +1,7 @@
 //! The step Check: the grey-scale check and the honest checks, scores on painted voxels that the training did
 //! not see (held-out strokes, another scan), with the numbers that they rest on.
 
+use crate::changed::{ChangedView, changed_part};
 use crate::common::{Icon, RunView, counted, icon, run_row, sideways, thousands, warning_box};
 use crate::training::{TrainingAction, TrainingState, TrainingView};
 use egui::{Ui, vec2};
@@ -41,6 +42,8 @@ pub struct CheckResultView {
     pub strokes: Option<u32>,
     /// What was done, one sentence.
     pub how: String,
+    /// What the neighbours changed in the scan, one sentence; empty when they are off.
+    pub changed: String,
     /// Reasons to take the number with care.
     pub warnings: Vec<String>,
     pub classes: Vec<CheckClassView>,
@@ -64,6 +67,8 @@ pub struct CheckView {
     pub results: Vec<CheckResultView>,
     /// Why the last check failed.
     pub error: Option<String>,
+    /// What "Use the neighbours" changed; `None`: it is off, or there is no classifier.
+    pub changed: Option<ChangedView>,
 }
 
 /// A share as words: 0.9634 gives "96 %"; "-" when there is none.
@@ -143,6 +148,9 @@ fn result_block(ui: &mut Ui, id: usize, result: &CheckResultView) {
     let line = format!("{}: {} right", result.title, percent(result.accuracy));
     tip(ui.add(egui::Label::new(egui::RichText::new(line).strong()).wrap()), "train.check");
     ui.add(egui::Label::new(egui::RichText::new(format!("{}. {}", basis(result.voxels, result.strokes), result.how)).small()).wrap());
+    if !result.changed.is_empty() {
+        tip(ui.add(egui::Label::new(egui::RichText::new(&result.changed).small()).wrap()), "train.check.changed");
+    }
     for w in &result.warnings {
         ui.horizontal_top(|ui| {
             icon(ui, Icon::Warn);
@@ -205,6 +213,14 @@ pub fn check_panel(ui: &mut Ui, training: &TrainingView, state: &mut TrainingSta
     }
     if let Some(e) = &view.error {
         warning_box(ui, e);
+    }
+    // Before the numbers: it says what they do not know.
+    if let Some(changed) = &view.changed {
+        ui.separator();
+        if let Some(a) = changed_part(ui, changed) {
+            action = Some(TrainingAction::Changed(a));
+        }
+        ui.separator();
     }
     for (i, result) in view.results.iter().enumerate() {
         result_block(ui, i, result);

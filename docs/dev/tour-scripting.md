@@ -432,6 +432,10 @@ after a new start. `count-draft.png` is the two `m09-count-draft*` shots joined 
 second pass on the scans of `cargo run --release -p rvox-app --example make_shells_scan -- <folder>`,
 two scans of hollow objects that only their core tells apart; its top says how to run it.
 
+`analysis-check-changed.tour` reproduces a trap of the second pass on a scan of thin hairs (the same tool with
+`hairs` behind the folder) and cures it by painting. It fails when the warning of the step Check does not show,
+or stays after the cure.
+
 `analysis-propose.tour` finds groups on the phantom, merges and names them, shows them in 3D, uses them as
 classes and trains. `analysis-propose-project.tour` proves on a new demo project that the groups are kept
 with their scan and respect the mask.

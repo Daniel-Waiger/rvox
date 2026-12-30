@@ -131,7 +131,7 @@ impl Changes {
     }
 
     pub fn get(&self, from: usize, to: usize) -> u64 {
-        self.table.get(from * self.classes + to).copied().unwrap_or(0)
+        if from < self.classes && to < self.classes { self.table[from * self.classes + to] } else { 0 }
     }
 
     /// Changed voxels / voxels that have a class; 0 without one.

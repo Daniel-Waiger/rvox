@@ -818,7 +818,7 @@ impl Session {
             if let Some(c) = classifier.filter(|c| c.neighbours == spatial.neighbours) {
                 let (volume, mask) = (&source.volume, inside.as_deref());
                 let predictor = Predictor::new(&c, &spatial.compute, spatial.window).map_err(check_failed)?;
-                report.reach = coverage::reach(&c.features, c.second_in_use());
+                report.reach = coverage::reach(&c.features, c.second_in_use().map(|s| &s.context));
                 report.changes = coverage::sample_changes(&predictor, volume, mask, cancel).map_err(check_failed)?;
                 report.apart = coverage::painted_apart(&predictor, volume, mask, &voxels, report.reach, cancel).map_err(check_failed)?;
             }
@@ -1074,7 +1074,7 @@ impl Session {
             let outcome = predictor_for(&predictors, &classifier, (version, first_only), &compute, window)
                 .and_then(|p| match &inside {
                     // Nothing to do for a slice without a voxel of the mask.
-                    Some(m) if !m.any_in(region) => Ok(Prediction { labels: Block::new(region.size), uncertainty: None, first: None, used_gpu: p.is_gpu() }),
+                    Some(m) if !m.any_in(region) => Ok(Prediction { labels: Block::new(region.size), uncertainty: None, first: None, changes: None, used_gpu: p.is_gpu() }),
                     _ => p.classify_inside(&volume, region, inside.as_deref(), &stop),
                 })
                 .and_then(|mut p| {

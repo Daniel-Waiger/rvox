@@ -36,6 +36,7 @@
 
 pub mod check;
 pub mod classifier;
+pub mod changed;
 pub mod common;
 pub mod compare;
 pub mod count;
@@ -55,6 +56,7 @@ pub mod run_all;
 pub mod scan_table;
 pub mod training;
 
+pub use changed::{ChangedAction, ChangedView, MoveView, ShareView, changed_switch, move_words};
 pub use check::{CheckClassView, CheckResultView, CheckScanView, CheckView, check_panel};
 pub use classifier::{BrushTool, ClassView, ClassifierAction, ClassifierState, ClassifierView, PaintIn, classifier_advanced, classifier_panel};
 pub use common::{ResultMark, ReviewMark, RunView};

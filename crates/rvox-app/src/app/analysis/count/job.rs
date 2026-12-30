@@ -481,7 +481,7 @@ pub fn run_count(input: CountInput, cancel: &CancelToken, progress: &CountProgre
     }
     result.table.set_neighbours(neighbours.second_pass(), neighbours.smoothing());
     if let Some(c) = &changes {
-        let most = c.moves().first().map(|m| crate::app::analysis::train::move_words(class_list.as_deref().unwrap_or_default(), m));
+        let most = c.moves().first().map(|m| crate::app::analysis::train::words_of(class_list.as_deref().unwrap_or_default(), m));
         result.table.set_changed(Some(c.share()), &most.unwrap_or_default());
         log::info!("use the neighbours: {}", crate::app::analysis::train::changed_words(result.table.summary()).unwrap_or_default());
     }

@@ -3,7 +3,7 @@
 
 use super::Screen;
 use rvox_core::Neighbours;
-use rvox_train::{CheckKind, CheckReport, Compute, FEW_STROKES, FEW_VOXELS, OtherScan, Retrain, ScanCheck};
+use rvox_train::{Changes, CheckKind, CheckReport, Compute, FEW_STROKES, FEW_VOXELS, OtherScan, Retrain, ScanCheck};
 use rvox_ui_analysis::{CheckClassView, CheckResultView, CheckScanView, CheckView, RunView};
 use std::path::PathBuf;
 
@@ -78,7 +78,26 @@ impl Screen {
         self.repaint();
     }
 
+    /// The changes of the checked voxels, of all checks with the setting in force: what those numbers
+    /// know of them. Also of a check that is out of date, as long as its number shows.
+    pub(super) fn tested_changes(&self) -> Option<Changes> {
+        let now = self.session.as_ref()?.neighbours();
+        let mut reports = [&self.checks.strokes, &self.checks.scan].into_iter().flatten().filter(|(r, _)| r.neighbours == now).filter_map(|(r, _)| r.score.changes.as_ref());
+        let mut all = reports.next()?.clone();
+        reports.for_each(|c| all.add_all(c));
+        (all.voxels() > 0).then_some(all)
+    }
+
+    /// What the neighbours change in the open scan by the sample of its check, when the classifier is
+    /// still the same.
+    pub(super) fn sampled_changes(&self) -> Option<&Changes> {
+        let (report, made) = self.checks.strokes.as_ref()?;
+        let now = self.session.as_ref()?.neighbours();
+        report.changes.as_ref().filter(|_| report.neighbours == now && made.model_rev == self.model_rev)
+    }
+
     pub(super) fn checked(&mut self, report: CheckReport) {
+        log::info!(target: rvox_session::STEP, "{}", self.check_words(&report));
         let made = self.checks.started.clone();
         match report.kind {
             CheckKind::Strokes => self.checks.strokes = Some((report, made)),
@@ -112,6 +131,8 @@ impl Screen {
                 .map(|(report, made)| self.result_view(report, made, &name_of))
                 .collect(),
             error: self.checks.error.clone(),
+            // The caller knows the slice in view.
+            changed: None,
         }
     }
 
@@ -144,7 +165,12 @@ impl Screen {
                 } else {
                     format!("{} voxels", row.tested)
                 };
-                warnings.push(format!("{}: too few for a sure number ({number}).", row.name));
+                let more = if report.apart.contains(&k) { format!(" {}", apart_words(&row.name)) } else { String::new() };
+                warnings.push(format!("{}: too few for a sure number ({number}).{more}", row.name));
+                continue;
+            }
+            if report.apart.contains(&k) {
+                warnings.push(apart_words(&row.name));
             }
         }
         let (title, how) = match &report.kind {
@@ -185,7 +211,15 @@ impl Screen {
         } else {
             format!("{how} The voxels were classified as in a prediction: {}.", report.neighbours.words())
         };
+        let changed = match (&report.changes, &report.score.changes) {
+            (Some(scan), tested) => {
+                let tested = tested.as_ref().map(|t| format!(", and {} of the {} checked voxels", t.changed(), t.voxels())).unwrap_or_default();
+                format!("About {}{tested}.", super::changed::scan_words(classes, scan))
+            }
+            _ => String::new(),
+        };
         CheckResultView {
+            changed,
             title,
             accuracy: confusion.accuracy(),
             voxels: confusion.total(),
@@ -196,6 +230,11 @@ impl Screen {
             confusion: confusion.counts.clone(),
         }
     }
+}
+
+/// The advice for a class that was painted in the open only.
+fn apart_words(class: &str) -> String {
+    format!("{class} was painted only far from other classes. Paint it next to them too.")
 }
 
 /// "Use the neighbours" in the title of a score.

@@ -544,3 +544,48 @@ fn a_proposal_is_kept_with_the_scan_and_only_there() {
     s.propose.load(Some(&t), 1.0, None);
     assert!(s.proposal().is_none());
 }
+
+#[test]
+fn the_changes_of_the_neighbours_are_counted_and_tinted() {
+    let mut s = screen(None);
+    three_strokes(&mut s);
+    s.train();
+    wait(&mut s, |s| s.training.is_none());
+    s.predict_next(vec![MIDDLE], Compute::cpu);
+    wait(&mut s, |s| s.predicting.is_none());
+    assert!(s.changed_view(MIDDLE).is_none(), "the neighbours are off");
+    s.set_neighbours(|n| n.mode = NeighbourUse::Smooth);
+    let view = s.changed_view(MIDDLE).unwrap();
+    assert!(view.slice.is_none() && view.checked.is_none() && !view.can_step, "nothing is known yet");
+    // With the colours off, the step Check still gets the classes of the slice.
+    s.classifier_ui.show_prediction = false;
+    s.predict_next(vec![MIDDLE], Compute::cpu);
+    assert!(s.predicting.is_none());
+    s.changed.in_view = true;
+    s.predict_next(vec![MIDDLE], Compute::cpu);
+    wait(&mut s, |s| s.predicting.is_none());
+    let share = s.changed_view(MIDDLE).unwrap().slice.unwrap().share;
+    assert!(share > 0.0 && share < 0.5, "{share}");
+    // The whole scan.
+    s.count_changes(Compute::cpu());
+    while s.poll_changes() {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let view = s.changed_view(MIDDLE).unwrap();
+    assert!(view.error.is_none() && view.can_step && view.scan.unwrap().share > 0.0);
+    let next = s.next_changed(MIDDLE).unwrap();
+    assert!(next < 32);
+    // The tint follows its switch and the prediction.
+    let ctx = egui::Context::default();
+    s.prepare_tint(&ctx, MIDDLE);
+    assert!(s.tint(MIDDLE).is_none());
+    s.changed.show = true;
+    s.prepare_tint(&ctx, MIDDLE);
+    assert!(s.tint(MIDDLE).is_some() && s.paint(MIDDLE).marks.is_some());
+    assert!(s.tint(SliceRef { index: 3, ..MIDDLE }).is_none());
+    // The check knows the changes of the voxels that it tested; its line says what is not covered.
+    assert!(s.changed_line(MIDDLE).unwrap().0.ends_with(" changed"));
+    // Another setting: all of it is forgotten, but the switch stays.
+    s.set_neighbours(|n| n.mode = NeighbourUse::Off);
+    assert!(s.changed_view(MIDDLE).is_none() && s.scan_changes().is_none() && s.changed.show);
+}

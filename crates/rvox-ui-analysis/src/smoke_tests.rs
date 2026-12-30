@@ -397,6 +397,36 @@ fn the_step_check_shows_the_grey_scale_and_starts_the_checks() {
 }
 
 #[test]
+fn the_step_check_shows_what_the_neighbours_changed() {
+    let moves = |share| MoveView { from: 2, to: 1, names: ["Background".into(), "Hair".into()], share, ..Default::default() };
+    let changed = ChangedView {
+        slice: Some(ShareView { share: 0.31, moves: vec![moves(0.27)] }),
+        checked: Some((0, 1200)),
+        warning: Some("Changed, not checked.".into()),
+        ..Default::default()
+    };
+    let view = |changed: ChangedView| TrainingView { check: CheckView { shown: true, changed: Some(changed), ..Default::default() }, ..Default::default() };
+    let mut state = TrainingState::default();
+    let mut clicked = |topic: &str, changed: ChangedView| {
+        let view = view(changed);
+        actions_of(WIDE, topic, &mut |ui| check_panel(ui, &view, &mut state))
+    };
+    let got = |a| [TrainingAction::Changed(a)];
+    assert_eq!(clicked("train.check.changed.only", changed.clone()), got(ChangedAction::Only(Some((2, 1)))));
+    let one = ChangedView { only: Some((2, 1)), ..changed.clone() };
+    assert_eq!(clicked("train.check.changed.only", one), got(ChangedAction::Only(None)));
+    assert_eq!(clicked("train.check.changed.show", changed.clone()), got(ChangedAction::Show(true)));
+    assert_eq!(clicked("train.check.changed.scan", changed.clone()), got(ChangedAction::CountScan));
+    assert_eq!(clicked("train.check.changed.paint", changed.clone()), got(ChangedAction::PaintHere));
+    // Nothing to step to before the scan is counted.
+    assert!(clicked("train.check.changed.next", changed.clone()).is_empty());
+    let counted = ChangedView { can_step: true, scan: changed.slice.clone(), ..changed.clone() };
+    assert_eq!(clicked("train.check.changed.next", counted), got(ChangedAction::NextSlice));
+    let running = ChangedView { running: Some(RunView::default()), ..changed };
+    assert_eq!(clicked("train.check.changed.cancel", running), got(ChangedAction::CancelScan));
+}
+
+#[test]
 fn the_clump_rule_is_a_switch() {
     for (now, want) in [(true, false), (false, true)] {
         let view = CountView { clump_rule: Some(now), ..sample::count() };
@@ -779,6 +809,7 @@ fn compare_dot_click() {
 #[test]
 fn every_topic_id_of_the_panels_is_registered() {
     let sources = [
+        include_str!("changed.rs"),
         include_str!("check.rs"),
         include_str!("classifier.rs"),
         include_str!("compare.rs"),

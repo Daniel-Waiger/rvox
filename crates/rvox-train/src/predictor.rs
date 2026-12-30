@@ -54,19 +54,12 @@ pub struct Prediction {
     /// With "Use the neighbours": the class + 1 that the first pass alone gives each voxel (see
     /// [`Changes`]); 0 where there is no class.
     pub first: Option<BlockU8>,
+    /// The two compared: what the neighbours changed.
+    pub changes: Option<Changes>,
     /// True when the whole region was computed on the graphics card.
     pub used_gpu: bool,
 }
 
-impl Prediction {
-    /// What the neighbours changed in a scan of `classes` classes; `None` when they are not used.
-    pub fn changes(&self, classes: usize) -> Option<Changes> {
-        let first = self.first.as_ref()?;
-        let mut out = Changes::new(classes);
-        out.add_box(VoxelBox::new([0; 3], first.size), &first.data, &self.labels.data);
-        Some(out)
-    }
-}
 
 /// The graphics card part of a predictor.
 struct GpuParts {
@@ -396,7 +389,7 @@ impl Predictor {
             return Err(Error::invalid(format!("region {region:?} is outside the volume {dims:?}")));
         }
         if region.is_empty() {
-            return Ok(Prediction { labels: Block::new(region.size), uncertainty: None, first: None, used_gpu: false });
+            return Ok(Prediction { labels: Block::new(region.size), uncertainty: None, first: None, changes: None, used_gpu: false });
         }
         if let Some(groups) = &self.groups {
             return self.run_groups(groups, volume, region, cancel);
@@ -426,7 +419,7 @@ impl Predictor {
                 card.labels(volume, tiles, &self.set, self.window, cancel, |tile, of| paste(&mut labels, region, tile, &of.data))
             });
             match done {
-                Ok(()) if !tiles.is_empty() => return Ok(Prediction { labels, uncertainty: None, first: None, used_gpu: true }),
+                Ok(()) if !tiles.is_empty() => return Ok(Prediction { labels, uncertainty: None, first: None, changes: None, used_gpu: true }),
                 Err(Error::Cancelled) => return Err(Error::Cancelled),
                 Ok(()) => self.fell_back(&Error::Gpu("the buffer limits of this device are too small for one tile".into())),
                 Err(e) => self.fell_back(&e),
@@ -440,7 +433,7 @@ impl Predictor {
             let of: Vec<u8> = (0..tile.voxels()).map(|v| groups.nearest(|c| features[c].data[v]).0).collect();
             paste(&mut labels, region, tile, &of);
         }
-        Ok(Prediction { labels, uncertainty: None, first: None, used_gpu: false })
+        Ok(Prediction { labels, uncertainty: None, first: None, changes: None, used_gpu: false })
     }
 
     /// Write one log line for the first fallback of this predictor.
@@ -510,7 +503,7 @@ impl Predictor {
                 }
             })?;
         }
-        Ok(Prediction { labels, uncertainty: unsure, first: None, used_gpu: true })
+        Ok(Prediction { labels, uncertainty: unsure, first: None, changes: None, used_gpu: true })
     }
 
     /// Run the forest over some boxes on the card and read them back with one wait. `each` takes
@@ -628,12 +621,14 @@ impl Predictor {
         let mut labels: BlockU8 = Block::new(region.size);
         let mut first: BlockU8 = Block::new(region.size);
         let mut unsure: BlockF32 = Block::new(region.size);
+        let mut changes = Changes::new(self.classes());
         let used_gpu = self.voted_tiles(volume, &tiles, mask, cancel, |tile, classes, of_first, u| {
+            changes.add_box(tile, &of_first, &classes);
             paste(&mut labels, region, tile, &classes);
             paste(&mut first, region, tile, &of_first);
             paste(&mut unsure, region, tile, &u);
         })?;
-        Ok(Prediction { labels, uncertainty: Some(unsure), first: Some(first), used_gpu })
+        Ok(Prediction { labels, uncertainty: Some(unsure), first: Some(first), changes: Some(changes), used_gpu })
     }
 
     /// The work of [`run_voted`](Self::run_voted) for some boxes, which must fit the card. `each`
@@ -790,7 +785,7 @@ impl Predictor {
             paste(&mut labels, region, tile, &classes.data);
             paste(&mut unsure, region, tile, &u.data);
         }
-        Ok(Prediction { labels, uncertainty: Some(unsure), first: None, used_gpu: false })
+        Ok(Prediction { labels, uncertainty: Some(unsure), first: None, changes: None, used_gpu: false })
     }
 }
 
