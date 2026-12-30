@@ -99,7 +99,7 @@ click region.section.train
 wait settled
 slice xy 57
 hold ctrl
-wheel slice.xy:0.50,0.42 5 dur=0.8
+wheel slice.xy:0.448,0.735 3 dur=0.8
 release ctrl
 wait 1
 # UNVERIFIED: the small particle must lie at this place of the slice in the new pane.

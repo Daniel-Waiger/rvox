@@ -1,6 +1,5 @@
 # Video tutorial 9: Train a classifier. Script: scripts/09-train-a-classifier.md.
 # Run it through make.sh. Output: 09-train-a-classifier.mp4. State: the project after Tutorial 7.
-# A DRAFT for RVox 0.4.0: it has never been run. See the UNVERIFIED comments and ../08/RECORDING.md.
 window 1600 900
 text-scale 1.2
 panels timeline=off
@@ -13,16 +12,12 @@ step train
 wait settled
 slice xy 90
 wait settled
-hold ctrl
-wheel slice.xy:0.50,0.42 5 dur=0.5
-release ctrl
 move win:0.2,0.75
 wait 3
 record start 09-train-a-classifier.mp4 fps=30 quality=60
-title "Train a classifier" sub="- What a class and a classifier are\n- Paint a few strokes of each class\n- Teach the difference between a particle and a hair\n- Correct mistakes and save the classifier" dur=8
+title "Train a classifier" sub="- What a class and a classifier are\n- Paint a few strokes of each class\n- Teach the difference between a particle and a hair\n- Correct mistakes and save the classifier" dur=13.5
 
-# UNVERIFIED: all stroke positions of this tutorial. They are those of the last recording; the slice pane is now larger, so check that each stroke lies in the view and paints.
-# 1 | Before the recording: `specimen_03`, slice 90, zoomed. | The wall, thin hairs, two white spots.
+# 1 | Before the recording: `specimen_03`, slice 90. | The wall, thin hairs, two white spots.
 caption "Two white spots here are particles that sit on hairs."
 wait 1.5
 move slice.xy:0.450,0.318 dur=1.0
@@ -207,5 +202,5 @@ click train.save
 move win:0.2,0.75
 wait 5.5
 caption
-title "Show the program a particle, and also what only looks like one." sub="Next: Tutorial 10, Start from proposed classes" dur=7
+title "Show the program a particle, and also what only looks like one." sub="Next: Tutorial 10, Start from proposed classes" dur=8.5
 record stop

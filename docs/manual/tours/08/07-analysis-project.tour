@@ -155,5 +155,5 @@ highlight region.section.review dur=0.9
 highlight region.section.compare dur=0.9
 wait 1
 caption
-title "You know if your scans can show your particles, and you have a project." sub="Next: Tutorial 8, Mask and count" dur=8.5
+title "You know if your scans can show your particles, and you have a project." sub="Next: Tutorial 8, Mask: threshold and count" dur=8.5
 record stop

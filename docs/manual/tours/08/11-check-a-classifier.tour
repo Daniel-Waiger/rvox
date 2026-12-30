@@ -14,15 +14,12 @@ wait settled
 slice xy 60
 wait settled
 fold train open
-hold ctrl
-wheel slice.xy:0.50,0.42 5 dur=0.5
-release ctrl
 move win:0.2,0.75
 wait 3
 record start 11-check-a-classifier.mp4 fps=30 quality=60
 title "Check a classifier" sub="- Compare the prediction with the scan\n- See where the classifier is not sure\n- Why one number reads too high, and what the honest check does\n- Test the classifier on another region" dur=8
 
-# 1 | Before the recording: slice 60, zoomed, **Advanced** of Train open. | The coloured slice.
+# 1 | Before the recording: slice 60, **Advanced** of Train open. | The coloured slice.
 caption "Every voxel gets a class. How good is that?"
 wait 7
 # 2 | Click **Wipe line**. | Scan left, prediction right.
