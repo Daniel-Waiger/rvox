@@ -214,6 +214,17 @@ computed on the full volume as before. The definition is in `rvox-core/src/analy
 | score on another scan | `session.rs`, `score_scan` | The forest classifies the stored feature rows of the painted voxels of that scan. When the classifier was trained on that scan, a second forest is trained on the other training scans first, so the scan is new to it. |
 | warning: a tested class with fewer than 3 strokes or fewer than 100 voxels | `FEW_STROKES`, `FEW_VOXELS` | Too little for a sure number. The warning is a rule of thumb. |
 
+## Changed by the neighbours (`rvox-train/src/changes.rs`, `coverage.rs`)
+
+| Formula | Where | In words |
+|---|---|---|
+| n[a][b] = voxels with class a after the first pass and class b in the result | `Changes`, `scan/changes.wgsl` | The first pass is the class of a voxel on its own; for a second pass that of the 32 trees that vote for it. Voxels outside the mask do not count. |
+| share(a, b) = n[a][b] / sum of n | `Changes::moves` | The part of all voxels that made this move. |
+| part(a, b) = n[a][b] / sum of column b | `Changes::part_of_class` | The part of the class b that came by this move. |
+| warn when (share >= 0.05, or part >= 0.10 and share >= 0.005) and tested(a, b) / tested < 0.15 share | `not_checked` | A large move that is rare or missing among the voxels that the check classified. The table of the cases that the limits come from stands at the constants; `tests/changes.rs` prints the numbers. |
+| reach = ceil(2 s), s = largest scale of the features and of the context of a second pass, at most 32 voxels | `reach` | 95 % of the weights of a scale lie within 2 s on each axis. |
+| class k was painted apart when no painted voxel of another class lies within the reach of one of its voxels, and the other classes have at most 0.2 % of the voxels around 48 of them | `painted_apart` | The features of its painted voxels never saw another class. |
+
 ## Grey-scale check (`rvox-train/src/grey.rs`)
 
 The classifier uses stored grey values, so scans need the same grey scale. The check measures and

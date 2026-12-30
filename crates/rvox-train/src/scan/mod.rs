@@ -22,10 +22,14 @@
 //! With a second pass each tile is made for its voxels and all voxels whose votes the second
 //! forest sees (`CardForest::classify`): `tests/scan_second.rs`.
 //!
+//! With the neighbours in use, the first pass is compared with the result on the way
+//! (`scan/changes.wgsl`): `tests/scan_changes.rs`.
+//!
 //! With a mask ([`classify_scan_inside`]) the tiles without a voxel of the mask are left out, and
 //! the labels of the others are cut on the processor: `tests/scan_mask.rs`.
 
 mod card;
+mod changes;
 mod focus;
 mod forest;
 mod smooth;
@@ -33,6 +37,7 @@ mod smooth;
 pub(crate) use card::{CardForest, Model};
 pub use focus::Focus;
 
+use crate::changes::Changes;
 use crate::predictor::Predictor;
 use card::Card;
 use focus::Tiles;
@@ -109,6 +114,9 @@ pub struct ScanRun {
     pub seconds: f32,
     /// Seconds until the labels of the first tile were there.
     pub first_seconds: f32,
+    /// What "Use the neighbours" changed in the tiles that got a class, for the whole and for each
+    /// slice. `None`: the classifier does not use the neighbours.
+    pub changes: Option<Changes>,
 }
 
 /// The labels of a finished tile, for the file.
@@ -116,6 +124,9 @@ struct Done {
     tile: VoxelBox,
     labels: BlockU8,
 }
+
+/// The label of an even tile, and that of the first pass when the neighbours are used.
+type Even = (u8, Option<u8>);
 
 /// What the threads of a run share.
 struct Shared<'a> {
@@ -133,7 +144,8 @@ struct Shared<'a> {
     /// The first error of the file: it ends the run.
     broken: Mutex<Option<Error>>,
     /// The label of a tile that has one grey value only, for each such value.
-    even: Mutex<HashMap<u32, u8>>,
+    even: Mutex<HashMap<u32, Even>>,
+    changes: Option<Mutex<Changes>>,
 }
 
 impl Shared<'_> {
@@ -152,6 +164,15 @@ impl Shared<'_> {
     fn give_back(&self, tile: VoxelBox) {
         if let Ok(mut t) = self.tiles.lock() {
             t.give_back(tile);
+        }
+    }
+
+    /// Add to the changes, when they are counted.
+    fn count(&self, add: impl FnOnce(&mut Changes)) {
+        if let Some(c) = &self.changes
+            && let Ok(mut c) = c.lock()
+        {
+            add(&mut c);
         }
     }
 
@@ -250,6 +271,7 @@ pub fn classify_scan_inside(
         from_texture: 0,
         seconds: 0.0,
         first_seconds: 0.0,
+        changes: None,
     };
     let shared = Shared {
         p,
@@ -263,6 +285,7 @@ pub fn classify_scan_inside(
         sum: Mutex::new(nothing),
         broken: Mutex::new(None),
         even: Mutex::default(),
+        changes: (p.uses_neighbours() && !p.uncounted).then(|| Mutex::new(Changes::with_slices(p.classes(), dims))),
     };
     let writer = std::thread::scope(|scope| {
         let (send, receive) = sync_channel::<Done>((WAITING_VOXELS / (side as usize).pow(3).max(1)).clamp(2, 256));
@@ -305,6 +328,7 @@ pub fn classify_scan_inside(
         return Err(e);
     }
     let mut run = shared.sum.into_inner().map_err(|_| Error::other("a thread of the run stopped"))?;
+    run.changes = shared.changes.and_then(|c| c.into_inner().ok());
     if request.file.is_some() {
         writer.ok_or_else(|| Error::other("the label file was not written"))?.finish()?;
     }
@@ -349,6 +373,9 @@ fn write(mut w: DenseWriter<u8>, labels: Receiver<Done>, shared: &Shared) -> Opt
 fn on_processor(shared: &Shared, tile: VoxelBox, to_file: Option<&SyncSender<Done>>) -> Result<()> {
     let mut p = shared.p.run_inside(shared.request.volume, tile, shared.mask, shared.cancel, false)?;
     shared.cut(tile, &mut p.labels)?;
+    if let Some(first) = &p.first {
+        shared.count(|c| c.add_box(tile, &first.data, &p.labels.data));
+    }
     if let Some(show) = shared.request.show
         && let Some(queue) = shared.p.main_queue()
     {

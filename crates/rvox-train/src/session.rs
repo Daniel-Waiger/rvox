@@ -1,7 +1,9 @@
 //! One open scan of the training screen.
 
-use crate::check::{self, OwnRows, Score, stroke_groups};
+use crate::changes::Changes;
+use crate::check::{self, Answered, OwnRows, Score, stroke_groups};
 use crate::compute::Compute;
+use crate::coverage;
 use crate::predictor::{Prediction, Predictor};
 use crate::samples::{ScanSamples, features_key};
 use crate::second::{SecondSource, SecondTrained, VotesFrom, strokes_of, train_second};
@@ -95,6 +97,14 @@ pub struct CheckReport {
     pub score: Score,
     /// Scans whose rows were not used in a training (other features or classes).
     pub skipped_scans: Vec<String>,
+    /// What the neighbours change in the scan that was scored, from a sample of it. `None`: they are
+    /// not used, or there is no classifier that uses them as the check did.
+    pub changes: Option<Changes>,
+    /// Classes of the open scan that were painted only where no other class is within `reach`
+    /// voxels. Empty when another scan was scored.
+    pub apart: Vec<usize>,
+    /// How far the classifier looks, in voxels.
+    pub reach: u32,
 }
 
 /// Loads a scan and makes its mask.
@@ -180,15 +190,16 @@ impl Spatial {
         .at_voxel_size(voxel_um)
     }
 
-    /// The class index of each voxel of `at` (inside the mask) in the answer of a classifier.
-    fn classes_at(&self, classifier: &PixelClassifier, volume: &Volume, mask: Option<&BitMask>, at: &[[u32; 3]], cancel: &CancelToken) -> Result<Vec<usize>> {
+    /// The class index of each voxel of `at` (inside the mask) in the answer of a classifier, and in
+    /// its first pass.
+    fn classes_at(&self, classifier: &PixelClassifier, volume: &Volume, mask: Option<&BitMask>, at: &[[u32; 3]], cancel: &CancelToken) -> Result<Answered> {
         let predictor = Predictor::new(classifier, &self.compute, self.window)?;
         // The voxels of one block are classified together, in the box around them.
         let mut blocks: std::collections::BTreeMap<[u32; 3], Vec<usize>> = Default::default();
         for (i, p) in at.iter().enumerate() {
             blocks.entry(p.map(|v| v / SCORE_BOX)).or_default().push(i);
         }
-        let mut out = vec![0; at.len()];
+        let mut out = Answered { last: vec![0; at.len()], first: (!classifier.neighbours.is_off()).then(|| vec![0; at.len()]) };
         for members in blocks.values() {
             let from = [0, 1, 2].map(|a| members.iter().map(|&i| at[i][a]).min().unwrap_or(0));
             let to = [0, 1, 2].map(|a| members.iter().map(|&i| at[i][a]).max().unwrap_or(0) + 1);
@@ -196,7 +207,10 @@ impl Spatial {
             let done = predictor.classify_inside(volume, region, mask, cancel)?;
             for &i in members {
                 let [x, y, z] = [0, 1, 2].map(|a| at[i][a] - from[a]);
-                out[i] = usize::from(done.labels.get(x, y, z).saturating_sub(1));
+                out.last[i] = usize::from(done.labels.get(x, y, z).saturating_sub(1));
+                if let (Some(first), Some(of)) = (&mut out.first, &done.first) {
+                    first[i] = usize::from(of.get(x, y, z).saturating_sub(1));
+                }
             }
         }
         Ok(out)
@@ -718,6 +732,7 @@ impl Session {
         let progress = Progress::default();
         self.check_progress = progress.clone();
         let spatial = self.spatial(compute);
+        let classifier = self.classifier.clone();
         self.start_check(move |cancel| {
             if source.features.channels() == 0 {
                 return Err("Turn on at least one feature.".to_string());
@@ -772,7 +787,7 @@ impl Session {
             let sources = std::cell::RefCell::new(sources);
             let answers = |forest: &Forest, held: &[usize]| {
                 if spatial.neighbours.is_off() {
-                    return check::row_answers(forest, &rows, held, cancel);
+                    return Ok(Answered { last: check::row_answers(forest, &rows, held, cancel)?, first: None });
                 }
                 let second = if spatial.neighbours.second_pass() {
                     let left_out: std::collections::HashSet<usize> = held.iter().copied().collect();
@@ -798,7 +813,16 @@ impl Session {
                 spatial.classes_at(&spatial.classifier(forest, second, spatial.voxel_um), &source.volume, inside.as_deref(), &at, cancel)
             };
             let score = check::held_out(own, &used, source.classes, channels, &opts, cancel, &progress, &answers).map_err(check_failed)?;
-            Ok(CheckReport { kind: CheckKind::Strokes, score, skipped_scans, neighbours: spatial.neighbours })
+            // The rest is about the classifier in use, when it is one of this setting.
+            let mut report = CheckReport { kind: CheckKind::Strokes, score, skipped_scans, neighbours: spatial.neighbours, changes: None, apart: Vec::new(), reach: 0 };
+            if let Some(c) = classifier.filter(|c| c.neighbours == spatial.neighbours) {
+                let (volume, mask) = (&source.volume, inside.as_deref());
+                let predictor = Predictor::new(&c, &spatial.compute, spatial.window).map_err(check_failed)?;
+                report.reach = coverage::reach(&c.features, c.second_in_use().map(|s| &s.context));
+                report.changes = coverage::sample_changes(&predictor, volume, mask, cancel).map_err(check_failed)?;
+                report.apart = coverage::painted_apart(&predictor, volume, mask, &voxels, report.reach, cancel).map_err(check_failed)?;
+            }
+            Ok(report)
         });
     }
 
@@ -899,6 +923,7 @@ impl Session {
                     (trained.forest, second, Some(scans))
                 }
             };
+            let (mut tested, mut changes) = (None, None);
             let confusion = if spatial.neighbours.is_off() {
                 check::score_rows(&forest, &target, cancel).map_err(check_failed)?
             } else {
@@ -916,21 +941,31 @@ impl Session {
                 let whole = spatial.classifier(&forest, second, smallest_voxel_um(volume));
                 let answers = spatial.classes_at(&whole, volume, mask, &at, cancel).map_err(check_failed)?;
                 let mut confusion = check::Confusion::new(classes);
-                for (&(_, truth), answer) in points.iter().zip(answers) {
+                for (&(_, truth), &answer) in points.iter().zip(&answers.last) {
                     confusion.add(usize::from(truth), answer);
                 }
+                tested = answers.first.map(|first| {
+                    let mut c = Changes::new(classes);
+                    first.iter().zip(&answers.last).for_each(|(&a, &b)| c.add(a, b));
+                    c
+                });
+                let predictor = Predictor::new(&whole, &spatial.compute, spatial.window).map_err(check_failed)?;
+                changes = coverage::sample_changes(&predictor, volume, mask, cancel).map_err(check_failed)?;
                 rows_are_old = false;
                 confusion
             };
             if painted.is_none() {
                 strokes.clear();
             }
-            let score = Score { confusion, strokes, untested: Vec::new(), folds: 0, seconds: started.elapsed().as_secs_f32() };
+            let score = Score { confusion, strokes, untested: Vec::new(), folds: 0, seconds: started.elapsed().as_secs_f32(), changes: tested };
             Ok(CheckReport {
                 neighbours: spatial.neighbours,
                 kind: CheckKind::Scan { id: target.scan.clone(), trained_again_on, rows_are_old },
                 score,
                 skipped_scans,
+                changes,
+                apart: Vec::new(),
+                reach: 0,
             })
         });
     }
@@ -1039,7 +1074,7 @@ impl Session {
             let outcome = predictor_for(&predictors, &classifier, (version, first_only), &compute, window)
                 .and_then(|p| match &inside {
                     // Nothing to do for a slice without a voxel of the mask.
-                    Some(m) if !m.any_in(region) => Ok(Prediction { labels: Block::new(region.size), uncertainty: None, used_gpu: p.is_gpu() }),
+                    Some(m) if !m.any_in(region) => Ok(Prediction { labels: Block::new(region.size), uncertainty: None, first: None, changes: None, used_gpu: p.is_gpu() }),
                     _ => p.classify_inside(&volume, region, inside.as_deref(), &stop),
                 })
                 .and_then(|mut p| {

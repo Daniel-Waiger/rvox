@@ -82,6 +82,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <a class="sec" href="#in-this-chapter">In this chapter</a>
 <a class="sec" href="#what-rvox-is">What RVox is</a>
 <a class="sec" href="#the-window-at-a-glance">The window at a glance</a>
+<a class="sec" href="#the-first-start">The first start</a>
 <a class="sec" href="#open-a-dataset">Open a dataset</a>
 <a class="sec" href="#what-happens-while-a-dataset-loads">What happens while a dataset loads</a>
 <a class="sec" href="#dataset-section">Dataset section</a>
@@ -149,6 +150,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <a class="sec" href="#project-menu-and-analysis-tab">Project menu and Analysis tab</a>
 <a class="sec" href="#view-menu">View menu</a>
 <a class="sec" href="#tools-menu">Tools menu</a>
+<a class="sec" href="#system-check">System check</a>
 <a class="sec" href="#run-log-2">Run log</a>
 <a class="sec" href="#help-menu">Help menu</a>
 <a class="sec" href="#updates">Updates</a>
@@ -276,6 +278,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <ul>
 <li><a href="#what-rvox-is">What RVox is</a></li>
 <li><a href="#the-window-at-a-glance">The window at a glance</a></li>
+<li><a href="#first-start">The first start</a></li>
 <li><a href="#open-a-dataset">Open a dataset</a></li>
 <li><a href="#what-happens-while-a-dataset-loads">What happens while a dataset loads</a></li>
 <li><a href="#dataset">Dataset section</a></li>
@@ -375,6 +378,19 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 </tbody>
 </table>
 <p>The third tab, <strong>Analysis</strong>, has six numbered steps in its side panel. See <a href="#chapter-09">Analysis</a>.</p>
+<p><a id="first-start"></a></p>
+<h2 id="the-first-start">The first start</h2>
+<p class="short"><strong>In short:</strong> At the first start on a computer, RVox looks at the computer and offers settings that fit it. Nothing changes until you click.</p>
+<p><strong>Details</strong></p>
+<p>The window <strong>Set up RVox for this computer</strong> opens. RVox looks at the graphics card, the memory, the processor and the drive. Then it measures them for a few seconds. <strong>Cancel</strong> stops the measurement.</p>
+<ol>
+<li>Read the table. It shows the offered value, your value now and the reason.</li>
+<li>Click <strong>Use these settings</strong> to take all of them, or <strong>Keep my settings</strong> to change nothing.</li>
+<li>Open a dataset.</li>
+</ol>
+<p>On a new installation, the values of <strong>Load options</strong> come from the computer from the start. A computer with a large graphics card loads larger scans at full resolution.</p>
+<p>If you used an older version of RVox, you see the offer one time. Your settings stay until you click <strong>Use these settings</strong>.</p>
+<p>You can open the window again with <strong>Tools</strong> &gt; <strong>System check...</strong>. All controls and the rules are in <a href="#system">System check</a>.</p>
 <h2 id="open-a-dataset">Open a dataset</h2>
 <p class="short"><strong>In short:</strong> Open a folder of slice files, one slice file, or one volume file. You can use a menu, drag and drop, the recent list or the command line.</p>
 <p><strong>Details</strong></p>
@@ -649,8 +665,15 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <li>Click <strong>Reload with these options</strong> to load the open dataset again.</li>
 </ul>
 <p>The program saves your load options for the next start. It uses them for each dataset that you open.</p>
+<p><a id="load-limits"></a><strong>Limits.</strong> Each number has limits that come from your computer:</p>
+<ul>
+<li><strong>Recommended range.</strong> The control shows no message.</li>
+<li><strong>Above the recommended range.</strong> You can use the value. A line with a warning sign says what happens, for example "This needs 34.6 GB of card memory; 30.0 GB is free."</li>
+<li><strong>More than the computer can hold.</strong> The control stops there, and a line says why.</li>
+</ul>
+<p>The program does not change a value that you saved before, also when it is above a limit. It then loads with the highest value that fits.</p>
 <p><img alt="The window Load options with ten numbered controls" src="img/01/load-options.png"></p>
-<p><em>The window </em><em>Load options</em><em> with the default values.</em></p>
+<p><em>The window </em><em>Load options</em><em>. The values depend on your computer.</em></p>
 <table>
 <thead>
 <tr>
@@ -702,8 +725,8 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 </tr>
 <tr>
 <td>9</td>
-<td>Result block</td>
-<td>Shows what a load with these options gives. See <a href="#load.outcome">Result of a load</a>.</td>
+<td>Table of the steps</td>
+<td>Shows what each step needs, and whether it fits. See <a href="#load.outcome">Result of a load</a>.</td>
 </tr>
 <tr>
 <td>10</td>
@@ -712,6 +735,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 </tr>
 </tbody>
 </table>
+<p><a id="load.recommended"></a><strong>Use the recommended values</strong> takes all load options from the <a href="#system">System check</a>. It does not change the region of interest.</p>
 <h3 id="decimation">Decimation</h3>
 <p><a id="load.decimation"></a>
 <strong>In short:</strong> Decimation makes the volume smaller by loading only a part of the voxels. A large step loads fast and uses little memory, but the volume has less detail.</p>
@@ -730,11 +754,11 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <tbody>
 <tr>
 <td><a id="load.decimation.auto"></a><strong>Auto</strong></td>
-<td>The program uses the smallest step that fits the memory budget and the maximum dimension. The graphics card can lower the maximum dimension. The example dataset (4032 x 4032 x 1755 voxels, 8 bit) gets step 2.</td>
+<td>The program uses the smallest step that fits the memory budget and the maximum dimension. The graphics card can lower the maximum dimension. The example dataset (4032 x 4032 x 1755 voxels, 8 bit) needs 26.6 GB at full resolution. It gets step 1 with a budget of 27 GB or more, and step 2 with 4 GB.</td>
 </tr>
 <tr>
 <td><strong>1 (full)</strong></td>
-<td>Every voxel. The volume can be too large for the graphics card.</td>
+<td>Every voxel.</td>
 </tr>
 <tr>
 <td><strong>1/2</strong> to <strong>1/8</strong></td>
@@ -742,6 +766,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 </tr>
 </tbody>
 </table>
+<p>A step that your computer cannot hold is grey. Keep the pointer on it to read the reason. When no dataset is open, the program does not know the size. It then stops a load that needs more memory than the computer has, and tells you the step to use.</p>
 <p><img alt="Two 3D views of the same specimen: decimation 1/2 on the left and decimation 1/8 on the right" src="img/01/decimation-before-after.jpg"></p>
 <p><em>Before: decimation 1/2. After: decimation 1/8. The camera is the same. The right picture has less noise and less detail.</em></p>
 <p>To change the decimation:</p>
@@ -751,7 +776,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <li>Click <strong>Reload with these options</strong>.</li>
 <li>Look at <strong>Dimensions</strong> in the <strong>Dataset</strong> section. The size has changed.</li>
 </ol>
-<p class="note"><strong>NOTE:</strong> The result block shows the size and the memory before you reload. A warning in yellow appears when the result exceeds the limits.</p>
+<p class="note"><strong>NOTE:</strong> The table of the steps shows the size and the memory before you reload.</p>
 <p class="caution"><strong>CAUTION:</strong> A new decimation loads a different volume. The program drops the measurements of the old volume.</p>
 <h3 id="quality">Quality</h3>
 <p><a id="load.quality"></a>
@@ -761,27 +786,33 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <p class="note"><strong>NOTE:</strong> The cache keeps a separate volume for each quality.</p>
 <h3 id="memory-budget">Memory budget</h3>
 <p><a id="load.memory"></a>
-<strong>In short:</strong> The memory budget is the largest volume that <strong>Auto</strong> decimation loads. The default is 4 GB.</p>
+<strong>In short:</strong> The memory budget is the largest volume that <strong>Auto</strong> decimation loads. The recommended value depends on your computer.</p>
 <p><strong>Details</strong></p>
-<p>The range is 0.05 GB to 1024 GB. A fixed step ignores the budget. The program shows the warning <strong>Warning: result exceeds the memory budget.</strong> when a fixed step gives a larger volume.</p>
+<p>The text beside the control shows the recommended value and the highest value. The highest value is the smaller one of these sizes:</p>
+<ul>
+<li>The memory of the graphics card without 5 percent and 0.5 GB. The window and the driver need that part.</li>
+<li>The memory of the computer without a tenth of it (2 GB to 16 GB). For integrated graphics it is half of that, because the volume is in the memory twice.</li>
+<li>Less than 4 GB with DirectX 12, because DirectX 12 takes no larger volume in one piece.</li>
+</ul>
+<p>A fixed step ignores the budget. The table of the steps shows what it needs.</p>
 <h3 id="max-dimension">Max dimension</h3>
 <p><a id="load.max-dim"></a>
-<strong>In short:</strong> The maximum dimension is the longest edge that <strong>Auto</strong> decimation allows. The default is 2048 voxels.</p>
+<strong>In short:</strong> The maximum dimension is the longest edge that <strong>Auto</strong> decimation allows. The recommended value is the limit of the graphics card.</p>
 <p><strong>Details</strong></p>
-<p>The range is 64 to 16384 voxels. The graphics card limits the size of a 3D texture. The program uses the lower value of your setting and the limit of the graphics card. A fixed step ignores the limit. The program then shows the warning <strong>Warning: longest edge N exceeds the M voxel limit.</strong> The program only warns and still loads the volume. The graphics card can refuse such a volume.</p>
-<p class="note"><strong>NOTE:</strong> If the graphics card refuses the volume, use a larger decimation step or <strong>Auto</strong>.</p>
+<p>The range is 64 voxels to the longest edge that the graphics card can hold. That is 16384 voxels for many cards with Vulkan and 2048 voxels with DirectX 12. When you type a larger value, the control stops at the limit. A fixed step with a longer edge is grey.</p>
+<p class="note"><strong>NOTE:</strong> If the graphics card refuses a volume, use a larger decimation step or <strong>Auto</strong>. Other programs can use the memory of the card too.</p>
 <h3 id="threads">Threads</h3>
 <p><a id="load.threads"></a>
 <strong>In short:</strong> Threads sets how many workers read and decode files at the same time. <strong>auto</strong> is the best choice.</p>
 <p><strong>Details</strong></p>
-<p>The range is 0 to 256. The program shows the value 0 as <strong>auto</strong>. It then selects the number. The <strong>Dataset</strong> section shows the number that the last load used.</p>
+<p>The highest value is four times the number of threads of the processor, but not more than 256. A line appears when you select more threads than the processor has. The program shows the value 0 as <strong>auto</strong>. It then uses all threads of the processor, but not more than 12. The <strong>Dataset</strong> section shows the number that the last load used.</p>
 <h3 id="preview-and-preview-size">Preview and Preview size</h3>
 <p><a id="load.preview"></a>
 <strong>In short:</strong> <strong>Preview</strong> shows a coarse volume first. The full volume replaces it when it is ready.</p>
 <p><strong>Details</strong></p>
 <p>Keep <strong>Preview</strong> on for a large dataset on a slow disk. The preview appears in a fraction of a second. Switch it off to skip the extra pass.</p>
 <p><a id="load.preview-size"></a>
-<strong>Preview size</strong> is the longest edge of the preview in voxels. The range is 32 to 1024 voxels and the default is 192. The control is only visible when <strong>Preview</strong> is on. The preview step is the larger one of two values: the step for this size and the step of the full volume. The example preview has 192 x 192 x 84 voxels (decimation 1/21).</p>
+<strong>Preview size</strong> is the longest edge of the preview in voxels. The range is 32 to 1024 voxels. The recommended value is 128, 192 or 256, for your processor and graphics. The control is only visible when <strong>Preview</strong> is on. The preview step is the larger one of two values: the step for this size and the step of the full volume. The example preview has 192 x 192 x 84 voxels (decimation 1/21).</p>
 <h3 id="cache">Cache</h3>
 <p><a id="load.cache"></a>
 <strong>In short:</strong> <strong>Cache</strong> keeps the loaded volume on disk. A later load of the same data is much faster.</p>
@@ -789,7 +820,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <p>With <strong>Cache</strong> on, the program writes the volume to the cache after you have it. It reads the volume from the cache the next time. The program makes a new cache entry when one of these things changes: the folder, the files, the decimation step, the quality or the region.</p>
 <ul>
 <li>The cache folder is <code>%LOCALAPPDATA%\rvox\cache</code>.</li>
-<li>The cache holds at most 50 GB. The program removes the oldest entries first.</li>
+<li>The cache has a limit. It is 50 GB without the system check. The <a href="#system">System check</a> offers a size for the drive, and another folder. The program removes the oldest entries first.</li>
 <li><strong>Tools</strong> &gt; <strong>Clear volume cache</strong> deletes all entries after you confirm. See <a href="#chapter-07">Menus and tools</a>.</li>
 </ul>
 <p>The example dataset needs 0.04 seconds from the cache.</p>
@@ -799,7 +830,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <p><strong>Details</strong></p>
 <p>Select the check box. The three ranges appear. They show the whole dataset. All numbers are voxels of the source dataset, not voxels of the decimated volume.</p>
 <p><img alt="The window Load options with a region of interest set" src="img/01/roi-fields.png"></p>
-<p><em>The region Z 700 to 1300, X 1500 to 2900 and Y 1100 to 2900.</em></p>
+<p><em>The region at first: the whole dataset.</em></p>
 <table>
 <thead>
 <tr>
@@ -836,8 +867,8 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 </tr>
 <tr>
 <td>6</td>
-<td>Result block</td>
-<td>Shows the size of the region as <strong>Source</strong>.</td>
+<td>Table of the steps</td>
+<td>Shows the size and the memory for the region.</td>
 </tr>
 <tr>
 <td>7</td>
@@ -850,7 +881,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <ol>
 <li>Select <strong>Region of interest</strong>.</li>
 <li>Click a number, type a new value and press <code>Enter</code>. Set the end values first.</li>
-<li>Check the <strong>Source</strong> and <strong>Result</strong> rows.</li>
+<li>Check the table of the steps.</li>
 <li>Click <strong>Reload with these options</strong>.</li>
 </ol>
 <p>The program makes sure that each range holds at least one voxel. It swaps a first value that is larger than the end value.</p>
@@ -859,35 +890,41 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <p class="caution"><strong>CAUTION:</strong> A region loads a different volume. The program drops the measurements of the old volume.</p>
 <h3 id="result-of-a-load">Result of a load</h3>
 <p><a id="load.outcome"></a>
-<strong>In short:</strong> The result block shows what a load with the current options gives, before you load.</p>
+<strong>In short:</strong> The table shows what each decimation step needs, before you load. It says which steps fit, and which step <strong>Auto</strong> takes and why.</p>
 <p><strong>Details</strong></p>
+<p><img alt="The window Load options on a small laptop: the table of the steps, step 1 does not fit" src="img/01/load-limits.png"></p>
+<p><em>A scan of 3712 x 3712 x 2511 voxels on a laptop with 6 GB of card memory and 16 GB of memory. Full resolution does not fit. </em><em>Auto</em><em> takes 1/3.</em></p>
 <table>
 <thead>
 <tr>
-<th>Row</th>
+<th>Column</th>
 <th>What it shows</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><strong>Source</strong></td>
-<td>The size of the dataset, or of the region of interest, in source voxels.</td>
-</tr>
-<tr>
 <td><strong>Step</strong></td>
-<td>The decimation step. For <strong>Auto</strong>, it is the step that the program calculates.</td>
+<td>The decimation step. Click a step to select it. The step in use is marked.</td>
 </tr>
 <tr>
-<td><strong>Result</strong></td>
-<td>The size of the loaded volume in voxels.</td>
+<td><strong>Voxels</strong></td>
+<td>The size of the loaded volume.</td>
 </tr>
 <tr>
 <td><strong>Memory</strong></td>
-<td>The size of the loaded volume in GB and in MB.</td>
+<td>The main memory for the load, with the buffers of the reading threads.</td>
+</tr>
+<tr>
+<td><strong>Card</strong></td>
+<td>The memory of the graphics card for the volume.</td>
+</tr>
+<tr>
+<td>Last column</td>
+<td><strong>fits</strong>, <strong>tight</strong> (above the recommended range or above the free memory) or <strong>does not fit</strong>. <strong>(Auto)</strong> marks the step that <strong>Auto</strong> takes.</td>
 </tr>
 </tbody>
 </table>
-<p>The block is only visible when the program knows the stack. A volume file has no result block.</p>
+<p>The line below the table says why <strong>Auto</strong> takes its step. The table is only visible when a dataset is open.</p>
 <h3 id="reload">Reload</h3>
 <p><a id="load.reload"></a>
 <strong>In short:</strong> <strong>Reload with these options</strong> loads the open dataset again with the options above it.</p>
@@ -4668,6 +4705,7 @@ Click <strong>All</strong> for one table with all measurements. Click <strong>By
 <li><a href="#menu.view">View menu</a></li>
 <li><a href="#project-menu-07">Project menu and Analysis tab</a></li>
 <li><a href="#menu.tools">Tools menu</a></li>
+<li><a href="#system">System check</a></li>
 <li><a href="#menu.help">Help menu</a></li>
 <li><a href="#update">Updates</a></li>
 <li><a href="#shortcuts">Keyboard shortcuts</a></li>
@@ -4939,6 +4977,10 @@ Click <strong>All</strong> for one table with all measurements. Click <strong>By
 </thead>
 <tbody>
 <tr>
+<td><a id="menu.tools.system-check"></a><strong>System check...</strong></td>
+<td>Looks at the computer again and offers settings for it. See <a href="#system">System check</a>.</td>
+</tr>
+<tr>
 <td><a id="menu.tools.diagnostics"></a><strong>Diagnostics...</strong></td>
 <td>Opens the <strong>Diagnostics</strong> window. See <a href="#diagnostics">Diagnostics</a>.</td>
 </tr>
@@ -4956,7 +4998,7 @@ Click <strong>All</strong> for one table with all measurements. Click <strong>By
 </tr>
 </tbody>
 </table>
-<p><strong>Clear volume cache.</strong> The program saves each loaded volume in a cache folder. The next load of the same data is then very fast (under a second for the example data). The default folder is <code>%LOCALAPPDATA%\rvox\cache</code>. The default limit is 50 GB. When the limit is reached, the program removes old entries.</p>
+<p><strong>Clear volume cache.</strong> The program saves each loaded volume in a cache folder. The next load of the same data is then very fast (under a second for the example data). The default folder is <code>%LOCALAPPDATA%\rvox\cache</code>. The limit is 50 GB, or the size that you took from the <a href="#system">System check</a>. When the limit is reached, the program removes old entries.</p>
 <p>When you click the item, the window <strong>Clear volume cache?</strong> opens. It states the size of the cache, for example "This deletes all cached volumes (33.7 GB in 7 entries)." It also says that your datasets are not changed.</p>
 <p><img alt="The window Clear volume cache? with the buttons Clear cache and Cancel" src="img/07/menu-clear-cache.png"></p>
 <p><em>The confirmation window. The pointers show Clear cache (1) and Cancel (2).</em></p>
@@ -5003,6 +5045,11 @@ Log file:       C:\Users\&lt;name&gt;\AppData\Local\rvox\logs\rvox-run_2026-12-2
 GPU adapters (5):
   [0] *selected* NVIDIA RTX A6000 | backend Vulkan | type DiscreteGpu | driver ...
   ...
+
+This computer (System check):
+  Kind: Workstation
+  Processor: ..., 20 cores, 40 threads
+  ...
 Notes:
   - Running in a Remote Desktop (RDP) session: Windows usually hides the real GPU ...
 </code></pre>
@@ -5033,6 +5080,10 @@ Notes:
 <tr>
 <td>GPU adapters</td>
 <td>Each graphics adapter, its graphics API (Vulkan or Dx12), its type and its driver. <code>*selected*</code> marks the adapter that the program uses.</td>
+</tr>
+<tr>
+<td>This computer</td>
+<td>What the <a href="#system">System check</a> finds: processor, memory, cards, drivers, displays, drives and power.</td>
 </tr>
 <tr>
 <td>Notes</td>
@@ -5109,6 +5160,220 @@ Benchmark time: 2 s
 <p><img alt="The lines in the Log window" src="img/07/log-window.png"></p>
 <p><em>Log lines: opening a dataset and sending it to the graphics card.</em></p>
 <p>The paths in the log lines hold your Windows user name. To send a log to other people, use <a href="#report">Save a report</a>. See <a href="#run-log">Run log</a> for the files.</p>
+<p><a id="system"></a></p>
+<h2 id="system-check">System check</h2>
+<p class="short"><strong>In short:</strong> The system check looks at your computer and offers settings that fit it. It also tells which part of the computer decides speed and quality. Nothing changes without a click, and nothing is sent anywhere.</p>
+<p><strong>Details</strong></p>
+<p>RVox opens the window at the first start. <strong>Tools</strong> &gt; <strong>System check...</strong> opens it again, with new values. The check takes a few seconds. It writes one file of 32 MB into the cache folder and removes it. It does not do this when less than 2 GB is free.</p>
+<p><img alt="The window Set up RVox for this computer on a workstation" src="img/07/system-check.png"></p>
+<p><em>The offer on a workstation.</em></p>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Heading</td>
+<td>The kind of computer: <strong>Laptop</strong>, <strong>Desktop</strong> or <strong>Workstation</strong>. <strong>Integrated graphics</strong> or <strong>Software rendering</strong> appears when there is no separate card.</td>
+</tr>
+<tr>
+<td><a id="system.found"></a>What was found</td>
+<td>The graphics, the memory, the processor and the drive of the cache.</td>
+</tr>
+<tr>
+<td><a id="system.details"></a><strong>Details</strong></td>
+<td>All parts that RVox looked at, and the measured speeds. A part that Windows does not tell is "unknown".</td>
+</tr>
+<tr>
+<td><a id="system.offer"></a>Offered settings</td>
+<td>The offered value, your value now and the reason. A warning sign marks a problem, for example a drive that is nearly full.</td>
+</tr>
+<tr>
+<td><a id="system.factors"></a><strong>What decides speed and quality</strong></td>
+<td>Which part of the computer decides what, the setting that belongs to it, and what an upgrade brings on this computer.</td>
+</tr>
+</tbody>
+</table>
+<p>The buttons:</p>
+<table>
+<thead>
+<tr>
+<th>Button</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a id="system.use"></a><strong>Use these settings</strong></td>
+<td>Takes all offered settings.</td>
+</tr>
+<tr>
+<td><a id="system.keep"></a><strong>Keep my settings</strong></td>
+<td>Changes nothing. RVox does not ask again on this computer.</td>
+</tr>
+<tr>
+<td><a id="system.choose"></a><strong>Choose...</strong></td>
+<td>Shows a check box for each setting.</td>
+</tr>
+<tr>
+<td><a id="system.again"></a><strong>Check again</strong></td>
+<td>Looks at the computer and measures again.</td>
+</tr>
+<tr>
+<td><a id="system.cancel"></a><strong>Cancel</strong></td>
+<td>Stops the measurement. The rules then use the usual values.</td>
+</tr>
+<tr>
+<td><a id="system.close"></a><strong>Close</strong></td>
+<td>Closes the window. It appears when your settings are the recommended ones.</td>
+</tr>
+</tbody>
+</table>
+<p><code>Enter</code> presses the button with the strong frame. After an update from an older version, that is <strong>Keep my settings</strong>.</p>
+<p><strong>Choose settings</strong></p>
+<ol>
+<li>Click <strong>Choose...</strong>.</li>
+<li><a id="system.tick"></a>Select the check boxes of the settings that you want.</li>
+<li><a id="system.edit"></a>Change a value in the column <strong>Offered</strong> if you want another one. This works for the settings that have no other place in the program: cache size, cards, tiles, colours in 3D and the pictures of the window.</li>
+<li>Click <a id="system.use-ticked"></a><strong>Use the ticked settings</strong>, or <a id="system.back"></a><strong>Back</strong> to return to the full offer.</li>
+</ol>
+<p><a id="system.cache-folder"></a><strong>Cache folder...</strong> selects another folder for the volume cache. The old folder stays as it is. Clear the cache first if you do not need it.</p>
+<p>The load options count for the next load. Click <strong>Reload with these options</strong> in <strong>Load options</strong> to load the open dataset again.</p>
+<p><img alt="The window on a small laptop" src="img/07/system-check-laptop.png"></p>
+<p><em>The offer on a laptop with 6 GB of card memory, on battery (a simulated computer).</em></p>
+<p><a id="system.changed"></a></p>
+<h3 id="the-hardware-changed">The hardware changed</h3>
+<p class="short"><strong>In short:</strong> When a part of the computer is a different one, RVox shows one line and offers the check.</p>
+<p><strong>Details</strong></p>
+<p>RVox remembers the graphics cards, their memory, the memory of the computer, the number of threads and the drive of the cache. When one of them changes, the line "The hardware changed. Run the system check?" appears above the status bar at the next start. This also occurs when a Remote Desktop session uses another graphics adapter. An update of RVox does not cause it.</p>
+<table>
+<thead>
+<tr>
+<th>Button</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a id="system.changed.run"></a><strong>System check...</strong></td>
+<td>Opens the window.</td>
+</tr>
+<tr>
+<td><a id="system.changed.not-now"></a><strong>Not now</strong></td>
+<td>Hides the line. RVox asks again only when the hardware changes again.</td>
+</tr>
+</tbody>
+</table>
+<p><a id="system-rules"></a></p>
+<h3 id="the-rules">The rules</h3>
+<p class="short"><strong>In short:</strong> RVox makes each offer with a fixed rule. This table shows all rules.</p>
+<p><strong>Details</strong></p>
+<p>The last column says where a rule comes from. "Measured" rules come from tests on a workstation with two cards of 45 GB. "Reasoned" rules come from the needs of the program. They were not tested on such a computer.</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>What decides</th>
+<th>Rule</th>
+<th>Basis</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Memory budget</strong></td>
+<td>Card memory, memory</td>
+<td>The smaller of two sizes. Card: its memory less 5 % and 1 GB, and of that 8/9 (the rest is for the colours in 3D). Memory: half of it without a reserve of 10 % (2 to 16 GB), because two volumes can be open for a moment. Integrated graphics: a third. DirectX 12: less than 4 GB. A card that is not from NVIDIA: the largest piece that its driver promises.</td>
+<td>measured with 45 GB, reasoned for less</td>
+</tr>
+<tr>
+<td><strong>Max dimension</strong></td>
+<td>Card</td>
+<td>The longest side that the card can hold.</td>
+<td>from the card</td>
+</tr>
+<tr>
+<td><strong>Decimation</strong></td>
+<td>None</td>
+<td>Auto: the finest step inside the memory budget and the max dimension.</td>
+<td>from the program</td>
+</tr>
+<tr>
+<td><strong>Loading quality</strong></td>
+<td>Threads, drive of the cache</td>
+<td>Best with 12 threads or more and a cache on a solid-state drive. Else Fast.</td>
+<td>reasoned</td>
+</tr>
+<tr>
+<td><strong>Threads</strong></td>
+<td>Threads</td>
+<td>Auto: all threads, 12 at most. More were not faster.</td>
+<td>measured</td>
+</tr>
+<tr>
+<td><strong>Preview size</strong></td>
+<td>Threads, kind of graphics</td>
+<td>256 voxels with 16 threads or more and a separate card, 128 with 4 threads or less, else 192.</td>
+<td>reasoned</td>
+</tr>
+<tr>
+<td><strong>Cache</strong></td>
+<td>Drive of the cache, free space</td>
+<td>On. Off on a network drive, below 40 GB of free space, or when the drive writes less than 30 MB/s.</td>
+<td>reasoned</td>
+</tr>
+<tr>
+<td><strong>Cache size</strong></td>
+<td>Free space</td>
+<td>A quarter of the free space and the present cache together, 10 GB to 500 GB, and never less than the present cache.</td>
+<td>reasoned</td>
+</tr>
+<tr>
+<td><strong>Render quality</strong></td>
+<td>Measured picture time</td>
+<td>2 when a picture of a large volume takes 100 ms or less with it, else 1, else 0.5. Not measured: 1, and 0.5 without a separate card.</td>
+<td>measured with one card, reasoned for others</td>
+</tr>
+<tr>
+<td><strong>Quality while moving</strong></td>
+<td>Measured picture time</td>
+<td>1 when a picture takes 33 ms or less with it, else 0.5, else 0.25. Not measured: 0.5, and 0.25 without a separate card.</td>
+<td>measured with one card, reasoned for others</td>
+</tr>
+<tr>
+<td><strong>Cards for predictions</strong></td>
+<td>Cards of one model, power</td>
+<td>All cards of the model of the window's card. One card on battery.</td>
+<td>measured with two cards</td>
+</tr>
+<tr>
+<td><strong>Tiles at a time</strong></td>
+<td>Kind of graphics, card memory</td>
+<td>3 with a separate card of 8 GB or more, 2 with less or with integrated graphics, 1 without a card.</td>
+<td>3 measured, 2 and 1 reasoned</td>
+</tr>
+<tr>
+<td><strong>Colours in 3D</strong></td>
+<td>Kind of graphics, card memory</td>
+<td>As fine as the card takes. At most half resolution below 6 GB and with integrated graphics.</td>
+<td>reasoned</td>
+</tr>
+<tr>
+<td><strong>Pictures of the window</strong></td>
+<td>Test of the window, power, kind of graphics</td>
+<td>Do not wait for the screen, when the test worked and made a wait for the card at least twice as short, the computer is on mains power and the card is not software. Else wait.</td>
+<td>measured in Remote Desktop with one card</td>
+</tr>
+</tbody>
+</table>
+<p><a id="system-pictures"></a></p>
+<h3 id="pictures-of-the-window">Pictures of the window</h3>
+<p class="short"><strong>In short:</strong> RVox can draw the window without waiting for the screen. Training and slice colours then wait less for the graphics card.</p>
+<p><strong>Details</strong></p>
+<p>Normally each picture of the window waits for the screen, and each question of the program to the graphics card waits too. With <strong>Do not wait</strong>, that stops. RVox then limits the number of pictures itself, to the rate of the screen. So the fan and the battery do not have more work.</p>
+<p>RVox offers this only when a short test in the window worked and made the wait at least twice as short. RVox waits for the screen again while a laptop is on battery. It also does this after an error of the graphics card.</p>
 <p><a id="run-log"></a></p>
 <h2 id="run-log-2">Run log</h2>
 <p class="short"><strong>In short:</strong> RVox writes one log file for each run. It records your steps, the work in the background, warnings, errors and a crash. The files stay on your computer for 7 days.</p>
@@ -5570,7 +5835,8 @@ From cache:   yes
 <li>The <strong>Export</strong> window opens at the top left of the program window. Move it if it covers a control.</li>
 <li><strong>Turntable</strong> in the <strong>Movie</strong> section switches <strong>Loop</strong> on.</li>
 <li>The <strong>Diagnostics</strong> and <strong>Log</strong> windows show your Windows user name in paths.</li>
-<li>A fixed decimation step can give a volume that is too large for the graphics card. The program only shows a warning.</li>
+<li>Before a dataset is open, a fixed decimation step can be too large for the graphics card. The slices then work, and the 3D view shows a message.</li>
+<li>The system check knows only what Windows tells. A drive behind a disk controller can show as "unknown kind" or "rotating".</li>
 <li>The <code>render</code> command always draws the overlays.</li>
 <li>Versions before 0.2.0 cannot update themselves. Download the new version by hand one time.</li>
 <li>RVox keeps only one earlier version.</li>
@@ -7750,6 +8016,10 @@ In the read-only mode the project line shows <strong>Read-only: nothing can be c
 <td>The classifier version of the stored result, and "current" or "older".</td>
 </tr>
 <tr>
+<td><a id="scans.changed"></a><strong>Changed</strong></td>
+<td>The share of the voxels whose class <a href="#train.check.changed">Use the neighbours</a> changed in the stored result. The tooltip has the largest change. The column shows when a result has this number.</td>
+</tr>
+<tr>
 <td><a id="scans.count"></a><strong>Count</strong></td>
 <td>The number of particles of the saved result. A clump counts as its estimated number.</td>
 </tr>
@@ -8581,9 +8851,82 @@ A line below the table names the class that the shown results counted.</p>
 </tr>
 </tbody>
 </table>
-<p>A warning shows when a number rests on little: a class with fewer than 3 strokes or fewer than 100 voxels. "Out of date" shows when you painted, or changed the features or the classifier, after the check.</p>
-<p class="note"><strong>NOTE:</strong> The check still uses voxels that you chose. It does not tell how good the classifier is where you painted nothing. Look at the prediction on such places.</p>
+<p>A warning shows when a number rests on little: a class with fewer than 3 strokes or fewer than 100 voxels. A line also names a class that you painted only far from the other classes. "Far" is twice the largest feature size, or 16 voxels or more with a second pass. The classifier then never saw the class next to another one. Paint it there too. "Out of date" shows when you painted, or changed the features or the classifier, after the check.</p>
+<p class="note"><strong>NOTE:</strong> The check still uses voxels that you chose. It does not tell how good the classifier is where you painted nothing. Look at the prediction on such places. With <a href="#train.neighbours">Use the neighbours</a>, the step tells you when this is important: see <a href="#train.check.changed">Changed by the neighbours</a>.</p>
 <p>The title of a result names the setting of <a href="#train.neighbours">Use the neighbours</a>: <strong>neighbours off</strong>, <strong>smoothed</strong>, <strong>second pass</strong>, or <strong>second pass and smoothed</strong>. The check classifies with this setting. With a second pass, each training of the check trains both passes. <strong>Score on this scan</strong> then loads that scan, which takes longer.</p>
+<p><a id="train.check.changed"></a></p>
+<h3 id="changed-by-the-neighbours">Changed by the neighbours</h3>
+<p class="short"><strong>In short:</strong> <strong>Smooth the result</strong> and <strong>Second pass</strong> change the class of some voxels. The step <strong>3 Check</strong> shows how many, and which classes. It warns when many voxels changed at places that the check does not know.</p>
+<p><img alt="One slice with the changed voxels in green between the hairs, and the same slice after four strokes in the gaps: the gaps are background again" src="img/09/check-changed.png"></p>
+<p><em>Synthetic hairs with gaps. On the left, the second pass gave the gaps the class </em><em>Hair</em><em>. The green tint shows the changed voxels. The check said 100 % right, because nobody painted in a gap. On the right, after four strokes in the gaps and a new training.</em></p>
+<p><strong>Details</strong></p>
+<p><img alt="The part Changed by the neighbours in the step Check, with the changes of the slice, the warning and the button Paint here" src="img/09/check-changed-panel.png"></p>
+<p><em>The warning says what changed, and how many checked voxels lie there.</em></p>
+<p>The program compares two results for each voxel: the class after the first pass alone, and the class with the neighbours. The part shows when <strong>Use the neighbours</strong> is not <strong>Off</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Control or line</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>This slice</strong></td>
+<td>The share of the voxels of the slice whose class changed. Below it are the three largest changes, for example "Background to Hair 15 %".</td>
+</tr>
+<tr>
+<td><a id="train.check.changed.only"></a>A change in the list</td>
+<td>A click tints only the voxels of this change. A second click tints all changed voxels again.</td>
+</tr>
+<tr>
+<td><a id="train.check.changed.scan"></a><strong>Count the whole scan</strong></td>
+<td>Counts the changes of the whole scan in the background. With <strong>Only inside the mask</strong>, it counts the voxels of the mask.</td>
+</tr>
+<tr>
+<td><a id="train.check.changed.cancel"></a><strong>Cancel</strong></td>
+<td>Stops this count.</td>
+</tr>
+<tr>
+<td><a id="train.check.changed.covered"></a><strong>The check</strong></td>
+<td>The number of checked voxels whose class changed. The check knows only these changes.</td>
+</tr>
+<tr>
+<td><a id="train.check.changed.warning"></a>The warning</td>
+<td>Many voxels changed, and the check says nothing about them.</td>
+</tr>
+<tr>
+<td><a id="train.check.changed.paint"></a><strong>Paint here</strong></td>
+<td>Opens <strong>2 Train</strong> with the brush on. The tint stays.</td>
+</tr>
+<tr>
+<td><a id="train.check.changed.show"></a><strong>Show changed voxels</strong></td>
+<td>Tints the changed voxels on the slices. The square beside it has the colour of the tint.</td>
+</tr>
+<tr>
+<td><a id="train.check.changed.next"></a><strong>Next slice with many changes</strong></td>
+<td>Goes to the next slice of this plane that has many changed voxels. It needs the count of the whole scan.</td>
+</tr>
+</tbody>
+</table>
+<p>When the warning shows:</p>
+<ol>
+<li>Click <strong>Show changed voxels</strong> and look at the slice. Decide if the changed voxels have the correct class.</li>
+<li>Click <strong>Paint here</strong>. Paint the correct class at some of these places, where the classes meet.</li>
+<li>Click <strong>Train now</strong>.</li>
+<li>Open <strong>3 Check</strong> and click <strong>Check held-out strokes</strong> again.</li>
+</ol>
+<p>The warning goes when the change is gone, or when the check knows the change. In the second case, the number of the check tells you if the change is right.</p>
+<p><strong>The rule.</strong> The program warns when one change is large and the check does not cover it.</p>
+<ul>
+<li>A change is large when it has 5 % or more of the voxels. It is also large when it made 10 % or more of its new class, and has 0.5 % or more of all voxels.</li>
+<li>The check covers a change when enough of the checked voxels made it. "Enough" is 15 % of the share that the change has in the slice or in the scan. Example: a change of 20 % of a slice needs 3 % of the checked voxels.</li>
+</ul>
+<p>A small change does not warn: smoothing takes out single voxels everywhere, also below your strokes. A large change that is right does not warn when you painted at such places.</p>
+<p><strong>After the check.</strong> The check also compares a sample of the scan: 64 boxes of 64 voxels on a side. A small scan is compared completely. Its result has a line, for example "About 18 % of the scan changed". When the check covers the larger changes but not a smaller one, the warning names the smaller one. When the step is closed, its line shows both numbers: "97 % right · 31 % changed, not checked".</p>
+<p><strong>In stored results.</strong> Each count with a classifier that uses the neighbours keeps the share of the changed voxels. The table <a href="#scans">All scans</a> then has the column <strong>Changed</strong>, and <strong>Compare</strong> shows the share for each scan and in <strong>Where the numbers come from</strong>.</p>
+<p class="note"><strong>NOTE:</strong> With a second pass, "first pass" means the 32 trees that give the votes for the second pass. The result of <strong>Off</strong> uses all 100 trees. Some voxels at the border of two classes can differ between the two.</p>
+<p class="note"><strong>NOTE:</strong> The program does not know which class is right. A change without a warning can be wrong too.</p>
 <p><a id="train.grey"></a></p>
 <h3 id="grey-scale-check">Grey-scale check</h3>
 <p class="short"><strong>In short:</strong> The program compares the grey scale of the open scan with the scans that the classifier learned from. When they differ, a warning shows with the numbers. The program changes no grey value.</p>

@@ -27,6 +27,7 @@ rvox-render = { workspace = true }
 rvox-anim = { workspace = true }
 rvox-export = { workspace = true }
 rvox-session = { workspace = true }
+rvox-system = { workspace = true }
 rvox-ui-tf = { workspace = true }
 rvox-ui-panels = { workspace = true }
 rvox-loader = { workspace = true }

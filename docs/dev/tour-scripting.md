@@ -140,7 +140,7 @@ Text inside a scrolled panel counts only while it is visible.
 | `region.slice` | The slice area (tab Slices, or a step that shows slices). `region.slice.xy`, `.xz`, `.yz`: one slice pane (in the ortho layout, the three panes). `region.slice.readout`: the crosshair read-out of the ortho layout. |
 | `region.tooltip` | The tooltip that is open at this moment. |
 | `crop.handle.move`, `crop.handle.x-min` ... `crop.handle.z-max`, `crop.handle.turn-x`, `-y`, `-z` | The handles of the selected crop region that are in the 3-D view: the centre, the six sides, the knobs of the three rings. A `move` follows a target that moves, so do not drag one handle to another: use `by:`. |
-| `region.window.export`, `.diagnostics`, `.log`, `.about`, `.help`, `.export-done`, `.error`, `.crop-save`, `.crop-done`, `.load-options` | Open windows. |
+| `region.window.export`, `.diagnostics`, `.log`, `.about`, `.help`, `.export-done`, `.error`, `.crop-save`, `.crop-done`, `.load-options`, `.system-check` | Open windows. |
 
 Every control that has a help topic is also addressable by its topic id (for example `render.mode`,
 see `rvox_ui_help::TOPICS`). `dump-targets` lists what exists right now.
@@ -217,7 +217,7 @@ These change the program directly, without clicking. Use them for things not wor
 | `overlays [bbox=on\|off] [axes=...] [scale-bar=...]` | Overlays. |
 | `section "<title>" open\|close` | Open or close a side-panel section by its title (`"Crop region"`). The section must be on screen, so switch to its tab first. For the steps of the **Analysis** tab use `step`. |
 | `menu <File\|View\|Tools\|Help>` | Click a menu button (shown with the cursor). Then click an entry with `click text:"..."`; `close-menu` presses Esc. |
-| `show export\|export-movie\|diagnostics\|log\|help\|about` | Open one of the program's windows. `close-windows` closes them all. |
+| `show export\|export-movie\|diagnostics\|system-check\|load-options\|log\|help\|about` | Open one of the program's windows. `close-windows` closes them all. |
 | `recorder add-keyframe\|turntable [s]\|clear\|play\|stop\|time <s>` | The section **Movie**. |
 
 ### Presentation
@@ -405,6 +405,12 @@ and a callout picture of the side panel (`spec.json` as above, names from `out/s
 rvox annotate out/side.png --spec spec.json --out manual/side-annotated.png
 ```
 
+## Tours of the system check
+
+`system-check.tour` (this computer as it is), `system-check-laptop.tour` (a faked small laptop: the offer, warnings, hard
+limits in Load options) and `load-limits.tour` (a scan of 32 GB at full resolution). The last two need the scan of
+`cargo run --release -p rvox-app --example make_large_scan -- <folder>` in `RVOX_LARGE_SCAN`. Their tops say how to run them.
+
 ## Tours of the analysis screens
 
 `layout-tool-rules.tour` proves the rules for the tools (it fails when a tool is on or off against a
@@ -431,6 +437,10 @@ after a new start. `count-draft.png` is the two `m09-count-draft*` shots joined 
 `analysis-smooth.tour` shows "Smooth the result" on the phantom. `analysis-second-pass.tour` trains a
 second pass on the scans of `cargo run --release -p rvox-app --example make_shells_scan -- <folder>`,
 two scans of hollow objects that only their core tells apart; its top says how to run it.
+
+`analysis-check-changed.tour` reproduces a trap of the second pass on a scan of thin hairs (the same tool with
+`hairs` behind the folder) and cures it by painting. It fails when the warning of the step Check does not show,
+or stays after the cure.
 
 `analysis-propose.tour` finds groups on the phantom, merges and names them, shows them in 3D, uses them as
 classes and trains. `analysis-propose-project.tour` proves on a new demo project that the groups are kept
@@ -461,6 +471,10 @@ start does not need them.
 | `RVOX_ANALYSIS_PROJECT` | Open this project folder at start. When it does not exist, it is made there, with a smallest object of 100 um. `.rvoxproj` is added to the name when it is missing. |
 | `RVOX_ANALYSIS_ADD_SCAN` | Add these scans to that project when they are not in it. Separate several paths as in `PATH` (`:` or, on Windows, `;`). The dialog **New analysis project** also starts with these scans. |
 | `RVOX_COMPARE_DEMO` | Open this project when none is open. The value can be the project folder or the folder that the demo tool wrote. |
+| `RVOX_SYSTEM_CHECK` | The system check in a tour: `first` (a new installation), `existing` (an older version ran here), `changed` (the line about other hardware), `quiet` (the limits of this computer, no window by itself). Without it a tour has the fixed load options of before and knows nothing of the computer, so its pictures are the same everywhere. |
+| `RVOX_FAKE_SYSTEM` | Another computer, for example `card=6 cards=1 memory=16 threads=8 power=battery laptop=yes side=2048`. All names: `crates/rvox-system/src/fake.rs`. Only the numbers change; the program still uses the real card. |
+| `RVOX_SETTINGS_DIR` | The folder of the settings file, for a normal start that must not touch the settings of the user. (A tour never does.) |
+| `RVOX_CACHE_DIR` | The folder of the volume cache. Set it for a tour that runs the system check: the check writes a file of 32 MB there. |
 | `RVOX_PREDICTION_EXPORT` | **Export prediction** writes into this folder, which must exist, without the folder dialog. |
 | `RVOX_OBJECTS_EXPORT` | **Export object volume** writes into this folder, which must exist, without the folder dialog. |
 | `RVOX_OVERLAY_FACTOR` | For tests and tours only: make the colours of the 3-D view (the label overlay) with 1 voxel for this many voxels on each axis (2 to 8), as a full graphics card would. |

@@ -230,6 +230,17 @@ pub fn mask_color(p: Palette) -> Color32 {
     }
 }
 
+/// The tint of the voxels whose class "Use the neighbours" changed (step Check). No class has it from
+/// the program, and it is far from the warning colour. "Grey only" takes black, which no class has.
+pub fn changed_color(p: Palette) -> Color32 {
+    match p {
+        Palette::Standard => Color32::from_rgb(150, 210, 105),
+        Palette::Safe => Color32::from_rgb(165, 60, 255),
+        Palette::Contrast => Color32::from_rgb(210, 165, 255),
+        Palette::Grey => Color32::BLACK,
+    }
+}
+
 /// The style of the window that belongs to a palette: lighter text for "High contrast".
 pub fn apply_to(ctx: &egui::Context, p: Palette) {
     ctx.style_mut_of(egui::Theme::Dark, |s| {
@@ -315,6 +326,20 @@ mod tests {
         }
         // The measure does find a colour that is too near: the orange of Okabe and Ito.
         assert!(worst(Color32::from_rgb(230, 159, 0), WARN).0 < FAR_FROM_WARN);
+    }
+
+    #[test]
+    fn the_tint_of_changed_voxels_is_no_class_and_no_warning() {
+        for p in Palette::ALL {
+            let tint = changed_color(p);
+            assert!(worst(tint, WARN).0 >= FAR_FROM_WARN, "{}: the warning colour", p.label());
+            for c in class_colors(p) {
+                // The greys of "Grey only" have less room between them.
+                let need = if p == Palette::Grey { 12.0 } else { FAR_FROM_WARN };
+                let (d, vision) = worst(tint, Color32::from_rgb(c[0], c[1], c[2]));
+                assert!(d >= need, "{}: class {c:?} is only {d:.1} away with {vision}", p.label());
+            }
+        }
     }
 
     #[test]

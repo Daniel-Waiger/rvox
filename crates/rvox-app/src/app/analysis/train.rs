@@ -7,6 +7,7 @@
 //! project (`labels/<scan>.rvlbl` and `labels/<scan>.samples.json`).
 
 mod brush;
+mod changed;
 mod check;
 mod files;
 pub(super) mod grey;
@@ -18,6 +19,7 @@ use super::super::RvoxApp;
 use super::{Picture, Step};
 use crate::sections::{StepLine, StepState};
 use crate::slicetab::{ORTHO_PANES, axis_slot};
+pub(in crate::app) use changed::{changed_words, words_of};
 use files::{Done, SampleJob, Worker};
 use overlay::{Pane, Stored};
 use rvox_core::{ClassDef, FeatureSet, IntensityWindow, Neighbours, PixelClassifier, Volume, VoxelBox};
@@ -142,6 +144,8 @@ pub(in crate::app) struct Screen {
     propose: propose::Propose,
     /// Scores on held-out strokes and on another scan.
     checks: check::Checks,
+    /// What the neighbours changed.
+    changed: changed::Changed,
     /// Whether the open scan has the grey scale of the training scans.
     pub(super) grey: grey::Grey,
     worker: Worker,
@@ -198,6 +202,7 @@ impl Default for Screen {
             others_generation: 0,
             propose: Default::default(),
             checks: Default::default(),
+            changed: Default::default(),
             grey: Default::default(),
             worker: Worker::default(),
             message: None,
@@ -233,7 +238,8 @@ impl Screen {
         // The line stays while the prediction of a new slice is on its way.
         let wipe = (ui.wipe && (groups || ui.show_prediction || ui.show_uncertainty)).then(|| self.wipe[axis_slot(slice.axis)]);
         let note = self.note(slice).filter(|_| below.is_some() && !groups);
-        SlicePaint { below, above, brush, wipe, note }
+        let marks = self.tint(slice).filter(|_| !groups);
+        SlicePaint { below, marks, above, brush, wipe, note }
     }
 
     /// Which pass the colours of a slice are of, when that is not the one that the user chose.
@@ -315,6 +321,7 @@ impl Screen {
         self.training_ui.score_scan = None;
         self.propose.close();
         self.checks = Default::default();
+        self.changed = Default::default();
         self.model_input = 0;
         self.held = false;
         self.failed.clear();
@@ -472,6 +479,7 @@ impl Screen {
     }
 
     fn forget_predictions(&mut self) {
+        self.changed.forget();
         self.model_rev += 1;
         self.predicting = None;
         self.held = false;
@@ -493,6 +501,7 @@ impl Screen {
             return;
         }
         // The colours of the slices were made for the other voxels.
+        self.changed.forget();
         self.predicting = None;
         self.failed.clear();
         for pane in &mut self.panes {
@@ -763,7 +772,7 @@ impl Screen {
             self.on_screen = (slices, Instant::now());
             self.held = false;
         }
-        let wanted = self.classifier_ui.show_prediction || self.classifier_ui.show_uncertainty;
+        let wanted = self.classifier_ui.show_prediction || self.classifier_ui.show_uncertainty || self.wants_changes();
         let Some(session) = &mut self.session else { return };
         if !wanted || self.held || self.training.is_some() || session.classifier().is_none() {
             return;
@@ -1220,7 +1229,11 @@ pub(in crate::app) fn poll(app: &mut RvoxApp, ctx: &egui::Context) {
     if app.shows_slices() && !app.analysis.train.propose.is_shown() {
         let slices = if app.slice.is_ortho() { ORTHO_PANES.map(|a| app.slice.slice_of(a)).to_vec() } else { vec![app.slice.slice_ref()] };
         let gpu = super::compute(app);
+        app.analysis.train.changed.in_view = app.tab == super::super::Tab::Analysis && app.analysis.step == Step::Check;
         app.analysis.train.predict_next(slices, || gpu);
+    }
+    if app.analysis.train.poll_changes() {
+        ctx.request_repaint_after(Duration::from_millis(100));
     }
     let train = &app.analysis.train;
     if train.target.is_some() && !train.read_only && (train.labels_dirty || train.samples_dirty) && train.stroke.is_none() {
@@ -1348,10 +1361,16 @@ pub(super) fn step_state(app: &RvoxApp) -> StepState {
 pub(super) fn check_state(app: &RvoxApp) -> StepState {
     let train = &app.analysis.train;
     let mut lines: Vec<StepLine> = Vec::new();
+    // Behind the first number: what it does not know, "97 % right · 31 % changed, not checked".
+    let mut changed = train.changed_line(app.slice.slice_ref());
     for r in train.check_view(|id| display_name(app, id)).results {
         if let Some(a) = r.accuracy {
+            let (more, warn) = changed.take().map(|(words, warn)| (format!(" \u{b7} {words}"), warn)).unwrap_or_default();
             // Formula: percent = share of right answers * 100, rounded.
-            lines.push(StepLine { text: format!("{}: {:.0} % right", r.title, a * 100.0), warn: false });
+            let score = format!("{:.0} % right{more}", a * 100.0);
+            // The line is cut at the edge of the panel: the words of the warning must fit, so they stand
+            // without the title.
+            lines.push(StepLine { text: if warn { score } else { format!("{}: {score}", r.title) }, warn });
         }
     }
     if train.grey.warning.is_some() {
@@ -1387,6 +1406,13 @@ fn classes_part(app: &mut RvoxApp, ui: &mut egui::Ui) {
         if proposes {
             propose::open(app);
         }
+    }
+    // The tint of the step Check stays on for the brush: here is its switch.
+    if app.analysis.train.changed.show
+        && let Some(view) = app.analysis.train.changed_view(app.slice.slice_ref())
+        && let Some(action) = rvox_ui_analysis::changed_switch(ui, &view)
+    {
+        changed::act(app, action);
     }
     if let Some(text) = saved {
         ui.add(egui::Label::new(egui::RichText::new(text).weak().small()).wrap());
@@ -1450,6 +1476,7 @@ fn view_of(app: &RvoxApp) -> TrainingView {
         outside: if on { app.analysis.train.painted_outside(app.analysis.mask.rev()) } else { 0 },
     });
     view.check = app.analysis.train.check_view(|id| display_name(app, id));
+    view.check.changed = app.analysis.train.changed_view(app.slice.slice_ref());
     view.grey_warning = app.analysis.train.grey.warning.clone();
     view.grey_note = app.analysis.train.grey.note.clone();
     if view.message.is_none() {
@@ -1492,6 +1519,7 @@ fn act(app: &mut RvoxApp, action: Option<TrainingAction>) {
         }
         Some(TrainingAction::OnlyInside(on)) => app.analysis.mask.set_only_inside(on),
         Some(TrainingAction::CancelCheck) => app.analysis.train.cancel_check(),
+        Some(TrainingAction::Changed(action)) => changed::act(app, action),
         None => {}
     }
 }
@@ -1597,6 +1625,7 @@ pub(in crate::app) fn prepare_slice(app: &mut RvoxApp, ctx: &egui::Context, volu
     pane.refresh_labels(ctx, plane, slice, session.labels(), session.classes(), (train.labels_rev, train.colour_rev));
     pane.refresh_prediction(ctx, plane, slice, session.classes(), train.classifier_ui.show_uncertainty, train.colour_rev);
     train.prepare_groups(ctx, slice);
+    train.prepare_tint(ctx, slice);
 }
 
 /// After a slice was shown: apply brush strokes, the class keys and the brush size change.

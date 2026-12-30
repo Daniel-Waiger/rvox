@@ -52,9 +52,11 @@
 #[cfg(test)]
 extern crate self as rvox_train;
 
+mod changes;
 mod check;
 mod compute;
 mod context;
+mod coverage;
 mod grey;
 mod groups;
 mod predictor;
@@ -66,8 +68,9 @@ mod second;
 mod session;
 mod smooth;
 
+pub use changes::{Changes, Move, not_checked};
 pub use check::{Confusion, FEW_STROKES, FEW_VOXELS, MAX_FOLDS, Score, plan_folds, stroke_groups};
-pub use compute::Compute;
+pub use compute::{Compute, TILES};
 pub use grey::{GREY_LIMIT, GreyDifference, GreyProfile, grey_difference, grey_profile};
 pub use groups::{Centres, GROUPS, Group, Proposal, clearness};
 pub use predictor::{Prediction, Predictor};

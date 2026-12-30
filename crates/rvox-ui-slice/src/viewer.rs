@@ -594,7 +594,7 @@ impl SliceViewer {
             let whole = Rect::from_min_max(Pos2::ZERO, pos2(1.0, 1.0));
             painter.image(tex.id(), img_rect, whole, Color32::WHITE);
             // Same rectangle as the slice: overlay pixels lie exactly on slice pixels.
-            for (layer, is_below) in [(paint.below, true), (paint.above, false)] {
+            for (layer, is_below) in [(paint.below, true), (paint.marks, false), (paint.above, false)] {
                 let Some(layer) = layer else { continue };
                 if layer.texture.resolution() == [img[0] as usize, img[1] as usize]
                     && let Some(tint) = opacity_tint(layer.opacity)

@@ -5,6 +5,22 @@
       "date": "2026-12-29",
       "items": [
         {
+          "title": "The check says what the neighbours changed",
+          "text": [
+            "Step 3, Check: how many voxels Smooth the result or Second pass changed, and which classes.",
+            "It warns when the check covers none of them, tints them on the slices, and leads to the brush.",
+            "It also names a class that was painted only far from the others. Results keep the changed share."
+          ]
+        },
+        {
+          "title": "Settings that fit your computer",
+          "text": [
+            "At the first start RVox looks at the computer and offers settings. Nothing changes without a click.",
+            "Load options show what each step needs, warn above the recommended range and stop at what fits.",
+            "Later: Tools > System check... It also says what an upgrade of the computer would bring."
+          ]
+        },
+        {
           "title": "Propose classes: a start without painting",
           "text": [
             "Step 2, Train: RVox finds groups of voxels that look alike and colours the slices and the 3D view.",

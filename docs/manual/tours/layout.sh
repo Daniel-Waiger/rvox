@@ -5,12 +5,14 @@
 #     bash docs/manual/tours/layout.sh
 # RVOX_NEUTRAL_SCAN is any small scan folder whose path may show in a picture (the list "Open
 # recent"). The make.sh scripts of the chapters make the pictures of the example dataset.
+# RVOX_SYSTEM_CHECK=quiet is set below: Load options shows the limits of the computer that makes the
+# pictures. The pictures of the system check come from docs/manual/tours/system-check.sh.
 # Needs Python with Pillow. Set SKIP_TOURS=1 to rebuild the pictures from an earlier tour run.
 set -e
 . docs/manual/tours/lib.sh
 IMG=docs/manual/img
 if [ -z "$SKIP_TOURS" ]; then
-  run_tour docs/manual/tours/layout-panels.tour layout
+  RVOX_SYSTEM_CHECK=quiet run_tour docs/manual/tours/layout-panels.tour layout
 fi
 I="python docs/manual/tours/03/imgtool.py"
 

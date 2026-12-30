@@ -260,7 +260,8 @@ impl Overlay {
     }
 
     pub(crate) fn set_min_factor(&mut self, factor: u32) {
-        self.min_factor = factor.clamp(1, MAX_OVERLAY_FACTOR);
+        // The variable of the tests goes before a setting of the user.
+        self.min_factor = factor.clamp(1, MAX_OVERLAY_FACTOR).max(forced_factor());
     }
 
     pub(crate) fn set_rank(&mut self, rank: [u8; 256]) {

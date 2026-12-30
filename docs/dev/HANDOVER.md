@@ -917,3 +917,135 @@ draws as often as it is asked.
   `tour-scripting.md`, "The end of a tour", says what is known of minimised and disconnected windows.
 - Tours put the pointer on the tab bar (`win:0.5,0.044`), not on the load statistics of the status bar, whose
   tooltip could get into a picture.
+
+
+## 25. System check and load limits (2026-12-30, version 0.4.0)
+
+"System check and load limits" of the layout brief: at the first start RVox looks at the computer and offers settings;
+Load options has soft and hard limits from the system. Manual: chapter 1, "The first start" and "Load options"; chapter 7,
+"System check" with the rules.
+
+| Part | Where |
+|---|---|
+| What the computer has (`System`), one line for each part, fingerprint | `rvox-system/src/lib.rs`, `os.rs` |
+| The rules: ONE table in words (`RULES`), in code (`recommend`), "What decides speed" (`factors`) | `rvox-system/src/rules.rs` |
+| Needs of a scan, soft and hard limits | `rvox-system/src/limits.rs` |
+| Another computer for tests and tours (`RVOX_FAKE_SYSTEM`) | `rvox-system/src/fake.rs` |
+| Memory of a card (Vulkan budget, DXGI) | `rvox-render/src/facts.rs`, example `card_memory` |
+| Measurements, settings to choices and back | `rvox-app/src/system.rs` |
+| Window, line "The hardware changed" | `rvox-app/src/app/system_check.rs` |
+| Pictures of the window without waiting, rate held by the program | `rvox-app/src/app/pacing.rs` |
+| Load options | `rvox-ui-panels/src/load_options.rs` |
+
+Rules that hold from now on:
+
+- **A rule stands in three places**: `RULES`, `recommend` and the manual. A test compares the first and the last.
+- **Nothing is applied without a click.** The one exception: a new installation (no settings file) starts with the load
+  options of the computer, because there are no values of a user yet. The commands `render`, `turntable` and `info` do the same.
+- **Saved values are never changed by a limit.** `Limits::hold` cuts them for the load only.
+- **Tours know nothing of the computer** unless `RVOX_SYSTEM_CHECK` is set, so their pictures are the same everywhere.
+  `RVOX_SETTINGS_DIR` and `RVOX_CACHE_DIR` keep a normal start away from the settings and the cache of the user.
+- A new setting that has no other place in the program gets its control in `edit` of `system_check.rs`.
+
+Limits, and how they were checked (card with 44.5 GB, driver 572.61, second card of the server):
+
+| Texture | Interface | Result |
+|---|---|---|
+| 3712 x 3712 x 2511, 8 bit, 32.2 GB | Vulkan | made, written and read back; takes 32.24 GB |
+| 3500 x 3500 x 3600, 41.1 GB | Vulkan | taken |
+| 3600 x 3600 x 3700, 44.7 GB | Vulkan | refused |
+| 2048 x 2048 x 1000, 3.91 GB | DirectX 12 | taken |
+| 2048 x 2048 x 1020, 3.98 GB; 2048 x 2048 x 2048, 8 GB | DirectX 12 | **refused: out of memory** |
+
+- The hard limit of the card is its memory less 5 percent and 0.5 GB (41.7 GB here). The number that we compute for a texture was
+  never below the measured one, and at most 2 percent above it.
+- **DirectX 12 takes no volume of 4 GB or more in one piece**, whatever the card has. Before, the fixed budget of 4 GB hid this.
+- The driver of NVIDIA names 4 GB as its largest piece and gives much more. For cards of other makers this was not tried: the
+  recommended budget stays at the piece that the driver names, and more gives a line.
+- The loader no longer ends the program when main memory is not enough (`try_zeroed_vec`), and a load that cannot fit is stopped.
+
+In the window, a scan of 3712 x 3712 x 2511 voxels (`make_large_scan`): 1/3 with the values of before; full resolution with the
+recommended ones, 40 s to load and 21 s to send to the card, no cache.
+
+**Not waiting for the screen.** `Mailbox`, else `Immediate`, and only when the surface offers it; eframe can change it while the
+program runs. The program sleeps before a picture, to the rate of the screen. The wait does not come back: 83 ms with `Fifo`,
+1.4 to 1.6 ms with `Mailbox` at 32 pictures per second (the rate of this Remote Desktop session). With DirectX 12 there is no
+such wait here (1.6 ms and 1.0 ms), so the rule asks for a gain of two times. `analysis-second-pass.tour`:
+"train the second pass" 1.35 s to 0.33 s, a slice of 240 x 240 0.15 s to 0.06 s, "check the classifier" 4.6 s to 1.8 s. On
+battery, and after an error of the card, the window waits again.
+
+The check takes 3.1 s here, 1 s of it for the test of the window. The time of a picture grows with the SQUARE of the side
+(0.68, 2.0 and 10.4 ms for 256, 512 and 1024 voxels), not with the side.
+
+Reasoned, not measured: every rule for a card of less than 45 GB, another maker, integrated or software graphics, fewer than
+40 threads, a rotating, network or full drive, and battery. The laptop in the tour has faked numbers on this card. Not tested: a
+real laptop, a screen of 60 Hz or more at the computer itself, a card that offers no `Mailbox`, a graphics error during the
+test of the window, a real change of hardware, the folder dialog of the cache.
+
+Also in this change:
+
+- **Unit tests wrote the settings file of the person who ran them.** A test of `state.rs` finishes a load, which saves the
+  settings, and its state had no folder of its own. `cargo test` therefore replaced `settings.json` by the default values. A
+  test now writes nothing there (`AppState::save_settings`; the test `tests_do_not_write_the_settings_of_the_user`).
+- Checks on 2026-12-30 (Windows): `cargo test --workspace --no-fail-fast` 1410 passed, 0 failed, 16 ignored; clippy 0; manual and site checks 0
+  problems. Tours run: the three of this section, `layout-palettes`, `layout-tool-rules`, `crop-full`, `analysis-train`,
+  `analysis-second-pass`, `analysis-predict3d`, `demo-phantom`, `run-log` (ends in a crash on purpose), `run-log-message`.
+
+
+## 26. The check says what the neighbours changed (2026-12-30, version 0.4.0)
+
+The trap that it catches, seen on a real scan: with a few strokes, and Background painted in the open air only, a second
+pass made one block of a region of thin hairs. The honest check gave the same number as without it, because no painted voxel lay
+between the hairs. Manual: chapter 9, "Changed by the neighbours". Formulas: `analysis-math.md`, the same name.
+
+| Part | Where |
+|---|---|
+| Counts for each pair of classes and each slice, the rule and its limits | `rvox-train/src/changes.rs` (`Changes`, `not_checked`) |
+| Sample of the scan, classes that were painted apart from all others | `rvox-train/src/coverage.rs` |
+| The count on the card; the classes of the first pass for a slice | `rvox-train/src/scan/changes.wgsl`, `scan/changes.rs` |
+| Panel (no files, no threads) | `rvox-ui-analysis/src/changed.rs` |
+| Count of the whole scan, warning, tint, "Paint here" | `rvox-app/src/app/analysis/train/changed.rs` |
+| Share in stored results | `ResultSummary::changed`, `changed_most`; column "Changed", Compare |
+| Third layer of a slice picture | `SlicePaint::marks` (`rvox-ui-slice`) |
+| Tint | `palette::changed_color`; a test holds its distance from the classes and from the warning colour |
+
+How it works:
+
+- **Nothing is classified twice for it.** A slice brings the classes of the first pass with it (`Prediction::first`,
+  `Prediction::changes`). A run over a scan compares the votes with the labels in the submission that makes them
+  (`ScanRun::changes`); so each count and "Run on all" has the numbers without asking. "Count the whole scan" is such a run
+  whose labels do not leave the card.
+- **The first pass of a second pass is that of the 32 trees that vote**, not that of all 100. In the test 0.3 to 0.4 % of the
+  voxels differ from "Off". For "Smooth the result" it is "Off" exactly.
+- **What the check covers** is counted on the voxels that the check classified itself (`Score::changes`), with the classifiers
+  that did not see them. So the number and its coverage belong together.
+- **The rule**: the table with the cases and the limits stands at `LARGE_SHARE` in `changes.rs`; `tests/changes.rs` runs the
+  cases and prints them.
+- **The tour `analysis-second-pass` shows a warning, and it is right**: the two shells changed places correctly, but the second pass
+  also made the shells a voxel thicker (all 643 such voxels of the test are wrong), and nobody painted at that border.
+- The check looks at 64 boxes of 64 voxels on a side more, and at 48 places for a class that seems to be painted apart.
+- The texts say "Background to Hair": the fonts of the window have neither U+2192 nor U+27A1; both show as a box.
+
+Measured on a synthetic scan of 1024^3 voxels, 8 bit, with and without the count (`scan_speed ... uncounted`), three runs each:
+
+| | without | with | "Count the whole scan" |
+|---|---|---|---|
+| Second pass, one card | 9.0 to 9.5 s | 8.9 to 9.5 s | 9.3 to 9.7 s |
+| Second pass, two cards | 4.4 to 4.8 s | 4.5 to 4.9 s | 4.5 to 4.7 s |
+| Smooth the result, one card | 7.0 to 7.5 s | 7.1 to 7.5 s | 7.7 to 7.9 s |
+| Smooth the result, two cards | 3.5 to 3.7 s | 3.4 to 3.5 s | 3.4 to 3.5 s |
+| Both, one card | 10.7 to 11.8 s | 11.8 to 12.4 s | 10.6 to 11.5 s |
+| Both, two cards | 5.0 to 5.2 s | 5.3 to 5.5 s | 5.0 to 5.3 s |
+
+With one of the two settings the count costs less than the runs differ among themselves; with Both about 6 % more. (Other
+programs used the cards at the same time, so take these as rough.) Few voxels changed in that
+scan (0.04 %); a scan where many change adds more numbers on the card and was not measured. A slice of 1024 x 1024 with a second
+pass takes 0.31 to 0.36 s, with the classes of the first pass.
+
+Limits: the program does not know which class is right, so a wrong change that is painted right by chance, or one below the limits,
+gives no warning. "Next slice with many changes" counts all changes, also when one is chosen. In the ortho layout the part is about the
+plane that was chosen last. A score on another scan has the sample of that scan in its line; the warning is about the open one.
+Not tested: the scan where the trap was seen, 16-bit data in the window, a real mouse, a card with little memory.
+
+Checks on 2026-12-30 (Windows): `cargo test --workspace --no-fail-fast` 1426 passed, 0 failed, 16 ignored; clippy 0; manual and site
+checks 0 problems. Tours run: `analysis-check-changed`, `analysis-second-pass`, `analysis-smooth`, `analysis-checks`, `analysis-train`.

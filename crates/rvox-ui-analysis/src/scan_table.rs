@@ -1,6 +1,6 @@
 //! The Datasets tab: a tool row and one table row per scan.
 
-use crate::common::{AMBER, Icon, ResultMark, ReviewMark, group_size_note, hint, icon, mark_line, read_only, short, sideways, swatch, voxel_text, warning_box, write_control, write_tip};
+use crate::common::{AMBER, Icon, ResultMark, ReviewMark, group_size_note, hint, icon, mark_line, read_only, share_text, short, sideways, swatch, voxel_text, warning_box, write_control, write_tip};
 use egui::{Ui, vec2};
 use rvox_core::{ResolutionCheck, ResolutionLevel};
 use rvox_ui_help::{tip, tip_with};
@@ -62,6 +62,8 @@ pub struct ScanRowView {
     pub result: ResultMark,
     /// The classifier of the result, for example "v3"; empty = not shown.
     pub result_note: String,
+    /// The share of the voxels whose class the neighbours changed, and the largest change in words.
+    pub changed: Option<(f64, String)>,
     pub count: Option<u32>,
     /// The count of a draft that is not saved.
     pub draft: Option<u32>,
@@ -241,6 +243,8 @@ pub fn scan_table(ui: &mut Ui, view: &ScanTableView, state: &mut ScanTableState)
         hint(ui, "No scan matches the search.");
         return action;
     }
+    // Only with results of "Use the neighbours".
+    let any_changed = view.rows.iter().any(|r| r.changed.is_some());
     let factors: &[FactorView] = if view.blind { &[] } else { &view.factors };
     sideways(ui, "rvox_scan_table", |ui| {
         egui::Grid::new("rvox_scan_grid").striped(true).spacing(vec2(14.0, 5.0)).show(ui, |ui| {
@@ -252,6 +256,9 @@ pub fn scan_table(ui: &mut Ui, view: &ScanTableView, state: &mut ScanTableState)
             header(ui, "Resolution", "scans.resolution");
             header(ui, "Labels", "scans.labels");
             header(ui, "Segmentation", "scans.result");
+            if any_changed {
+                header(ui, "Changed", "scans.changed");
+            }
             header(ui, "Count", "scans.count");
             header(ui, "Review", "scans.review");
             header(ui, "Source", "scans.source");
@@ -283,6 +290,12 @@ pub fn scan_table(ui: &mut Ui, view: &ScanTableView, state: &mut ScanTableState)
                 ui.label(labels);
                 let result = if row.result_note.is_empty() { row.result.text() } else { format!("{}, {}", row.result_note, row.result.text()) };
                 mark_line(ui, row.result.icon(), &result);
+                if any_changed {
+                    match &row.changed {
+                        Some((share, most)) => tip_with(ui.label(share_text(*share)), "scans.changed", most),
+                        None => ui.label("-"),
+                    };
+                }
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 4.0;
                     ui.label(row.count.map_or_else(|| "-".to_string(), |c| c.to_string()));

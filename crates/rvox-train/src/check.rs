@@ -13,6 +13,7 @@
 //! an edge or a corner). The label volume does not keep the strokes of the mouse, and two
 //! strokes that touch are near copies of each other, so they must be left out together.
 
+use crate::changes::Changes;
 use crate::samples::ScanSamples;
 use rvox_core::{CancelToken, Error, Forest, Result};
 use rvox_forest::{TrainOptions, TrainingSet};
@@ -187,6 +188,9 @@ pub struct Score {
     /// Trainings that were made (0: the classifier was applied as it is).
     pub folds: usize,
     pub seconds: f32,
+    /// For the tested voxels: the class of the first pass against the answer. It says which of the
+    /// changes that the neighbours make the score knows. `None`: they are not used.
+    pub changes: Option<Changes>,
 }
 
 impl Score {
@@ -226,8 +230,14 @@ pub(crate) struct OwnRows<'a> {
     pub stroke_of_row: &'a [u32],
 }
 
+/// The classes of some voxels: the answer, and with the neighbours in use that of the first pass.
+pub(crate) struct Answered {
+    pub last: Vec<usize>,
+    pub first: Option<Vec<usize>>,
+}
+
 /// The class that a forest gives each of the named rows of the open scan.
-pub(crate) type Answers<'a> = dyn Fn(&Forest, &[usize]) -> Result<Vec<usize>> + 'a;
+pub(crate) type Answers<'a> = dyn Fn(&Forest, &[usize]) -> Result<Answered> + 'a;
 
 /// Train on all but the held-out strokes, `folds` times, and classify the held-out rows.
 /// `others`: rows of other scans, which are in every training. `progress` counts the folds.
@@ -255,6 +265,7 @@ pub(crate) fn held_out(
     }
     progress.set_total(folds as u64);
     let mut confusion = Confusion::new(classes);
+    let mut changes = None;
     let mut tested_strokes = vec![0u32; classes];
     for fold in 0..folds {
         cancel.check()?;
@@ -273,8 +284,13 @@ pub(crate) fn held_out(
         let set = TrainingSet { num_features: features, num_classes: classes, x, y };
         let forest = rvox_forest::train(&set, opts, cancel)?.forest;
         let held: Vec<usize> = (0..own.stroke_of_row.len()).filter(|&row| fold_of[own.stroke_of_row[row] as usize] == Some(fold)).collect();
-        for (&row, got) in held.iter().zip(answers(&forest, &held)?) {
+        let answered = answers(&forest, &held)?;
+        for (&row, &got) in held.iter().zip(&answered.last) {
             confusion.add(usize::from(own.samples.y[row]), got);
+        }
+        if let Some(first) = &answered.first {
+            let changes = changes.get_or_insert_with(|| Changes::new(classes));
+            first.iter().zip(&answered.last).for_each(|(&a, &b)| changes.add(a, b));
         }
         progress.add(1);
     }
@@ -293,7 +309,7 @@ pub(crate) fn held_out(
         .collect();
     untested.sort_unstable();
     untested.dedup();
-    Ok(Score { confusion, strokes: tested_strokes, untested, folds, seconds: started.elapsed().as_secs_f32() })
+    Ok(Score { confusion, strokes: tested_strokes, untested, folds, seconds: started.elapsed().as_secs_f32(), changes })
 }
 
 /// Classify every row of `target` with `forest`.

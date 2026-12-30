@@ -1,6 +1,7 @@
 //! One graphics card of a run: the thread that keeps it busy.
 
 use super::forest::{ScanForest, TileInput, label_bytes, row_pitch, vote_bytes, vote_words};
+use super::changes::{Counter, FirstPass, count_bytes};
 use super::smooth::Smoother;
 use super::{Done, Shared, block_of, extent, show_labels};
 use crate::context::{finish, votes_box};
@@ -14,10 +15,7 @@ use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::mpsc::SyncSender;
 use std::time::{Duration, Instant};
 
-/// Tiles that a card has at a time: one in work, the others waiting. More would only make the
-/// window wait longer for its turn on the card.
-const IN_FLIGHT: usize = 3;
-/// The same for a second pass, whose tiles are 8 times as large: about 0.15 s each.
+/// The most tiles at a time of a second pass, whose tiles are 8 times as large: about 0.15 s each.
 const IN_FLIGHT_SECOND: usize = 2;
 /// Longest wait for one tile.
 const TIMEOUT: Duration = Duration::from_secs(120);
@@ -57,7 +55,12 @@ pub(crate) struct CardForest {
     classes: u32,
     /// The smoothing pipelines; with them the last forest gives votes.
     smooth: Option<Smoother>,
+    /// With smoothing or a second pass: the first pass against the result.
+    changes: Option<Counter>,
 }
+
+/// The votes of the first pass of a second one, and the box that they were made for.
+type FirstVotes = Option<(wgpu::Buffer, VoxelBox)>;
 
 impl CardForest {
     /// `None` when a forest does not fit the fast shader.
@@ -72,15 +75,17 @@ impl CardForest {
             },
         };
         let last = Some(model.second.map_or(model.forest, |s| s.0).clone());
-        let (device, queue, classes) = (device.clone(), queue.clone(), model.forest.num_classes);
-        Ok(Some(Self { device, queue, features, forest, second, voting: OnceLock::new(), last, classes, smooth }))
+        let classes = model.forest.num_classes;
+        let changes = (model.smooth || model.second.is_some()).then(|| Counter::new(device, queue, classes)).transpose()?;
+        let (device, queue) = (device.clone(), queue.clone());
+        Ok(Some(Self { device, queue, features, forest, second, voting: OnceLock::new(), last, classes, smooth, changes }))
     }
 
     /// The groups of a proposal in place of a forest.
     pub(crate) fn of_groups(device: &wgpu::Device, queue: &wgpu::Queue, features: Arc<GpuFeatures>, centres: &Centres) -> Result<Self> {
         let forest = ScanForest::of_centres(device, queue, centres)?;
         let classes = u32::from(centres.group.iter().copied().max().unwrap_or(0));
-        Ok(Self { device: device.clone(), queue: queue.clone(), features, forest, second: None, voting: OnceLock::new(), last: None, classes, smooth: None })
+        Ok(Self { device: device.clone(), queue: queue.clone(), features, forest, second: None, voting: OnceLock::new(), last: None, classes, smooth: None, changes: None })
     }
 
     /// The labels of the voxels of some boxes, read back with one wait: the groups of the slices on
@@ -156,7 +161,8 @@ impl CardForest {
     }
 
     /// Queue both passes for the voxels of `out`. `features_of` gives the image features of a box.
-    /// `last` is the last forest; its classes or votes go into `to`.
+    /// `last` is the last forest; its classes or votes go into `to`. Gives the votes of the first pass
+    /// when there are two; give them back with [`done_with`](Self::done_with).
     fn classify(
         &self,
         features_of: &dyn Fn(VoxelBox) -> Result<GpuFeatureTile>,
@@ -165,12 +171,12 @@ impl CardForest {
         mask: Option<&BitMask>,
         last: &ScanForest,
         to: &wgpu::Buffer,
-    ) -> Result<()> {
+    ) -> Result<FirstVotes> {
         let Some(second) = &self.second else {
             let values = features_of(out)?;
             last.run(TileInput { features: &values.buffer, at: out, context: None }, out, to);
             self.features.recycle(values);
-            return Ok(());
+            return Ok(None);
         };
         use wgpu::BufferUsages as U;
         // The first pass is made for the tile and all voxels whose votes the context needs.
@@ -183,8 +189,14 @@ impl CardForest {
         last.run(TileInput { features: &values.buffer, at, context: Some((&context.buffer, &votes, mask.is_some())) }, out, to);
         self.features.recycle(values);
         self.features.recycle(context);
-        self.features.recycle_buffer(votes);
-        Ok(())
+        Ok(Some((votes, at)))
+    }
+
+    /// All work that reads the votes of the first pass is submitted.
+    fn done_with(&self, votes: FirstVotes) {
+        if let Some((votes, _)) = votes {
+            self.features.recycle_buffer(votes);
+        }
     }
 
     /// The features of a box, queued.
@@ -208,18 +220,25 @@ impl CardForest {
         use wgpu::BufferUsages as U;
         let buffer = |size, usage| device.create_buffer(&wgpu::BufferDescriptor { label: Some("rvox votes"), size, usage, mapped_at_creation: false });
         // The votes of all boxes, one after the other.
-        let total = boxes.iter().map(|b| vote_bytes(b.size, *classes)).sum();
+        // With two passes the classes of the first one follow the votes of each box.
+        let first_bytes = |b: &VoxelBox| if self.second.is_some() { label_bytes(b.size) } else { 0 };
+        let total = boxes.iter().map(|b| vote_bytes(b.size, *classes) + first_bytes(b)).sum();
         let staging = buffer(total, U::COPY_DST | U::MAP_READ);
         let mut from = 0;
         let made = boxes.iter().try_for_each(|&at| {
             cancel.check()?;
             let bytes = vote_bytes(at.size, *classes);
             let votes = buffer(bytes, U::STORAGE | U::COPY_SRC | U::COPY_DST);
-            self.classify(&|at| self.compute(volume, at, set, window), volume.dims(), at, mask, last, &votes)?;
+            let first = self.classify(&|at| self.compute(volume, at, set, window), volume.dims(), at, mask, last, &votes)?;
             let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("rvox votes") });
             encoder.copy_buffer_to_buffer(&votes, 0, &staging, from, bytes);
+            if let (Some(counter), Some((votes, first_at))) = (&self.changes, &first) {
+                let classes = counter.first(&mut encoder, FirstPass { votes, at: *first_at }, at);
+                encoder.copy_buffer_to_buffer(&classes, 0, &staging, from + bytes, label_bytes(at.size));
+            }
             queue.submit([encoder.finish()]);
-            from += bytes;
+            self.done_with(first);
+            from += bytes + first_bytes(&at);
             Ok::<_, Error>(())
         });
         let state = Arc::new(AtomicU8::new(WORKING));
@@ -237,8 +256,13 @@ impl CardForest {
             .iter()
             .map(|&at| {
                 let bytes = vote_bytes(at.size, *classes) as usize;
-                let votes = votes_of(at, *classes, &data[from..from + bytes]);
+                let mut votes = votes_of(at, *classes, &data[from..from + bytes]);
                 from += bytes;
+                if self.second.is_some() {
+                    let bytes = label_bytes(at.size) as usize;
+                    votes.first = Some(block_of(at.size, &data[from..from + bytes], row_pitch(at.size[0])).data);
+                    from += bytes;
+                }
                 votes
             })
             .collect())
@@ -273,7 +297,7 @@ impl CardForest {
         let bytes = vote_bytes(at.size, *classes);
         let buffer = |usage| device.create_buffer(&wgpu::BufferDescriptor { label: Some("rvox votes"), size: bytes, usage, mapped_at_creation: false });
         let (votes, staging) = (buffer(U::STORAGE | U::COPY_SRC | U::COPY_DST), buffer(U::COPY_DST | U::MAP_READ));
-        let made = self.classify(&|at| self.compute(volume, at, set, window), volume.dims(), at, mask, last, &votes);
+        let made = self.classify(&|at| self.compute(volume, at, set, window), volume.dims(), at, mask, last, &votes).map(|first| self.done_with(first));
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("rvox votes") });
         encoder.copy_buffer_to_buffer(&votes, 0, &staging, 0, bytes);
         queue.submit([encoder.finish()]);
@@ -330,7 +354,7 @@ fn votes_of(at: VoxelBox, classes: u32, data: &[u8]) -> Votes {
             out[c * n + v] = bytes[1 + c];
         }
     }
-    Votes { at, classes, own, votes: out }
+    Votes { at, classes, own, first: None, votes: out }
 }
 
 /// Wait until the work of the card set `state`.
@@ -360,8 +384,11 @@ const FAILED: u8 = 2;
 struct Flight {
     tile: VoxelBox,
     state: Arc<AtomicU8>,
-    /// The copy of the labels for the processor.
+    /// The copy for the processor: the labels when somebody there needs them, then the counts of the
+    /// changes when the neighbours are used.
     staging: Option<wgpu::Buffer>,
+    /// Bytes of the labels in it, 0 without them.
+    label_bytes: u64,
 }
 
 pub(super) struct Card<'a> {
@@ -406,7 +433,8 @@ impl<'a> Card<'a> {
     }
 
     fn work(&mut self, any: &mut bool) -> Result<()> {
-        let most = if self.parts.second.is_some() { IN_FLIGHT_SECOND } else { IN_FLIGHT };
+        let wanted = self.shared.p.tiles_at_a_time();
+        let most = if self.parts.second.is_some() { wanted.min(IN_FLIGHT_SECOND) } else { wanted };
         loop {
             while self.flights.len() < most
                 && let Some(tile) = self.shared.next()
@@ -448,7 +476,7 @@ impl<'a> Card<'a> {
 
     /// Record all work of a tile and hand it to the card.
     fn submit(&self, tile: VoxelBox) -> Result<Flight> {
-        let CardForest { device, queue, features, forest, second, classes, smooth, .. } = self.parts;
+        let CardForest { device, queue, features, forest, second, classes, smooth, changes, .. } = self.parts;
         let (set, volume, window) = (self.shared.p.features(), self.shared.request.volume, self.shared.p.window());
         let reach = self.shared.p.reach();
         // With smoothing: the votes are made for the tile and its neighbours.
@@ -466,8 +494,8 @@ impl<'a> Card<'a> {
         let validation = device.push_error_scope(wgpu::ErrorFilter::Validation);
         use wgpu::BufferUsages as U;
         let bytes = label_bytes(tile.size);
-        let buffer = |label, usage| device.create_buffer(&wgpu::BufferDescriptor { label: Some(label), size: bytes, usage, mapped_at_creation: false });
-        let labels = buffer("rvox scan labels", U::STORAGE | U::COPY_SRC | U::COPY_DST);
+        let buffer = |label, size, usage| device.create_buffer(&wgpu::BufferDescriptor { label: Some(label), size, usage, mapped_at_creation: false });
+        let labels = buffer("rvox scan labels", bytes, U::STORAGE | U::COPY_SRC | U::COPY_DST);
         let votes = smooth.as_ref().map(|_| {
             device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some("rvox scan votes"),
@@ -493,12 +521,27 @@ impl<'a> Card<'a> {
                 extent(tile.size),
             );
         }
+        // The first pass: with two passes its votes, else those that were smoothed.
+        let (made, first) = match made {
+            Ok(first) => (Ok(()), first),
+            Err(e) => (Err(e), None),
+        };
+        let of_first = first.as_ref().map(|(votes, at)| (votes, *at)).or(votes.as_ref().map(|v| (v, at)));
+        let counts = changes.as_ref().filter(|_| self.shared.changes.is_some()).zip(of_first).map(|(c, (votes, at))| c.count(&mut encoder, FirstPass { votes, at }, &labels, tile, self.shared.mask));
         // Back to the processor only when somebody there needs them.
-        let staging = (self.to_file.is_some() || !self.shows).then(|| buffer("rvox scan readback", U::COPY_DST | U::MAP_READ));
+        let label_bytes = if self.to_file.is_some() || self.shared.request.show.is_some() && !self.shows { bytes } else { 0 };
+        let count_bytes = if counts.is_some() { count_bytes(*classes, tile.size) } else { 0 };
+        let staging = (label_bytes + count_bytes > 0).then(|| buffer("rvox scan readback", label_bytes + count_bytes, U::COPY_DST | U::MAP_READ));
         if let Some(staging) = &staging {
-            encoder.copy_buffer_to_buffer(&labels, 0, staging, 0, bytes);
+            if label_bytes > 0 {
+                encoder.copy_buffer_to_buffer(&labels, 0, staging, 0, bytes);
+            }
+            if let Some(counts) = &counts {
+                encoder.copy_buffer_to_buffer(counts, 0, staging, label_bytes, count_bytes);
+            }
         }
         queue.submit([encoder.finish()]);
+        self.parts.done_with(first);
         let state = Arc::new(AtomicU8::new(WORKING));
         let note = state.clone();
         match &staging {
@@ -508,7 +551,7 @@ impl<'a> Card<'a> {
         let e = [validation.pop(), memory.pop()].map(pollster::block_on).into_iter().flatten().next();
         match e {
             Some(e) => Err(Error::Gpu(format!("a tile of the scan could not be classified: {e}"))),
-            None => made.map(|()| Flight { tile, state, staging }),
+            None => made.map(|()| Flight { tile, state, staging, label_bytes }),
         }
     }
 
@@ -519,12 +562,19 @@ impl<'a> Card<'a> {
     /// Take the labels of a finished tile to the overlay of another card and to the file.
     fn deliver(&self, flight: &Flight) -> Result<()> {
         let Some(staging) = &flight.staging else { return Ok(()) };
+        if flight.label_bytes < staging.size() {
+            let data = staging.slice(flight.label_bytes..).get_mapped_range().map_err(|e| Error::Gpu(format!("could not map the counts: {e}")))?;
+            self.shared.count(|c| c.add_counts(flight.tile, &bytemuck::pod_collect_to_vec::<u8, u32>(&data)));
+        }
+        if flight.label_bytes == 0 {
+            return Ok(());
+        }
         let pitch = row_pitch(flight.tile.size[0]);
         if self.shared.mask.is_some() {
             return self.deliver_cut(flight, staging, pitch);
         }
         let labels = {
-            let data = staging.slice(..).get_mapped_range().map_err(|e| Error::Gpu(format!("could not map the labels: {e}")))?;
+            let data = staging.slice(..flight.label_bytes).get_mapped_range().map_err(|e| Error::Gpu(format!("could not map the labels: {e}")))?;
             if !self.shows
                 && let Some(show) = self.shared.request.show
                 && let Some(queue) = self.shared.p.main_queue()
@@ -543,7 +593,7 @@ impl<'a> Card<'a> {
     /// [`deliver`](Self::deliver) with a mask: its voxels are cut out first.
     fn deliver_cut(&self, flight: &Flight, staging: &wgpu::Buffer, pitch: u32) -> Result<()> {
         let mut labels = {
-            let data = staging.slice(..).get_mapped_range().map_err(|e| Error::Gpu(format!("could not map the labels: {e}")))?;
+            let data = staging.slice(..flight.label_bytes).get_mapped_range().map_err(|e| Error::Gpu(format!("could not map the labels: {e}")))?;
             block_of(flight.tile.size, &data, pitch)
         };
         staging.unmap();
@@ -574,11 +624,11 @@ impl<'a> Card<'a> {
         let around = [0, 1, 2].map(|a| p.features().halo()[a].saturating_add(p.reach()[a]).saturating_add(p.context_margin()[a]));
         let Some(value) = even_value(request.volume, tile, around) else { return Ok(false) };
         let known = self.shared.even.lock().ok().and_then(|m| m.get(&value).copied());
-        let label = match known {
+        let (label, first) = match known {
             Some(l) => l,
             None => {
                 let one = p.run(request.volume, VoxelBox::new(tile.origin, [1; 3]), self.shared.cancel, false)?;
-                let l = one.labels.data[0];
+                let l = (one.labels.data[0], one.first.map(|f| f.data[0]));
                 if let Ok(mut m) = self.shared.even.lock() {
                     m.insert(value, l);
                 }
@@ -587,6 +637,9 @@ impl<'a> Card<'a> {
         };
         let mut labels = Block { size: tile.size, data: vec![label; tile.voxels()] };
         self.shared.cut(tile, &mut labels)?;
+        if let Some(first) = first {
+            self.shared.count(|c| c.add_box(tile, &vec![first; tile.voxels()], &labels.data));
+        }
         if let Some(show) = request.show
             && let Some(queue) = p.main_queue()
         {

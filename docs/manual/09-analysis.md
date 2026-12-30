@@ -373,6 +373,7 @@ Click a scan name to open the scan. Then open the step that you want to work on.
 | <a id="scans.resolution"></a>**Resolution** | The voxels across the smallest object at load step 1. See [The resolution check](#resolution-check). |
 | <a id="scans.labels"></a>**Labels** | "yes" when you painted voxels on this scan. |
 | <a id="scans.result"></a>**Segmentation** | The classifier version of the stored result, and "current" or "older". |
+| <a id="scans.changed"></a>**Changed** | The share of the voxels whose class [Use the neighbours](#train.check.changed) changed in the stored result. The tooltip has the largest change. The column shows when a result has this number. |
 | <a id="scans.count"></a>**Count** | The number of particles of the saved result. A clump counts as its estimated number. |
 | <a id="scans.draft"></a>**draft** and a number, in **Count** | The count of a [draft](#count.draft): work on this scan that is not saved. |
 | <a id="scans.review"></a>**Review** | "not yet", the number of objects that wait, or "reviewed". |
@@ -911,11 +912,64 @@ When the classifier learned from the chosen scan, the program first trains a sec
 | <a id="train.check.table"></a>Table of classes | **Voxels** and **Strokes** that were tested. **Recall**: of the voxels painted as the class, the share that got the class. **Precision**: of the voxels that got the class, the share that was painted as it. |
 | <a id="train.check.confusion"></a>Table of answers | Each row is a painted class. Each column is the answer. The bold numbers are right answers. |
 
-A warning shows when a number rests on little: a class with fewer than 3 strokes or fewer than 100 voxels. "Out of date" shows when you painted, or changed the features or the classifier, after the check.
+A warning shows when a number rests on little: a class with fewer than 3 strokes or fewer than 100 voxels. A line also names a class that you painted only far from the other classes. "Far" is twice the largest feature size, or 16 voxels or more with a second pass. The classifier then never saw the class next to another one. Paint it there too. "Out of date" shows when you painted, or changed the features or the classifier, after the check.
 
-NOTE: The check still uses voxels that you chose. It does not tell how good the classifier is where you painted nothing. Look at the prediction on such places.
+NOTE: The check still uses voxels that you chose. It does not tell how good the classifier is where you painted nothing. Look at the prediction on such places. With [Use the neighbours](#train.neighbours), the step tells you when this is important: see [Changed by the neighbours](#train.check.changed).
 
 The title of a result names the setting of [Use the neighbours](#train.neighbours): **neighbours off**, **smoothed**, **second pass**, or **second pass and smoothed**. The check classifies with this setting. With a second pass, each training of the check trains both passes. **Score on this scan** then loads that scan, which takes longer.
+
+<a id="train.check.changed"></a>
+### Changed by the neighbours
+
+**In short:** **Smooth the result** and **Second pass** change the class of some voxels. The step **3 Check** shows how many, and which classes. It warns when many voxels changed at places that the check does not know.
+
+![One slice with the changed voxels in green between the hairs, and the same slice after four strokes in the gaps: the gaps are background again](img/09/check-changed.png)
+
+*Synthetic hairs with gaps. On the left, the second pass gave the gaps the class **Hair**. The green tint shows the changed voxels. The check said 100 % right, because nobody painted in a gap. On the right, after four strokes in the gaps and a new training.*
+
+**Details**
+
+![The part Changed by the neighbours in the step Check, with the changes of the slice, the warning and the button Paint here](img/09/check-changed-panel.png)
+
+*The warning says what changed, and how many checked voxels lie there.*
+
+The program compares two results for each voxel: the class after the first pass alone, and the class with the neighbours. The part shows when **Use the neighbours** is not **Off**.
+
+| Control or line | Function |
+|---|---|
+| **This slice** | The share of the voxels of the slice whose class changed. Below it are the three largest changes, for example "Background to Hair 15 %". |
+| <a id="train.check.changed.only"></a>A change in the list | A click tints only the voxels of this change. A second click tints all changed voxels again. |
+| <a id="train.check.changed.scan"></a>**Count the whole scan** | Counts the changes of the whole scan in the background. With **Only inside the mask**, it counts the voxels of the mask. |
+| <a id="train.check.changed.cancel"></a>**Cancel** | Stops this count. |
+| <a id="train.check.changed.covered"></a>**The check** | The number of checked voxels whose class changed. The check knows only these changes. |
+| <a id="train.check.changed.warning"></a>The warning | Many voxels changed, and the check says nothing about them. |
+| <a id="train.check.changed.paint"></a>**Paint here** | Opens **2 Train** with the brush on. The tint stays. |
+| <a id="train.check.changed.show"></a>**Show changed voxels** | Tints the changed voxels on the slices. The square beside it has the colour of the tint. |
+| <a id="train.check.changed.next"></a>**Next slice with many changes** | Goes to the next slice of this plane that has many changed voxels. It needs the count of the whole scan. |
+
+When the warning shows:
+
+1. Click **Show changed voxels** and look at the slice. Decide if the changed voxels have the correct class.
+2. Click **Paint here**. Paint the correct class at some of these places, where the classes meet.
+3. Click **Train now**.
+4. Open **3 Check** and click **Check held-out strokes** again.
+
+The warning goes when the change is gone, or when the check knows the change. In the second case, the number of the check tells you if the change is right.
+
+**The rule.** The program warns when one change is large and the check does not cover it.
+
+- A change is large when it has 5 % or more of the voxels. It is also large when it made 10 % or more of its new class, and has 0.5 % or more of all voxels.
+- The check covers a change when enough of the checked voxels made it. "Enough" is 15 % of the share that the change has in the slice or in the scan. Example: a change of 20 % of a slice needs 3 % of the checked voxels.
+
+A small change does not warn: smoothing takes out single voxels everywhere, also below your strokes. A large change that is right does not warn when you painted at such places.
+
+**After the check.** The check also compares a sample of the scan: 64 boxes of 64 voxels on a side. A small scan is compared completely. Its result has a line, for example "About 18 % of the scan changed". When the check covers the larger changes but not a smaller one, the warning names the smaller one. When the step is closed, its line shows both numbers: "97 % right · 31 % changed, not checked".
+
+**In stored results.** Each count with a classifier that uses the neighbours keeps the share of the changed voxels. The table [All scans](#scans) then has the column **Changed**, and **Compare** shows the share for each scan and in **Where the numbers come from**.
+
+NOTE: With a second pass, "first pass" means the 32 trees that give the votes for the second pass. The result of **Off** uses all 100 trees. Some voxels at the border of two classes can differ between the two.
+
+NOTE: The program does not know which class is right. A change without a warning can be wrong too.
 
 <a id="train.grey"></a>
 ### Grey-scale check

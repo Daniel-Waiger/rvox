@@ -1,0 +1,48 @@
+# An older installation on a small laptop: 6 GB of card memory, 16 GB of memory, 8 threads, on
+# battery, a drive that is nearly full. The settings of the user stay with "Keep my settings".
+# Then Load options stops at the hard limits. `large` is a scan of make_large_scan (3712 x 3712 x
+# 2511 voxels); it is loaded at 1/6 only.
+#
+#   cargo run --release -p rvox-app --example make_large_scan -- <folder>
+#   RVOX_SYSTEM_CHECK=existing RVOX_CACHE_DIR=out/laptop/cache RVOX_LARGE_SCAN=<folder> \
+#   RVOX_FAKE_SYSTEM="card=6 cards=1 memory=16 threads=8 power=battery laptop=yes side=2048 disk-free=18 speed=12" \
+#     rvox --tour docs/dev/tours/system-check-laptop.tour --tour-out out/laptop
+
+window 1600 900
+wait target system.keep timeout=60
+move win:0.5,0.044
+wait 0.5
+shot lap-01-offer caption=off cursor=off
+shot m07-system-check-laptop crop=region.window.system-check pad=8 caption=off cursor=off
+click system.keep
+wait gone system.keep timeout=5
+# Nothing changed: 4.0 GB is still the budget.
+load-options step=6 cache=off
+open ${RVOX_LARGE_SCAN}
+wait loaded timeout=600
+load-options step=auto
+show load-options
+wait target load.outcome
+move win:0.5,0.044
+wait 1.5
+shot lap-02-load-options caption=off cursor=off
+shot m01-load-limits crop=region.window.load-options pad=12 caption=off cursor=off
+# The list has no full resolution to click: the entry is grey.
+click load.decimation
+wait 0.4
+shot lap-03-steps crop=region.window.load-options pad=60 caption=off cursor=off
+close-menu
+wait 0.3
+# A budget far above the computer: the control stops and says why.
+double-click load.memory
+wait 0.2
+key Ctrl+A
+type "900"
+key Enter
+move win:0.5,0.044
+wait 0.6
+shot lap-04-budget-hard crop=region.window.load-options pad=12 caption=off cursor=off
+click load.recommended
+move win:0.5,0.044
+wait 0.6
+shot lap-05-recommended crop=region.window.load-options pad=12 caption=off cursor=off

@@ -192,6 +192,13 @@ impl ObjectTable {
         self.summary.smoothing = radius;
     }
 
+    /// What the neighbours changed ([`ResultSummary::changed`] and
+    /// [`ResultSummary::changed_most`]).
+    pub fn set_changed(&mut self, share: Option<f64>, most: &str) {
+        self.summary.changed = share.filter(|s| s.is_finite());
+        self.summary.changed_most = most.to_string();
+    }
+
     /// Surface area of the specimen in square millimetres. A value that is not a number or
     /// is negative is stored as "unknown".
     pub fn set_surface_mm2(&mut self, area: Option<f64>) {
@@ -389,6 +396,8 @@ impl ObjectTable {
         summary.counted_class = stored.counted_class.clone();
         summary.smoothing = stored.smoothing;
         summary.second_pass = stored.second_pass;
+        summary.changed = stored.changed;
+        summary.changed_most = stored.changed_most.clone();
         // Numbers with decimals are compared with a small slack: JSON reading can change the
         // last digit.
         let mean_differs = match (summary.mean_diameter_um, stored.mean_diameter_um) {
@@ -412,9 +421,11 @@ impl ObjectTable {
         let checked = self.summary.checked;
         let counted_class = std::mem::take(&mut self.summary.counted_class);
         let (second_pass, smoothing) = (self.summary.second_pass, self.summary.smoothing);
+        let (changed, most) = (self.summary.changed, std::mem::take(&mut self.summary.changed_most));
         self.summary = summarize(&self.objects, method, self.summary.single_volume_um3, self.summary.surface_mm2);
         self.summary.checked = checked;
         self.summary.counted_class = counted_class;
         self.set_neighbours(second_pass, smoothing);
+        self.set_changed(changed, &most);
     }
 }

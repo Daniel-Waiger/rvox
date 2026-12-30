@@ -171,7 +171,7 @@ mod tests {
         }
         let own = a.iter().map(|&q| if q > 127 { 1 } else { 2 }).collect();
         let b: Vec<u8> = a.iter().map(|&q| 255 - q).collect();
-        Votes { at, classes: 2, own, votes: [a, b].concat() }
+        Votes { at, classes: 2, own, first: None, votes: [a, b].concat() }
     }
 
     #[test]

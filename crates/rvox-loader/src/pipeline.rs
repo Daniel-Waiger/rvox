@@ -49,7 +49,7 @@ fn make_pool(threads: usize) -> Result<ThreadPool> {
 // Voxel abstraction so the pass is written once for u8 and u16
 // ---------------------------------------------------------------------------
 
-trait Voxel: Copy + Default + Send + Sync + 'static {
+trait Voxel: Copy + Default + Send + Sync + bytemuck::Zeroable + 'static {
     const TYPE: VoxelType;
     /// Histogram scratch owned by one worker.
     type Work: Default + Send;
@@ -228,9 +228,18 @@ fn run_pass<T: Voxel>(
     let nbins = T::TYPE.max_value() as usize + 1;
     let file_bytes = roi.dims().slice_len() as u64 * T::TYPE.bytes() as u64;
 
-    // vec![0; n] is a calloc: the OS hands out lazily zeroed pages that are
-    // first touched (in parallel) by the workers writing their slices.
-    let mut out: Vec<T> = vec![T::default(); od.voxels()];
+    // This is a calloc: the OS hands out lazily zeroed pages that are first touched (in
+    // parallel) by the workers writing their slices. `vec![0; n]` would end the program when the
+    // computer has not enough memory.
+    let mut out: Vec<T> = bytemuck::allocation::try_zeroed_vec(od.voxels()).map_err(|()| {
+        Error::other(format!(
+            "there is not enough free memory for {} x {} x {} voxels ({:.1} GB). Choose a larger decimation step or a region of interest in Load options",
+            od.x,
+            od.y,
+            od.z,
+            (od.voxels() * T::TYPE.bytes()) as f64 / (1u64 << 30) as f64
+        ))
+    })?;
     let first_err: Mutex<Option<Error>> = Mutex::new(None);
     let stop = AtomicBool::new(false);
     let next = AtomicUsize::new(0);

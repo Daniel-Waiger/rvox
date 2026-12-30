@@ -1,6 +1,7 @@
 //! The training panel: what the classifier was trained on, how good it looks, and the buttons to
 //! use it.
 
+use crate::changed::ChangedAction;
 use crate::check::CheckView;
 use crate::common::{Icon, RunView, counted, field, finite_or, hint, icon, run_row, short, warning_box};
 use egui::{Color32, Ui};
@@ -123,6 +124,8 @@ pub enum TrainingAction {
     ScoreScan,
     /// Stop the running check.
     CancelCheck,
+    /// The part "Changed by the neighbours" of the step Check.
+    Changed(ChangedAction),
     /// Train and predict only inside the mask, or in the whole scan.
     OnlyInside(bool),
     /// "Use the neighbours": an entry of the list was chosen.
