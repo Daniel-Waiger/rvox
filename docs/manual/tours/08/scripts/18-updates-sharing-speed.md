@@ -1,8 +1,10 @@
-# Tutorial 13: Updates, sharing and speed
+# Tutorial 18: Updates, sharing and speed
 
-Length: 2:14 minutes (recorded). Data: project `particle_study` after Tutorial 12 (12 scans). Recording tour: `13-updates-sharing-speed.tour`.
+Length target: 2:20 (at most 5:00). The waits of the draft tour add up to about 2:10. Data: project `particle_study`. Tour: `../18-updates-sharing-speed.tour`.
 
-## What this tutorial shows
+## What this tutorial is going to discuss
+
+This tutorial is for a group that shares projects, and for the person who installs the program.
 
 Opening card, 8 seconds. The title is the name of the tutorial. The lines are:
 
@@ -12,45 +14,46 @@ Opening card, 8 seconds. The title is the name of the tutorial. The lines are:
 
 ## Before you start
 
-Do Tutorial 5 first for the part about projects.
+State at the start: the project after Tutorial 17, held open by a second program. Watch tutorial 7 first.
 
 ## Scenes
 
-Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view. The captions are final.
+Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 
-| No. | Action | Caption on the screen | Wait until you see | Seconds |
+| No. | Action | Caption on the screen | The viewer must see | Seconds |
 |---|---|---|---|---|
-| 1 | Two programs on one project. The dialog **The project is in use** is open. | Two persons can use one project on a shared folder, but only one can change it at a time. | The dialog with user, computer and time. | 9 |
-| 2 | Highlight the names. | The dialog says who has the project open, on which computer, and since when. | user, workstation. | 7 |
-| 3 | Click **Open read-only**. | Click Open read-only to look at the project. | The project opens. | 5 |
-| 4 | Tab **Datasets**. Move to **Run on all 12...**. | You can open scans, compare and export. Controls that change the project are grey. | A tooltip with the reason. | 9 |
-| 5 | No action. | To change the project, the other person closes it. Then open it again. | **Read-only: nothing can be changed.** | 7 |
-| 6 | Click **Project**, then **Close project**. | After a crash, the lock ends by itself: at once on the same computer, else after 1 hour. | The start window. | 9 |
+| 1 | The dialog **The project is in use** is open. | Two people share a folder. Only one can change a project. | The dialog. | 8 |
+| 2 | Highlight the names. | The dialog says who has it open, where, and since when. | user, workstation. | 7 |
+| 3 | Click **Open read-only**. | Click Open read-only to look at the project. | The project opens. | 6 |
+| 4 | Tab **Analysis**, **All scans**, point at **Run on all**. | Open, compare and export work. Changing controls are grey. | A tooltip with the reason. | 10 |
+| 5 | Highlight the line about read-only. | To change it, the other person closes it first. | **Read-only: nothing can be changed.** | 7 |
+| 6 | **Project** > **Close project**. | After a crash the lock ends by itself. (then) At once on the same computer, else after one hour. | The start page. | 12 |
 | 7 | Click **Help**. | Now the updates. Click Help. | The menu. | 4 |
-| 8 | Highlight **Check for updates...**. | RVox looks for a new version once a day. You can also click Check for updates. | The entry. | 8 |
-| 9 | No action. | RVox shows what changed before it installs. It keeps the version that you had. | No change. | 7 |
-| 10 | Click **What's new...**. | What's new lists the changes of each version. It needs no network. | The window **What's new**. | 8 |
-| 11 | Close the window. Click **Help**. Highlight **Go back to the previous version...**. | After an update, this entry brings the old version back. | The entry is grey: no update was made here. | 8 |
-| 12 | Click away. Show a title card: "rvox diagnostics --benchmark". | For speed, open a command window and type this command. It needs less than a minute. | The title card. | 9 |
-| 13 | Title card with the result: "Run over a whole scan: 822 million voxels per second on 2 cards". | Look at the line Run over a whole scan. It says how many voxels get a class in one second. | The title card. | 9 |
-| 14 | No action. | Example: a scan with 1000 million voxels then needs a little more than 1 second. | The title card. | 8 |
+| 8 | Highlight **Check for updates...**. | RVox looks for new versions once a day. (then) Or click Check for updates. | The entry. | 7 |
+| 9 | No action. | It shows the changes before it installs, and keeps yours. | The menu. | 7 |
+| 10 | Click **What's new...**. | What's new lists the changes of each version, offline. | The window. | 9 |
+| 11 | **Close**, **Help**, highlight **Go back...**. | After an update, this entry brings the old version back. | The entry is grey. | 10 |
+| 12 | `Esc`, title card with the command. | (title card) rvox diagnostics --benchmark | The card. | 10 |
+| 13 | Title card with a result. | (title card) 822 million voxels per second | The card. | 9 |
+| 14 | Title card with an example. | (title card) 1000 million voxels: a little over 1 second | The card. | 8 |
 
 ## Closing card
 
-7 seconds. Title: "You can update without risk, share a project, and test a computer." Second line: "Next: the user manual, chapter 9"
+7 seconds. Title: "You can update safely, share a project, and test a computer." Second line: "Next: the user manual, chapter 9"
 
-## Numbers and settings
+## Numbers
 
-| What | Value |
-|---|---|
-| Names in the dialog | USERNAME=user, COMPUTERNAME=workstation for both programs |
-| Benchmark on the test computer | 1 card 533, 2 cards 822 million voxels per second (synthetic data, 384 x 384 x 384) |
+"From the last recording" means the 0.3.0 videos. Read each number again in the new take.
+
+| What | Value | Mark |
+|---|---|---|
+| Lock ends on another computer | after 1 hour | from the manual |
+| Speed test | 822 million voxels per second on 2 cards | to measure: run it again with the released program |
 
 ## Notes for the recorder
 
-- `make.sh` starts `docs/dev/tours/analysis-lock-hold.tour` first, and this tour a few seconds later, both with the same project.
-- A title card covers the captions. So scenes 12 to 14 are title cards: the large line is the command or the result, and the caption text is below it.
-- The dialog shows the file name of the project. Use `particle_study.rvoxproj`.
-- Do not show **Tools** > **Diagnostics...** or the folder of the project: they show folders and a user name.
-- The window that offers a new version cannot be shown while `RVOX_NO_UPDATE` is set (FINDINGS.md, F8).
-- The command window cannot be recorded by a tour. Use title cards.
+- `make.sh` starts `docs/dev/tours/analysis-lock-hold.tour` first. It holds the project for 150 seconds: this tour must start within a few seconds.
+- Set `USERNAME=user` and `COMPUTERNAME=workstation` for both programs.
+- The command window cannot be recorded. Use title cards.
+- The window that offers a new version cannot show while `RVOX_NO_UPDATE` is set.
+- The tour has 0 UNVERIFIED comments. `../RECORDING.md` lists them.

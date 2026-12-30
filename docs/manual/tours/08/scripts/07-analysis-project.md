@@ -1,64 +1,68 @@
-# Tutorial 5: Make an analysis project
+# Tutorial 7: Make an analysis project
 
-Length: 2:43 minutes by the scenes, 3:03 minutes as recorded. Data: `specimen_03`, `specimen_04`, `specimen_05`. Trial tour: `trial/05.tour`.
+Length target: 3:10 (at most 5:00). The waits of the draft tour add up to about 3:03. Data: `specimen_03`, `specimen_04`, `specimen_05`. Tour: `../07-analysis-project.tour`.
 
-## What this tutorial shows
+## What this tutorial is going to discuss
+
+The tab **Analysis** counts objects and compares groups. It works in six numbered steps. Before the first step you make a project, and you check that your scans can show your objects.
 
 Opening card, 8 seconds. The title is the name of the tutorial. The lines are:
 
 - What a project is and when you need one
+- The six steps of the Analysis tab
 - Check if a scan can show your objects
 - Plan the number of specimens
-- Make the project
 
 ## Before you start
 
-You need the folders of your scans. Reconstruct all of them with the same settings.
+State at the start: no project; the three scans are in `RVOX_ANALYSIS_ADD_SCAN`. Watch tutorial 1 first.
 
 ## Scenes
 
-Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view. The captions are final.
+Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 
-| No. | Action | Caption on the screen | Wait until you see | Seconds |
+| No. | Action | Caption on the screen | The viewer must see | Seconds |
 |---|---|---|---|---|
-| 1 | The empty start window. | You want to count small particles on a specimen. For that you make an analysis project. | The start window. | 7 |
-| 2 | No action. | A project holds scans, their groups, the classifiers and the results. It does not copy or change a scan. | No change. | 9 |
-| 3 | Click **Project**, then **New project...**. | Click Project, then New project. | The window **New analysis project** with three scans in the list. | 5 |
-| 4 | Click **Name**. Type `particle_study`. Click **Folder**. Type a folder. | Type a name. Choose a folder for the project files. | Both fields are filled. | 9 |
-| 5 | Highlight **Add scans...** and the list. | Click Add scans and select the scan folders. Here three scans are in the list. | specimen_03, specimen_04 and specimen_05, 6.68 µm. | 8 |
-| 6 | No action. | These are three regions of one real scan, at full resolution: 6.68 µm for each voxel. | No change. | 8 |
-| 7 | Highlight the title **Can these scans show what you want to count?**. | Now the important question: can these scans show the particles that you want to count? | The resolution table. | 8 |
-| 8 | Click the diameter field. Type `20`. Press `Enter`. | Type the diameter of the smallest particle. Try 20 µm first. | **Too coarse** in all three rows. 3 voxels across. | 7 |
-| 9 | Point at the first picture below the table. | A particle of 20 µm is only 3 voxels wide here. It is a few grey squares, like noise. | The three pictures. | 8 |
-| 10 | Type `60` in the field. Press `Enter`. | Type 60. Now 9 voxels lie across the particle. The first row says Good. | **Good** in the first row. | 7 |
-| 11 | Type `40` in the field. Press `Enter`. | Many of our particles are smaller. Type 40: 6 voxels, and the answer is Count only. | **Count only: touching objects and sizes are not reliable** in the first row. | 9 |
-| 12 | Highlight the first row. | Count only is a warning. You can count such particles, but do not trust their sizes. | The first row. | 8 |
-| 13 | Highlight the row x2. | Load step 2 keeps each second voxel. Then 3 voxels are left: too coarse. Keep load step 1. | **Too coarse** in the row x2. | 9 |
-| 14 | Highlight the formula. | The rule: diameter divided by voxel size and load step. Below 4 voxels, do not count. | 40 ÷ (6.68 × 1) = 6. | 8 |
-| 15 | Click **Planned specimens in each group**. Type `1, 1`. | Type how many specimens you plan for each group. One and one is too few. | An amber warning: a result below 0.05 is impossible. | 9 |
-| 16 | Type `6, 6` in place of it. | With 6 and 6 a test can give a small p-value. Plan this before you scan. | The warning is gone. | 8 |
-| 17 | Click **Create project**. | Click Create project. | The tab **Datasets** with three rows. | 4 |
-| 18 | Highlight the table, then the project tree at the left. | The Datasets tab shows the state of each scan. The tree at the left opens a scan with a click. | Three rows, **6 across**, no result. | 10 |
-| 19 | Highlight the marks **L**, **S**, **R** in the tree. | L: you painted. S: there is a result. R: you reviewed the count. | The legend. | 7 |
+| 1 | Click the tab **Analysis**. | To count objects in many scans, open the Analysis tab. | The start page. | 5 |
+| 2 | Highlight the three buttons. | Without a project you can try the steps on one scan. (then) A project keeps your scans, groups, classifiers and results. | The start page. | 10 |
+| 3 | No action. | A project never copies or changes a scan. | No change. | 5 |
+| 4 | Click **New project...**. | Click New project. | The window **New analysis project** with three scans. | 6 |
+| 5 | Type the name and the folder. | Type a name. Choose a folder for the project files. | Both fields filled. | 10 |
+| 6 | Highlight **Add scans...** and the list. | Add scans lists the scan folders. Here three are listed. | Three scans. | 8 |
+| 7 | No action. | These are three regions of one real scan. (then) Each voxel is 6.68 µm wide, at full resolution. | No change. | 8 |
+| 8 | Highlight the question above the table. | Can these scans show the particles that you want? | The resolution table. | 7 |
+| 9 | Type 20 in the diameter field. | Type the smallest particle diameter. Try 20 µm first. | **Too coarse** in all rows. | 9 |
+| 10 | Point at the first small picture. | Three voxels across: the particle looks like noise. | A few grey squares. | 8 |
+| 11 | Type 60. | Type 60. Nine voxels lie across, and the answer is Good. | **Good**. | 9 |
+| 12 | Type 40. | Our particles are smaller. Type 40: six voxels. | **Count only**. | 10 |
+| 13 | Highlight the verdict. | Count only means: count them, but do not trust sizes. | The first row. | 7 |
+| 14 | Highlight the formula. | Diameter divided by voxel size. Below four, do not count. | 40 ÷ (6.68 × 1) = 6. | 8 |
+| 15 | Type `1, 1` in **Planned specimens**. | Type your planned specimens per group. One each is too few. | An amber warning. | 10 |
+| 16 | Type `6, 6`. | With six each, a test can give a small p-value. (then) Plan this before you scan the specimens. | No warning. | 12 |
+| 17 | Click **Create project**. | Click Create project. | The table **All scans**. | 7 |
+| 18 | No action. | All scans shows each scan and its state. | The table with three rows and the project line. | 5 |
+| 19 | Highlight the project line and the marks. | The project line opens a scan with one click. (then) L: painted. S: has a result. R: reviewed. | The legend **L**, **S**, **R**. | 11 |
+| 20 | Click the project line to fold it, then point at the six steps. | Then follow the steps: Mask, Train, Check, Count, Review, Compare. | The steps 1 to 6. | 12 |
 
 ## Closing card
 
-7 seconds. Title: "You know if your scans can show your particles, and you have a project." Second line: "Next: Tutorial 6, Train a classifier"
+7 seconds. Title: "You know if your scans can show your particles, and you have a project." Second line: "Next: Tutorial 8, Mask and count"
 
-## Numbers and settings
+## Numbers
 
-| What | Value |
-|---|---|
-| Name | particle_study |
-| Diameters | 20 µm, 60 µm, then 40 µm. The project keeps 40 µm. |
-| Planned specimens | `1, 1`, then `6, 6` |
+"From the last recording" means the 0.3.0 videos. Read each number again in the new take.
+
+| What | Value | Mark |
+|---|---|---|
+| Name | particle_study |  |
+| Diameters | 20, 60, then 40 µm; the project keeps 40 | from the last recording |
+| Planned specimens | `1, 1`, then `6, 6` | from the last recording |
+| Voxels across at 40 µm | 6 | from the last recording |
 
 ## Notes for the recorder
 
-- `RVOX_ANALYSIS_ADD_SCAN` puts the three scans into the list before the video starts: the file window cannot be recorded.
-- The window and the section **Project** show the full folder of the project. Use a neutral folder.
-- The window becomes taller when the warning shows. The controls below it move.
-- The recording tour is `../05-analysis-project.tour`. The captions are at the bottom; only scene 17 has its
-  caption at the top, because the button **Create project** is low in the window.
-- The section **Project** is closed from scene 18 on.
-- The last value must be 40: Tutorials 6 to 10 use the limits that come from it.
+- `RVOX_ANALYSIS_ADD_SCAN` puts the three scans into the list: the file window cannot be recorded.
+- The window shows the full folder of the project. Use the neutral work folder.
+- The last diameter must be 40: the later tutorials use the limits that come from it.
+- Keep the project after this tutorial (`after07`).
+- The tour has 2 UNVERIFIED comments. `../RECORDING.md` lists them.

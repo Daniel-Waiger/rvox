@@ -1,8 +1,10 @@
 # Tutorial 1: Look at a dataset
 
-Length: 2:31 minutes. Data: `specimen_01`. Trial tour: `trial/01.tour`.
+Length target: 2:45 (at most 5:00). The waits of the draft tour add up to about 2:43. Data: `specimen_01`. Tour: `../01-look-at-a-dataset.tour`.
 
-## What this tutorial shows
+## What this tutorial is going to discuss
+
+The window has three tabs. This tutorial uses the first two, **3D view** and **Slices**, to look at one scan. You change only the picture. The data on the disk stays the same.
 
 Opening card, 8 seconds. The title is the name of the tutorial. The lines are:
 
@@ -14,49 +16,53 @@ Opening card, 8 seconds. The title is the name of the tutorial. The lines are:
 
 ## Before you start
 
-You need a folder with the slices of a scan. The example folder has 439 slices.
+State at the start: none (the program has just started). No tutorial comes before this one.
 
 ## Scenes
 
-Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view. The captions are final.
+Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 
-| No. | Action | Caption on the screen | Wait until you see | Seconds |
+| No. | Action | Caption on the screen | The viewer must see | Seconds |
 |---|---|---|---|---|
-| 1 | Click **File**. Highlight **Open folder...**. Close the menu, then open the dataset with the tour command `open`. | Click File, then Open folder. Choose the folder that holds the slices. | The menu is open, then closed. | 6 |
-| 2 | No action. | The example is a real scan at a quarter of its resolution: 14.17 µm for each voxel, not 3.54 µm. | The 3D view shows a grey block in a box. The status bar says **Loaded specimen_01_rec**. | 8 |
-| 3 | Highlight **Dimensions**, then **Voxel size** in the section **Dataset**. | Read the Dataset section. Voxel size is the edge of one voxel. Sizes in µm depend on it. | **Dimensions** 712 x 712 x 439 voxels, **Voxel size** 14.17 µm. | 8 |
-| 4 | Click the header **Dataset**. | Click the header of a section to close it. | The other sections move up. | 4 |
-| 5 | Left drag in the 3D view, then right drag, then turn the wheel 3 notches. | Left drag turns the volume. Right drag moves it. The wheel zooms. | The volume turns, moves and becomes larger. | 9 |
-| 6 | Double-click the 3D view. | Double-click the view to fit the volume again. | The whole box is visible. | 5 |
-| 7 | Click the **Mode** list (**Composite**), then **Max intensity (MIP)**. | Click the Mode list. Max intensity shows the brightest voxel on each line of sight. | The specimen is white and transparent, as on an X-ray picture. | 8 |
-| 8 | Click the list again, then **Composite**. | Choose Composite again. It uses colour, opacity and light. | The grey block is back. | 5 |
-| 9 | Click the header **Render** to close it. Click **Presets**, then **Hot metal**. | Click Presets, then Hot metal. A preset sets colour and opacity for each grey value. | The specimen is yellow and orange, with a red haze around it. | 7 |
-| 10 | Click the first **Window** field of **Transfer function** (it shows 1). Type `30`. Press `Enter`. | The haze is the container and noise. Click the first Window value, type 30, press Enter. | The haze is gone. The specimen stands free. | 9 |
-| 11 | No action. | The window hides grey values. It does not change the data. | No change. | 5 |
-| 12 | Click the header **Transfer function** to close it. Click **Bottom** in the section **Camera**. | Click Bottom in the Camera section for a view from below. | The view from below. | 6 |
-| 13 | Click **Iso**. Click the header **Clipping**. | Click Iso. Then open the Clipping section. | The box in the standard view. The three clipping lines show 0.000 and 1.000. | 6 |
-| 14 | Hold `Shift`. Drag the top face from the point (0.5, 0.4) to (0.5, 0.6) of the 3D view. Release. | Hold Shift and drag the top face of the box down. This cuts into the volume. | The inside of the specimen is visible. **Z** max is about 0.4. | 8 |
-| 15 | Highlight the **Z (slices)** line. | The bright yellow part inside is denser. The Clipping section shows the position of the cut. | The dense structure is yellow. | 7 |
-| 16 | Click **Reset box**. | Click Reset box to remove the cut. | The whole specimen is back. | 4 |
-| 17 | Click the tab **Slice view**. | Click Slice view. It shows one flat slice of the volume. | Slice XY 219. | 6 |
-| 18 | Turn the wheel 8 notches towards you over the slice image. Then drag the **Slice** slider to the left. | Turn the wheel to change the slice. Drag the slider to go further. | The slice number changes. | 7 |
-| 19 | Click **XZ**. | XZ is another direction through the same volume. | A slice in the XZ plane. | 5 |
-| 20 | Click **Ortho**. | Ortho shows the three directions together. | Three panes and the read-out **Crosshair**. | 5 |
-| 21 | Drag in the XY pane from (0.35, 0.5) to (0.6, 0.4). | Drag in one pane. The other two panes follow the crosshair. | The other panes change while the pointer moves. | 8 |
+| 1 | Open **File**, highlight **Open folder...**, close the menu, then open the dataset with `open`. | Click File, then Open folder. Choose the folder with the slices. | The menu, then the specimen in the 3D view. | 6 |
+| 2 | No action. | This is a real scan, loaded at a quarter of its resolution. (then) Each voxel is 14.17 µm wide, not 3.54 µm. | The grey block in a box. The status bar names the dataset. | 10 |
+| 3 | Highlight the three tabs. | Three tabs: 3D view, Slices and Analysis. | **3D view**, **Slices**, **Analysis**. | 6 |
+| 4 | Highlight **Dimensions** and **Voxel size** in **Dataset**. | Read the Dataset section. All sizes in µm use the voxel size. | The numbers of the scan. | 7 |
+| 5 | Click the bar of **Dataset**. | Click the coloured bar of a section to fold it. | The sections below move up. | 4 |
+| 6 | Left drag, right drag, wheel. | Left drag turns the volume. Right drag moves it. The wheel zooms. | The volume turns, moves and grows. | 7 |
+| 7 | Double-click the 3D view. | Double-click the view to fit the volume again. | The whole box is in view again. | 6 |
+| 8 | Open the list **Mode** and choose **Max intensity (MIP)**. | Choose Max intensity: the brightest voxel on each line of sight. | A transparent, white specimen. | 9 |
+| 9 | Choose **Composite** again. | Choose Composite again. It uses colour, opacity and light. | The grey block is back. | 6 |
+| 10 | Fold **Render**. In **Colours**, open **Preset** and choose **Hot metal**. | In Colours, a preset sets colour and opacity for each grey value. | Orange specimen with a red haze. | 9 |
+| 11 | Click the first **Window** field of **Colours**, type 30, press `Enter`. | The haze is the container and noise. Set the Window start to 30. | The haze is gone. | 8 |
+| 12 | No action. | The window hides grey values. It does not change the data. | No change. | 5 |
+| 13 | Fold **Colours**. Open **Camera**, click **Bottom**. | Open the Camera section. Click Bottom for a view from below. | The view from below. | 8 |
+| 14 | Click **Iso**. Open **Clipping**. | Click Iso. Then open the Clipping section. | The standard view and the three clipping ranges. | 6 |
+| 15 | `Shift` + drag the top face of the box down. | Hold Shift and drag the top face down. This cuts in. | The inside of the specimen. | 8 |
+| 16 | Highlight **Z (slices)**. | A dense part shows bright. Clipping shows where the cut is. | The dense structure in yellow. | 6 |
+| 17 | Click **Reset box**. | Click Reset box to remove the cut. | The whole specimen. | 5 |
+| 18 | Click the tab **Slices**. | Click Slices. It shows one flat slice of the volume. | One flat slice. | 7 |
+| 19 | Wheel 8 notches, then drag the **Slice** slider. | Turn the wheel to change the slice. The slider goes further. | The slice number changes. | 7 |
+| 20 | Click **XZ**. | XZ is another direction through the same volume. | A slice in the XZ plane. | 6 |
+| 21 | Click **Ortho**. | Ortho shows the three directions together. | Three panes. | 6 |
+| 22 | Drag in the XY pane. | Drag in one pane. The other panes follow the crosshair. | The other panes follow the crosshair. | 8 |
 
 ## Closing card
 
-7 seconds. Title: "You can open a dataset, turn it, cut it, and look at its slices." Second line: "Next: Tutorial 2, Measure a structure"
+7 seconds. Title: "You can open a dataset, turn it, cut it, and look at its slices." Second line: "Next: Tutorial 2, Find your way"
 
-## Numbers and settings
+## Numbers
 
-| What | Value |
-|---|---|
-| Window, lower value | 30 of 255 (the same as 0.12 in the section **Render**) |
-| Preset | **Hot metal** |
-| Cut | `Shift` + drag in the view **Iso**, from (0.5, 0.4) to (0.5, 0.6) |
+"From the last recording" means the 0.3.0 videos. Read each number again in the new take.
+
+| What | Value | Mark |
+|---|---|---|
+| Volume | 712 x 712 x 439 voxels, 14.17 µm | from the last recording |
+| Window, lower value | 30 of 255 | from the last recording |
+| Cut | `Shift` + drag in the view **Iso**, (0.5, 0.4) to (0.5, 0.6) of the picture | to measure |
 
 ## Notes for the recorder
 
 - `Shift` + drag does not cut in the view **Bottom**: the face points to the viewer. Click **Iso** first.
-- The first **Window** field is `text[1]:"1"` while the section **Render** is closed.
+- The sections **Dataset**, **Render** and **Colours** are open at the start.
+- The tour has 2 UNVERIFIED comments. `../RECORDING.md` lists them.

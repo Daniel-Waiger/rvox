@@ -1,8 +1,10 @@
-# Tutorial 2: Measure a structure
+# Tutorial 3: Measure a structure
 
-Length: 2:28 minutes. Data: `specimen_01`. Trial tour: `trial/02.tour`.
+Length target: 2:35 (at most 5:00). The waits of the draft tour add up to about 2:29. Data: `specimen_01`. Tour: `../03-measure-a-structure.tour`.
 
-## What this tutorial shows
+## What this tutorial is going to discuss
+
+Measurements are made on flat slices, on the tab **Slices**. This tutorial measures one dense structure, first as a length and then as areas on several slices.
 
 Opening card, 8 seconds. The title is the name of the tutorial. The lines are:
 
@@ -13,47 +15,50 @@ Opening card, 8 seconds. The title is the name of the tutorial. The lines are:
 
 ## Before you start
 
-Do Tutorial 1 first. The dataset is open.
+State at the start: the specimen open on the **Slices** tab. Watch tutorial 1 first.
 
 ## Scenes
 
-Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view. The captions are final.
+Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 
-| No. | Action | Caption on the screen | Wait until you see | Seconds |
+| No. | Action | Caption on the screen | The viewer must see | Seconds |
 |---|---|---|---|---|
-| 1 | `open` before the recording. The tab **Slice view** is open. | The example is a real scan at a quarter of its resolution: 14.17 µm for each voxel, not 3.54 µm. | Slice XY 219. | 8 |
-| 2 | Click the slice number (219). Type `245`. Press `Enter`. | Click the slice number, type 245 and press Enter. | Slice 245. A large bright oval is at the left. | 6 |
-| 3 | Close the sections **Slice view**, **Classifier**, **Features** and **Training**. | Close the sections that you do not need. | **Measure** is at the top. | 4 |
-| 4 | Hold `Ctrl`. Turn the wheel 3 notches at (0.30, 0.34). | Hold Ctrl and turn the wheel to zoom to the bright structure. | The bright structure fills the pane. | 6 |
-| 5 | Click **Line**. Drag from (0.205, 0.34) to (0.46, 0.34). | Click Line. Drag across the structure. | Line 1 is in the list: 2.572 mm. | 8 |
-| 6 | Highlight the row of the list. | The list shows the length, the mean grey value, and the position in the scan. | **mean ± sd** and the xyz values are visible. | 7 |
-| 7 | Click **Magic wand**. | Click Magic wand. It selects the connected area with a similar grey value. | **Tolerance** 16 and **Smoothing** 0 px show. | 7 |
-| 8 | Click the **Tolerance** value. Type `18`. Press `Enter`. Click the **Smoothing** value. Type `5`. Press `Enter`. | Set Tolerance to 18 and Smoothing to 5. | **Tolerance** 18, **Smoothing** 5 px. | 8 |
-| 9 | No action. | Tolerance is how far a grey value can differ. Smoothing averages the noise before the comparison. | No change. | 8 |
-| 10 | Click at (0.36, 0.32). | Click inside the structure. | An outline goes around the bright oval. Area 5.546 mm². | 7 |
-| 11 | Point along the outline. | Compare the outline with the picture. When it runs into the next structure, use a lower Tolerance. | The outline follows the edge. | 8 |
-| 12 | Click the field **Label new measurements as**. Type `Dense`. Press `Enter`. | Type a label. New measurements get this name. | The field shows Dense. | 7 |
-| 13 | Turn the wheel 2 notches towards you. Click at (0.36, 0.32). Do this four times (slices 247, 249, 251, 253). | Go 2 slices further and click again. Do this on four slices. | Four new rows with the label Dense. | 18 |
-| 14 | Click **By label**. | Click By label. The program adds the areas of one label. | The group Dense: 4 measurements, the area and the volume. | 7 |
-| 15 | Highlight the volume of the group. | The volume is an estimate: it fills the space between the slices that you measured. | **volume** in mm³. | 8 |
-| 16 | No action. | It covers only these slices, not the whole structure. | No change. | 8 |
-| 17 | Highlight **Export CSV...**, then **Export summary CSV...**. | Export CSV saves each measurement. Export summary CSV saves the totals of each label. | Both buttons are visible. | 8 |
+| 1 | `open` before the recording, tab **Slices**. | This is a real scan, loaded at a quarter of its resolution. (then) Each voxel is 14.17 µm wide, not 3.54 µm. | Slice XY 219. | 9 |
+| 2 | Click the slice number, type 245, press `Enter`. | Click the slice number, type 245 and press Enter. | Slice 245 with a large bright oval. | 6 |
+| 3 | Fold **Slice view**. | Fold the section that you do not need. | **Measure** is at the top. | 3 |
+| 4 | `Ctrl` + wheel at the bright structure. | Hold Ctrl and turn the wheel to zoom in. | The structure fills the pane. | 6 |
+| 5 | Click **Line** and drag across the structure. | Click Line. Drag across the structure. | Line 1 in the list. | 7 |
+| 6 | Highlight the row. | The row gives length, mean grey value and position. | Length, mean grey value, position. | 7 |
+| 7 | Click **Magic wand**. | Magic wand selects a connected area with a similar grey value. | **Tolerance** and **Smoothing** show. | 7 |
+| 8 | Set **Tolerance** 18 and **Smoothing** 5. | Set Tolerance to 18 and Smoothing to 5. | The two values. | 8 |
+| 9 | No action. | Tolerance: how far a grey value can differ from your click. (then) Smoothing averages the noise before the comparison. | No change. | 9 |
+| 10 | Click inside the structure. | Click inside the structure. | An outline around the bright oval. | 7 |
+| 11 | Point along the outline. | Check the outline. If it spills out, lower the Tolerance. | The outline follows the edge. | 7 |
+| 12 | Type **Dense** in **Label new measurements as**. | Type a label. New measurements get this name. | The label field. | 7 |
+| 13 | Two slices further, click. Four times (247, 249, 251, 253). | Go two slices further and click again. Repeat four times. | Four new rows. | 22 |
+| 14 | Click **By label**. | Click By label. The program adds the areas of one label. | The group **Dense** with area and volume. | 6 |
+| 15 | Highlight the volume of the group. | The volume is an estimate between the slices that you measured. | A volume in mm³. | 8 |
+| 16 | No action. | It covers these slices only, not the whole structure. | No change. | 6 |
+| 17 | Highlight **Export CSV...** and **Export summary CSV...**. | Export CSV saves each measurement. The summary saves label totals. | Both buttons. | 8 |
 
 ## Closing card
 
-7 seconds. Title: "You can measure lengths, areas and a volume, and save them." Second line: "Next: Tutorial 3, Make a movie"
+7 seconds. Title: "You can measure lengths, areas and a volume, and save them." Second line: "Next: Tutorial 4, Cut out a part of a scan"
 
-## Numbers and settings
+## Numbers
 
-| What | Value |
-|---|---|
-| Slices | 245 (unlabelled), then 247, 249, 251, 253 |
-| Zoom | `Ctrl` + 3 notches at (0.30, 0.34) |
-| Wand | **Tolerance** 18, **Smoothing** 5 px, click at (0.36, 0.32) |
-| Label | Dense |
+"From the last recording" means the 0.3.0 videos. Read each number again in the new take.
+
+| What | Value | Mark |
+|---|---|---|
+| Slices | 245, then 247, 249, 251, 253 | from the last recording |
+| Line 1 | 2.572 mm | from the last recording |
+| Wand | Tolerance 18, Smoothing 5 px | from the last recording |
+| Area of the first outline | 5.546 mm² | from the last recording |
+| Volume of the label Dense | 0.5072 mm³ | from the last recording |
 
 ## Notes for the recorder
 
-- `slice.index` is the slider. Click the number (`text:"219"`), or the click moves the slider.
-- Do not go beyond slice 254. At 257 the wand runs into the structure next to it (seen in the trial).
-- A tolerance of 22 also runs out, on slice 235.
+- The points are fractions of the slice image, so the new panel width does not move them.
+- Do not go beyond slice 254. At 257 the wand runs into the structure next to it.
+- The tour has 3 UNVERIFIED comments. `../RECORDING.md` lists them.

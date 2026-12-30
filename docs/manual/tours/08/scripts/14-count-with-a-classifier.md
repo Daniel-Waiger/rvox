@@ -1,8 +1,10 @@
-# Tutorial 9: Count with a classifier
+# Tutorial 14: Count with a classifier
 
-Length: 3:56 minutes (recorded). Data: project `particle_study`, version 1 of Tutorial 6. Recording tour: `09-count-with-a-classifier.tour`.
+Length target: 4:30 (at most 5:00). The waits of the draft tour add up to about 3:21. Data: project `particle_study`, `specimen_03`. Tour: `../14-count-with-a-classifier.tour`.
 
-## What this tutorial shows
+## What this tutorial is going to discuss
+
+Step 4, **Count**, makes objects from the voxels of one class. A count is not an answer yet. The limits decide which objects count, and you must look at what was missed.
 
 Opening card, 8 seconds. The title is the name of the tutorial. The lines are:
 
@@ -13,53 +15,53 @@ Opening card, 8 seconds. The title is the name of the tutorial. The lines are:
 
 ## Before you start
 
-Do Tutorial 6 first. Classifier version 1 is saved.
+State at the start: the project after Tutorial 9. Watch tutorial 9 first.
 
 ## Scenes
 
-Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view. The captions are final.
+Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 
-| No. | Action | Caption on the screen | Wait until you see | Seconds |
+| No. | Action | Caption on the screen | The viewer must see | Seconds |
 |---|---|---|---|---|
-| 1 | Before the recording: specimen_03, tab **3D view**, view as in Tutorial 8, sections **Count** and **Review** open. | How many particles are there? Look and guess before the program counts. | The grey hairs. | 7 |
-| 2 | Highlight the row **Count the class**. | Count the class sets which voxels are the objects. Check it before you count. | **Count the class**: Particle. | 6 |
-| 3 | Click the list **Count the class**. Click **Particle**. | Open the list. It shows the classes of the classifier. Choose Particle, the class that you want to count. | The four classes; **Particle** is selected. | 9 |
-| 4 | Click **Count from the classifier result**. Wait 2 s. | Click Count from the classifier result. Each voxel gets a class. Then touching Particle voxels become one object. | **69 particles**. | 11 |
-| 5 | Highlight **Found by the program** and **Rejected**. | The program found 260 objects and rejected 221 of them. The limits decide which ones count. | 260 and 221. | 9 |
-| 6 | Highlight the histogram and the two white lines. | An object counts from 28 to 50 µm. These limits come from the 40 µm of the project. | Amber bars between the white lines. | 10 |
-| 7 | Click the second field of **One particle**. Type `90`. Press `Enter`. | Some of our particles are larger. Set the second limit to 90. | 28.0 to 90.0. **62 particles**. | 9 |
-| 8 | Click **Shape limits**. Point at the two histograms. | Shape limits take out objects that are not round, or long and thin. A piece of a hair is long and thin. | **sphericity at least** 0.60, **elongation at most** 2.50. | 11 |
-| 9 | Click **Shape limits** to close it. Click the tab **Slice view**. Slice 57, zoom 5 notches at (0.50, 0.42). | Is anything missed? Look at the small particle at the lower left of this slice. | A small spot with a pale core and a green edge. | 10 |
-| 10 | Point at the spot. | Only its core got the class Particle. The edge got the class Hair. So the object is too small, and the limit rejects it. | No change. | 10 |
-| 11 | Turn on **Paint**, radius 1.0. Click **Particle**. Paint the whole small particle. Set slice 160. Paint one more. | Paint Particle over two whole small particles. The program saw only large ones before. | 89 voxels of Particle. | 13 |
-| 12 | Click **Train now**. Set slice 57. | Click Train now. It trains one time, without Live update. | The whole small spot is yellow. | 8 |
-| 13 | Click **Save as v2**. Click the tab **3D view**. Click **Count from the classifier result**. Wait 2 s. | Save version 2 and count again. | **67 particles**, made with version 2. | 9 |
-| 14 | Highlight the large number. | 62 before, 67 now. The number changed only a little. Is the count better? | 67. | 7 |
-| 15 | Highlight the line **In 9 clumps**. | Look at the parts. Version 1 counted 39 objects. Version 2 counts 48. | **In 9 clumps**: 28 particles. | 9 |
-| 16 | No action. | The other 19 come from clumps. The program thinks that a large object is many small ones. | No change. | 8 |
-| 17 | No action. | A tool also marked the clear particles, from a list of bright spots: 42. A second look gave 53. | No change. | 10 |
-| 18 | No action. | Two looks, two numbers: some small bright spots are doubtful. This is normal for real data. | No change. | 9 |
-| 19 | No action. | Version 2 found 38 of the 42 clear ones. Version 1 found 30. Compare the places, not only the numbers. | No change. | 10 |
-| 20 | Highlight the amber line **Draft, not saved**. Click **Save result**. | The count is a draft until you save it. Click Save result. | The mark **S** of the scan is green. | 9 |
+| 1 | Before the recording: step **4 Count**, view set. | How many particles are there? Guess before the program counts. | The grey hairs. | 6 |
+| 2 | Highlight **Count the class**. | Count the class sets which voxels are the objects. | **Particle**. | 5 |
+| 3 | Open the list, choose **Particle**. | Open the list and choose Particle. | The four classes. | 9 |
+| 4 | Click **Count from the classifier result**. | Count from the classifier result. Each voxel gets a class. (then) Then touching Particle voxels become one object. | The number. | 12 |
+| 5 | Point at **Found by the program** and **Rejected**. | Many objects were found, and many were rejected by limits. | Two numbers. | 8 |
+| 6 | Point at the histogram. | An object counts when its size lies between the white lines. (then) The limits come from the 40 µm of the project. | Bars between the two white lines. | 13 |
+| 7 | Set the second limit to 90. | Some particles are larger. Set the second limit to 90. | A new number. | 10 |
+| 8 | Open **Advanced**, then **Shape limits**. | Shape limits reject objects that are long or not round. (then) A piece of a hair is long and thin. | Two histograms. | 15 |
+| 9 | Fold them. Step **2 Train**, slice 57, zoom. | Is anything missed? Look at a small particle on a slice. | A small spot with a pale core. | 10 |
+| 10 | Point at the spot. | Only its core is Particle. The edge got Hair. (then) So the object is too small, and the limit rejects it. | A yellow core with a green edge. | 12 |
+| 11 | **Paint**, brush small, two whole small particles. | Paint two whole small particles. So far it saw large ones. | Two new marks. | 12 |
+| 12 | Click **Train now**, slice 57. | Click Train now. It trains one time, without Live update. | The whole spot is yellow. | 10 |
+| 13 | **Save as v2**, step **4 Count**, count again. | Save version 2, then count again. | A new number. | 12 |
+| 14 | Highlight the number. | The number changed only a little. Is the count better? | The count. | 7 |
+| 15 | Highlight the lines below the number. | Look at the parts: single objects, and clumps. | **In n clumps**. | 8 |
+| 16 | Point at clumps in 3D. | A clump is a large object, counted as several particles. | No change. | 9 |
+| 17 | No action. | A tool marked the clear particles, not a person: 42. (then) A second look gave 53. Some spots are doubtful. | No change. | 12 |
+| 18 | No action. | Compare the places of the objects, not only the numbers. | No change. | 7 |
+| 19 | Click **Save result**. | A count is a draft until you click Save result. | The step line says saved. | 8 |
 
 ## Closing card
 
-7 seconds. Title: "The same number does not mean the same objects. Look at what was counted." Second line: "Next: Tutorial 10, Count all scans and review"
+7 seconds. Title: "The same number does not mean the same objects. Look at them." Second line: "Next: Tutorial 15, Count all scans and review"
 
-## Numbers and settings
+## Numbers
 
-| What | Value |
-|---|---|
-| Limits | 28 (from the project) and `90` µm |
-| New strokes, radius 1.0 | slice 57: Particle (0.425, 0.710) to (0.431, 0.722); slice 160: Particle (0.486, 0.352) to (0.492, 0.366) |
-| Results that must show | version 1: 69, then 62 (260 found, 221 rejected, 10 clumps with 33); version 2: 67 (876 found, 828 rejected, 9 clumps with 28) |
-| Objects counted | version 1: 29 + 10 clumps = 39; version 2: 39 + 9 clumps = 48 |
-| Marked particles | `reference/specimen_03.csv`: 42 clear; 53 in a second look |
+"From the last recording" means the 0.3.0 videos. Read each number again in the new take.
+
+| What | Value | Mark |
+|---|---|---|
+| Count with version 1, limits from the project / second limit 90 | 69, then 62 | from the last recording |
+| Found and rejected, version 1 | 260 and 221 | from the last recording |
+| Count with version 2 | 67 | from the last recording |
+| Marked particles | 42 clear; 53 in a second look (`reference/specimen_03.csv`) | from the last recording |
+| Marked particles found by each version | 30 and 38 of 42 | to measure |
 
 ## Notes for the recorder
 
-- A count needs about 1 second. Nothing is cut.
-- The histogram of the shape limits is low in the panel. Close **Review** or scroll.
-- Say that a tool marked the particles. Do not call these marks the right answer.
-- The colours of the objects show 1 to 2 seconds after the count.
-- The captions of scenes 8, 13 and 20 are at the top, so that they do not cover the control. The pointer rests in the project panel: at the lower right it opens a tooltip.
+- All counts change when a stroke paints another voxel. The captions state only the marked numbers, which do not change.
+- Highlights replace the old captions with counts. Add the counts to the captions only after the trial.
+- Keep the project after this tutorial (`after14`).
+- The tour has 4 UNVERIFIED comments. `../RECORDING.md` lists them.

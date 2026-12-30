@@ -1,62 +1,63 @@
-# Tutorial 8: The prediction in 3D
+# Tutorial 13: The prediction in 3D
 
-Length: 2:48 minutes by the scenes, 3:23 minutes as recorded. Data: project `particle_study`, version 1 of Tutorial 6. Trial tour: `trial/08.tour`.
+Length target: 3:40 (at most 5:00). The waits of the draft tour add up to about 3:12. Data: project `particle_study`, `specimen_03`. Tour: `../13-prediction-in-3d.tour`.
 
-## What this tutorial shows
+## What this tutorial is going to discuss
+
+The slices show the classes one slice at a time. **Show in 3D** gives every voxel of the scan a class. In 3D you see mistakes that are hard to find slice by slice.
 
 Opening card, 8 seconds. The title is the name of the tutorial. The lines are:
 
-- See the particles before the training
 - Colour the whole scan by class
 - Show one class only
+- Work on a part of a large scan
 - Export the class map and the masks
 
 ## Before you start
 
-Do Tutorial 6 first. Classifier version 1 is saved.
+State at the start: a copy of the project after Tutorial 9 (not kept). Watch tutorial 9 first.
 
 ## Scenes
 
-Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view. The captions are final.
+Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 
-| No. | Action | Caption on the screen | Wait until you see | Seconds |
+| No. | Action | Caption on the screen | The viewer must see | Seconds |
 |---|---|---|---|---|
-| 1 | Before the recording: specimen_03, tab **3D view**, `camera bottom`, `orbit 20 -20`, `zoom 1.7`, window 0.25 to 1, all sections closed but **Prediction**. | This is the hairy region in 3D. Particles sit between the hairs, but most of them are hard to see. | The grey hairs. | 8 |
-| 2 | Open **Render**. Set **Mode** to **Max intensity (MIP)**. | Set the mode to Max intensity. It shows the brightest voxel on each line of sight. | White spots on grey hairs, and the white wall. | 8 |
-| 3 | Point at some white spots. | Now you see the particles as white spots. In front of the white wall you cannot see them. | No change. | 9 |
-| 4 | Set **Mode** to **Composite**. Close **Render**. Click **Show prediction in 3D**. | Go back to Composite. Click Show prediction in 3D. Each voxel of the scan gets a class. | The box at the top left ends with **Colours: prediction** after less than 1 second. The hairs are green. | 10 |
-| 5 | Select **Show only the checked classes**. | Select Show only the checked classes. All other voxels are left out. | The legend says **Other voxels are left out**. | 8 |
-| 6 | Clear the check box **Specimen**, then the check box **Hair**. | Clear Specimen, then Hair. Only the class Particle is left. | Yellow pieces on black. | 9 |
-| 7 | Point at the large pieces. | The large pieces are particles. This is what the program will count. | No change. | 7 |
-| 8 | Point at the column of small pieces. | The column of very small pieces is not. These are bright places in the specimen wall. | No change. | 9 |
-| 9 | No action. | In 3D you see such mistakes at once. In the count, a size limit takes them out. | No change. | 8 |
-| 10 | Select **Specimen** and **Hair**. Open **Clipping**. Set **Z (slices)** max to 0.6, then min to 0.3. | Show all classes again. Set the clipping of Z to 0.3 and 0.6 to look inside. | A slab. The wall is blue, the hairs are green, one particle is yellow. | 12 |
-| 11 | Close **Clipping**. Click **Make the prediction again**. | With Only inside the clip box, the program works on this part only. Use it to test on a very large scan. | The line **Only the box ... has classes (30 % of the scan)**. | 10 |
-| 12 | Open **Clipping**. Click **Reset box**. Close it. Click **Make the prediction again**. | Reset the box and make the prediction of the whole scan again. | **Colours: prediction**, without the line about the box. | 9 |
-| 13 | Click **Export prediction...**. | Click Export prediction. | The window **Export prediction**. | 4 |
-| 14 | Highlight **Class map**. | Class map is one volume. Each voxel holds the number of its class, from 1 to 4. | The check box. | 8 |
-| 15 | Highlight **Masks**. | Masks are one volume for each class: 255 where the class is, 0 elsewhere. | The check box. | 8 |
-| 16 | Highlight **Format**. | TIFF slices open in most programs. NRRD is one file for each volume and keeps the voxel size. | Two choices, and the size: about 248 MB. | 9 |
-| 17 | Click **Choose folder and export...**. Wait 2 s. | Click Choose folder and export. The program makes a folder with the files and an info file. | The status bar: **Prediction exported** (1650 files). | 9 |
-| 18 | No action. | When you train again, this picture is not current. The section says so, and you make it again. | No change. | 8 |
+| 1 | Before the recording: tab **3D view**, view set. | This is the hairy region. Particles sit between the hairs. | The grey hairs. | 6 |
+| 2 | Open **Render**, **Mode** > **Max intensity (MIP)**. | Max intensity shows the brightest voxel on each line. | White spots. | 10 |
+| 3 | Point at spots and at the wall. | Particles show, but not in front of the white wall. | Spots; the white wall hides others. | 8 |
+| 4 | **Composite**, tab **Analysis**, step **2 Train**, **Show in 3D**. | Go back to Composite. Then open the Analysis tab. (then) Click Show in 3D. Each voxel of the scan gets a class. | **Colours: prediction**. | 17 |
+| 5 | Tick **Show only the checked classes**. | Show only the checked classes. Other voxels are left out. | Other voxels are left out. | 9 |
+| 6 | Clear **Specimen**, then **Hair**. | Clear Specimen and Hair. Only Particle is left. | Only Particle is left. | 10 |
+| 7 | Point at large pieces. | The large pieces are particles. These will be counted. | No change. | 8 |
+| 8 | Point at the column of small pieces. | Very small pieces in a column lie in the specimen wall. | No change. | 7 |
+| 9 | No action. | 3D shows such mistakes at once. A size limit removes them. | No change. | 7 |
+| 10 | Tick both classes. Tab **3D view**, **Clipping**, Z from 0.3 to 0.6. | Show all classes again. Then clip the volume on 3D view. (then) The colours are cut away together with the data. | A slab. | 21 |
+| 11 | Back to **Analysis**, click **Make the prediction again**. | Only inside the clip box: the program works on this part. (then) Use this to test quickly on a very large scan. | **Only the box ...**. | 16 |
+| 12 | **Reset box** on **3D view**, make the prediction again. | Reset the box and predict the whole scan again. | No line about the box. | 15 |
+| 13 | Click **Export prediction...**. | Click Export prediction. | The window. | 6 |
+| 14 | Highlight **Class map**. | Class map: one volume with the class number of each voxel. | The check box. | 7 |
+| 15 | Highlight **Masks**. | Masks: one volume per class, 255 inside and 0 outside. | The check box. | 7 |
+| 16 | Highlight **Format** and the size. | TIFF opens in most programs. NRRD keeps the voxel size. | **TIFF slices**, **NRRD files**. | 7 |
+| 17 | Click **Choose folder and export...**. | Choose a folder. An info file records how it was made. | The status bar. | 11 |
+| 18 | No action. | After new training the picture is not current. Make it again. | No change. | 7 |
 
 ## Closing card
 
-7 seconds. Title: "You can see one class in 3D, find mistakes there, and export masks." Second line: "Next: Tutorial 9, Count with a classifier"
+7 seconds. Title: "You can see one class in 3D, find mistakes, and export masks." Second line: "Next: Tutorial 14, Count with a classifier"
 
-## Numbers and settings
+## Numbers
 
-| What | Value |
-|---|---|
-| View | `camera bottom`, `orbit 20 -20`, `zoom 1.7`, window 0.25 to 1 |
-| Clipping | Z max `0.6` first, then Z min `0.3` |
-| Export | **Class map** and **Masks**, **TIFF slices** |
+"From the last recording" means the 0.3.0 videos. Read each number again in the new take.
+
+| What | Value | Mark |
+|---|---|---|
+| Time of the prediction | shown under **Current** | to measure |
+| Size of the export | about 248 MB in the old recording | to measure |
+| Part classified with the box | 30 % of the scan in the old recording | to measure |
 
 ## Notes for the recorder
 
-- The recording tour is `../08-prediction-in-3d.tour`. In scenes 3, 7 and 8 the pointer goes to places in
-  the 3D view that are given in window pixels. They belong to the view of scene 1.
-- The prediction needs 0.2 to 0.4 seconds. The fill is hardly visible.
-- Type Z max first. The fields are `text[3]:"1.000"` and `text[3]:"0.000"`.
-- `text:"Hair"` and `text:"Specimen"`: the first one is in the legend while the class is checked, the second one is the check box.
-- After the export the status bar shows the folder. Use a neutral export folder and delete the files after the recording.
+- `RVOX_PREDICTION_EXPORT` is an empty folder that exists, in the neutral work folder. Delete its files after the take.
+- The export is about 250 MB: a heavy write. Put the work folder on a disk that can take it.
+- The tour has 5 UNVERIFIED comments. `../RECORDING.md` lists them.

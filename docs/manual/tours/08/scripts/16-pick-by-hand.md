@@ -1,60 +1,65 @@
-# Tutorial 11: Pick and count by hand
+# Tutorial 16: Pick and count by hand
 
-Length: 3:03 minutes (recorded). Data: `specimen_05`. Recording tour: `11-pick-by-hand.tour`.
+Length target: 3:20 (at most 5:00). The waits of the draft tour add up to about 2:55. Data: `specimen_05`. Tour: `../16-pick-by-hand.tour`.
 
-## What this tutorial shows
+## What this tutorial is going to discuss
+
+For bright objects in one scan you need no training and no project. You find a view that shows only the objects, pick a few, and let the program find the others.
 
 Opening card, 8 seconds. The title is the name of the tutorial. The lines are:
 
 - Find a view that shows only the particles
-- Pick some particles with the wand
-- Let the program find the others
+- Try the analysis without a project
+- Pick some particles, let the program find the others
 - Set the size limits and correct the clumps
 
 ## Before you start
 
-Do Tutorial 1 first. You need no project and no classifier.
+State at the start: no project; the scan open on the **3D view** tab. Watch tutorial 1 first.
 
 ## Scenes
 
-Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view. The captions are final.
+Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 
-| No. | Action | Caption on the screen | Wait until you see | Seconds |
+| No. | Action | Caption on the screen | The viewer must see | Seconds |
 |---|---|---|---|---|
-| 1 | Before the recording: `open`, `camera front`, `zoom 2.1`, window 0.25 to 1, all sections closed but **Render** and **Pick**. | This region is a thin sheet. Particles sit on it as bright spots. | The grey sheet. | 8 |
-| 2 | Click the **Mode** list, then **Max intensity (MIP)**. | Set Mode to Max intensity. The particles are white. | White spots on the sheet. | 7 |
-| 3 | Set **Mode** to **Isosurface**. Set the lower **Window** value to `0.8`. | Set Mode to Isosurface, and the lower Window value to 0.8. Now only the brightest objects stay. | Small grey objects on black. The sheet is gone. | 10 |
-| 4 | No action. | Here the particles are brighter than all else. So you do not need a classifier. | No change. | 8 |
-| 5 | Close **Render**. Click **Wand** in the section **Pick**. | In the Pick section, click Wand. | The hint at the top: click one object to pick it. | 5 |
-| 6 | Click 3 particles of middle size. | Click three particles of a usual size. Each one turns amber. | **3 particles**. | 9 |
-| 7 | Click **Find all like these**. Wait about 3 s. | Click Find all like these. The program looks for objects with a similar size and grey value. | **97 particles**. Found objects are pale blue, clumps are violet. | 10 |
-| 8 | Highlight **Found by the program**. | It found 110 more objects. Many are very small: tiny hairs, or noise. At this voxel size nobody can tell. | 110. | 10 |
-| 9 | Close **Pick**. Set the limits to `28` and `90`. | Use the same limits as in Tutorial 9: 28 and 90 µm. | **51 particles**, **In 10 clumps**: 29. | 10 |
-| 10 | Close **Count**. Click the row **#30 clump ×2**. | The violet objects are large single particles. The program calls them clumps, because of their volume. | #30 is selected. | 9 |
-| 11 | Click **It is one** 10 times, with 1 s between. | Look at each one and click It is one. | No clump is left in the queue. | 14 |
-| 12 | Open **Count**. Highlight the number. | 32 particles. A tool marked 36 clear ones on this sheet, and 30 of them are in the 32. | **32 particles**. | 10 |
-| 13 | No action. | Of the six missing ones, five are a little below 28 µm and one is too long. The limits decide. | No change. | 9 |
-| 14 | No action. | Picking is fast for one scan. For many scans, a classifier does the same work each time. | No change. | 8 |
-| 15 | Highlight **Export table...** and the grey button **Save result**. | Without a project you can export the table. To save the count, open a scan of a project. | **Save result** is grey, with a reason below it. | 9 |
+| 1 | Before the recording: the sheet on the **3D view** tab. | This thin sheet carries particles as bright spots. | The grey sheet. | 6 |
+| 2 | **Mode** > **Max intensity (MIP)**. | Set Mode to Max intensity. The particles are white. | White spots. | 10 |
+| 3 | **Mode** > **Isosurface**, lower window 204. | Set Isosurface. Then raise the first Window value to 204. | Small grey objects; the sheet is gone. | 14 |
+| 4 | No action. | Only the brightest objects stay. No classifier is needed. | No change. | 7 |
+| 5 | Tab **Analysis**, **Try on this scan, no project**, step **4 Count**. | Open Analysis and try on this scan, without a project. | The step Count. | 9 |
+| 6 | Open **By hand**, click **Wand**. | Open By hand and click Wand. | The chip **Wand on**. | 7 |
+| 7 | Click three particles. | Click three particles of a usual size. | **3 particles**. | 12 |
+| 8 | **Find all like these**. | Find all like these searches for similar objects. | Many more objects. | 12 |
+| 9 | Highlight **Found by the program**. | Many are very small. Hairs or noise: nobody can tell. | The number. | 8 |
+| 10 | Limits 28 and 90. | Set the limits to 28 and 90 µm. | **In n clumps**. | 12 |
+| 11 | Step **5 Review**, click a clump. | In Review, violet clumps are large single particles. | It is selected. | 9 |
+| 12 | **It is one** ten times. | Look at each and click It is one. | No clump left. | 24 |
+| 13 | Step **4 Count**, highlight the number. | A tool marked 36 clear ones here. Compare them. | The count. | 10 |
+| 14 | No action. | Missed ones are mostly below the size limit. | No change. | 6 |
+| 15 | No action. | Picking is fast for one scan. Many scans need a classifier. | No change. | 7 |
+| 16 | Highlight **Export table...** and the grey **Save result**. | Without a project, export the table. Saving needs one. | A reason below it. | 8 |
 
 ## Closing card
 
-7 seconds. Title: "You can count bright objects in one scan without training." Second line: "Next: Tutorial 12, Compare groups"
+7 seconds. Title: "You can count bright objects in one scan without training." Second line: "Next: Tutorial 17, Compare groups"
 
-## Numbers and settings
+## Numbers
 
-| What | Value |
-|---|---|
-| View | `camera front`, `zoom 2.1` |
-| Mode and window | **Isosurface**, 0.8 to 1 |
-| Picks, window points | (768, 481); (504, 659); (404, 655) |
-| Limits | 28 and 90 µm |
-| Results that must show | 3; 97 (110 found); 51; 32 |
-| Marked particles | `reference/specimen_05.csv`: 36 clear |
+"From the last recording" means the 0.3.0 videos. Read each number again in the new take.
+
+| What | Value | Mark |
+|---|---|---|
+| Window | first value 204 of 255 (0.8) | from the last recording (0.8), field value to measure |
+| Picks | three particles of middle size | to measure |
+| Results | 3; 97 (110 found); 51; 32 | from the last recording |
+| Marked particles | 36 clear (`reference/specimen_05.csv`) | from the last recording |
+| Limits | 28 and 90 µm | from the last recording |
 
 ## Notes for the recorder
 
-- The points are for a window of 1600 x 900 with the side panel at its start width.
-- Pick particles of middle size. A large one becomes a clump itself, and it is then not in the queue (FINDINGS.md, G2).
+- Pick particles of middle size. A large one becomes a clump itself, and it is then not in the queue (`FINDINGS.md`, G2).
 - The review moves the camera.
-- **tolerance** stays at 40.
+- Leave **tolerance** at its start value.
+- Caption 14 says where the misses are: check it against the new count.
+- The tour has 4 UNVERIFIED comments. `../RECORDING.md` lists them.

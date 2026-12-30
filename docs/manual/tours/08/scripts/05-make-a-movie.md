@@ -1,8 +1,10 @@
-# Tutorial 3: Make a movie
+# Tutorial 5: Make a movie
 
-Length: 2:03 minutes. Data: `specimen_01`. Trial tour: `trial/03.tour`.
+Length target: 2:10 (at most 5:00). The waits of the draft tour add up to about 2:03. Data: `specimen_01`. Tour: `../05-make-a-movie.tour`.
 
-## What this tutorial shows
+## What this tutorial is going to discuss
+
+The section **Movie** stores views as keyframes. The program moves smoothly between them and writes a movie file.
 
 Opening card, 8 seconds. The title is the name of the tutorial. The lines are:
 
@@ -13,42 +15,46 @@ Opening card, 8 seconds. The title is the name of the tutorial. The lines are:
 
 ## Before you start
 
-Do Tutorial 1 first. The dataset is open, with a preset and a window.
+State at the start: the specimen with preset and window. Watch tutorial 1 first.
 
 ## Scenes
 
-Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view. The captions are final.
+Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 
-| No. | Action | Caption on the screen | Wait until you see | Seconds |
+| No. | Action | Caption on the screen | The viewer must see | Seconds |
 |---|---|---|---|---|
-| 1 | Before the recording: `open`, preset **Hot metal**, window 0.12 to 0.90, sections closed but **Camera**. | The example is a real scan at a quarter of its resolution: 14.17 µm for each voxel, not 3.54 µm. | The orange specimen without haze. | 8 |
-| 2 | Click **Iso**. | Click Iso in the Camera section for the start view. | The standard view. | 5 |
-| 3 | Click **Turntable** in the **Flight recorder**. | Click Turntable. The timeline now holds one full turn of 6 seconds. | 7 keyframes on the timeline. **Loop** is on. | 7 |
-| 4 | Click **Play**. Wait 7 s. | Click Play. The volume turns one time around. | The volume turns. | 9 |
-| 5 | Click **Stop**, then the button **&#124;<**, then **Clear**. | Click Stop. Clear removes the keyframes. Now make your own path. | The timeline is empty. | 8 |
-| 6 | Click **Add key**. | A keyframe stores what you see. Click Add key. | 1 keyframe at 0 s. | 6 |
-| 7 | Hold `Shift`. Drag the top face from (0.5, 0.4) to (0.5, 0.6). Release. Click **Add key**. | Hold Shift and drag the top face down. Click Add key. The cut is now in the second keyframe. | The specimen is cut. 2 keyframes. | 10 |
-| 8 | Left drag from (0.40, 0.70) to (0.55, 0.65). Click **Add key**. | Turn the view. Click Add key. | 3 keyframes. | 7 |
-| 9 | Hold `L`. Left drag from (0.5, 0.5) to (0.75, 0.35). Release. Click **Add key**. | Hold L and drag to move the light. Click Add key. A keyframe stores the light too. | A sun marker shows during the drag. 4 keyframes. | 10 |
-| 10 | Click **&#124;<**, then **Play**. Wait 4 s. | Go to the start and click Play. The program fills the views between the keyframes. | The cut moves in, the view turns, the light moves. | 10 |
-| 11 | Click **Export movie**. | Click Export movie. | The window **Export** with **Movie** selected. | 4 |
-| 12 | Click **1920x1080**. | Choose the size. A larger size takes more time. | 1920 x 1080 px. | 6 |
-| 13 | Highlight **Movie quality**. | A higher quality makes a larger file. | The slider and its number. | 5 |
-| 14 | Highlight **Choose file and start...**. | Click Choose file and start. Choose a folder and a name, and click Save. | The button. | 7 |
-| 15 | Close the window. | The program makes the movie. A message says when it is ready. | The 3D view. | 6 |
+| 1 | Before the recording: preset, window, sections folded. | This is a real scan, loaded at a quarter of its resolution. | The orange specimen without haze. | 6 |
+| 2 | Open **Camera**, click **Iso**. Open **Movie**. | Click Iso in Camera. Then open the Movie section. | The start view and the section Movie. | 8 |
+| 3 | Click **Turntable**. | Click Turntable. The timeline holds one full turn. | 7 keyframes on the timeline. | 7 |
+| 4 | Click **Play**. | Click Play. The volume turns one time around. | The volume turns. | 9 |
+| 5 | Click **Stop**, **&#124;<**, **Advanced**, **Clear**. | Click Stop. Open Advanced and click Clear to start over. | An empty timeline. | 9 |
+| 6 | Click **Add key**. | A keyframe stores what you see. Click Add key. | 1 keyframe. | 5 |
+| 7 | `Shift` + drag the top face, click **Add key**. | Shift-drag the top face down, then click Add key. | The cut, 2 keyframes. | 10 |
+| 8 | Turn the view, **Add key**. | Turn the view. Click Add key. | 3 keyframes. | 6 |
+| 9 | `L` + drag, **Add key**. | Hold L and drag to move the light. Add a key. | The light moves, 4 keyframes. | 9 |
+| 10 | **&#124;<**, **Play**. | Play it. The program fills the views between the keyframes. | Cut, turn and light change smoothly. | 9 |
+| 11 | Click **Export movie**. | Click Export movie. | The window **Export** with **Movie**. | 5 |
+| 12 | Click **1920x1080**. | Choose the size. A larger size takes more time. | The size. | 6 |
+| 13 | Highlight **Movie quality**. | A higher quality makes a larger file. | The slider. | 5 |
+| 14 | Highlight **Choose file and start...**. | Click Choose file and start. Choose a name and save. | The button. | 7 |
+| 15 | Close the window. | The program makes the movie and tells you when it is ready. | The 3D view. | 6 |
 
 ## Closing card
 
-7 seconds. Title: "You can make a turntable and your own path, and export both." Second line: "Next: Tutorial 4, Light in the 3D view"
+7 seconds. Title: "You can make a turntable and your own path, and export both." Second line: "Next: Tutorial 6, Light in the 3D view"
 
-## Numbers and settings
+## Numbers
 
-| What | Value |
-|---|---|
-| Keyframes | start view; cut; turned view; moved light (1 s apart) |
-| Export | **1920x1080**, start quality |
+"From the last recording" means the 0.3.0 videos. Read each number again in the new take.
+
+| What | Value | Mark |
+|---|---|---|
+| Turntable | 6 seconds, 7 keyframes | from the manual (chapter 4) |
+| Keyframes | start view; cut; turned view; moved light | from the last recording |
+| Export size | 1920x1080 | from the last recording |
 
 ## Notes for the recorder
 
-- Make the cut before you turn the view. After the turn the same drag does not catch the top face (seen in a trial).
-- The file window of Windows cannot be recorded. Highlight the button and say it in the caption.
+- Make the cut before you turn the view. After the turn the same drag does not catch the top face.
+- The file window of the system cannot be recorded.
+- The tour has 1 UNVERIFIED comments. `../RECORDING.md` lists them.
