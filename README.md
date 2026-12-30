@@ -221,6 +221,7 @@ graph TD
 | `rvox-ui-help` | Shared help layer (tooltips) |
 | `rvox-ui-analysis` | Panels of the analysis screens |
 | `rvox-features`, `rvox-features-gpu` | Image features for the classifier, on the processor and as GPU compute shaders |
+| `rvox-cluster` | Groups of voxels that look alike, without painting (e-means) |
 | `rvox-forest`, `rvox-forest-gpu` | Random forest: training, and prediction on the processor and on the GPU |
 | `rvox-labels` | Brush labels with undo; label and object volume files |
 | `rvox-objects` | Connected objects, distance map, split of touching objects, measurements and rules |

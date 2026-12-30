@@ -83,6 +83,8 @@ type Ready = (u64, Arc<Predictor>);
 #[derive(Default)]
 pub(super) struct Propose {
     open: bool,
+    /// The window is up in this frame: it is open and the step Train is on the screen.
+    visible: bool,
     ui: ProposeState,
     proposal: Option<Proposal>,
     within: Option<Within>,
@@ -113,7 +115,7 @@ fn path_of(target: &Target) -> PathBuf {
 impl Propose {
     /// The groups colour the slices now, in place of the prediction.
     pub fn is_shown(&self) -> bool {
-        self.open && self.ui.show && self.proposal.is_some()
+        self.visible && self.ui.show && self.proposal.is_some()
     }
 
     pub fn is_open(&self) -> bool {
@@ -488,6 +490,7 @@ pub(super) fn open(app: &mut RvoxApp) {
 
 /// Once per frame.
 pub(super) fn poll(app: &mut RvoxApp, ctx: &egui::Context) {
+    app.analysis.train.propose.visible = visible(app);
     if let Some(voxels) = app.analysis.train.receive_propose()
         && let Some(line) = app.analysis.train.use_groups(&voxels)
     {
@@ -501,7 +504,7 @@ pub(super) fn poll(app: &mut RvoxApp, ctx: &egui::Context) {
         train.propose.load(target.as_ref(), voxel, mask.clone());
         train.propose.find_mask(mask);
     }
-    if visible(app) && app.shows_slices() && app.analysis.train.propose.is_shown() {
+    if app.shows_slices() && app.analysis.train.propose.is_shown() {
         let slices = if app.slice.is_ortho() { ORTHO_PANES.map(|a| app.slice.slice_of(a)).to_vec() } else { vec![app.slice.slice_ref()] };
         let compute = compute(app);
         app.analysis.train.color_slices(slices, || compute);

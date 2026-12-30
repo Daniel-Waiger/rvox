@@ -130,6 +130,19 @@ fn labels_are_few_clear_and_in_the_shown_slice_too() {
 }
 
 #[test]
+fn a_scan_of_16_bits_gives_the_same_groups() {
+    let cancel = CancelToken::new();
+    let r = request(4, None);
+    let wide = r.volume.as_u8().unwrap().iter().map(|&v| u16::from(v) * 257).collect();
+    let wide = ProposeRequest { volume: Volume::from_u16(DIMS, [2.0; 3], wide).unwrap(), ..r.clone() };
+    let compute = compute().unwrap_or(Compute::cpu());
+    let (a, b) = (propose(&r, &compute, &cancel, None).unwrap().0, propose(&wide, &compute, &cancel, None).unwrap().0);
+    assert!(a.centres.iter().zip(&b.centres).all(|(a, b)| (a - b).abs() < 1e-3), "{:?} {:?}", a.centres, b.centres);
+    // Mean grey values as stored: 257 times as large.
+    assert!(a.groups.iter().zip(&b.groups).all(|(a, b)| (b.grey / a.grey - 257.0).abs() < 0.5), "{:?}", b.groups);
+}
+
+#[test]
 fn what_cannot_be_grouped_is_an_error() {
     let cancel = CancelToken::new();
     let run = |r: &ProposeRequest| propose(r, &Compute::cpu(), &cancel, None);

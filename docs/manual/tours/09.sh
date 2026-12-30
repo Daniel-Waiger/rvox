@@ -72,7 +72,11 @@ if [ -f "$D/m09-second-before.png" ]; then
   $PICS fit "$D/second.png" $OUT/second-pass.png 1400
 fi
 take analysis-second-pass second-panel second-panel
-for p in groups merged 3d labels; do take analysis-propose propose-$p propose-$p; done
+# Slices with noise: as PNG they would be 0.8 MB each.
+D="$SHOTS/analysis-propose"
+if [ -f "$D/m09-propose-groups.png" ]; then
+  for p in groups merged 3d labels; do $PICS jpg "$D/m09-propose-$p.png" "$OUT/propose-$p.jpg" 1400; done
+fi
 RAW=$SHOTS
 ann $OUT/analysis-tab.png analysis-project m09-analysis-tab -- \
   "region.section.project;side=left" "region.section.train;side=left" "region.section.count;side=left" "region.section.all-scans;side=left" \

@@ -649,7 +649,7 @@ The classes have a function in the count:
 
 Use it at the start of the work on a scan, when you do not know yet which classes the scan has.
 
-![The window Propose classes and a slice with one colour for each group](img/09/propose-groups.png)
+![The window Propose classes and a slice with one colour for each group](img/09/propose-groups.jpg)
 
 *Five groups of the built-in phantom. Group 1 is the air. Group 3 is only the border between the other parts.*
 
@@ -662,7 +662,7 @@ Use it at the start of the work on a scan, when you do not know yet which classe
 7. Click **Use as classes**. The program makes the classes and paints a few voxels of each.
 8. Correct the labels with the brush and the eraser. Then click **Train now**.
 
-![The same slice after a merge, with names in the table](img/09/propose-merged.png)
+![The same slice after a merge, with names in the table](img/09/propose-merged.jpg)
 
 *Groups 2 and 3 are one group now. The groups have names.*
 
@@ -683,13 +683,13 @@ Use it at the start of the work on a scan, when you do not know yet which classe
 | <a id="propose.show3d"></a>**Show in 3D** | Gives each voxel of the scan its group and colours the 3D view. |
 | <a id="propose.use-as-classes"></a>**Use as classes** | Makes the classes and paints the labels. The program does not train. |
 
-![The 3D view with the groups Specimen, Shell and Dense ball](img/09/propose-3d.png)
+![The 3D view with the groups Specimen, Shell and Dense ball](img/09/propose-3d.jpg)
 
 *The groups in 3D, without the background. The groups are not classes, so you cannot export them.*
 
 **The labels.** The program does not paint all voxels of a group. It selects at most 100 places for each group: 30 in the slice that you see, and 70 in the other slices. At each place it paints a spot of at most 13 voxels. The places are random, but only where a voxel clearly belongs to its group. Voxels that you painted before do not change. One click on **Undo** removes all these labels.
 
-![A slice with small spots of labels in four colours](img/09/propose-labels.png)
+![A slice with small spots of labels in four colours](img/09/propose-labels.jpg)
 
 *The new classes and their labels, before the training.*
 
