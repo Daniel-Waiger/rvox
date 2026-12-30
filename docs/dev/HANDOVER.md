@@ -1046,3 +1046,6 @@ Limits: the program does not know which class is right, so a wrong change that i
 gives no warning. "Next slice with many changes" counts all changes, also when one is chosen. In the ortho layout the part is about the
 plane that was chosen last. A score on another scan has the sample of that scan in its line; the warning is about the open one.
 Not tested: the scan where the trap was seen, 16-bit data in the window, a real mouse, a card with little memory.
+
+Checks on 2026-12-30 (Windows): `cargo test --workspace --no-fail-fast` 1426 passed, 0 failed, 16 ignored; clippy 0; manual and site
+checks 0 problems. Tours run: `analysis-check-changed`, `analysis-second-pass`, `analysis-smooth`, `analysis-checks`, `analysis-train`.
