@@ -28,14 +28,14 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 | 3 | No action. | A project never copies or changes a scan. | No change. | 5 |
 | 4 | Click **New project...**. | Click New project. | The window **New analysis project** with three scans. | 6 |
 | 5 | Type the name and the folder. | Type a name. Choose a folder for the project files. | Both fields filled. | 10 |
-| 6 | Highlight **Add scans...** and the list. | Add scans lists the scan folders. Here three are listed. | Three scans. | 8 |
+| 6 | Highlight **Add scans...** and the list. | Click Add scans and choose the folders. Here this is already done. | Three scans. | 8 |
 | 7 | No action. | These are three regions of one real scan. (then) Each voxel is 6.68 µm wide, at full resolution. | No change. | 10 |
 | 8 | Highlight the question above the table. | Can these scans show the particles that you want? | The resolution table. | 7 |
 | 9 | Type 20 in the diameter field. | Type the smallest particle diameter. Try 20 µm first. | **Too coarse** in all rows. | 9 |
 | 10 | Point at the first small picture. | Three voxels across: the particle looks like noise. | A few grey squares. | 7 |
 | 11 | Type 60. | Type 60. Nine voxels lie across, and the answer is Good. | **Good**. | 9 |
-| 12 | Type 40. | Our particles are smaller. Type 40: six voxels. | **Count only**. | 10 |
-| 13 | Highlight the verdict. | Count only means: count them, but do not trust sizes. | The first row. | 7 |
+| 12 | Type 40. | Type 40, a typical particle here: six voxels. (then) The count then starts at 28 µm. That is about four voxels. | **Count only**. | 13 |
+| 13 | Highlight the verdict. | Count only: do not trust sizes, or how touching ones are split. | The first row. | 7 |
 | 14 | Highlight the formula. | Diameter divided by voxel size. Below four, do not count. | 40 ÷ (6.68 × 1) = 6. | 8 |
 | 15 | Type `1, 1` in **Planned specimens**. | Type your planned specimens per group. One each is too few. | An amber warning. | 11 |
 | 16 | Type `6, 6`. | With six each, a test can give a small p-value. (then) Plan this before you scan the specimens. | No warning. | 12 |
