@@ -8873,7 +8873,7 @@ A line below the table names the class that the shown results counted.</p>
 <tbody>
 <tr>
 <td><strong>This slice</strong></td>
-<td>The share of the voxels of the slice whose class changed. Below it are the three largest changes, for example "Background → Hair 15 %".</td>
+<td>The share of the voxels of the slice whose class changed. Below it are the three largest changes, for example "Background to Hair 15 %".</td>
 </tr>
 <tr>
 <td><a id="train.check.changed.only"></a>A change in the list</td>
@@ -8919,11 +8919,11 @@ A line below the table names the class that the shown results counted.</p>
 <p>The warning goes when the change is gone, or when the check knows the change. In the second case, the number of the check tells you if the change is right.</p>
 <p><strong>The rule.</strong> The program warns when one change is large and the check does not cover it.</p>
 <ul>
-<li>A change is large when it has 5 % or more of the voxels. It is also large when it has 10 % or more of the voxels of its new class, and 0.5 % or more of all voxels.</li>
+<li>A change is large when it has 5 % or more of the voxels. It is also large when it made 10 % or more of its new class, and has 0.5 % or more of all voxels.</li>
 <li>The check covers a change when enough of the checked voxels made it. "Enough" is 15 % of the share that the change has in the slice or in the scan. Example: a change of 20 % of a slice needs 3 % of the checked voxels.</li>
 </ul>
 <p>A small change does not warn: smoothing takes out single voxels everywhere, also below your strokes. A large change that is right does not warn when you painted at such places.</p>
-<p><strong>After the check.</strong> The check also compares a sample of the scan: 64 boxes of 64 voxels on a side. A small scan is compared completely. Its result has a line, for example "About 18 % of the scan changed". When the step is closed, its line shows both numbers: "97 % right · 31 % changed, not checked".</p>
+<p><strong>After the check.</strong> The check also compares a sample of the scan: 64 boxes of 64 voxels on a side. A small scan is compared completely. Its result has a line, for example "About 18 % of the scan changed". When the check covers the larger changes but not a smaller one, the warning names the smaller one. When the step is closed, its line shows both numbers: "97 % right · 31 % changed, not checked".</p>
 <p><strong>In stored results.</strong> Each count with a classifier that uses the neighbours keeps the share of the changed voxels. The table <a href="#scans">All scans</a> then has the column <strong>Changed</strong>, and <strong>Compare</strong> shows the share for each scan and in <strong>Where the numbers come from</strong>.</p>
 <p class="note"><strong>NOTE:</strong> With a second pass, "first pass" means the 32 trees that give the votes for the second pass. The result of <strong>Off</strong> uses all 100 trees. Some voxels at the border of two classes can differ between the two.</p>
 <p class="note"><strong>NOTE:</strong> The program does not know which class is right. A change without a warning can be wrong too.</p>

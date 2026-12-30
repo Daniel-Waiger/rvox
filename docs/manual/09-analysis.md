@@ -958,7 +958,7 @@ The warning goes when the change is gone, or when the check knows the change. In
 
 **The rule.** The program warns when one change is large and the check does not cover it.
 
-- A change is large when it has 5 % or more of the voxels. It is also large when it has 10 % or more of the voxels of its new class, and 0.5 % or more of all voxels.
+- A change is large when it has 5 % or more of the voxels. It is also large when it made 10 % or more of its new class, and has 0.5 % or more of all voxels.
 - The check covers a change when enough of the checked voxels made it. "Enough" is 15 % of the share that the change has in the slice or in the scan. Example: a change of 20 % of a slice needs 3 % of the checked voxels.
 
 A small change does not warn: smoothing takes out single voxels everywhere, also below your strokes. A large change that is right does not warn when you painted at such places.
