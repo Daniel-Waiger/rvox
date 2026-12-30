@@ -1,6 +1,5 @@
 # Video tutorial 16: Pick and count by hand. Script: scripts/16-pick-by-hand.md.
 # Run it through make.sh. Output: 16-pick-by-hand.mp4. State: no project; the scan open on the 3D view tab.
-# A DRAFT for RVox 0.4.0: it has never been run. See the UNVERIFIED comments and ../08/RECORDING.md.
 window 1600 900
 text-scale 1.2
 panels timeline=off
@@ -14,7 +13,7 @@ wait settled
 move win:0.62,0.93
 wait 3
 record start 16-pick-by-hand.mp4 fps=30 quality=60
-title "Pick and count by hand" sub="- Find a view that shows only the particles\n- Try the analysis without a project\n- Pick some particles, let the program find the others\n- Set the size limits and look at the doubtful objects" dur=14
+title "Pick and count by hand" sub="- Find a view that shows only the particles\n- Try the analysis without a project\n- Pick some particles, let the program find the others\n- Set the size limits and look at the doubtful objects" dur=17
 
 # 1 | Before the recording: the sheet on the **3D view** tab. | The grey sheet.
 caption "This thin sheet carries particles as bright spots."
@@ -36,7 +35,6 @@ wait 0.7
 click text:"Isosurface"
 wait settled
 wait 1
-# UNVERIFIED: the first Window field of Colours shows "64" (0.25 of 255) and is the first text "64" on the screen.
 click text[1]:"64"
 key Ctrl+A
 type "204" rate=5
@@ -79,7 +77,7 @@ highlight count.total dur=3 wait=off
 wait 3.5
 # 8 | Open **Advanced**, clear **Clump rule**. | The number is 3.
 caption "It says 5. It takes two of the three for clumps of several particles."
-wait 5
+wait 7.2
 caption "Our particles differ in size. Open Advanced and clear Clump rule."
 wait 1
 wheel region.panel.side@0.5,0.5 -20 dur=0.6
@@ -132,7 +130,7 @@ move win:0.62,0.93
 wait 4
 caption "Click a row to see the object. Press A to accept or R to reject."
 wait 1
-click text:"ROW1"
+click text:"#56  particle  ·  28.1 µm  ·  0.52"
 wait 3
 key A
 wait 2.5
@@ -145,8 +143,8 @@ wait 1
 highlight count.total dur=5 wait=off
 wait 5
 # 14 | No action. | No change.
-caption "MISSED"
-wait 6
+caption "29 of the 36 are in the count. Six of the others are too small for the limit."
+wait 9.4
 # 15 | No action. | No change.
 caption "Picking is fast for one scan. Many scans need a classifier."
 wait 6
