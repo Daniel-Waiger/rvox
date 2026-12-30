@@ -308,10 +308,12 @@ mod tests {
         let dims = Dims::new(224, 224, 224);
         let base = VoxelBox::of_dims(dims);
         let mut mask = BitMask::new(dims);
-        for x in [0, 112] {
-            for y in [0, 112] {
-                for z in [0, 112] {
-                    for offset in [8, 100] {
+        // Leave enough empty space between octants to pay for the first
+        // split, and at least two 32-voxel halves within each octant.
+        for x in [0, 154] {
+            for y in [0, 154] {
+                for z in [0, 154] {
+                    for offset in [0, 65] {
                         mask.set(x + offset, y + offset, z + offset, true);
                     }
                 }

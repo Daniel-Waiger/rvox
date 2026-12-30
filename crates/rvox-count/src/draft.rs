@@ -334,6 +334,11 @@ mod tests {
         physical.classified.as_mut().unwrap().mask = rule.text();
         assert!(physical.fits(draft.dims, draft.voxel_um));
         assert!(!physical.fits(draft.dims, almost));
+        // A calibrated volume loaded at step three must survive the JSON round trip exactly.
+        physical.voxel_um = [0.15 * 3.0; 3];
+        let reopened = Draft::read(&physical.text().unwrap()).unwrap();
+        assert!(reopened.fits(draft.dims, physical.voxel_um));
+        assert!(!reopened.fits(draft.dims, [0.45; 3]));
         assert!(Draft::read("{}").is_err());
         assert!(Draft::read(&text.replace("\"version\":1", "\"version\":9")).is_err());
     }

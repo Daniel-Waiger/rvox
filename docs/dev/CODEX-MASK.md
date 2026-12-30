@@ -92,3 +92,5 @@ Checkpoint e542d78 preserved partial work. The entries below describe its integr
 * Full-volume planner test with inclusive 70 to 254 and no cleanup. One headless second-pass run per version on the same 3.8 percent selection took 105.63 s and 108.98 s with unrestricted second subdivision. Cores fell just 0.20 percent and tiles rose from 1602 to 1684. Both showed 2.50 percent changed. Keep one level when two margins span the smallest child side. Extra splits still require reduced expanded volume and at most 12 tiles per original.
 
 * Boundary review. Use exact project spacing in both interactive and batch processing. Physical drafts require an exact match, with the original tolerance retained for voxel rules. Invalid drafts no longer suggest a visible 3D result. A one-voxel physical minimum explains that it removes nothing.
+
+* Precision and test corrections. JSON decoding preserves exact floating-point values, including a scan with 0.15 spacing loaded at step three. The first submission-limit fixture left too little empty space to trigger subdivision. A wider gap now tests the same 12-tile bound while keeping the planner intact.
