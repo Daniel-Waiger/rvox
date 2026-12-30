@@ -59,6 +59,11 @@ impl MaskPlan {
             return Some((vec![core], count));
         };
 
+        // A wide filter margin duplicates work across child boundaries. Keep
+        // one level when both margins together cover the smallest half.
+        if self.halo.iter().any(|&h| h >= MIN_HALF / 2) {
+            return Some((first.into_iter().map(|(b, _)| b).collect(), count));
+        }
         // The first split already counted each child's occupancy. Only revisit sparse children,
         // and only once. The extra scans cover at most the disjoint cores from the first split.
         let dims = mask.dims();
@@ -288,6 +293,9 @@ mod tests {
         let (boxes, count) = plan.tile(&mask, base, &cancel).unwrap();
         assert_eq!(first.len(), 2);
         assert_eq!(boxes.len(), 4);
+        let wide = MaskPlan::new(7, [35; 3]);
+        let first_only = wide.split(&mask, base, &cancel, MAX_TILES_PER_BASE).unwrap();
+        assert_eq!(wide.tile(&mask, base, &cancel).unwrap().0, first_only.into_iter().map(|t| t.0).collect::<Vec<_>>());
         assert_eq!(count, 220);
         let before: u128 = first.iter().map(|(b, _)| plan.expanded_voxels(*b, dims)).sum();
         let after: u128 = boxes.iter().map(|&b| plan.expanded_voxels(b, dims)).sum();
