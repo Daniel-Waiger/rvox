@@ -262,7 +262,7 @@ impl Parts {
                         }
                     }
                 }
-                if entries.len() != 0 {
+                if !entries.is_empty() {
                     return Err(wrong_mask());
                 }
                 Ok(stats)

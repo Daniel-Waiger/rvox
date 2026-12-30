@@ -98,3 +98,5 @@ Checkpoint e542d78 preserved partial work. The entries below describe its integr
 * Generated manual. Added the longest and shortest extent entries to the single-page manual. Chapter and site link checks passed. The GPU changes were reviewed and merged via PR #23 at 2594544. No release build was published.
 
 * Help registry. The generated list now includes all 644 topics. Manual anchor and link checks found zero problems. The five targeted library suites passed 226 tests. The GPU training vote regression passed in the train suite.
+
+* QA fixes. The workspace run flagged two four-line help tips. Shortened both without changing their controls. Clippy requested an explicit emptiness check for the remaining component runs.
