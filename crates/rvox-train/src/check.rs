@@ -201,7 +201,7 @@ impl Score {
 }
 
 /// Class of the forest for one row of features.
-fn answer(forest: &Forest, row: &[f32]) -> Result<usize> {
+pub(crate) fn answer(forest: &Forest, row: &[f32]) -> Result<usize> {
     let p = rvox_forest::predict_row(forest, row)?;
     let mut best = 0;
     for (i, &v) in p.iter().enumerate() {

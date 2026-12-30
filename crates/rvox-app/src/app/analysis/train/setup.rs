@@ -5,15 +5,12 @@
 //! whole scan must use the same two, or its classes differ from those of the preview.
 
 use crate::palette;
-use rvox_core::{ClassDef, FeatureSet, FeatureSpec, IntensityWindow, PixelClassifier, Volume};
+use rvox_core::{ClassDef, FeatureSet, IntensityWindow, PixelClassifier, Volume};
 use rvox_train::feature_set_um;
 use rvox_ui_analysis::{FeaturesState, SCALE_COUNT};
 
 /// Name of the first classifier of a project.
 pub(super) const DEFAULT_NAME: &str = "particles";
-
-/// Smallest scale in voxels that still does something (the same limit as `feature_set_um`).
-const MIN_SIGMA_VOX: f32 = 0.3;
 
 /// Colours for new classes, from the palette in force. A class that exists keeps its colour.
 fn colours() -> [[u8; 3]; 9] {
@@ -96,24 +93,9 @@ pub(super) fn features_state_of(set: &FeatureSet, voxel_um: f64) -> FeaturesStat
 }
 
 /// A classifier that looks at the same PHYSICAL sizes on data with voxels of `voxel_um`
-/// micrometres as it did on the data it was trained on. The forest is not changed. When the
-/// two voxel sizes differ by less than 1 percent, or one is not known, nothing changes.
+/// micrometres as it did on the data it was trained on ([`PixelClassifier::at_voxel_size`]).
 pub(in crate::app) fn at_voxel_size(classifier: &PixelClassifier, voxel_um: f64) -> PixelClassifier {
-    let mut out = classifier.clone();
-    let trained = classifier.trained_voxel_um;
-    let usable = |v: f64| v.is_finite() && v > 0.0;
-    if !usable(trained) || !usable(voxel_um) || (trained / voxel_um - 1.0).abs() < 0.01 {
-        return out;
-    }
-    for f in &mut out.features.features {
-        // Formula: sigma_here = sigma_trained * voxel_trained / voxel_here. `sigma` is the
-        // width of the smoothing in voxels. Why: the width in micrometres, sigma * voxel,
-        // must stay the same. Example: 2 voxels of 2.5 um are 5 um, which is 1 voxel of 5 um.
-        let here = (f64::from(f.sigma_vox) * trained / voxel_um) as f32;
-        *f = FeatureSpec { kind: f.kind, sigma_vox: here.max(MIN_SIGMA_VOX) };
-    }
-    out.trained_voxel_um = voxel_um;
-    out
+    classifier.at_voxel_size(voxel_um)
 }
 
 /// The grey-value window of the features: the WHOLE scale of the data type, the same for
@@ -137,7 +119,7 @@ pub(in crate::app) fn feature_window() -> IntensityWindow {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rvox_core::{FeatureKind, Neighbourhood};
+    use rvox_core::{FeatureKind, FeatureSpec, Neighbourhood};
 
     #[test]
     fn default_features_are_the_four_of_the_brief() {
@@ -178,6 +160,7 @@ mod tests {
             trained_voxel_um: 2.5,
             training: Default::default(),
             neighbours: Default::default(),
+            second: None,
         };
         assert_eq!(at_voxel_size(&classifier, 2.51).features, set, "within 1 percent nothing changes");
         let coarse = at_voxel_size(&classifier, 5.0);

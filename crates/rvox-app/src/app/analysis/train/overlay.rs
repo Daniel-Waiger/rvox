@@ -14,6 +14,8 @@ pub(super) struct Stored {
     pub slice: SliceRef,
     /// Which classifier made it.
     pub model_rev: u64,
+    /// The classes of the first pass of a classifier that has two: a better picture follows.
+    pub first_only: bool,
     /// A new number for every prediction, so that the picture is made again.
     pub serial: u64,
     pub prediction: Prediction,

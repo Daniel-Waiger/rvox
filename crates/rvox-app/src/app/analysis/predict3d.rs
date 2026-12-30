@@ -88,8 +88,8 @@ struct Made {
     classes: Vec<ClassDef>,
     /// Name and version of that classifier, when it is a stored one.
     classifier: Option<(String, u32)>,
-    /// Radius of "Smooth the result" of the classes; 0: not smoothed.
-    smoothing: u32,
+    /// "Use the neighbours" of the classes.
+    neighbours: rvox_core::Neighbours,
     /// The voxels that the user asked for.
     region: VoxelBox,
     /// The voxels that have a class.
@@ -158,6 +158,8 @@ pub(in crate::app) struct Screen {
     /// The folder dialog of the export.
     folder: Option<Receiver<Option<PathBuf>>>,
     message: Option<String>,
+    /// "Show in 3D" was clicked before the scan was on the graphics card: start when it is.
+    wanted: bool,
     /// Number of temporary label files made.
     runs: u32,
 }
@@ -195,6 +197,7 @@ impl Screen {
 
     /// Stop the classification and the sending and forget the result.
     fn drop_result(&mut self) {
+        self.wanted = false;
         self.stop_run();
         self.upload = None;
         self.on_gpu = false;
@@ -222,16 +225,25 @@ pub(super) fn on_volume(app: &mut RvoxApp) {
     s.style = None;
 }
 
+/// The renderer holds the loaded scan. It gets it when the 3D view is shown for the first time, so
+/// a user who worked on the slices only has to wait a moment. (Without a card: true.)
+fn on_card(app: &RvoxApp) -> bool {
+    let dims = app.state.volume.as_ref().map(|v| v.dims());
+    app.gpu.as_ref().is_none_or(|g| g.upload.is_none() && g.renderer.volume_dims() == dims)
+}
+
 /// Why a prediction cannot be made now.
 fn why_not(app: &RvoxApp) -> Option<&'static str> {
     if app.state.volume.is_none() {
         Some("Open a scan first.")
     } else if app.state.preview_only {
         Some("Wait until the scan has loaded completely.")
-    } else if app.gpu.as_ref().is_some_and(|g| g.upload.is_some()) {
+    } else if !on_card(app) {
         Some("Wait until the scan is on the graphics card.")
     } else if app.analysis.train.model().0.is_none() {
         Some("Train a classifier first: paint some voxels of two classes or more on the slices.")
+    } else if let Some(why) = app.analysis.train.not_ready() {
+        Some(why)
     } else if app.analysis.batch.is_running() || (count::job::count_running() && app.analysis.predict.run.is_none()) {
         Some("Wait until the count has ended.")
     } else if app.gpu.is_none() {
@@ -276,7 +288,7 @@ fn start(app: &mut RvoxApp, ctx: &egui::Context) {
     let Some(volume) = app.state.volume.clone() else { return };
     let (Some(model), model_rev, _) = app.analysis.train.model() else { return };
     let model = model.clone();
-    let classifier = app.analysis.classifier.as_ref().filter(|(_, c)| c.forest == model.forest && c.neighbours.smoothing() == model.neighbours.smoothing()).map(|(r, _)| (r.name.clone(), r.version));
+    let classifier = app.analysis.classifier.as_ref().filter(|(_, c)| c.same_answers(&model)).map(|(r, _)| (r.name.clone(), r.version));
     let compute = super::compute(app);
     let dims = volume.dims();
     let (clip, near) = focus_of(app, &volume);
@@ -325,7 +337,7 @@ fn start(app: &mut RvoxApp, ctx: &egui::Context) {
         classes: model.classes.clone(),
         rank: class_rank,
         classifier,
-        smoothing: model.neighbours.smoothing(),
+        neighbours: model.neighbours,
         region,
         coverage: Coverage::Stopped(0.0),
         device: String::new(),
@@ -457,6 +469,10 @@ fn watch_run(app: &mut RvoxApp) {
 
 /// Once per frame.
 pub(super) fn poll(app: &mut RvoxApp, ctx: &egui::Context) {
+    if app.analysis.predict.wanted && on_card(app) {
+        app.analysis.predict.wanted = false;
+        show(app, ctx);
+    }
     if let Some(run) = &app.analysis.predict.run {
         let outcome = match run.rx.try_recv() {
             Ok(o) => Some(o),
@@ -874,6 +890,9 @@ pub(super) fn show(app: &mut RvoxApp, ctx: &egui::Context) {
         app.analysis.predict.choose_layer(OverlayChoice::Prediction);
     } else if why_not(app).is_none() {
         start(app, ctx);
+    } else {
+        // The scan goes to the card now that the 3D view shows: start when it is there.
+        app.analysis.predict.wanted = !on_card(app);
     }
 }
 
@@ -937,7 +956,7 @@ fn start_export(app: &mut RvoxApp, ctx: &egui::Context, folder: PathBuf) {
         step: made.step,
         classes,
         classifier: made.classifier.clone(),
-        smoothing: made.smoothing,
+        neighbours: made.neighbours,
         current,
         region: (made.coverage != Coverage::Whole).then_some(made.region),
     };

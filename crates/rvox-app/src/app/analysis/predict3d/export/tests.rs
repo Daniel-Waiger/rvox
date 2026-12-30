@@ -65,7 +65,7 @@ fn spec(volume: &Volume, labels: PathBuf, classes: Vec<ClassDef>, folder: PathBu
         step: 1,
         classes,
         classifier: Some(("demo".into(), 2)),
-        smoothing: 0,
+        neighbours: Default::default(),
         current: true,
         region: None,
     }

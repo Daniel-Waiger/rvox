@@ -66,6 +66,12 @@ if [ -f "$D/m09-smooth-before.png" ]; then
   "$RVOX" compose "$D/m09-smooth-before.png" "$D/m09-smooth-after.png" --labels "Off" "Smooth the result" --out "$D/smooth.png" > /dev/null
   $PICS fit "$D/smooth.png" $OUT/smooth.png 1400
 fi
+D="$SHOTS/analysis-second-pass"
+if [ -f "$D/m09-second-before.png" ]; then
+  "$RVOX" compose "$D/m09-second-before.png" "$D/m09-second-after.png" --labels "Off" "Second pass" --out "$D/second.png" > /dev/null
+  $PICS fit "$D/second.png" $OUT/second-pass.png 1400
+fi
+take analysis-second-pass second-panel second-panel
 RAW=$SHOTS
 ann $OUT/analysis-tab.png analysis-project m09-analysis-tab -- \
   "region.section.project;side=left" "region.section.train;side=left" "region.section.count;side=left" "region.section.all-scans;side=left" \

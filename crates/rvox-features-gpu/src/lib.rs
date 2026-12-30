@@ -44,6 +44,10 @@
 //! [`GpuFeatures::compute_texture_to_buffer`] reads a tile from the 3-D texture of the renderer
 //! in place of an upload. The features are those of the other ways, bit for bit.
 //!
+//! ## The votes of a classifier
+//! [`GpuFeatures::compute_votes_to_buffer`] computes features of the votes of a first pass, which
+//! are in a buffer of the card, for the second pass of a classifier.
+//!
 //! ## Tile size
 //! All buffers of a tile must fit in the limits of the device. Cut the volume into roughly
 //! cubic cores of side `cbrt(gpu.max_core_voxels(channels, set.halo()))`. Too large a tile
@@ -63,6 +67,7 @@ mod levels;
 mod plan;
 mod raw;
 mod texture;
+mod votes;
 
 #[cfg(test)]
 mod eigen;
@@ -71,10 +76,11 @@ pub use gpu::{GpuFeatureTile, GpuFeatures, KeepBuffers};
 pub use plan::max_core_voxels_for_limits;
 pub use raw::upload_bytes;
 pub use texture::TextureVolume;
+pub use votes::{VoteImages, mask_row_words, mask_rows};
 
 /// The WGSL sources as `(name, source)`, for validation tests.
 pub fn shader_sources() -> Vec<(&'static str, &'static str)> {
-    vec![("blur", gpu::BLUR_WGSL), ("derive", gpu::DERIVE_WGSL), ("unpack", gpu::UNPACK_WGSL), ("enlarge", levels::ENLARGE_WGSL), ("texture", texture::TEXTURE_WGSL)]
+    vec![("blur", gpu::BLUR_WGSL), ("derive", gpu::DERIVE_WGSL), ("unpack", gpu::UNPACK_WGSL), ("enlarge", levels::ENLARGE_WGSL), ("texture", texture::TEXTURE_WGSL), ("votes", votes::VOTES_WGSL)]
 }
 
 #[cfg(test)]
@@ -107,6 +113,8 @@ mod tests {
         wanted.push("enlarge".to_string());
         // So has the reading of a volume texture (`texture.rs`).
         wanted.push("texture_input".to_string());
+        // And the reading of the votes of a classifier (`votes.rs`).
+        wanted.push("votes_input".to_string());
         found.sort();
         wanted.sort();
         assert_eq!(found, wanted);
@@ -119,6 +127,8 @@ mod tests {
             let module = naga::front::wgsl::parse_str(source).unwrap();
             let (block, size) = if name == "texture" {
                 ("Params", std::mem::size_of::<texture::Params>())
+            } else if name == "votes" {
+                ("Params", std::mem::size_of::<votes::Params>())
             } else if name == "enlarge" {
                 ("Params", std::mem::size_of::<levels::Params>())
             } else if name == "unpack" {

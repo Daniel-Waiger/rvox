@@ -19,6 +19,9 @@
 //! With "Use the neighbours: Smooth the result" each tile is computed with the voxels around
 //! it that vote, so that it has the classes of an untiled run: `tests/scan_smooth.rs`.
 //!
+//! With a second pass each tile is made for its voxels and all voxels whose votes the second
+//! forest sees (`CardForest::classify`): `tests/scan_second.rs`.
+//!
 //! With a mask ([`classify_scan_inside`]) the tiles without a voxel of the mask are left out, and
 //! the labels of the others are cut on the processor: `tests/scan_mask.rs`.
 
@@ -27,7 +30,7 @@ mod focus;
 mod forest;
 mod smooth;
 
-pub(crate) use card::CardForest;
+pub(crate) use card::{CardForest, Model};
 pub use focus::Focus;
 
 use crate::predictor::Predictor;
@@ -42,9 +45,9 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 use std::time::Instant;
 
-/// Labels that wait for the disk, in tiles. When the disk is slower than the cards for that
-/// long, the cards wait: 256 tiles of 128 x 128 x 128 voxels are 512 MB.
-const WAITING_TILES: usize = 256;
+/// Labels that wait for the disk, in voxels. When the disk is slower than the cards for that
+/// long, the cards wait: 512 MB are 256 tiles of 128 x 128 x 128 voxels.
+const WAITING_VOXELS: usize = 512 << 20;
 
 /// The 3-D picture that shows a run while it goes on. The textures belong to the first card
 /// of the [`Compute`](crate::Compute).
@@ -262,7 +265,7 @@ pub fn classify_scan_inside(
         even: Mutex::default(),
     };
     let writer = std::thread::scope(|scope| {
-        let (send, receive) = sync_channel::<Done>(WAITING_TILES);
+        let (send, receive) = sync_channel::<Done>((WAITING_VOXELS / (side as usize).pow(3).max(1)).clamp(2, 256));
         let writing = writer.map(|w| {
             let shared = &shared;
             scope.spawn(move || write(w, receive, shared))
@@ -354,7 +357,11 @@ fn on_processor(shared: &Shared, tile: VoxelBox, to_file: Option<&SyncSender<Don
     if let Some(file) = to_file {
         let _ = file.send(Done { tile, labels: p.labels });
     }
-    shared.done(tile, |s| s.used_gpu &= p.used_gpu);
+    shared.done(tile, |s| {
+        s.used_gpu &= p.used_gpu;
+        // The card may still do single tiles after its thread stopped.
+        s.cards = s.cards.max(u32::from(p.used_gpu));
+    });
     Ok(())
 }
 

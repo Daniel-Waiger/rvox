@@ -504,3 +504,74 @@ fn a_volume_texture_gives_the_same_bits() {
     }
     assert!(gpu.texture_volume(&texture_of(g, &volumes[0]), dims, 1000, window).is_err());
 }
+
+/// Features of vote images that are in a buffer of the card, for a box of the scan only: bit for
+/// bit those of each image as a whole volume, in the scan and at its edges, with a mask too.
+#[test]
+fn votes_on_the_card_give_the_same_bits() {
+    let g = need_gpu!();
+    let gpu = features(g);
+    let dims = Dims::new(90, 61, 58);
+    // Four bytes for each voxel, in two words (as for four to six classes).
+    let byte = |image: usize, v: usize| ((v as u32).wrapping_mul(40503).wrapping_add(image as u32 * 7919) >> 5) as u8;
+    let mut mask = rvox_core::BitMask::new(dims);
+    for z in 0..dims.z {
+        for y in 0..dims.y {
+            for x in 0..dims.x {
+                mask.set(x, y, z, (x + 2 * y + 3 * z) % 7 < 4);
+            }
+        }
+    }
+    let image_of = |image: Option<usize>, masked: bool| {
+        let data = (0..dims.voxels())
+            .map(|v| {
+                let [x, y, z] = [v as u32 % dims.x, v as u32 / dims.x % dims.y, v as u32 / (dims.x * dims.y)];
+                if masked && !mask.get(x, y, z) { 0 } else { image.map_or(255, |i| byte(i, v)) }
+            })
+            .collect();
+        Volume::from_u8(dims, [1.0; 3], data).unwrap()
+    };
+    let window = IntensityWindow::default();
+    let one = |sigma_vox| FeatureSpec { kind: FeatureKind::Smoothed, sigma_vox };
+    for neighbourhood in [Neighbourhood::Volume3D, Neighbourhood::Slice2D] {
+        for scales in [vec![2.0, 4.0, 8.0], vec![5.0, 1.0]] {
+            let set = FeatureSet { version: 1, neighbourhood, features: scales.iter().map(|&s| one(s)).collect() };
+            for core in [VoxelBox::new([0, 0, 0], [20, 17, 9]), VoxelBox::new([41, 25, 26], [13, 12, 7]), VoxelBox::new([80, 45, 57], [10, 16, 1])] {
+                let at = rvox_features::reduced::input_box(dims, core, &set);
+                let mut bytes = Vec::with_capacity(at.voxels() * 8);
+                for z in at.origin[2]..at.end()[2] {
+                    for y in at.origin[1]..at.end()[1] {
+                        for x in at.origin[0]..at.end()[0] {
+                            bytes.extend((0..8).map(|image| byte(image, dims.index(x, y, z))));
+                        }
+                    }
+                }
+                let filled = |bytes: &[u8]| {
+                    let usage = wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST;
+                    let b = g.device.create_buffer(&wgpu::BufferDescriptor { label: None, size: bytes.len() as u64, usage, mapped_at_creation: false });
+                    g.queue.write_buffer(&b, 0, bytes);
+                    b
+                };
+                let votes = filled(&bytes);
+                let bits = filled(bytemuck::cast_slice(&rvox_features_gpu::mask_rows(&mask, at)));
+                for masked in [false, true] {
+                    let images = rvox_features_gpu::VoteImages { votes: &votes, words: 2, at, dims, mask: masked.then_some(&bits) };
+                    let got = read_tile(g, &gpu.compute_votes_to_buffer(&images, &[1, 6], core, &set).unwrap());
+                    let mut wanted = vec![Some(1), Some(6)];
+                    wanted.extend(masked.then_some(None));
+                    let want: Vec<f32> = wanted
+                        .into_iter()
+                        .flat_map(|image| {
+                            let levels = rvox_features::tile_levels(&image_of(image, masked), core, &set, window).unwrap();
+                            gpu.compute_levels(&levels, window, &set).unwrap()
+                        })
+                        .flat_map(|b| b.data)
+                        .collect();
+                    assert_eq!(got.len(), want.len());
+                    let differ = got.iter().zip(&want).filter(|(a, b)| a.to_bits() != b.to_bits()).count();
+                    assert_eq!(differ, 0, "{neighbourhood:?} {scales:?} {core:?} masked {masked}");
+                }
+            }
+        }
+    }
+}

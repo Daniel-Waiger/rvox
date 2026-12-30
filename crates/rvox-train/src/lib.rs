@@ -17,6 +17,8 @@
 //! * [`Score`]: honest scores of a classifier, on held-out strokes of the open scan
 //!   ([`Session::check_strokes`]) or on the painted voxels of another scan
 //!   ([`Session::score_scan`]).
+//! * [`Session::train_second`]: the second pass of "Use the neighbours" (`rvox_core::SecondPass`),
+//!   trained with votes of forests that did not see the voxel ([`train_second`]).
 //! * [`GreyProfile`]: the grey levels of a scan, to notice scans with another grey scale.
 //!
 //! ```no_run
@@ -44,13 +46,19 @@
 //! # Ok(()) }
 //! ```
 
+// The synthetic scans of the examples, which the tests of `scan/forest.rs` use too, name this crate.
+#[cfg(test)]
+extern crate self as rvox_train;
+
 mod check;
 mod compute;
+mod context;
 mod grey;
 mod predictor;
 mod run;
 mod samples;
 mod scan;
+mod second;
 mod session;
 mod smooth;
 
@@ -61,4 +69,5 @@ pub use predictor::{Prediction, Predictor};
 pub use run::{classify_volume, classify_volume_inside};
 pub use scan::{Focus, Inside, ScanRequest, ScanRun, Show, classify_scan, classify_scan_inside, classify_scan_reduced};
 pub use samples::{ScanSamples, feature_set_um, features_key};
-pub use session::{CheckKind, CheckReport, LoadScan, Retrain, ScanCheck, Session, SessionEvent, TrainReport};
+pub use second::{FOLDS, SecondSource, SecondTrained, VotesFrom, train_second};
+pub use session::{CheckKind, CheckReport, LoadScan, OtherScan, Retrain, ScanCheck, SecondReport, Session, SessionEvent, TrainReport};

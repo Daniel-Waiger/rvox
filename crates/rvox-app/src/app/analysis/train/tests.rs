@@ -2,7 +2,7 @@
 //! and what is written to the project.
 
 use super::*;
-use rvox_core::phantom;
+use rvox_core::{NeighbourUse, phantom};
 use rvox_measure::SlicePoint;
 use rvox_proc::Axis;
 use std::path::Path;
@@ -379,4 +379,65 @@ fn a_second_click_cancels_the_run() {
     let other = SliceRef { axis: Axis::Z, index: 10 };
     s.predict_next(vec![other], Compute::cpu);
     assert!(s.predicting.is_some());
+}
+
+/// "Second pass": nothing trains without a click; "Train now" trains both passes; with "Live
+/// update" the second one waits for a pause; the slice shows the first pass until the second one is
+/// there, and says so.
+#[test]
+fn the_second_pass_waits_for_a_click_or_a_pause() {
+    let mut s = screen(None);
+    let compute = Compute::cpu();
+    three_strokes(&mut s);
+    s.set_neighbours(|n| n.mode = NeighbourUse::SecondPass);
+    s.train_if_due();
+    assert!(s.training.is_none() && !s.second_is_due() && !s.second_due, "no training by itself");
+
+    s.train();
+    assert!(s.second_due && !s.second_is_due(), "after the first pass");
+    wait(&mut s, |s| s.training.is_none());
+    assert!(s.second_is_due() && s.not_ready().is_some());
+    s.predict_next(vec![MIDDLE], Compute::cpu);
+    wait(&mut s, |s| s.predicting.is_none());
+    assert_eq!(s.note(MIDDLE), Some("First pass. Second pass..."));
+    s.train_second(Vec::new(), &compute);
+    assert!(!s.second_is_due());
+    wait(&mut s, |s| s.second_training.is_none());
+    assert!(s.second_report.is_some() && s.not_ready().is_none(), "{:?}", s.message);
+    // The colours of the first pass stay until those of both passes are there.
+    assert!(s.panes[axis_slot(Axis::Z)].stored.as_ref().is_some_and(|p| p.first_only && p.model_rev == s.model_rev));
+    assert_eq!(s.note(MIDDLE), Some("First pass. Second pass..."));
+    s.predict_next(vec![MIDDLE], Compute::cpu);
+    assert!(s.predicting.as_ref().is_some_and(|p| !p.first_only), "the first pass is there already");
+    wait(&mut s, |s| s.predicting.is_none());
+    assert_eq!(s.note(MIDDLE), None);
+    // Another slice: the first pass at once, because two passes are slow here (or not yet timed).
+    s.second_ms = Some(5000.0);
+    let other = SliceRef { axis: Axis::Z, index: 12 };
+    s.predict_next(vec![other], Compute::cpu);
+    assert!(s.predicting.as_ref().is_some_and(|p| p.first_only));
+    wait(&mut s, |s| s.predicting.is_none());
+    assert!(s.note(other).is_some());
+
+    // Live update: the first pass after the stroke, the second one after a pause.
+    s.set_live(true);
+    assert!(!s.second_due, "both are trained");
+    stroke(&mut s, 2, MIDDLE, [2.0, 28.0], [8.0, 28.0]);
+    s.train_if_due();
+    assert!(s.training.is_some());
+    wait(&mut s, |s| s.training.is_none());
+    s.painted_at = Instant::now();
+    assert!(s.second_due && !s.second_is_due(), "the user may go on painting");
+    s.painted_at = Instant::now().checked_sub(QUIET).unwrap();
+    assert!(s.second_is_due());
+    s.train_second(Vec::new(), &compute);
+    // A new class drops the training; the panel does not wait for it for ever.
+    s.classifier_action(ClassifierAction::AddClass);
+    s.receive();
+    assert!(s.second_training.is_none());
+    s.set_live(false);
+
+    // Off: the classifier of the first pass can be used, and nothing is trained.
+    s.set_neighbours(|n| n.mode = NeighbourUse::Off);
+    assert!(s.not_ready().is_none() && !s.second_due && s.note(MIDDLE).is_none());
 }

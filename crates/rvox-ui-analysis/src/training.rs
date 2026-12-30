@@ -4,6 +4,7 @@
 use crate::check::CheckView;
 use crate::common::{Icon, RunView, counted, field, finite_or, hint, icon, run_row, short, warning_box};
 use egui::{Color32, Ui};
+use rvox_core::NeighbourUse;
 use rvox_ui_help::tip;
 
 /// Whether the labels of a group went into the training.
@@ -51,13 +52,28 @@ pub struct TrainingView {
     pub strokes_not_trained: bool,
     /// The mask of the open scan, when it has one.
     pub inside: Option<InsideView>,
-    /// "Use the neighbours" is "Smooth the result".
-    pub smooth: bool,
+    /// "Use the neighbours".
+    pub neighbours: NeighbourUse,
     /// Radius of the smoothing in voxels.
     pub radius: u8,
     /// A classifier was trained in this session and its result is not smoothed: say once that it
     /// can be.
     pub suggest_smooth: bool,
+    /// The second pass, as far as the classifier has one.
+    pub second: SecondView,
+}
+
+/// The state of the second pass. (Whether it is wanted: [`TrainingView::neighbours`].)
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct SecondView {
+    /// It is trained, after the first pass that is in use.
+    pub trained: bool,
+    /// Its training runs, or starts by itself: "Live update" waits for a pause.
+    pub coming: bool,
+    /// Share of right answers (0 to 1) on strokes that the training did not see.
+    pub held_out: Option<f32>,
+    /// Training time.
+    pub seconds: f32,
 }
 
 /// The hint after the first training. It goes when the list was opened once.
@@ -109,8 +125,8 @@ pub enum TrainingAction {
     CancelCheck,
     /// Train and predict only inside the mask, or in the whole scan.
     OnlyInside(bool),
-    /// "Use the neighbours": Off (false) or Smooth the result (true).
-    Smooth(bool),
+    /// "Use the neighbours": an entry of the list was chosen.
+    Neighbours(NeighbourUse),
     /// Radius of the smoothing in voxels.
     SmoothRadius(u8),
 }
@@ -154,12 +170,30 @@ fn report(ui: &mut Ui, view: &TrainingView) {
         });
         tip(r.response, "train.groups");
     }
-    let plain = if view.smooth { ", not smoothed" } else { "" };
+    let second = matches!(view.neighbours, NeighbourUse::SecondPass | NeighbourUse::Both);
+    let plain = match view.neighbours {
+        NeighbourUse::Off => "",
+        NeighbourUse::Smooth => ", not smoothed",
+        NeighbourUse::SecondPass | NeighbourUse::Both => ", first pass only",
+    };
     let check = match view.oob_accuracy {
         Some(a) => format!("{} right on labelled voxels that each tree did not see{plain}", percent(a)),
         None => "not known".into(),
     };
     tip(field(ui, "Out-of-bag check", check), "train.oob");
+    if second {
+        let s = &view.second;
+        let text = match (s.trained, s.coming, s.held_out) {
+            (false, true, _) => "in training".to_string(),
+            (false, false, _) => "not trained: click Train now".to_string(),
+            (true, _, None) => format!("trained in {}", time_text(s.seconds)),
+            (true, _, Some(a)) => {
+                let plain = if view.neighbours == NeighbourUse::Both { ", not smoothed" } else { "" };
+                format!("{} right on strokes that the training did not see{plain}, trained in {}", percent(a), time_text(s.seconds))
+            }
+        };
+        tip(field(ui, "Second pass", text), "train.second");
+    }
     if let Some(w) = &view.weakest_class {
         tip(field(ui, "Weakest class", w.as_str()), "train.weakest");
     }
@@ -195,33 +229,40 @@ fn live_button(ui: &mut Ui, view: &TrainingView, state: &mut TrainingState) -> b
     response.clicked()
 }
 
-/// The names of the list, in its order. The last two are built later.
-const NEIGHBOURS: [(&str, &str); 4] = [
-    ("Off", "train.neighbours.off"),
-    ("Smooth the result", "train.neighbours.smooth"),
-    ("Second pass", "train.neighbours.later"),
-    ("Both", "train.neighbours.later"),
+/// The list: each entry, its help topic, and what it costs (measured with `scan_speed` of
+/// `rvox-train`: a run over a whole scan takes 1.2 times as long with the smoothing, 1.8 to 2 times
+/// with a second pass, 2 to 2.1 times with both).
+const NEIGHBOURS: [(NeighbourUse, &str, &str, &str); 4] = [
+    (NeighbourUse::Off, "Off", "train.neighbours.off", ""),
+    (NeighbourUse::Smooth, "Smooth the result", "train.neighbours.smooth", "A run over the whole scan takes about 1.2 times as long."),
+    (
+        NeighbourUse::SecondPass,
+        "Second pass",
+        "train.neighbours.second",
+        "Learns again, from the first result around each voxel. A run over the whole scan takes about 2 times as long.",
+    ),
+    (NeighbourUse::Both, "Both", "train.neighbours.both", "The second pass, then smoothed. A run over the whole scan takes about 2 times as long."),
 ];
-/// How many of them can be chosen. The next version switches on the others.
-const AVAILABLE: usize = 2;
 
 /// The list "Use the neighbours".
 fn neighbours_row(ui: &mut Ui, view: &TrainingView, state: &mut TrainingState) -> Option<TrainingAction> {
     let mut action = None;
-    let chosen = usize::from(view.smooth);
+    let (_, now, _, cost) = NEIGHBOURS.into_iter().find(|n| n.0 == view.neighbours).unwrap_or(NEIGHBOURS[0]);
     ui.horizontal_wrapped(|ui| {
         ui.label("Use the neighbours");
-        let combo = egui::ComboBox::from_id_salt("rvox_neighbours").selected_text(NEIGHBOURS[chosen].0).width(150.0).show_ui(ui, |ui| {
-            for (i, (name, topic)) in NEIGHBOURS.into_iter().enumerate() {
-                let entry = ui.add_enabled(i < AVAILABLE, egui::Button::selectable(i == chosen, name));
-                if tip(entry, topic).clicked() && i != chosen {
-                    action = Some(TrainingAction::Smooth(i == 1));
+        let combo = egui::ComboBox::from_id_salt("rvox_neighbours").selected_text(now).width(150.0).show_ui(ui, |ui| {
+            for (mode, name, topic, _) in NEIGHBOURS {
+                if tip(ui.selectable_label(mode == view.neighbours, name), topic).clicked() && mode != view.neighbours {
+                    action = Some(TrainingAction::Neighbours(mode));
                 }
             }
         });
         state.neighbours_opened |= combo.inner.is_some();
         tip(combo.response, "train.neighbours");
     });
+    if !cost.is_empty() {
+        ui.add(egui::Label::new(egui::RichText::new(cost).small()).wrap());
+    }
     if view.suggest_smooth && !state.neighbours_opened {
         ui.add(egui::Label::new(egui::RichText::new(SPECKLE_HINT).weak().small()).wrap());
     }
@@ -232,7 +273,8 @@ fn neighbours_row(ui: &mut Ui, view: &TrainingView, state: &mut TrainingState) -
 pub fn neighbours_advanced(ui: &mut Ui, view: &TrainingView) -> Option<TrainingAction> {
     let mut radius = view.radius;
     let slider = egui::Slider::new(&mut radius, 1..=3).text("Smoothing radius (voxels)");
-    let changed = tip(ui.add_enabled(view.smooth, slider), "train.smooth-radius").changed();
+    let smooths = matches!(view.neighbours, NeighbourUse::Smooth | NeighbourUse::Both);
+    let changed = tip(ui.add_enabled(smooths, slider), "train.smooth-radius").changed();
     changed.then_some(TrainingAction::SmoothRadius(radius))
 }
 

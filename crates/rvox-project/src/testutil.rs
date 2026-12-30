@@ -51,5 +51,6 @@ pub fn classifier(name: &str) -> PixelClassifier {
         trained_voxel_um: 2.5,
         training: TrainingInfo::default(),
         neighbours: Default::default(),
+        second: None,
     }
 }

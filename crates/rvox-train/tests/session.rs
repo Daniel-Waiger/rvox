@@ -18,7 +18,7 @@ fn painted_phantom_is_recognised() {
     let region = VoxelBox::new([0, 0, 18], [SIDE, SIDE, 1]);
     s.predict(region, &Compute::cpu());
     let events = wait(&mut s);
-    let [SessionEvent::Predicted { region: got, prediction }] = events.as_slice() else { panic!("{events:?}") };
+    let [SessionEvent::Predicted { region: got, prediction, first_only: false }] = events.as_slice() else { panic!("{events:?}") };
     assert_eq!(*got, region);
     assert!(!prediction.used_gpu);
     let unsure = prediction.uncertainty.as_ref().unwrap();
@@ -153,7 +153,7 @@ fn a_newer_prediction_cancels_the_older_one() {
     // A region that reaches over the border is cut to the volume.
     s.predict(VoxelBox::new([30, 0, 0], [8, 2, 1]), &Compute::cpu());
     let events = wait(&mut s);
-    let [SessionEvent::Predicted { region, prediction }] = events.as_slice() else { panic!("{events:?}") };
+    let [SessionEvent::Predicted { region, prediction, first_only: false }] = events.as_slice() else { panic!("{events:?}") };
     assert_eq!((*region, prediction.labels.size), (VoxelBox::new([30, 0, 0], [2, 2, 1]), [2, 2, 1]));
 }
 

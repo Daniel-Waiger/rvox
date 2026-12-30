@@ -103,5 +103,113 @@ pub fn classifier(set: &FeatureSet, noise: i32, samples: u32, wrong: u32) -> Pix
         trained_voxel_um: 1.0,
         training: Default::default(),
         neighbours: Default::default(),
+        second: None,
     }
+}
+
+/// [`classifier`] with a second pass, which is trained on the same voxels of the same small scan.
+pub fn two_passes(set: &FeatureSet, noise: i32, samples: u32, wrong: u32) -> PixelClassifier {
+    use rvox_core::{NeighbourUse, Neighbours, SecondPass};
+    use rvox_train::{Compute, SecondSource, VotesFrom, train_second};
+    let mut c = classifier(set, noise, samples, wrong);
+    let d = Dims::new(128, 128, 96);
+    let volume = scan(d, noise, false);
+    let cancel = CancelToken::new();
+    let points: Vec<([u32; 3], u8)> = (0..samples)
+        .map(|i| {
+            // Squares of 8 x 8 voxels: strokes. (Single voxels anywhere would need the votes of the
+            // whole scan.)
+            let h = |n: u32| hash(u64::from(i / 64) + u64::from(n) * 1_000_003);
+            let p = [h(1) % (d.x - 8) + i % 8, h(2) % (d.y - 8) + i / 8 % 8, h(3) % d.z];
+            let wrongly = hash(u64::from(i) + 3_000_017);
+            (p, if wrongly % 100 < wrong { (wrongly >> 8) as u8 % 3 } else { true_class(d, p[0], p[1], p[2]) })
+        })
+        .collect();
+    let at: Vec<[u32; 3]> = points.iter().map(|p| p.0).collect();
+    let source = SecondSource {
+        scan: "synthetic".into(),
+        volume: volume.clone(),
+        mask: None,
+        x: rvox_features::sample_features(&volume, set, IntensityWindow::default(), &at, &cancel).unwrap(),
+        features: set.clone(),
+        context: SecondPass::new_context(set.neighbourhood),
+        strokes: (0..samples).map(|i| i / 64).collect(),
+        points,
+    };
+    let compute = match rvox_render::GpuContext::new_headless(rvox_render::BackendPref::Auto) {
+        Ok(g) => Compute::gpu(&g.device, &g.queue),
+        Err(_) => Compute::cpu(),
+    };
+    let trained = train_second(&[source], &c.classes, IntensityWindow::default(), &TrainOptions::default(), &compute, VotesFrom::OtherParts, None, &cancel);
+    c.second = Some(trained.unwrap().second);
+    c.neighbours = Neighbours { mode: NeighbourUse::SecondPass, radius: 1 };
+    c
+}
+
+/// The classes of [`shells`].
+pub const SHELL_CLASSES: [&str; 4] = ["Wanted shell", "Other shell", "Bright core", "Rest"];
+
+/// Side of the cube of voxels that holds one object of [`shells`].
+pub const SHELL_CELL: u32 = 40;
+
+/// The middle of the object in a cell of [`shells`], up to 3 voxels off the middle of the cell, and
+/// whether its core is bright.
+pub fn shell_object(cell: [u32; 3], seed: u64) -> ([f32; 3], bool) {
+    let h = hash(u64::from(cell[0]) | u64::from(cell[1]) << 12 | u64::from(cell[2]) << 24 | seed << 36);
+    let middle = [0, 1, 2].map(|a| (cell[a] * SHELL_CELL + SHELL_CELL / 2) as f32 + ((h >> (4 * a)) % 7) as f32 - 3.0);
+    (middle, (u64::from(cell[0] + cell[1] + cell[2]) + seed).is_multiple_of(2))
+}
+
+/// Hollow objects of one kind of shell: half of them around a bright core, half around a dark
+/// one, with a gap between core and shell. The two shells have the same grey value and the same
+/// texture; what is inside tells them apart, and it is farther away than the features of a new
+/// session reach. Gives the scan and the class (index in [`SHELL_CLASSES`]) of every voxel.
+/// `seed`: another scan of the same kind.
+pub fn shells(d: Dims, noise: i32, seed: u64) -> (Volume, Vec<u8>) {
+    let mut grey = vec![0u8; d.voxels()];
+    let mut class = vec![0u8; d.voxels()];
+    for (i, (g, c)) in grey.iter_mut().zip(&mut class).enumerate() {
+        let (x, y, z) = (i as u32 % d.x, i as u32 / d.x % d.y, i as u32 / (d.x * d.y));
+        let (middle, bright) = shell_object([x, y, z].map(|v| v / SHELL_CELL), seed);
+        let r = ((x as f32 - middle[0]).powi(2) + (y as f32 - middle[1]).powi(2) + (z as f32 - middle[2]).powi(2)).sqrt();
+        let (mean, of) = match r {
+            r if r < 6.0 && bright => (215, 2),
+            r if r < 6.0 => (25, 3),
+            r if (13.0..16.0).contains(&r) => (150, if bright { 0 } else { 1 }),
+            _ => (105, 3),
+        };
+        let h = hash(i as u64 + 77 + (seed << 40));
+        let n = if noise == 0 { 0 } else { ((h & 0xffff) as i32 % (2 * noise + 1) + (h >> 16) as i32 % (2 * noise + 1)) / 2 - noise };
+        *g = (mean + n).clamp(0, 255) as u8;
+        *c = of;
+    }
+    (Volume::from_u8(d, [1.0; 3], grey).unwrap(), class)
+}
+
+/// Strokes as a user paints them: short arcs and lines on a few slices, in the cells of the front
+/// half of the scan (y below the middle). `of(x, y, z)` is the class of a voxel.
+pub fn strokes(d: Dims, of: &dyn Fn(u32, u32, u32) -> u8) -> Vec<([u32; 3], u8)> {
+    let mut out = Vec::new();
+    // Squares of 9 x 9 voxels in a loose order on a few slices: inside one the brush follows one
+    // class, that of its middle.
+    for (n, z) in [21, 24, 60, 63].into_iter().filter(|&z| z < d.z).enumerate() {
+        for y in (6..d.y / 2 - 6).step_by(13) {
+            for x in (6..d.x - 6).step_by(13) {
+                let h = hash(u64::from(x) * 7919 + u64::from(y) * 31 + n as u64);
+                let class = of(x, y, z);
+                // The rest is easy to find and gets few strokes.
+                if class == 3 && !h.is_multiple_of(6) {
+                    continue;
+                }
+                for v in y - 4..=y + 4 {
+                    for u in x - 4..=x + 4 {
+                        if of(u, v, z) == class {
+                            out.push(([u, v, z], class));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    out
 }

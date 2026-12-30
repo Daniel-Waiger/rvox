@@ -129,6 +129,35 @@ pub fn reduced_core_of(dims: Dims, core: VoxelBox, factor: [u32; 3]) -> VoxelBox
     VoxelBox::new(origin, size)
 }
 
+/// The voxels that the features of `core` read, as a box whose faces lie on the blocks of the
+/// reduced copies of the set, or on the faces of the volume. The features computed on this box
+/// alone, as if it were a whole volume, are those of the volume, bit for bit. (For images that
+/// exist for a part of a scan only.)
+pub fn input_box(dims: Dims, core: VoxelBox, set: &FeatureSet) -> VoxelBox {
+    let end = dims.as_array().map(i64::from);
+    let core_end = core.end();
+    let mut low = core.origin.map(i64::from);
+    let mut high = core_end.map(i64::from);
+    let mut step = [1i64; 3];
+    for level in levels(set) {
+        let factor = factors(&level.set, level.factor);
+        // With a factor of 1 this is the core itself.
+        let inner = reduced_core_of(dims, core, factor);
+        let halo = level.set.halo();
+        for a in 0..3 {
+            let f = i64::from(factor[a]);
+            let halo = i64::from(halo[a]);
+            low[a] = low[a].min((i64::from(inner.origin[a]) - halo) * f);
+            high[a] = high[a].max((i64::from(inner.end()[a]) + halo) * f);
+            // The factors are powers of 2, so the largest one is a multiple of the others.
+            step[a] = step[a].max(f);
+        }
+    }
+    let low = [0, 1, 2].map(|a| (low[a].max(0) / step[a] * step[a]) as u32);
+    let high = [0, 1, 2].map(|a| ((high[a] + step[a] - 1) / step[a] * step[a]).min(end[a]) as u32);
+    VoxelBox::new(low, [0, 1, 2].map(|a| high[a] - low[a]))
+}
+
 /// A block of the reduced copy: `size` voxels of the copy from `origin` (in voxels of the
 /// copy; it may reach past the copy, where the nearest voxel of the copy is repeated). Each
 /// value is the mean of the input values, after the window, of its `f` voxels on each axis.
@@ -339,6 +368,35 @@ mod tests {
         let old = FeatureSet { version: 0, ..set.clone() };
         assert_eq!(levels(&old)[0].set, old);
         assert_eq!(levels(&old).len(), 1);
+    }
+
+    #[test]
+    fn a_box_of_the_volume_is_enough_for_its_core() {
+        let dims = Dims::new(61, 57, 50);
+        let volume = rvox_core::phantom::cube(64);
+        let of = |b: VoxelBox| {
+            let v = volume.as_u8().unwrap();
+            let line = |y: u32, z: u32| (b.origin[0]..b.end()[0]).map(move |x| v[(x + 64 * (y + 64 * z)) as usize]);
+            let data = (b.origin[2]..b.end()[2]).flat_map(|z| (b.origin[1]..b.end()[1]).flat_map(move |y| line(y, z))).collect();
+            Volume::from_u8(Dims::new(b.size[0], b.size[1], b.size[2]), [1.0; 3], data).unwrap()
+        };
+        let whole = of(VoxelBox::of_dims(dims));
+        let cancel = rvox_core::CancelToken::new();
+        for neighbourhood in [Neighbourhood::Volume3D, Neighbourhood::Slice2D] {
+            let features = [1.0, 6.0, 9.0].map(|s| spec(FeatureKind::Smoothed, s)).to_vec();
+            let set = FeatureSet { version: FEATURE_VERSION, neighbourhood, features };
+            for core in [VoxelBox::new([30, 28, 27], [5, 3, 1]), VoxelBox::new([0, 50, 3], [2, 7, 4]), VoxelBox::new([59, 0, 49], [2, 1, 1])] {
+                let at = input_box(dims, core, &set);
+                if core.origin[0] == 30 && neighbourhood == Neighbourhood::Slice2D {
+                    assert_eq!((at.origin[2], at.size[2]), (27, 1), "a slice needs its own slice only");
+                }
+                let inner = VoxelBox::new([0, 1, 2].map(|a| core.origin[a] - at.origin[a]), core.size);
+                let w = IntensityWindow::default();
+                let want = crate::compute_region(&whole, core, &set, w, &cancel).unwrap();
+                let got = crate::compute_region(&of(at), inner, &set, w, &cancel).unwrap();
+                assert_eq!(got, want, "{neighbourhood:?} {core:?} in {at:?}");
+            }
+        }
     }
 
     #[test]

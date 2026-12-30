@@ -19,11 +19,11 @@ use crate::sections::{StepLine, StepState};
 use crate::slicetab::{ORTHO_PANES, axis_slot};
 use files::{Done, SampleJob, Worker};
 use overlay::{Pane, Stored};
-use rvox_core::{ClassDef, FeatureSet, IntensityWindow, NeighbourUse, Neighbours, PixelClassifier, Volume, VoxelBox};
+use rvox_core::{ClassDef, FeatureSet, IntensityWindow, Neighbours, PixelClassifier, Volume, VoxelBox};
 use rvox_measure::{Axis, SliceRef};
-use rvox_train::{Compute, ScanSamples, Session, SessionEvent, TrainReport};
+use rvox_train::{Compute, OtherScan, ScanSamples, SecondReport, Session, SessionEvent, TrainReport};
 use rvox_ui_analysis::{
-    BrushTool, ClassView, ClassifierAction, ClassifierState, ClassifierView, FeaturesState, GroupCoverView, PaintIn, RunView, TrainingAction, TrainingState, TrainingView,
+    BrushTool, ClassView, ClassifierAction, ClassifierState, ClassifierView, FeaturesState, GroupCoverView, PaintIn, RunView, SecondView, TrainingAction, TrainingState, TrainingView,
     check_panel, classifier_panel, features_panel, neighbours_advanced, training_panel,
 };
 use rvox_ui_help::tip;
@@ -38,6 +38,11 @@ const SETTLE: Duration = Duration::from_millis(150);
 const AUTOSAVE: Duration = Duration::from_secs(60);
 /// A training shorter than this shows no progress row (it would only flicker).
 const SHOW_RUN_AFTER: Duration = Duration::from_millis(500);
+/// With "Live update" the second pass trains when nothing was painted for this long; the first one
+/// trains after each stroke.
+const QUIET: Duration = Duration::from_millis(1200);
+/// A slice whose two passes take longer than this shows the first pass at once.
+const SHOW_FIRST_ABOVE_MS: f32 = 400.0;
 /// Range of the brush radius in voxels (the range of the panel).
 const BRUSH_RANGE: (f32, f32) = rvox_ui_analysis::classifier::BRUSH_RANGE;
 
@@ -54,6 +59,8 @@ struct Pending {
     slice: SliceRef,
     region: VoxelBox,
     model_rev: u64,
+    /// Only the first pass of a classifier that has two.
+    first_only: bool,
     started: Instant,
 }
 
@@ -109,6 +116,15 @@ pub(in crate::app) struct Screen {
     /// Start of the training that runs.
     training: Option<Instant>,
     report: Option<TrainReport>,
+    /// A training of the second pass is to start; with "Live update" after a pause.
+    second_due: bool,
+    /// Start of the training of the second pass that runs.
+    second_training: Option<Instant>,
+    second_report: Option<SecondReport>,
+    /// The last change of the painted voxels.
+    painted_at: Instant,
+    /// Time of the last slice with both passes, in milliseconds.
+    second_ms: Option<f32>,
     predicting: Option<Pending>,
     /// Slices whose prediction failed with the classifier of that number.
     failed: Vec<(SliceRef, u64)>,
@@ -164,6 +180,11 @@ impl Default for Screen {
             serial: 0,
             training: None,
             report: None,
+            second_due: false,
+            second_training: None,
+            second_report: None,
+            painted_at: Instant::now(),
+            second_ms: None,
             predicting: None,
             failed: Vec::new(),
             on_screen: (Vec::new(), Instant::now()),
@@ -203,7 +224,26 @@ impl Screen {
         let brush = self.paint_on.then(|| Brush { radius: ui.brush_radius, erase: ui.tool == BrushTool::Eraser });
         // The line stays while the prediction of a new slice is on its way.
         let wipe = (ui.wipe && (ui.show_prediction || ui.show_uncertainty)).then(|| self.wipe[axis_slot(slice.axis)]);
-        SlicePaint { below, above, brush, wipe }
+        let note = self.note(slice).filter(|_| below.is_some());
+        SlicePaint { below, above, brush, wipe, note }
+    }
+
+    /// Which pass the colours of a slice are of, when that is not the one that the user chose.
+    fn note(&self, slice: SliceRef) -> Option<&'static str> {
+        let session = self.session.as_ref().filter(|s| s.neighbours().second_pass())?;
+        let first = session.second_missing() || self.panes[axis_slot(slice.axis)].stored.as_ref().is_some_and(|p| p.slice == slice && p.first_only);
+        let coming = self.second_due || self.second_training.is_some() || !session.second_missing();
+        first.then_some(if coming { "First pass. Second pass..." } else { "First pass. The second pass is not trained." })
+    }
+
+    /// Why the classifier of the session cannot run over the scan yet: its second pass is not
+    /// trained, and without it the classes would not be those that the user asks for.
+    pub(in crate::app) fn not_ready(&self) -> Option<&'static str> {
+        self.session.as_ref().is_some_and(Session::second_missing).then_some(if self.second_due || self.second_training.is_some() {
+            "Wait until the second pass is trained."
+        } else {
+            "The second pass is not trained. Click Train now, or change Use the neighbours."
+        })
     }
 
     /// The classifier of the session (trained here or loaded from the project), its number (it
@@ -235,6 +275,13 @@ impl Screen {
         if self.classifier_ui.tool == BrushTool::Eraser { "Eraser" } else { "Brush" }
     }
 
+    /// Nothing is known of a second pass any more, and none is due.
+    fn drop_second(&mut self) {
+        self.second_due = false;
+        self.second_training = None;
+        self.second_report = None;
+    }
+
     fn repaint(&self) {
         if let Some(ctx) = &self.ctx {
             ctx.request_repaint();
@@ -253,6 +300,8 @@ impl Screen {
         self.panes = Default::default();
         self.training = None;
         self.report = None;
+        self.drop_second();
+        self.second_ms = None;
         self.predicting = None;
         self.training_ui.live_update = false;
         self.training_ui.score_scan = None;
@@ -405,6 +454,7 @@ impl Screen {
         self.forget_predictions();
         self.training = None;
         self.report = None;
+        self.drop_second();
         self.message = ((classifier.trained_voxel_um / voxel - 1.0).abs() >= 0.01)
             .then(|| format!("The classifier was trained on voxels of {:.3} um; its scales are turned into voxels of {voxel:.3} um.", classifier.trained_voxel_um));
         self.colour_rev += 1;
@@ -478,6 +528,7 @@ impl Screen {
     }
 
     fn labels_changed(&mut self) {
+        self.painted_at = Instant::now();
         self.mark_unsaved();
         self.labels_dirty = true;
         self.labels_rev += 1;
@@ -548,6 +599,9 @@ impl Screen {
         let Some(session) = &mut self.session else { return };
         session.train(self.others.clone(), Default::default());
         self.training = Some(Instant::now());
+        // The second pass follows when this training is done.
+        self.second_due = session.neighbours().second_pass();
+        self.second_training = None;
         // The session drops a running prediction of the old classifier.
         self.predicting = None;
         self.held = false;
@@ -559,8 +613,29 @@ impl Screen {
         let Some(session) = &mut self.session else { return };
         session.cancel();
         self.training = None;
+        self.second_due = false;
+        self.second_training = None;
         self.predicting = None;
         self.message = Some("Training cancelled.".into());
+    }
+
+    /// The training of the second pass is due now: the first pass is trained, and with "Live
+    /// update" nothing was painted for a moment.
+    fn second_is_due(&self) -> bool {
+        self.second_due
+            && self.training.is_none()
+            && self.stroke.is_none()
+            && self.session.as_ref().is_some_and(Session::second_missing)
+            && (!self.training_ui.live_update || self.input_rev == self.trained_input && self.painted_at.elapsed() >= QUIET)
+    }
+
+    /// Start the training of the second pass. `scans`: the other scans of the project.
+    fn train_second(&mut self, scans: Vec<OtherScan>, compute: &Compute) {
+        self.second_due = false;
+        let Some(session) = &mut self.session else { return };
+        session.train_second(scans, Default::default(), compute);
+        self.second_training = Some(Instant::now());
+        self.repaint();
     }
 
     /// The "Live update" button. On: training is due at once when the classifier has not seen
@@ -571,6 +646,8 @@ impl Screen {
             self.held = false;
             if self.model_input != self.input_rev {
                 self.trained_input = self.model_input;
+            } else {
+                self.second_due = self.session.as_ref().is_some_and(Session::second_missing);
             }
         } else {
             self.held = self.training.is_some() || self.predicting.is_some();
@@ -578,6 +655,8 @@ impl Screen {
                 session.cancel();
             }
             self.training = None;
+            self.second_due = false;
+            self.second_training = None;
             self.predicting = None;
         }
         self.repaint();
@@ -610,18 +689,42 @@ impl Screen {
                     self.failed.clear();
                     self.message = None;
                     self.report = Some(report);
+                    self.second_report = None;
                 }
                 SessionEvent::TrainFailed(text) => {
                     self.training = None;
+                    self.second_due = false;
                     self.message = Some(text);
                 }
-                SessionEvent::Predicted { region, prediction } => {
-                    let Some(p) = self.predicting.take_if(|p| p.region == region) else { continue };
+                SessionEvent::SecondTrained(report) => {
+                    self.second_training = None;
+                    self.predicting = None;
+                    self.failed.clear();
+                    // The first pass is the same: its classes stay on screen until those of both
+                    // passes are there.
+                    for stored in self.panes.iter_mut().filter_map(|p| p.stored.as_mut()).filter(|s| s.model_rev == self.model_rev) {
+                        stored.model_rev += 1;
+                        stored.first_only = true;
+                    }
+                    self.model_rev += 1;
+                    self.message = None;
+                    self.second_report = Some(report);
+                }
+                SessionEvent::SecondFailed(text) => {
+                    self.second_training = None;
+                    self.message = Some(text);
+                }
+                SessionEvent::Predicted { region, first_only, prediction } => {
+                    let Some(p) = self.predicting.take_if(|p| p.region == region && p.first_only == first_only) else { continue };
                     // Formula: time = now - time of the request, in milliseconds.
-                    self.slice_ms = Some(p.started.elapsed().as_secs_f32() * 1000.0);
+                    let ms = p.started.elapsed().as_secs_f32() * 1000.0;
+                    self.slice_ms = Some(ms);
+                    if !first_only && session.classifier().is_some_and(|c| c.second_in_use().is_some()) {
+                        self.second_ms = Some(ms);
+                    }
                     self.used_gpu = Some(prediction.used_gpu);
                     self.serial += 1;
-                    self.panes[axis_slot(p.slice.axis)].stored = Some(Stored { slice: p.slice, model_rev: p.model_rev, serial: self.serial, prediction });
+                    self.panes[axis_slot(p.slice.axis)].stored = Some(Stored { slice: p.slice, model_rev: p.model_rev, first_only, serial: self.serial, prediction });
                 }
                 SessionEvent::PredictFailed(text) => {
                     if let Some(p) = self.predicting.take() {
@@ -632,6 +735,10 @@ impl Screen {
                 SessionEvent::Checked(report) => checked.push(Ok(*report)),
                 SessionEvent::CheckFailed(text) => checked.push(Err(text)),
             }
+        }
+        // The session drops this training when the classes, the mask or the features change.
+        if self.second_training.is_some() && !self.session.as_ref().is_some_and(Session::is_training_second) {
+            self.second_training = None;
         }
         for c in checked {
             match c {
@@ -654,10 +761,19 @@ impl Screen {
         }
         let model_rev = self.model_rev;
         let need = self.on_screen.0.iter().copied().find(|&s| {
-            let have = self.panes[axis_slot(s.axis)].stored.as_ref().is_some_and(|p| p.slice == s && p.model_rev == model_rev);
+            let have = self.panes[axis_slot(s.axis)].stored.as_ref().is_some_and(|p| p.slice == s && p.model_rev == model_rev && !p.first_only);
             !have && !self.failed.contains(&(s, model_rev))
         });
         let Some(slice) = need else { return };
+        // Two passes take time: something to look at first, on every slice of the screen.
+        let slow = self.second_ms.is_none_or(|ms| ms > SHOW_FIRST_ABOVE_MS) && session.classifier().is_some_and(|c| c.second_in_use().is_some());
+        let without = self.on_screen.0.iter().copied().find(|&s| {
+            !self.failed.contains(&(s, model_rev)) && self.panes[axis_slot(s.axis)].stored.as_ref().is_none_or(|p| p.slice != s || p.model_rev != model_rev)
+        });
+        let (slice, first_only) = match without {
+            Some(s) if slow => (s, true),
+            _ => (slice, false),
+        };
         if let Some(p) = &self.predicting {
             // One at a time. A slice that was left is replaced once the new one has stayed.
             let still_wanted = p.model_rev == model_rev && self.on_screen.0.contains(&p.slice);
@@ -666,8 +782,12 @@ impl Screen {
             }
         }
         let region = brush::slice_region(slice, session.volume().dims());
-        session.predict(region, &compute());
-        self.predicting = Some(Pending { slice, region, model_rev, started: Instant::now() });
+        if first_only {
+            session.predict_first(region, &compute());
+        } else {
+            session.predict(region, &compute());
+        }
+        self.predicting = Some(Pending { slice, region, model_rev, first_only, started: Instant::now() });
     }
 
     /// Apply the brush strokes of the viewer to the slice that it showed.
@@ -771,6 +891,7 @@ impl Screen {
                 self.forget_checks();
                 self.training = None;
                 self.report = None;
+                self.drop_second();
                 self.setup_changed();
                 self.labels_changed();
             }
@@ -789,7 +910,8 @@ impl Screen {
     }
 
     /// "Use the neighbours" or its radius changed. The trees stay; the classes of the slices and
-    /// of the 3-D view are of the setting before.
+    /// of the 3-D view are of the setting before. A second pass that is missing trains by itself
+    /// only while "Live update" is on.
     fn set_neighbours(&mut self, change: impl FnOnce(&mut Neighbours)) {
         let Some(session) = &mut self.session else { return };
         let mut neighbours = session.neighbours();
@@ -798,10 +920,15 @@ impl Screen {
             return;
         }
         session.set_neighbours(neighbours);
+        let missing = session.second_missing();
+        self.second_due = missing && self.training_ui.live_update || self.training.is_some() && neighbours.second_pass();
+        if !neighbours.second_pass() {
+            self.second_training = None;
+        }
         self.forget_predictions();
         self.remember();
         self.message = None;
-        log::info!(target: rvox_session::STEP, "use the neighbours: {}", rvox_core::smoothing_words(neighbours.smoothing()));
+        log::info!(target: rvox_session::STEP, "use the neighbours: {}", neighbours.words());
         self.repaint();
     }
 
@@ -817,6 +944,7 @@ impl Screen {
         self.forget_checks();
         self.training = None;
         self.report = None;
+        self.drop_second();
         self.message = None;
         self.input_rev += 1;
         self.setup_changed();
@@ -843,7 +971,8 @@ impl Screen {
     fn skipped_line(&self, name_of: impl Fn(&str) -> String) -> Option<String> {
         let skipped = &self.report.as_ref()?.skipped_scans;
         if skipped.is_empty() {
-            return None;
+            let (scan, why) = self.second_report.as_ref()?.skipped_scans.first()?;
+            return Some(format!("Not used in the second pass: {} ({why}).", name_of(scan)));
         }
         let names: Vec<String> = skipped.iter().map(|s| name_of(s)).collect();
         Some(format!("Not used: the stored samples of {} (other features or classes). Open and save those scans to use them.", names.join(", ")))
@@ -860,9 +989,9 @@ impl Screen {
             groups,
             message: self.message.clone(),
             strokes_not_trained: self.strokes_not_trained(),
-            busy: self.training.is_some() || self.predicting.is_some(),
-            run: self.training.filter(|t| t.elapsed() >= SHOW_RUN_AFTER).map(|_| RunView { label: "Training...".into(), fraction: None }),
-            smooth: session.neighbours().smoothing() > 0,
+            busy: self.training.is_some() || self.second_due || self.second_training.is_some() || self.predicting.is_some(),
+            run: self.run_view(session),
+            neighbours: session.neighbours().mode,
             radius: session.neighbours().radius,
             suggest_smooth: self.report.is_some() && session.neighbours().is_off(),
             ..Default::default()
@@ -873,9 +1002,28 @@ impl Screen {
             view.scans = c.training.datasets.len() as u32;
             view.seconds = c.training.seconds;
             view.oob_accuracy = c.training.oob_accuracy;
-            view.weakest_class = self.report.as_ref().and_then(|r| r.weakest_class).and_then(|k| c.classes.get(k)).map(|k| k.name.clone());
+            view.second = SecondView {
+                trained: !session.second_missing(),
+                coming: self.second_due || self.second_training.is_some(),
+                held_out: c.second.as_ref().and_then(|s| s.held_out_accuracy),
+                seconds: c.second.as_ref().map_or(0.0, |s| s.seconds),
+            };
+            // Of the second pass when it is in use.
+            let second = self.second_report.as_ref().filter(|_| c.second_in_use().is_some()).map(|r| r.weakest_class);
+            view.weakest_class = second.unwrap_or_else(|| self.report.as_ref().and_then(|r| r.weakest_class)).and_then(|k| c.classes.get(k)).map(|k| k.name.clone());
         }
         view
+    }
+
+    /// The progress row of a training that takes a while.
+    fn run_view(&self, session: &Session) -> Option<RunView> {
+        let long = |t: &Instant| t.elapsed() >= SHOW_RUN_AFTER;
+        let two = session.neighbours().second_pass();
+        if self.training.filter(long).is_some() {
+            Some(RunView { label: if two { "Training, first pass..." } else { "Training..." }.into(), fraction: None })
+        } else {
+            self.second_training.filter(long).map(|_| RunView { label: "Training, second pass...".into(), fraction: session.second_progress() })
+        }
     }
 }
 
@@ -1052,6 +1200,10 @@ pub(in crate::app) fn poll(app: &mut RvoxApp, ctx: &egui::Context) {
     app.analysis.train.receive();
     grey::poll(app);
     app.analysis.train.train_if_due();
+    if app.analysis.train.second_is_due() {
+        let (scans, compute) = (other_scans_to_load(app), super::compute(app));
+        app.analysis.train.train_second(scans, &compute);
+    }
     if app.shows_slices() {
         let slices = if app.slice.is_ortho() { ORTHO_PANES.map(|a| app.slice.slice_of(a)).to_vec() } else { vec![app.slice.slice_ref()] };
         let gpu = super::compute(app);
@@ -1065,7 +1217,7 @@ pub(in crate::app) fn poll(app: &mut RvoxApp, ctx: &egui::Context) {
         }
     }
     let train = &app.analysis.train;
-    if train.session.as_ref().is_some_and(Session::is_busy) {
+    if train.session.as_ref().is_some_and(Session::is_busy) || train.second_due {
         ctx.request_repaint_after(Duration::from_millis(30));
     } else if train.worker.is_reading() {
         ctx.request_repaint_after(Duration::from_millis(100));
@@ -1146,7 +1298,12 @@ pub(super) fn check_step(app: &mut RvoxApp, ui: &mut egui::Ui) {
 fn classifier_line(classifier: &PixelClassifier, saved: Option<&rvox_core::ClassifierRef>) -> String {
     let n = classifier.classes.len();
     let classes = format!("{n} {}", if n == 1 { "class" } else { "classes" });
-    let smoothed = if classifier.neighbours.smoothing() > 0 { " \u{b7} smoothed" } else { "" };
+    let smoothed = match (classifier.neighbours.second_pass(), classifier.neighbours.smoothing() > 0) {
+        (false, false) => "",
+        (false, true) => " \u{b7} smoothed",
+        (true, false) => " \u{b7} second pass",
+        (true, true) => " \u{b7} second pass, smoothed",
+    };
     match saved {
         Some(r) => format!("{} v{} \u{b7} {classes}{smoothed}", r.name, r.version),
         None => format!("trained, not saved \u{b7} {classes}{smoothed}"),
@@ -1158,11 +1315,17 @@ pub(super) fn step_state(app: &RvoxApp) -> StepState {
     if train.training.is_some() {
         return StepState { todo: "training".into(), ..Default::default() };
     }
+    if train.second_training.is_some() {
+        return StepState { todo: "training the second pass".into(), ..Default::default() };
+    }
     let Some((c, saved)) = super::count::classifier_for_count(&app.analysis) else {
         let painted = train.session.as_ref().is_some_and(|s| !s.labels().is_empty());
         return StepState { todo: if painted { "painted, not trained" } else { "not trained" }.into(), ..Default::default() };
     };
     let mut lines = vec![StepLine { text: classifier_line(c, saved), warn: false }];
+    if train.session.as_ref().is_some_and(Session::second_missing) && !train.second_due {
+        lines.push(StepLine { text: "The second pass is not trained.".into(), warn: true });
+    }
     if train.strokes_not_trained() && !train.training_ui.live_update {
         lines.push(StepLine { text: "The latest strokes are not in it.".into(), warn: true });
     }
@@ -1296,21 +1459,18 @@ fn act(app: &mut RvoxApp, action: Option<TrainingAction>) {
             app.state.info("To run the whole scan, click \"Count from the classifier result\".");
         }
         Some(TrainingAction::SaveVersion) => save_version(app),
-        Some(TrainingAction::Smooth(on)) => {
-            app.analysis.train.set_neighbours(|n| n.mode = if on { NeighbourUse::Smooth } else { NeighbourUse::Off });
-        }
+        Some(TrainingAction::Neighbours(mode)) => app.analysis.train.set_neighbours(|n| n.mode = mode),
         Some(TrainingAction::SmoothRadius(radius)) => app.analysis.train.set_neighbours(|n| n.radius = radius),
         Some(TrainingAction::CheckStrokes) => {
-            let compute = super::compute(app);
-            app.analysis.train.start_stroke_check(&compute);
+            let (scans, compute) = (other_scans_to_load(app), super::compute(app));
+            app.analysis.train.start_stroke_check(scans, &compute);
         }
         Some(TrainingAction::ScoreScan) => {
             let scan = app.analysis.train.training_ui.score_scan.clone();
             let labels = scan.as_ref().zip(app.analysis.workspace.as_ref()).map(|(s, w)| w.store().labels_path(s));
             if let (Some(scan), Some(labels)) = (scan, labels) {
-                let compute = super::compute(app);
-                let load = score_loader(app, &scan);
-                app.analysis.train.start_scan_check(&scan, labels, load, &compute);
+                let (scans, compute) = (other_scans_to_load(app), super::compute(app));
+                app.analysis.train.start_scan_check(&scan, labels, scans, &compute);
             }
         }
         Some(TrainingAction::OnlyInside(on)) => app.analysis.mask.set_only_inside(on),
@@ -1319,19 +1479,34 @@ fn act(app: &mut RvoxApp, action: Option<TrainingAction>) {
     }
 }
 
-/// How a smoothed score loads another scan of the project: as "Run on all" does, with the mask
-/// of the project when the training is inside a mask.
-fn score_loader(app: &mut RvoxApp, scan: &str) -> Option<rvox_train::LoadScan> {
-    let inside = app.analysis.train.session.as_ref().is_some_and(|s| s.inside().is_some());
-    let workspace = app.analysis.workspace.as_ref()?;
-    let store = workspace.store();
-    let source = store.dataset_path(scan)?;
-    let voxel_um = store.dataset(scan).filter(|_| workspace.voxel_size_known(scan)).map(|d| d.voxel_um);
-    let rule = store.project().mask.map(|m| m.for_scan()).filter(|_| inside);
+/// The other scans of the project that have painted voxels, and how each is loaded for a score or
+/// a second pass: as "Run on all" does, with the mask of the project when the training is inside a
+/// mask. Nothing is loaded here.
+fn other_scans_to_load(app: &mut RvoxApp) -> Vec<OtherScan> {
+    let train = &app.analysis.train;
+    let inside = train.session.as_ref().is_some_and(|s| s.inside().is_some());
+    let scans: Vec<String> = train.others.iter().filter(|o| !o.is_empty()).map(|o| o.scan.clone()).collect();
+    if scans.is_empty() {
+        return Vec::new();
+    }
     let mut load = app.state.effective_load_options();
     load.preview = false;
     let cache = if load.use_cache { app.state.ensure_cache() } else { None };
-    Some(Box::new(move |cancel| super::batch::load_scan(source, &load, cache.as_deref(), voxel_um, rule.as_ref(), cancel)))
+    let Some(workspace) = app.analysis.workspace.as_ref() else { return Vec::new() };
+    let store = workspace.store();
+    let rule = store.project().mask.map(|m| m.for_scan()).filter(|_| inside);
+    scans
+        .into_iter()
+        .filter_map(|scan| {
+            let source = store.dataset_path(&scan)?;
+            let voxel_um = store.dataset(&scan).filter(|_| workspace.voxel_size_known(&scan)).map(|d| d.voxel_um);
+            let key = format!("{} {voxel_um:?} {} {load:?}", source.display(), rule.as_ref().map(|r| r.text()).unwrap_or_default());
+            let (load, cache, rule) = (load.clone(), cache.clone(), rule);
+            let load: rvox_train::LoadScan =
+                Arc::new(move |cancel: &rvox_core::CancelToken| super::batch::load_scan(source.clone(), &load, cache.as_deref(), voxel_um, rule.as_ref(), cancel));
+            Some(OtherScan { labels: store.labels_path(&scan), scan, key, load })
+        })
+        .collect()
 }
 
 /// The status line after a save, and whether it is a warning.
@@ -1345,6 +1520,10 @@ fn saved_line(name: &str, version: u32, stale: bool) -> (String, bool) {
 
 /// Store the classifier of the session in the project as the next version of its name.
 fn save_version(app: &mut RvoxApp) {
+    if let Some(why) = app.analysis.train.not_ready() {
+        app.state.warn(why);
+        return;
+    }
     let Some(mut model) = app.analysis.train.session.as_ref().and_then(Session::classifier).cloned() else { return };
     let name = save_name(app);
     if app.analysis.workspace.is_none() {

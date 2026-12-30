@@ -232,6 +232,7 @@ fn trained_classifier_file_round_trip() {
         trained_voxel_um: 2.5,
         training: TrainingInfo { oob_accuracy: t.oob_accuracy, ..Default::default() },
         neighbours: Default::default(),
+        second: None,
     };
     let d = tempfile::tempdir().unwrap();
     let path = d.path().join("c.json");

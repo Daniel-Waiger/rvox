@@ -731,6 +731,7 @@ mod tests {
                 trained_voxel_um: 2.5,
                 training: Default::default(),
                 neighbours: Default::default(),
+                second: None,
             })
             .unwrap();
         let table = ObjectTable::new(objects(3), &settings().rules, "k");

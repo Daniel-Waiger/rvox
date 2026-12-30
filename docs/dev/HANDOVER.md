@@ -746,3 +746,92 @@ Also in this change:
 Not tested: a real scan, 16-bit data in the window, the radius slider with a real mouse, a second
 card of another model. Smoothing on the processor was tested on a small volume only.
 
+
+## 23. Use the neighbours: Second pass (2026-12-30, version 0.4.0)
+
+The second half of "Use the neighbours" ("auto-context"): a second forest that sees the image
+features AND the votes of the first forest around each voxel. All four entries of the list work.
+Manual: chapter 9, "Second pass". Formulas: `analysis-math.md`, "Second pass".
+
+| Part | Where |
+|---|---|
+| `SecondPass` in `PixelClassifier::second`, `neighbours_words`, `same_answers`, `at_voxel_size` for both passes | `rvox-core/src/analysis.rs` |
+| File of a classifier (`classifier_json`, `classifier_from_json`), used by the project and by `rvox-forest` | `rvox-core/src/analysis.rs` |
+| Context on the processor (the definition in words) | `rvox-train/src/context.rs` |
+| Context on the card: vote images in a buffer to features | `rvox-features-gpu/src/votes.rs`, `votes.wgsl` |
+| The second forest on the card | `rvox-train/src/scan/forest.wgsl` with `context.wgsl`; `CardForest::classify` |
+| Honest training | `rvox-train/src/second.rs` |
+| Session: `train_second`, `second_missing`, `predict_first`, `OtherScan` | `rvox-train/src/session.rs` |
+| When it trains, which pass is on screen | `rvox-app/src/app/analysis/train.rs` (`second_due`, `note`, `not_ready`) |
+
+How it works:
+
+- **Votes.** The first 32 trees of the first forest vote (one byte per class). All 100 trees gave
+  the same accuracy in the tests and made a run 3.2 times as long as one pass; with 32, and 64 trees
+  in the second forest, it is 1.8 times. There is one vote image per class, with two classes only
+  one. (A layer "next to the background" is one cut with the image of the background, and a mixture of
+  all others without it, so none is left out with three classes or more.)
+- **Context.** For each image the vote itself and Smoothed at 2, 4 and 8 voxels (of the scan that was
+  open during the training; micrometres for other scans). Edge strength of the votes was not added:
+  the tests had no room left for it. The values are rounded to 1/1024: without that, a cut of the forest
+  could fall between the sums of the card and of the processor in an even area.
+- **Honest training.** Three parts of whole strokes; the votes around a part come from a forest that did
+  not see it. The figure in the panel comes from held-out strokes too, not from the out-of-bag
+  trees: with classes drawn at random for whole patches, out-of-bag gave 84 %, the held-out figure 52 %.
+- **Other scans.** The second pass needs the voxels around the painted ones, so the other scans of
+  the project are loaded (`OtherScan`). Scans that come from the cache file stay open; others are loaded for
+  each training. A scan that cannot be loaded trains the first pass only, and a line names it.
+- **The classifier says what it does.** `Session::neighbours` is the wish of the user,
+  `classifier().neighbours` what the classifier can do. With a wish for a second pass that is not
+  trained, `not_ready()` stops counts, the 3D prediction and saving.
+- **Tiles.** Up to 256 voxels on a side (in steps of 32 down to what fits 3 GiB and the buffers of the
+  device), 2 in flight. A tile that the card refuses is made in parts (`parts_of`), then on the processor.
+- **Stored format.** `{"forest": "This classifier has a second pass. It needs RVox 0.4.0 or newer",
+  "two_pass": {...}}`. Tried with the code of the tag v0.3.0: it stops with that sentence. The project
+  store wrote classifiers on its own before; both writers now use the two functions of `rvox-core`.
+
+Accuracy (`rvox-train/tests/second_context.rs`, `--nocapture` prints the table): hollow objects with the
+same shell around a bright or a dark core, features of a new session, voxels of a part without strokes.
+
+| | Off | Smooth | Second pass | Both |
+|---|---|---|---|---|
+| The two shells, right | 50.0 % | 39.9 % | 99.9 % | 99.7 % |
+| All voxels, right | 93.6 % | 92.5 % | 99.8 % | 99.6 % |
+| The two shells, image features up to 8 voxels ticked | 99.6 % | 99.3 % | 99.9 % | 99.6 % |
+| Three materials of three grey values, much noise, all voxels | 99.8 % | 99.8 % | 99.9 % | 99.9 % |
+
+So it does not help where the grey value decides, and a user who knows the distance can also tick larger
+features.
+
+Measured on a synthetic scan of 1024^3 voxels, 8 bit (`scan_speed 1024 1024 1024 second [smooth=1]`):
+
+| Way | Off | Smooth | Second pass | Both |
+|---|---|---|---|---|
+| One card, to a file | 5.1 s | 6.5 s | 9.4 s (1.8 times) | 10.6 s (2.1 times) |
+| Two cards, to a file | 2.6 s | 3.2 s | 4.7 s (1.8 times) | 5.1 s (2.0 times) |
+| Two cards, picture and file | 2.75 s | 3.2 s | 4.7 s (1.7 times) | 5.2 s (1.9 times) |
+| Two cards, 21 feature channels | 5.15 s | | 9.9 s (1.9 times) | |
+| Training, 20 000 painted voxels | 0.1 to 0.3 s | | 1.0 to 1.5 s more | |
+| Slice of 2000 x 2000 | 0.8 s | 1.3 to 1.6 s | 1.9 s | 2.3 s |
+| Slice of 1024 x 1024 | 0.24 s | 0.32 s | 0.47 s | 0.58 s |
+| Memory of the card for the run | 0.2 GB | | 4.3 GB; 9.7 GB with 21 channels | 5.7 GB |
+
+The memory does not depend on the size of the scan: a scan of 3712 x 3712 x 2511 voxels has 15 x 15 x 10
+tiles of the same size.
+
+Also in this change:
+
+- "Show in 3D" on a scan that was not in the 3D view yet said "an overlay needs a volume". It now waits
+  until the scan is on the graphics card.
+- A score on another scan with another voxel size used the scales of the open scan in voxels. It now
+  keeps them in micrometres, as a prediction does.
+- `make_shells_scan` (example of `rvox-app`) writes the scans of the tour `analysis-second-pass.tour`.
+- Checks on 2026-12-30 (Windows): `cargo test --workspace --no-fail-fast` 1351 passed, 0 failed, 15
+  ignored; clippy 0; manual and site checks 0 problems; 29 developer tours passed (`run-log` ends in a
+  crash on purpose). Not run: the 3 lock tours, `demo-scan`, `intro`.
+
+Not tested: a real scan; a scan of the largest size; a card with little memory (its path is tested with a
+switch that acts like one); a second card of another model; 16-bit data in the window; a second pass over
+several scans in the window (the session tests cover it); a real mouse during Live update. In the tests the
+two passes were not worse than one, but a second pass can learn surroundings that another scan does
+not have; no test shows how much that costs.

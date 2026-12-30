@@ -8242,7 +8242,7 @@ A line below the table names the class that the shown results counted.</p>
 <tbody>
 <tr>
 <td><a id="train.neighbours"></a><strong>Use the neighbours</strong></td>
-<td>Off at the start. <strong>Smooth the result</strong> takes out speckle. See <a href="#train.neighbours.smooth">below</a>.</td>
+<td>Off at the start. <strong>Smooth the result</strong> takes out speckle. See <a href="#train.neighbours.smooth">below</a>. <strong>Second pass</strong> learns from the surroundings. See <a href="#train.neighbours.second">Second pass</a>. A line under the list says what the choice costs.</td>
 </tr>
 <tr>
 <td><a id="train.inside"></a><strong>Only inside the mask</strong></td>
@@ -8267,6 +8267,10 @@ A line below the table names the class that the shown results counted.</p>
 <tr>
 <td><a id="train.oob"></a><strong>Out-of-bag check</strong></td>
 <td>See below.</td>
+</tr>
+<tr>
+<td><a id="train.second"></a><strong>Second pass</strong></td>
+<td>Shows when you chose a <a href="#train.neighbours.second">second pass</a>: whether it is trained, and how often it was right on strokes that its training did not see.</td>
 </tr>
 <tr>
 <td><a id="train.weakest"></a><strong>Weakest class</strong></td>
@@ -8338,8 +8342,8 @@ A line below the table names the class that the shown results counted.</p>
 <td>Each voxel gets its class on its own.</td>
 </tr>
 <tr>
-<td><a id="train.neighbours.later"></a><strong>Second pass</strong>, <strong>Both</strong></td>
-<td>They are grey. They come in a later version.</td>
+<td><a id="train.neighbours.both"></a><strong>Both</strong></td>
+<td>The <a href="#train.neighbours.second">second pass</a>, and then its result is smoothed.</td>
 </tr>
 <tr>
 <td><a id="train.smooth-radius"></a><strong>Smoothing radius (voxels)</strong></td>
@@ -8362,6 +8366,63 @@ A line below the table names the class that the shown results counted.</p>
 </ul>
 <p><strong>Cost.</strong> A run over a whole scan takes about a fifth longer at radius 1. A slice takes longer too: the program computes the slices above and below it (with <strong>3-D</strong>).</p>
 <p class="note"><strong>NOTE:</strong> Smoothing also removes real objects that are only a few voxels across. Compare the slice with <strong>Off</strong> before you count small objects.</p>
+<p><a id="train.neighbours.second"></a></p>
+<h3 id="second-pass">Second pass</h3>
+<p class="short"><strong>In short:</strong> Use a second pass when two classes look the same and only their surroundings tell them apart. The program first classifies as usual. Then it learns again, and this time it also sees the first result around each voxel.</p>
+<p><img alt="One slice after the first pass and after the second pass: the first pass mixes the colours of two kinds of shell, the second pass gives each shell one colour" src="img/09/second-pass.png"></p>
+<p><em>Synthetic objects with the same shell. Half of them have a bright core, half a dark one. </em><em>Off</em><em> on the left: the classifier guesses which shell it is. </em><em>Second pass</em><em> on the right: it learned that a bright core is inside the yellow shells.</em></p>
+<ol>
+<li>Paint the classes. Make what tells the classes apart a class of its own. In the picture, this is the bright core.</li>
+<li>Open the list <strong>Use the neighbours</strong> in <strong>2 Train</strong> and click <strong>Second pass</strong>.</li>
+<li>Click <strong>Train now</strong>. The program trains the first pass and then the second pass.</li>
+<li>Look at a part of the scan where you painted nothing, and compare it with <strong>Off</strong>.</li>
+</ol>
+<p><img alt="The part Training with Second pass chosen, and the line Second pass with its score" src="img/09/second-panel.png"></p>
+<p><em>The line </em><em>Second pass</em><em> shows how often it was right on strokes that its training did not see.</em></p>
+<p><strong>When it helps</strong></p>
+<table>
+<thead>
+<tr>
+<th>Case</th>
+<th>Choice</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Single wrong voxels, grey values that differ enough</td>
+<td><strong>Smooth the result</strong>. It costs less.</td>
+</tr>
+<tr>
+<td>The same material in two places, and the place decides: a shell around a bright core, a layer next to another layer</td>
+<td><strong>Second pass</strong></td>
+</tr>
+<tr>
+<td>Small bright objects that count only when they touch a larger structure</td>
+<td><strong>Second pass</strong></td>
+</tr>
+<tr>
+<td>Three materials with three different grey values</td>
+<td><strong>Off</strong> or <strong>Smooth the result</strong>. A second pass gives almost the same result.</td>
+</tr>
+</tbody>
+</table>
+<p>A larger scale of a <a href="#train.features">feature</a> can sometimes do the same. Then you must know which scale and which feature you need.</p>
+<p><strong>Details</strong></p>
+<ul>
+<li>The second pass sees the features of the image and the votes of the first pass. It sees the votes at the voxel, and their mean over 2, 4 and 8 voxels around it. The program keeps these distances in micrometres for scans with another voxel size.</li>
+<li>For the training of the second pass, the program leaves whole strokes out of the first pass. So the second pass does not learn from votes that already know the answer. Paint three or more separate strokes of each class.</li>
+<li>The number in the line <strong>Second pass</strong> comes from strokes that neither pass has seen. The <strong>Out-of-bag check</strong> is that of the first pass.</li>
+<li>The other scans of the project with painted voxels take part. The program loads each of them for this. A line names a scan that it cannot load.</li>
+<li>Voxels outside the <a href="#mask.use">mask</a> do not vote.</li>
+<li>The setting works on the slices, on the prediction in 3D, on counts, on <strong>Run on all</strong> and on the scores of <strong>3 Check</strong>. Each count records it: <strong>with a second pass</strong>.</li>
+<li>When you choose <strong>Second pass</strong> for a classifier that has none, nothing starts. The line says <strong>not trained: click Train now</strong>. Until then, you cannot save or count, because the result would be that of the first pass.</li>
+<li>When you change the list back to <strong>Off</strong>, the trained second pass stays until you train again, or open another scan or classifier.</li>
+</ul>
+<p><strong>On the slices.</strong> Two passes take time. On a large slice the program shows the first pass at once, with the text <strong>First pass. Second pass...</strong> in the corner of the slice. It replaces the colours when the second pass is ready.</p>
+<p><strong>With Live update.</strong> After each stroke, the program trains the first pass and shows it. When you stop for about one second, it trains the second pass.</p>
+<p><strong>Cost.</strong> A run over a whole scan takes about 2 times as long. The training takes a few seconds more. The graphics card needs about 5 to 10 GB of free memory for the run. With less, the program uses smaller parts, which takes longer.</p>
+<p class="note"><strong>NOTE:</strong> RVox 0.3.0 and older versions cannot open a classifier with a second pass. They show a message that says so.</p>
+<p class="note"><strong>NOTE:</strong> A second pass learns the surroundings that you painted. When a scan has objects in other surroundings, for example single objects without the structure next to them, their class can be wrong. Paint such places too.</p>
 <p><a id="train.check"></a></p>
 <h2 id="step-3-check">Step 3, Check</h2>
 <p class="short"><strong>In short:</strong> The check leaves whole painted areas, or a whole scan, out of the training and then classifies them. The number that it shows is closer to what the classifier does on new data.</p>
@@ -8418,7 +8479,7 @@ A line below the table names the class that the shown results counted.</p>
 </table>
 <p>A warning shows when a number rests on little: a class with fewer than 3 strokes or fewer than 100 voxels. "Out of date" shows when you painted, or changed the features or the classifier, after the check.</p>
 <p class="note"><strong>NOTE:</strong> The check still uses voxels that you chose. It does not tell how good the classifier is where you painted nothing. Look at the prediction on such places.</p>
-<p>The title of a result says <strong>smoothing on</strong> or <strong>smoothing off</strong>. The check classifies with the setting of <a href="#train.neighbours">Use the neighbours</a>. With <strong>Smooth the result</strong>, <strong>Score on this scan</strong> loads that scan, which takes longer.</p>
+<p>The title of a result names the setting of <a href="#train.neighbours">Use the neighbours</a>: <strong>neighbours off</strong>, <strong>smoothed</strong>, <strong>second pass</strong>, or <strong>second pass and smoothed</strong>. The check classifies with this setting. With a second pass, each training of the check trains both passes. <strong>Score on this scan</strong> then loads that scan, which takes longer.</p>
 <p><a id="train.grey"></a></p>
 <h3 id="grey-scale-check">Grey-scale check</h3>
 <p class="short"><strong>In short:</strong> The program compares the grey scale of the open scan with the scans that the classifier learned from. When they differ, a warning shows with the numbers. The program changes no grey value.</p>

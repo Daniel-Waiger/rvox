@@ -1,6 +1,6 @@
 //! Feature rows of labelled voxels, their file, and the feature settings.
 
-use rvox_core::{Error, FEATURE_VERSION, FeatureKind, FeatureSet, FeatureSpec, Neighbourhood, Result};
+use rvox_core::{Error, FEATURE_VERSION, FeatureKind, FeatureSet, FeatureSpec, MIN_SIGMA_VOX, Neighbourhood, Result};
 use serde::{Deserialize, Serialize};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -8,8 +8,6 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 /// Version of the samples file.
 const FORMAT: u32 = 1;
-/// Smallest useful scale in voxels: a smaller one does nothing.
-const MIN_SIGMA_VOX: f32 = 0.3;
 
 /// The labelled voxels of one scan as rows for training: class and feature values.
 #[derive(Clone, Debug, PartialEq)]

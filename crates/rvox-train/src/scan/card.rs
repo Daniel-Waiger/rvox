@@ -1,13 +1,14 @@
 //! One graphics card of a run: the thread that keeps it busy.
 
-use super::forest::{ScanForest, label_bytes, row_pitch, vote_bytes, vote_words};
+use super::forest::{ScanForest, TileInput, label_bytes, row_pitch, vote_bytes, vote_words};
 use super::smooth::Smoother;
 use super::{Done, Shared, block_of, extent, show_labels};
+use crate::context::{finish, votes_box};
 use crate::smooth::{Votes, grow};
-use rvox_core::{Block, CancelToken, Error, FeatureSet, Forest, IntensityWindow, Neighbours, Result, Volume, VoxelBox};
-use rvox_features_gpu::{GpuFeatures, TextureVolume};
+use rvox_core::{BitMask, Block, BlockF32, CancelToken, Dims, Error, FeatureSet, Forest, IntensityWindow, Result, SecondPass, Volume, VoxelBox};
+use rvox_features_gpu::{GpuFeatureTile, GpuFeatures, TextureVolume, VoteImages, mask_rows};
 use std::collections::VecDeque;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::mpsc::SyncSender;
 use std::time::{Duration, Instant};
@@ -15,35 +16,114 @@ use std::time::{Duration, Instant};
 /// Tiles that a card has at a time: one in work, the others waiting. More would only make the
 /// window wait longer for its turn on the card.
 const IN_FLIGHT: usize = 3;
+/// The same for a second pass, whose tiles are 8 times as large: about 0.15 s each.
+const IN_FLIGHT_SECOND: usize = 2;
 /// Longest wait for one tile.
 const TIMEOUT: Duration = Duration::from_secs(120);
 /// Pause between two looks at the card. (Looking in place of a blocking wait: the wait of wgpu
 /// holds a lock that the window needs when it frees a texture.)
 const LOOK: Duration = Duration::from_micros(300);
 
-/// A graphics card with the shaders and the forest of a predictor.
+/// What the cards need to know of a classifier.
+#[derive(Clone, Copy)]
+pub(crate) struct Model<'a> {
+    pub forest: &'a Forest,
+    /// The forest of the second pass and the features of its vote images.
+    pub second: Option<(&'a Forest, &'a FeatureSet)>,
+    /// The result is smoothed.
+    pub smooth: bool,
+}
+
+/// The forest of a second pass on a card.
+struct Second {
+    forest: ScanForest,
+    context: FeatureSet,
+}
+
+/// A graphics card with the shaders and the forests of a predictor.
 pub(crate) struct CardForest {
     device: wgpu::Device,
     queue: wgpu::Queue,
     features: Arc<GpuFeatures>,
+    /// The first pass. It gives votes when something follows it, else classes.
     forest: ScanForest,
+    second: Option<Second>,
+    /// The last forest again, one that gives votes, when the other one gives classes: for the
+    /// slices on screen, which show how unsure each voxel is. Made when it is first needed.
+    voting: OnceLock<Option<ScanForest>>,
+    last: Forest,
     classes: u32,
-    /// The smoothing pipelines; with them the forest gives votes.
+    /// The smoothing pipelines; with them the last forest gives votes.
     smooth: Option<Smoother>,
 }
 
 impl CardForest {
-    /// `None` when the forest does not fit the fast shader. `neighbours`: whether the result
-    /// is smoothed.
-    pub(crate) fn new(device: &wgpu::Device, queue: &wgpu::Queue, features: Arc<GpuFeatures>, forest: &Forest, neighbours: Neighbours) -> Result<Option<Self>> {
-        let classes = forest.num_classes;
-        let smooth = (neighbours.smoothing() > 0).then(|| Smoother::new(device, queue)).transpose()?;
-        let forest = ScanForest::new(device, queue, forest, smooth.is_some())?;
-        Ok(forest.map(|forest| Self { device: device.clone(), queue: queue.clone(), features, forest, classes, smooth }))
+    /// `None` when a forest does not fit the fast shader.
+    pub(crate) fn new(device: &wgpu::Device, queue: &wgpu::Queue, features: Arc<GpuFeatures>, model: Model) -> Result<Option<Self>> {
+        let smooth = model.smooth.then(|| Smoother::new(device, queue)).transpose()?;
+        let Some(forest) = ScanForest::new(device, queue, model.forest, model.smooth || model.second.is_some(), None)? else { return Ok(None) };
+        let second = match model.second {
+            None => None,
+            Some((f, context)) => match ScanForest::new(device, queue, f, model.smooth, Some(context))? {
+                Some(forest) => Some(Second { forest, context: context.clone() }),
+                None => return Ok(None),
+            },
+        };
+        let last = model.second.map_or(model.forest, |s| s.0).clone();
+        let (device, queue, classes) = (device.clone(), queue.clone(), model.forest.num_classes);
+        Ok(Some(Self { device, queue, features, forest, second, voting: OnceLock::new(), last, classes, smooth }))
+    }
+
+    /// The last forest in the form that gives votes.
+    fn voting(&self) -> Result<&ScanForest> {
+        let last = self.second.as_ref().map_or(&self.forest, |s| &s.forest);
+        if last.gives_votes() {
+            return Ok(last);
+        }
+        let context = self.second.as_ref().map(|s| &s.context);
+        let made = self.voting.get_or_init(|| {
+            ScanForest::new(&self.device, &self.queue, &self.last, true, context).unwrap_or_else(|e| {
+                log::warn!("the votes shader could not be made: {e}");
+                None
+            })
+        });
+        made.as_ref().ok_or_else(|| Error::Gpu("the votes shader could not be made".into()))
+    }
+
+    /// Queue both passes for the voxels of `out`. `features_of` gives the image features of a box.
+    /// `last` is the last forest; its classes or votes go into `to`.
+    fn classify(
+        &self,
+        features_of: &dyn Fn(VoxelBox) -> Result<GpuFeatureTile>,
+        dims: Dims,
+        out: VoxelBox,
+        mask: Option<&BitMask>,
+        last: &ScanForest,
+        to: &wgpu::Buffer,
+    ) -> Result<()> {
+        let Some(second) = &self.second else {
+            let values = features_of(out)?;
+            last.run(TileInput { features: &values.buffer, at: out, context: None }, out, to);
+            self.features.recycle(values);
+            return Ok(());
+        };
+        use wgpu::BufferUsages as U;
+        // The first pass is made for the tile and all voxels whose votes the context needs.
+        let at = votes_box(out, &second.context, dims);
+        let values = features_of(at)?;
+        let votes = self.features.work_buffer("rvox first votes", vote_bytes(at.size, self.classes), U::STORAGE | U::COPY_DST);
+        self.forest.run(TileInput { features: &values.buffer, at, context: None }, at, &votes);
+        let bits = mask.map(|m| self.mask_buffer(m, at));
+        let context = self.features.compute_votes_to_buffer(&self.images(&votes, at, dims, bits.as_ref()), &self.image_bytes(), out, &second.context)?;
+        last.run(TileInput { features: &values.buffer, at, context: Some((&context.buffer, &votes, mask.is_some())) }, out, to);
+        self.features.recycle(values);
+        self.features.recycle(context);
+        self.features.recycle_buffer(votes);
+        Ok(())
     }
 
     /// The features of a box, queued.
-    fn compute(&self, volume: &Volume, at: VoxelBox, set: &FeatureSet, window: IntensityWindow) -> Result<rvox_features_gpu::GpuFeatureTile> {
+    fn compute(&self, volume: &Volume, at: VoxelBox, set: &FeatureSet, window: IntensityWindow) -> Result<GpuFeatureTile> {
         if set.is_reduced() {
             self.features.compute_levels_to_buffer(&rvox_features::tile_levels(volume, at, set, window)?, window, set)
         } else {
@@ -51,29 +131,60 @@ impl CardForest {
         }
     }
 
-    /// The votes of the voxels of `at`, read back: for the slices on screen, which are
-    /// smoothed on the processor. The card must have been made for smoothing.
-    pub(crate) fn votes(&self, volume: &Volume, at: VoxelBox, set: &FeatureSet, window: IntensityWindow, cancel: &CancelToken) -> Result<Votes> {
+    /// The votes of the last pass for the voxels of `at`, read back: for the slices on screen,
+    /// which are smoothed on the processor, and for the training of a second pass.
+    pub(crate) fn votes(&self, volume: &Volume, at: VoxelBox, set: &FeatureSet, window: IntensityWindow, mask: Option<&BitMask>, cancel: &CancelToken) -> Result<Votes> {
+        Ok(self.votes_and(volume, at, set, window, mask, None, cancel)?.0)
+    }
+
+    /// The context features of the voxels of `core` with the votes of this one-pass classifier.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn context(&self, volume: &Volume, core: VoxelBox, set: &FeatureSet, window: IntensityWindow, context: &FeatureSet, mask: Option<&BitMask>, cancel: &CancelToken) -> Result<Vec<BlockF32>> {
+        let at = votes_box(core, context, volume.dims());
+        let (votes, smoothed) = self.votes_and(volume, at, set, window, mask, Some((core, context)), cancel)?;
+        Ok(finish(&votes, core, context.channels(), smoothed, mask.is_some()))
+    }
+
+    /// [`votes`](Self::votes), and the smoothed vote images of a box within `at`.
+    #[allow(clippy::too_many_arguments)]
+    fn votes_and(
+        &self,
+        volume: &Volume,
+        at: VoxelBox,
+        set: &FeatureSet,
+        window: IntensityWindow,
+        mask: Option<&BitMask>,
+        context: Option<(VoxelBox, &FeatureSet)>,
+        cancel: &CancelToken,
+    ) -> Result<(Votes, Vec<BlockF32>)> {
         cancel.check()?;
-        let CardForest { device, queue, forest, classes, .. } = self;
+        let CardForest { device, queue, classes, .. } = self;
+        let last = self.voting()?;
         let memory = device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
         let validation = device.push_error_scope(wgpu::ErrorFilter::Validation);
-        let values = self.compute(volume, at, set, window)?;
         use wgpu::BufferUsages as U;
         let bytes = vote_bytes(at.size, *classes);
         let buffer = |usage| device.create_buffer(&wgpu::BufferDescriptor { label: Some("rvox votes"), size: bytes, usage, mapped_at_creation: false });
         let (votes, staging) = (buffer(U::STORAGE | U::COPY_SRC | U::COPY_DST), buffer(U::COPY_DST | U::MAP_READ));
-        forest.run(&values.buffer, at.size, &votes);
+        let made = self.classify(&|at| self.compute(volume, at, set, window), volume.dims(), at, mask, last, &votes);
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("rvox votes") });
         encoder.copy_buffer_to_buffer(&votes, 0, &staging, 0, bytes);
         queue.submit([encoder.finish()]);
-        self.features.recycle(values);
         let state = Arc::new(AtomicU8::new(WORKING));
         let note = state.clone();
         staging.slice(..).map_async(wgpu::MapMode::Read, move |r| note.store(if r.is_ok() { READY } else { FAILED }, Ordering::Release));
         if let Some(e) = [validation.pop(), memory.pop()].map(pollster::block_on).into_iter().flatten().next() {
             return Err(Error::Gpu(format!("the votes of a part of the scan could not be made: {e}")));
         }
+        made?;
+        let smoothed = match context {
+            Some((core, context)) => {
+                let bits = mask.map(|m| self.mask_buffer(m, at));
+                let smoothed = self.features.compute_votes_to_buffer(&self.images(&votes, at, volume.dims(), bits.as_ref()), &self.image_bytes(), core, context)?;
+                self.features.read_back(&smoothed)?
+            }
+            None => Vec::new(),
+        };
         wait_for(device, &state)?;
         let data = staging.slice(..).get_mapped_range().map_err(|e| Error::Gpu(format!("could not map the votes: {e}")))?;
         let n = at.voxels();
@@ -86,7 +197,26 @@ impl CardForest {
                 out[c * n + v] = bytes[1 + c];
             }
         }
-        Ok(Votes { at, classes, own, votes: out })
+        Ok((Votes { at, classes, own, votes: out }, smoothed))
+    }
+
+    /// The mask of the voxels of a box, for `VoteImages`.
+    fn mask_buffer(&self, mask: &BitMask, at: VoxelBox) -> wgpu::Buffer {
+        use wgpu::BufferUsages as U;
+        let rows = mask_rows(mask, at);
+        let size = rows.len() as u64 * 4;
+        let buffer = self.device.create_buffer(&wgpu::BufferDescriptor { label: Some("rvox mask rows"), size, usage: U::STORAGE | U::COPY_DST, mapped_at_creation: false });
+        self.queue.write_buffer(&buffer, 0, bytemuck::cast_slice(&rows));
+        buffer
+    }
+
+    /// The vote images in the votes of a voxel: byte 0 is its class, byte 1 + c the vote of class c.
+    fn image_bytes(&self) -> Vec<u32> {
+        (1..=SecondPass::images(self.classes as usize) as u32).collect()
+    }
+
+    fn images<'a>(&self, votes: &'a wgpu::Buffer, at: VoxelBox, dims: Dims, mask: Option<&'a wgpu::Buffer>) -> VoteImages<'a> {
+        VoteImages { votes, words: vote_words(self.classes), at, dims, mask }
     }
 }
 
@@ -163,8 +293,9 @@ impl<'a> Card<'a> {
     }
 
     fn work(&mut self, any: &mut bool) -> Result<()> {
+        let most = if self.parts.second.is_some() { IN_FLIGHT_SECOND } else { IN_FLIGHT };
         loop {
-            while self.flights.len() < IN_FLIGHT
+            while self.flights.len() < most
                 && let Some(tile) = self.shared.next()
             {
                 match self.even_tile(tile) {
@@ -204,15 +335,18 @@ impl<'a> Card<'a> {
 
     /// Record all work of a tile and hand it to the card.
     fn submit(&self, tile: VoxelBox) -> Result<Flight> {
-        let CardForest { device, queue, features, forest, classes, smooth } = self.parts;
+        let CardForest { device, queue, features, forest, second, classes, smooth, .. } = self.parts;
         let (set, volume, window) = (self.shared.p.features(), self.shared.request.volume, self.shared.p.window());
         let reach = self.shared.p.reach();
-        // With smoothing: the features and the votes are made for the tile and its neighbours.
+        // With smoothing: the votes are made for the tile and its neighbours.
         let at = grow(tile, reach, volume.dims());
-        let values = if let Some(texture) = &self.texture {
-            features.compute_texture_to_buffer(texture, at, set)?
-        } else {
-            self.parts.compute(volume, at, set, window)?
+        self.shared.p.check_memory(at)?;
+        let features_of = |at: VoxelBox| {
+            if let Some(texture) = &self.texture {
+                features.compute_texture_to_buffer(texture, at, set)
+            } else {
+                self.parts.compute(volume, at, set, window)
+            }
         };
 
         let memory = device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
@@ -229,7 +363,8 @@ impl<'a> Card<'a> {
                 mapped_at_creation: false,
             })
         });
-        forest.run(&values.buffer, at.size, votes.as_ref().unwrap_or(&labels));
+        let last = second.as_ref().map_or(forest, |s| &s.forest);
+        let made = self.parts.classify(&features_of, volume.dims(), at, self.shared.mask, last, votes.as_ref().unwrap_or(&labels));
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("rvox scan labels") });
         if let (Some(smooth), Some(votes)) = (smooth, &votes) {
             smooth.record(&mut encoder, votes, &labels, at, tile, reach, *classes, self.shared.mask);
@@ -251,7 +386,6 @@ impl<'a> Card<'a> {
             encoder.copy_buffer_to_buffer(&labels, 0, staging, 0, bytes);
         }
         queue.submit([encoder.finish()]);
-        features.recycle(values);
         let state = Arc::new(AtomicU8::new(WORKING));
         let note = state.clone();
         match &staging {
@@ -261,7 +395,7 @@ impl<'a> Card<'a> {
         let e = [validation.pop(), memory.pop()].map(pollster::block_on).into_iter().flatten().next();
         match e {
             Some(e) => Err(Error::Gpu(format!("a tile of the scan could not be classified: {e}"))),
-            None => Ok(Flight { tile, state, staging }),
+            None => made.map(|()| Flight { tile, state, staging }),
         }
     }
 
@@ -323,8 +457,8 @@ impl<'a> Card<'a> {
         if p.features().is_reduced() {
             return Ok(false);
         }
-        // The voxels that vote for the tile count too.
-        let around = [0, 1, 2].map(|a| p.features().halo()[a].saturating_add(p.reach()[a]));
+        // The voxels that vote for the tile count too, in both passes.
+        let around = [0, 1, 2].map(|a| p.features().halo()[a].saturating_add(p.reach()[a]).saturating_add(p.context_margin()[a]));
         let Some(value) = even_value(request.volume, tile, around) else { return Ok(false) };
         let known = self.shared.even.lock().ok().and_then(|m| m.get(&value).copied());
         let label = match known {

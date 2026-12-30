@@ -12,3 +12,4 @@ wgpu = { workspace = true }
 bytemuck = { workspace = true }
 pollster = { workspace = true }
 log = { workspace = true }
+rayon = { workspace = true }

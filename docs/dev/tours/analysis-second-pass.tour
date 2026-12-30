@@ -1,0 +1,201 @@
+# "Use the neighbours: Second pass", on two synthetic scans of hollow objects. Their shells look
+# the same; half of them hold a bright core, half a dark one. The first pass guesses which shell it
+# is, the second pass knows it from the core. The tour trains, looks at the slices, checks the
+# strokes, saves, counts, and runs the classifier on the other scan.
+#
+# 1. Make the scans:
+#      cargo run --release -p rvox-app --example make_shells_scan -- <scratch>/shells
+# 2. Run the tour with a project that does not exist yet:
+#      RVOX_ANALYSIS_PROJECT=<scratch>/shells/shells.rvoxproj \
+#      RVOX_ANALYSIS_ADD_SCAN="<scratch>/shells/shells_01;<scratch>/shells/shells_02" \
+#        rvox --tour docs/dev/tours/analysis-second-pass.tour --tour-out <scratch>/out
+#
+# The "m09-second-" pictures are for the manual.
+
+window 1600 900
+step scans
+wait target text[1]:"shells_01" timeout=60
+click text[1]:"shells_01"
+wait loaded
+wait settled
+step train
+slice xy 20
+wait 0.5
+
+# Four classes. What makes the difference, the bright core, is a class of its own.
+click text:"Particle"
+click train.class.rename
+key Ctrl+A
+type "Wanted shell"
+key Enter
+click text:"Specimen"
+click train.class.rename
+key Ctrl+A
+type "Other shell"
+key Enter
+click text:"Background"
+click train.class.rename
+key Ctrl+A
+type "Rest"
+key Enter
+click train.class.add
+click train.class.rename
+key Ctrl+A
+type "Bright core"
+key Enter
+wait 0.5
+
+click train.paint
+# A small brush: the shells are 3 voxels thick.
+hold shift
+wheel slice.xy:0.5,0.5 -4 dur=0.4
+release shift
+key 1
+drag slice.xy:0.132,0.073 slice.xy:0.022,0.102 via slice.xy:0.124,0.102 slice.xy:0.102,0.124 slice.xy:0.073,0.132 slice.xy:0.044,0.124 dur=0.8
+drag slice.xy:0.453,0.108 slice.xy:0.348,0.066 via slice.xy:0.429,0.127 slice.xy:0.399,0.131 slice.xy:0.371,0.120 slice.xy:0.352,0.096 dur=0.8
+drag slice.xy:0.756,0.135 slice.xy:0.697,0.036 via slice.xy:0.725,0.135 slice.xy:0.698,0.120 slice.xy:0.682,0.094 slice.xy:0.682,0.063 dur=0.8
+drag slice.xy:0.218,0.308 slice.xy:0.230,0.193 via slice.xy:0.193,0.290 slice.xy:0.180,0.261 slice.xy:0.184,0.231 slice.xy:0.202,0.206 dur=0.8
+drag slice.xy:0.535,0.292 slice.xy:0.614,0.208 via slice.xy:0.526,0.263 slice.xy:0.533,0.232 slice.xy:0.554,0.210 slice.xy:0.583,0.201 dur=0.8
+drag slice.xy:0.872,0.243 slice.xy:0.985,0.223 via slice.xy:0.883,0.214 slice.xy:0.906,0.194 slice.xy:0.936,0.189 slice.xy:0.965,0.199 dur=0.8
+drag slice.xy:0.046,0.379 slice.xy:0.147,0.431 via slice.xy:0.071,0.363 slice.xy:0.102,0.361 slice.xy:0.129,0.375 slice.xy:0.145,0.401 dur=0.8
+key 2
+drag slice.xy:0.303,0.094 slice.xy:0.192,0.123 via slice.xy:0.295,0.123 slice.xy:0.273,0.145 slice.xy:0.244,0.153 slice.xy:0.214,0.145 dur=0.8
+drag slice.xy:0.609,0.120 slice.xy:0.518,0.050 via slice.xy:0.580,0.132 slice.xy:0.550,0.128 slice.xy:0.525,0.109 slice.xy:0.514,0.080 dur=0.8
+drag slice.xy:0.902,0.156 slice.xy:0.904,0.040 via slice.xy:0.876,0.140 slice.xy:0.861,0.112 slice.xy:0.861,0.081 slice.xy:0.877,0.055 dur=0.8
+drag slice.xy:0.031,0.261 slice.xy:0.122,0.194 via slice.xy:0.027,0.230 slice.xy:0.040,0.203 slice.xy:0.064,0.185 slice.xy:0.095,0.182 dur=0.8
+drag slice.xy:0.372,0.216 slice.xy:0.483,0.250 via slice.xy:0.395,0.195 slice.xy:0.425,0.188 slice.xy:0.455,0.197 slice.xy:0.476,0.220 dur=0.8
+drag slice.xy:0.759,0.184 slice.xy:0.799,0.293 via slice.xy:0.790,0.190 slice.xy:0.814,0.209 slice.xy:0.824,0.239 slice.xy:0.819,0.269 dur=0.8
+drag slice.xy:0.292,0.391 slice.xy:0.230,0.488 via slice.xy:0.306,0.419 slice.xy:0.304,0.450 slice.xy:0.288,0.475 slice.xy:0.260,0.489 dur=0.8
+key 3
+drag slice.xy:0.160,0.035 slice.xy:0.160,0.294 dur=0.6
+drag slice.xy:0.494,0.085 slice.xy:0.502,0.460 dur=0.6
+drag slice.xy:0.835,0.085 slice.xy:0.840,0.460 dur=0.6
+drag slice.xy:0.231,0.094 slice.xy:0.256,0.094 dur=0.3
+drag slice.xy:0.560,0.073 slice.xy:0.585,0.073 dur=0.3
+drag slice.xy:0.906,0.098 slice.xy:0.931,0.098 dur=0.3
+drag slice.xy:0.073,0.240 slice.xy:0.098,0.240 dur=0.3
+drag slice.xy:0.052,0.106 slice.xy:0.094,0.106 dur=0.3
+drag slice.xy:0.385,0.106 slice.xy:0.427,0.106 dur=0.3
+drag slice.xy:0.719,0.110 slice.xy:0.760,0.110 dur=0.3
+key 4
+drag slice.xy:0.060,0.073 slice.xy:0.085,0.073 dur=0.3
+drag slice.xy:0.394,0.073 slice.xy:0.419,0.073 dur=0.3
+drag slice.xy:0.727,0.077 slice.xy:0.752,0.077 dur=0.3
+drag slice.xy:0.227,0.252 slice.xy:0.252,0.252 dur=0.3
+drag slice.xy:0.573,0.260 slice.xy:0.598,0.260 dur=0.3
+click train.paint
+wait 0.5
+shot second-00-painted caption=off cursor=off
+
+click train.now
+wait target train.trained timeout=60
+wait settled
+wait 1
+# The lower half of the slice, where nothing is painted, without the strokes.
+click train.overlay.labels
+move win:0.75,0.99
+wait 0.5
+shot m09-second-before crop=region.slice pad=0 cursor=off
+shot second-01-first-pass caption=off cursor=off
+
+click train.neighbours
+wait 0.5
+move text:"Second pass"
+wait 1.5
+shot second-02-list caption=off cursor=off
+click text:"Second pass"
+# Nothing trains without a click.
+wait 2
+wait target text:"not trained: click Train now"
+move win:0.75,0.99
+wait 0.5
+shot second-03-not-trained caption=off cursor=off
+click train.now
+wait target text:"in training" timeout=20
+shot second-04-training caption=off cursor=off
+wait gone text:"in training" timeout=120
+wait 2
+wait settled
+move win:0.75,0.99
+wait 0.5
+shot m09-second-after crop=region.slice pad=0 cursor=off
+shot second-05-second-pass caption=off cursor=off
+shot m09-second-panel crop=train.neighbours,train.second,train.trained,train.live pad=10 cursor=off
+
+# Other slices.
+slice xy 45
+wait 2
+shot second-06-other-slice caption=off cursor=off
+plane ortho
+wait 3
+shot second-07-ortho caption=off cursor=off
+plane xy
+slice xy 20
+wait 1
+
+# Live update: a stroke trains the first pass at once, the second one after a pause.
+click train.live
+click train.overlay.labels
+click train.paint
+key 3
+drag slice.xy:0.33,0.55 slice.xy:0.33,0.70 dur=0.4
+wait 0.8
+shot second-08-live-first caption=off cursor=off
+wait gone text:"in training" timeout=60
+wait 2
+shot second-09-live-second caption=off cursor=off
+click train.paint
+click train.live
+click train.overlay.labels
+
+# Both, and back. The second pass stays trained.
+click train.neighbours
+click text:"Both"
+wait 3
+shot second-10-both caption=off cursor=off
+click train.neighbours
+click text:"Off"
+wait 1
+click train.neighbours
+click text:"Second pass"
+wait 3
+wait gone text:"not trained: click Train now"
+
+# The honest check uses both passes and says so.
+step check
+click train.check.strokes
+wait target train.check.table timeout=300
+wait 1
+shot second-11-check caption=off cursor=off
+
+# Saved with the classifier.
+step train
+wait 1
+click train.save
+wait 1
+shot second-12-saved caption=off cursor=off
+
+# The whole scan, in 3D and counted.
+click predict.show
+wait target predict.state timeout=120
+wait settled
+wait 1
+shot second-13-3d caption=off cursor=off
+step count
+click count.from-classifier
+wait target count.total timeout=300
+wait settled timeout=60
+wait 1
+shot second-14-count caption=off cursor=off
+
+# The other scan, with the stored classifier: nothing is trained again.
+step scans
+click text[1]:"shells_02"
+wait loaded
+wait settled
+step train
+slice xy 20
+wait 3
+move win:0.75,0.99
+wait 0.5
+shot second-15-other-scan caption=off cursor=off

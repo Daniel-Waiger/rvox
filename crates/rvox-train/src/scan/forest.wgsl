@@ -5,7 +5,9 @@
 // * a workgroup is a block of 4 x 4 x 4 neighbours, which walk down the trees alike,
 // * a voxel stops when the trees that are left cannot change its class any more.
 //
-// CHANNELS, CLASSES, TREES, VOTES and WORDS are written in front of this text by `forest.rs`.
+// CHANNELS, IMAGE_CHANNELS, CLASSES, TREES, VOTES and WORDS are written in front of this text by
+// `forest.rs`, and the function `add_context` behind it: empty, or that of `context.wgsl` for the
+// forest of a second pass. IMAGE_CHANNELS of the CHANNELS are image features.
 //
 // With VOTES (for "Smooth the result") the result is not one class but the votes of each voxel:
 // WORDS words of 4 bytes, byte 0 the class of the voxel (index + 1), byte 1 + c the share of
@@ -17,8 +19,12 @@ struct Params {
     first_z: u32,      // first slice of this dispatch
     pitch: u32,        // bytes from one row of labels to the next, a multiple of 4
     slices: u32,       // slices of this dispatch
+    masked: u32,       // 1: the context has the channels of a mask
     pad0: u32,
+    from_size: vec3<u32>, // voxels of the box that the image features were computed for
     pad1: u32,
+    off: vec3<u32>,    // the tile within that box
+    pad2: u32,
 }
 
 // x: feature channel in the high 8 bits, 255 = leaf. The low 24 bits: the left child (the
@@ -46,11 +52,15 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
     // The values of this voxel, one of each channel. A value that is not a number becomes
     // infinite: then `value <= threshold` is false for every finite threshold, the rule for it.
+    let from_at = at + params.off;
+    let from_voxels = params.from_size.x * params.from_size.y * params.from_size.z;
+    let from_voxel = from_at.x + params.from_size.x * (from_at.y + params.from_size.y * from_at.z);
     var v: array<f32, CHANNELS>;
-    for (var c = 0u; c < CHANNELS; c++) {
-        let bits = features[c * voxels + voxel];
+    for (var c = 0u; c < IMAGE_CHANNELS; c++) {
+        let bits = features[c * from_voxels + from_voxel];
         v[c] = bitcast<f32>(select(bits, 0x7f800000u, (bits & 0x7fffffffu) > 0x7f800000u));
     }
+    add_context(voxel, voxels, from_voxel, &v);
 
     var sum: array<f32, CLASSES>;
     var best = 0u;

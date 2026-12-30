@@ -2,12 +2,13 @@
 
 use crate::levels::Enlarge;
 use crate::texture::{TextureBlock, TextureRead};
+use crate::votes::{VoteBlock, VotesRead};
 use crate::plan::{Entry, Pass, Plan, Slot, dispatch_counts, gaussian_kernel, max_core_voxels_for_limits, plan_for_block};
 use crate::raw::{UnpackParams, raw_bytes, split_words, upload_bytes};
 use bytemuck::{Pod, Zeroable};
 use rvox_core::{BlockF32, Error, FeatureSet, IntensityWindow, Result, gaussian_radius};
 use rvox_features::RawBlock;
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
@@ -82,7 +83,11 @@ struct Scratch {
 impl Scratch {
     fn take(&self, size: u64, usage: wgpu::BufferUsages) -> Option<wgpu::Buffer> {
         let mut free = self.free.lock().ok()?;
-        let i = free.iter().position(|b| b.size() == size && b.usage() == usage)?;
+        // The smallest one that is large enough, but not one much too large: the boxes of a second
+        // pass are cut at the edges of the scan and have many sizes. (The shaders take the sizes
+        // from their parameters, never from the buffer.)
+        let fits = |b: &wgpu::Buffer| b.usage() == usage && b.size() >= size && b.size() <= size.saturating_mul(2);
+        let i = (0..free.len()).filter(|&i| fits(&free[i])).min_by_key(|&i| free[i].size())?;
         Some(free.swap_remove(i))
     }
 
@@ -127,6 +132,8 @@ pub struct GpuFeatures {
     enlarge: Enlarge,
     /// Reads tiles from a volume texture.
     texture_read: TextureRead,
+    /// Reads tiles from the votes of a classifier; made when first needed.
+    votes_read: OnceLock<VotesRead>,
     scratch: Scratch,
 }
 
@@ -152,6 +159,8 @@ pub(crate) enum Source<'a> {
     Raw(&'a [u8], UnpackParams),
     /// A volume on the card; the texture pass fills the input buffer from it.
     Texture(TextureBlock<'a>),
+    /// Votes of a classifier on the card; the votes pass fills the input buffer from them.
+    Votes(VoteBlock<'a>),
 }
 
 /// Does a block of this size hold exactly `values` values, at least one?
@@ -244,7 +253,7 @@ impl GpuFeatures {
         if let Some(e) = pollster::block_on(scope.pop()) {
             return Err(Error::Gpu(format!("could not build the feature shaders: {e}")));
         }
-        Ok(Self { device: device.clone(), queue: queue.clone(), layout, pipelines, enlarge, texture_read, scratch: Scratch::default() })
+        Ok(Self { device: device.clone(), queue: queue.clone(), layout, pipelines, enlarge, texture_read, votes_read: OnceLock::new(), scratch: Scratch::default() })
     }
 
     /// Keep the buffers of a tile for the next one, for a run over many tiles of one size. Give
@@ -269,6 +278,10 @@ impl GpuFeatures {
 
     pub(crate) fn texture_read(&self) -> &TextureRead {
         &self.texture_read
+    }
+
+    pub(crate) fn votes_read(&self) -> &VotesRead {
+        self.votes_read.get_or_init(|| VotesRead::new(self))
     }
 
     pub(crate) fn enlarge(&self) -> &Enlarge {
@@ -355,8 +368,14 @@ impl GpuFeatures {
         max_core_voxels_for_limits(l.max_buffer_size, l.max_storage_buffer_binding_size, channels, halo)
     }
 
+    /// A buffer of [`work_buffer`](Self::work_buffer) is not needed any more: all work that uses it
+    /// is submitted.
+    pub fn recycle_buffer(&self, buffer: wgpu::Buffer) {
+        self.scratch.give(buffer);
+    }
+
     /// A large buffer whose first contents do not matter, a used one when there is one.
-    pub(crate) fn work_buffer(&self, label: &str, size: u64, usage: wgpu::BufferUsages) -> wgpu::Buffer {
+    pub fn work_buffer(&self, label: &str, size: u64, usage: wgpu::BufferUsages) -> wgpu::Buffer {
         self.scratch.take(size, usage).unwrap_or_else(|| self.buffer(label, size, usage))
     }
 
@@ -424,7 +443,7 @@ impl GpuFeatures {
         let input = match &source {
             Source::Float(values) => self.filled_buffer("rvox feature input", bytemuck::cast_slice(values), U::STORAGE),
             // Filled on the card by the first pass below.
-            Source::Raw(..) | Source::Texture(..) => self.work_buffer("rvox feature input", plan.slot_bytes(Slot::Input), U::STORAGE),
+            Source::Raw(..) | Source::Texture(..) | Source::Votes(..) => self.work_buffer("rvox feature input", plan.slot_bytes(Slot::Input), U::STORAGE),
         };
         let buffers = Buffers {
             input,
@@ -441,6 +460,7 @@ impl GpuFeatures {
             Source::Float(_) => {}
             Source::Raw(bytes, params) => self.unpack(bytes, params, &buffers)?,
             Source::Texture(block) => self.read_texture(block, &buffers.input),
+            Source::Votes(block) => self.read_votes(block, &buffers.input),
         }
 
         for chunk in plan.passes.chunks(PASSES_PER_SUBMIT) {
@@ -478,8 +498,8 @@ impl GpuFeatures {
         Ok(output)
     }
 
-    /// Copy the feature buffer of a tile to the CPU, one block per channel.
-    pub(crate) fn read_back(&self, tile: &GpuFeatureTile) -> Result<Vec<BlockF32>> {
+    /// Copy the feature buffer of a tile to the CPU, one block per channel. It waits for the GPU.
+    pub fn read_back(&self, tile: &GpuFeatureTile) -> Result<Vec<BlockF32>> {
         let voxels = tile.voxels as usize;
         let bytes = voxels as u64 * tile.channels as u64 * 4;
 

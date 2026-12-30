@@ -1,7 +1,9 @@
 //! Classifier files (JSON).
+//!
+//! The text of the file is that of `rvox_core::classifier_json`, which a project uses too.
 
 use crate::validate::validate;
-use rvox_core::{Error, PixelClassifier, Result};
+use rvox_core::{Error, FeatureKind, PixelClassifier, Result, SecondPass, classifier_from_json, classifier_json};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -29,6 +31,26 @@ fn check(c: &PixelClassifier) -> Result<()> {
         && c.features.features.iter().all(|f| f.sigma_vox.is_finite());
     if !finite {
         return Err(Error::invalid("classifier holds a number that is not finite"));
+    }
+    match c.second_in_use() {
+        Some(second) => check_second(c, second),
+        None if c.neighbours.second_pass() => Err(Error::invalid("the second pass of the classifier is not trained")),
+        None => Ok(()),
+    }
+}
+
+fn check_second(c: &PixelClassifier, second: &SecondPass) -> Result<()> {
+    validate(&second.forest)?;
+    let wanted = c.features.channels() + SecondPass::context_channels(&second.context, c.classes.len());
+    if second.forest.num_classes != c.forest.num_classes || second.forest.num_features as usize != wanted {
+        return Err(Error::invalid(format!(
+            "the second pass has {} classes and {} channels, the classifier needs {} and {wanted}",
+            second.forest.num_classes, second.forest.num_features, c.forest.num_classes
+        )));
+    }
+    let usable = |f: &rvox_core::FeatureSpec| f.kind == FeatureKind::Smoothed && f.sigma_vox.is_finite();
+    if !second.context.features.iter().all(usable) || second.context.neighbourhood != c.features.neighbourhood || second.first_trees == 0 || !second.seconds.is_finite() {
+        return Err(Error::invalid("the second pass of the classifier has features that this program does not know"));
     }
     Ok(())
 }
@@ -59,19 +81,18 @@ fn write_then_rename(path: &Path, bytes: &[u8]) -> Result<()> {
 }
 
 /// Save a classifier as JSON (written to a temporary file, then renamed). A classifier that
-/// could not be loaded again is refused.
+/// could not be loaded again is refused. A second pass that the setting does not use is left out.
 pub fn save_classifier(path: &Path, c: &PixelClassifier) -> Result<()> {
     check(c)?;
-    let bytes = serde_json::to_vec(c).map_err(|e| Error::other(format!("cannot encode the classifier: {e}")))?;
-    write_then_rename(path, &bytes)
+    let text = classifier_json(c).map_err(|e| Error::other(format!("cannot encode the classifier: {e}")))?;
+    write_then_rename(path, text.as_bytes())
 }
 
 /// Read a classifier file and check it ([`validate`], and class names and feature channels
 /// must match the forest).
 pub fn load_classifier(path: &Path) -> Result<PixelClassifier> {
     let bytes = std::fs::read(path).map_err(|e| Error::io(path, e))?;
-    let c: PixelClassifier = serde_json::from_slice(&bytes)
-        .map_err(|e| Error::invalid(format!("{}: not a classifier file ({e})", path.display())))?;
+    let c = classifier_from_json(&bytes).map_err(|e| Error::invalid(format!("{}: not a classifier file ({e})", path.display())))?;
     check(&c).map_err(|e| Error::invalid(format!("{}: {e}", path.display())))?;
     Ok(c)
 }
@@ -79,6 +100,7 @@ pub fn load_classifier(path: &Path) -> Result<PixelClassifier> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde::Deserialize;
     use rvox_core::{ClassDef, FeatureKind, FeatureSet, FeatureSpec, Forest, ForestNode, LEAF, Neighbourhood, TrainingInfo};
 
     fn classifier() -> PixelClassifier {
@@ -107,6 +129,7 @@ mod tests {
                 seconds: 0.25,
             },
             neighbours: Default::default(),
+            second: None,
         }
     }
 
@@ -121,6 +144,58 @@ mod tests {
         save_classifier(&path, &c).unwrap();
         assert_eq!(load_classifier(&path).unwrap(), c);
         assert_eq!(std::fs::read_dir(path.parent().unwrap()).unwrap().count(), 1);
+    }
+
+    /// The classifier with a second pass: its forest has the channel of the first pass and the
+    /// four of the one vote image.
+    fn two_passes() -> PixelClassifier {
+        let mut c = classifier();
+        c.neighbours.mode = rvox_core::NeighbourUse::SecondPass;
+        let mut forest = c.forest.clone();
+        forest.num_features = 5;
+        forest.nodes[0].feature = 4;
+        let context = SecondPass::new_context(Neighbourhood::Volume3D);
+        c.second = Some(SecondPass { first_trees: 1, context, forest, held_out_accuracy: Some(0.75), seconds: 1.5, datasets: vec!["scan_01".into()] });
+        c
+    }
+
+    #[test]
+    fn a_second_pass_is_stored_and_an_old_program_says_why_it_cannot_read_it() {
+        let d = tempfile::tempdir().unwrap();
+        let path = d.path().join("c.json");
+        let c = two_passes();
+        save_classifier(&path, &c).unwrap();
+        assert_eq!(load_classifier(&path).unwrap(), c);
+
+        // How RVox 0.3.0 reads a classifier: these fields, unknown ones are skipped.
+        #[derive(Debug, Deserialize)]
+        #[allow(dead_code)]
+        struct Old {
+            name: String,
+            version: u32,
+            classes: Vec<ClassDef>,
+            features: FeatureSet,
+            forest: Forest,
+            trained_voxel_um: f64,
+            training: TrainingInfo,
+        }
+        let error = serde_json::from_slice::<Old>(&std::fs::read(&path).unwrap()).unwrap_err().to_string();
+        assert!(error.contains("It needs RVox 0.4.0 or newer"), "{error}");
+
+        // With the setting Off the file is that of one pass, for the old program too.
+        let off = PixelClassifier { neighbours: Default::default(), ..c.clone() };
+        save_classifier(&path, &off).unwrap();
+        serde_json::from_slice::<Old>(&std::fs::read(&path).unwrap()).unwrap();
+        assert_eq!(load_classifier(&path).unwrap(), PixelClassifier { second: None, ..off });
+
+        // A second pass that is not trained, or does not fit, is refused.
+        for broken in [
+            PixelClassifier { second: None, ..c.clone() },
+            { let mut b = c.clone(); if let Some(s) = &mut b.second { s.forest.num_features = 4 }; b },
+            { let mut b = c.clone(); if let Some(s) = &mut b.second { s.context.features[0].sigma_vox = f32::NAN }; b },
+        ] {
+            assert!(save_classifier(&path, &broken).is_err());
+        }
     }
 
     #[test]
