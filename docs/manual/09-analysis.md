@@ -937,7 +937,7 @@ The program compares two results for each voxel: the class after the first pass 
 
 | Control or line | Function |
 |---|---|
-| **This slice** | The share of the voxels of the slice whose class changed. Below it are the three largest changes, for example "Background → Hair 15 %". |
+| **This slice** | The share of the voxels of the slice whose class changed. Below it are the three largest changes, for example "Background to Hair 15 %". |
 | <a id="train.check.changed.only"></a>A change in the list | A click tints only the voxels of this change. A second click tints all changed voxels again. |
 | <a id="train.check.changed.scan"></a>**Count the whole scan** | Counts the changes of the whole scan in the background. With **Only inside the mask**, it counts the voxels of the mask. |
 | <a id="train.check.changed.cancel"></a>**Cancel** | Stops this count. |

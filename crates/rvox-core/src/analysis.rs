@@ -820,7 +820,7 @@ pub struct ResultSummary {
     /// alone. `None`: not used, or not recorded.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub changed: Option<f64>,
-    /// The largest of these changes in words, for example "Background ➡ Hair 27 %"; empty without
+    /// The largest of these changes in words, for example "Background to Hair 27 %"; empty without
     /// one.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub changed_most: String,

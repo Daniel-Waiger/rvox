@@ -1022,7 +1022,7 @@ How it works:
 - **The rule**: the table with the cases and the limits stands at `LARGE_SHARE` in `changes.rs`; `tests/changes.rs` runs the
   cases and prints them.
 - The check looks at 64 boxes of 64 voxels on a side more, and at 48 places for a class that seems to be painted apart.
-- The arrow in the texts is U+27A1: the thin arrow is not in the fonts of the window and shows as a box.
+- The texts say "Background to Hair": the fonts of the window have neither U+2192 nor U+27A1; both show as a box.
 
 Measured on a synthetic scan of 1024^3 voxels, 8 bit, with and without the count (`scan_speed ... uncounted`), three runs each:
 
@@ -1032,8 +1032,11 @@ Measured on a synthetic scan of 1024^3 voxels, 8 bit, with and without the count
 | Second pass, two cards | 4.4 to 4.8 s | 4.5 to 4.9 s | 4.5 to 4.7 s |
 | Smooth the result, one card | 7.0 to 7.5 s | 7.1 to 7.5 s | 7.7 to 7.9 s |
 | Smooth the result, two cards | 3.5 to 3.7 s | 3.4 to 3.5 s | 3.4 to 3.5 s |
+| Both, one card | 10.7 to 11.8 s | 11.8 to 12.4 s | 10.6 to 11.5 s |
+| Both, two cards | 5.0 to 5.2 s | 5.3 to 5.5 s | 5.0 to 5.3 s |
 
-So the count costs less than the runs differ among themselves (other programs used the cards at the same time). Few voxels changed in that
+With one of the two settings the count costs less than the runs differ among themselves; with Both about 6 % more. (Other
+programs used the cards at the same time, so take these as rough.) Few voxels changed in that
 scan (0.04 %); a scan where many change adds more numbers on the card and was not measured. A slice of 1024 x 1024 with a second
 pass takes 0.31 to 0.36 s, with the classes of the first pass.
 
