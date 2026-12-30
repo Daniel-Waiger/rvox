@@ -66,7 +66,7 @@ wait 3
 # 8 | Turn the view, **Add key**. | 3 keyframes.
 caption "Turn the view. Click Add key." pos=top
 wait 0.8
-drag region.viewport@0.40,0.70 region.viewport@0.55,0.65 dur=1.6
+drag region.viewport@0.40,0.45 region.viewport@0.50,0.62 dur=1.6
 wait settled
 click flight.add-key
 wait 2
@@ -74,7 +74,7 @@ wait 2
 caption "Hold L and drag to move the light. Add a key." pos=top
 wait 1.2
 hold l
-drag region.viewport@0.5,0.5 region.viewport@0.75,0.35 dur=2.4
+drag region.viewport@0.45,0.5 region.viewport@0.92,0.55 dur=2.4
 release l
 wait settled
 wait 0.8
@@ -105,12 +105,12 @@ wait 0.8
 highlight export.quality dur=3.5
 wait 0.7
 # 14 | Highlight **Choose file and start...**. | The button.
-caption "Click Choose file and start. Choose a name and save."
+caption "Click Choose file and start. A file window opens, not shown here."
 wait 1
 highlight export.go dur=4.5
 wait 1.5
 # 15 | Close the window. | The 3D view.
-caption "The program makes the movie and tells you when it is ready."
+caption "Choose a name. The program then makes the movie and says when it is ready."
 wait 1.5
 close-windows
 wait 4.5

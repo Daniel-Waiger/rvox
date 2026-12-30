@@ -93,7 +93,8 @@ prepare() {
       rm -rf "$RVOX_TUTORIAL_WORK/particle_study.rvoxproj"
       export RVOX_ANALYSIS_ADD_SCAN="$RVOX_TUTORIAL_DATA/specimen_03;$RVOX_TUTORIAL_DATA/specimen_04;$RVOX_TUTORIAL_DATA/specimen_05" ;;
     08-*|09-*|10-*) restore_project 07 ;;     # 8 and 10 work on a copy that is not kept
-    11-*|12-*|14-*) restore_project 09 ;;     # 11 and 12 work on a copy that is not kept
+    11-*|14-*) restore_project 09 ;;          # 11 works on a copy that is not kept
+    12-*) restore_project 07 ;;               # its own classifier, see below; not kept
     13-*)
       restore_project 09
       empty_folder export
@@ -111,6 +112,10 @@ prepare() {
   case "$1" in
     08-*|09-*|10-*|11-*|12-*|13-*|14-*|15-*|17-*|18-*)
       export RVOX_ANALYSIS_PROJECT="$RVOX_TUTORIAL_WORK/particle_study.rvoxproj" ;;
+  esac
+  case "$1" in
+    12-*)   # a classifier with few strokes, on which the second pass fails
+      "$RVOX" --tour "$TOURS/prepare/12-few-strokes.tour" --tour-out "$OUT/12-prepare" > "$OUT/12-prepare.log" 2>&1 ;;
   esac
 }
 

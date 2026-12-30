@@ -65,11 +65,14 @@ wait 1.5
 release l
 wait settled
 wait 1.2
-# 9 | Highlight **Camera** in **Light moves with**. | **Camera** is selected.
+# 9 | Highlight **Camera** in **Light moves with**, turn the view. | The bright side stays where it is in the picture.
 caption "At the start, the light moves with the camera."
+wait 0.8
+highlight text:"Camera" dur=3 wait=off
+drag region.viewport@0.5,0.5 region.viewport@0.62,0.5 dur=1.6
+drag region.viewport@0.62,0.5 region.viewport@0.5,0.5 dur=1.6
+wait settled
 wait 1
-highlight text:"Camera" dur=5
-wait 2
 # 10 | Click **Specimen**, turn the view. | The lit side turns away.
 caption "Click Specimen. The light stays on the specimen as you turn."
 wait 1
@@ -78,14 +81,24 @@ wait 1
 drag region.viewport@0.4,0.5 region.viewport@0.62,0.5 dur=3
 wait settled
 wait 2.5
-# 11 | **Camera** again, **Point light**. | **distance** can be changed.
-caption "Point light puts the light near the volume."
-wait 1
+# 11 | **Camera** again, **Top left**, **Point light**, drag **distance** down. | The near side gets brighter than the far side.
+caption "Back to Camera, with light from the top left."
+wait 0.8
 click text:"Camera"
-wait 0.5
+wait 0.4
+click text:"Top left"
+move region.viewport@0.8,0.75
+wait settled
+wait 2.5
+caption "Point light puts the light near the volume. Make the distance small."
+wait 1
 click render.light.point
 wait settled
-wait 4.5
+wait 1
+drag render.light.distance@0.42,0.5 render.light.distance@0.02,0.5 dur=1.5
+move region.viewport@0.8,0.75
+wait settled
+wait 3
 # 12 | Click **Reset**. | The start light.
 caption "Reset sets all light values back."
 wait 0.8

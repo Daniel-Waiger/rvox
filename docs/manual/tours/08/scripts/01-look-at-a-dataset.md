@@ -24,8 +24,8 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 
 | No. | Action | Caption on the screen | The viewer must see | Seconds |
 |---|---|---|---|---|
-| 1 | Open **File**, highlight **Open folder...**, close the menu, then open the dataset with `open`. | Click File, then Open folder. Choose the folder with the slices. | The menu, then the specimen in the 3D view. | 6 |
-| 2 | No action. | This is a copy of a real scan, at a quarter of its resolution. (then) Each voxel of the copy is 14.17 µm wide. | The grey block in a box. The status bar names the dataset. | 12 |
+| 1 | Open **File**, highlight **Open folder...**, close the menu, then open the dataset with `open`. | Click File, then Open folder. (then) A file window opens, not shown here. Choose the folder with the slices. | The menu, then the specimen in the 3D view. | 11 |
+| 2 | No action. | This is a copy of a real scan, at a quarter of its resolution. (then) The program loads all voxels of this copy. Each is 14.17 µm wide. | The grey block in a box. The status bar names the dataset. | 13 |
 | 3 | Highlight the three tabs. | Three tabs: 3D view, Slices and Analysis. | **3D view**, **Slices**, **Analysis**. | 6 |
 | 4 | Highlight **Dimensions** and **Voxel size** in **Dataset**. | Read the Dataset section. All sizes in µm use the voxel size. | The numbers of the scan. | 7 |
 | 5 | Click the bar of **Dataset**. | Click the coloured bar of a section to fold it. | The sections below move up. | 6 |

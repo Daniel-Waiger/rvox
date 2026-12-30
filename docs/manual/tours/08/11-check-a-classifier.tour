@@ -83,6 +83,8 @@ wait 8
 caption "The lower table shows which class takes which voxels."
 highlight train.check.confusion dur=6 wait=off
 wait 7
+caption "It tests only voxels that you painted. Elsewhere, look yourself."
+wait 5.5
 # 13 | Highlight a warning. | Too few strokes.
 caption "A warning says when too few strokes are behind a number."
 highlight text:"Particle: too few for a sure number (2 strokes)." dur=6 wait=off
@@ -100,9 +102,14 @@ click region.section.train
 slice xy 251
 move win:0.2,0.75
 wait 6
-# 15 | **Paint**, radius 1.0, fourteen strokes. | Strokes of four classes.
+# 15 | **Paint**, radius 1.0, fifteen strokes. | Strokes of four classes.
+caption "Hide the prediction, so that it does not lead you." pos=top
+wait 1
+click train.overlay.prediction
+move win:0.2,0.75
+wait 3
 caption "Paint some strokes here. They are the right answers." pos=top
-wait 2
+wait 1
 click train.paint
 wait 0.4
 hold shift
@@ -117,12 +124,13 @@ key 2
 wait 0.3
 drag slice.xy:0.35,0.55 slice.xy:0.55,0.545 dur=0.7
 drag slice.xy:0.42,0.715 slice.xy:0.60,0.720 dur=0.7
-drag slice.xy:0.80,0.76 slice.xy:0.90,0.74 dur=0.7
+drag slice.xy:0.857,0.752 slice.xy:0.939,0.739 dur=0.7
 key 3
 wait 0.3
 drag slice.xy:0.40,0.62 slice.xy:0.55,0.64 dur=0.7
 drag slice.xy:0.75,0.30 slice.xy:0.90,0.35 dur=0.7
 drag slice.xy:0.55,0.85 slice.xy:0.75,0.90 dur=0.7
+drag slice.xy:0.448,0.577 slice.xy:0.570,0.595 dur=0.7
 key 4
 wait 0.3
 drag slice.xy:0.37,0.322 slice.xy:0.42,0.355 dur=0.6
@@ -132,8 +140,11 @@ drag slice.xy:0.45,0.455 slice.xy:0.48,0.490 dur=0.6
 move win:0.2,0.75
 wait 3
 # 16 | Highlight the warning about the strokes. | **The classifier does not include the latest strokes...**
-caption "These strokes test only. Keep Live update off." pos=top
+caption "These strokes only test. Keep Live update off, and ignore this warning." pos=top
 wait 1
+click train.paint
+click train.overlay.prediction
+move win:0.2,0.75
 highlight text:"The classifier does not include the latest strokes. Turn on Live update to train it." dur=5 wait=off
 wait 6
 # 17 | Click `specimen_03`, step **3 Check**, choose `specimen_04`, **Score on this scan**. | A score.
@@ -162,7 +173,7 @@ caption "A score on a region that it never saw." pos=top
 highlight text:"specimen_04, neighbours off: 95 % right" dur=5 wait=off
 wait 6
 # 19 | No action. | No change.
-caption "Paint test strokes at difficult places too." pos=top
+caption "But few particle voxels: read the warning. Paint at difficult places too." pos=top
 wait 6
 # 20 | Open `specimen_05`. | The amber warning about grey values.
 caption "The third region is a thin sheet." pos=top
@@ -176,15 +187,18 @@ wait 2
 caption "A warning says that its grey values differ." pos=top
 highlight train.grey dur=6 wait=off
 wait 7
-caption "The region holds no thick wall. The scan is the same." pos=top
+caption "Look: SHEET" pos=top
+move slice.xy:0.35,0.50 dur=1.0
+wait 5
+caption "The classifier never saw a sheet. Paint Specimen here before you trust it." pos=top
 wait 6
 # 21 | Click **All scans**. | The column **Grey values**.
-caption "A warning is not proof. Find the reason, then look."
+caption "All scans shows this warning for each scan. Always look at the slices too."
 click region.section.all-scans
 move win:0.2,0.75
 wait 1
-highlight text:"Grey values" dur=6 wait=off
-wait 7
+highlight text:"Grey values" dur=5 wait=off
+wait 6
 caption
 title "Look at the picture, then at the honest check, then at another region." sub="Next: Tutorial 12, Use the neighbours" dur=7.3
 record stop

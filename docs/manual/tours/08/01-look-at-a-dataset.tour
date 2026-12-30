@@ -6,20 +6,22 @@ record start 01-look-at-a-dataset.mp4 fps=30 quality=60
 title "Look at a dataset" sub="- Open a dataset and read its size\n- Turn, move and zoom the 3D view\n- Choose a render mode, a preset and a window\n- Cut into the volume\n- Look at slices in three planes" dur=15.5
 
 # 1 | Open **File**, highlight **Open folder...**, close the menu, then open the dataset with `open`. | The menu, then the specimen in the 3D view.
-caption "Click File, then Open folder. Choose the folder with the slices."
+caption "Click File, then Open folder."
 wait 1
 menu File
 highlight text:"Open folder..." dur=2.5
 close-menu
-wait 0.6
+wait 0.4
+caption "A file window opens, not shown here. Choose the folder with the slices."
+wait 5
 open ${RVOX_TUTORIAL_DATA}/specimen_01
 wait loaded timeout=300
 wait settled
 # 2 | No action. | The grey block in a box. The status bar names the dataset.
 caption "This is a copy of a real scan, at a quarter of its resolution."
 wait 6.2
-caption "Each voxel of the copy is 14.17 µm wide."
-wait 5.5
+caption "The program loads all voxels of this copy. Each is 14.17 µm wide."
+wait 6.8
 # 3 | Highlight the three tabs. | **3D view**, **Slices**, **Analysis**.
 caption "Three tabs: 3D view, Slices and Analysis."
 highlight region.tabs dur=4

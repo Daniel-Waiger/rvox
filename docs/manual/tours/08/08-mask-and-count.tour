@@ -47,35 +47,68 @@ wait 5.5
 caption "The program first uses Otsu, which splits two groups."
 highlight mask.method dur=3.5 wait=off
 wait 5
-# 5 | Open **Method**, choose **2 levels**. | Two lines; three classes.
+# 5 | Point at the kept share. | 1.3 %.
+caption "The percentage says how much of the scan is kept."
+highlight mask.kept dur=4 wait=off
+wait 5
+# 6 | Click **Use as mask**. | **In use:** Otsu, from 74.
+caption "This keeps the sheet and leaves the air out. Click Use as mask."
+wait 1.5
+click mask.use
+wait target mask.state timeout=120
+move win:0.2,0.75
+wait 3
+# 7 | Click **Show in 3D**, then again. | The whole sheet in blue.
+caption "Show in 3D: blue is what the mask keeps."
+click mask.show
+move win:0.2,0.75
+wait settled timeout=60
+wait 4
+click mask.show
+move win:0.2,0.75
+wait settled
+# 8 | Open step **2 Train**. | The closed step Mask shows one line; **Only inside the mask** is on.
+caption "Train and predict now work only inside this mask."
+wait 0.8
+click region.section.train
+wait target train.inside timeout=30
+highlight region.result.mask dur=3 wait=off
+highlight train.inside dur=3 wait=off
+move win:0.2,0.75
+wait 4.5
+# 9 | Back to step **1 Mask**, **Clear mask**, method **2 levels**. | Two limits; class 3 is kept.
+caption "Back in Mask, a mask can also count objects. Clear this one first."
+click region.section.mask
+wait 1
+click mask.clear
+wait gone mask.state
+move win:0.2,0.75
+wait 2.5
 caption "Other methods suit other histograms. Try 2 levels."
 wait 0.8
 click mask.method
 wait 0.8
 click text:"2 levels"
-wait 4
-# 6 | Point at the kept share. | The percentage.
-caption "The percentage says how much of the scan is kept."
-highlight mask.kept dur=4 wait=off
-wait 5
-# 7 | Drag the white line to the right. | **Manual**; only the bright spots stay coloured.
+move win:0.2,0.75
+wait 3
+# 10 | Drag the white line to the right. | **Manual**; only the bright spots stay coloured.
 caption "Or drag the white line. The colour follows at once."
 wait 1
 drag mask.histogram@0.45,0.5 mask.histogram@0.80,0.5 dur=2.5
 move slice.xy:0.45,0.60
 wait settled
-wait 3
-# 8 | Point at the coloured spots. | Small coloured spots on the sheet.
+wait 2
+# 11 | Point at the coloured spots. | Three coloured spots on the sheet.
 caption "Now the bright particles are kept, but not the sheet."
 move slice.xy:0.635,0.785 dur=1.0
-wait 5
-# 9 | Highlight **For each scan**. | **Method again** / **Same numbers**.
+wait 4
+# 12 | Highlight **For each scan**. | **Method again** / **Same numbers**.
 caption "For each scan: run the method again, or reuse numbers."
 wait 0.5
-highlight mask.each dur=5 wait=off
-wait 6
-# 10 | Open **Advanced**, set **Remove specks under** 20. | Single voxels go away.
-caption "Advanced removes specks and fills holes in the mask."
+highlight mask.each dur=4 wait=off
+wait 5
+# 13 | Open **Advanced**, set **Remove specks under** 20. | The value 20.
+caption "Advanced: remove specks under 20 voxels. This slice has none."
 wait 0.8
 fold mask open
 wait 0.8
@@ -83,66 +116,52 @@ click mask.specks
 key Ctrl+A
 type "20" rate=4
 key Enter
-wait settled
-wait 4
-# 11 | Click **Use as mask**. | **In use:** and the rule.
-caption "Click Use as mask. The mask covers the whole scan."
-wait 1
-click mask.use
-wait target mask.state timeout=120
-wait 3
-# 12 | Click **Show in 3D**. | The kept voxels in 3D.
-caption "Show in 3D shows what the mask keeps."
-click mask.show
-wait settled timeout=60
 move win:0.2,0.75
-wait 4
-click mask.show
 wait settled
-# 13 | Open step **2 Train**. | The closed step Mask shows one line; **Only inside the mask** is on.
-caption "Train and predict now work only inside this mask."
-wait 0.8
-click region.section.train
-wait target train.inside timeout=30
-highlight region.result.mask dur=3 wait=off
-highlight train.inside dur=3 wait=off
-wait 5
-# 14 | Back to step **1 Mask**, click **Clear mask**. | No mask.
-caption "Back in Mask, Clear mask takes it away again."
-click region.section.mask
-wait 1
-click mask.clear
-wait gone mask.state
 wait 3
-# 15 | Click **Count these objects**. | Step **4 Count** opens with a number.
-caption "Or count the kept voxels as objects, with no classifier."
+# 14 | Click **Count these objects**. | Step **4 Count** opens with a number.
+caption "Click Count these objects. This needs no classifier."
 wait 1.5
 click mask.count
 wait target count.total timeout=180
 wait settled timeout=60
-wait 4
-# 16 | Set the limits 28 and 90. | The count changes.
+move win:0.2,0.75
+wait 3
+# 15 | Set the second limit to 90. | 67 becomes 61.
 caption "Set the size limits: 28 to 90 µm."
 wait 0.8
-click count.limit.min
-key Ctrl+A
-type "28" rate=5
-key Enter
-wait 0.6
 click count.limit.max
 key Ctrl+A
 type "90" rate=5
 key Enter
-wait 3
-# 17 | Highlight the number. | The count.
-caption "Review and save work as for a classifier count."
-highlight count.total dur=4 wait=off
+move win:0.2,0.75
+wait 2.5
+# 16 | Highlight the lines below the number. | 10 clumps give 36 of the 61.
+caption "61 is too high. 36 of them are an estimate from 10 large objects."
+highlight count.lines dur=6 wait=off
+wait 6.5
+caption "The program calls them clumps. Most are one large particle."
 wait 5
+# 17 | **Advanced**, clear **Clump rule**. | The number of objects.
+caption "So open Advanced and clear Clump rule."
+wait 0.8
+click advanced.count
+wait 0.6
+click count.clump-rule
+move win:0.2,0.75
+wait 1.5
+wheel region.panel.side@0.5,0.5 20 dur=0.6
+move win:0.2,0.75
+caption "Now it is 35. Each object counts one time."
+highlight count.total dur=4 wait=off
+wait 4
 # 18 | No action. | No change.
-caption "This works when grey value alone separates your objects."
+caption "Look at the doubtful objects in Review before you save."
+wait 5
+caption "This way works only when grey value alone separates your objects."
 wait 5
 caption "When other bright things join in, train a classifier."
 wait 5
 caption
-title "A mask limits the work. Where grey values are enough, it also counts." sub="Next: Tutorial 9, Train a classifier" dur=8.5
+title "A mask limits the work. Where grey values are enough, it also counts." sub="Next: Tutorial 9, Train a classifier" dur=8.6
 record stop

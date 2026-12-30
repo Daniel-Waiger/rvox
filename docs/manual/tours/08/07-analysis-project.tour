@@ -40,7 +40,7 @@ type "${RVOX_TOUR_WORK}/particle_study" rate=20
 move win:0.2,0.75
 wait 3
 # 6 | Highlight **Add scans...** and the list. | Three scans.
-caption "Add scans lists the scan folders. Here three are listed."
+caption "Click Add scans and choose the folders. Here this is already done."
 wait 1
 highlight project.new.add-scans dur=2
 highlight text:"specimen_03" dur=1.3
@@ -86,16 +86,18 @@ wait 0.6
 highlight text:"Good: count, split touching objects, measure sizes" dur=4 wait=off
 wait 5
 # 12 | Type 40. | **Count only**.
-caption "Our particles are smaller. Type 40: six voxels."
+caption "Type 40, a typical particle here: six voxels."
 wait 1.5
 click project.new.diameter
 key Ctrl+A
 type "40" rate=6
 key Enter
 move win:0.2,0.75
-wait 6
+wait 4
+caption "The count then starts at 28 µm. That is about four voxels."
+wait 5.2
 # 13 | Highlight the verdict. | The first row.
-caption "Count only means: count them, but do not trust sizes."
+caption "Count only: do not trust sizes, or how touching ones are split."
 wait 0.8
 highlight text:"Count only: touching objects and sizes are not reliable" dur=6 wait=off
 wait 6.5

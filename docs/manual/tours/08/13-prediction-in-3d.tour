@@ -24,7 +24,7 @@ record start 13-prediction-in-3d.mp4 fps=30 quality=60
 title "The prediction in 3D" sub="- Colour the whole scan by class\n- Show one class only\n- Work on a part of a large scan\n- Export the class map and the masks" dur=10.6
 
 # 1 | Before the recording: tab **3D view**, view set. | The grey hairs.
-caption "This is the hairy region. Particles sit between the hairs."
+caption "This is the hairy region. Particles sit on the hairs."
 wait 6
 # 2 | Open **Render**, **Mode** > **Max intensity (MIP)**. | White spots.
 caption "Max intensity shows the brightest voxel on each line."
@@ -37,7 +37,7 @@ click text:"Max intensity (MIP)"
 move win:0.2,0.85
 wait 4
 # 3 | Point at spots and at the wall. | Spots; the white wall hides others.
-caption "Particles show, but not in front of the white wall."
+caption "Particles show, but they are hard to see in front of the white wall."
 move region.viewport@0.508,0.300 dur=1.0
 wait 1.5
 move region.viewport@0.558,0.220 dur=0.8
@@ -79,7 +79,7 @@ move win:0.2,0.85
 wait settled
 wait 4
 # 7 | Point at large pieces. | No change.
-caption "The large pieces are particles. These will be counted."
+caption "Most large pieces are particles. The count then checks size and shape."
 move region.viewport@0.508,0.300 dur=1.0
 wait 1.3
 move region.viewport@0.592,0.215 dur=0.8
