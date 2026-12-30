@@ -1,12 +1,12 @@
 # Tutorial 9: Train a classifier
 
-Length target: 4:45 (at most 5:00). The waits of the draft tour add up to about 3:21. Data: project `particle_study`, `specimen_03`. Tour: `../09-train-a-classifier.tour`.
+Length: 4:02. Data: project `particle_study`, `specimen_03`. Tour: `../09-train-a-classifier.tour`.
 
 ## What this tutorial is going to discuss
 
 Grey value alone does not tell a particle from a hair: both are bright. A classifier can. A **class** is one kind of thing. You paint a few examples of each class, and the program learns what they look like.
 
-Opening card, 8 seconds. The title is the name of the tutorial. The lines are:
+Opening card, 13.5 seconds. The title is the name of the tutorial. The lines are:
 
 - What a class and a classifier are
 - Paint a few strokes of each class
@@ -23,30 +23,30 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 
 | No. | Action | Caption on the screen | The viewer must see | Seconds |
 |---|---|---|---|---|
-| 1 | Before the recording: `specimen_03`, slice 90, zoomed. | Two white spots here are particles that sit on hairs. | The wall, thin hairs, two white spots. | 8 |
-| 2 | Point at a spot, a hair, the wall. | Particles, hairs and specimen are all bright. (then) So brightness alone cannot tell them apart. | No change. | 9 |
+| 1 | Before the recording: `specimen_03`, slice 90. | Two white spots here are particles that sit on hairs. | The wall, thin hairs, two white spots. | 8 |
+| 2 | Point at a spot, a hair, the wall. | Particles, hairs and specimen are all bright. (then) So brightness alone cannot tell them apart. | No change. | 10 |
 | 3 | No action. | A class is one kind of thing. You paint examples. (then) The program learns the look of each class from them. | No change. | 11 |
 | 4 | **Add class...**, rename class 4 to `Hair`. | There are three classes. Add a fourth and call it Hair. | Four classes. | 10 |
-| 5 | **Paint** on, small brush, one stroke in each white spot. | Turn on Paint, make the brush small, paint Particle. | Two marks. | 10 |
-| 6 | Press `2`, paint two strokes on the wall. | Press 2 over the slice. Paint Specimen on the wall. | Two strokes of Specimen. | 7 |
-| 7 | Press `3`, paint the air and the hollow part. | Press 3. Paint Background in the air and the hollow. | Two strokes of Background. | 7 |
-| 8 | Brush smaller, press `4`, paint two long hairs. | Press 4. Paint Hair along two long hairs. | Two strokes of Hair. | 7 |
+| 5 | **Paint** on, small brush, one stroke in each white spot. | Turn on Paint, make the brush small, paint Particle. | Two marks. | 14 |
+| 6 | Press `2`, paint two strokes on the wall. | Press 2 over the slice. Paint Specimen on the wall. | Two strokes of Specimen. | 9 |
+| 7 | Press `3`, paint the air and the hollow part. | Press 3. Paint Background in the air and the hollow. | Two strokes of Background. | 9 |
+| 8 | Brush smaller, press `4`, paint two long hairs. | Press 4. Paint Hair along two long hairs. | Two strokes of Hair. | 10 |
 | 9 | No action. | A few strokes in different places teach the most. | Eight strokes. | 7 |
 | 10 | Click **Live update**. | Click Live update. Every voxel of the slice gets a class. | **Live update: on**; four colours. | 10 |
-| 11 | Slice 60, zoom in. | On another slice, each hair is a small bright spot. | Green spots, some with a yellow core. | 8 |
+| 11 | Slice 60, zoom in. | On another slice, each hair is a small bright spot. | Green spots, some with a yellow core. | 10 |
 | 12 | Point at yellow cores. | Look: hair centres are called Particle. That is wrong. | Yellow cores in about ten hairs. | 10 |
 | 13 | No action. | A hair cut across looks like a small particle. (then) The slices above and below show the difference. | No change. | 11 |
-| 14 | Zoom out, press `4`, paint Hair on some spots. | Paint Hair on some spots. The program looks above and below. | The yellow cores are gone. | 12 |
-| 15 | Slice 90, paint Specimen on the bright wall, Hair on short hairs. | Back on slice 90, paint the bright wall as Specimen. | The wall is blue. | 15 |
-| 16 | Press `1`, one stroke along a hair. | Now one wrong stroke: a hair painted as Particle. | Yellow edges on many hairs. | 10 |
-| 17 | Click **Undo**. | Click Undo. Look at the picture after each stroke. | The picture from before. | 9 |
-| 18 | **Paint** off, slice 160. | Check a slice without strokes. Do the colours fit? | Colours fit on a slice without strokes. | 10 |
-| 19 | Click **Live update** to stop. | Click Live update again to stop training. | The button is off. | 7 |
-| 20 | Click **Save as new version**. | Save it. The classifier becomes version 1 of the project. | The status bar says that version 1 is saved. | 8 |
+| 14 | Zoom out, press `4`, paint Hair on some spots. | Paint Hair on some spots. The program looks above and below. | The yellow cores are gone. | 21 |
+| 15 | Slice 90, paint Specimen on the bright wall, Hair on short hairs. | Back on slice 90, paint the bright wall as Specimen. | The wall is blue. | 20 |
+| 16 | Press `1`, one stroke along a hair. | Now one wrong stroke: a hair painted as Particle. | Yellow edges on many hairs. | 11 |
+| 17 | Click **Undo**. | Click Undo. Look at the picture after each stroke. | The picture from before. | 10 |
+| 18 | **Paint** off, slice 160. | Check a slice without strokes. Do the colours fit? | Colours fit on a slice without strokes. | 11 |
+| 19 | Click **Live update** to stop. | Click Live update again to stop training. | The button is off. | 8 |
+| 20 | Click **Save as new version**. | Save it. The classifier becomes version 1 of the project. | The status bar says that version 1 is saved. | 10 |
 
 ## Closing card
 
-7 seconds. Title: "Show the program a particle, and also what only looks like one." Second line: "Next: Tutorial 10, Start from proposed classes"
+8.5 seconds. Title: "Show the program a particle, and also what only looks like one." Second line: "Next: Tutorial 10, Start from proposed classes"
 
 ## Numbers
 
@@ -65,4 +65,3 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 - Start each take from the project of Tutorial 7: the strokes are saved at once.
 - One Hair stroke of the old trial lay outside the slice pane and painted nothing. It is still left out. The pane is larger now, so check that no other stroke changes what it paints.
 - Keep the project after this tutorial (`after09`).
-- The tour has 1 UNVERIFIED comments. `../RECORDING.md` lists them.
