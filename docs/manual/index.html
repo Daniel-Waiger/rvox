@@ -197,6 +197,15 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <main>
 <section id="start"><h1 id="rvox-user-manual">RVox user manual</h1>
 <p>RVox shows CT data in 3D and in slices. This manual tells you how to use each part of the program.</p>
+<h2 id="if-you-used-rvox-0-3-0">If you used RVox 0.3.0</h2>
+<ul>
+<li>At the <a href="#first-start">first start</a>, click <strong>Keep my settings</strong> to keep your load and cache settings.</li>
+<li>For the <strong>Datasets</strong> tab in the earlier videos, open <strong>Analysis</strong> and click <a href="#scans">All scans</a>.</li>
+<li>For the <strong>Compare</strong> tab, open <strong>Analysis</strong> and click <a href="#compare">6 Compare</a>.</li>
+<li>To count objects by grey value, start with <a href="#analysis.mask">1 Mask</a>. You can skip this step.</li>
+<li>After you train a classifier, open <a href="#train.check.changed">3 Check</a>. Look for changes that the painted voxels do not cover.</li>
+</ul>
+<p class="note"><strong>NOTE:</strong> RVox 0.3.0 cannot open a classifier with a <a href="#train.neighbours.second">second pass</a>. Keep the earlier classifier version if you share the project.</p>
 <h2 id="how-to-use-this-manual">How to use this manual</h2>
 <ul>
 <li>Each tool has two parts. <strong>In short</strong> tells you what the tool does. <strong>Details</strong> tells you how to use it.</li>
@@ -248,7 +257,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <tr>
 <td>7</td>
 <td><a href="#chapter-07">Menus and tools</a></td>
-<td>Each menu item, the palettes, updates, diagnostics, the command line, problems</td>
+<td>Each menu item, the palettes, the system check, updates, diagnostics, the command line, problems</td>
 </tr>
 <tr>
 <td>8</td>
@@ -258,7 +267,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <tr>
 <td>9</td>
 <td><a href="#chapter-09">Analysis: count objects and compare groups</a></td>
-<td>The Analysis tab: projects, train a classifier, check it, count particles, review, compare groups</td>
+<td>Projects and the six steps on the Analysis tab. Mask, Train, Check, Count, Review and Compare</td>
 </tr>
 </tbody>
 </table>

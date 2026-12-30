@@ -79,7 +79,9 @@ jobs:
             echo
             echo "## Limits"
             echo
-            echo "- The analysis tools, the light controls and the software updates are new. They were tested with synthetic scans only. Check some counts by hand before you use the numbers."
+            echo "- Check some counts by hand on a scan you did not use for training. Tests on real scans covered bright objects in reduced scans."
+            echo "- RVox 0.3.0 and earlier cannot open a classifier with a second pass. Keep the earlier classifier version if you share a project."
+            echo "- The included tutorials show the earlier layout. Use Analysis > All scans for Datasets and Analysis > 6 Compare for Compare."
             echo "- The program is not signed. Windows can show \"Windows protected your PC\": click \"More info\", then \"Run anyway\"."
             echo "- Versions before 0.2.0 cannot update themselves. Download this version by hand one time."
           } > notes.md

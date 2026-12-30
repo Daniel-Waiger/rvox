@@ -16,7 +16,7 @@
   <img alt="Rust" src="https://img.shields.io/badge/language-Rust-b7410e">
   <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%20first-0078d4">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-green">
-  <img alt="Status" src="https://img.shields.io/badge/status-early%20(v0.2)-orange">
+  <img alt="Status" src="https://img.shields.io/badge/status-early%20(v0.4)-orange">
 </p>
 
 *A micro-CT scan, 2016 x 2016 x 878 voxels, 7.08 um voxels, rendered by RVox (Hot metal preset).*
@@ -66,13 +66,19 @@ The priorities, in this order:
 
 ### New in version 0.4.0
 
-**Three tabs.** 3D view and Slices show and measure the data. **Analysis** holds the whole way in numbered steps: Train, Check, Count, Review, Compare. A finished step shows its result in one line. Each section shows its main controls, and the rest is under **Advanced**.
+**First start.** RVox checks your computer and suggests load and cache settings. Choose **Keep my settings** to leave your settings as they are. To see the recommendations again, open **Tools** > **System check...**.
+
+**Three tabs.** Use **3D view** and **Slices** to inspect and measure a scan. In **Analysis**, open **All scans** for the old Datasets table. The six steps are **Mask**, **Train**, **Check**, **Count**, **Review** and **Compare**.
+
+**From grey values to objects.** Use a [mask](docs/manual/09-analysis.md#analysis.mask) to count objects by grey value or to limit the classifier to part of a scan. In **Train**, try **Propose classes** to group similar voxels. Check the groups before you name them.
+
+**Check the changes.** **Smooth the result** and **Second pass** can change a class even where you have no labels. In [Check](docs/manual/09-analysis.md#train.check.changed), click **Show changed voxels** to see where. If the check misses a change, use **Paint here** to add examples. Versions up to 0.3.0 cannot open a classifier with a second pass.
 
 **One tool at a time.** A tool goes off when you go to another tab or step, `Esc` stops it, and the status bar shows which tool is on. **Palettes** (View menu) include one for colour-blind users.
 
-### New in version 0.2.0
+### Lighting and analysis
 
-These parts were tested with synthetic scans on a software graphics driver only, not yet on a real graphics card or on real scans. Check some counts by hand before you use the numbers.
+Check some counts by hand on a scan you did not use for training. A high score on painted voxels can miss errors elsewhere.
 
 **Light.** Set the direction and the intensity of the light: drag on a light ball, or hold `L` and drag in the 3-D view. The light can follow your view or stay fixed to the specimen, and it can be a point near the volume.
 
@@ -238,7 +244,7 @@ In the diagram, "UI crates" are `rvox-ui-tf`, `rvox-ui-panels`, `rvox-ui-slice`,
 
 - Early software (v0.2). Checked on a synthetic phantom and on one real micro-CT scan. It was tested with the data and log files of one scanner family so far. The slice images are plain BMP, TIFF, PNG or JPEG files, which other systems write too; the reader for the log file of the scanner is the part that is specific to one maker. Readers for other systems can be added.
 - About 1090 automated tests cover the crates. Windows is the first target; other systems are not tested.
-- The analysis tools, the light controls and the software updates are new in 0.2.0. They were tested with synthetic scans and a software graphics driver only. Check some counts by hand before you use the numbers.
+- Tests on Windows included reduced copies of real scans with bright objects. Check counts by hand on your own data, especially for faint or touching objects.
 - The classifier uses the grey values as they are stored: reconstruct all scans of one analysis project with the same settings.
 - The user manual and the tooltips were written with one example scan first. The 13 video tutorials use example scans: tutorials 1 to 4 use reduced copies of two scans, and tutorials 5 to 13 use 12 regions of one other scan. Windows file dialogs are described in words; a script cannot show them.
 - There is no installer. Download the zip from the Releases page, or build from source. The program is not code-signed.
