@@ -23,11 +23,12 @@ use rvox_core::{Dims, VoxelBox};
 /// |---|---|---|---|---|
 /// | noisy phantom, Smooth the result | 1.8 % | 3 % | 0.20 | small, speckle |
 /// | two kinds of shell, Second pass | 2.1 % | 41 % | 5.0 | right, and painted |
-/// | thin hairs with gaps, Second pass | 15.4 % | 34 % | 0 | wrong: the gaps are filled |
+/// | thin hairs with gaps, Second pass | 14.6 % | 34 % | 0 | wrong: the gaps are filled |
+/// | the same, gaps painted | 1.4 % | 67 % | 0 | wrong: an edge became Particle |
 /// | noisy phantom, Second pass | 9.3 % | 15 % | 0.09 (0.12 in the scan) | wrong: a border moved |
 ///
 /// The first two must not warn, the others must. Each limit lies in the middle, on a scale of
-/// ratios, between the two that it separates: 5 % between 1.8 % and 15.4 %; 10 % between 3 % and 34 %;
+/// ratios, between the two that it separates: 5 % between 1.8 % and 14.6 %; 10 % between 3 % and 34 %;
 /// 0.15 between 0.12 and 0.20.
 pub const LARGE_SHARE: f64 = 0.05;
 /// A move is also large when this part of its new class came by it: in a scan that is mostly air the

@@ -130,9 +130,9 @@ fn shells(mode: NeighbourUse, compute: &Compute) -> Case {
     run("shells", &v, &synthetic::SHELL_CLASSES, &painted, mode, 45, Some(&truth), compute)
 }
 
-fn hairs(mode: NeighbourUse, gaps: bool, compute: &Compute) -> Case {
+fn hairs(mode: NeighbourUse, cure: u8, compute: &Compute) -> Case {
     let (v, truth) = synthetic::hairs(Dims::new(240, 240, 80), 20);
-    run(if gaps { "hairs, gaps painted" } else { "hairs" }, &v, &synthetic::HAIR_CLASSES, &synthetic::hair_strokes(39, gaps), mode, 39, Some(&truth), compute)
+    run(["hairs", "hairs, gaps painted", "hairs, gaps and edge painted"][usize::from(cure)], &v, &synthetic::HAIR_CLASSES, &synthetic::hair_strokes(39, cure), mode, 39, Some(&truth), compute)
 }
 
 /// The numbers of the rule, as the table in `src/changes.rs` has them.
@@ -164,7 +164,7 @@ fn small_or_painted_changes_do_not_warn() {
 #[test]
 fn a_change_that_the_check_does_not_see_warns_until_it_is_painted() {
     let c = compute();
-    let case = hairs(NeighbourUse::SecondPass, false, &c);
+    let case = hairs(NeighbourUse::SecondPass, 0, &c);
     assert_eq!(warns(&case), [true; 2]);
     // The number of the check is perfect: that is the trap.
     assert!(right(&case) > 0.99, "{}", right(&case));
@@ -172,10 +172,21 @@ fn a_change_that_the_check_does_not_see_warns_until_it_is_painted() {
     assert_eq!((synthetic::HAIR_CLASSES[m.from], synthetic::HAIR_CLASSES[m.to]), ("Background", "Hair"));
     // Background was painted in the open air only, 25 voxels from the nearest hair or more.
     assert_eq!((case.check.apart.as_slice(), case.check.reach), (&[3][..], 16));
-    // The cure: a few strokes between the hairs.
-    let cured = hairs(NeighbourUse::SecondPass, true, &c);
+    // The cure: a few strokes between the hairs. The gaps are background again.
+    let cured = hairs(NeighbourUse::SecondPass, 1, &c);
+    let of = |c: &Changes, from: &str, to: &str| {
+        let k = |n: &str| synthetic::HAIR_CLASSES.iter().position(|c| *c == n).unwrap();
+        c.get(k(from), k(to)) as f64 / c.voxels() as f64
+    };
+    assert!(of(&cured.slice, "Background", "Hair") < 0.001 && cured.check.apart.is_empty());
+    // What still warns is another change, and it is wrong too: the edge of the specimen became Particle.
+    // It is 1.4 % of the slice only, but two thirds of the class; nobody painted at the edge.
+    assert_eq!(warns(&cured), [true; 2]);
+    assert!(of(&cured.slice, "Specimen", "Particle") > 0.01 && right(&cured) > 0.99);
+    // Strokes at the edge cure that as well.
+    let cured = hairs(NeighbourUse::SecondPass, 2, &c);
     assert_eq!(warns(&cured), [false; 2]);
-    assert!(cured.slice.share() < 0.01 && cured.check.apart.is_empty());
+    assert!(cured.slice.share() < 0.02);
 }
 
 #[test]

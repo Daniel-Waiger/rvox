@@ -257,9 +257,10 @@ fn hair_scene(x: u32, y: u32, z: u32) -> (i32, u8) {
 }
 
 /// A few strokes as a user paints them on slice `z` of [`hairs`]: on particles, in the specimen,
-/// along hairs, and two for the background in the open air. `gaps`: some between the hairs too.
+/// along hairs, and two for the background in the open air. `cure`: 1 = some between the
+/// hairs too, 2 = also in the specimen near its edge.
 /// `z % 9` should be 3, a slice through the middle of a layer of hairs.
-pub fn hair_strokes(z: u32, gaps: bool) -> Vec<([u32; 3], u8)> {
+pub fn hair_strokes(z: u32, cure: u8) -> Vec<([u32; 3], u8)> {
     let mut out = Vec::new();
     let mut line = |from: [u32; 2], to: [u32; 2], half: u32, class: u8| {
         let steps = from[0].abs_diff(to[0]).max(from[1].abs_diff(to[1])).max(1);
@@ -286,9 +287,14 @@ pub fn hair_strokes(z: u32, gaps: bool) -> Vec<([u32; 3], u8)> {
     }
     line([228, 40], [228, 90], 3, 3);
     line([228, 130], [228, 190], 3, 3);
-    if gaps {
+    if cure > 0 {
         for y in [52, 80, 108, 136] {
             line([140, y], [180, y], 2, 3);
+        }
+    }
+    if cure > 1 {
+        for y in [30, 90, 150] {
+            line([57, y], [57, y + 30], 2, 1);
         }
     }
     out
