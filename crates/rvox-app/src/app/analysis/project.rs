@@ -644,12 +644,16 @@ fn apply_voxel_size(app: &mut RvoxApp, id: &str) {
     let want = loaded_voxel_um(entry.voxel_um, v.meta.decimation);
     let have = v.spacing_um();
     if want.iter().zip(have).all(|(a, b)| (a - b).abs() <= 1e-9 * a.abs()) {
-        v.meta.spacing_known = true;
+        if !v.meta.spacing_known {
+            v.meta.spacing_known = true;
+            app.analysis.mask.calibration_changed();
+        }
         return;
     }
     match v.set_spacing_um(want) {
         Ok(()) => {
             v.meta.spacing_known = true;
+            app.analysis.mask.calibration_changed();
             app.state.invalidate_render();
             app.state.info(format!("Voxel size of the project used: {} µm.", ui_analysis::common::short(want[0], 3)));
         }

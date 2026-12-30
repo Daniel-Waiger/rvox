@@ -9,7 +9,7 @@ wait settled
 fold mask open
 wait target mask.specks.unit
 click mask.specks.unit
-click text:"Sphere diameter"
+click text:"Sphere diameter (µm)"
 wait target mask.specks.diameter
 click mask.specks.diameter
 key Ctrl+A

@@ -68,8 +68,6 @@ pub(super) struct Built {
     before_growth: Option<Arc<BitMask>>,
     /// Kept share of the voxels, 0 to 1.
     kept: f64,
-    /// Why the clean-up was left out.
-    plain_because: Option<String>,
     /// A number of its own, to know its pictures.
     pub serial: u64,
 }
@@ -331,6 +329,22 @@ impl Screen {
         self.painting
     }
 
+    /// In-place project calibration does not change the volume generation. Discard
+    /// physical jobs immediately, before a count or prediction can use the old cutoff.
+    pub(super) fn calibration_changed(&mut self) {
+        if self.job.as_ref().is_some_and(|j| j.rule.rule.physical.is_some()) {
+            self.stop();
+        }
+        self.held = None;
+        self.panes = Default::default();
+        self.estimate = None;
+        if self.in_use.as_ref().is_some_and(|m| m.stored.rule.physical.is_some()) {
+            self.in_use = None;
+            self.rev += 1;
+            self.home = None;
+        }
+    }
+
     fn stop(&mut self) {
         if let Some(j) = self.job.take() {
             j.cancel.cancel();
@@ -463,10 +477,6 @@ fn finish(app: &mut RvoxApp, ctx: &egui::Context, job: Job, done: rvox_core::Res
 
 fn act_with(app: &mut RvoxApp, ctx: &egui::Context, built: Arc<Built>, rule: MaskRule, then: Then) {
     if then == Then::Show {
-        return;
-    }
-    if let Some(why) = &built.plain_because {
-        app.state.warn(format!("The requested clean-up failed. The mask was not applied. {why}"));
         return;
     }
     if built.kept <= 0.0 {
@@ -719,14 +729,17 @@ fn view_of(app: &mut RvoxApp) -> MaskView {
         return MaskView { why_not: Some(why.into()), ..Default::default() };
     }
     let spacing_um = app.state.volume.as_ref().filter(|v| v.meta.spacing_known).map(|v| v.spacing_um());
-    let Some((rule, key)) = present(app) else {
-        if let (Some(v), Some(h)) = (app.state.volume.as_ref(), app.state.histogram.as_ref())
-            && let Err(e) = rule_of(&app.analysis.mask.ui, h.voxel.max_value()).resolved(v)
-        {
-            // Leave Advanced reachable so the user can correct the units.
-            return MaskView { spacing_um, warning: e.to_string(), max_value: h.voxel.max_value(), ..Default::default() };
-        }
-        return MaskView { why_not: Some("This scan has no histogram.".into()), ..Default::default() };
+    let (rule, key, warning) = if let Some((rule, key)) = present(app) {
+        (Some(rule), key, String::new())
+    } else {
+        // Keep the histogram and the active mask controls available when a draft lacks calibration.
+        let Some(h) = app.state.histogram.as_ref() else {
+            return MaskView { why_not: Some("This scan has no histogram.".into()), ..Default::default() };
+        };
+        let draft = rule_of(&app.analysis.mask.ui, h.voxel.max_value());
+        let why = app.state.volume.as_ref().and_then(|v| draft.resolved(v).err()).map(|e| e.to_string()).unwrap_or_default();
+        let range = range_of(app, &draft).unwrap_or(KeptRange::NOTHING);
+        (None, Key::new(&draft, range), why)
     };
     let generation = app.state.volume_gen();
     let offer = project_rule(app)
@@ -740,12 +753,8 @@ fn view_of(app: &mut RvoxApp) -> MaskView {
     if s.bars.as_ref().is_none_or(|b| b.volume != generation) {
         s.bars = Some(bars_of(h, generation));
     }
-    let whole = s.whole(&key).cloned();
+    let whole = rule.and_then(|_| s.whole(&key).cloned());
     let (bars, from, to) = s.bars.as_ref().map(|b| (b.bars.clone(), b.from, b.to)).unwrap_or_default();
-    let warning = whole
-        .as_ref()
-        .and_then(|b| b.plain_because.as_ref())
-        .map_or_else(String::new, |why| format!("The clean-up was not possible, so the mask is the plain threshold: {why}."));
     MaskView {
         why_not: None,
         spacing_um,
@@ -761,7 +770,7 @@ fn view_of(app: &mut RvoxApp) -> MaskView {
         run: s.job.as_ref().map(|j| RunView { label: stage_words(j.stage.load(Ordering::Relaxed)).into(), fraction: None }),
         warning,
         in_use: s.in_use.as_ref().map_or_else(String::new, |m| m.words.clone()),
-        same_as_in_use: !resolution_changed && s.in_use.as_ref().is_some_and(|m| m.stored.for_scan() == rule.for_scan() && m.built.key == key),
+        same_as_in_use: !resolution_changed && s.in_use.as_ref().is_some_and(|m| Some(m.stored.for_scan()) == rule.map(|r| r.for_scan()) && m.built.key == key),
         offer,
         in_3d,
         color: palette::mask_color(palette::current()),
@@ -856,10 +865,7 @@ pub(super) fn step(app: &mut RvoxApp, ui: &mut egui::Ui) {
 pub(super) fn step_state(app: &RvoxApp) -> StepState {
     let s = &app.analysis.mask;
     if let Some(m) = &s.in_use {
-        let mut lines = vec![StepLine { text: m.words.clone(), warn: false }];
-        if m.built.plain_because.is_some() {
-            lines.push(StepLine { text: "Without the clean-up: it was not possible.".into(), warn: true });
-        }
+        let lines = vec![StepLine { text: m.words.clone(), warn: false }];
         return StepState { lines, todo: String::new() };
     }
     let todo = if s.job.as_ref().is_some_and(|j| j.then != Then::Show) {

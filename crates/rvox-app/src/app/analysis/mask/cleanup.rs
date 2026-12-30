@@ -44,7 +44,7 @@ impl Cache {
         cancel.check()?;
         stage(MaskStage::Threshold);
         // Retain at most one eighth of available memory, up to 8 GiB.
-        let free = crate::app::crop::free_memory().unwrap_or(0);
+        let free = crate::app::crop::free_memory().unwrap_or(512 << 20);
         let budget = (free / 8).min(8 << 30) as usize;
         if cache.as_ref().is_some_and(|e| e.range != key.range || e.bytes() > budget) {
             *cache = None;
@@ -93,7 +93,7 @@ impl Cache {
             rvox_proc::grow(&mut mask, key.grow, cancel)?;
         }
         cancel.check()?;
-        Ok(Built { key, serial, kept: mask.fraction(), mask: Arc::new(mask), summary, before_growth, plain_because: None })
+        Ok(Built { key, serial, kept: mask.fraction(), mask: Arc::new(mask), summary, before_growth })
     }
 }
 

@@ -71,3 +71,5 @@ Recovery checkpoint. Work is in progress on this development branch. Do not inst
 * Tile estimate. Advanced offers an on-demand calculation with the active classifier when a full mask exists. It runs the same planner with the default GPU side, class feature margins and no display reduction. Cached threshold data gives a before and after comparison. The estimate excludes filter margins, retries and device limits.
 
 * Manual and tour. Chapter 9 documents physical unit conversion, preview interpretation and the distinction between tile volume and time. Added a calibrated phantom UI tour for the new controls. Manual build check passed. Tour execution follows the app build.
+
+* Review correction. Manual calibration changes now invalidate active physical masks, cancel obsolete jobs and force the normal replay check. Invalid draft units leave the histogram and current mask controls available. Unknown RAM uses a conservative 64 MiB cache allowance.
