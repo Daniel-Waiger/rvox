@@ -239,10 +239,9 @@ pub(super) fn overlay_reduced_words(factor: u32) -> String {
     )
 }
 
-/// "40 of 120 tiles skipped": the tiles without a voxel of the mask. `done`: the tiles that get a
-/// class.
-pub(super) fn skipped_words(skipped: u32, done: u64) -> String {
-    format!("{skipped} of {} tiles skipped, outside the mask", u64::from(skipped) + done)
+/// Only the empty tiles of the original grid. Occupied ones can become several work tiles.
+pub(super) fn skipped_words(skipped: u32) -> String {
+    format!("{skipped} empty tiles skipped")
 }
 
 /// Where heavy analysis work runs: the graphics card of the window, or the CPU without one.

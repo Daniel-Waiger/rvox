@@ -111,3 +111,53 @@ fn a_reduced_overlay_shows_the_same_objects_at_the_same_places() {
         assert_eq!(render(&g, &mut parts, RenderMode::Mip).rgba, render(&g, &mut whole, RenderMode::Mip).rgba);
     }
 }
+
+#[test]
+fn packed_mask_renders_like_dense_labels_across_overlay_switches() {
+    let Ok(g) = GpuContext::new_headless(BackendPref::Auto) else {
+        eprintln!("NOTE: no graphics card, skipping");
+        return;
+    };
+    let dims = Dims::new(73, 47, 35);
+    let volume = phantom::generate(dims, [10.0; 3]);
+    let labels: Vec<u8> = (0..dims.z)
+        .flat_map(|z| (0..dims.y).flat_map(move |y| (0..dims.x).map(move |x| u8::from(x == dims.x - 1 || (x + 2 * y + 3 * z) % 17 < 4))))
+        .collect();
+
+    for factor in [1, 3] {
+        let mut r = renderer(&g, &volume, factor);
+        colour(&g, &mut r);
+        let no_overlay = render(&g, &mut r, RenderMode::Mip);
+        r.set_overlay(&g.device, &g.queue, dims, &labels).unwrap();
+        let modes = [RenderMode::Mip, RenderMode::Isosurface, RenderMode::Composite];
+        let dense = modes.map(|mode| render(&g, &mut r, mode));
+        assert_ne!(dense[0].rgba, no_overlay.rgba);
+
+        let reduction = LabelReduction::new(factor);
+        let (at, reduced) = reduction.apply(VoxelBox::of_dims(dims), &labels);
+        let [x, y, z] = at.size;
+        let packed_size = u64::from(x.div_ceil(8)) * u64::from(y) * u64::from(z);
+        r.clear_overlay();
+        r.set_overlay_min_factor(1);
+        r.begin_mask_preview(&g.device, dims, Some(4 * packed_size)).unwrap();
+        let packed = r.overlay_texture().unwrap();
+        assert_eq!(packed.factor(), factor);
+        assert_eq!(packed.budget_limited(), factor > 1);
+        let mut bytes = Vec::new();
+        for row in reduced.chunks_exact(at.size[0] as usize) {
+            bytes.extend(row.chunks(8).map(|eight| eight.iter().enumerate().map(|(bit, &label)| label << bit).sum::<u8>()));
+        }
+        r.write_overlay_reduced(&g.queue, VoxelBox::of_dims(packed.storage_dims()), &bytes).unwrap();
+        for (mode, frame) in modes.into_iter().zip(&dense) {
+            assert_eq!(render(&g, &mut r, mode).rgba, frame.rgba, "factor {factor}, {mode:?}");
+        }
+
+        r.clear_overlay();
+        r.begin_class_preview(&g.device, dims, Some(4 * reduced.len() as u64)).unwrap();
+        assert_eq!(r.overlay_budget_limited(), factor > 1);
+        r.write_overlay_reduced(&g.queue, at, &reduced).unwrap();
+        assert_eq!(render(&g, &mut r, RenderMode::Mip).rgba, dense[0].rgba);
+        r.use_overlay(&g.device, packed).unwrap();
+        assert_eq!(render(&g, &mut r, RenderMode::Mip).rgba, dense[0].rgba);
+    }
+}

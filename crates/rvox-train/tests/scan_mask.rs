@@ -103,6 +103,8 @@ fn inside_is_the_unmasked_run_and_outside_has_no_class() {
         let run = classify_volume_inside(&p, &volume, &cut, inside, &cancel, Some(&progress)).unwrap();
         let what = format!("heavy {heavy}, 16 bit {sixteen}: {run:?}");
         assert!(run.complete && run.skipped > 0 && run.tiles > 0, "{what}");
+        assert_eq!(run.mask_voxels, Some(m.count()));
+        assert!(run.voxels >= m.count() && run.voxels < DIMS.voxels() as u64);
         assert_eq!((skipped.load(Ordering::Relaxed), progress.total()), (run.skipped, u64::from(run.tiles)), "{what}");
         assert_same(&read(&cut, DIMS), &want, &what);
 
@@ -153,6 +155,7 @@ fn boxes_even_tiles_empty_masks_and_wrong_sizes() {
     let want = cut_by_hand(&read(&file, DIMS), &m);
     let run = classify_scan_inside(&p, request, full, Some(Inside { mask: &m, skipped: None }), &cancel, None).unwrap();
     assert!(run.complete);
+    assert_eq!(run.mask_voxels, Some(m.count_in(region)));
     assert_same(&read(&file, DIMS), &want, "box and mask");
 
     // A mask without a voxel: every tile is left out, and the run is complete.
@@ -169,4 +172,97 @@ fn boxes_even_tiles_empty_masks_and_wrong_sizes() {
 
     let small = BitMask::new(Dims::new(5, 5, 5));
     assert!(classify_scan_inside(&p, request, full, Some(Inside { mask: &small, skipped: None }), &cancel, None).is_err());
+}
+
+/// Crop the boxes without cutting off the neighbourhood of the last retained voxel.
+/// The public predictor must clear holes as well as the area outside each cropped box.
+#[test]
+fn masked_previews_match_all_three_planes() {
+    let d = Dims::new(83, 69, 45);
+    let volume = synthetic::scan(d, 35, false);
+    let cancel = CancelToken::new();
+    let mut mask = BitMask::new(d);
+    for z in 11..28 {
+        for y in 22..46 {
+            mask.set_run(y, z, 16, 48);
+            mask.set(31, y, z, false);
+            mask.set(65, y, z, true);
+        }
+    }
+    let classifier = synthetic::classifier(&synthetic::features(false, 1), 35, 2000, 5);
+    let gpu = gpu();
+    let card = gpu.as_ref().map(|g| Compute::gpu(&g.device, &g.queue));
+    for compute in std::iter::once(Compute::cpu()).chain(card) {
+        let mut p = Predictor::new(&classifier, &compute, IntensityWindow::default()).unwrap();
+        p.set_tile_limit(24);
+        for region in [
+            VoxelBox::new([3, 2, 16], [74, 62, 1]),
+            VoxelBox::new([0, 27, 1], [82, 1, 40]),
+            VoxelBox::new([65, 1, 4], [1, 60, 39]),
+            VoxelBox::new([31, 1, 4], [1, 60, 39]),
+        ] {
+            let mut expected = p.classify(&volume, region, &cancel).unwrap();
+            mask.clear_outside(region, &mut expected.labels.data).unwrap();
+            let actual = p.classify_inside(&volume, region, Some(&mask), &cancel).unwrap();
+            assert_eq!(actual.labels.data, expected.labels.data);
+            assert_eq!(actual.used_gpu, expected.used_gpu);
+        }
+        let wrong = BitMask::new(Dims::new(5, 5, 5));
+        assert!(p.classify_inside(&volume, VoxelBox::of_dims(d), Some(&wrong), &cancel).is_err());
+    }
+}
+
+#[test]
+fn masked_scan_retries_smaller_gpu_tiles_with_the_same_output() {
+    let Some(g) = gpu() else { return };
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("labels.rvseg");
+    let dims = Dims::new(77, 35, 33);
+    let region = VoxelBox::new([7, 4, 3], [67, 28, 27]);
+    let volume = synthetic::scan(dims, 50, false);
+    let mut mask = BitMask::new(dims);
+    for z in 1..32 {
+        for y in 2..34 {
+            for x in 5..76 {
+                mask.set(x, y, z, (x + 2 * y + z) % 7 < 4);
+            }
+        }
+    }
+    let mut classifier = synthetic::two_passes(&synthetic::features(false, 1), 50, 2000, 15);
+    classifier.neighbours = rvox_core::Neighbours { mode: rvox_core::NeighbourUse::Both, radius: 2 };
+    let mut p = Predictor::new(&classifier, &Compute::gpu(&g.device, &g.queue), IntensityWindow::default()).unwrap();
+    p.set_tile_limit(48);
+    let mut renderer = VolumeRenderer::new(&g.device, &g.queue, wgpu::TextureFormat::Rgba8UnormSrgb).unwrap();
+    renderer.set_volume(&g.device, &g.queue, &volume).unwrap();
+    let cancel = CancelToken::new();
+    let inside = Some(Inside { mask: &mask, skipped: None });
+
+    for factor in [1, 3] {
+        let reduction = LabelReduction::new(factor);
+        let size = dims.decimated(factor);
+        let reference = Show { labels: overlay(&g, size), volume: renderer.volume_texture() };
+        let request = ScanRequest { volume: &volume, region, file: Some(&file), show: Some(&reference), focus: None };
+        p.fail_above(usize::MAX);
+        let whole = classify_scan_inside(&p, request, reduction, inside, &cancel, None).unwrap();
+        assert!(whole.complete && whole.used_gpu && whole.from_texture == whole.tiles, "{whole:?}");
+        let want = read(&file, dims);
+        assert_eq!(whole.changes.as_ref().unwrap().voxels(), mask.count_in(region));
+
+        // Both grid cores exceed the simulated capacity, even before the smoothing halo.
+        let split = Show { labels: overlay(&g, size), volume: renderer.volume_texture() };
+        let progress = Progress::default();
+        let request = ScanRequest { show: Some(&split), ..request };
+        p.fail_above(16_000);
+        let run = classify_scan_inside(&p, request, reduction, inside, &cancel, Some(&progress)).unwrap();
+        assert!(run.complete && run.used_gpu && run.from_texture == run.tiles, "{run:?}");
+        assert_eq!((run.tiles, run.voxels), (whole.tiles, whole.voxels));
+        assert_eq!(progress.total(), u64::from(whole.tiles));
+        assert_eq!(run.changes, whole.changes);
+        assert_same(&read(&file, dims), &want, "retried label file");
+        assert_same(
+            &read_texture(&g, &split.labels, size),
+            &read_texture(&g, &reference.labels, size),
+            "retried overlay",
+        );
+    }
 }

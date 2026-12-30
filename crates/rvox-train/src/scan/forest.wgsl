@@ -6,8 +6,8 @@
 // * a voxel stops when the trees that are left cannot change its class any more.
 //
 // CHANNELS, IMAGE_CHANNELS, CLASSES, TREES, VOTES and WORDS are written in front of this text by
-// `forest.rs`, and the function `add_context` behind it: empty, or that of `context.wgsl` for the
-// forest of a second pass. IMAGE_CHANNELS of the CHANNELS are image features.
+// `forest.rs`, and the functions `add_context` and `inside_mask` behind it.
+// IMAGE_CHANNELS of the CHANNELS are image features.
 //
 // With VOTES (for "Smooth the result") the result is not one class but the votes of each voxel:
 // WORDS words of 4 bytes, byte 0 the class of the voxel (index + 1), byte 1 + c the share of
@@ -20,11 +20,15 @@ struct Params {
     pitch: u32,        // bytes from one row of labels to the next, a multiple of 4
     slices: u32,       // slices of this dispatch
     masked: u32,       // 1: the context has the channels of a mask
-    pad0: u32,
+    mask_row: u32,     // words per row of the mask, 0 when all voxels are needed
     from_size: vec3<u32>, // voxels of the box that the image features were computed for
     pad1: u32,
     off: vec3<u32>,    // the tile within that box
     pad2: u32,
+    mask_size: vec3<u32>,
+    pad3: u32,
+    mask_off: vec3<u32>,
+    pad4: u32,
 }
 
 // x: feature channel in the high 8 bits, 255 = leaf. The low 24 bits: the left child (the
@@ -55,6 +59,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let from_at = at + params.off;
     let from_voxels = params.from_size.x * params.from_size.y * params.from_size.z;
     let from_voxel = from_at.x + params.from_size.x * (from_at.y + params.from_size.y * from_at.z);
+    if (params.mask_row != 0u && !inside_mask(at, from_voxel)) {
+        return;
+    }
     var v: array<f32, CHANNELS>;
     for (var c = 0u; c < IMAGE_CHANNELS; c++) {
         let bits = features[c * from_voxels + from_voxel];

@@ -1,7 +1,7 @@
 //! Speed of a run over a whole scan, in the ways that the program uses.
 //!
 //! `cargo run --release -p rvox-train --example scan_speed -- 1008 1008 439 [heavy] [u16]
-//! [version=1] [noise=60] [wrong=5] [samples=20000] [runs=3] [side=...] [ways=...] [mask=ball|noise]`
+//! [raw=path offset=0 threshold=100] [keep] [version=1] [noise=60] [wrong=5] [samples=20000] [runs=3] [side=...] [ways=...] [mask=ball|noise]`
 //!
 //! `mask=ball`: a ball in the middle that keeps 20 % of the scan. `mask=noise`: every fifth voxel
 //! at random, so that no tile can be skipped.
@@ -16,7 +16,13 @@
 //!
 //! `uncounted`: do not compare the first pass with the result, to see what that costs.
 
+//! With raw=, read a contiguous unsigned 8-bit scan after offset bytes, read-only.
+//! threshold= keeps voxels at or above that value. The classifier remains synthetic.
+//! keep retains the unique temporary output directory for byte comparisons.
+
 mod common;
+use rayon::prelude::*;
+use std::io::{Read, Seek};
 
 use rvox_core::{BitMask, CancelToken, Dims, IntensityWindow, LabelReduction, VoxelBox};
 use rvox_render::{BackendPref, GpuContext, VolumeRenderer, same_model_cards};
@@ -49,6 +55,18 @@ fn mask(d: Dims, kind: &str) -> BitMask {
     m
 }
 
+fn threshold(volume: &rvox_core::Volume, lower: u8) -> BitMask {
+    let d = volume.dims();
+    let mut mask = BitMask::new(d);
+    let width = mask.row_words();
+    mask.words_mut().par_chunks_mut(width).zip(volume.as_u8().expect("threshold needs u8").par_chunks(d.x as usize)).for_each(|(words, row)| {
+        for (word, chunk) in words.iter_mut().zip(row.chunks(64)) {
+            *word = chunk.iter().enumerate().fold(0u64, |bits, (i, &v)| bits | (u64::from(v >= lower) << i));
+        }
+    });
+    mask
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let numbers: Vec<u32> = args.iter().filter_map(|a| a.parse().ok()).collect();
@@ -58,7 +76,16 @@ fn main() {
     let d = Dims::new(numbers[0], numbers[1], numbers[2]);
     let noise = value("noise=", 60) as i32;
     let set = common::features(has("heavy"), value("version=", 1));
-    let volume = common::scan(d, noise, has("u16"));
+    let volume = if let Some(path) = text("raw=") {
+        let mut input = std::fs::File::open(path).unwrap();
+        let offset = text("offset=").map_or(0, |s| s.parse::<u64>().unwrap());
+        input.seek(std::io::SeekFrom::Start(offset)).unwrap();
+        let mut bytes = vec![0; d.voxels()];
+        input.read_exact(&mut bytes).unwrap();
+        rvox_core::Volume::from_u8(d, [1.0; 3], bytes).unwrap()
+    } else {
+        common::scan(d, noise, has("u16"))
+    };
     let (samples, wrong) = (value("samples=", 20000), value("wrong=", 5));
     let mut classifier = if has("second") { common::two_passes(&set, noise, samples, wrong) } else { common::classifier(&set, noise, samples, wrong) };
     let smooth = value("smooth=", 0) as u8;
@@ -72,14 +99,13 @@ fn main() {
     let g = GpuContext::new_headless(BackendPref::Auto).unwrap();
     let one = Compute::gpu(&g.device, &g.queue);
     let all = one.clone().with_helpers(same_model_cards(&g.adapter_info));
-    let mask = text("mask=").map(|kind| mask(d, kind));
+    let mask = text("threshold=").map(|v| threshold(&volume, v.parse().unwrap())).or_else(|| text("mask=").map(|kind| mask(d, kind)));
     if let Some(m) = &mask {
         println!("mask keeps {:.1} %", 100.0 * m.fraction());
     }
     println!("{}x{}x{} on {} ({:?}), {} channels, {} nodes", d.x, d.y, d.z, g.adapter_info.name, g.adapter_info.backend, set.channels(), classifier.forest.nodes.len());
-    let folder = std::env::temp_dir().join("rvox-scan-speed");
-    std::fs::create_dir_all(&folder).unwrap();
-    let file = folder.join("labels.rvseg");
+    let folder = tempfile::Builder::new().prefix("rvox-scan-speed-").tempdir().unwrap();
+    let file = folder.path().join("labels.rvseg");
     let mut renderer = VolumeRenderer::new(&g.device, &g.queue, wgpu::TextureFormat::Rgba8UnormSrgb).unwrap();
     for way in text("ways=").unwrap_or("file,file2,picture,picture2,both2").split(',') {
         let shows = !way.starts_with("file") && !way.starts_with("count");
@@ -103,6 +129,8 @@ fn main() {
             let request = ScanRequest { volume: &volume, region: whole, file: (!way.starts_with("picture") && !way.starts_with("count")).then_some(&file), show: show.as_ref(), focus: shows.then_some(&focus) };
             let inside = mask.as_ref().map(|mask| Inside { mask, skipped: None });
             let r = classify_scan_inside(&p, request, LabelReduction::new(1), inside, &CancelToken::new(), None).unwrap();
+            assert!(r.complete);
+            println!("          {} core voxels, GPU only: {}, elapsed {:.4} s", r.voxels, r.used_gpu, r.seconds);
             println!(
                 "{way:<9} run {run}: {:>6.2} s, {:>6.1} Mvoxel/s, first tile {:.3} s, {} cards, {} of {} tiles from the texture, {} skipped",
                 r.seconds, d.voxels() as f64 / f64::from(r.seconds) / 1e6, r.first_seconds, r.cards, r.from_texture, r.tiles, r.skipped
@@ -118,9 +146,11 @@ fn main() {
         for run in 0..value("runs=", 3) + 1 {
             let slice = VoxelBox::new([0, 0, d.z / 2 + run], [d.x, d.y, 1]);
             let start = std::time::Instant::now();
-            p.classify(&volume, slice, &CancelToken::new()).unwrap();
+            p.classify_inside(&volume, slice, mask.as_ref(), &CancelToken::new()).unwrap();
             println!("preview of a slice of {} x {}: {:.0} ms", d.x, d.y, start.elapsed().as_secs_f32() * 1000.0);
         }
     }
-    let _ = std::fs::remove_dir_all(&folder);
+    if has("keep") {
+        println!("saved {}", folder.keep().display());
+    }
 }

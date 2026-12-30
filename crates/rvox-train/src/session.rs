@@ -1076,12 +1076,6 @@ impl Session {
                     // Nothing to do for a slice without a voxel of the mask.
                     Some(m) if !m.any_in(region) => Ok(Prediction { labels: Block::new(region.size), uncertainty: None, first: None, changes: None, used_gpu: p.is_gpu() }),
                     _ => p.classify_inside(&volume, region, inside.as_deref(), &stop),
-                })
-                .and_then(|mut p| {
-                    if let Some(m) = &inside {
-                        m.clear_outside(region, &mut p.labels.data)?;
-                    }
-                    Ok(p)
                 });
             job.result(&outcome);
             let _ = send.send(Predicted { classifier: version, first_only, region, outcome });

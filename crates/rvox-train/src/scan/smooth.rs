@@ -1,8 +1,8 @@
 //! The smoothing of `smooth.rs` on the graphics card, for the tiles of a run over a whole scan.
 
-use super::forest::{label_bytes, row_pitch};
+use super::forest::{TileMask, label_bytes, row_pitch};
 use bytemuck::{Pod, Zeroable};
-use rvox_core::{BitMask, Error, Result, VoxelBox};
+use rvox_core::{Error, Result, VoxelBox};
 
 const SOURCE: &str = include_str!("smooth.wgsl");
 /// Side of a workgroup in x and y.
@@ -18,28 +18,13 @@ struct Params {
     off: [u32; 3],
     pitch: u32,
     core: [u32; 3],
-    masked: u32,
+    mask_row: u32,
     reach: [u32; 3],
     pad: u32,
-}
-
-/// The bits of the voxels of `at`, x fastest, 32 in a word.
-pub(super) fn mask_bits(mask: &BitMask, at: VoxelBox) -> Vec<u32> {
-    let [ox, oy, oz] = at.origin;
-    let [sx, sy, sz] = at.size;
-    let mut words = vec![0u32; at.voxels().div_ceil(32)];
-    let mut v = 0usize;
-    for z in oz..oz + sz {
-        for y in oy..oy + sy {
-            let row = mask.row(y, z);
-            for x in ox..ox + sx {
-                let bit = (row[x as usize / 64] >> (x % 64)) & 1;
-                words[v / 32] |= (bit as u32) << (v % 32);
-                v += 1;
-            }
-        }
-    }
-    words
+    mask_size: [u32; 3],
+    pad2: u32,
+    mask_off: [u32; 3],
+    pad3: u32,
 }
 
 /// The smoothing pipelines of one graphics card.
@@ -82,7 +67,7 @@ impl Smoother {
         tile: VoxelBox,
         reach: [u32; 3],
         classes: u32,
-        mask: Option<&BitMask>,
+        mask: Option<TileMask<'_>>,
     ) {
         use wgpu::BufferUsages as U;
         let buffer = |size: u64, usage| self.device.create_buffer(&wgpu::BufferDescriptor { label: Some("rvox smooth"), size: size.max(16), usage, mapped_at_creation: false });
@@ -92,6 +77,7 @@ impl Smoother {
             b
         };
         let core = tile.size;
+        let mask = mask.filter(|m| !m.full);
         let off = [0, 1, 2].map(|a| tile.origin[a] - at.origin[a]);
         let params = Params {
             size: at.size,
@@ -99,13 +85,16 @@ impl Smoother {
             off,
             pitch: row_pitch(core[0]),
             core,
-            masked: u32::from(mask.is_some()),
+            mask_row: mask.map_or(0, TileMask::row_words),
             reach,
             pad: 0,
+            mask_size: mask.map_or([0; 3], |m| m.at.size),
+            pad2: 0,
+            mask_off: mask.map_or([0; 3], |m| m.offset(at)),
+            pad3: 0,
         };
         let params = filled(bytemuck::bytes_of(&params), U::UNIFORM);
-        let bits = mask.map_or_else(|| vec![0], |m| mask_bits(m, at));
-        let mask = filled(bytemuck::cast_slice(&bits), U::STORAGE);
+        let mask = mask.map_or(votes, |m| m.bits);
         let voxels = |s: [u32; 3]| s.iter().map(|&v| u64::from(v)).product::<u64>();
         // The largest of the three kinds of sums is the first one.
         let sums = voxels([core[0], at.size[1], at.size[2]]) * 4;
@@ -133,10 +122,10 @@ impl Smoother {
             pass.dispatch_workgroups(groups[i][0], groups[i][1], groups[i][2]);
         };
         for number in &numbers {
-            run(0, &group(0, &[(0, &params), (1, number), (2, votes), (3, &mask), (5, &a)]));
+            run(0, &group(0, &[(0, &params), (1, number), (2, votes), (5, &a)]));
             run(1, &group(1, &[(0, &params), (4, &a), (5, &b)]));
-            run(2, &group(2, &[(0, &params), (1, number), (2, votes), (4, &b), (6, &best)]));
+            run(2, &group(2, &[(0, &params), (1, number), (2, votes), (3, mask), (4, &b), (6, &best)]));
         }
-        run(3, &group(3, &[(0, &params), (3, &mask), (6, &best), (7, labels)]));
+        run(3, &group(3, &[(0, &params), (3, mask), (6, &best), (7, labels)]));
     }
 }

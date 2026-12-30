@@ -142,6 +142,41 @@ impl BitMask {
         rows.map(|(y, z)| Self::row_bits(self.row(y, z), b.origin[0], b.end()[0]).map(|w| u64::from(w.count_ones())).sum::<u64>()).sum()
     }
 
+    /// The smallest box containing the set voxels in `b`, and their count. The part of `b`
+    /// outside the mask is ignored.
+    pub fn bounds_in(&self, b: VoxelBox) -> Option<(VoxelBox, u64)> {
+        let b = b.intersect(&VoxelBox::of_dims(self.dims));
+        if b.is_empty() {
+            return None;
+        }
+        let [x, y, z] = b.origin;
+        let [ex, ey, ez] = b.end();
+        let first_word_x = x / 64 * 64;
+        let mut low = [ex, ey, ez];
+        let mut high = b.origin;
+        let mut count = 0;
+        for iz in z..ez {
+            for iy in y..ey {
+                let before = count;
+                for (i, word) in Self::row_bits(self.row(iy, iz), x, ex).enumerate() {
+                    if word != 0 {
+                        let word_x = first_word_x + 64 * i as u32;
+                        low[0] = low[0].min(word_x + word.trailing_zeros());
+                        high[0] = high[0].max(word_x + (64 - word.leading_zeros()));
+                        count += u64::from(word.count_ones());
+                    }
+                }
+                if count != before {
+                    low[1] = low[1].min(iy);
+                    low[2] = low[2].min(iz);
+                    high[1] = high[1].max(iy + 1);
+                    high[2] = iz + 1;
+                }
+            }
+        }
+        (count > 0).then(|| (VoxelBox::new(low, std::array::from_fn(|a| high[a] - low[a])), count))
+    }
+
     /// Is any voxel of the box `b` set? It stops at the first one.
     pub fn any_in(&self, b: VoxelBox) -> bool {
         let b = b.intersect(&VoxelBox::of_dims(self.dims));
@@ -352,6 +387,24 @@ mod tests {
         assert!(!one.any_in(VoxelBox::new([0, 0, 0], [100, 5, 4])));
         assert_eq!(one.count_in(VoxelBox::new([90, 0, 0], [500, 500, 500])), 1, "cut to the mask");
         assert!(one.clear_outside(VoxelBox::of_dims(dims), &mut [0; 3]).is_err());
+    }
+
+    #[test]
+    fn bounds_clip_the_mask_and_respect_word_edges() {
+        let mut mask = BitMask::new(Dims::new(130, 5, 4));
+        for [x, y, z] in [[63, 1, 1], [64, 2, 1], [100, 2, 2], [129, 0, 3]] {
+            mask.set(x, y, z, true);
+        }
+        for (query, expected) in [
+            (VoxelBox::new([64, 0, 0], [100, 10, 10]), Some((VoxelBox::new([64, 0, 1], [66, 3, 3]), 3))),
+            (VoxelBox::new([60, 0, 0], [40, 4, 4]), Some((VoxelBox::new([63, 1, 1], [2, 2, 1]), 2))),
+            (VoxelBox::new([100, 0, 0], [1, 5, 4]), Some((VoxelBox::new([100, 2, 2], [1; 3]), 1))),
+            (VoxelBox::new([0, 0, 0], [63, 4, 4]), None),
+            (VoxelBox::new([130, 0, 0], [2, 5, 4]), None),
+            (VoxelBox::new([63, 1, 1], [1, 0, 1]), None),
+        ] {
+            assert_eq!(mask.bounds_in(query), expected, "{query:?}");
+        }
     }
 
     #[test]

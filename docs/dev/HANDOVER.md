@@ -1,5 +1,7 @@
 # RVox handover
 
+For the work after the 0.4.0 release, see [Codex work on masked analysis](CODEX-MASK.md).
+
 Status on 2026-12-22. Read this first when you take over the project or start a new
 working session. It says what exists, how to check it, the rules that are in force, and
 what is open.
