@@ -40,7 +40,7 @@ use rvox_ui_slice::{OverlayLayer, SLICE_TEXTURE_OPTIONS};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::Duration;
 
@@ -74,8 +74,8 @@ struct Other {
     labels: Option<PathBuf>,
     /// A draft's label reference that could not be loaded.
     unusable_draft_labels: Option<PathBuf>,
-    /// Working labels that have yet to be referenced by a draft.
-    scratch: Option<tempfile::TempDir>,
+    /// Keeps these working labels available to the table and its readers.
+    scratch: Option<Arc<LabelScratch>>,
     /// Label value of the particle class in that file.
     particle: u8,
     tiling_line: String,
@@ -196,7 +196,59 @@ struct CountJob {
 
 struct CountDone {
     output: CountOutput,
-    scratch: Option<tempfile::TempDir>,
+    scratch: Option<Arc<LabelScratch>>,
+}
+
+/// A private label directory created in this session. The draft and any running reader can share it.
+struct LabelScratch {
+    folder: Option<tempfile::TempDir>,
+    resolved: Option<PathBuf>,
+    draft_keeps_it: AtomicBool,
+}
+
+impl LabelScratch {
+    fn new(folder: tempfile::TempDir) -> Self {
+        let resolved = folder.path().canonicalize().ok();
+        Self { folder: Some(folder), resolved, draft_keeps_it: AtomicBool::new(false) }
+    }
+
+    fn path(&self) -> &Path {
+        self.folder.as_ref().expect("the working directory is owned until drop").path()
+    }
+
+    fn labels_path(&self) -> PathBuf {
+        self.path().join("labels.rvseg")
+    }
+
+    fn keep_for_draft(&self, keep: bool) {
+        self.draft_keeps_it.store(keep, Ordering::Relaxed);
+    }
+}
+
+impl Drop for LabelScratch {
+    fn drop(&mut self) {
+        let Some(folder) = self.folder.take() else { return };
+        if self.draft_keeps_it.load(Ordering::Relaxed)
+            || !self.resolved.as_ref().is_some_and(|path| folder.path().canonicalize().is_ok_and(|current| current == *path))
+            || !folder.path().ancestors().take(4).all(plain_label_parent)
+        {
+            let _ = folder.keep();
+        }
+    }
+}
+
+fn plain_label_parent(path: &Path) -> bool {
+    path.symlink_metadata().is_ok_and(|metadata| {
+        #[cfg(windows)]
+        let linked = {
+            use std::os::windows::fs::MetadataExt;
+            const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
+            metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
+        };
+        #[cfg(not(windows))]
+        let linked = metadata.file_type().is_symlink();
+        metadata.is_dir() && !linked
+    })
 }
 
 #[derive(PartialEq)]
@@ -458,6 +510,13 @@ impl Screen {
             Shown::Picks => None,
             Shown::Other => self.other.as_ref().and_then(|o| o.labels.as_deref().map(|p| (p, o.particle))),
         }
+    }
+
+    fn label_scratch(&self) -> Option<Arc<LabelScratch>> {
+        if self.shown == Shown::Other {
+            return self.other.as_ref()?.scratch.clone();
+        }
+        None
     }
 
     /// The overlay of one box.
@@ -829,18 +888,18 @@ fn saved_version_of(in_use: Option<&(ClassifierRef, PixelClassifier)>, model: Op
     c.same_answers(model?).then(|| Method::Classifier(reference.clone()))
 }
 
-fn count_label_folder(app: &mut RvoxApp, can_save: bool) -> Option<tempfile::TempDir> {
+fn count_label_folder(app: &mut RvoxApp, can_save: bool) -> Option<Arc<LabelScratch>> {
     if can_save
         && !app.analysis.read_only()
         && let (Some(scan), Some(w)) = (&app.analysis.scan, &app.analysis.workspace)
     {
         match w.store().stage_draft_labels(scan) {
-            Ok(folder) => return Some(folder),
+            Ok(folder) => return Some(Arc::new(LabelScratch::new(folder))),
             Err(e) => app.state.warn(format!("The voxel labels are kept in a temporary file: {e}")),
         }
     }
     match tempfile::Builder::new().prefix("rvox-count-").tempdir() {
-        Ok(folder) => Some(folder),
+        Ok(folder) => Some(Arc::new(LabelScratch::new(folder))),
         Err(e) => {
             app.state.error(format!("The label folder could not be made: {e}"));
             None
@@ -902,7 +961,7 @@ fn start_count(app: &mut RvoxApp, ctx: &egui::Context) {
 
     let Some(folder) = count_label_folder(app, classifier_ref.is_some()) else { return };
     let s = &mut app.analysis.count;
-    let labels = folder.path().join("labels.rvseg");
+    let labels = folder.labels_path();
     let split = s.pick.split;
     let surface = surface_choice(&s.limits);
     let model = Some(Box::new(classifier.clone()));
@@ -936,7 +995,7 @@ pub(super) fn start_mask_count(app: &mut RvoxApp, ctx: &egui::Context, mask: Arc
     let diameter_um = app.analysis.workspace.as_ref().and_then(|w| w.store().project().target).map(|t| t.diameter_um);
     let Some(folder) = count_label_folder(app, true) else { return };
     let s = &mut app.analysis.count;
-    let labels = folder.path().join("labels.rvseg");
+    let labels = folder.labels_path();
     let split = s.pick.split;
     let input = CountInput { volume, classifier: None, mask: Some(mask), labels: labels.clone(), settings, surface: None, diameter_um, split, classes: (0, None) };
     let job = CountJob {
@@ -955,8 +1014,9 @@ pub(super) fn start_mask_count(app: &mut RvoxApp, ctx: &egui::Context, mask: Arc
 }
 
 /// Start the thread of a count; `job` gets its channel and tokens.
-fn run_job(app: &mut RvoxApp, ctx: &egui::Context, mut job: CountJob, input: CountInput, scratch: Option<tempfile::TempDir>) {
-    if let Some(folder) = &scratch
+fn run_job(app: &mut RvoxApp, ctx: &egui::Context, mut job: CountJob, input: CountInput, scratch: Option<Arc<LabelScratch>>) {
+    if (input.classifier.is_some() || input.mask.is_some())
+        && let Some(folder) = &scratch
         && let Some(warning) = job::label_space_warning(input.volume.dims(), free_bytes(folder.path()))
     {
         app.state.warn(warning);
@@ -1052,7 +1112,8 @@ fn recount(app: &mut RvoxApp, ctx: &egui::Context, before: CountSettings) {
         classes: (settings.particle_class, settings.specimen_class),
     };
     let job = CountJob { rx: channel().1, cancel: CancelToken::new(), progress: CountProgress::default(), labels, classifier, model, recount: Some(before), mask, from_mask: false };
-    run_job(app, ctx, job, input, None);
+    let scratch = s.label_scratch();
+    run_job(app, ctx, job, input, scratch);
 }
 
 /// The label file when it can be read and has the size of the loaded volume.
@@ -1068,7 +1129,7 @@ fn finish_count(app: &mut RvoxApp, done: CountJob, result: rvox_core::Result<Cou
         let labels = usable_labels(app, &done.labels).ok_or_else(|| rvox_core::Error::invalid("The voxel labels cannot be read."))?;
         Ok((finished, labels))
     });
-    let (CountDone { output, mut scratch }, labels) = match result {
+    let (CountDone { output, scratch }, labels) = match result {
         Ok(out) => out,
         Err(e) => {
             // The objects shown still belong to the settings of before.
@@ -1111,7 +1172,6 @@ fn finish_count(app: &mut RvoxApp, done: CountJob, result: rvox_core::Result<Cou
         table.set_neighbours(before.second_pass, before.smoothing);
         table.set_changed(before.changed, &before.changed_most);
         // The label file stays with the new table, and so do the decisions of the user.
-        scratch = old.scratch.take();
         saved_result = old.saved_result.take();
         decided = std::mem::take(&mut old.decided);
         note_decisions(&mut decided, &old.table);
@@ -1394,8 +1454,8 @@ fn save(app: &mut RvoxApp) {
                 Shown::Other => {
                     if let Some(o) = &mut s.other {
                         if o.labels.is_some() {
-                            // An export in progress can still read the working file.
                             o.labels = Some(w.store().folder().join(&result.labels_file));
+                            o.scratch = None;
                         }
                         o.saved_result = Some(result);
                         o.changed = false;
@@ -1797,8 +1857,11 @@ pub(in crate::app) fn sync_overlay(app: &mut RvoxApp) {
         let cancel = CancelToken::new();
         let stop = cancel.clone();
         let reduce = g.renderer.overlay_reduction();
+        let scratch = s.label_scratch();
         std::thread::spawn(move || {
-            let _ = tx.send(overlay::compose_file(&path, dims, particle, &items, reduce, &stop));
+            let result = overlay::compose_file(&path, dims, particle, &items, reduce, &stop);
+            drop(scratch);
+            let _ = tx.send(result);
         });
         s.draw.full = Some(FullJob { rx, cancel, rev: s.draw.rev, drawn: signatures });
         return;

@@ -10,12 +10,13 @@
 //! * A read-only project is never written. A draft that does not fit the loaded volume, or
 //!   that would replace objects already on the screen, is left alone until the user chooses.
 
-use super::{CountSettings, Method, Other, RvoxApp, Screen, ShellSide, Shown, ensure_settings, ready, recount, usable_labels};
+use super::{CountSettings, LabelScratch, Method, Other, RvoxApp, Screen, ShellSide, Shown, ensure_settings, ready, recount, usable_labels};
 use rvox_core::Dims;
 use rvox_count::{ClassifiedDraft, DRAFT_VERSION, Draft, PickDraft, TableDraft};
 use rvox_project::MASK_NAME;
 use rvox_ui_analysis::DraftView;
 use std::path::{Component, Path, PathBuf};
+use std::sync::Arc;
 
 /// The project scan, and the loaded volume of it, that the work on the screen belongs to.
 #[derive(Clone, Debug, PartialEq)]
@@ -41,13 +42,40 @@ pub(super) struct State {
     home: Option<Home>,
     /// The value of `Screen::edits` that the draft file holds.
     written: u64,
-    /// The draft file of `home` holds the work that is on the screen.
+    /// A frame has already tried to write this edit. Explicit flushes can retry it.
+    attempted: Option<u64>,
+    /// A draft of `home` exists on disk.
     on_disk: bool,
+    /// Session-owned labels referenced by that draft.
+    working_labels: Option<Arc<LabelScratch>>,
     blocked: Option<Blocked>,
     /// The count of the saved result of the scan, when it has one and a draft too.
     saved_total: Option<u32>,
     /// What the project screens were told last: a draft, and its count.
     told: Option<u32>,
+}
+
+impl State {
+    fn holds(&self, edits: u64) -> bool {
+        self.on_disk && self.written == edits
+    }
+
+    fn needs_write(&self, edits: u64, retry: bool) -> bool {
+        edits != self.written && (retry || self.attempted != Some(edits))
+    }
+
+    /// Call only after the draft file is successfully replaced or removed.
+    fn set_working_labels(&mut self, labels: Option<Arc<LabelScratch>>) {
+        if let Some(old) = &self.working_labels
+            && !labels.as_ref().is_some_and(|new| Arc::ptr_eq(old, new))
+        {
+            old.keep_for_draft(false);
+        }
+        if let Some(new) = &labels {
+            new.keep_for_draft(true);
+        }
+        self.working_labels = labels;
+    }
 }
 
 fn current_home(app: &RvoxApp) -> Option<Home> {
@@ -80,6 +108,8 @@ pub(super) fn sync(app: &mut RvoxApp) {
         if !has_work(s) {
             s.draft.home = now;
             s.draft.on_disk = false;
+            s.draft.working_labels = None;
+            s.draft.attempted = None;
             s.draft.blocked = None;
             s.draft.saved_total = None;
             s.draft.written = s.edits;
@@ -92,24 +122,30 @@ pub(super) fn sync(app: &mut RvoxApp) {
             let s = &mut app.analysis.count;
             s.draft.home = Some(now);
             s.draft.on_disk = false;
+            s.draft.working_labels = None;
+            s.draft.attempted = None;
             s.draft.written = s.edits.wrapping_sub(1);
         } else {
             // The work belongs to a scan that is not the open one any more.
             return;
         }
     }
-    flush(app);
+    let s = &app.analysis.count;
+    if s.draft.needs_write(s.edits, false) && s.picking.is_none() {
+        write(app);
+    }
 }
 
 /// The draft file holds the work that is on the screen.
 pub(super) fn kept(app: &RvoxApp) -> bool {
-    app.analysis.count.draft.on_disk
+    let s = &app.analysis.count;
+    s.draft.holds(s.edits)
 }
 
 /// Write the work now, when the picker is not away in a thread.
 pub(super) fn flush(app: &mut RvoxApp) {
     let s = &app.analysis.count;
-    if s.edits != s.draft.written && s.picking.is_none() {
+    if s.draft.needs_write(s.edits, true) && s.picking.is_none() {
         write(app);
     }
 }
@@ -170,15 +206,14 @@ fn build(app: &RvoxApp, home: &Home) -> Option<Draft> {
 
 fn write(app: &mut RvoxApp) {
     let edits = app.analysis.count.edits;
+    app.analysis.count.draft.attempted = Some(edits);
     let Some(home) = app.analysis.count.draft.home.clone() else {
-        app.analysis.count.draft.written = edits;
         return;
     };
     let open = app.analysis.workspace.as_ref().is_some_and(|w| w.store().folder() == home.folder);
     if !open {
         return;
     }
-    app.analysis.count.draft.written = edits;
     if app.analysis.read_only() || app.analysis.count.draft.blocked.is_some() {
         return;
     }
@@ -200,14 +235,12 @@ fn write(app: &mut RvoxApp) {
         app.analysis.count.draft.saved_total = saved_total(app, &home.scan);
     }
     let s = &mut app.analysis.count;
-    if let Some(o) = &mut s.other
-        && labels_file.is_some()
-        && let Some(folder) = o.scratch.take_if(|folder| inside(&home.folder, &folder.path().join("labels.rvseg")).as_deref() == labels_file)
-    {
-        // The draft now owns the working labels and can be reopened after this table goes away.
-        let _ = folder.keep();
-    }
+    let working_labels = s.other.as_ref().and_then(|o| o.scratch.as_ref()).filter(|scratch| {
+        labels_file.is_some() && inside(&home.folder, &scratch.labels_path()).as_deref() == labels_file
+    }).cloned();
     let state = &mut s.draft;
+    state.set_working_labels(working_labels);
+    state.written = edits;
     state.on_disk = total.is_some();
     // The Datasets tab and Compare show the drafts.
     if state.told != total {
@@ -230,6 +263,8 @@ pub(super) fn restore(app: &mut RvoxApp, ctx: &egui::Context) -> bool {
     }
     s.draft.home = Some(home.clone());
     s.draft.on_disk = false;
+    s.draft.working_labels = None;
+    s.draft.attempted = None;
     s.draft.blocked = None;
     s.draft.saved_total = None;
     s.draft.written = s.edits;
@@ -380,6 +415,8 @@ fn forget(app: &mut RvoxApp) {
     s.shown = Shown::Picks;
     s.unsaved = false;
     s.draft.on_disk = false;
+    s.draft.working_labels = None;
+    s.draft.attempted = None;
     s.draft.blocked = None;
     s.draft.written = s.edits;
     s.draw.remake = true;
@@ -398,6 +435,7 @@ pub(super) fn discard(app: &mut RvoxApp) {
         app.state.error(format!("The draft could not be discarded: {e}"));
         return;
     }
+    app.analysis.count.draft.set_working_labels(None);
     app.analysis.count.draft.told = None;
     app.analysis.touch();
     let keeps_screen = app.analysis.count.draft.blocked.is_some();
@@ -407,6 +445,7 @@ pub(super) fn discard(app: &mut RvoxApp) {
         s.draft.blocked = None;
         s.draft.on_disk = false;
         s.draft.written = s.edits.wrapping_sub(1);
+        s.draft.attempted = None;
     } else {
         forget(app);
     }
@@ -448,6 +487,16 @@ pub(super) fn view(app: &RvoxApp) -> Option<DraftView> {
             line(format!("The draft count of this scan cannot be read, and new work is not kept: {why}"), false, writable)
         }
         None if !writable && has_work(s) => line("Read-only project: this count is not kept.".to_string(), false, false),
+        None if s.draft.attempted == Some(s.edits) && s.draft.written != s.edits => {
+            let text = if s.draft.on_disk && s.unsaved {
+                "The project still has an earlier draft. The current count could not be kept."
+            } else if s.draft.on_disk {
+                "The saved result is in the project. Its earlier draft could not be removed."
+            } else {
+                "The current count could not be kept as a draft."
+            };
+            line(text.to_string(), s.draft.on_disk, writable && s.draft.on_disk)
+        }
         None if s.draft.on_disk => {
             let saved = s.draft.saved_total.map_or_else(
                 || " The scan has no saved result.".to_string(),
@@ -456,5 +505,54 @@ pub(super) fn view(app: &RvoxApp) -> Option<DraftView> {
             line(format!("Draft, not saved. It is kept in the project and Compare does not use it.{saved}"), false, true)
         }
         None => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn working_labels(parent: &Path) -> Arc<LabelScratch> {
+        let scratch = LabelScratch::new(tempfile::tempdir_in(parent).unwrap());
+        std::fs::write(scratch.labels_path(), b"voxel labels").unwrap();
+        Arc::new(scratch)
+    }
+
+    #[test]
+    fn clearing_a_draft_waits_for_label_readers() {
+        let parent = tempfile::tempdir().unwrap();
+        let labels = working_labels(parent.path());
+        let path = labels.labels_path();
+        let mut state = State::default();
+        state.set_working_labels(Some(labels.clone()));
+        state.set_working_labels(None);
+        assert!(path.is_file());
+        drop(labels);
+        assert!(!path.exists());
+    }
+
+    #[test]
+    fn closing_keeps_the_newest_written_draft_labels() {
+        let parent = tempfile::tempdir().unwrap();
+        let before = working_labels(parent.path());
+        let after = working_labels(parent.path());
+        let before_path = before.labels_path();
+        let after_path = after.labels_path();
+        let mut state = State::default();
+        state.set_working_labels(Some(before));
+        state.set_working_labels(Some(after));
+        assert!(!before_path.exists());
+        drop(state);
+        assert!(after_path.is_file());
+    }
+
+    #[test]
+    fn an_unsuccessful_draft_write_only_retries_on_flush_or_new_edits() {
+        let state = State { written: 1, attempted: Some(2), on_disk: true, ..Default::default() };
+        assert!(state.holds(1));
+        assert!(!state.holds(2));
+        assert!(!state.needs_write(2, false));
+        assert!(state.needs_write(2, true));
+        assert!(state.needs_write(3, false));
     }
 }
