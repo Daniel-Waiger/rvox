@@ -374,7 +374,7 @@ pub(super) fn window(app: &mut RvoxApp, ctx: &egui::Context) {
     egui::Window::new("Saved result method").open(&mut open).default_width(480.0).vscroll(true).show(ctx, |ui| {
         ui.label("Saved settings and review state. The Review table may use different limits.");
         if count.table().is_some() {
-            if count.displayed_result().is_some() && count.unsaved {
+            if count.displayed_result().is_some() && count.changed(count.shown) {
                 ui.label("The objects on screen include unsaved changes.");
             } else if count.displayed_result().is_none() && dialog.summary.is_some() {
                 ui.label("The objects on screen are unsaved. This method describes the latest saved result for this scan.");

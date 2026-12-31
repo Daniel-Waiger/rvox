@@ -349,8 +349,8 @@ pub(in crate::app) struct Screen {
     seen_scan: Option<(Option<String>, u64)>,
     method_dialog: Option<method::Dialog>,
     exporting: Option<Receiver<Option<Result<PathBuf, String>>>>,
-    /// There are objects or decisions that are not saved in a project.
-    unsaved: bool,
+    /// The picker table has changes that are not in a saved result.
+    picks_changed: bool,
     pending_save: Option<(SaveKey, PendingResult)>,
     /// Counts the changes of the work, for the autosave (`count/draft.rs`).
     edits: u64,
@@ -400,10 +400,25 @@ impl Screen {
     }
 
     fn table(&self) -> Option<&ObjectTable> {
-        match self.shown {
+        self.table_of(self.shown)
+    }
+
+    fn table_of(&self, shown: Shown) -> Option<&ObjectTable> {
+        match shown {
             Shown::Picks => self.picks.as_ref(),
             Shown::Other => self.other.as_ref().map(|o| &o.table),
         }
+    }
+
+    fn changed(&self, shown: Shown) -> bool {
+        match shown {
+            Shown::Picks => self.picks_changed,
+            Shown::Other => self.other.as_ref().is_some_and(|o| o.changed),
+        }
+    }
+
+    fn draft_table(&self) -> Option<Shown> {
+        [self.shown, Shown::Picks, Shown::Other].into_iter().find(|&shown| self.changed(shown))
     }
 
     fn displayed_result(&self) -> Option<&ResultRef> {
@@ -580,12 +595,37 @@ impl Screen {
 
     /// The user changed the work: it is not saved, and the draft is out of date.
     fn touched(&mut self) {
-        self.unsaved = true;
         self.edits += 1;
-        if self.shown == Shown::Other
-            && let Some(o) = &mut self.other
-        {
-            o.changed = true;
+        match self.shown {
+            Shown::Picks => self.picks_changed = self.picks.is_some(),
+            Shown::Other => {
+                if let Some(o) = &mut self.other {
+                    o.changed = true;
+                }
+            }
+        }
+    }
+
+    fn saved(&mut self, result: ResultRef, method: Method, folder: &Path) {
+        self.method_dialog = None;
+        self.edits += 1;
+        match self.shown {
+            Shown::Picks => {
+                self.picks_result = Some(result);
+                self.picks_changed = false;
+            }
+            Shown::Other => {
+                if let Some(o) = &mut self.other {
+                    if o.labels.is_some() {
+                        o.labels = Some(folder.join(&result.labels_file));
+                        o.scratch = None;
+                    }
+                    o.saved_result = Some(result);
+                    o.changed = false;
+                    // A classifier saved after it ran now belongs to that version.
+                    o.method = Some(method);
+                }
+            }
         }
     }
 
@@ -844,6 +884,7 @@ fn rebuild_picks(app: &mut RvoxApp, mut records: Vec<ObjectRecord>, keys: Vec<[u
     };
     let s = &mut app.analysis.count;
     s.picks = table;
+    s.picks_changed = s.picks.is_some();
     if s.picks.is_none() {
         s.picks_result = None;
     }
@@ -851,14 +892,11 @@ fn rebuild_picks(app: &mut RvoxApp, mut records: Vec<ObjectRecord>, keys: Vec<[u
     s.edits += 1;
     if s.picks.is_some() {
         s.show(Shown::Picks);
-        s.unsaved = true;
         s.selected = selected.and_then(|k| s.keys.iter().position(|&x| x == k)).map(|i| i as u32 + 1);
-    } else if let Some(changed) = s.other.as_ref().map(|o| o.changed) {
+    } else if s.other.is_some() {
         s.show(Shown::Other);
-        s.unsaved = changed;
     } else {
         s.show(Shown::Picks);
-        s.unsaved = false;
         s.selected = None;
     }
     s.refresh();
@@ -1206,7 +1244,6 @@ fn finish_count(app: &mut RvoxApp, done: CountJob, result: rvox_core::Result<Cou
     s.show(Shown::Other);
     s.method_dialog = None;
     s.draw.remake = true;
-    s.unsaved = true;
     s.selected = None;
     s.refresh();
     let device = if used_gpu { "graphics card" } else { "processor" };
@@ -1351,7 +1388,6 @@ fn finish_load(app: &mut RvoxApp, done: LoadJob, result: rvox_core::Result<Objec
     s.show(Shown::Other);
     s.method_dialog = None;
     s.draw.remake = true;
-    s.unsaved = false;
     s.refresh();
     app.state.invalidate_render();
 }
@@ -1445,25 +1481,7 @@ fn save(app: &mut RvoxApp) {
     match saved {
         Ok(result) => {
             let total = s.table().map_or(0, |t| t.summary().total);
-            // The result holds the work now: the draft goes away.
-            s.unsaved = false;
-            s.method_dialog = None;
-            s.edits += 1;
-            match s.shown {
-                Shown::Picks => s.picks_result = Some(result),
-                Shown::Other => {
-                    if let Some(o) = &mut s.other {
-                        if o.labels.is_some() {
-                            o.labels = Some(w.store().folder().join(&result.labels_file));
-                            o.scratch = None;
-                        }
-                        o.saved_result = Some(result);
-                        o.changed = false;
-                        // A classifier saved after it ran now belongs to that version.
-                        o.method = Some(method);
-                    }
-                }
-            }
+            s.saved(result, method, w.store().folder());
             let name = w.display_name(&scan);
             app.analysis.touch();
             let noun = if total == 1 { "particle" } else { "particles" };
@@ -1586,7 +1604,8 @@ pub(in crate::app) fn on_volume(app: &mut RvoxApp) {
     draft::flush(app);
     let kept = draft::kept(app);
     let s = &mut app.analysis.count;
-    let lost = if s.unsaved { s.table().map_or(0, |t| t.objects().len()) } else { 0 };
+    let lost: usize = [Shown::Picks, Shown::Other].into_iter().filter(|&shown| s.changed(shown))
+        .filter_map(|shown| s.table_of(shown)).map(|t| t.objects().len()).sum();
     s.stop_work();
     s.draft = Default::default();
     s.picker = Picker::new();
@@ -1599,7 +1618,7 @@ pub(in crate::app) fn on_volume(app: &mut RvoxApp) {
     s.counts = (0, 0);
     s.selected = None;
     s.shown = Shown::Picks;
-    s.unsaved = false;
+    s.picks_changed = false;
     s.refresh();
     s.draw = Draw { rev: s.draw.rev, drawn_rev: s.draw.rev, ..Draw::default() };
     if let Some(g) = app.gpu.as_mut() {
@@ -2501,7 +2520,7 @@ pub(super) fn step_state(app: &RvoxApp) -> StepState {
     }
     let Some(t) = s.table() else { return StepState { todo: "not run".into(), ..Default::default() } };
     let n = t.summary().total as usize;
-    let saved = matches!((s.shown, &s.other), (Shown::Other, Some(o)) if o.stored && !s.unsaved);
+    let saved = s.displayed_result().is_some() && !s.changed(s.shown);
     let project = app.analysis.has_project() && app.analysis.scan.is_some();
     let more = if saved { " \u{b7} saved" } else if project { " \u{b7} not saved" } else { "" };
     StepState { lines: vec![StepLine { text: format!("{}{more}", plural(n, "particle", "particles")), warn: false }], todo: String::new() }

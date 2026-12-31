@@ -1257,7 +1257,7 @@ While a pick tool is on, hold `Space` and drag to turn the view (`Alt` + left dr
 | <a id="count.method"></a>Method line | Says if the table comes from picks, from a classifier version or from the mask, and names the rule of the mask. |
 | <a id="count.legend"></a>Colours | Amber: picked. Pale blue: found. Violet: clump. Grey: rejected. White: selected. Another [palette](07-menus-and-tools.md#menu.view.palette) has other colours. The legend shows them. |
 
-**Version note.** In the development version after RVox 0.4.0, object table CSV exports must go outside the project folder. RVox replaces an existing CSV only after it finishes writing the new one. Count labels are prepared separately from the saved result. Cancellation or a save failure leaves the previous saved result available. A successful save replaces the result as before.
+**Version note.** In the development version after RVox 0.4.0, object table CSV exports must go outside the project folder. RVox replaces an existing CSV only after it finishes writing the new one. Count labels are prepared separately from the saved result. Cancellation or a save failure leaves the previous saved result available. A successful save replaces the result as before. **Save result** saves the table on screen and keeps changes to the other table in the draft.
 
 CAUTION: Only **Save result** makes a count a result. Compare uses results only. After a decision in the review, click **Save result** again. Without a project, the program does not keep a count at all.
 
@@ -1293,7 +1293,7 @@ The program writes the draft after each step: a pick, a search, a decision in th
 | <a id="count.draft.discard"></a>**Discard draft** | Removes the draft after a question. The saved result of the scan shows again. |
 | <a id="count.draft.load"></a>**Load draft** | Shows when objects are on the screen and the scan has a draft too. It drops those objects and shows the draft. This line is at the top of the step, because your new work is not kept until you decide. |
 
-**Save result** stores the count and removes the draft. **Compare**, **Run on all** and the marks of the scan never use a draft as a result.
+**Save result** stores the count. When the draft has no unsaved changes left, RVox removes it. **Compare**, **Run on all** and the marks of the scan never use a draft as a result.
 
 - A draft belongs to the scan as it was loaded. When you load the scan with another decimation, the draft is kept and not shown. New work on that load is then not kept.
 - In a [read-only](#project.lock) project the program writes no draft. It can show one that is there.
