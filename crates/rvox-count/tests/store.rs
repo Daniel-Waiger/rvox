@@ -161,7 +161,7 @@ fn failed_manifest_save_preserves_result_and_retries_one_snapshot() {
     std::fs::write(pending.labels_path(), b"new labels").unwrap();
     let new = publish_result_in_mask(&mut store, &mut pending, &method, &settings, "", &table, ResultLabels::Staged).unwrap();
     assert_ne!(new.labels_file, old.labels_file);
-    assert_eq!(store.project().results, [new.clone()]);
+    assert_eq!(store.project().results.as_slice(), std::slice::from_ref(&new));
     assert_eq!(publish_result_in_mask(&mut store, &mut pending, &method, &settings, "", &table, ResultLabels::Staged).unwrap(), new);
     assert_eq!(std::fs::read(backup).unwrap(), manifest);
     assert_eq!(old_files.each_ref().map(|file| std::fs::read(file).unwrap()), old_bytes);
