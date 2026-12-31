@@ -1428,6 +1428,7 @@ The voxels of a classifier count are made again from the classes of the count, s
 
 | Control | Function |
 |---|---|
+| <a id="count.review.method"></a>**Show method** | Opens a read-only summary of the saved result for the open project scan. It is available when that scan has a saved result. |
 | <a id="count.review.row"></a>Row of the queue | Number, class, diameter and confidence (0 to 1). The least certain object is first. |
 | <a id="count.review.accept"></a>**Accept (A)** | The class and the count are right. |
 | <a id="count.review.reject"></a>**Reject (R)** | The object does not count. |
@@ -1436,6 +1437,10 @@ The voxels of a classifier count are made again from the classes of the count, s
 | <a id="count.review.checked"></a>**I checked this count** | Shows when no object waits and you decided about no object. Select it when you looked at the count and it is right. |
 | <a id="count.table.row"></a>**id** (table **All objects**) | Shows the object in the 3D view and on the slice images. |
 | <a id="count.table.sort"></a>Column header | Sorts the table. A second click turns the order. |
+
+**Version note.** **Show method** is in the development version after RVox 0.4.0. It opens **Saved result method** and shows the recorded source, count method and saved review state. The dialog describes the saved result even when unsaved work or a draft is visible. The live Review table can reflect current limits while the dialog reports saved settings. Click **Save result** to keep review changes.
+
+The dialog says **Unknown** where the saved record does not establish a value. Current archives do not establish the loaded grid, spacing, step or crop. The recorded source voxel size can be a placeholder, so its calibration status is also **Unknown**. Automatic threshold values can be unavailable. Check these details from your records before using the summary as a method description.
 
 A count is **reviewed** when no object waits and you decided about at least one object, or you selected **I checked this count**. A picked object counts as decided.
 

@@ -352,7 +352,7 @@ pub(super) fn window(app: &mut RvoxApp, ctx: &egui::Context) {
     }
     let mut open = true;
     egui::Window::new("Saved result method").open(&mut open).default_width(480.0).vscroll(true).show(ctx, |ui| {
-        ui.label("Archived settings and saved review state.");
+        ui.label("Saved settings and review state. The Review table may use different limits.");
         if count.table().is_some() && (count.unsaved || count.displayed_result.is_none()) {
             ui.label("The objects on screen include unsaved work.");
         }
