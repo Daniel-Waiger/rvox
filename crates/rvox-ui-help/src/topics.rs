@@ -609,6 +609,7 @@ pub(crate) const ALL: &[Topic] = &[
     t("count.review.one", "It is one", "This object is one particle."),
     t("count.review.n", "It is N", "This object is a clump of N particles."),
     t("count.review.checked", "I checked this count", "You looked at the count and it is right. The count is then reviewed."),
+    t("count.review.method", "Show method", "See how the saved result for this scan was made and its saved review state."),
     t("count.table.row", "Object", "Show this object in the views."),
     t("count.table.sort", "Sort", "Sort the table by this column. Click again to turn the order."),
     // ----------------------------------------------- prediction in the 3D view
