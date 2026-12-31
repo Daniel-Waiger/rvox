@@ -222,6 +222,7 @@ pub(in crate::app) fn menu(app: &mut RvoxApp, ui: &mut egui::Ui) {
         close_project(app);
         ui.close();
     }
+    super::recipe::menu(app, ui);
     ui.separator();
     if write_control(ui, has, egui::Button::new("Add scans..."), "menu.project.add-scans").clicked() {
         pick(app, &ctx, PickFor::AddScans);

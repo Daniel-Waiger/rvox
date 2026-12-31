@@ -1199,6 +1199,40 @@ mod tests {
     }
 
     #[test]
+    fn mask_recipe_runs_through_the_batch_count_without_any_classifier() {
+        use rvox_count::recipe::{MaskPolicy, Recipe};
+
+        let dir = tempfile::tempdir().unwrap();
+        let mut workspace = Workspace::create(&dir.path().join("p"), "Recipe count", Some(30.0)).unwrap();
+        let scan_file = dir.path().join("two-objects.nrrd");
+        write_scan(&scan_file, 2);
+        let scan = workspace.add_scan(&scan_file).unwrap();
+        let load = LoadOptions { decimation: Decimation::Fixed(1), preview: false, use_cache: false, ..Default::default() };
+        let rule = ThresholdRule::manual(rvox_core::Keep::Above, 100, 0);
+        let recipe = Recipe::from_method(
+            "Mask method".into(), &load, rvox_core::VoxelType::U8, MaskPolicy::from_rule(rule).unwrap(), None, job::settings_of_mask(settings()),
+        ).unwrap();
+        let imported = Recipe::from_json(recipe.to_json().unwrap().as_bytes()).unwrap().complete().unwrap();
+        assert!(imported.model().is_none());
+        assert!(workspace.store().project().classifiers.is_empty());
+        let method = Method::Mask;
+        let settings = imported.count();
+        let mask = imported.mask().unwrap().text();
+        let text = rvox_project::with_mask(&settings.text(), &mask);
+        let items = prepare(&mut workspace, std::slice::from_ref(&scan), &method, &text);
+        let target = items[0].labels.clone().unwrap();
+        let plan = Plan {
+            items, classifier: None, mask: imported.mask(), settings,
+            load: imported.load_options(load.max_bytes, load.max_dim), cache: None, compute: Compute::cpu(),
+        };
+        let count = count_one(&plan, &plan.items[0], &CancelToken::new(), &Now::default()).ok().unwrap();
+        assert_eq!(count.table.summary().total, 2);
+        store(&mut workspace, &scan, &target, &method, (&settings, &mask), &count).unwrap();
+        assert_eq!(workspace.store().newest_result(&scan).unwrap().classifier_name, MASK_NAME);
+        assert!(target.is_file());
+    }
+
+    #[test]
     fn the_mask_of_the_project_is_made_for_each_scan() {
         let mut f = fixture();
         let otsu = ThresholdRule::auto(rvox_core::ThresholdMethod::Otsu, rvox_core::Keep::Above);

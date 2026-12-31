@@ -7,3 +7,7 @@ publish.workspace = true
 
 [dependencies]
 egui = { workspace = true }
+
+[dev-dependencies]
+# Measure standalone tooltip layout with the same bundled fonts as the app.
+egui = { workspace = true, features = ["default_fonts"] }

@@ -29,6 +29,7 @@ pub(super) mod export_folder;
 pub(super) mod mask;
 pub(super) mod predict3d;
 pub(super) mod project;
+pub(super) mod recipe;
 pub(super) mod steps;
 pub(super) mod train;
 
@@ -77,6 +78,7 @@ pub(super) struct Analysis {
     /// The prediction of the whole scan in the 3D view.
     pub predict: predict3d::Screen,
     pub compare: compare::Screen,
+    recipe: recipe::Screen,
 }
 
 impl Analysis {
@@ -103,6 +105,7 @@ impl Analysis {
             count: Default::default(),
             predict: Default::default(),
             compare: Default::default(),
+            recipe: Default::default(),
         }
     }
 
@@ -113,7 +116,7 @@ impl Analysis {
 
     /// A dialog of the screens is open. It takes the keyboard.
     pub fn has_dialog(&self) -> bool {
-        self.project.has_dialog() || self.batch.has_dialog()
+        self.project.has_dialog() || self.batch.has_dialog() || self.recipe.has_dialog()
     }
 
     /// True when the open project is read-only: another program holds it. Nothing is written.
@@ -335,6 +338,7 @@ pub(super) fn windows(app: &mut RvoxApp, ctx: &egui::Context) {
     count::windows(app, ctx);
     predict3d::windows(app, ctx);
     compare::windows(app, ctx);
+    recipe::windows(app, ctx);
 }
 
 /// The program closes: save what is open.

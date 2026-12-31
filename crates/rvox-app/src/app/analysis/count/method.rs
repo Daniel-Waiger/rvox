@@ -2,6 +2,7 @@
 
 use super::RvoxApp;
 use rvox_core::{Dims, RESULT_SUMMARY_FILE, ResultRef, ReviewStatus, ThresholdRule, ThresholdSource};
+use rvox_count::recipe::{MaskPolicy, ModelPin, Recipe, RecordedSource};
 use rvox_project::{MASK_NAME, PICKS_NAME, ProjectStore, hash_text};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -100,6 +101,7 @@ type Rows = Vec<(&'static str, String)>;
 struct Summary {
     sections: Vec<(&'static str, Rows)>,
     archive_note: Option<&'static str>,
+    recipe: Option<Recipe>,
 }
 
 /// Show only known scalar fields and names. Never show raw archive text, paths or errors.
@@ -219,6 +221,22 @@ fn mask_rows(result: &ResultRef, origin: &Provenance, rules: Option<&str>) -> Ro
     rows
 }
 
+fn recipe_from_saved(result: &ResultRef, origin: &Provenance, rules: Option<&str>) -> Option<Recipe> {
+    let source = match kind(result) {
+        Kind::Mask => RecordedSource::Mask,
+        Kind::Classifier => RecordedSource::Classifier { model: ModelPin::new(result.classifier_version, &result.classifier_hash).ok() },
+        Kind::Picks | Kind::Unknown => return None,
+    };
+    let mask = if matches!(origin, Provenance::Unmatched) {
+        None
+    } else if result.mask.is_empty() && kind(result) == Kind::Classifier && rules.is_some_and(|t| t.starts_with("count-settings 1\n")) {
+        Some(MaskPolicy::Unmasked {})
+    } else {
+        ThresholdRule::from_text(&result.mask).and_then(|rule| MaskPolicy::from_rule(rule).ok())
+    };
+    Recipe::from_archive("Saved method".into(), source, mask, rules).ok()
+}
+
 impl Summary {
     fn load(store: &ProjectStore, result: &ResultRef, display_name: &str, blind: bool) -> Self {
         let Some(folder) = store.resolve_file(&result.objects_file).ok().and_then(|file| file.parent().map(Path::to_path_buf)) else {
@@ -305,7 +323,7 @@ impl Summary {
             Provenance::Unmatched => Some("The provenance file does not match the saved result."),
             Provenance::Unavailable => Some("The saved result has no readable provenance file."),
         };
-        Self { sections, archive_note }
+        Self { sections, archive_note, recipe: recipe_from_saved(result, origin, rules) }
     }
 }
 
@@ -352,6 +370,7 @@ pub(super) fn window(app: &mut RvoxApp, ctx: &egui::Context) {
         return;
     }
     let mut open = true;
+    let mut recipe = None;
     egui::Window::new("Saved result method").open(&mut open).default_width(480.0).vscroll(true).show(ctx, |ui| {
         ui.label("Saved settings and review state. The Review table may use different limits.");
         if count.table().is_some() {
@@ -365,6 +384,11 @@ pub(super) fn window(app: &mut RvoxApp, ctx: &egui::Context) {
             ui.label("The saved result is unavailable.");
             return;
         };
+        if let Some(template) = &summary.recipe
+            && rvox_ui_help::tip(ui.button("Create recipe..."), "count.review.recipe").clicked()
+        {
+            recipe = Some(template.clone());
+        }
         if let Some(note) = summary.archive_note {
             ui.label(note);
         }
@@ -380,8 +404,11 @@ pub(super) fn window(app: &mut RvoxApp, ctx: &egui::Context) {
             });
         }
     });
-    if !open {
+    if !open || recipe.is_some() {
         count.method_dialog = None;
+    }
+    if let Some(recipe) = recipe {
+        app.analysis.recipe.seed(recipe);
     }
 }
 
