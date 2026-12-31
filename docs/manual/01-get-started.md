@@ -86,7 +86,9 @@ A *dataset* is the folder of slice files that a scanner wrote, or one volume fil
 
 - Slice files: BMP, TIFF, PNG and JPEG files with a number at the end of the name, for example `name_rec00000380.bmp`. A stack needs at least 2 files.
 - Volume files: NRRD (`.nrrd`, `.nhdr`), MetaImage (`.mhd`, `.mha`) and raw files (`.raw`, `.vol`). A TIFF file with more than one page also counts as a volume file.
-- Projects: a `.json` file that you saved with **File** > **Save project...**.
+- Viewing projects: a `.rvox.json` file that you saved with **File** > **Save project...**.
+
+For a movie or a view of one dataset, use **File** > **Save project...**. It saves the view and movie settings in one `.rvox.json` file. For a study with several scans, groups, classifiers and counts, use **Project** > **New project...**. It makes an analysis project folder with the extension .rvoxproj. Neither format copies the scan data or keeps the temporary measurement list. Export measurements to CSV before closing or changing the loaded volume. See [Viewing projects](07-menus-and-tools.md#menu.file.save-project) and [Analysis projects](09-analysis.md#project).
 
 The program does these things when it looks at a folder:
 

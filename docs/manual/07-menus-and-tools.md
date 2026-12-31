@@ -47,8 +47,8 @@ Click a menu name to open the menu. Click an item to run it. Click outside the m
 | <a id="menu.file.open-file"></a>**Open file...** | Opens one slice file or one volume file. The dialog shows "Images and volumes" (bmp, tif, tiff, png, jpg, jpeg, nrrd, nhdr, mhd, mha, raw, vol) and "All files". |
 | <a id="menu.file.load-options"></a>**Load options...** | Opens the window with the options for the next load: decimation, memory, region and so on. See [Load options](01-get-started.md#load). |
 | <a id="menu.file.open-recent"></a>**Open recent** | A list of datasets that you opened before. Click one to open it. The list keeps 20 entries. It shows "No recent datasets" when it is empty. |
-| <a id="menu.file.open-project"></a>**Open project...** | Opens a project file. |
-| <a id="menu.file.save-project"></a>**Save project...** | Saves a project file. |
+| <a id="menu.file.open-project"></a>**Open project...** | Opens a viewing project file. For an analysis folder use **Project** > **Open project...**. |
+| <a id="menu.file.save-project"></a>**Save project...** | Saves a viewing project file. See also [analysis projects](09-analysis.md#project). |
 | <a id="menu.file.export-screenshot"></a>**Export screenshot...** | Opens the **Export** window for one image. See [Export window](04-flight-recorder-and-export.md#export). |
 | <a id="menu.file.export-movie"></a>**Export movie / frames...** | Opens the **Export** window for a movie. |
 | <a id="menu.file.play-last-movie"></a>**Play last movie in web browser** | Plays the last exported MP4 in your web browser. It is grey for an AVI file and before the first export. |
@@ -85,7 +85,9 @@ To save a project, click **Save project...**, choose a name and click **Save**. 
 
 The project also stores the path of the dataset relative to the project file. When the data or the project moved, the program tries the stored path first. If it is not there, the program tries the relative path next to the project file. If both fail, the program shows "Could not open the dataset" and keeps your settings. Open the dataset by hand then.
 
-A project of a newer program version still opens. Fields that the program does not know are ignored. Fields that are missing get default values.
+To move a viewing project, copy the `.rvox.json` file and the dataset, including its scanner log when present. Keep their relative locations if you can. Check the voxel size and loaded decimation in [Dataset](01-get-started.md#dataset) after opening. **Auto** can choose a different grid on another computer.
+
+A project of a newer program version still opens. Fields that the program does not know are ignored. Fields that are missing get default values. Use a separate project copy when testing an older RVox version.
 
 ### Export volume
 
