@@ -298,12 +298,18 @@ impl ProjectStore {
     /// when another program took over the lock of this store, or when the file on disk is
     /// of a newer format.
     pub fn save(&mut self) -> Result<()> {
+        self.save_project(None)
+    }
+
+    /// Save a prospective project before exposing it through the in-memory store.
+    pub(crate) fn save_project(&mut self, prospective: Option<AnalysisProject>) -> Result<()> {
         self.writable()?;
-        let problems = self.validate();
+        let project = prospective.as_ref().unwrap_or(&self.project);
+        let problems = Self::validate_project(project);
         if !problems.is_empty() {
             return Err(Error::invalid(format!("the project cannot be saved: {}", problems.join("; "))));
         }
-        let text = serde_json::to_string_pretty(&self.project).map_err(|e| Error::other(e.to_string()))?;
+        let text = serde_json::to_string_pretty(project).map_err(|e| Error::other(e.to_string()))?;
         std::fs::create_dir_all(&self.folder).map_err(|e| Error::io(&self.folder, e))?;
         let main = self.folder.join(PROJECT_FILE);
         if let Some(old) = read_optional(&main)? {
@@ -320,6 +326,9 @@ impl ProjectStore {
             }
         }
         atomic_write(&main, text.as_bytes())?;
+        if let Some(project) = prospective {
+            self.project = project;
+        }
         self.seen = Some(hash_bytes(text.as_bytes()));
         self.refresh_lock_time();
         Ok(())
@@ -332,7 +341,10 @@ impl ProjectStore {
     /// factor does not list; sizes and voxel sizes that are zero or not a number; results
     /// of unknown datasets.
     pub fn validate(&self) -> Vec<String> {
-        let p = &self.project;
+        Self::validate_project(&self.project)
+    }
+
+    fn validate_project(p: &AnalysisProject) -> Vec<String> {
         let mut out = unsafe_content(p);
         if p.version != ANALYSIS_PROJECT_VERSION {
             out.push(format!("format version {} instead of {ANALYSIS_PROJECT_VERSION}", p.version));

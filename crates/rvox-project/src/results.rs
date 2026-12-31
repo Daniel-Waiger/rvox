@@ -1,10 +1,13 @@
 //! Classifier versions, label files and results.
 
-use crate::files::{atomic_write, classifier_path, hash_text, is_safe_id, plain_parts, result_path, safe_id};
+use crate::files::{atomic_write, classifier_path, hash_text, is_link, is_safe_id, plain_parts, require_directory, result_path, safe_id, unique_token};
 use crate::store::ProjectStore;
 use crate::time::now_rfc3339;
-use rvox_core::{ClassifierRef, Error, PixelClassifier, Result, ResultRef, ReviewStatus, ThresholdRule};
+use rvox_core::{ClassifierRef, DatasetEntry, Error, PixelClassifier, RESULT_SUMMARY_FILE, Result, ResultRef, ReviewStatus, ThresholdRule};
 use serde::Serialize;
+use std::borrow::Cow;
+use std::fs::{self, File, OpenOptions};
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 /// The name under which [`ProjectStore::begin_pick_result`] stores objects that the user
@@ -16,6 +19,95 @@ pub const PICKS_NAME: &str = "picks";
 pub const MASK_NAME: &str = "from the mask";
 /// Folder of such a result. A classifier run folder always ends in "-v<version>".
 const MASK_FOLDER: &str = "mask";
+const LABELS_FILE: &str = "labels.rvseg";
+const OBJECTS_FILE: &str = "objects.csv";
+const PROVENANCE_FILE: &str = "provenance.json";
+const PUBLISHED_PREFIX: &str = "saved-";
+
+/// How a staged result was made.
+pub enum ResultSource<'a> {
+    Classifier(&'a ClassifierRef),
+    Mask,
+    Picks,
+}
+
+/// Where publication gets the labels for the objects being saved.
+pub enum ResultLabels<'a> {
+    /// The worker wrote the labels to the pending result's label path.
+    Staged,
+    /// Copy a completed worker or draft label file into this result.
+    Copy(&'a Path),
+    /// Reuse a current result's published labels by reference when safe, otherwise copy them.
+    Existing { path: &'a Path, result: &'a ResultRef },
+    /// There are no labels, for example for hand-picked objects.
+    Absent,
+}
+
+impl<'a> ResultLabels<'a> {
+    fn source_path(&self) -> Option<&'a Path> {
+        match self {
+            Self::Copy(path) | Self::Existing { path, .. } => Some(path),
+            Self::Staged | Self::Absent => None,
+        }
+    }
+}
+
+/// A new result's private directory and its identity for a publication retry.
+/// Keep it alive until workers writing to its paths have finished.
+#[derive(Debug)]
+pub struct PendingResult {
+    project_folder: PathBuf,
+    dataset: DatasetEntry,
+    final_name: String,
+    state: Publication,
+}
+
+#[derive(Debug)]
+enum Publication {
+    Staging(tempfile::TempDir),
+    Finalized(Box<FinalizedResult>),
+}
+
+#[derive(Debug)]
+struct FinalizedResult {
+    result: ResultRef,
+    previous: Option<ResultRef>,
+    labels_source: Option<PathBuf>,
+    has_labels: bool,
+    published: bool,
+}
+
+impl PendingResult {
+    /// The label file for this result. The path changes when the directory is finalized.
+    pub fn labels_path(&self) -> PathBuf {
+        match &self.state {
+            Publication::Staging(folder) => folder.path().join(LABELS_FILE),
+            Publication::Finalized(done) => self.project_folder.join(&done.result.labels_file),
+        }
+    }
+
+    /// The object table path for this result, including after finalization.
+    pub fn objects_path(&self) -> PathBuf {
+        match &self.state {
+            Publication::Staging(folder) => folder.path().join(OBJECTS_FILE),
+            Publication::Finalized(done) => self.project_folder.join(&done.result.objects_file),
+        }
+    }
+
+    /// The directory where producers can write `objects.csv`, `summary.json` and `labels.rvseg`.
+    /// An absent directory means the previous publication attempt has already finalized it.
+    fn staging_folder(&self) -> Option<&Path> {
+        match &self.state {
+            Publication::Staging(folder) => Some(folder.path()),
+            _ => None,
+        }
+    }
+
+    /// The dataset for which the staging directory was created.
+    pub fn dataset_id(&self) -> &str {
+        &self.dataset.id
+    }
+}
 
 /// What stands before the rule of the mask in force in a rules text.
 const MASK_LINE: &str = "\nmask=";
@@ -49,6 +141,73 @@ fn is_mask_result(r: &ResultRef) -> bool {
 /// A result that no classifier made (version 0, no hash).
 fn is_pick_result(r: &ResultRef) -> bool {
     r.classifier_name == PICKS_NAME && r.classifier_version == 0 && r.classifier_hash.is_empty()
+}
+
+fn describe_result(dataset: &DatasetEntry, folder: &str, (name, version, hash): (String, u32, String), text: &str) -> ResultRef {
+    let (rules, mask) = split_mask(text);
+    let uses_calibration = name != PICKS_NAME && ThresholdRule::from_text(mask).is_some_and(|rule| rule.needs_calibration());
+    let relative = format!("results/{}/{folder}", dataset.id);
+    ResultRef {
+        dataset_id: dataset.id.clone(),
+        classifier_name: name,
+        classifier_version: version,
+        classifier_hash: hash,
+        rules_hash: hash_text(rules),
+        mask: mask.to_string(),
+        mask_source_voxel_um: uses_calibration.then_some(dataset.voxel_um),
+        labels_file: PathBuf::from(format!("{relative}/{LABELS_FILE}")),
+        objects_file: PathBuf::from(format!("{relative}/{OBJECTS_FILE}")),
+        review: ReviewStatus::NotStarted,
+        app_version: env!("CARGO_PKG_VERSION").to_string(),
+        created: now_rfc3339(),
+    }
+}
+
+fn result_key(result: &ResultRef) -> (String, String, u32) {
+    (result.dataset_id.clone(), result.classifier_name.clone(), result.classifier_version)
+}
+
+fn same_result_slot(a: &ResultRef, b: &ResultRef) -> bool {
+    a.dataset_id == b.dataset_id && a.classifier_name == b.classifier_name && a.classifier_version == b.classifier_version
+}
+
+fn is_published_folder(name: &str) -> bool {
+    let Some(token) = name.strip_prefix(PUBLISHED_PREFIX) else { return false };
+    let mut parts = token.split('-');
+    parts.clone().count() == 4 && parts.all(|part| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()))
+}
+
+fn require_output(path: &Path) -> Result<()> {
+    let metadata = fs::symlink_metadata(path).map_err(|e| Error::io(path, e))?;
+    if !metadata.is_file() || is_link(&metadata) {
+        return Err(Error::invalid(format!("{} is not a result file", path.display())));
+    }
+    Ok(())
+}
+
+fn sync_output(path: &Path) -> Result<()> {
+    require_output(path)?;
+    OpenOptions::new().write(true).open(path).and_then(|file| file.sync_all()).map_err(|e| Error::io(path, e))
+}
+
+fn copy_labels(source: &Path, target: &Path) -> Result<()> {
+    let mut source = File::open(source).map_err(|e| Error::io(source, e))?;
+    let temp = target.with_extension("copy.tmp");
+    let result = (|| {
+        let mut output = File::create(&temp).map_err(|e| Error::io(&temp, e))?;
+        std::io::copy(&mut source, &mut output).map_err(|e| Error::io(&temp, e))?;
+        drop(output);
+        fs::rename(&temp, target).map_err(|e| Error::io(target, e))
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(&temp);
+    }
+    result
+}
+
+#[cfg(unix)]
+fn sync_directory(path: &Path) -> Result<()> {
+    fs::File::open(path).and_then(|dir| dir.sync_all()).map_err(|e| Error::io(path, e))
 }
 
 /// Whether the newest result of a dataset is up to date.
@@ -203,6 +362,94 @@ impl ProjectStore {
         is_safe_id(dataset_id) && self.labels_path(dataset_id).is_file()
     }
 
+    fn result_dataset(&self, dataset_id: &str) -> Result<&DatasetEntry> {
+        self.dataset(dataset_id)
+            .filter(|_| is_safe_id(dataset_id))
+            .ok_or_else(|| Error::NotFound(format!("no dataset {dataset_id:?} in the project")))
+    }
+
+    fn result_classifier(&self, classifier: &ClassifierRef) -> Result<&ClassifierRef> {
+        let entry = self
+            .classifier_ref(&classifier.name, classifier.version)
+            .filter(|c| c.hash == classifier.hash)
+            .ok_or_else(|| {
+                Error::NotFound(format!("classifier {:?} version {} is not in the project", classifier.name, classifier.version))
+            })?;
+        classifier_path(&self.folder, &entry.file)?;
+        Ok(entry)
+    }
+
+    fn result_staging_parent(&self, dataset_id: &str) -> Result<PathBuf> {
+        self.writable()?;
+        self.result_dataset(dataset_id)?;
+        require_directory(&self.folder, &fs::symlink_metadata(&self.folder).map_err(|e| Error::io(&self.folder, e))?)?;
+        let results = self.folder.join("results");
+        let folder = results.join(dataset_id);
+        for path in [&results, &folder] {
+            match fs::create_dir(path) {
+                Ok(()) => {}
+                Err(e) if e.kind() == ErrorKind::AlreadyExists => {
+                    require_directory(path, &fs::symlink_metadata(path).map_err(|e| Error::io(path, e))?)?;
+                }
+                Err(e) => return Err(Error::io(path, e)),
+            }
+        }
+        Ok(folder)
+    }
+
+    /// Reserve a directory on the project volume for an unsaved count's labels. Keep the
+    /// directory after writing a draft that references it (see [`tempfile::TempDir::keep`]).
+    pub fn stage_draft_labels(&self, dataset_id: &str) -> Result<tempfile::TempDir> {
+        let parent = self.result_staging_parent(dataset_id)?;
+        tempfile::Builder::new().prefix(".draft-labels-").tempdir_in(&parent).map_err(|e| Error::io(&parent, e))
+    }
+
+    /// Reserve a private directory on the project volume for a new result. It is removed
+    /// on drop if still in staging. Finalized directories are retained for publication retry
+    /// or because a saved project can refer to them.
+    pub fn stage_result(&self, dataset_id: &str) -> Result<PendingResult> {
+        let parent = self.result_staging_parent(dataset_id)?;
+        let token = unique_token();
+        let staging = tempfile::Builder::new()
+            .prefix(&format!(".pending-{token}-"))
+            .tempdir_in(&parent)
+            .map_err(|e| Error::io(&parent, e))?;
+        Ok(PendingResult {
+            project_folder: self.folder.clone(),
+            dataset: self.result_dataset(dataset_id)?.clone(),
+            final_name: format!("{PUBLISHED_PREFIX}{token}"),
+            state: Publication::Staging(staging),
+        })
+    }
+
+    /// The directory for the label and table writers while the result is still in staging.
+    /// After finalization, the files cannot be edited through this handle.
+    pub fn staged_result_folder<'a>(&self, pending: &'a PendingResult) -> Result<Option<&'a Path>> {
+        self.writable()?;
+        if self.folder != pending.project_folder {
+            return Err(Error::invalid("the staged result belongs to a different project"));
+        }
+        let results = self.folder.join("results");
+        let scan = results.join(pending.dataset_id());
+        let final_folder = scan.join(&pending.final_name);
+        let folder = pending.staging_folder().unwrap_or(&final_folder);
+        for path in [self.folder.as_path(), results.as_path(), scan.as_path(), folder] {
+            require_directory(path, &fs::symlink_metadata(path).map_err(|e| Error::io(path, e))?)?;
+        }
+        if let Publication::Finalized(done) = &pending.state {
+            for file in [OBJECTS_FILE, RESULT_SUMMARY_FILE, PROVENANCE_FILE] {
+                require_output(&folder.join(file))?;
+            }
+            if done.has_labels {
+                let labels = pending.labels_path();
+                let parent = labels.parent().ok_or_else(|| Error::invalid("labels file without a directory"))?;
+                require_directory(parent, &fs::symlink_metadata(parent).map_err(|e| Error::io(parent, e))?)?;
+                require_output(&labels)?;
+            }
+        }
+        Ok(pending.staging_folder())
+    }
+
     /// Prepare a result: make its folder and describe it. The paths in the returned value
     /// are relative to the project folder (see [`resolve_file`](Self::resolve_file)).
     /// Write the two files, then call [`commit_result`](Self::commit_result).
@@ -211,16 +458,8 @@ impl ProjectStore {
     /// writing the files replaces the old ones; a warning is added when that result was
     /// under review. `rules_text` can hold the mask in force, see [`with_mask`].
     pub fn begin_result(&mut self, dataset_id: &str, classifier: &ClassifierRef, rules_text: &str) -> Result<ResultRef> {
-        if self.dataset(dataset_id).is_none() || !is_safe_id(dataset_id) {
-            return Err(Error::NotFound(format!("no dataset {dataset_id:?} in the project")));
-        }
-        let entry = self
-            .classifier_ref(&classifier.name, classifier.version)
-            .filter(|c| c.hash == classifier.hash)
-            .ok_or_else(|| {
-                Error::NotFound(format!("classifier {:?} version {} is not in the project", classifier.name, classifier.version))
-            })?;
-        classifier_path(&self.folder, &entry.file)?;
+        self.result_dataset(dataset_id)?;
+        let entry = self.result_classifier(classifier)?;
         // The classifier file name (without ".json") is unique, so it names the run folder.
         let run = plain_parts(&entry.file)
             .and_then(|p| p.last().map(|f| f.strip_suffix(".json").unwrap_or(f).to_string()))
@@ -238,9 +477,7 @@ impl ProjectStore {
     /// [`result_status`](Self::result_status) with the name "picks" says `Current` as long as
     /// the rules text is the same.
     pub fn begin_pick_result(&mut self, dataset_id: &str, rules_text: &str) -> Result<ResultRef> {
-        if self.dataset(dataset_id).is_none() || !is_safe_id(dataset_id) {
-            return Err(Error::NotFound(format!("no dataset {dataset_id:?} in the project")));
-        }
+        self.result_dataset(dataset_id)?;
         // A classifier run folder always ends in "-v<version>", so "picks" is free.
         self.new_result(dataset_id, PICKS_NAME, (PICKS_NAME.to_string(), 0, String::new()), rules_text)
     }
@@ -249,9 +486,7 @@ impl ProjectStore {
     /// [`begin_pick_result`](Self::begin_pick_result), with the name [`MASK_NAME`]. The rules of
     /// `rules_text` that speak of classes are left out, and its mask says which mask it was.
     pub fn begin_mask_result(&mut self, dataset_id: &str, rules_text: &str) -> Result<ResultRef> {
-        if self.dataset(dataset_id).is_none() || !is_safe_id(dataset_id) {
-            return Err(Error::NotFound(format!("no dataset {dataset_id:?} in the project")));
-        }
+        self.result_dataset(dataset_id)?;
         let (rules, mask) = split_mask(rules_text);
         let text = with_mask(&mask_rules(rules), mask);
         self.new_result(dataset_id, MASK_FOLDER, (MASK_NAME.to_string(), 0, String::new()), &text)
@@ -263,47 +498,22 @@ impl ProjectStore {
         &mut self,
         dataset_id: &str,
         run: &str,
-        (name, version, hash): (String, u32, String),
+        classifier: (String, u32, String),
         rules_text: &str,
     ) -> Result<ResultRef> {
         self.writable()?;
-        let (rules_text, mask) = split_mask(rules_text);
-        let mask_source_voxel_um = if name != PICKS_NAME && ThresholdRule::from_text(mask).is_some_and(|rule| rule.needs_calibration()) {
-            self.dataset(dataset_id).map(|dataset| dataset.voxel_um)
-        } else {
-            None
-        };
-        let relative = format!("results/{dataset_id}/{run}");
-        let labels_file = PathBuf::from(format!("{relative}/labels.rvseg"));
-        let objects_file = PathBuf::from(format!("{relative}/objects.csv"));
-        let labels_full = result_path(&self.folder, &labels_file, dataset_id)?;
+        let result = describe_result(self.result_dataset(dataset_id)?, run, classifier, rules_text);
+        let labels_full = result_path(&self.folder, &result.labels_file, dataset_id)?;
         if let Some(folder) = labels_full.parent() {
-            std::fs::create_dir_all(folder).map_err(|e| Error::io(folder, e))?;
+            fs::create_dir_all(folder).map_err(|e| Error::io(folder, e))?;
         }
-        let reviewed = self.project.results.iter().any(|r| {
-            r.dataset_id == dataset_id
-                && r.classifier_name == name
-                && r.classifier_version == version
-                && r.review != ReviewStatus::NotStarted
-        });
+        let reviewed = self.project.results.iter().any(|r| same_result_slot(r, &result) && r.review != ReviewStatus::NotStarted);
         if reviewed {
+            let (name, version) = (&result.classifier_name, result.classifier_version);
             self.warn(format!("dataset {dataset_id:?}: the reviewed result of {name:?} version {version} will be replaced"));
         }
-        self.rules.insert((dataset_id.to_string(), name.clone(), version), rules_text.to_string());
-        Ok(ResultRef {
-            dataset_id: dataset_id.to_string(),
-            classifier_name: name,
-            classifier_version: version,
-            classifier_hash: hash,
-            rules_hash: hash_text(rules_text),
-            mask: mask.to_string(),
-            mask_source_voxel_um,
-            labels_file,
-            objects_file,
-            review: ReviewStatus::NotStarted,
-            app_version: env!("CARGO_PKG_VERSION").to_string(),
-            created: now_rfc3339(),
-        })
+        self.rules.insert(result_key(&result), split_mask(rules_text).0.to_string());
+        Ok(result)
     }
 
     /// Record a finished result (it replaces an older one of the same dataset and
@@ -311,15 +521,191 @@ impl ProjectStore {
     /// it. Call [`save`](Self::save) afterwards.
     pub fn commit_result(&mut self, result: ResultRef) -> Result<()> {
         self.writable()?;
-        let dataset = self
-            .dataset(&result.dataset_id)
-            .ok_or_else(|| Error::NotFound(format!("no dataset {:?} in the project", result.dataset_id)))?;
-        if !result.calibration_matches(dataset.voxel_um) {
-            return Err(Error::invalid("The scan voxel size changed while making the physical mask result. Make the count again."));
+        for file in [&result.labels_file, &result.objects_file] {
+            if let Some(["results", _, folder, _]) = plain_parts(file).as_deref() && is_published_folder(folder) {
+                return Err(Error::invalid("a published result cannot be overwritten"));
+            }
         }
         let labels = result_path(&self.folder, &result.labels_file, &result.dataset_id)?;
         result_path(&self.folder, &result.objects_file, &result.dataset_id)?;
-        let key = (result.dataset_id.clone(), result.classifier_name.clone(), result.classifier_version);
+        let folder = labels.parent().ok_or_else(|| Error::invalid("result file without a folder"))?;
+        let rules = self.rules.get(&result_key(&result)).filter(|t| hash_text(t) == result.rules_hash).map(String::as_str);
+        self.write_provenance(&result, rules, folder)?;
+        self.project.results.retain(|r| !same_result_slot(r, &result));
+        self.project.results.push(result);
+        Ok(())
+    }
+
+    /// Publish staged files, then save the project with the new result. A retry uses
+    /// the same handle and result snapshot. If the count has changed, start a new staging
+    /// directory. Use [`ResultLabels::Absent`] for a result without labels.
+    pub fn publish_result(
+        &mut self,
+        pending: &mut PendingResult,
+        source: ResultSource<'_>,
+        rules: &str,
+        review: ReviewStatus,
+        labels: ResultLabels<'_>,
+    ) -> Result<ResultRef> {
+        self.staged_result_folder(pending)?;
+        let dataset = self.result_dataset(pending.dataset_id())?;
+        if dataset.path != pending.dataset.path
+            || dataset.fingerprint != pending.dataset.fingerprint
+            || dataset.dims != pending.dataset.dims
+            || dataset.voxel_um != pending.dataset.voxel_um
+        {
+            return Err(Error::invalid("the scan changed while making the result; make the count again"));
+        }
+        let temporary_lock = self.lock_token.is_none();
+        if temporary_lock {
+            self.lock("Save result", f64::INFINITY)?;
+        }
+        let published = self.publish_with_lock(pending, source, rules, review, labels);
+        if temporary_lock && let Err(e) = self.unlock() {
+            log::warn!("cannot release the project lock: {e}");
+        }
+        published
+    }
+
+    fn publish_with_lock(
+        &mut self,
+        pending: &mut PendingResult,
+        source: ResultSource<'_>,
+        rules: &str,
+        review: ReviewStatus,
+        labels: ResultLabels<'_>,
+    ) -> Result<ResultRef> {
+        let (classifier, text) = match source {
+            ResultSource::Classifier(classifier) => {
+                let entry = self.result_classifier(classifier)?;
+                ((entry.name.clone(), entry.version, entry.hash.clone()), Cow::Borrowed(rules))
+            }
+            ResultSource::Mask => {
+                let (rules, mask) = split_mask(rules);
+                ((MASK_NAME.to_string(), 0, String::new()), Cow::Owned(with_mask(&mask_rules(rules), mask)))
+            }
+            ResultSource::Picks => ((PICKS_NAME.to_string(), 0, String::new()), Cow::Borrowed(rules)),
+        };
+        let mut result = describe_result(&pending.dataset, &pending.final_name, classifier, &text);
+        result.review = review;
+        let has_labels = !matches!(labels, ResultLabels::Absent);
+        let labels_source = labels.source_path();
+
+        if let Publication::Finalized(done) = &pending.state {
+            result.created.clone_from(&done.result.created);
+            result.labels_file.clone_from(&done.result.labels_file);
+            if result != done.result || has_labels != done.has_labels || labels_source != done.labels_source.as_deref() {
+                return Err(Error::invalid("the staged result does not match this save; stage the updated count again"));
+            }
+            if done.published {
+                if self.project.results.iter().any(|r| r == &done.result) {
+                    return Ok(done.result.clone());
+                }
+                return Err(Error::invalid("this result has already been published and has since changed"));
+            }
+        } else if let Some(staging) = pending.staging_folder() {
+            let previous = self.project.results.iter().find(|r| same_result_slot(r, &result)).cloned();
+            sync_output(&staging.join(OBJECTS_FILE))?;
+            sync_output(&staging.join(RESULT_SUMMARY_FILE))?;
+            self.stage_labels(staging, &mut result, labels, previous.as_ref())?;
+            self.write_provenance(&result, Some(split_mask(&text).0), staging)?;
+            #[cfg(unix)]
+            sync_directory(staging)?;
+            let final_folder = self.folder.join("results").join(pending.dataset_id()).join(&pending.final_name);
+            self.refresh_lock()?;
+            match fs::symlink_metadata(&final_folder) {
+                Ok(_) => return Err(Error::invalid(format!("result folder already exists: {}", final_folder.display()))),
+                Err(e) if e.kind() == ErrorKind::NotFound => {}
+                Err(e) => return Err(Error::io(&final_folder, e)),
+            }
+            fs::rename(staging, &final_folder).map_err(|e| Error::io(&final_folder, e))?;
+            let done = FinalizedResult { result, previous, labels_source: labels_source.map(Path::to_path_buf), has_labels, published: false };
+            let state = std::mem::replace(&mut pending.state, Publication::Finalized(Box::new(done)));
+            if let Publication::Staging(folder) = state {
+                let _ = folder.keep();
+            }
+        }
+
+        #[cfg(unix)]
+        let dataset_id = pending.dataset_id().to_owned();
+        let Publication::Finalized(done) = &mut pending.state else {
+            unreachable!("publication either finalized the staging directory or is retrying the manifest");
+        };
+        #[cfg(unix)]
+        {
+            let results = self.folder.join("results");
+            sync_directory(&results.join(&dataset_id))?;
+            sync_directory(&results)?;
+        }
+        let result = &done.result;
+        let previous = done.previous.as_ref();
+        if self.project.results.iter().find(|r| same_result_slot(r, result)) != previous {
+            return Err(Error::invalid("the previous result changed while saving; save the count again"));
+        }
+        let mut project = self.project.clone();
+        project.results.retain(|r| !same_result_slot(r, result));
+        project.results.push(result.clone());
+        self.refresh_lock()?;
+        self.save_project(Some(project))?;
+
+        if previous.is_some_and(|r| r.review != ReviewStatus::NotStarted) {
+            let (dataset, name, version) = (&result.dataset_id, &result.classifier_name, result.classifier_version);
+            self.warn(format!("dataset {dataset:?}: replaced the reviewed result of {name:?} version {version}"));
+        }
+        done.published = true;
+        Ok(result.clone())
+    }
+
+    fn stage_labels(&self, staging: &Path, result: &mut ResultRef, labels: ResultLabels<'_>, previous: Option<&ResultRef>) -> Result<()> {
+        let target = staging.join(LABELS_FILE);
+        if let ResultLabels::Existing { path, result: existing } = &labels
+            && Some(*existing) == previous
+            && existing.classifier_hash == result.classifier_hash
+            && existing.mask == result.mask
+            && existing.mask_source_voxel_um == result.mask_source_voxel_um
+            && self.can_reuse_labels(existing, path)?
+        {
+            result.labels_file.clone_from(&existing.labels_file);
+            return Ok(());
+        }
+        if matches!(labels, ResultLabels::Absent) {
+            return match fs::symlink_metadata(&target) {
+                Err(e) if e.kind() == ErrorKind::NotFound => Ok(()),
+                Ok(_) => Err(Error::invalid("a result without labels cannot publish a staged label file")),
+                Err(e) => Err(Error::io(&target, e)),
+            };
+        }
+        if let Some(path) = labels.source_path().filter(|path| *path != target.as_path()) {
+            copy_labels(path, &target)?;
+        }
+        sync_output(&target)
+    }
+
+    fn can_reuse_labels(&self, result: &ResultRef, labels: &Path) -> Result<bool> {
+        let parts = plain_parts(&result.labels_file);
+        let Some(["results", scan, folder, LABELS_FILE]) = parts.as_deref() else { return Ok(false) };
+        if *scan != result.dataset_id || !is_published_folder(folder) || self.resolve_file(&result.labels_file)? != labels {
+            return Ok(false);
+        }
+        let folder = self.folder.join("results").join(scan).join(folder);
+        require_directory(&folder, &fs::symlink_metadata(&folder).map_err(|e| Error::io(&folder, e))?)?;
+        require_output(labels)?;
+        let provenance = folder.join(PROVENANCE_FILE);
+        require_output(&provenance)?;
+        let text = fs::read_to_string(&provenance).map_err(|e| Error::io(&provenance, e))?;
+        let Ok(owner) = serde_json::from_str::<serde_json::Value>(&text) else { return Ok(false) };
+        Ok(owner["labels_file"].as_str() == result.labels_file.to_str()
+            && owner["dataset_id"].as_str() == Some(&result.dataset_id)
+            && owner["dataset_fingerprint"].as_str() == Some(&self.result_dataset(scan)?.fingerprint)
+            && owner["classifier_hash"].as_str() == Some(&result.classifier_hash)
+            && owner["mask"].as_str().unwrap_or_default() == result.mask)
+    }
+
+    fn write_provenance(&self, result: &ResultRef, rules: Option<&str>, folder: &Path) -> Result<()> {
+        let dataset = self.result_dataset(&result.dataset_id)?;
+        if !result.calibration_matches(dataset.voxel_um) {
+            return Err(Error::invalid("The scan voxel size changed while making the physical mask result. Make the count again."));
+        }
         let provenance = Provenance {
             dataset_id: &result.dataset_id,
             dataset_path: &dataset.path,
@@ -330,7 +716,7 @@ impl ProjectStore {
             classifier_version: result.classifier_version,
             classifier_hash: &result.classifier_hash,
             rules_hash: &result.rules_hash,
-            rules: self.rules.get(&key).filter(|t| hash_text(t) == result.rules_hash).map(String::as_str),
+            rules,
             mask: Some(result.mask.as_str()).filter(|m| !m.is_empty()),
             mask_words: ThresholdRule::from_text(&result.mask).map(|r| r.words()),
             mask_source_voxel_um: result.mask_source_voxel_um,
@@ -340,14 +726,8 @@ impl ProjectStore {
             created: &result.created,
         };
         let text = serde_json::to_string_pretty(&provenance).map_err(|e| Error::other(e.to_string()))?;
-        let folder = labels.parent().ok_or_else(|| Error::invalid("result file without a folder"))?;
-        std::fs::create_dir_all(folder).map_err(|e| Error::io(folder, e))?;
-        atomic_write(&folder.join("provenance.json"), text.as_bytes())?;
-        self.project.results.retain(|r| {
-            !(r.dataset_id == key.0 && r.classifier_name == key.1 && r.classifier_version == key.2)
-        });
-        self.project.results.push(result);
-        Ok(())
+        fs::create_dir_all(folder).map_err(|e| Error::io(folder, e))?;
+        atomic_write(&folder.join(PROVENANCE_FILE), text.as_bytes())
     }
 
     /// Set the review state of the newest result of a dataset.
