@@ -16,6 +16,7 @@
 //!   lock.alive-<token>               held open by that program (see `ProjectStore::lock`)
 //!   labels/<dataset id>.rvlbl        training labels (written elsewhere; path only)
 //!   classifiers/<name>-v<version>.json
+//!   recipes/<name>.rvoxrecipe.json    named recipe presets
 //!   results/<dataset id>/<name>-v<version>/labels.rvseg, objects.csv, provenance.json
 //!   results/<dataset id>/picks/      the same files for objects the user picked
 //! ```
@@ -52,7 +53,7 @@
 //! ## Rules
 //! * Nothing changes on disk in `project.json` until [`ProjectStore::save`]. Classifier
 //!   files and `provenance.json` are written at once.
-//! * All writes are atomic (temporary file in the same folder, then rename).
+//! * File updates are atomic. Presets are published with a new name for every save.
 //! * A project file can come from someone else. Dataset ids and stored file paths that
 //!   could leave the project folder make [`ProjectStore::open`] refuse the file.
 //!   Dataset *source* paths may point anywhere: they are only read.
@@ -67,12 +68,13 @@ mod drafts;
 mod files;
 mod fingerprint;
 mod lock;
+mod presets;
 mod results;
 mod store;
 mod time;
 
 pub use datasets::SourceStatus;
-pub use files::{hash_text, safe_id};
+pub use files::{hash_reader, hash_text, safe_id};
 pub use fingerprint::fingerprint;
 pub use lock::LockInfo;
 pub use results::{MASK_NAME, PICKS_NAME, ResultStatus, StaleReason, with_mask};

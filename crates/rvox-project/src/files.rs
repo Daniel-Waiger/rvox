@@ -2,7 +2,7 @@
 
 use crate::time::unix_now;
 use rvox_core::{Error, Result};
-use std::io::Write;
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -42,6 +42,13 @@ pub(crate) fn atomic_write(path: &Path, bytes: &[u8]) -> Result<()> {
 /// BLAKE3 hash of a text as 64 hex characters; used for rules and classifier files.
 pub fn hash_text(text: &str) -> String {
     blake3::hash(text.as_bytes()).to_hex().to_string()
+}
+
+/// Stream raw bytes into a BLAKE3 hash, returned as 64 hex characters.
+pub fn hash_reader(reader: impl Read) -> io::Result<String> {
+    let mut hasher = blake3::Hasher::new();
+    hasher.update_reader(reader)?;
+    Ok(hasher.finalize().to_hex().to_string())
 }
 
 /// Names that Windows treats as devices, not as files, with or without an extension.
@@ -192,5 +199,10 @@ mod tests {
         assert_eq!(hash_text(""), "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262");
         assert_ne!(hash_text("a"), hash_text("b"));
         assert_ne!(unique_token(), unique_token());
+    }
+
+    #[test]
+    fn byte_stream_hash() {
+        assert_eq!(hash_reader(&b"recipe bytes"[..]).unwrap(), hash_text("recipe bytes"));
     }
 }
