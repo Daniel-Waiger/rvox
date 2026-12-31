@@ -3,6 +3,7 @@
 mod bridge;
 mod fields;
 mod fill;
+mod presets;
 
 pub(super) use bridge::{menu, windows};
 
@@ -18,6 +19,7 @@ const MAX_RECIPE_BYTES: u64 = 1024 * 1024;
 pub(super) enum Action {
     OfferCurrentSettings,
     CheckLocalModel { query: u64, recipe: Recipe },
+    SavePreset { project: PathBuf, recipe: Recipe },
 }
 
 #[derive(Default)]
@@ -25,6 +27,7 @@ pub(super) struct Screen {
     editor: Option<Recipe>,
     editor_revision: u64,
     offer: Option<fill::Offer>,
+    presets: Option<presets::List>,
     model: Option<ModelCheck>,
     model_query: u64,
     task: Option<Receiver<FileOutcome>>,
@@ -50,12 +53,15 @@ enum FileOutcome {
     Cancelled,
     Failed(String),
     ModelChecked { query: u64, status: Option<String> },
+    Presets { project: PathBuf, result: Result<presets::List, String> },
+    PresetOpened { project: PathBuf, result: Result<Recipe, String> },
 }
 
 impl Screen {
     pub(super) fn seed(&mut self, recipe: Recipe) {
         self.editor = Some(recipe);
         self.editor_revision = self.editor_revision.wrapping_add(1);
+        self.presets = None;
         self.model = None;
         self.offer = None;
         self.notice = None;
@@ -93,7 +99,29 @@ impl Screen {
     }
 
     pub(super) fn has_dialog(&self) -> bool {
-        self.editor.is_some() || self.task.is_some() || self.notice.is_some()
+        self.editor.is_some() || self.presets.is_some() || self.task.is_some() || self.notice.is_some()
+    }
+
+    fn browse_presets(&mut self, ctx: &egui::Context, project: PathBuf) {
+        self.start_file_task(ctx, move || {
+            let result = presets::List::load(project.clone());
+            FileOutcome::Presets { project, result }
+        });
+    }
+
+    fn preset_window(&mut self, ctx: &egui::Context) {
+        let Some(list) = &self.presets else { return };
+        let (open, selected) = list.window(ctx);
+        let chosen = selected.filter(|_| self.task.is_none()).map(|id| (list.project.clone(), id));
+        if !open || chosen.is_some() {
+            self.presets = None;
+        }
+        if let Some((project, id)) = chosen {
+            self.start_file_task(ctx, move || {
+                let result = presets::load(&project, &id);
+                FileOutcome::PresetOpened { project, result }
+            });
+        }
     }
 
     pub(super) fn open(&mut self, ctx: &egui::Context) {
@@ -172,11 +200,21 @@ impl Screen {
                     self.clear_model_status();
                 }
             }
+            FileOutcome::Presets { project, result } if self.context.project.as_ref() == Some(&project) => match result {
+                Ok(list) => self.presets = Some(list),
+                Err(note) => self.notice = Some(note),
+            },
+            FileOutcome::PresetOpened { project, result } if self.context.project.as_ref() == Some(&project) => match result {
+                Ok(recipe) => self.seed(recipe),
+                Err(note) => self.notice = Some(note),
+            },
+            FileOutcome::Presets { .. } | FileOutcome::PresetOpened { .. } => (),
         }
     }
 
-    pub(super) fn window(&mut self, ctx: &egui::Context) -> Option<Action> {
+    fn window(&mut self, ctx: &egui::Context, preset_writable: bool) -> Option<Action> {
         self.poll_file_task();
+        self.preset_window(ctx);
         let Some(recipe) = &mut self.editor else {
             if let Some(note) = &self.notice {
                 let response = egui::Modal::new(egui::Id::unique("recipe_file_notice")).show(ctx, |ui| {
@@ -239,7 +277,7 @@ impl Screen {
                 if let Some(model) = &self.model {
                     ui.label(model.status.as_deref().unwrap_or("Checking the exact local model…"));
                 }
-                let allowed = self.task.is_none() && self.offer.is_none() && !checking;
+                let allowed = check.is_ok() && self.task.is_none() && self.offer.is_none() && !checking;
                 let (registered, choose_file) = ui
                     .horizontal_wrapped(|ui| {
                         let registered =
@@ -270,6 +308,15 @@ impl Screen {
                 if rvox_ui_help::tip(ui.add_enabled(can_export, egui::Button::new("Export methods...")), "recipe.export-methods").clicked()
                 {
                     export = Some(Export::Methods);
+                }
+                if let Some(project) = &self.context.project
+                    && rvox_ui_help::tip(
+                        ui.add_enabled(can_export && preset_writable, egui::Button::new("Save project preset")),
+                        "recipe.preset-save",
+                    )
+                    .clicked()
+                {
+                    action = Some(Action::SavePreset { project: project.clone(), recipe: recipe.clone() });
                 }
             });
         });
@@ -380,5 +427,23 @@ mod tests {
         state.clear_model_status();
         state.model_status(2, "Reply from previous project".into());
         assert!(state.model.is_none());
+    }
+
+    #[test]
+    fn a_preset_open_from_another_project_never_replaces_the_editor() {
+        let title = "Existing editor";
+        let mut state = Screen::default();
+        state.seed(Recipe { title: title.into(), settings: Default::default() });
+        state.context.project = Some(PathBuf::from("other-project"));
+        let (tx, rx) = channel();
+        state.task = Some(rx);
+        tx.send(FileOutcome::PresetOpened {
+            project: "previous-project".into(),
+            result: Ok(Recipe { title: "Old preset".into(), settings: Default::default() }),
+        })
+        .ok()
+        .unwrap();
+        state.poll_file_task();
+        assert_eq!(state.editor.as_ref().unwrap().title, title);
     }
 }

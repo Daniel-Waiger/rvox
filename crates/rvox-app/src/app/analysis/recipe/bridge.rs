@@ -7,12 +7,12 @@ use rvox_core::{Decimation, LoadQuality, MaskRule};
 use rvox_count::ShellSide;
 use rvox_count::recipe::{DecimationPolicy, MaskPolicy, ModelPin, Recipe, RecipeSettings, RecipeSource, Sampling, Shell, Specimen};
 use rvox_ui_help::tip;
-use std::io::{BufRead, BufReader, Read};
+use std::io::{BufRead, BufReader, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
 #[derive(Default)]
 pub(super) struct Context {
-    project: Option<PathBuf>,
+    pub(super) project: Option<PathBuf>,
     scan: Option<String>,
     model: Option<(u32, String)>,
 }
@@ -20,6 +20,9 @@ pub(super) struct Context {
 impl Screen {
     fn sync_context(&mut self, project: Option<&Path>, scan: Option<&str>, model: Option<(u32, &str)>) {
         let last = &self.context;
+        if last.project.as_deref() != project {
+            self.presets = None;
+        }
         if last.project.as_deref() != project || last.scan.as_deref() != scan || last.model.as_ref().map(|(v, h)| (*v, h.as_str())) != model
         {
             self.context = Context {
@@ -44,16 +47,24 @@ pub(in crate::app::analysis) fn menu(app: &mut RvoxApp, ui: &mut egui::Ui) {
         app.analysis.recipe.open(ui.ctx());
         ui.close();
     }
+    if let Some(workspace) = app.analysis.workspace.as_ref()
+        && tip(ui.add_enabled(idle, egui::Button::new("Open project preset...")), "menu.project.preset-open").clicked()
+    {
+        app.analysis.recipe.browse_presets(ui.ctx(), workspace.store().folder().to_path_buf());
+        ui.close();
+    }
 }
 
 pub(in crate::app::analysis) fn windows(app: &mut RvoxApp, ctx: &egui::Context) {
     if !app.analysis.recipe.has_dialog() {
         return;
     }
-    let project = app.analysis.workspace.as_ref().map(|w| w.store().folder());
+    let store = app.analysis.workspace.as_ref().map(|w| w.store());
+    let project = store.map(|s| s.folder());
+    let preset_writable = store.is_some_and(|s| !s.is_read_only());
     let active = app.analysis.classifier.as_ref().map(|(r, _)| (r.version, r.hash.as_str()));
     app.analysis.recipe.sync_context(project, app.analysis.scan.as_deref(), active);
-    match app.analysis.recipe.window(ctx) {
+    match app.analysis.recipe.window(ctx, preset_writable) {
         Some(Action::OfferCurrentSettings) => {
             let settings = current_settings(app);
             app.analysis.recipe.offer_current(settings);
@@ -73,6 +84,17 @@ pub(in crate::app::analysis) fn windows(app: &mut RvoxApp, ctx: &egui::Context) 
                     "No exact model is registered in this project. Check an original file with Check model file.".into(),
                 );
             }
+        }
+        Some(Action::SavePreset { project, recipe }) => {
+            let store = app.analysis.workspace.as_ref().map(|w| w.store());
+            let message = match store.filter(|s| s.folder() == project.as_path() && !s.is_read_only()) {
+                Some(store) => match recipe.to_json().and_then(|text| store.save_recipe_preset(&recipe.title, text.as_bytes())) {
+                    Ok(_) => "Saved a new project preset.".into(),
+                    Err(_) => "Could not save the recipe preset in this project.".into(),
+                },
+                None => "The selected project is no longer open for editing.".into(),
+            };
+            app.analysis.recipe.notice = Some(message);
         }
         None => (),
     }
@@ -144,6 +166,9 @@ pub(super) fn verify_model_file(recipe: &Recipe, path: &Path) -> String {
     let Some(RecipeSource::Classifier { model: Some(pin), particle_class, specimen }) = &recipe.settings.source else {
         return "Set the exact model version and hash first.".into();
     };
+    if matches!(specimen, Some(Specimen::Class { index, .. }) if Some(*index) == *particle_class) {
+        return "Choose different counted and specimen class indices.".into();
+    }
     if !path.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("json")) {
         return "Choose the original classifier JSON file.".into();
     }
@@ -154,9 +179,21 @@ pub(super) fn verify_model_file(recipe: &Recipe, path: &Path) -> String {
         Ok(_) => return "The selected file does not start with a classifier JSON object.".into(),
         Err(_) => return "Could not read the selected model file.".into(),
     }
+    // Keep memory bounded until the selected file matches the saved digest. Verify
+    // again after seeking in case another program changes the file before parsing.
+    match rvox_project::hash_reader(&mut file) {
+        Ok(hash) if hash == pin.blake3 => (),
+        Ok(_) => return "The classifier bytes do not match the recipe.".into(),
+        Err(_) => return "Could not read the selected model file.".into(),
+    }
+    let Ok(length) = file.stream_position() else { return "Could not read the selected model file.".into() };
     let mut bytes = Vec::new();
-    if file.read_to_end(&mut bytes).is_err() {
+    let loaded = file.seek(SeekFrom::Start(0)).and_then(|_| file.take(length.saturating_add(1)).read_to_end(&mut bytes));
+    if loaded.is_err() {
         return "Could not read the selected model file.".into();
+    }
+    if bytes.len() as u64 != length {
+        return "The selected model file changed during verification.".into();
     }
     if let Ok(complete) = recipe.complete() {
         return match complete.verify_model(&bytes) {
@@ -202,5 +239,46 @@ mod tests {
                 ..
             })
         ));
+    }
+
+    #[test]
+    fn external_model_check_matches_exact_bytes_and_known_classes_on_a_template() {
+        use rvox_core::{ClassDef, FeatureKind, FeatureSet, FeatureSpec, Forest, ForestNode, LEAF, PixelClassifier};
+        let model = PixelClassifier {
+            name: "example".into(),
+            version: 1,
+            classes: vec![ClassDef { name: "particle".into(), color: [200; 3] }],
+            features: FeatureSet { features: vec![FeatureSpec { kind: FeatureKind::Smoothed, sigma_vox: 0.3 }], ..Default::default() },
+            forest: Forest {
+                num_classes: 1,
+                num_features: 1,
+                tree_roots: vec![0],
+                nodes: vec![ForestNode { feature: LEAF, threshold: 0.0, left: 0, right: 0 }],
+                leaf_probs: vec![1.0],
+            },
+            trained_voxel_um: 2.5,
+            training: Default::default(),
+            neighbours: Default::default(),
+            second: None,
+        };
+        let text = rvox_core::classifier_json(&model).unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("original.json");
+        std::fs::write(&file, &text).unwrap();
+        let recipe = |particle_class| Recipe {
+            title: "Template".into(),
+            settings: RecipeSettings {
+                source: Some(RecipeSource::Classifier {
+                    model: Some(ModelPin::new(1, &rvox_project::hash_text(&text)).unwrap()),
+                    particle_class: Some(particle_class),
+                    specimen: Some(Specimen::None {}),
+                }),
+                ..Default::default()
+            },
+        };
+        assert!(verify_model_file(&recipe(0), &file).contains("recorded class selections match"));
+        assert!(verify_model_file(&recipe(4), &file).contains("outside"));
+        std::fs::write(&file, format!("{text}\n")).unwrap();
+        assert!(verify_model_file(&recipe(0), &file).contains("bytes do not match"));
     }
 }
