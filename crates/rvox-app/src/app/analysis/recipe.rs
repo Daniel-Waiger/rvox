@@ -239,6 +239,7 @@ impl Screen {
             ui.add_enabled_ui(self.task.is_none() && self.offer.is_none(), |ui| {
                 ui.horizontal(|ui| {
                     ui.label("Title");
+                    rvox_ui_help::info_button(ui, "recipe");
                     ui.text_edit_singleline(&mut recipe.title);
                 });
                 ui.push_id(self.editor_revision, |ui| fields::editor(ui, &mut recipe.settings));
