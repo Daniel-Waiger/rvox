@@ -8,7 +8,7 @@ use rvox_core::{
     CancelToken, ClassDef, Dims, FeatureSet, Forest, ForestNode, LEAF, ObjectState, PixelClassifier, ReviewStatus,
     TrainingInfo, Volume, VoxelBox,
 };
-use rvox_count::{CountSettings, Method, ObjectTable, Picker, count_from_labels, load_result, save_result, save_result_in_mask};
+use rvox_count::{CountSettings, Method, ObjectTable, Picker, ResultLabels, count_from_labels, load_result, publish_result_in_mask, save_result, save_result_in_mask};
 use rvox_pick::{Ray, Visibility, WandOptions};
 use rvox_project::{PICKS_NAME, ProjectStore, ResultStatus, StaleReason};
 
@@ -116,6 +116,72 @@ fn classifier_and_pick_results_are_stored() {
     assert!(save_result(&mut store, "zz", &Method::Picks, &settings, &table).is_err());
     std::fs::remove_file(store.resolve_file(&result.objects_file).unwrap()).unwrap();
     assert!(load_result(&store, "b", &settings).is_err());
+}
+
+#[test]
+fn failed_manifest_save_preserves_result_and_retries_one_snapshot() {
+    let (_dir, mut store) = project();
+    let classifier = store.add_classifier(&classifier("c")).unwrap();
+    let method = Method::Classifier(classifier);
+    let settings = settings(None);
+    let mut table = ObjectTable::new(Vec::new(), &settings.rules, "classifier");
+    table.set_counted_class("old");
+    let mut pending = store.stage_result("a").unwrap();
+    std::fs::write(pending.labels_path(), b"old labels").unwrap();
+    let old = publish_result_in_mask(&mut store, &mut pending, &method, &settings, "", &table, ResultLabels::Staged).unwrap();
+    store.set_review("a", ReviewStatus::Reviewed).unwrap();
+    store.save().unwrap();
+    let main = store.folder().join("project.json");
+    let backup = store.folder().join("project.json.bak");
+    let manifest = std::fs::read(&main).unwrap();
+    let backup_manifest = std::fs::read(&backup).unwrap();
+    let old_objects = store.resolve_file(&old.objects_file).unwrap();
+    let old_labels = store.resolve_file(&old.labels_file).unwrap();
+    let old_files = [old_labels, old_objects.clone(), old_objects.with_file_name("summary.json"), old_objects.with_file_name("provenance.json")];
+    let old_bytes = old_files.each_ref().map(|file| std::fs::read(file).unwrap());
+
+    let mut pending = store.stage_result("a").unwrap();
+    table.set_counted_class("new");
+    assert!(publish_result_in_mask(&mut store, &mut pending, &method, &settings, "", &table, ResultLabels::Staged).is_err());
+    std::fs::write(pending.labels_path(), b"new labels").unwrap();
+    store.project_mut().name.clear();
+    assert!(publish_result_in_mask(&mut store, &mut pending, &method, &settings, "", &table, ResultLabels::Staged).is_err());
+    assert!(store.staged_result_folder(&pending).unwrap().is_none());
+    assert_eq!(store.newest_result("a").unwrap().review, ReviewStatus::Reviewed);
+    assert_eq!(std::fs::read(&main).unwrap(), manifest);
+    assert_eq!(std::fs::read(&backup).unwrap(), backup_manifest);
+    assert_eq!(old_files.each_ref().map(|file| std::fs::read(file).unwrap()), old_bytes);
+
+    store.project_mut().name = "demo".into();
+    table.set_counted_class("different request");
+    assert!(publish_result_in_mask(&mut store, &mut pending, &method, &settings, "", &table, ResultLabels::Staged).is_err());
+    table.set_counted_class("new");
+    std::fs::remove_file(pending.labels_path()).unwrap();
+    assert!(publish_result_in_mask(&mut store, &mut pending, &method, &settings, "", &table, ResultLabels::Staged).is_err());
+    std::fs::write(pending.labels_path(), b"new labels").unwrap();
+    let new = publish_result_in_mask(&mut store, &mut pending, &method, &settings, "", &table, ResultLabels::Staged).unwrap();
+    assert_ne!(new.labels_file, old.labels_file);
+    assert_eq!(store.project().results.as_slice(), std::slice::from_ref(&new));
+    assert_eq!(publish_result_in_mask(&mut store, &mut pending, &method, &settings, "", &table, ResultLabels::Staged).unwrap(), new);
+    assert_eq!(std::fs::read(backup).unwrap(), manifest);
+    assert_eq!(old_files.each_ref().map(|file| std::fs::read(file).unwrap()), old_bytes);
+    assert_eq!(ProjectStore::open(store.folder()).unwrap().newest_result("a"), Some(&new));
+
+    // A table-only save of a published result shares its immutable labels by reference.
+    let labels = store.resolve_file(&new.labels_file).unwrap();
+    let mut next = store.stage_result("a").unwrap();
+    let revised = publish_result_in_mask(
+        &mut store,
+        &mut next,
+        &method,
+        &settings,
+        "",
+        &table,
+        ResultLabels::Existing { path: &labels, result: &new },
+    ).unwrap();
+    assert_eq!(revised.labels_file, new.labels_file);
+    assert_ne!(revised.objects_file, new.objects_file);
+    assert_eq!(std::fs::read(labels).unwrap(), b"new labels");
 }
 
 /// 48 voxels of 5 um per side: three bright balls of radius 4 on their own and two that

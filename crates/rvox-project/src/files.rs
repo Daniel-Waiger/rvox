@@ -2,12 +2,44 @@
 
 use crate::time::unix_now;
 use rvox_core::{Error, Result};
+use std::fs::{self, Metadata};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 /// Longest id that [`safe_id`] makes, before a `_2` style suffix.
 const MAX_ID: usize = 64;
+
+pub(crate) fn is_link(metadata: &Metadata) -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
+        metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
+    }
+    #[cfg(not(windows))]
+    {
+        metadata.file_type().is_symlink()
+    }
+}
+
+pub(crate) fn require_directory(path: &Path, metadata: &Metadata) -> Result<()> {
+    if !metadata.is_dir() || is_link(metadata) {
+        return Err(Error::invalid(format!("not a plain project directory: {}", path.display())));
+    }
+    Ok(())
+}
+
+pub(crate) fn directory_exists(path: &Path) -> Result<bool> {
+    match fs::symlink_metadata(path) {
+        Ok(metadata) => {
+            require_directory(path, &metadata)?;
+            Ok(true)
+        }
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(false),
+        Err(e) => Err(Error::io(path, e)),
+    }
+}
 
 /// A text that no other call in this or another running process gives.
 pub(crate) fn unique_token() -> String {

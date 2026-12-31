@@ -104,6 +104,8 @@ The project folder holds these files. Do not change them by hand.
 | `drafts/` | For each scan with work that is not saved: the [draft](#count.draft) of its count. |
 | `count-limits.json` | The limits of the count that you set in this project. |
 
+**Version note.** In the development version after RVox 0.4.0, repeated saves can leave extra result files and need more disk space. Version history and automatic cleanup are not available. Keep the whole project folder and do not prune its files by hand.
+
 The project knows each scan by the place of its files. When you move the files of a scan, use [Relink](#scans.relink).
 
 NOTE: **File** > **Save project...** stores one view of one dataset, including movie settings. It does not store an analysis project or the temporary measurement list. See [Viewing projects](07-menus-and-tools.md#menu.file.save-project). Export measurements to CSV before closing or changing the loaded volume.
@@ -437,6 +439,8 @@ After stopping, open **Run on all...** again and choose **Only scans without a c
 ![The table of all scans after a run: a line with the number of counted scans above the table](img/09/run-all-done.png)
 
 *After a run of all scans. Each scan has a current result, and no count is reviewed.*
+
+**Version note.** In the development version after RVox 0.4.0, count labels are prepared separately and the result is saved after preparation succeeds. When you cancel, unfinished scans keep their previous saved results and finished scans stay saved. A save failure leaves the previous saved result available. Successful replacement still follows the rule below.
 
 CAUTION: A new count replaces the stored result of the scan. The review decisions of the replaced result are lost, and the new count is not reviewed.
 
@@ -1253,6 +1257,8 @@ While a pick tool is on, hold `Space` and drag to turn the view (`Alt` + left dr
 | <a id="count.method"></a>Method line | Says if the table comes from picks, from a classifier version or from the mask, and names the rule of the mask. |
 | <a id="count.legend"></a>Colours | Amber: picked. Pale blue: found. Violet: clump. Grey: rejected. White: selected. Another [palette](07-menus-and-tools.md#menu.view.palette) has other colours. The legend shows them. |
 
+**Version note.** In the development version after RVox 0.4.0, object table CSV exports must go outside the project folder. RVox replaces an existing CSV only after it finishes writing the new one. Count labels are prepared separately from the saved result. Cancellation or a save failure leaves the previous saved result available. A successful save replaces the result as before. **Save result** saves the table on screen and keeps changes to the other table in the draft.
+
 CAUTION: Only **Save result** makes a count a result. Compare uses results only. After a decision in the review, click **Save result** again. Without a project, the program does not keep a count at all.
 
 <a id="count.class-choice"></a>
@@ -1287,7 +1293,7 @@ The program writes the draft after each step: a pick, a search, a decision in th
 | <a id="count.draft.discard"></a>**Discard draft** | Removes the draft after a question. The saved result of the scan shows again. |
 | <a id="count.draft.load"></a>**Load draft** | Shows when objects are on the screen and the scan has a draft too. It drops those objects and shows the draft. This line is at the top of the step, because your new work is not kept until you decide. |
 
-**Save result** stores the count and removes the draft. **Compare**, **Run on all** and the marks of the scan never use a draft as a result.
+**Save result** stores the count. When the draft has no unsaved changes left, RVox removes it. **Compare**, **Run on all** and the marks of the scan never use a draft as a result.
 
 - A draft belongs to the scan as it was loaded. When you load the scan with another decimation, the draft is kept and not shown. New work on that load is then not kept.
 - In a [read-only](#project.lock) project the program writes no draft. It can show one that is there.
@@ -1490,6 +1496,8 @@ Each scan is one specimen and gives one value. Two scans of the same specimen ar
 | <a id="compare.sources"></a>**Where the numbers come from** (under **Advanced**) | The kind of count, the classifier, the counted class, the rules, the filters and the scans. Each exported table holds these lines. |
 
 The choices are above the plot and in the side panel.
+
+**Version note.** In the development version after RVox 0.4.0, comparison CSV exports must go outside the project folder. RVox replaces an existing CSV only after it finishes writing the new one.
 
 <a id="compare.drafts"></a>
 **Drafts.** When a scan has a [draft](#count.draft), a warning above the plot says how many scans have one. The plot and the test use saved results only. An exported table says the same.

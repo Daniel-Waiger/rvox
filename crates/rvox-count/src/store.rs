@@ -1,8 +1,10 @@
 //! Results in the analysis project.
 
 use crate::{CountSettings, ObjectTable};
-use rvox_core::{ClassifierRef, Error, Result, ResultRef};
-use rvox_project::{MASK_NAME, PICKS_NAME, ProjectStore, with_mask};
+use rvox_core::{ClassifierRef, Error, RESULT_SUMMARY_FILE, Result, ResultRef};
+use rvox_project::{MASK_NAME, PICKS_NAME, PendingResult, ProjectStore, ResultLabels, ResultSource, with_mask};
+use std::borrow::Cow;
+use std::fs;
 use std::path::{Path, PathBuf};
 
 /// How the objects of a result were made.
@@ -14,6 +16,59 @@ pub enum Method {
     Picks,
     /// The objects of a mask, without a classifier.
     Mask,
+}
+
+fn method_name(method: &Method) -> Cow<'static, str> {
+    match method {
+        Method::Classifier(c) => Cow::Owned(format!("classifier {} v{}", c.name, c.version)),
+        Method::Picks => Cow::Borrowed(PICKS_NAME),
+        Method::Mask => Cow::Borrowed(MASK_NAME),
+    }
+}
+
+fn save_table(table: &ObjectTable, method: &Method, folder: &Path) -> Result<()> {
+    let mut stored = table.clone();
+    stored.set_method(&method_name(method));
+    stored.save(folder)
+}
+
+fn check_finalized_table(pending: &PendingResult, method: &Method, table: &ObjectTable) -> Result<()> {
+    let objects_path = pending.objects_path();
+    let summary_path = objects_path.with_file_name(RESULT_SUMMARY_FILE);
+    let objects = fs::read_to_string(&objects_path).map_err(|e| Error::io(&objects_path, e))?;
+    let summary = fs::read_to_string(&summary_path).map_err(|e| Error::io(&summary_path, e))?;
+    let mut requested = table.summary().clone();
+    requested.method = method_name(method).into_owned();
+    let requested = serde_json::to_string_pretty(&requested).map_err(|e| Error::other(e.to_string()))?;
+    if summary != requested || objects != rvox_objects::objects_to_csv(table.objects()) {
+        return Err(Error::invalid("the staged object table does not match this save; stage the updated count again"));
+    }
+    Ok(())
+}
+
+/// Save a count and its project entry in one publication. Retry with the same handle and
+/// count snapshot if publication fails.
+pub fn publish_result_in_mask(
+    store: &mut ProjectStore,
+    pending: &mut PendingResult,
+    method: &Method,
+    settings: &CountSettings,
+    mask: &str,
+    table: &ObjectTable,
+    labels: ResultLabels<'_>,
+) -> Result<ResultRef> {
+    if let Some(folder) = store.staged_result_folder(pending)? {
+        save_table(table, method, folder)?;
+    } else {
+        check_finalized_table(pending, method, table)?;
+    }
+    let source = match method {
+        Method::Classifier(c) => ResultSource::Classifier(c),
+        Method::Picks => ResultSource::Picks,
+        Method::Mask => ResultSource::Mask,
+    };
+    let rules = with_mask(&settings.text(), mask);
+    store.publish_result(pending, source, &rules, table.review_status(), labels)
 }
 
 /// The folder of a result: where its object table lies.
@@ -52,14 +107,12 @@ pub fn save_result_in_mask(
     table: &ObjectTable,
 ) -> Result<ResultRef> {
     let text = with_mask(&settings.text(), mask);
-    let (mut result, name) = match method {
-        Method::Classifier(c) => (store.begin_result(scan, c, &text)?, format!("classifier {} v{}", c.name, c.version)),
-        Method::Picks => (store.begin_pick_result(scan, &text)?, PICKS_NAME.to_string()),
-        Method::Mask => (store.begin_mask_result(scan, &text)?, MASK_NAME.to_string()),
+    let mut result = match method {
+        Method::Classifier(c) => store.begin_result(scan, c, &text)?,
+        Method::Picks => store.begin_pick_result(scan, &text)?,
+        Method::Mask => store.begin_mask_result(scan, &text)?,
     };
-    let mut stored = table.clone();
-    stored.set_method(&name);
-    stored.save(&result_folder(store, &result)?)?;
+    save_table(table, method, &result_folder(store, &result)?)?;
     result.review = table.review_status();
     store.commit_result(result.clone())?;
     Ok(result)

@@ -35,7 +35,7 @@ use rvox_core::{
     Block, CancelToken, ClassDef, Dims, FeatureKind, FeatureSet, FeatureSpec, Forest, ForestNode, LEAF, ObjectState,
     PixelClassifier, ReviewStatus, TrainingInfo, Volume, VoxelBox,
 };
-use rvox_count::{CountSettings, Method, count_from_labels, save_result};
+use rvox_count::{CountSettings, Method, ResultLabels, count_from_labels, publish_result_in_mask};
 use rvox_labels::DenseWriter;
 use rvox_workspace::Workspace;
 use std::path::{Path, PathBuf};
@@ -196,7 +196,8 @@ fn save_picked(w: &mut Workspace, folder: &Path, id: &str, data: Vec<u8>, cancel
     let volume = Volume::from_u8(Dims::new(N, N, N), [VOXEL_UM; 3], data)?;
     let counted = count_from_labels(&labels, &volume, &settings, cancel, None)?;
     std::fs::remove_file(&labels).context("remove the labels of a picked count")?;
-    save_result(w.store_mut(), id, &Method::Picks, &settings, &counted.table)?;
+    let mut pending = w.store().stage_result(id)?;
+    publish_result_in_mask(w.store_mut(), &mut pending, &Method::Picks, &settings, "", &counted.table, ResultLabels::Absent)?;
     Ok(counted.table.summary().total)
 }
 
@@ -263,8 +264,8 @@ pub fn run(args: impl Iterator<Item = std::ffi::OsString>) -> anyhow::Result<()>
 
         let old_rules = older && i == OLDER_SCAN;
         let settings = settings(if old_rules { DIAMETER_UM + 3.0 } else { DIAMETER_UM });
-        let result = w.store_mut().begin_result(&id, &classifier, &settings.text())?;
-        let labels = w.store().resolve_file(&result.labels_file)?;
+        let mut pending = w.store().stage_result(&id)?;
+        let labels = pending.labels_path();
         write_labels(&labels, &data)?;
         let volume = Volume::from_u8(Dims::new(N, N, N), [VOXEL_UM; 3], data)?;
         let mut counted = count_from_labels(&labels, &volume, &settings, &cancel, None)?;
@@ -275,7 +276,9 @@ pub fn run(args: impl Iterator<Item = std::ffi::OsString>) -> anyhow::Result<()>
                 counted.table.set_state(object, ObjectState::Accepted);
             }
         }
-        save_result(w.store_mut(), &id, &Method::Classifier(classifier.clone()), &settings, &counted.table)?;
+        publish_result_in_mask(
+            w.store_mut(), &mut pending, &Method::Classifier(classifier.clone()), &settings, "", &counted.table, ResultLabels::Staged,
+        )?;
         // A table with no doubtful object counts as reviewed; here only some are.
         let review = if reviewed { ReviewStatus::Reviewed } else { ReviewStatus::NotStarted };
         w.store_mut().set_review(&id, review)?;

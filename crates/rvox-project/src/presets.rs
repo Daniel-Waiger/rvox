@@ -1,9 +1,9 @@
 //! Versioned project presets stored as portable recipe documents.
 
-use crate::files::{is_safe_id, safe_id};
+use crate::files::{directory_exists, is_link, is_safe_id, require_directory, safe_id};
 use crate::store::ProjectStore;
 use rvox_core::{Error, Result};
-use std::fs::{self, File, Metadata};
+use std::fs::{self, File};
 use std::io::{ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
 use tempfile::{NamedTempFile, TempPath};
@@ -11,37 +11,6 @@ use tempfile::{NamedTempFile, TempPath};
 const RECIPES: &str = "recipes";
 const EXTENSION: &str = ".rvoxrecipe.json";
 const MAX_BYTES: usize = 1024 * 1024;
-
-fn is_link(metadata: &Metadata) -> bool {
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::MetadataExt;
-        const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
-        metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
-    }
-    #[cfg(not(windows))]
-    {
-        metadata.file_type().is_symlink()
-    }
-}
-
-fn require_directory(path: &Path, metadata: &Metadata) -> Result<()> {
-    if !metadata.is_dir() || is_link(metadata) {
-        return Err(Error::invalid(format!("not a plain project directory: {}", path.display())));
-    }
-    Ok(())
-}
-
-fn directory_exists(path: &Path) -> Result<bool> {
-    match fs::symlink_metadata(path) {
-        Ok(metadata) => {
-            require_directory(path, &metadata)?;
-            Ok(true)
-        }
-        Err(e) if e.kind() == ErrorKind::NotFound => Ok(false),
-        Err(e) => Err(Error::io(path, e)),
-    }
-}
 
 fn check_size(bytes: u64) -> Result<()> {
     if bytes > MAX_BYTES as u64 {
