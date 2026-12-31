@@ -613,13 +613,15 @@ pub(crate) const ALL: &[Topic] = &[
     t("count.review.checked", "I checked this count", "You looked at the count and it is right. The count is then reviewed."),
     t("count.review.method", "Show method", "See how the saved result for this scan was made and its saved review state."),
     t("count.review.recipe", "Create recipe...", "Start a recipe from the recorded settings of this saved result."),
+    t("count.table.row", "Object", "Show this object in the views."),
+    t("count.table.sort", "Sort", "Sort the table by this column. Click again to turn the order."),
+    // ---------------------------------------------------------- analysis recipe
+    t("recipe", "Analysis recipe", "Inspect, edit and export settings for an analysis method."),
     t("recipe.export-json", "Export recipe or template", "Write the recipe to an .rvoxrecipe.json file. A template keeps any unknown settings."),
     t("recipe.export-methods", "Export methods...", "Write a readable Methods text from these recipe settings."),
     t("recipe.fill", "Use current settings for missing fields...", "Preview and select current settings for unknown recipe fields."),
     t("recipe.model-check", "Check exact local model", "Check the original bytes of the exact classifier registered in this project."),
     t("recipe.model-file", "Check model file...", "Verify the original classifier JSON file by its exact version and content."),
-    t("count.table.row", "Object", "Show this object in the views."),
-    t("count.table.sort", "Sort", "Sort the table by this column. Click again to turn the order."),
     // ----------------------------------------------- prediction in the 3D view
     t("predict", "Prediction in 3D", "Show the class of every voxel in the 3-D view, and export it."),
     t("predict.show", "Show in 3D", "Colour the 3-D view with the classes. The program makes the prediction when there is none."),

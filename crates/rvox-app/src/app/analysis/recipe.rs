@@ -179,7 +179,7 @@ impl Screen {
         self.poll_file_task();
         let Some(recipe) = &mut self.editor else {
             if let Some(note) = &self.notice {
-                let response = egui::Modal::new(egui::Id::new("recipe_file_notice")).show(ctx, |ui| {
+                let response = egui::Modal::new(egui::Id::unique("recipe_file_notice")).show(ctx, |ui| {
                     ui.label(note);
                     ui.button("Close").clicked()
                 });

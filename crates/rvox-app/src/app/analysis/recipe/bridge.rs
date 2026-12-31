@@ -3,7 +3,7 @@
 use super::{Action, Screen};
 use crate::app::RvoxApp;
 use crate::app::analysis::{class_indices, count};
-use rvox_core::{Decimation, LoadQuality};
+use rvox_core::{Decimation, LoadQuality, MaskRule};
 use rvox_count::ShellSide;
 use rvox_count::recipe::{DecimationPolicy, MaskPolicy, ModelPin, Recipe, RecipeSettings, RecipeSource, Sampling, Shell, Specimen};
 use rvox_ui_help::tip;
@@ -80,11 +80,9 @@ pub(in crate::app::analysis) fn windows(app: &mut RvoxApp, ctx: &egui::Context) 
 
 fn current_settings(app: &RvoxApp) -> RecipeSettings {
     let load = &app.state.settings.load_options;
-    let recorded_mask = app.analysis.mask.recipe_rule().or_else(|| app.analysis.workspace.as_ref()?.store().project().mask);
-    let mask = match recorded_mask {
-        Some(rule) => MaskPolicy::from_project_mask(rule).ok(),
-        None => Some(MaskPolicy::Unmasked {}),
-    };
+    let volume = app.state.volume.as_ref().filter(|_| !app.state.preview_only && !app.state.is_loading());
+    let active_mask = volume.and_then(|_| app.analysis.mask.recipe_rule());
+    let mask = live_mask_policy(volume.is_some(), active_mask);
     let count = app.analysis.settings;
     let source = match count::classifier_for_count(&app.analysis) {
         Some((active, reference)) => {
@@ -105,7 +103,7 @@ fn current_settings(app: &RvoxApp) -> RecipeSettings {
                 }),
             })
         }
-        None if recorded_mask.is_some() => Some(RecipeSource::Mask {}),
+        None if active_mask.is_some() => Some(RecipeSource::Mask {}),
         None => None,
     };
     RecipeSettings {
@@ -118,10 +116,20 @@ fn current_settings(app: &RvoxApp) -> RecipeSettings {
             LoadQuality::Best => Sampling::Best,
         }),
         crop: Some(load.roi.into()),
-        intensity: app.state.volume.as_ref().filter(|_| !app.state.preview_only && !app.state.is_loading()).map(|v| v.voxel_type().into()),
+        intensity: volume.map(|v| v.voxel_type().into()),
         mask,
         source,
         count: count.map_or_else(Default::default, Into::into),
+    }
+}
+
+fn live_mask_policy(loaded: bool, active: Option<MaskRule>) -> Option<MaskPolicy> {
+    if !loaded {
+        return None;
+    }
+    match active {
+        Some(rule) => MaskPolicy::from_project_mask(rule).ok(),
+        None => Some(MaskPolicy::Unmasked {}),
     }
 }
 
@@ -168,5 +176,31 @@ pub(super) fn verify_model_file(recipe: &Recipe, path: &Path) -> String {
         "The exact local model and recorded class selections match.".into()
     } else {
         "The exact local model matches. Complete the class selections in Count source.".into()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rvox_core::{ForEachScan, Keep, ThresholdMethod, ThresholdRule};
+    use rvox_count::recipe::{ThresholdLimits, ThresholdPolicy};
+
+    #[test]
+    fn live_recipe_captures_only_the_mask_in_force_on_the_loaded_scan() {
+        let active = MaskRule {
+            rule: ThresholdRule::auto(ThresholdMethod::Otsu, Keep::Above),
+            each: ForEachScan::SameNumbers,
+            lower: 95,
+            upper: 255,
+        };
+        assert_eq!(live_mask_policy(false, Some(active)), None);
+        assert_eq!(live_mask_policy(true, None), Some(MaskPolicy::Unmasked {}));
+        assert!(matches!(
+            live_mask_policy(true, Some(active)),
+            Some(MaskPolicy::Threshold {
+                threshold: ThresholdPolicy::FrozenAuto { samples: ThresholdLimits::Above { lower: 95 }, .. },
+                ..
+            })
+        ));
     }
 }
