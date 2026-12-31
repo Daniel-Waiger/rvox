@@ -9,6 +9,7 @@ The pictures in this chapter do not show the example dataset. They show a synthe
 - [The Analysis tab](#analysis)
 - [What an analysis project is](#project)
 - [The Project menu](#menu.project)
+- [Analysis recipes](#recipe)
 - [Make a project](#project.new.create)
 - [Two programs on one project](#project.lock)
 - [The project line and the groups](#project.info)
@@ -137,6 +138,19 @@ Use a separate copy of the project when testing an older RVox version.
 | <a id="menu.project.blind"></a>**Hide group names** | See [Hide the group names](#scans.blind). |
 
 A scan gets the name of its folder or file. A scan that is in the project already is not added again.
+
+<a id="recipe"></a>
+## Analysis recipes
+
+**Version note.** Recipes are in the development version after RVox 0.4.0.
+
+A recipe records analysis settings in a `.rvoxrecipe.json` file. It does not embed scan data or a trained classifier file. Use **Project** > <a id="menu.project.recipe-new"></a>**New recipe from current settings...** to start from the current settings, or **Project** > <a id="menu.project.recipe-open"></a>**Open recipe...** to edit a saved recipe. From **Review** > **Show method**, <a id="count.review.recipe"></a>**Create recipe...** starts from the saved result. Historical records can leave fields unknown.
+
+The editor lists missing fields. Enter values you know, or use <a id="recipe.fill"></a>**Use current settings for missing fields...** to review and accept proposed values. A recipe with missing fields is a template. <a id="recipe.export-json"></a>**Export template...** saves it with the unknowns. Once complete, **Export recipe...** saves the recipe. The title can be changed independently of the settings.
+
+For a classifier recipe, <a id="recipe.model-check"></a>**Check exact local model** checks for the recorded model. <a id="recipe.model-file"></a>**Check model file...** checks a selected file against the recorded identity and version. It does not import the model. A mask-only recipe needs no classifier.
+
+<a id="recipe.export-methods"></a>**Export methods...** writes a readable text description of the recipe. Review its unknowns and settings before using it. A recipe describes settings and does not apply them or replay an analysis.
 
 <a id="project.new.create"></a>
 ## Make a project
