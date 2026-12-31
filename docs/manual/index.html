@@ -408,8 +408,9 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <ul>
 <li>Slice files: BMP, TIFF, PNG and JPEG files with a number at the end of the name, for example <code>name_rec00000380.bmp</code>. A stack needs at least 2 files.</li>
 <li>Volume files: NRRD (<code>.nrrd</code>, <code>.nhdr</code>), MetaImage (<code>.mhd</code>, <code>.mha</code>) and raw files (<code>.raw</code>, <code>.vol</code>). A TIFF file with more than one page also counts as a volume file.</li>
-<li>Projects: a <code>.json</code> file that you saved with <strong>File</strong> &gt; <strong>Save project...</strong>.</li>
+<li>Viewing projects: a <code>.rvox.json</code> file that you saved with <strong>File</strong> &gt; <strong>Save project...</strong>.</li>
 </ul>
+<p>For a movie or a view of one dataset, use <strong>File</strong> &gt; <strong>Save project...</strong>. It saves the view and movie settings in one <code>.rvox.json</code> file. For a study with several scans, groups, classifiers and counts, use <strong>Project</strong> &gt; <strong>New project...</strong>. It makes an analysis project folder with the extension .rvoxproj. Neither format copies the scan data or keeps the temporary measurement list. Export measurements to CSV before closing or changing the loaded volume. See <a href="#menu.file.save-project">Viewing projects</a> and <a href="#project">Analysis projects</a>.</p>
 <p>The program does these things when it looks at a folder:</p>
 <ul>
 <li>It sorts the slice files by the number at the end of the name.</li>
@@ -4762,11 +4763,11 @@ Click <strong>All</strong> for one table with all measurements. Click <strong>By
 </tr>
 <tr>
 <td><a id="menu.file.open-project"></a><strong>Open project...</strong></td>
-<td>Opens a project file.</td>
+<td>Opens a viewing project file. For an analysis folder use <strong>Project</strong> &gt; <strong>Open project...</strong>.</td>
 </tr>
 <tr>
 <td><a id="menu.file.save-project"></a><strong>Save project...</strong></td>
-<td>Saves a project file.</td>
+<td>Saves a viewing project file. See also <a href="#project">analysis projects</a>.</td>
 </tr>
 <tr>
 <td><a id="menu.file.export-screenshot"></a><strong>Export screenshot...</strong></td>
@@ -4813,7 +4814,8 @@ Click <strong>All</strong> for one table with all measurements. Click <strong>By
 <p class="caution"><strong>CAUTION:</strong> Export the measurements to a CSV file before you close the program. The project does not keep them. See <a href="#chapter-06">Measure</a>.</p>
 <p>To save a project, click <strong>Save project...</strong>, choose a name and click <strong>Save</strong>. To open one, click <strong>Open project...</strong>, or drop the <code>.json</code> file on the window, or start <code>rvox project.rvox.json</code>. The program restores the settings and then loads the dataset again, with your view.</p>
 <p>The project also stores the path of the dataset relative to the project file. When the data or the project moved, the program tries the stored path first. If it is not there, the program tries the relative path next to the project file. If both fail, the program shows "Could not open the dataset" and keeps your settings. Open the dataset by hand then.</p>
-<p>A project of a newer program version still opens. Fields that the program does not know are ignored. Fields that are missing get default values.</p>
+<p>To move a viewing project, copy the <code>.rvox.json</code> file and the dataset, including its scanner log when present. Keep their relative locations if you can. Check the voxel size and loaded decimation in <a href="#dataset">Dataset</a> after opening. <strong>Auto</strong> can choose a different grid on another computer.</p>
+<p>A project of a newer program version still opens. Fields that the program does not know are ignored. Fields that are missing get default values. Use a separate project copy when testing an older RVox version.</p>
 <h3 id="export-volume">Export volume</h3>
 <p class="short"><strong>In short:</strong> <strong>Export volume</strong> saves the loaded volume as a new file in a format that other programs read.</p>
 <p><strong>Details</strong></p>
@@ -7527,7 +7529,15 @@ From cache:   yes
 </tbody>
 </table>
 <p>The project knows each scan by the place of its files. When you move the files of a scan, use <a href="#scans.relink">Relink</a>.</p>
-<p class="note"><strong>NOTE:</strong> <strong>File</strong> &gt; <strong>Save project...</strong> is a different thing. It stores one view of one dataset (see <a href="#menu.file">File menu</a>). Use the <strong>Project</strong> menu for an analysis project.</p>
+<p class="note"><strong>NOTE:</strong> <strong>File</strong> &gt; <strong>Save project...</strong> stores one view of one dataset, including movie settings. It does not store an analysis project or the temporary measurement list. See <a href="#menu.file.save-project">Viewing projects</a>. Export measurements to CSV before closing or changing the loaded volume.</p>
+<h3 id="move-a-study">Move a study</h3>
+<ol>
+<li>Close the project in RVox. Copy the whole <code>.rvoxproj</code> folder and all scan data, including scanner logs and any companion files needed by volume files. The scans are outside the project folder. Keep their relative locations if you can.</li>
+<li>On the other computer, choose <strong>Project</strong> &gt; <strong>Open project...</strong> and select the analysis folder. Do not open its internal <code>project.json</code> with <strong>File</strong> &gt; <strong>Open project...</strong>.</li>
+<li>In <strong>All scans</strong>, use <strong>Relink...</strong> for each scan whose source is moved or changed and select its files again. Check the source state and open each scan.</li>
+<li>Check <strong>Voxel µm</strong> in <strong>All scans</strong> and <strong>Its voxel size</strong> in the project line. Set the full-resolution voxel size when the files do not give it. In <a href="#dataset">Dataset</a>, check the loaded voxel size and <strong>Decimation</strong> before counting. <strong>Auto</strong> can choose a different grid on another computer. Use <strong>Load options...</strong> and <strong>Reload with these options</strong> to select the intended step.</li>
+</ol>
+<p>Use a separate copy of the project when testing an older RVox version.</p>
 <p><a id="menu.project"></a></p>
 <h2 id="the-project-menu">The Project menu</h2>
 <p class="short"><strong>In short:</strong> <strong>Project</strong> makes, opens and closes an analysis project, and adds scans to it.</p>
@@ -7986,7 +7996,7 @@ In the read-only mode the project line shows <strong>Read-only: nothing can be c
 </tr>
 <tr>
 <td><a id="scans.run-all"></a><strong>Run on all...</strong></td>
-<td>Counts the scans of the project with the classifier in use. See <a href="#run-on-all">Run on all</a>.</td>
+<td>Counts the scans with the classifier in use or from the mask alone. See <a href="#run-on-all">Run on all</a>.</td>
 </tr>
 <tr>
 <td><a id="scans.search"></a><strong>Search scans</strong></td>
@@ -8110,6 +8120,7 @@ A line below the table names the class that the shown results counted.</p>
 </tr>
 </tbody>
 </table>
+<p>After stopping, open <strong>Run on all...</strong> again and choose <strong>Only scans without a current result</strong> to continue. Finished scans with current results are skipped. Scans with older results are counted again.</p>
 <p><img alt="The table of all scans after a run: a line with the number of counted scans above the table" src="img/09/run-all-done.png"></p>
 <p><em>After a run of all scans. Each scan has a current result, and no count is reviewed.</em></p>
 <p class="caution"><strong>CAUTION:</strong> A new count replaces the stored result of the scan. The review decisions of the replaced result are lost, and the new count is not reviewed.</p>
@@ -9565,6 +9576,10 @@ Select <strong>Removed only</strong> to hide the groups that stay. Check the oth
 </thead>
 <tbody>
 <tr>
+<td><a id="count.review.method"></a><strong>Show method</strong></td>
+<td>Opens a read-only summary of the saved result for the open project scan. It is available when that scan has a saved result.</td>
+</tr>
+<tr>
 <td><a id="count.review.row"></a>Row of the queue</td>
 <td>Number, class, diameter and confidence (0 to 1). The least certain object is first.</td>
 </tr>
@@ -9598,6 +9613,8 @@ Select <strong>Removed only</strong> to hide the groups that stay. Check the oth
 </tr>
 </tbody>
 </table>
+<p><strong>Version note.</strong> <strong>Show method</strong> is in the development version after RVox 0.4.0. It opens <strong>Saved result method</strong> and shows the recorded source, count method and saved review state. The dialog describes the saved result even when unsaved work or a draft is visible. The live Review table can reflect current limits while the dialog reports saved settings. Click <strong>Save result</strong> to keep review changes.</p>
+<p>The dialog says <strong>Unknown</strong> where the saved record does not establish a value. Current archives do not establish the loaded grid, spacing, step or crop. The recorded source voxel size can be a placeholder, so its calibration status is also <strong>Unknown</strong>. Automatic threshold values can be unavailable. Check these details from your records before using the summary as a method description.</p>
 <p>A count is <strong>reviewed</strong> when no object waits and you decided about at least one object, or you selected <strong>I checked this count</strong>. A picked object counts as decided.</p>
 <p class="note"><strong>NOTE:</strong> The mark <strong>I checked this count</strong> goes away when you change the size limits or add or remove objects, because the count is then another one. Click <strong>Save result</strong> to keep the mark.</p>
 <p><a id="compare.step"></a>

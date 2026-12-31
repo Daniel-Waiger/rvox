@@ -105,7 +105,16 @@ The project folder holds these files. Do not change them by hand.
 
 The project knows each scan by the place of its files. When you move the files of a scan, use [Relink](#scans.relink).
 
-NOTE: **File** > **Save project...** is a different thing. It stores one view of one dataset (see [File menu](07-menus-and-tools.md#menu.file)). Use the **Project** menu for an analysis project.
+NOTE: **File** > **Save project...** stores one view of one dataset, including movie settings. It does not store an analysis project or the temporary measurement list. See [Viewing projects](07-menus-and-tools.md#menu.file.save-project). Export measurements to CSV before closing or changing the loaded volume.
+
+### Move a study
+
+1. Close the project in RVox. Copy the whole `.rvoxproj` folder and all scan data, including scanner logs and any companion files needed by volume files. The scans are outside the project folder. Keep their relative locations if you can.
+2. On the other computer, choose **Project** > **Open project...** and select the analysis folder. Do not open its internal `project.json` with **File** > **Open project...**.
+3. In **All scans**, use **Relink...** for each scan whose source is moved or changed and select its files again. Check the source state and open each scan.
+4. Check **Voxel µm** in **All scans** and **Its voxel size** in the project line. Set the full-resolution voxel size when the files do not give it. In [Dataset](01-get-started.md#dataset), check the loaded voxel size and **Decimation** before counting. **Auto** can choose a different grid on another computer. Use **Load options...** and **Reload with these options** to select the intended step.
+
+Use a separate copy of the project when testing an older RVox version.
 
 <a id="menu.project"></a>
 ## The Project menu
@@ -362,7 +371,7 @@ Click a scan name to open the scan. Then open the step that you want to work on.
 |---|---|
 | <a id="scans.add"></a>**Add scans...** | Adds scan folders. |
 | <a id="scans.add-factor"></a>**Add factor...** | Opens the window **Groups and factors**. |
-| <a id="scans.run-all"></a>**Run on all...** | Counts the scans of the project with the classifier in use. See [Run on all](#run-on-all). |
+| <a id="scans.run-all"></a>**Run on all...** | Counts the scans with the classifier in use or from the mask alone. See [Run on all](#run-on-all). |
 | <a id="scans.search"></a>**Search scans** | Shows only the scans whose name or group has the words that you type. |
 
 | Column | Meaning |
@@ -406,6 +415,8 @@ It needs the smallest object of the project, and a saved classifier in use or a 
 | <a id="scans.run-all.cancel"></a>**Cancel** (window) | Closes the window. Nothing is counted. |
 | <a id="scans.run-all.stop"></a>**Cancel** (progress) | Stops the run. The scans that are finished stay saved. |
 | <a id="scans.run-all.close"></a>**Close** | Takes away the lines about the last run. |
+
+After stopping, open **Run on all...** again and choose **Only scans without a current result** to continue. Finished scans with current results are skipped. Scans with older results are counted again.
 
 ![The table of all scans after a run: a line with the number of counted scans above the table](img/09/run-all-done.png)
 
@@ -1417,6 +1428,7 @@ The voxels of a classifier count are made again from the classes of the count, s
 
 | Control | Function |
 |---|---|
+| <a id="count.review.method"></a>**Show method** | Opens a read-only summary of the saved result for the open project scan. It is available when that scan has a saved result. |
 | <a id="count.review.row"></a>Row of the queue | Number, class, diameter and confidence (0 to 1). The least certain object is first. |
 | <a id="count.review.accept"></a>**Accept (A)** | The class and the count are right. |
 | <a id="count.review.reject"></a>**Reject (R)** | The object does not count. |
@@ -1425,6 +1437,10 @@ The voxels of a classifier count are made again from the classes of the count, s
 | <a id="count.review.checked"></a>**I checked this count** | Shows when no object waits and you decided about no object. Select it when you looked at the count and it is right. |
 | <a id="count.table.row"></a>**id** (table **All objects**) | Shows the object in the 3D view and on the slice images. |
 | <a id="count.table.sort"></a>Column header | Sorts the table. A second click turns the order. |
+
+**Version note.** **Show method** is in the development version after RVox 0.4.0. It opens **Saved result method** and shows the recorded source, count method and saved review state. The dialog describes the saved result even when unsaved work or a draft is visible. The live Review table can reflect current limits while the dialog reports saved settings. Click **Save result** to keep review changes.
+
+The dialog says **Unknown** where the saved record does not establish a value. Current archives do not establish the loaded grid, spacing, step or crop. The recorded source voxel size can be a placeholder, so its calibration status is also **Unknown**. Automatic threshold values can be unavailable. Check these details from your records before using the summary as a method description.
 
 A count is **reviewed** when no object waits and you decided about at least one object, or you selected **I checked this count**. A picked object counts as decided.
 

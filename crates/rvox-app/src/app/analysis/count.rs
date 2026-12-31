@@ -8,6 +8,7 @@ pub(super) mod job;
 mod overlay;
 mod draft;
 mod export;
+mod method;
 
 use super::super::RvoxApp;
 use super::{class_indices, missing_class_words};
@@ -18,7 +19,7 @@ use job::{CountInput, CountOutput, CountProgress, Outcome, PickDone, PickInput, 
 use overlay::{Item, Signature};
 use rvox_core::{
     BlockU8, CLASS_CLUMP, CLASS_DEBRIS, CLASS_ELONGATED, CLASS_PARTICLE, CancelToken, ClassifierRef, ObjectRecord,
-    ObjectState, PixelClassifier, Progress, TfLut, VoxelBox,
+    ObjectState, PixelClassifier, Progress, ResultRef, TfLut, VoxelBox,
 };
 use rvox_count::{
     CountLimits, CountSettings, Method, OVERLAY_CLUMP, OVERLAY_FOUND, OVERLAY_OUTSIDE, OVERLAY_PICKED, OVERLAY_REJECTED,
@@ -65,6 +66,8 @@ enum Shown {
 /// A table that does not come from the live picker.
 struct Other {
     table: ObjectTable,
+    /// Saved result behind this table, even while the picker table is shown.
+    saved_result: Option<ResultRef>,
     /// The label file of a classifier result, when it exists and fits the loaded volume.
     labels: Option<PathBuf>,
     /// The label file is a temporary one of this program: delete it with the table.
@@ -200,6 +203,7 @@ struct CountJob {
 
 struct LoadJob {
     rx: Receiver<rvox_core::Result<ObjectTable>>,
+    result: ResultRef,
     method: Method,
     labels: Option<PathBuf>,
     surface: Surface,
@@ -274,6 +278,8 @@ pub(in crate::app) struct Screen {
     /// Seed voxel of every picker object: object `id` has `keys[id - 1]`.
     keys: Vec<[u32; 3]>,
     picks: Option<ObjectTable>,
+    /// Saved result behind the live picker's table, including its subsequent edits.
+    picks_result: Option<ResultRef>,
     other: Option<Other>,
     shown: Shown,
     selected: Option<u32>,
@@ -281,6 +287,7 @@ pub(in crate::app) struct Screen {
     loading: Option<LoadJob>,
     /// Scan and volume that the stored result was looked for.
     seen_scan: Option<(Option<String>, u64)>,
+    method_dialog: Option<method::Dialog>,
     exporting: Option<Receiver<Option<Result<PathBuf, String>>>>,
     /// There are objects or decisions that are not saved in a project.
     unsaved: bool,
@@ -337,6 +344,13 @@ impl Screen {
         match self.shown {
             Shown::Picks => self.picks.as_ref(),
             Shown::Other => self.other.as_ref().map(|o| &o.table),
+        }
+    }
+
+    fn displayed_result(&self) -> Option<&ResultRef> {
+        match self.shown {
+            Shown::Picks => self.picks_result.as_ref(),
+            Shown::Other => self.other.as_ref()?.saved_result.as_ref(),
         }
     }
 
@@ -492,6 +506,7 @@ impl Screen {
     fn show(&mut self, shown: Shown) {
         if self.shown != shown {
             self.shown = shown;
+            self.method_dialog = None;
             self.selected = None;
             self.draw.remake = true;
         }
@@ -769,6 +784,9 @@ fn rebuild_picks(app: &mut RvoxApp, mut records: Vec<ObjectRecord>, keys: Vec<[u
     };
     let s = &mut app.analysis.count;
     s.picks = table;
+    if s.picks.is_none() {
+        s.picks_result = None;
+    }
     s.keys = keys;
     s.edits += 1;
     if s.picks.is_some() {
@@ -1092,6 +1110,7 @@ fn finish_count(app: &mut RvoxApp, done: CountJob, result: rvox_core::Result<Cou
     let mut table = result.table;
     let s = &mut app.analysis.count;
     let (mut temp, mut decided) = (done.temp, Decided::new());
+    let mut saved_result = None;
     if done.recount.is_some()
         && let Some(old) = &mut s.other
     {
@@ -1103,6 +1122,7 @@ fn finish_count(app: &mut RvoxApp, done: CountJob, result: rvox_core::Result<Cou
         // The label file stays with the new table, and so do the decisions of the user.
         temp = old.temp;
         old.temp = false;
+        saved_result = old.saved_result.take();
         decided = std::mem::take(&mut old.decided);
         note_decisions(&mut decided, &old.table);
         apply_decisions(&mut table, &decided);
@@ -1117,6 +1137,7 @@ fn finish_count(app: &mut RvoxApp, done: CountJob, result: rvox_core::Result<Cou
     let left_out = result.dropped.len();
     s.other = Some(Other {
         table,
+        saved_result,
         labels,
         temp,
         particle: settings.particle_class + 1,
@@ -1132,6 +1153,7 @@ fn finish_count(app: &mut RvoxApp, done: CountJob, result: rvox_core::Result<Cou
     });
     s.edits += 1;
     s.show(Shown::Other);
+    s.method_dialog = None;
     s.draw.remake = true;
     s.unsaved = true;
     s.selected = None;
@@ -1227,7 +1249,7 @@ fn start_load(app: &mut RvoxApp, ctx: &egui::Context) {
         let _ = tx.send(table);
         ctx.request_repaint();
     });
-    app.analysis.count.loading = Some(LoadJob { rx, method, labels, surface, particle, mask });
+    app.analysis.count.loading = Some(LoadJob { rx, result: result.clone(), method, labels, surface, particle, mask });
 }
 
 fn finish_load(app: &mut RvoxApp, done: LoadJob, result: rvox_core::Result<ObjectTable>) {
@@ -1260,6 +1282,7 @@ fn finish_load(app: &mut RvoxApp, done: LoadJob, result: rvox_core::Result<Objec
     let s = &mut app.analysis.count;
     s.other = Some(Other {
         table,
+        saved_result: Some(done.result),
         labels,
         temp: false,
         particle,
@@ -1274,6 +1297,7 @@ fn finish_load(app: &mut RvoxApp, done: LoadJob, result: rvox_core::Result<Objec
         decided: Decided::new(),
     });
     s.show(Shown::Other);
+    s.method_dialog = None;
     s.draw.remake = true;
     s.unsaved = false;
     s.refresh();
@@ -1324,19 +1348,22 @@ fn save(app: &mut RvoxApp) {
         Ok(result)
     });
     match saved {
-        Ok(_) => {
+        Ok(result) => {
             let total = s.table().map_or(0, |t| t.summary().total);
             // The result holds the work now: the draft goes away.
             s.unsaved = false;
+            s.method_dialog = None;
             s.edits += 1;
-            if let Some(o) = &mut s.other {
-                o.changed = false;
-            }
-            // A count of a classifier that was saved after it ran now belongs to that version.
-            if s.shown == Shown::Other
-                && let Some(o) = &mut s.other
-            {
-                o.method = Some(method);
+            match s.shown {
+                Shown::Picks => s.picks_result = Some(result),
+                Shown::Other => {
+                    if let Some(o) = &mut s.other {
+                        o.saved_result = Some(result);
+                        o.changed = false;
+                        // A classifier saved after it ran now belongs to that version.
+                        o.method = Some(method);
+                    }
+                }
             }
             let name = w.display_name(&scan);
             app.analysis.touch();
@@ -1459,7 +1486,9 @@ pub(in crate::app) fn on_volume(app: &mut RvoxApp) {
     s.draft = Default::default();
     s.picker = Picker::new();
     s.picks = None;
+    s.picks_result = None;
     s.other = None;
+    s.method_dialog = None;
     s.keys.clear();
     s.history.clear();
     s.counts = (0, 0);
@@ -2303,6 +2332,7 @@ fn keep_limits(app: &mut RvoxApp) {
 
 /// The step Review.
 pub(super) fn review_step(app: &mut RvoxApp, ui: &mut egui::Ui) {
+    method::control(app, ui);
     if !check_ready(app, ui) {
         return;
     }
@@ -2386,6 +2416,7 @@ pub(in crate::app) fn flush_draft(app: &mut RvoxApp) {
 
 /// Dialogs.
 pub(in crate::app) fn windows(app: &mut RvoxApp, ctx: &egui::Context) {
+    method::window(app, ctx);
     export::windows(app, ctx);
 }
 
