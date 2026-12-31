@@ -321,14 +321,15 @@ pub(super) fn control(app: &mut RvoxApp, ui: &mut egui::Ui) {
     };
     let count = &app.analysis.count;
     let store = workspace.store();
-    let available = count.displayed_result.is_some() || store.newest_result(scan).is_some();
+    let displayed = count.displayed_result();
+    let available = displayed.is_some() || store.newest_result(scan).is_some();
     let has_table = count.table().is_some();
     let button = ui.add_enabled(available, egui::Button::new("Show method"));
     if rvox_ui_help::tip(button, "count.review.method").clicked() {
         let blind = store.project().blind;
         // Open the persisted project to exclude failed saves and honour backup recovery.
         let summary = ProjectStore::open_read_only(store.folder()).ok().and_then(|saved| {
-            let result = saved_result(&saved.project().results, scan, count.displayed_result.as_ref())?;
+            let result = saved_result(&saved.project().results, scan, displayed)?;
             let display =
                 if blind { store.blind_names().remove(scan).unwrap_or_else(|| "Blind scan".into()) } else { workspace.display_name(scan) };
             Some(Summary::load(&saved, result, &display, blind))
@@ -353,8 +354,12 @@ pub(super) fn window(app: &mut RvoxApp, ctx: &egui::Context) {
     let mut open = true;
     egui::Window::new("Saved result method").open(&mut open).default_width(480.0).vscroll(true).show(ctx, |ui| {
         ui.label("Saved settings and review state. The Review table may use different limits.");
-        if count.table().is_some() && (count.unsaved || count.displayed_result.is_none()) {
-            ui.label("The objects on screen include unsaved work.");
+        if count.table().is_some() {
+            if count.displayed_result().is_some() && count.unsaved {
+                ui.label("The objects on screen include unsaved changes.");
+            } else if count.displayed_result().is_none() && dialog.summary.is_some() {
+                ui.label("The objects on screen are unsaved. This method describes the latest saved result for this scan.");
+            }
         }
         let Some(summary) = &dialog.summary else {
             ui.label("The saved result is unavailable.");
@@ -382,6 +387,7 @@ pub(super) fn window(app: &mut RvoxApp, ctx: &egui::Context) {
 
 #[cfg(test)]
 mod tests {
+    use super::super::{Other, Screen, Shown};
     use super::*;
     use rvox_core::{ForEachScan, Keep, MaskRule, PhysicalMinimum, ThresholdMethod};
     use rvox_count::{CountLimits, CountSettings};
@@ -547,5 +553,48 @@ mod tests {
         let mut overwritten = classifier.clone();
         overwritten.created = "2026-12-20T15:40:00Z".into();
         assert_eq!(saved_result(&[overwritten], scan, Some(&classifier)), None);
+    }
+
+    #[test]
+    fn returning_from_picks_keeps_the_original_automated_result() {
+        let original = result("original rules");
+        let mut picks = result("pick rules");
+        picks.classifier_name = PICKS_NAME.into();
+        picks.classifier_version = 0;
+        picks.classifier_hash.clear();
+        let mut screen = Screen {
+            shown: Shown::Other,
+            other: Some(Other {
+                table: rvox_count::ObjectTable::new(Vec::new(), &Default::default(), "classifier"),
+                saved_result: Some(original.clone()),
+                labels: None,
+                temp: false,
+                particle: 1,
+                tiling_line: String::new(),
+                method: None,
+                model: None,
+                mask: String::new(),
+                stored: true,
+                changed: false,
+                surface: (None, rvox_count::ShellSide::Near),
+                dropped: Vec::new(),
+                decided: Default::default(),
+            }),
+            ..Default::default()
+        };
+
+        screen.picks = Some(rvox_count::ObjectTable::new(Vec::new(), &Default::default(), "picks"));
+        screen.show(Shown::Picks);
+        assert_eq!(screen.displayed_result(), None);
+        screen.picks_result = Some(picks.clone());
+        assert_eq!(screen.displayed_result(), Some(&picks));
+
+        screen.picks = None;
+        screen.picks_result = None;
+        screen.show(Shown::Other);
+        assert_eq!(screen.displayed_result(), Some(&original));
+        let archived = [original.clone(), picks];
+        assert_eq!(saved_result(&archived, &original.dataset_id, screen.displayed_result()), Some(&original));
+        assert_eq!(saved_result(&archived[1..], &original.dataset_id, screen.displayed_result()), None);
     }
 }

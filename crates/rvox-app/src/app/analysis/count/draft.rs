@@ -297,6 +297,7 @@ fn put_back(app: &mut RvoxApp, ctx: &egui::Context, home: &Home, draft: &Draft) 
         }
         other = Some(Other {
             table,
+            saved_result: None,
             labels: labels.and_then(|p| usable_labels(app, &p)),
             temp: false,
             particle: c.particle,
@@ -315,6 +316,8 @@ fn put_back(app: &mut RvoxApp, ctx: &egui::Context, home: &Home, draft: &Draft) 
     let saved = saved_total(app, &home.scan);
     let s = &mut app.analysis.count;
     let total = draft.total;
+    s.method_dialog = None;
+    s.picks_result = None;
     if let Some((picker, table)) = picks {
         s.counts = (picker.picked().len(), picker.found().len());
         s.keys = picker.picked().iter().chain(picker.found()).map(|r| r.seed).collect();
@@ -353,7 +356,9 @@ fn forget(app: &mut RvoxApp) {
     s.stop_work();
     s.picker = rvox_count::Picker::new();
     s.picks = None;
+    s.picks_result = None;
     s.other = None;
+    s.method_dialog = None;
     s.keys.clear();
     s.history.clear();
     s.counts = (0, 0);
