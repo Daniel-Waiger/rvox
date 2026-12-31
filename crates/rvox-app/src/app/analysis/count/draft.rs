@@ -118,6 +118,9 @@ pub(super) fn flush(app: &mut RvoxApp) {
 /// file.
 fn inside(folder: &Path, file: &Path) -> Option<PathBuf> {
     let rest = file.strip_prefix(folder).ok()?;
+    if !rest.starts_with("results") {
+        return None;
+    }
     let parts: Option<Vec<&str>> =
         rest.components().map(|c| if let Component::Normal(p) = c { p.to_str() } else { None }).collect();
     Some(PathBuf::from(parts?.join("/")))
@@ -135,7 +138,7 @@ fn build(app: &RvoxApp, home: &Home) -> Option<Draft> {
             Some(Method::Classifier(c)) => Some((c.name.clone(), c.version)),
             _ => None,
         },
-        labels_file: o.labels.as_deref().filter(|_| !o.temp).and_then(|p| inside(&home.folder, p)),
+        labels_file: o.labels.as_deref().and_then(|p| inside(&home.folder, p)).or_else(|| o.unusable_draft_labels.clone()),
         particle: o.particle,
         counted_class: o.table.summary().counted_class.clone(),
         smoothing: o.table.summary().smoothing,
@@ -192,10 +195,20 @@ fn write(app: &mut RvoxApp) {
         return;
     }
     let total = draft.as_ref().map(|d| d.total);
+    let labels_file = draft.as_ref().and_then(|d| d.classified.as_ref()).and_then(|c| c.labels_file.as_deref());
     if total.is_some() && !had {
         app.analysis.count.draft.saved_total = saved_total(app, &home.scan);
     }
-    let state = &mut app.analysis.count.draft;
+    let s = &mut app.analysis.count;
+    if let Some(o) = &mut s.other
+        && labels_file.is_some()
+        && o.labels.as_deref().and_then(|p| inside(&home.folder, p)).as_deref() == labels_file
+        && let Some(folder) = o.scratch.take()
+    {
+        // The draft now owns the working labels and can be reopened after this table goes away.
+        let _ = folder.keep();
+    }
+    let state = &mut s.draft;
     state.on_disk = total.is_some();
     // The Datasets tab and Compare show the drafts.
     if state.told != total {
@@ -286,7 +299,8 @@ fn put_back(app: &mut RvoxApp, ctx: &egui::Context, home: &Home, draft: &Draft) 
         let classifier = c.classifier.as_ref().and_then(|(name, version)| {
             store.project().classifiers.iter().find(|k| &k.name == name && k.version == *version).cloned()
         });
-        let labels = c.labels_file.as_deref().and_then(|f| store.resolve_file(f).ok());
+        let labels = c.labels_file.as_deref().and_then(|f| store.resolve_file(f).ok()).and_then(|p| usable_labels(app, &p));
+        let unusable_draft_labels = if labels.is_none() { c.labels_file.clone() } else { None };
         let name = if c.from_mask { MASK_NAME.to_string() } else { classifier.as_ref().map_or_else(String::new, |c| format!("classifier {} v{}", c.name, c.version)) };
         let mut table = c.table.table(&rules, &name)?;
         table.set_counted_class(&c.counted_class);
@@ -298,8 +312,9 @@ fn put_back(app: &mut RvoxApp, ctx: &egui::Context, home: &Home, draft: &Draft) 
         other = Some(Other {
             table,
             saved_result: None,
-            labels: labels.and_then(|p| usable_labels(app, &p)),
-            temp: false,
+            labels,
+            unusable_draft_labels,
+            scratch: None,
             particle: c.particle,
             tiling_line: c.tiling_line.clone(),
             method: if c.from_mask { Some(Method::Mask) } else { classifier.map(Method::Classifier) },

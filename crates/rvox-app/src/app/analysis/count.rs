@@ -23,11 +23,12 @@ use rvox_core::{
 };
 use rvox_count::{
     CountLimits, CountSettings, Method, OVERLAY_CLUMP, OVERLAY_FOUND, OVERLAY_OUTSIDE, OVERLAY_PICKED, OVERLAY_REJECTED,
-    OVERLAY_SELECTED, ObjectTable, Picker, ShellSide,
+    OVERLAY_SELECTED, ObjectTable, Picker, ResultLabels, ShellSide,
 };
 use rvox_labels::DenseReader;
 use rvox_measure::{Axis, SliceRef};
 use rvox_pick::Ray;
+use rvox_project::PendingResult;
 use rvox_ui_analysis::{
     Bin, CountAction, CountState, CountView, ObjectRow, ObjectTableAction, ObjectTableState, PickAction, PickState, PickTool,
     PickView, ReviewAction, ReviewItem, ReviewState, ReviewView, RunView, SurfaceMode, SurfaceView, count_advanced, count_panel,
@@ -70,8 +71,10 @@ struct Other {
     saved_result: Option<ResultRef>,
     /// The label file of a classifier result, when it exists and fits the loaded volume.
     labels: Option<PathBuf>,
-    /// The label file is a temporary one of this program: delete it with the table.
-    temp: bool,
+    /// A draft's label reference that could not be loaded.
+    unusable_draft_labels: Option<PathBuf>,
+    /// Working labels that have yet to be referenced by a draft.
+    scratch: Option<tempfile::TempDir>,
     /// Label value of the particle class in that file.
     particle: u8,
     tiling_line: String,
@@ -165,16 +168,6 @@ fn apply_decisions(table: &mut ObjectTable, decided: &Decided) {
     }
 }
 
-impl Drop for Other {
-    fn drop(&mut self) {
-        if self.temp
-            && let Some(path) = &self.labels
-        {
-            let _ = std::fs::remove_file(path);
-        }
-    }
-}
-
 struct PickJob {
     rx: Receiver<PickDone>,
     cancel: CancelToken,
@@ -184,11 +177,10 @@ struct PickJob {
 }
 
 struct CountJob {
-    rx: Receiver<rvox_core::Result<CountOutput>>,
+    rx: Receiver<rvox_core::Result<CountDone>>,
     cancel: CancelToken,
     progress: CountProgress,
     labels: PathBuf,
-    temp: bool,
     /// The stored version of the classifier; `None` = it is not saved.
     classifier: Option<ClassifierRef>,
     model: Option<Box<PixelClassifier>>,
@@ -199,6 +191,21 @@ struct CountJob {
     mask: String,
     /// The objects are those of the mask, without a classifier.
     from_mask: bool,
+}
+
+struct CountDone {
+    output: CountOutput,
+    scratch: Option<tempfile::TempDir>,
+}
+
+#[derive(PartialEq)]
+struct SaveKey {
+    scan: String,
+    edits: u64,
+    shown: Shown,
+    method: Method,
+    settings: CountSettings,
+    mask: String,
 }
 
 struct LoadJob {
@@ -291,6 +298,7 @@ pub(in crate::app) struct Screen {
     exporting: Option<Receiver<Option<Result<PathBuf, String>>>>,
     /// There are objects or decisions that are not saved in a project.
     unsaved: bool,
+    pending_save: Option<(SaveKey, PendingResult)>,
     /// Counts the changes of the work, for the autosave (`count/draft.rs`).
     edits: u64,
     /// The draft of the open project scan.
@@ -306,8 +314,6 @@ pub(in crate::app) struct Screen {
     draw: Draw,
     lists: Lists,
     lut: Option<(u64, Arc<TfLut>)>,
-    /// Number of temporary label files made.
-    temp_runs: u32,
 }
 
 impl Screen {
@@ -542,10 +548,8 @@ impl Screen {
         }
         if let Some(j) = self.counting.take() {
             j.cancel.cancel();
-            if j.temp {
-                let _ = std::fs::remove_file(&j.labels);
-            }
         }
+        self.pending_save = None;
         if let Some(j) = self.draw.full.take() {
             j.cancel.cancel();
         }
@@ -596,10 +600,6 @@ fn ready(app: &RvoxApp) -> bool {
 /// refresh of the screen: a frame of the window holds up the graphics card.
 fn repaint_soon(ctx: &egui::Context) {
     ctx.request_repaint_after(Duration::from_millis(if job::count_running() { 100 } else { 30 }));
-}
-
-fn temp_folder() -> PathBuf {
-    std::env::temp_dir().join(format!("rvox-count-{}", std::process::id()))
 }
 
 fn plural(n: usize, one: &str, many: &str) -> String {
@@ -828,6 +828,25 @@ fn saved_version_of(in_use: Option<&(ClassifierRef, PixelClassifier)>, model: Op
     c.same_answers(model?).then(|| Method::Classifier(reference.clone()))
 }
 
+fn count_label_folder(app: &mut RvoxApp, can_save: bool) -> Option<tempfile::TempDir> {
+    if can_save
+        && !app.analysis.read_only()
+        && let (Some(scan), Some(w)) = (&app.analysis.scan, &app.analysis.workspace)
+    {
+        match w.store().stage_draft_labels(scan) {
+            Ok(folder) => return Some(folder),
+            Err(e) => app.state.warn(format!("The voxel labels are kept in a temporary file: {e}")),
+        }
+    }
+    match tempfile::Builder::new().prefix("rvox-count-").tempdir() {
+        Ok(folder) => Some(folder),
+        Err(e) => {
+            app.state.error(format!("The label folder could not be made: {e}"));
+            None
+        }
+    }
+}
+
 fn start_count(app: &mut RvoxApp, ctx: &egui::Context) {
     if app.analysis.count.counting.is_some() || !ready(app) {
         return;
@@ -880,28 +899,9 @@ fn start_count(app: &mut RvoxApp, ctx: &egui::Context) {
     // Only the voxels of the mask of step 1 get a class.
     let (mask, mask_text) = (app.analysis.mask.mask(), app.analysis.mask.text().unwrap_or_default());
 
-    // Where the label file goes: into the result folder of the scan, else a temporary file.
-    // Without a saved classifier, or in a read-only project, there is no result folder.
-    let mut labels = None;
-    let writable = !app.analysis.read_only();
-    if let Some(scan) = app.analysis.scan.clone()
-        && let Some(classifier_ref) = &classifier_ref
-        && writable
-        && let Some(w) = app.analysis.workspace.as_mut()
-    {
-        let text = rvox_project::with_mask(&settings.map(|s| s.text()).unwrap_or_default(), &mask_text);
-        let store = w.store_mut();
-        match store.begin_result(&scan, classifier_ref, &text).and_then(|r| store.resolve_file(&r.labels_file)) {
-            Ok(path) => labels = Some(path),
-            Err(e) => app.state.warn(format!("The classes are kept in a temporary file: {e}")),
-        }
-    }
+    let Some(folder) = count_label_folder(app, classifier_ref.is_some()) else { return };
     let s = &mut app.analysis.count;
-    let temp = labels.is_none();
-    let labels = labels.unwrap_or_else(|| {
-        s.temp_runs += 1;
-        temp_folder().join(format!("labels-{}.rvseg", s.temp_runs))
-    });
+    let labels = folder.path().join("labels.rvseg");
     let split = s.pick.split;
     let surface = surface_choice(&s.limits);
     let model = Some(Box::new(classifier.clone()));
@@ -916,8 +916,8 @@ fn start_count(app: &mut RvoxApp, ctx: &egui::Context) {
         split,
         classes,
     };
-    let job = CountJob { rx: channel().1, cancel: CancelToken::new(), progress: CountProgress::default(), labels, temp, classifier: classifier_ref, model, recount: None, mask: mask_text, from_mask: false };
-    run_job(app, ctx, job, input);
+    let job = CountJob { rx: channel().1, cancel: CancelToken::new(), progress: CountProgress::default(), labels, classifier: classifier_ref, model, recount: None, mask: mask_text, from_mask: false };
+    run_job(app, ctx, job, input, Some(folder));
 }
 
 /// "Count these objects" of the step Mask: the voxels of a mask are the objects. `rule`: the text
@@ -933,24 +933,9 @@ pub(super) fn start_mask_count(app: &mut RvoxApp, ctx: &egui::Context, mask: Arc
     let Some(volume) = app.state.volume.clone() else { return };
     let settings = app.analysis.settings;
     let diameter_um = app.analysis.workspace.as_ref().and_then(|w| w.store().project().target).map(|t| t.diameter_um);
-    let writable = !app.analysis.read_only();
-    let mut labels = None;
-    if let Some(scan) = app.analysis.scan.clone().filter(|_| writable)
-        && let Some(w) = app.analysis.workspace.as_mut()
-    {
-        let text = rvox_project::with_mask(&settings.map(|s| s.text()).unwrap_or_default(), &rule);
-        let store = w.store_mut();
-        match store.begin_mask_result(&scan, &text).and_then(|r| store.resolve_file(&r.labels_file)) {
-            Ok(path) => labels = Some(path),
-            Err(e) => app.state.warn(format!("The voxels of the objects are kept in a temporary file: {e}")),
-        }
-    }
+    let Some(folder) = count_label_folder(app, true) else { return };
     let s = &mut app.analysis.count;
-    let temp = labels.is_none();
-    let labels = labels.unwrap_or_else(|| {
-        s.temp_runs += 1;
-        temp_folder().join(format!("labels-{}.rvseg", s.temp_runs))
-    });
+    let labels = folder.path().join("labels.rvseg");
     let split = s.pick.split;
     let input = CountInput { volume, classifier: None, mask: Some(mask), labels: labels.clone(), settings, surface: None, diameter_um, split, classes: (0, None) };
     let job = CountJob {
@@ -958,19 +943,18 @@ pub(super) fn start_mask_count(app: &mut RvoxApp, ctx: &egui::Context, mask: Arc
         cancel: CancelToken::new(),
         progress: CountProgress::default(),
         labels,
-        temp,
         classifier: None,
         model: None,
         recount: None,
         mask: rule,
         from_mask: true,
     };
-    run_job(app, ctx, job, input);
+    run_job(app, ctx, job, input, Some(folder));
     super::steps::open(app, super::Step::Count);
 }
 
 /// Start the thread of a count; `job` gets its channel and tokens.
-fn run_job(app: &mut RvoxApp, ctx: &egui::Context, mut job: CountJob, input: CountInput) {
+fn run_job(app: &mut RvoxApp, ctx: &egui::Context, mut job: CountJob, input: CountInput, scratch: Option<tempfile::TempDir>) {
     let (tx, rx) = channel();
     let cancel = CancelToken::new();
     let progress = CountProgress::default();
@@ -982,7 +966,7 @@ fn run_job(app: &mut RvoxApp, ctx: &egui::Context, mut job: CountJob, input: Cou
             Ok(out) => job.ok(format!("{} objects, {} card", out.result.table.objects().len(), if out.used_gpu { "graphics" } else { "no graphics" })),
             Err(e) => job.failed(e),
         }
-        let _ = tx.send(done);
+        let _ = tx.send(done.map(|output| CountDone { output, scratch }));
         ctx.request_repaint();
     });
     (job.rx, job.cancel, job.progress) = (rx, cancel, progress);
@@ -1061,8 +1045,8 @@ fn recount(app: &mut RvoxApp, ctx: &egui::Context, before: CountSettings) {
         split: settings.split.is_some(),
         classes: (settings.particle_class, settings.specimen_class),
     };
-    let job = CountJob { rx: channel().1, cancel: CancelToken::new(), progress: CountProgress::default(), labels, temp: false, classifier, model, recount: Some(before), mask, from_mask: false };
-    run_job(app, ctx, job, input);
+    let job = CountJob { rx: channel().1, cancel: CancelToken::new(), progress: CountProgress::default(), labels, classifier, model, recount: Some(before), mask, from_mask: false };
+    run_job(app, ctx, job, input, None);
 }
 
 /// The label file when it can be read and has the size of the loaded volume.
@@ -1072,13 +1056,15 @@ fn usable_labels(app: &RvoxApp, path: &Path) -> Option<PathBuf> {
     fits.then(|| path.to_path_buf())
 }
 
-fn finish_count(app: &mut RvoxApp, done: CountJob, result: rvox_core::Result<CountOutput>) {
-    let out = match result {
+fn finish_count(app: &mut RvoxApp, done: CountJob, result: rvox_core::Result<CountDone>) {
+    let result = result.and_then(|finished| {
+        done.cancel.check()?;
+        let labels = usable_labels(app, &done.labels).ok_or_else(|| rvox_core::Error::invalid("The voxel labels cannot be read."))?;
+        Ok((finished, labels))
+    });
+    let (CountDone { output, mut scratch }, labels) = match result {
         Ok(out) => out,
         Err(e) => {
-            if done.temp {
-                let _ = std::fs::remove_file(&done.labels);
-            }
             // The objects shown still belong to the settings of before.
             if let Some(before) = done.recount {
                 let own = app.analysis.count.own_settings;
@@ -1091,7 +1077,7 @@ fn finish_count(app: &mut RvoxApp, done: CountJob, result: rvox_core::Result<Cou
             return;
         }
     };
-    let CountOutput { result, settings, settings_made, used_gpu } = out;
+    let CountOutput { result, settings, settings_made, used_gpu } = output;
     if settings_made {
         let mut settings = settings;
         if done.from_mask {
@@ -1101,7 +1087,6 @@ fn finish_count(app: &mut RvoxApp, done: CountJob, result: rvox_core::Result<Cou
         }
         set_settings(app, settings, true);
     }
-    let labels = usable_labels(app, &done.labels);
     let name = match &done.classifier {
         Some(c) => format!("{} v{}", c.name, c.version),
         None => "the classifier of this session".to_string(),
@@ -1109,7 +1094,7 @@ fn finish_count(app: &mut RvoxApp, done: CountJob, result: rvox_core::Result<Cou
     let name = if done.mask.is_empty() { name } else { format!("{name} inside the mask") };
     let mut table = result.table;
     let s = &mut app.analysis.count;
-    let (mut temp, mut decided) = (done.temp, Decided::new());
+    let mut decided = Decided::new();
     let mut saved_result = None;
     if done.recount.is_some()
         && let Some(old) = &mut s.other
@@ -1120,8 +1105,7 @@ fn finish_count(app: &mut RvoxApp, done: CountJob, result: rvox_core::Result<Cou
         table.set_neighbours(before.second_pass, before.smoothing);
         table.set_changed(before.changed, &before.changed_most);
         // The label file stays with the new table, and so do the decisions of the user.
-        temp = old.temp;
-        old.temp = false;
+        scratch = old.scratch.take();
         saved_result = old.saved_result.take();
         decided = std::mem::take(&mut old.decided);
         note_decisions(&mut decided, &old.table);
@@ -1138,8 +1122,9 @@ fn finish_count(app: &mut RvoxApp, done: CountJob, result: rvox_core::Result<Cou
     s.other = Some(Other {
         table,
         saved_result,
-        labels,
-        temp,
+        labels: Some(labels),
+        unusable_draft_labels: None,
+        scratch,
         particle: settings.particle_class + 1,
         tiling_line: result.tiling_line,
         method: if done.from_mask { Some(Method::Mask) } else { done.classifier.map(Method::Classifier) },
@@ -1284,7 +1269,8 @@ fn finish_load(app: &mut RvoxApp, done: LoadJob, result: rvox_core::Result<Objec
         table,
         saved_result: Some(done.result),
         labels,
-        temp: false,
+        unusable_draft_labels: None,
+        scratch: None,
         particle,
         tiling_line: String::new(),
         method: Some(done.method),
@@ -1323,7 +1309,10 @@ fn save(app: &mut RvoxApp) {
         },
         _ => Method::Picks,
     };
-    let (Some(table), Some(mut settings)) = (s.table(), settings) else { return };
+    let Some(mut settings) = settings else { return };
+    if s.table().is_none() {
+        return;
+    }
     // A result says which surface rule made its objects, also when another one is set now.
     if s.shown == Shown::Other
         && let Some(o) = &s.other
@@ -1335,18 +1324,50 @@ fn save(app: &mut RvoxApp) {
             settings.specimen_class = settings.specimen_class.filter(|&c| c != class);
         }
     }
-    let mask = s.other.as_ref().filter(|_| s.shown == Shown::Other).map_or("", |o| o.mask.as_str());
-    let saved = rvox_count::save_result_in_mask(w.store_mut(), &scan, &method, &settings, mask, table).and_then(|result| {
-        // The classes of a count without a result folder of their own are copied into it.
-        if let Some((from, _)) = s.label_source() {
-            let to = w.store().resolve_file(&result.labels_file)?;
-            if from != to {
-                std::fs::copy(from, &to).map_err(|e| rvox_core::Error::io(&to, e))?;
+    let mask = s.other.as_ref().filter(|_| s.shown == Shown::Other).map_or_else(String::new, |o| o.mask.clone());
+    let key = SaveKey { scan: scan.clone(), edits: s.edits, shown: s.shown, method: method.clone(), settings, mask };
+    let mut pending = match s.pending_save.take() {
+        Some((before, pending)) if before == key => pending,
+        _ => match w.store().stage_result(&scan) {
+            Ok(pending) => pending,
+            Err(e) => {
+                app.state.error(format!("The result could not be saved: {e}"));
+                return;
+            }
+        },
+    };
+    let Some(table) = s.table() else { return };
+    let other = s.other.as_ref().filter(|_| s.shown == Shown::Other);
+    if other.is_some_and(|o| o.unusable_draft_labels.is_some()) {
+        app.state.error("The result could not be saved because the draft's voxel labels cannot be read.");
+        return;
+    }
+    let previous = other.and_then(|o| o.saved_result.as_ref());
+    let displayed = s.label_source().map(|(path, _)| path);
+    let mut stored_path = None;
+    if displayed.is_none()
+        && !matches!(method, Method::Picks)
+        && let Some(result) = previous
+    {
+        let found = w.store().resolve_file(&result.labels_file).and_then(|path| match path.symlink_metadata() {
+            Ok(_) => Ok(Some(path)),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(rvox_core::Error::io(&path, e)),
+        });
+        match found {
+            Ok(path) => stored_path = path,
+            Err(e) => {
+                app.state.error(format!("The result could not be saved: {e}"));
+                return;
             }
         }
-        w.save()?;
-        Ok(result)
-    });
+    }
+    let labels = match (displayed.or(stored_path.as_deref()), previous) {
+        (Some(path), Some(result)) => ResultLabels::Existing { path, result },
+        (Some(path), None) => ResultLabels::Copy(path),
+        (None, _) => ResultLabels::Absent,
+    };
+    let saved = rvox_count::publish_result_in_mask(w.store_mut(), &mut pending, &method, &settings, &key.mask, table, labels);
     match saved {
         Ok(result) => {
             let total = s.table().map_or(0, |t| t.summary().total);
@@ -1358,6 +1379,10 @@ fn save(app: &mut RvoxApp) {
                 Shown::Picks => s.picks_result = Some(result),
                 Shown::Other => {
                     if let Some(o) = &mut s.other {
+                        if o.labels.is_some() {
+                            o.labels = Some(w.store().folder().join(&result.labels_file));
+                            o.scratch = None;
+                        }
                         o.saved_result = Some(result);
                         o.changed = false;
                         // A classifier saved after it ran now belongs to that version.
@@ -1370,7 +1395,10 @@ fn save(app: &mut RvoxApp) {
             let noun = if total == 1 { "particle" } else { "particles" };
             app.state.info(format!("Saved the count of {name}: {total} {noun}."));
         }
-        Err(e) => app.state.error(format!("The result could not be saved: {e}")),
+        Err(e) => {
+            s.pending_save = Some((key, pending));
+            app.state.error(format!("The result could not be saved: {e}"));
+        }
     }
 }
 
@@ -1558,8 +1586,9 @@ pub(in crate::app) fn poll(app: &mut RvoxApp, ctx: &egui::Context) {
             }
             Err(TryRecvError::Empty) => {}
             Err(TryRecvError::Disconnected) => {
-                s.counting = None;
-                app.state.error("The count stopped with an error.");
+                if let Some(j) = s.counting.take() {
+                    finish_count(app, j, Err(rvox_core::Error::other("the worker stopped unexpectedly")));
+                }
             }
         }
     }
@@ -1598,6 +1627,7 @@ pub(in crate::app) fn poll(app: &mut RvoxApp, ctx: &egui::Context) {
     if rules != app.analysis.count.seen_rules {
         app.analysis.count.seen_rules = rules;
         app.analysis.count.own_settings = false;
+        app.analysis.count.pending_save = None;
         if let Some(settings) = app.analysis.settings {
             let s = &mut app.analysis.count;
             s.pick.split = settings.split.is_some();
@@ -2428,7 +2458,6 @@ pub(in crate::app) fn on_exit(app: &mut RvoxApp) {
     s.stop_work();
     export::on_exit(&mut s.volume_export);
     s.other = None;
-    let _ = std::fs::remove_dir_all(temp_folder());
 }
 
 #[cfg(test)]

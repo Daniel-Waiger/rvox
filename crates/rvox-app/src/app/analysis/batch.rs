@@ -18,9 +18,9 @@ use super::project;
 use super::train::grey;
 use rvox_cache::Cache;
 use rvox_core::{BitMask, CancelToken, ClassifierRef, Decimation, LoadOptions, PixelClassifier, Progress, ReviewStatus, ThresholdRule};
-use rvox_count::{CountSettings, Method, ObjectTable};
+use rvox_count::{CountSettings, Method, ObjectTable, ResultLabels};
 use rvox_loader::LoadSource;
-use rvox_project::{MASK_NAME, ResultStatus};
+use rvox_project::{MASK_NAME, PendingResult, ResultStatus};
 use rvox_train::Compute;
 use rvox_ui_analysis::{
     RunAllAction, RunAllState, RunAllView, RunProgressAction, RunProgressView, RunView, run_all_dialog, run_all_progress,
@@ -28,7 +28,7 @@ use rvox_ui_analysis::{
 use rvox_workspace::Workspace;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::JoinHandle;
@@ -59,12 +59,10 @@ impl Failure {
 
 /// One scan of a run.
 struct Item {
-    scan: String,
     source: PathBuf,
     /// Voxel size of the scan from the project, micrometres; None when it is not known.
     voxel_um: Option<[f64; 3]>,
-    /// Where the label file of the result goes.
-    labels: Result<PathBuf, Failure>,
+    pending: Result<PendingResult, Failure>,
 }
 
 /// Everything the thread needs. No workspace and nothing of the window.
@@ -83,8 +81,7 @@ struct Plan {
 
 /// A scan that the thread has counted.
 struct Counted {
-    /// The label file, still under a name of its own next to its final place.
-    labels: PathBuf,
+    pending: PendingResult,
     table: ObjectTable,
     /// The load step: 1 is full resolution.
     step: u32,
@@ -271,13 +268,6 @@ fn stop(cancel: &CancelToken, what: &'static str, e: rvox_core::Error) -> Stop {
     }
 }
 
-/// A name next to `labels` that no other run uses. The stored label file is replaced only when
-/// the whole count of the scan is done, so a stopped run leaves the old result as it was.
-fn side_file(labels: &Path) -> PathBuf {
-    static NEXT: AtomicUsize = AtomicUsize::new(0);
-    labels.with_file_name(format!("labels-run{}-{}.rvseg", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)))
-}
-
 /// A scan of the project as the window would open it: loaded, with the voxel size of the
 /// project and its mask, and its grey levels. An error comes with what could not be done.
 type Loaded = (rvox_core::Volume, Option<Arc<BitMask>>, Option<rvox_train::GreyProfile>);
@@ -335,47 +325,44 @@ pub(super) fn load_scan(
     Ok((volume, mask.map(Arc::unwrap_or_clone)))
 }
 
-fn count_one(plan: &Plan, item: &Item, cancel: &CancelToken, now: &Now) -> Result<Counted, Stop> {
-    let labels = item.labels.clone().map_err(Stop::Failed)?;
+fn count_one(plan: &Plan, item: Item, cancel: &CancelToken, now: &Now) -> Result<Counted, Stop> {
+    let pending = item.pending.map_err(Stop::Failed)?;
     if !item.source.exists() {
         let why = Failure::new("its files are not where the project expects them", item.source.display());
         return Err(Stop::Failed(why));
     }
-    let source = LoadSource::Path(item.source.clone());
+    let source = LoadSource::Path(item.source);
     let load = load_parts(source, &plan.load, plan.cache.as_deref(), item.voxel_um, plan.mask.as_ref(), cancel, &now.load, &now.loaded);
     let (volume, mask, grey) = load.map_err(|(what, e)| stop(cancel, what, e))?;
     let step = volume.meta.decimation.max(1);
-    let side = side_file(&labels);
     let input = CountInput {
         volume,
         classifier: plan.classifier.clone().map(|c| (c, plan.compute.clone())),
         mask,
-        labels: side.clone(),
+        labels: pending.labels_path(),
         settings: Some(plan.settings),
         surface: plan.settings.shell_um.map(|um| (um, plan.settings.shell_side)),
         diameter_um: None,
         split: plan.settings.split.is_some(),
         classes: (plan.settings.particle_class, plan.settings.specimen_class),
     };
-    match job::run_count(input, cancel, &now.count) {
-        Ok(out) => Ok(Counted { labels: side, table: out.result.table, step, grey }),
-        Err(e) => {
-            let _ = std::fs::remove_file(&side);
-            Err(stop(cancel, "the count failed", e))
-        }
+    let out = job::run_count(input, cancel, &now.count).map_err(|e| stop(cancel, "the count failed", e))?;
+    if cancel.is_cancelled() {
+        return Err(Stop::Cancelled);
     }
+    Ok(Counted { pending, table: out.result.table, step, grey })
 }
 
 /// Count the scans of the plan, one after the other. A scan that fails does not stop the run;
 /// `cancel` does.
-fn work(plan: &Plan, cancel: &CancelToken, shared: &Mutex<Now>, mut report: impl FnMut(Report)) {
-    for (index, item) in plan.items.iter().enumerate() {
+fn work(mut plan: Plan, cancel: &CancelToken, shared: &Mutex<Now>, mut report: impl FnMut(Report)) {
+    for (index, item) in std::mem::take(&mut plan.items).into_iter().enumerate() {
         if cancel.is_cancelled() {
             return;
         }
         let now = Now { index, ..Default::default() };
         *shared.lock().unwrap_or_else(PoisonError::into_inner) = now.clone();
-        let done = catch_unwind(AssertUnwindSafe(|| count_one(plan, item, cancel, &now)))
+        let done = catch_unwind(AssertUnwindSafe(|| count_one(&plan, item, cancel, &now)))
             .unwrap_or_else(|_| Err(Stop::Failed(Failure::new("the count failed", "internal error"))));
         match done {
             Ok(counted) => report((index, Ok(counted))),
@@ -387,49 +374,29 @@ fn work(plan: &Plan, cancel: &CancelToken, shared: &Mutex<Now>, mut report: impl
 
 // ------------------------------------------------------------------ the window thread
 
-/// The plain data of the chosen scans. The result folder of each is made here, because only
-/// this thread has the project.
-fn prepare(w: &mut Workspace, scans: &[String], method: &Method, rules_text: &str) -> Vec<Item> {
+/// The plain data and staging directories of the chosen scans.
+fn prepare(w: &Workspace, scans: &[String]) -> Vec<Item> {
     scans
         .iter()
         .map(|id| {
             let source = w.store().dataset_path(id).unwrap_or_default();
             let voxel_um = w.store().dataset(id).filter(|_| w.voxel_size_known(id)).map(|d| d.voxel_um);
-            let store = w.store_mut();
-            let begun = match method {
-                Method::Classifier(c) => store.begin_result(id, c, rules_text),
-                _ => store.begin_mask_result(id, rules_text),
-            };
-            let labels = begun
-                .and_then(|r| store.resolve_file(&r.labels_file))
-                .map_err(|e| Failure::new("the result folder cannot be made", e));
-            Item { scan: id.clone(), source, voxel_um, labels }
+            let pending = w.store().stage_result(id).map_err(|e| Failure::new("the result folder cannot be made", e));
+            Item { source, voxel_um, pending }
         })
         .collect()
 }
 
-/// Store one counted scan as "Save result" does: the label file at its place, the table as the
-/// result of the classifier or of the mask, and the project file. `mask`: the text of the rule of
-/// the mask, empty without one.
+/// Publish one counted scan as "Save result" does.
 fn store(
     w: &mut Workspace,
-    scan: &str,
-    labels: &Path,
     method: &Method,
     (settings, mask): (&CountSettings, &str),
-    counted: &Counted,
+    counted: &mut Counted,
 ) -> Result<(), Failure> {
-    let failed = |e: String| Failure::new("the result cannot be saved", e);
-    let moved = match w.store().dataset(scan) {
-        None => Err(Failure::new("the scan is not in the project any more", "")),
-        Some(_) => std::fs::rename(&counted.labels, labels).map_err(|e| failed(format!("{}: {e}", labels.display()))),
-    };
-    if let Err(why) = moved {
-        let _ = std::fs::remove_file(&counted.labels);
-        return Err(why);
-    }
-    rvox_count::save_result_in_mask(w.store_mut(), scan, method, settings, mask, &counted.table).map_err(|e| failed(e.to_string()))?;
-    w.save().map_err(|e| failed(format!("could not save the project: {e}")))
+    rvox_count::publish_result_in_mask(w.store_mut(), &mut counted.pending, method, settings, mask, &counted.table, ResultLabels::Staged)
+        .map(|_| ())
+        .map_err(|e| Failure::new("the result cannot be saved", e))
 }
 
 /// A run that is going.
@@ -440,8 +407,8 @@ struct Run {
     settings: CountSettings,
     /// The text of the rule of the mask; empty without one.
     mask: String,
-    /// Scan id and final label file, in the order of the plan.
-    scans: Vec<(String, Option<PathBuf>)>,
+    /// Scan IDs in the order of the plan.
+    scans: Vec<String>,
     rx: Receiver<Report>,
     cancel: CancelToken,
     now: Arc<Mutex<Now>>,
@@ -458,15 +425,6 @@ struct Run {
 impl Run {
     fn now(&self) -> Now {
         self.now.lock().unwrap_or_else(PoisonError::into_inner).clone()
-    }
-
-    /// Take the results that the thread sends without storing them.
-    fn throw_away(&self) {
-        for (_, result) in self.rx.try_iter() {
-            if let Ok(counted) = result {
-                let _ = std::fs::remove_file(counted.labels);
-            }
-        }
     }
 }
 
@@ -505,7 +463,7 @@ impl Screen {
     /// The scan that is being counted now.
     pub(super) fn running_scan(&self) -> Option<&str> {
         let run = self.run.as_ref()?;
-        run.scans.get(run.now().index).map(|(id, _)| id.as_str())
+        run.scans.get(run.now().index).map(String::as_str)
     }
 }
 
@@ -695,8 +653,8 @@ fn start(app: &mut RvoxApp, ctx: &egui::Context, only_without_current: bool) {
         app.state.info("Run on all: there is nothing to count, every scan has a current result.");
         return;
     }
-    let items = prepare(w, &chosen, &method, &text);
-    let scans: Vec<(String, Option<PathBuf>)> = items.iter().map(|i| (i.scan.clone(), i.labels.clone().ok())).collect();
+    let items = prepare(w, &chosen);
+    let scans = chosen;
     let total = items.len();
     let name = r.classifier.as_ref().map_or_else(|| "the mask".to_string(), |(c, _)| format!("{} v{}", c.name, c.version));
     let plan = Plan { items, classifier: r.classifier.map(|(_, m)| m), mask: r.mask, settings: r.settings, load, cache, compute };
@@ -706,13 +664,8 @@ fn start(app: &mut RvoxApp, ctx: &egui::Context, only_without_current: bool) {
     let (stop, shared, repaint) = (cancel.clone(), now.clone(), ctx.clone());
     let thread = std::thread::Builder::new().name("rvox-run-all".into()).spawn(move || {
         let job = rvox_session::Job::start(format!("run on all, {} scan(s)", plan.items.len()));
-        work(&plan, &stop, &shared, |report| {
-            // The window no longer listens (the project was closed): the file is of no use.
-            if let Err(e) = tx.send(report)
-                && let (_, Ok(counted)) = e.0
-            {
-                let _ = std::fs::remove_file(counted.labels);
-            }
+        work(plan, &stop, &shared, |report| {
+            let _ = tx.send(report);
             repaint.request_repaint();
         });
         job.ok(if stop.is_cancelled() { "cancelled" } else { "finished" });
@@ -751,11 +704,9 @@ fn start(app: &mut RvoxApp, ctx: &egui::Context, only_without_current: bool) {
 fn take(app: &mut RvoxApp, (index, result): Report) -> bool {
     let a = &mut app.analysis;
     let (Some(run), Some(w)) = (a.batch.run.as_mut(), a.workspace.as_mut()) else { return false };
-    let Some((scan, labels)) = run.scans.get(index).cloned() else { return false };
-    let stored = result.and_then(|counted| {
-        // A scan without a label path fails before it is counted.
-        let labels = labels.ok_or_else(|| Failure::new("the result folder cannot be made", ""))?;
-        let stored = store(w, &scan, &labels, &run.method, (&run.settings, &run.mask), &counted).map(|()| counted.step);
+    let Some(scan) = run.scans.get(index).cloned() else { return false };
+    let stored = result.and_then(|mut counted| {
+        let stored = store(w, &run.method, (&run.settings, &run.mask), &mut counted).map(|()| counted.step);
         if let Some(profile) = counted.grey {
             if let Err(e) = grey::keep(w, &scan, profile) {
                 log::warn!("Run on all: {e}");
@@ -807,7 +758,6 @@ fn forget_other_project(app: &mut RvoxApp) {
         && let Some(run) = batch.run.take()
     {
         run.cancel.cancel();
-        run.throw_away();
         app.state.warn("Run on all stopped: the project was closed. The scans that were finished are stored.");
     }
 }
@@ -878,7 +828,7 @@ fn progress_view(app: &RvoxApp) -> Option<RunProgressView> {
         return Some(RunProgressView { title: tally.summary(&name), run: None, lines: tally.lines(&name, blind) });
     };
     let now = run.now();
-    let scan = run.scans.get(now.index).map_or_else(String::new, |(id, _)| name(id));
+    let scan = run.scans.get(now.index).map_or_else(String::new, |id| name(id));
     let (label, progress) = if now.count.second.load(Ordering::Relaxed) {
         ("Step 3 of 3: making objects", &now.count.objects)
     } else if now.loaded.load(Ordering::Relaxed) {
@@ -1072,15 +1022,14 @@ mod tests {
     fn run(f: &mut Fixture, only_without_current: bool, cancel: &CancelToken, after: impl Fn(usize)) -> Tally {
         let (settings, method) = (settings(), f.method());
         let chosen = choose(&scan_states(&f.w, "bright", &settings.text()), only_without_current);
-        let items = prepare(&mut f.w, &chosen, &method, &settings.text());
-        let finals: Vec<_> = items.iter().map(|i| (i.scan.clone(), i.labels.clone().unwrap())).collect();
+        let items = prepare(&f.w, &chosen);
         let load = LoadOptions { preview: false, use_cache: false, ..Default::default() };
         let plan = Plan { items, classifier: Some(classifier()), mask: None, settings, load, cache: None, compute: Compute::cpu() };
         let mut tally = Tally { total: plan.items.len(), ..Default::default() };
         let mut reports = 0;
-        work(&plan, cancel, &Mutex::new(Now::default()), |(index, result)| {
-            let (scan, labels) = &finals[index];
-            match result.and_then(|c| store(&mut f.w, scan, labels, &method, (&settings, ""), &c)) {
+        work(plan, cancel, &Mutex::new(Now::default()), |(index, result)| {
+            let scan = &chosen[index];
+            match result.and_then(|mut c| store(&mut f.w, &method, (&settings, ""), &mut c)) {
                 Ok(()) => tally.counted += 1,
                 Err(why) => tally.failed.push((scan.clone(), why)),
             }
@@ -1095,20 +1044,12 @@ mod tests {
         f.w.rows(None, &settings().text()).iter().map(|r| r.summary.as_ref().map(|s| s.total)).collect()
     }
 
-    /// The label files of a run under their temporary names that are still on disk.
-    fn side_files(folder: &Path) -> usize {
-        std::fs::read_dir(folder).map_or(0, |entries| {
-            entries
-                .flatten()
-                .map(|e| {
-                    if e.path().is_dir() {
-                        side_files(&e.path())
-                    } else {
-                        usize::from(e.file_name().to_string_lossy().starts_with("labels-run"))
-                    }
-                })
-                .sum()
-        })
+    fn assert_no_staging(f: &Fixture) {
+        for scan in &f.ids {
+            if let Ok(entries) = f.w.store().folder().join("results").join(scan).read_dir() {
+                assert!(entries.map(Result::unwrap).all(|e| !e.file_name().to_string_lossy().starts_with(".pending-")));
+            }
+        }
     }
 
     #[test]
@@ -1120,14 +1061,13 @@ mod tests {
         };
         let count = |f: &mut Fixture, settings: CountSettings| {
             let method = f.method();
-            let items = prepare(&mut f.w, &f.ids[..1], &method, &settings.text());
-            let labels = items[0].labels.clone().unwrap();
+            let items = prepare(&f.w, &f.ids[..1]);
             let load = LoadOptions { preview: false, use_cache: false, ..Default::default() };
             let plan = Plan { items, classifier: Some(classifier()), mask: None, settings, load, cache: None, compute: Compute::cpu() };
             let mut table = None;
-            work(&plan, &CancelToken::new(), &Mutex::new(Now::default()), |(_, result)| {
-                let counted = result.ok().unwrap();
-                store(&mut f.w, &f.ids[0], &labels, &method, (&settings, ""), &counted).unwrap();
+            work(plan, &CancelToken::new(), &Mutex::new(Now::default()), |(_, result)| {
+                let mut counted = result.ok().unwrap();
+                store(&mut f.w, &method, (&settings, ""), &mut counted).unwrap();
                 table = Some(counted.table);
             });
             table.unwrap()
@@ -1160,7 +1100,7 @@ mod tests {
             let result = again.store().newest_result(&f.ids[i]).unwrap();
             assert!(again.store().resolve_file(&result.labels_file).unwrap().is_file());
         }
-        assert_eq!(side_files(f.w.store().folder()), 0);
+        assert_no_staging(&f);
         // Only the failed scan has no current result now.
         assert_eq!(choose(&scan_states(&f.w, "bright", &text), true), [f.ids[1].clone()]);
         // The same project counted again gives the same numbers.
@@ -1180,7 +1120,56 @@ mod tests {
         });
         assert_eq!((tally.total, tally.counted, tally.failed.len(), tally.stopped), (3, 1, 0, true), "{tally:?}");
         assert_eq!(totals(&f), [Some(2), None, None]);
-        assert_eq!(side_files(f.w.store().folder()), 0);
+        assert_no_staging(&f);
+    }
+
+    #[test]
+    fn failed_batch_save_preserves_the_reviewed_result_and_draft() {
+        let mut f = fixture();
+        let scan = f.ids[0].clone();
+        let (settings, method) = (settings(), f.method());
+        let count = |w: &Workspace| {
+            let mut items = prepare(w, std::slice::from_ref(&scan));
+            let item = items.remove(0);
+            let load = LoadOptions { preview: false, use_cache: false, ..Default::default() };
+            let plan = Plan { items, classifier: Some(classifier()), mask: None, settings, load, cache: None, compute: Compute::cpu() };
+            count_one(&plan, item, &CancelToken::new(), &Now::default()).ok().unwrap()
+        };
+        let mut first = count(&f.w);
+        let ids: Vec<_> = first.table.objects().iter().map(|o| o.id).collect();
+        for id in ids {
+            first.table.set_class(id, "Checked by hand", 3);
+        }
+        store(&mut f.w, &method, (&settings, ""), &mut first).unwrap();
+        let previous = f.w.store().newest_result(&scan).unwrap().clone();
+        assert_eq!(previous.review, ReviewStatus::Reviewed);
+        let original_labels = f.w.store().resolve_file(&previous.labels_file).unwrap();
+        let objects = f.w.store().resolve_file(&previous.objects_file).unwrap();
+        let artifacts = [original_labels, objects.clone(), objects.with_file_name("summary.json"), objects.with_file_name("provenance.json")]
+            .map(|path| {
+                let bytes = std::fs::read(&path).unwrap();
+                (path, bytes)
+            });
+        let draft = r#"{"total":7}"#;
+        f.w.store().write_draft(&scan, draft).unwrap();
+
+        write_scan(&f._dir.path().join("a.nrrd"), 4);
+        let mut replacement = count(&f.w);
+        assert_ne!(std::fs::read(replacement.pending.labels_path()).unwrap(), artifacts[0].1);
+        let manifest = f.w.store().folder().join("project.json");
+        let mut external_edit = std::fs::read(&manifest).unwrap();
+        external_edit.push(b'\n');
+        std::fs::write(&manifest, &external_edit).unwrap();
+        assert!(store(&mut f.w, &method, (&settings, ""), &mut replacement).is_err());
+        assert_eq!(f.w.store().newest_result(&scan), Some(&previous));
+
+        let reopened = Workspace::open_read_only(f.w.store().folder()).unwrap();
+        assert_eq!(reopened.store().newest_result(&scan), Some(&previous));
+        assert_eq!(reopened.store().read_draft(&scan).unwrap().as_deref(), Some(draft));
+        assert_eq!(std::fs::read(manifest).unwrap(), external_edit);
+        for (path, bytes) in artifacts {
+            assert_eq!(std::fs::read(path).unwrap(), bytes);
+        }
     }
 
     #[test]
@@ -1218,18 +1207,18 @@ mod tests {
         let method = Method::Mask;
         let settings = imported.count();
         let mask = imported.mask().unwrap().text();
-        let text = rvox_project::with_mask(&settings.text(), &mask);
-        let items = prepare(&mut workspace, std::slice::from_ref(&scan), &method, &text);
-        let target = items[0].labels.clone().unwrap();
-        let plan = Plan {
+        let items = prepare(&workspace, std::slice::from_ref(&scan));
+        let mut plan = Plan {
             items, classifier: None, mask: imported.mask(), settings,
             load: imported.load_options(load.max_bytes, load.max_dim), cache: None, compute: Compute::cpu(),
         };
-        let count = count_one(&plan, &plan.items[0], &CancelToken::new(), &Now::default()).ok().unwrap();
+        let item = plan.items.remove(0);
+        let mut count = count_one(&plan, item, &CancelToken::new(), &Now::default()).ok().unwrap();
         assert_eq!(count.table.summary().total, 2);
-        store(&mut workspace, &scan, &target, &method, (&settings, &mask), &count).unwrap();
-        assert_eq!(workspace.store().newest_result(&scan).unwrap().classifier_name, MASK_NAME);
-        assert!(target.is_file());
+        store(&mut workspace, &method, (&settings, &mask), &mut count).unwrap();
+        let result = workspace.store().newest_result(&scan).unwrap();
+        assert_eq!(result.classifier_name, MASK_NAME);
+        assert!(workspace.store().resolve_file(&result.labels_file).unwrap().is_file());
     }
 
     #[test]
@@ -1242,12 +1231,11 @@ mod tests {
         // Without a classifier, and with one inside the mask: the balls of each scan.
         for method in [Method::Mask, f.method()] {
             let with = matches!(method, Method::Classifier(_)).then(classifier);
-            let items = prepare(&mut f.w, &f.ids, &method, &text);
-            let finals: Vec<_> = items.iter().map(|i| (i.scan.clone(), i.labels.clone().unwrap())).collect();
+            let items = prepare(&f.w, &f.ids);
             let plan = Plan { items, classifier: with, mask: Some(otsu), settings, load: load(), cache: None, compute: Compute::cpu() };
-            work(&plan, &CancelToken::new(), &Mutex::new(Now::default()), |(i, result)| {
-                if let Ok(c) = result {
-                    store(&mut f.w, &finals[i].0, &finals[i].1, &method, (&settings, &otsu.text()), &c).unwrap();
+            work(plan, &CancelToken::new(), &Mutex::new(Now::default()), |(_, result)| {
+                if let Ok(mut c) = result {
+                    store(&mut f.w, &method, (&settings, &otsu.text()), &mut c).unwrap();
                 }
             });
             assert_eq!(totals(&f), [Some(2), None, Some(4)]);
@@ -1256,12 +1244,14 @@ mod tests {
             assert_eq!((rows[0].result.clone(), rows[2].result.clone()), (ResultStatus::Current, ResultStatus::Current));
             assert_eq!(choose(&scan_states(&f.w, name, &text), true), [f.ids[1].clone()]);
             // The ground is outside the mask: it has no class.
-            let labels = rvox_labels::DenseReader::<u8>::open(&finals[0].1).unwrap().read_box(rvox_core::VoxelBox::new([0; 3], [32; 3])).unwrap();
+            let result = f.w.store().newest_result(&f.ids[0]).unwrap();
+            let path = f.w.store().resolve_file(&result.labels_file).unwrap();
+            let labels = rvox_labels::DenseReader::<u8>::open(&path).unwrap().read_box(rvox_core::VoxelBox::new([0; 3], [32; 3])).unwrap();
             let some = labels.data.iter().filter(|&&l| l != 0).count();
             assert!(some > 100 && some < 1000, "{some}");
         }
         // Another mask, or none, makes the count of the classifier old.
         assert!(matches!(f.w.rows(Some("bright"), &settings.text())[0].result, ResultStatus::Stale(rvox_project::StaleReason::MaskChanged)));
-        assert_eq!(side_files(f.w.store().folder()), 0);
+        assert_no_staging(&f);
     }
 }
