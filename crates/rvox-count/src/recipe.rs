@@ -187,6 +187,24 @@ impl ModelPin {
             ));
         }
         rvox_forest::validate_classifier(&model)?;
+        let usable_scales = |set: &rvox_core::FeatureSet| {
+            set.features
+                .iter()
+                .all(|f| f.sigma_vox > 0.0 && f.sigma_vox <= rvox_features::MAX_SIGMA)
+        };
+        if !usable_scales(&model.features) {
+            return Err(Error::invalid(
+                "the pinned classifier has an unusable feature scale",
+            ));
+        }
+        if model
+            .second_in_use()
+            .is_some_and(|s| s.context.features.is_empty() || !usable_scales(&s.context))
+        {
+            return Err(Error::invalid(
+                "the pinned classifier has an unusable second-pass context",
+            ));
+        }
         Ok(model)
     }
 }

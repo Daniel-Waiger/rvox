@@ -172,6 +172,21 @@ fn standalone_legacy_object_rules_keep_the_known_minimum() {
 }
 
 #[test]
+fn incomplete_archived_watershed_does_not_supply_missing_settings() {
+    let rules = "object-rules 2\nmin_diameter_um=4\nsplit=watershed\nmin_depth_um=1.5\n";
+    let template = Recipe::from_archive(
+        "Damaged result".into(),
+        RecordedSource::Mask,
+        None,
+        Some(rules),
+    )
+    .unwrap();
+    assert_eq!(template.settings.count.min_diameter_um, Some(4.0));
+    assert!(template.missing_fields().contains(&"count.split"));
+    assert!(template.complete().is_err());
+}
+
+#[test]
 fn malformed_or_contradictory_recipes_are_refused() {
     assert!(matches!(
         Recipe::from_json(br#"{"version":2}"#),
@@ -315,20 +330,14 @@ fn classifier_matching_uses_bytes_internal_version_and_class_indices() {
     );
 }
 
-#[test]
-fn pinned_bytes_still_require_valid_active_forests() {
-    use rvox_core::{NeighbourUse, SecondPass};
+fn verify_model_bytes(model: &PixelClassifier) -> Result<PixelClassifier> {
+    let text = rvox_core::classifier_json(model).unwrap();
+    let pin = ModelPin::new(model.version, &rvox_project::hash_text(&text)).unwrap();
+    pin.verify(text.as_bytes())
+}
 
-    let verify = |model: &PixelClassifier| {
-        let text = rvox_core::classifier_json(model).unwrap();
-        let pin = ModelPin::new(model.version, &rvox_project::hash_text(&text)).unwrap();
-        pin.verify(text.as_bytes())
-    };
-    let mut first = model();
-    first.forest.tree_roots[0] = 9;
-    assert!(
-        matches!(verify(&first), Err(Error::Invalid(detail)) if detail.contains("broken forest"))
-    );
+fn two_pass_model() -> PixelClassifier {
+    use rvox_core::{NeighbourUse, SecondPass};
 
     let mut both = model();
     both.neighbours.mode = NeighbourUse::SecondPass;
@@ -343,9 +352,57 @@ fn pinned_bytes_still_require_valid_active_forests() {
         seconds: 0.0,
         datasets: Vec::new(),
     });
-    assert_eq!(verify(&both).unwrap(), both);
+    both
+}
+
+#[test]
+fn pinned_bytes_still_require_valid_active_forests() {
+    let mut first = model();
+    first.forest.tree_roots[0] = 9;
+    assert!(
+        matches!(verify_model_bytes(&first), Err(Error::Invalid(detail)) if detail.contains("broken forest"))
+    );
+
+    let mut both = two_pass_model();
+    assert_eq!(verify_model_bytes(&both).unwrap(), both);
     both.second.as_mut().unwrap().forest.leaf_probs[0] = 1.0;
     assert!(
-        matches!(verify(&both), Err(Error::Invalid(detail)) if detail.contains("broken forest"))
+        matches!(verify_model_bytes(&both), Err(Error::Invalid(detail)) if detail.contains("broken forest"))
+    );
+}
+
+#[test]
+fn pinned_features_must_be_within_predictor_bounds() {
+    use rvox_features::MAX_SIGMA;
+
+    let mut first = model();
+    let mut both = two_pass_model();
+    for sigma in [0.0, -1.0, MAX_SIGMA.next_up()] {
+        first.features.features[0].sigma_vox = sigma;
+        assert!(
+            matches!(verify_model_bytes(&first), Err(Error::Invalid(detail)) if detail.contains("feature scale"))
+        );
+        both.second.as_mut().unwrap().context.features[0].sigma_vox = sigma;
+        assert!(
+            matches!(verify_model_bytes(&both), Err(Error::Invalid(detail)) if detail.contains("second-pass context"))
+        );
+    }
+    first.features.features[0].sigma_vox = MAX_SIGMA;
+    both.second.as_mut().unwrap().context.features[0].sigma_vox = MAX_SIGMA;
+    assert_eq!(verify_model_bytes(&first).unwrap(), first);
+    assert_eq!(verify_model_bytes(&both).unwrap(), both);
+}
+
+#[test]
+fn pinned_active_second_pass_needs_context_features() {
+    let mut both = two_pass_model();
+    let second = both.second.as_mut().unwrap();
+    second.context.features.clear();
+    second.forest.num_features = both.features.channels() as u32
+        + rvox_core::SecondPass::context_channels(&second.context, both.classes.len()) as u32;
+    // The standalone model file validator accepts these dimensions including the raw vote.
+    assert!(rvox_forest::validate_classifier(&both).is_ok());
+    assert!(
+        matches!(verify_model_bytes(&both), Err(Error::Invalid(detail)) if detail.contains("second-pass context"))
     );
 }

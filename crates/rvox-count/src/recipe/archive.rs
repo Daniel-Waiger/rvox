@@ -136,6 +136,8 @@ impl<'a> Archive<'a> {
         let split = match self.0.get("split").copied() {
             None => None,
             Some("none") => Some(Split::Off {}),
+            // Every historical watershed writer stored both parameters. Leave the split
+            // unknown if the record is incomplete, rather than completing it from defaults.
             Some("watershed") => self
                 .number("min_depth_um")?
                 .zip(self.number("smooth_vox")?)
