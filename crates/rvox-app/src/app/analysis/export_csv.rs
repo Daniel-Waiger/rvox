@@ -20,12 +20,12 @@ fn destination(path: &Path, project_folder: Option<&Path>) -> io::Result<PathBuf
     // can enter or leave a project folder, and the destination itself can be a link.
     let project_folder = project_folder.map(fs::canonicalize).transpose()?;
     let canonical_parent = fs::canonicalize(parent)?;
-    check_folder(&canonical_parent, project_folder.as_deref())?;
+    check_resolved_folder(&canonical_parent, project_folder.as_deref())?;
     match fs::symlink_metadata(&path) {
         Ok(_) => {
             let resolved = fs::canonicalize(&path)?;
-            if let Some(parent) = resolved.parent() {
-                check_folder(parent, project_folder.as_deref())?;
+            if let Some(parent) = resolved.parent().filter(|parent| *parent != canonical_parent.as_path()) {
+                check_resolved_folder(parent, project_folder.as_deref())?;
             }
             if !fs::metadata(&resolved)?.is_file() {
                 return Err(io::Error::new(io::ErrorKind::InvalidInput, "Choose a regular file to export."));
@@ -42,9 +42,25 @@ fn check_folder(folder: &Path, project_folder: Option<&Path>) -> io::Result<()> 
         ancestor.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("rvoxproj"))
             || project_folder.is_some_and(|project| same_folder(ancestor, project))
     }) {
-        return Err(io::Error::new(io::ErrorKind::PermissionDenied, "Choose a location outside RVox project folders."));
+        return Err(project_destination_error());
     }
     Ok(())
+}
+
+fn check_resolved_folder(folder: &Path, project_folder: Option<&Path>) -> io::Result<()> {
+    check_folder(folder, project_folder)?;
+    // A copied or renamed project can be opened without the usual extension. Check the
+    // managed layout without reading the manifest, including while its backup is in use.
+    if folder.ancestors().any(|ancestor| {
+        ancestor.join("results").is_dir() && (ancestor.join("project.json").is_file() || ancestor.join("project.json.bak").is_file())
+    }) {
+        return Err(project_destination_error());
+    }
+    Ok(())
+}
+
+fn project_destination_error() -> io::Error {
+    io::Error::new(io::ErrorKind::PermissionDenied, "Choose a location outside RVox project folders.")
 }
 
 fn same_folder(left: &Path, right: &Path) -> bool {
@@ -114,6 +130,46 @@ mod tests {
     }
 
     #[test]
+    fn an_inactive_project_without_an_extension_is_protected() {
+        let dir = tempfile::tempdir().unwrap();
+        let active = dir.path().join("active.rvoxproj");
+        fs::create_dir(&active).unwrap();
+        let project = dir.path().join("archive");
+        let results = project.join("results/scan/saved-run");
+        fs::create_dir_all(&results).unwrap();
+        let stored = results.join("objects.csv");
+        fs::write(&stored, b"reviewed").unwrap();
+
+        let manifest = project.join("project.json");
+        let backup = project.join("project.json.bak");
+        fs::write(&manifest, b"manifest").unwrap();
+        for open_project in [None, Some(active.as_path())] {
+            for destination in [&stored, &manifest] {
+                assert_eq!(write(destination, open_project, b"export").unwrap_err().kind(), io::ErrorKind::PermissionDenied);
+            }
+        }
+        assert_eq!(fs::read(&manifest).unwrap(), b"manifest");
+
+        fs::rename(&manifest, &backup).unwrap();
+        for destination in [&stored, &manifest, &backup] {
+            assert_eq!(write(destination, None, b"export").unwrap_err().kind(), io::ErrorKind::PermissionDenied);
+        }
+        assert!(!manifest.exists());
+        assert_eq!(fs::read(&backup).unwrap(), b"manifest");
+        assert_eq!(fs::read(&stored).unwrap(), b"reviewed");
+    }
+
+    #[test]
+    fn an_unrelated_project_manifest_does_not_block_exports() {
+        let dir = tempfile::tempdir().unwrap();
+        let manifest = dir.path().join("project.json");
+        fs::write(&manifest, br#"{"name":"application","version":"1.0.0"}"#).unwrap();
+        let destination = dir.path().join("comparison.csv");
+        write(&destination, None, b"export").unwrap();
+        assert_eq!(fs::read(&destination).unwrap(), b"export");
+    }
+
+    #[test]
     fn interrupted_write_preserves_the_existing_export() {
         let dir = tempfile::tempdir().unwrap();
         let destination = dir.path().join("comparison.csv");
@@ -139,8 +195,10 @@ mod tests {
         use std::os::windows::fs::{symlink_dir, symlink_file};
 
         let dir = tempfile::tempdir().unwrap();
-        let results = dir.path().join("other.rvoxproj/results");
+        let project = dir.path().join("archive");
+        let results = project.join("results");
         fs::create_dir_all(&results).unwrap();
+        fs::write(project.join("project.json"), b"manifest").unwrap();
         let stored = results.join("objects.csv");
         fs::write(&stored, b"reviewed").unwrap();
         let dir_alias = dir.path().join("alias");
