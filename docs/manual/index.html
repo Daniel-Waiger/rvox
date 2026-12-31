@@ -179,6 +179,7 @@ footer { margin-top:70px; color:var(--muted); font-size:14px; border-top:1px sol
 <a class="sec" href="#the-analysis-tab">The Analysis tab</a>
 <a class="sec" href="#what-an-analysis-project-is">What an analysis project is</a>
 <a class="sec" href="#the-project-menu">The Project menu</a>
+<a class="sec" href="#analysis-recipes">Analysis recipes</a>
 <a class="sec" href="#make-a-project">Make a project</a>
 <a class="sec" href="#two-programs-on-one-project">Two programs on one project</a>
 <a class="sec" href="#the-project-line-and-the-groups">The project line and the groups</a>
@@ -7333,6 +7334,7 @@ From cache:   yes
 <li><a href="#analysis">The Analysis tab</a></li>
 <li><a href="#project">What an analysis project is</a></li>
 <li><a href="#menu.project">The Project menu</a></li>
+<li><a href="#recipe">Analysis recipes</a></li>
 <li><a href="#project.new.create">Make a project</a></li>
 <li><a href="#project.lock">Two programs on one project</a></li>
 <li><a href="#project.info">The project line and the groups</a></li>
@@ -7579,6 +7581,14 @@ From cache:   yes
 </tbody>
 </table>
 <p>A scan gets the name of its folder or file. A scan that is in the project already is not added again.</p>
+<p><a id="recipe"></a></p>
+<h2 id="analysis-recipes">Analysis recipes</h2>
+<p><strong>Version note.</strong> Recipes are in the development version after RVox 0.4.0.</p>
+<p>A recipe records analysis settings in a <code>.rvoxrecipe.json</code> file. It does not embed scan data or a trained classifier file. Use <strong>Project</strong> &gt; <a id="menu.project.recipe-new"></a><strong>New recipe from current settings...</strong> to start from the current settings, or <strong>Project</strong> &gt; <a id="menu.project.recipe-open"></a><strong>Open recipe...</strong> to edit a saved recipe. From <strong>Review</strong> &gt; <strong>Show method</strong>, <a id="count.review.recipe"></a><strong>Create recipe...</strong> starts from the saved result. Historical records can leave fields unknown.</p>
+<p>The editor lists missing fields. Enter values you know, or use <a id="recipe.fill"></a><strong>Use current settings for missing fields...</strong> to review and accept proposed values. A recipe with missing fields is a template. <a id="recipe.export-json"></a><strong>Export template...</strong> saves it with the unknowns. Once complete, <strong>Export recipe...</strong> saves the recipe. The title can be changed independently of the settings. Current settings use the mask active on the fully loaded scan. A project mask offered for application is not included until you activate it. Without a fully loaded scan, mask and intensity are unknown.</p>
+<p>For a classifier recipe, <a id="recipe.model-check"></a><strong>Check exact local model</strong> checks for the recorded model. <a id="recipe.model-file"></a><strong>Check model file...</strong> checks a selected file against the recorded identity and version. It does not import the model. A mask-only recipe needs no classifier. When you choose a different classifier, select the counted and specimen classes again.</p>
+<p>With a project open, <a id="recipe.preset-save"></a><strong>Save project preset</strong> saves the editor settings under its title in the project. Saving the same title again makes a separate revision and keeps the earlier one. <strong>Project</strong> &gt; <a id="menu.project.preset-open"></a><strong>Open project preset...</strong> lists the presets, with storage IDs to distinguish duplicate titles. You can open presets in a read-only project, but cannot save them there. Older projects need no migration. The <code>recipes/</code> folder is made on the first preset save. Opening a project without presets shows an empty list.</p>
+<p><a id="recipe.export-methods"></a><strong>Export methods...</strong> writes a readable text description of the recipe. Review its unknowns and settings before using it. A recipe describes settings and does not apply them or replay an analysis.</p>
 <p><a id="project.new.create"></a></p>
 <h2 id="make-a-project">Make a project</h2>
 <p class="short"><strong>In short:</strong> Give a name, a folder, the scans and the diameter of the smallest object that you want to find. The dialog says if the scans can show such an object.</p>
