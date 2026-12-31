@@ -1147,8 +1147,9 @@ mod tests {
         };
         let mut first = count(&f.w);
         let ids: Vec<_> = first.table.objects().iter().map(|o| o.id).collect();
+        assert_eq!(ids.len(), 2);
         for id in ids {
-            first.table.set_class(id, "Checked by hand", 3);
+            assert!(first.table.set_class(id, rvox_core::CLASS_CLUMP, 3));
         }
         store(&mut f.w, &method, (&settings, ""), &mut first).unwrap();
         let previous = f.w.store().newest_result(&scan).unwrap().clone();
