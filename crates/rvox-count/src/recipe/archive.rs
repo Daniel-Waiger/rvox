@@ -53,13 +53,31 @@ impl<'a> Archive<'a> {
         let mut archive = Self::default();
         let Some(text) = text else { return Ok(archive) };
         let mut lines = text.lines();
-        if lines.next() != Some("count-settings 1") {
-            return Ok(archive);
-        }
+        let objects_only = match lines.next() {
+            Some("count-settings 1") => false,
+            Some("object-rules 1" | "object-rules 2") => true,
+            _ => return Ok(archive),
+        };
         for line in lines.filter(|line| !line.is_empty() && *line != "object-rules 2") {
             let (key, value) = line
                 .split_once('=')
                 .ok_or_else(|| Error::invalid("invalid archived count rules"))?;
+            if objects_only
+                && !matches!(
+                    key,
+                    "min_diameter_um"
+                        | "max_diameter_um"
+                        | "min_sphericity"
+                        | "max_elongation"
+                        | "review_margin"
+                        | "clump_volume_factor"
+                        | "split"
+                        | "min_depth_um"
+                        | "smooth_vox"
+                )
+            {
+                continue;
+            }
             if archive.0.insert(key, value).is_some() {
                 return Err(Error::invalid("duplicate field in archived count rules"));
             }

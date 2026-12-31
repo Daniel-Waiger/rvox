@@ -141,6 +141,37 @@ fn archived_template_preserves_known_settings_and_unknown_load_and_tiles() {
 }
 
 #[test]
+fn standalone_legacy_object_rules_keep_the_known_minimum() {
+    let template = Recipe::from_archive(
+        "Legacy result".into(),
+        RecordedSource::Classifier { model: None },
+        None,
+        Some("object-rules 1\nmin_diameter_um=4\n"),
+    )
+    .unwrap();
+    let imported = Recipe::from_json(template.to_json().unwrap().as_bytes()).unwrap();
+    assert_eq!(imported.settings.count.min_diameter_um, Some(4.0));
+    assert!(
+        imported
+            .protocol()
+            .unwrap()
+            .contains("Minimum equivalent diameter — 4 µm")
+    );
+    let unknown = imported.missing_fields();
+    assert!(!unknown.contains(&"count.min_diameter_um"));
+    for field in [
+        "count.max_diameter_um",
+        "count.connectivity",
+        "source.particle_class",
+        "decimation",
+        "mask",
+    ] {
+        assert!(unknown.contains(&field), "{field}");
+    }
+    assert!(imported.complete().is_err());
+}
+
+#[test]
 fn malformed_or_contradictory_recipes_are_refused() {
     assert!(matches!(
         Recipe::from_json(br#"{"version":2}"#),
@@ -281,5 +312,40 @@ fn classifier_matching_uses_bytes_internal_version_and_class_indices() {
             .unwrap()
             .verify_model(text.as_bytes())
             .is_err()
+    );
+}
+
+#[test]
+fn pinned_bytes_still_require_valid_active_forests() {
+    use rvox_core::{NeighbourUse, SecondPass};
+
+    let verify = |model: &PixelClassifier| {
+        let text = rvox_core::classifier_json(model).unwrap();
+        let pin = ModelPin::new(model.version, &rvox_project::hash_text(&text)).unwrap();
+        pin.verify(text.as_bytes())
+    };
+    let mut first = model();
+    first.forest.tree_roots[0] = 9;
+    assert!(
+        matches!(verify(&first), Err(Error::Invalid(detail)) if detail.contains("broken forest"))
+    );
+
+    let mut both = model();
+    both.neighbours.mode = NeighbourUse::SecondPass;
+    let context = SecondPass::new_context(both.features.neighbourhood);
+    let mut forest = both.forest.clone();
+    forest.num_features += SecondPass::context_channels(&context, both.classes.len()) as u32;
+    both.second = Some(SecondPass {
+        first_trees: 1,
+        context,
+        forest,
+        held_out_accuracy: None,
+        seconds: 0.0,
+        datasets: Vec::new(),
+    });
+    assert_eq!(verify(&both).unwrap(), both);
+    both.second.as_mut().unwrap().forest.leaf_probs[0] = 1.0;
+    assert!(
+        matches!(verify(&both), Err(Error::Invalid(detail)) if detail.contains("broken forest"))
     );
 }

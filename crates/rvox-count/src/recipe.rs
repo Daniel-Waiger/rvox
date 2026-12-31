@@ -186,6 +186,7 @@ impl ModelPin {
                 "the pinned classifier uses a newer feature version",
             ));
         }
+        rvox_forest::validate_classifier(&model)?;
         Ok(model)
     }
 }
@@ -372,8 +373,7 @@ impl CompleteRecipe {
             .ok_or_else(|| Error::invalid("this recipe counts the mask without a classifier"))?;
         let model = pin.verify(bytes)?;
         let n = model.classes.len();
-        if usize::try_from(model.forest.num_classes).ok() != Some(n)
-            || usize::from(self.count.particle_class) >= n
+        if usize::from(self.count.particle_class) >= n
             || self
                 .count
                 .specimen_class

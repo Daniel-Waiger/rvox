@@ -35,6 +35,7 @@
 mod count;
 mod draft;
 mod pick;
+pub mod recipe;
 mod settings;
 mod store;
 mod table;

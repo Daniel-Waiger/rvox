@@ -7,6 +7,7 @@ publish.workspace = true
 
 [dependencies]
 rvox-core = { workspace = true }
+rvox-forest = { workspace = true }
 rvox-labels = { workspace = true }
 rvox-objects = { path = "../rvox-objects" }
 rvox-pick = { path = "../rvox-pick" }

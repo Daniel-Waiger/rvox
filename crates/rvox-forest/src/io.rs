@@ -8,8 +8,8 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-/// Check that the parts of a classifier fit together.
-fn check(c: &PixelClassifier) -> Result<()> {
+/// Validate a decoded classifier, including the compatibility of its active forests and features.
+pub fn validate_classifier(c: &PixelClassifier) -> Result<()> {
     validate(&c.forest)?;
     if c.classes.len() != c.forest.num_classes as usize {
         return Err(Error::invalid(format!(
@@ -83,7 +83,7 @@ fn write_then_rename(path: &Path, bytes: &[u8]) -> Result<()> {
 /// Save a classifier as JSON (written to a temporary file, then renamed). A classifier that
 /// could not be loaded again is refused. A second pass that the setting does not use is left out.
 pub fn save_classifier(path: &Path, c: &PixelClassifier) -> Result<()> {
-    check(c)?;
+    validate_classifier(c)?;
     let text = classifier_json(c).map_err(|e| Error::other(format!("cannot encode the classifier: {e}")))?;
     write_then_rename(path, text.as_bytes())
 }
@@ -93,7 +93,7 @@ pub fn save_classifier(path: &Path, c: &PixelClassifier) -> Result<()> {
 pub fn load_classifier(path: &Path) -> Result<PixelClassifier> {
     let bytes = std::fs::read(path).map_err(|e| Error::io(path, e))?;
     let c = classifier_from_json(&bytes).map_err(|e| Error::invalid(format!("{}: not a classifier file ({e})", path.display())))?;
-    check(&c).map_err(|e| Error::invalid(format!("{}: {e}", path.display())))?;
+    validate_classifier(&c).map_err(|e| Error::invalid(format!("{}: {e}", path.display())))?;
     Ok(c)
 }
 
