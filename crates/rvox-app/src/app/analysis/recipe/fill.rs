@@ -81,6 +81,15 @@ impl Offer {
 }
 
 fn compatible(key: &str, target: &RecipeSettings, current: &RecipeSettings) -> bool {
+    if key == "source.model" {
+        return !matches!(
+            &target.source,
+            Some(
+                RecipeSource::Classifier { particle_class: Some(_), .. }
+                    | RecipeSource::Classifier { specimen: Some(Specimen::Class { .. }), .. }
+            )
+        );
+    }
     if !matches!(key, "source.particle_class" | "source.specimen" | "source.specimen.shell") {
         return true;
     }
@@ -140,5 +149,25 @@ mod tests {
         assert_eq!(offer.fields[0].key, "source.particle_class");
         offer.fields[0].selected = true;
         assert_eq!(offer.proposed(&recipe).unwrap().settings.source, Some(source("a", Some(4))));
+    }
+
+    #[test]
+    fn current_model_cannot_bind_preexisting_unverified_class_indices() {
+        let recipe = Recipe {
+            title: "Historical classes".into(),
+            settings: RecipeSettings {
+                source: Some(RecipeSource::Classifier { model: None, particle_class: Some(4), specimen: Some(Specimen::None {}) }),
+                ..Default::default()
+            },
+        };
+        let current = RecipeSettings {
+            source: Some(RecipeSource::Classifier {
+                model: Some(ModelPin::new(2, &"a".repeat(64)).unwrap()),
+                particle_class: Some(4),
+                specimen: Some(Specimen::None {}),
+            }),
+            ..Default::default()
+        };
+        assert!(Offer::new(&recipe, current).is_none());
     }
 }

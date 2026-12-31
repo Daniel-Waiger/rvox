@@ -1,11 +1,14 @@
 //! Open, edit and export standalone recipes. The editor does not apply project settings.
 
+mod bridge;
 mod fields;
 mod fill;
 
+pub(super) use bridge::{menu, windows};
+
 use rvox_count::recipe::{Recipe, RecipeSettings, RecipeSource};
 use std::io::{Read, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
@@ -20,11 +23,13 @@ pub(super) enum Action {
 #[derive(Default)]
 pub(super) struct Screen {
     editor: Option<Recipe>,
+    editor_revision: u64,
     offer: Option<fill::Offer>,
     model: Option<ModelCheck>,
     model_query: u64,
     task: Option<Receiver<FileOutcome>>,
     notice: Option<String>,
+    context: bridge::Context,
 }
 
 struct ModelCheck {
@@ -44,11 +49,13 @@ enum FileOutcome {
     Exported,
     Cancelled,
     Failed(String),
+    ModelChecked { query: u64, status: Option<String> },
 }
 
 impl Screen {
     pub(super) fn seed(&mut self, recipe: Recipe) {
         self.editor = Some(recipe);
+        self.editor_revision = self.editor_revision.wrapping_add(1);
         self.model = None;
         self.offer = None;
         self.notice = None;
@@ -73,6 +80,16 @@ impl Screen {
 
     pub(super) fn clear_model_status(&mut self) {
         self.model = None;
+    }
+
+    fn check_file(&mut self, ctx: &egui::Context, query: u64, recipe: Recipe, path: Option<PathBuf>) {
+        self.start_file_task(ctx, move || {
+            let path = path.or_else(|| {
+                rfd::FileDialog::new().set_title("Check original classifier file").add_filter("RVox classifier JSON", &["json"]).pick_file()
+            });
+            let status = path.as_deref().map(|path| bridge::verify_model_file(&recipe, path));
+            FileOutcome::ModelChecked { query, status }
+        });
     }
 
     pub(super) fn has_dialog(&self) -> bool {
@@ -143,7 +160,18 @@ impl Screen {
             FileOutcome::Opened(recipe) => self.seed(recipe),
             FileOutcome::Exported => self.notice = Some("Export complete.".into()),
             FileOutcome::Cancelled => (),
-            FileOutcome::Failed(note) => self.notice = Some(note),
+            FileOutcome::Failed(note) => {
+                self.notice = Some(note);
+                if self.model.as_ref().is_some_and(|m| m.status.is_none()) {
+                    self.clear_model_status();
+                }
+            }
+            FileOutcome::ModelChecked { query, status: Some(status) } => self.model_status(query, status),
+            FileOutcome::ModelChecked { query, status: None } => {
+                if self.model.as_ref().is_some_and(|m| m.query == query) {
+                    self.clear_model_status();
+                }
+            }
         }
     }
 
@@ -164,6 +192,7 @@ impl Screen {
         let mut open = true;
         let mut action = None;
         let mut export = None;
+        let mut external = None;
         let mut dismiss_offer = false;
         egui::Window::new("Analysis recipe").default_width(520.0).open(&mut open).vscroll(true).show(ctx, |ui| {
             if let Some(note) = &self.notice {
@@ -174,7 +203,7 @@ impl Screen {
                     ui.label("Title");
                     ui.text_edit_singleline(&mut recipe.title);
                 });
-                fields::editor(ui, &mut recipe.settings);
+                ui.push_id(self.editor_revision, |ui| fields::editor(ui, &mut recipe.settings));
             });
             let missing = recipe.missing_fields();
             let check = recipe.check();
@@ -187,12 +216,14 @@ impl Screen {
                         ui.label(fields::label(key));
                     }
                 });
-                if ui
-                    .add_enabled(
+                if rvox_ui_help::tip(
+                    ui.add_enabled(
                         self.offer.is_none() && self.task.is_none(),
                         egui::Button::new("Use current settings for missing fields..."),
-                    )
-                    .clicked()
+                    ),
+                    "recipe.fill",
+                )
+                .clicked()
                 {
                     action = Some(Action::OfferCurrentSettings);
                 }
@@ -208,22 +239,36 @@ impl Screen {
                 if let Some(model) = &self.model {
                     ui.label(model.status.as_deref().unwrap_or("Checking the exact local model…"));
                 }
-                if ui
-                    .add_enabled(self.task.is_none() && self.offer.is_none() && !checking, egui::Button::new("Check exact local model"))
-                    .clicked()
-                {
+                let allowed = self.task.is_none() && self.offer.is_none() && !checking;
+                let (registered, choose_file) = ui
+                    .horizontal_wrapped(|ui| {
+                        let registered =
+                            rvox_ui_help::tip(ui.add_enabled(allowed, egui::Button::new("Check exact local model")), "recipe.model-check")
+                                .clicked();
+                        let file =
+                            rvox_ui_help::tip(ui.add_enabled(allowed, egui::Button::new("Check model file...")), "recipe.model-file")
+                                .clicked();
+                        (registered, file)
+                    })
+                    .inner;
+                if registered || choose_file {
                     self.model_query = self.model_query.wrapping_add(1);
                     self.model = Some(ModelCheck { query: self.model_query, source: source.clone(), status: None });
-                    action = Some(Action::CheckLocalModel { query: self.model_query, recipe: recipe.clone() });
+                    if registered {
+                        action = Some(Action::CheckLocalModel { query: self.model_query, recipe: recipe.clone() });
+                    } else {
+                        external = Some((self.model_query, recipe.clone()));
+                    }
                 }
             }
             let can_export = check.is_ok() && self.task.is_none() && self.offer.is_none();
             ui.horizontal_wrapped(|ui| {
                 let label = if missing.is_empty() { "Export recipe..." } else { "Export template..." };
-                if ui.add_enabled(can_export, egui::Button::new(label)).clicked() {
+                if rvox_ui_help::tip(ui.add_enabled(can_export, egui::Button::new(label)), "recipe.export-json").clicked() {
                     export = Some(Export::Json);
                 }
-                if ui.add_enabled(can_export, egui::Button::new("Export methods...")).clicked() {
+                if rvox_ui_help::tip(ui.add_enabled(can_export, egui::Button::new("Export methods...")), "recipe.export-methods").clicked()
+                {
                     export = Some(Export::Methods);
                 }
             });
@@ -238,6 +283,8 @@ impl Screen {
             self.notice = None;
         } else if let Some(format) = export {
             self.export(ctx, format);
+        } else if let Some((query, recipe)) = external {
+            self.check_file(ctx, query, recipe, None);
         }
         action
     }

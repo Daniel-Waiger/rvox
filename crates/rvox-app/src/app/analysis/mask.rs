@@ -326,6 +326,11 @@ impl Screen {
         self.in_use.as_ref().map(|m| m.stored.for_scan().text())
     }
 
+    /// The policy in force, including the automatic algorithm when its limits were frozen.
+    pub(super) fn recipe_rule(&self) -> Option<MaskRule> {
+        self.in_use.as_ref().map(|m| m.stored)
+    }
+
     pub(super) fn set_only_inside(&mut self, on: bool) {
         self.only_inside = on;
         self.rev += 1;

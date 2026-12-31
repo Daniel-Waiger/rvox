@@ -61,6 +61,34 @@ fn number<T: Numeric>(ui: &mut Ui, label: &str, value: &mut T, units: &str) {
     });
 }
 
+/// Edit the full integer as text. DragValue represents every input as an f64.
+fn whole_number(ui: &mut Ui, label: &str, value: &mut u64, units: &str) {
+    let id = ui.make_persistent_id(label);
+    let mut edit = ui.data_mut(|d| d.remove_temp::<String>(id));
+    ui.horizontal_wrapped(|ui| {
+        ui.label(format!("{label}   {value}{units}"));
+        if edit.is_none() && ui.button("Edit").clicked() {
+            edit = Some(value.to_string());
+        }
+        if let Some(text) = &mut edit {
+            ui.add(egui::TextEdit::singleline(text).desired_width(155.0));
+            let parsed = text.trim().parse::<u64>().ok();
+            if ui.add_enabled(parsed.is_some(), egui::Button::new("Set")).clicked()
+                && let Some(parsed) = parsed
+            {
+                *value = parsed;
+                edit = None;
+            }
+            if ui.button("Cancel").clicked() {
+                edit = None;
+            }
+        }
+    });
+    if let Some(text) = edit {
+        ui.data_mut(|d| d.insert_temp(id, text));
+    }
+}
+
 fn optional_number<T: Numeric>(ui: &mut Ui, label: &str, value: &mut Option<T>, initial: T, units: &str) {
     ui.push_id(label, |ui| match select(ui, label, &["Unknown", "Set value"], usize::from(value.is_some())) {
         0 => *value = None,
@@ -101,7 +129,7 @@ fn load(ui: &mut Ui, settings: &mut RecipeSettings) {
     match &mut settings.decimation {
         Some(DecimationPolicy::Fixed { step }) => number(ui, "Step", step, " voxels"),
         Some(DecimationPolicy::Auto { max_bytes, max_dim }) => {
-            number(ui, "Memory budget", max_bytes, " bytes");
+            whole_number(ui, "Memory budget", max_bytes, " bytes");
             number(ui, "Maximum axis", max_dim, " voxels");
         }
         None => (),
@@ -247,7 +275,7 @@ fn cleanup_fields(ui: &mut Ui, steps: &mut Vec<Cleanup>) {
         };
     }
     match &mut minimum {
-        Some(MinimumVoxels { voxels }) => number(ui, "Minimum", voxels, " voxels"),
+        Some(MinimumVoxels { voxels }) => whole_number(ui, "Minimum", voxels, " voxels"),
         Some(MinimumVolume { um3 }) => number(ui, "Minimum", um3, " µm³"),
         Some(MinimumEquivalentDiameter { um } | MinimumLongestExtent { um } | MinimumShortestExtent { um }) => {
             number(ui, "Minimum", um, " µm")
@@ -279,6 +307,10 @@ fn source(ui: &mut Ui, source: &mut Option<RecipeSource>) {
         };
     }
     let Some(RecipeSource::Classifier { model, particle_class, specimen }) = source else { return };
+    if model.is_none() && (particle_class.is_some() || matches!(specimen, Some(Specimen::Class { .. }))) {
+        ui.label("Enter an exact model, then choose its class indices again.");
+    }
+    let before = model.clone();
     if select(ui, "Exact classifier model", &["Unknown", "Saved version and hash"], usize::from(model.is_some())) == 0 {
         *model = None;
     } else {
@@ -288,6 +320,12 @@ fn source(ui: &mut Ui, source: &mut Option<RecipeSource>) {
             ui.label("BLAKE3 hash");
             ui.text_edit_singleline(&mut pin.blake3);
         });
+    }
+    if *model != before {
+        *particle_class = None;
+        if matches!(specimen, Some(Specimen::Class { .. })) {
+            *specimen = None;
+        }
     }
     optional_number(ui, "Counted class index", particle_class, 0, "");
     let kind = match specimen {
@@ -370,5 +408,9 @@ fn rules(ui: &mut Ui, rules: &mut CountRules) {
         axes(ui, "Block", rules.block_voxels.get_or_insert([256; 3]));
     }
     optional_number(ui, "Tiling margin", &mut rules.margin_voxels, 0, " voxels");
-    optional_number(ui, "Maximum reprocessed box", &mut rules.max_object_box_voxels, 1, " voxels");
+    if select(ui, "Maximum reprocessed box", &["Unknown", "Set value"], usize::from(rules.max_object_box_voxels.is_some())) == 0 {
+        rules.max_object_box_voxels = None;
+    } else {
+        whole_number(ui, "Maximum reprocessed box", rules.max_object_box_voxels.get_or_insert(1), " voxels");
+    }
 }
