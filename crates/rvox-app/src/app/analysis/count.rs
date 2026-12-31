@@ -1498,6 +1498,7 @@ fn export_table(app: &mut RvoxApp, ctx: &egui::Context) {
     let Some(table) = app.analysis.count.table() else { return };
     let text = rvox_objects::objects_to_csv_with(table.objects(), &columns);
     let start = app.state.settings.last_open_folder.clone();
+    let project_folder = app.analysis.workspace.as_ref().map(|w| w.store().folder().to_path_buf());
     let (tx, rx) = channel();
     let ctx = ctx.clone();
     std::thread::spawn(move || {
@@ -1508,7 +1509,9 @@ fn export_table(app: &mut RvoxApp, ctx: &egui::Context) {
         let chosen = dialog.add_filter("CSV table", &["csv"]).save_file();
         crate::app::run_log::dialog_path("Export object table", chosen.as_deref());
         let out = chosen.map(|path| {
-            std::fs::write(&path, text).map(|()| path.clone()).map_err(|e| format!("{}: {e}", path.display()))
+            super::export_csv::write(&path, project_folder.as_deref(), text.as_bytes())
+                .map(|()| path.clone())
+                .map_err(|e| format!("{}: {e}", path.display()))
         });
         let _ = tx.send(out);
         ctx.request_repaint();

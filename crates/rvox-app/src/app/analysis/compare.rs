@@ -403,6 +403,7 @@ fn start_export(app: &mut RvoxApp, ctx: &egui::Context) {
     let Some(Ok(computed)) = &screen.shown else { return };
     let text = export_text(computed);
     let start = app.state.settings.last_open_folder.clone();
+    let project_folder = app.analysis.workspace.as_ref().map(|w| w.store().folder().to_path_buf());
     let (tx, rx) = channel();
     screen.export = Some(rx);
     let ctx = ctx.clone();
@@ -421,7 +422,9 @@ fn start_export(app: &mut RvoxApp, ctx: &egui::Context) {
                 if file.extension().is_none() {
                     file.set_extension("csv");
                 }
-                std::fs::write(&file, text).map(|()| Some(file)).map_err(|e| e.to_string())
+                super::export_csv::write(&file, project_folder.as_deref(), text.as_bytes())
+                    .map(|()| Some(file))
+                    .map_err(|e| e.to_string())
             }
             None => Ok(None),
         };
