@@ -11,6 +11,7 @@ mod export;
 mod method;
 
 use super::super::RvoxApp;
+use super::export_folder::free_bytes;
 use super::{class_indices, missing_class_words};
 use crate::sections::{StepLine, StepState};
 use egui::{Color32, Key, PointerButton};
@@ -955,6 +956,11 @@ pub(super) fn start_mask_count(app: &mut RvoxApp, ctx: &egui::Context, mask: Arc
 
 /// Start the thread of a count; `job` gets its channel and tokens.
 fn run_job(app: &mut RvoxApp, ctx: &egui::Context, mut job: CountJob, input: CountInput, scratch: Option<tempfile::TempDir>) {
+    if let Some(folder) = &scratch
+        && let Some(warning) = job::label_space_warning(input.volume.dims(), free_bytes(folder.path()))
+    {
+        app.state.warn(warning);
+    }
     let (tx, rx) = channel();
     let cancel = CancelToken::new();
     let progress = CountProgress::default();
@@ -1367,7 +1373,15 @@ fn save(app: &mut RvoxApp) {
         (Some(path), None) => ResultLabels::Copy(path),
         (None, _) => ResultLabels::Absent,
     };
-    let saved = rvox_count::publish_result_in_mask(w.store_mut(), &mut pending, &method, &settings, &key.mask, table, labels);
+    let saved = (|| {
+        if let ResultLabels::Copy(source) = &labels
+            && let Some(folder) = w.store().staged_result_folder(&pending)?
+            && let Ok(info) = source.metadata()
+        {
+            job::check_label_copy_space(info.len(), free_bytes(folder))?;
+        }
+        rvox_count::publish_result_in_mask(w.store_mut(), &mut pending, &method, &settings, &key.mask, table, labels)
+    })();
     match saved {
         Ok(result) => {
             let total = s.table().map_or(0, |t| t.summary().total);
@@ -1380,8 +1394,8 @@ fn save(app: &mut RvoxApp) {
                 Shown::Other => {
                     if let Some(o) = &mut s.other {
                         if o.labels.is_some() {
+                            // An export in progress can still read the working file.
                             o.labels = Some(w.store().folder().join(&result.labels_file));
-                            o.scratch = None;
                         }
                         o.saved_result = Some(result);
                         o.changed = false;

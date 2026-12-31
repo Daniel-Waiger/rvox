@@ -9,6 +9,7 @@ use crate::app::analysis::train::setup::{at_voxel_size, feature_window};
 use rvox_count::{CountResult, CountSettings, Picker, ShellSide, count_from_labels, count_from_mask, write_mask_labels};
 use rvox_pick::{Ray, Visibility, WandOptions};
 use rvox_train::{Compute, Inside, Predictor, classify_volume_inside};
+use rvox_ui_analysis::size_text;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
@@ -361,6 +362,29 @@ pub struct CountOutput {
     pub used_gpu: bool,
 }
 
+/// Compare the uncompressed label size with available space. The encoded size depends on the labels.
+pub fn label_space_warning(dims: Dims, free: Option<u64>) -> Option<String> {
+    let available = free?;
+    let uncompressed = dims.as_array().into_iter().map(u64::from).fold(1, u64::saturating_mul);
+    (available < uncompressed).then(|| format!(
+        "Uncompressed voxel labels would take {}. {} is free, and the encoded size depends on the labels.",
+        size_text(uncompressed),
+        size_text(available),
+    ))
+}
+
+/// An encoded label file must fit when the save needs a copy.
+pub fn check_label_copy_space(bytes: u64, free: Option<u64>) -> Result<()> {
+    if let Some(available) = free.filter(|&available| available < bytes) {
+        return Err(rvox_core::Error::other(format!(
+            "Copying the voxel labels needs {} of free space. {} is available.",
+            size_text(bytes),
+            size_text(available),
+        )));
+    }
+    Ok(())
+}
+
 /// The settings for the objects of a mask: it has no classes. In the label file its voxels have the
 /// value 1, that of class 0.
 pub fn settings_of_mask(mut s: CountSettings) -> CountSettings {
@@ -493,6 +517,21 @@ mod tests {
     use super::*;
     use rvox_core::glam::Vec3;
     use rvox_core::{ClassDef, FeatureKind, Neighbourhood, phantom};
+
+    #[test]
+    fn estimates_uncompressed_labels_and_checks_known_copy_size() {
+        let dims = Dims::new(128, 128, 128);
+        let bytes = 2 << 20;
+        let warning = label_space_warning(dims, Some(bytes / 2)).unwrap();
+        assert!(warning.contains("Uncompressed voxel labels"));
+        assert!(warning.contains(&size_text(bytes)));
+        assert!(label_space_warning(dims, Some(bytes)).is_none());
+        assert!(label_space_warning(dims, None).is_none());
+        assert!(label_space_warning(Dims::new(u32::MAX, u32::MAX, u32::MAX), Some(bytes)).is_some());
+        assert!(check_label_copy_space(bytes, Some(bytes / 2)).is_err());
+        assert!(check_label_copy_space(bytes, Some(bytes)).is_ok());
+        assert!(check_label_copy_space(bytes, None).is_ok());
+    }
 
     fn lut() -> Arc<TfLut> {
         Arc::new(TfLut::grey_ramp(256))

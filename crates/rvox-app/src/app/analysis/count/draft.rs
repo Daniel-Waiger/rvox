@@ -202,8 +202,7 @@ fn write(app: &mut RvoxApp) {
     let s = &mut app.analysis.count;
     if let Some(o) = &mut s.other
         && labels_file.is_some()
-        && o.labels.as_deref().and_then(|p| inside(&home.folder, p)).as_deref() == labels_file
-        && let Some(folder) = o.scratch.take()
+        && let Some(folder) = o.scratch.take_if(|folder| inside(&home.folder, &folder.path().join("labels.rvseg")).as_deref() == labels_file)
     {
         // The draft now owns the working labels and can be reopened after this table goes away.
         let _ = folder.keep();

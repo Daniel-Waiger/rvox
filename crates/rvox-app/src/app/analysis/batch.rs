@@ -14,6 +14,7 @@
 
 use super::super::RvoxApp;
 use super::count::job::{self, CountInput, CountProgress};
+use super::export_folder::free_bytes;
 use super::project;
 use super::train::grey;
 use rvox_cache::Cache;
@@ -30,7 +31,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
@@ -96,6 +97,7 @@ struct Now {
     load: Progress,
     loaded: Arc<AtomicBool>,
     count: CountProgress,
+    space_warning: Arc<OnceLock<String>>,
 }
 
 /// Index of the scan in the plan, and what came out.
@@ -335,11 +337,16 @@ fn count_one(plan: &Plan, item: Item, cancel: &CancelToken, now: &Now) -> Result
     let load = load_parts(source, &plan.load, plan.cache.as_deref(), item.voxel_um, plan.mask.as_ref(), cancel, &now.load, &now.loaded);
     let (volume, mask, grey) = load.map_err(|(what, e)| stop(cancel, what, e))?;
     let step = volume.meta.decimation.max(1);
+    let labels = pending.labels_path();
+    if let Some(warning) = job::label_space_warning(volume.dims(), labels.parent().and_then(free_bytes)) {
+        log::warn!("Run on all: {warning}");
+        let _ = now.space_warning.set(warning);
+    }
     let input = CountInput {
         volume,
         classifier: plan.classifier.clone().map(|c| (c, plan.compute.clone())),
         mask,
-        labels: pending.labels_path(),
+        labels,
         settings: Some(plan.settings),
         surface: plan.settings.shell_um.map(|um| (um, plan.settings.shell_side)),
         diameter_um: None,
@@ -843,6 +850,9 @@ fn progress_view(app: &RvoxApp) -> Option<RunProgressView> {
         let failed = run.tally.failed.len();
         let failed = if failed > 0 { format!(" {failed} failed.") } else { String::new() };
         lines.insert(0, format!("So far counted: {}.{failed}", run.tally.counted_of_total()));
+    }
+    if let Some(warning) = now.space_warning.get() {
+        lines.insert(0, warning.clone());
     }
     Some(RunProgressView {
         title: format!("Run on all: scan {} of {}, {scan}", now.index + 1, run.tally.total),
