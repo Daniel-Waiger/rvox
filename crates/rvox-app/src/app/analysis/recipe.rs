@@ -1,0 +1,337 @@
+//! Open, edit and export standalone recipes. The editor does not apply project settings.
+
+mod fields;
+mod fill;
+
+use rvox_count::recipe::{Recipe, RecipeSettings, RecipeSource};
+use std::io::{Read, Write};
+use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
+
+const MAX_RECIPE_BYTES: u64 = 1024 * 1024;
+
+/// Actions that need the analysis project's current context.
+pub(super) enum Action {
+    OfferCurrentSettings,
+    CheckLocalModel { query: u64, recipe: Recipe },
+}
+
+#[derive(Default)]
+pub(super) struct Screen {
+    editor: Option<Recipe>,
+    offer: Option<fill::Offer>,
+    model: Option<ModelCheck>,
+    model_query: u64,
+    task: Option<Receiver<FileOutcome>>,
+    notice: Option<String>,
+}
+
+struct ModelCheck {
+    query: u64,
+    source: RecipeSource,
+    status: Option<String>,
+}
+
+#[derive(Clone, Copy)]
+enum Export {
+    Json,
+    Methods,
+}
+
+enum FileOutcome {
+    Opened(Recipe),
+    Exported,
+    Cancelled,
+    Failed(String),
+}
+
+impl Screen {
+    pub(super) fn seed(&mut self, recipe: Recipe) {
+        self.editor = Some(recipe);
+        self.model = None;
+        self.offer = None;
+        self.notice = None;
+    }
+
+    pub(super) fn offer_current(&mut self, current: RecipeSettings) {
+        let Some(editor) = &self.editor else { return };
+        self.notice = None;
+        self.offer = fill::Offer::new(editor, current);
+        if self.offer.is_none() {
+            self.notice = Some("Current settings have no values for the missing fields.".into());
+        }
+    }
+
+    pub(super) fn model_status(&mut self, query: u64, status: String) {
+        if let Some(model) = &mut self.model
+            && model.query == query
+        {
+            model.status = Some(status);
+        }
+    }
+
+    pub(super) fn clear_model_status(&mut self) {
+        self.model = None;
+    }
+
+    pub(super) fn has_dialog(&self) -> bool {
+        self.editor.is_some() || self.task.is_some() || self.notice.is_some()
+    }
+
+    pub(super) fn open(&mut self, ctx: &egui::Context) {
+        self.start_file_task(ctx, || {
+            let path = rfd::FileDialog::new().set_title("Open recipe").add_filter("RVox recipe JSON", &["json"]).pick_file();
+            let Some(path) = path else { return FileOutcome::Cancelled };
+            match read_recipe(&path) {
+                Ok(recipe) => FileOutcome::Opened(recipe),
+                Err(message) => FileOutcome::Failed(message),
+            }
+        });
+    }
+
+    fn export(&mut self, ctx: &egui::Context, format: Export) {
+        let Some(recipe) = &self.editor else { return };
+        let (title, name, extension, contents) = match format {
+            Export::Json => ("Export recipe JSON", "recipe.rvoxrecipe.json", "json", recipe.to_json()),
+            Export::Methods => ("Export methods", "methods.txt", "txt", recipe.protocol()),
+        };
+        let contents = match contents {
+            Ok(contents) => contents,
+            Err(e) => {
+                self.notice = Some(e.to_string());
+                return;
+            }
+        };
+        if matches!(format, Export::Json) && contents.len() as u64 > MAX_RECIPE_BYTES {
+            self.notice = Some("Recipe JSON exceeds 1 MiB. Shorten its title to export it.".into());
+            return;
+        }
+        self.start_file_task(ctx, move || {
+            let path = rfd::FileDialog::new().set_title(title).set_file_name(name).add_filter(title, &[extension]).save_file();
+            let Some(path) = path else { return FileOutcome::Cancelled };
+            match write_export(&path, format, contents.as_bytes()) {
+                Ok(()) => FileOutcome::Exported,
+                Err(message) => FileOutcome::Failed(message),
+            }
+        });
+    }
+
+    fn start_file_task(&mut self, ctx: &egui::Context, run: impl FnOnce() -> FileOutcome + Send + 'static) {
+        if self.task.is_some() {
+            return;
+        }
+        self.notice = None;
+        let (tx, rx) = channel();
+        let ctx = ctx.clone();
+        std::thread::spawn(move || {
+            let _ = tx.send(run());
+            ctx.request_repaint();
+        });
+        self.task = Some(rx);
+    }
+
+    fn poll_file_task(&mut self) {
+        let Some(task) = &self.task else { return };
+        let outcome = match task.try_recv() {
+            Ok(outcome) => outcome,
+            Err(TryRecvError::Empty) => return,
+            Err(TryRecvError::Disconnected) => FileOutcome::Failed("The recipe file dialog was interrupted.".into()),
+        };
+        self.task = None;
+        match outcome {
+            FileOutcome::Opened(recipe) => self.seed(recipe),
+            FileOutcome::Exported => self.notice = Some("Export complete.".into()),
+            FileOutcome::Cancelled => (),
+            FileOutcome::Failed(note) => self.notice = Some(note),
+        }
+    }
+
+    pub(super) fn window(&mut self, ctx: &egui::Context) -> Option<Action> {
+        self.poll_file_task();
+        let Some(recipe) = &mut self.editor else {
+            if let Some(note) = &self.notice {
+                let response = egui::Modal::new(egui::Id::new("recipe_file_notice")).show(ctx, |ui| {
+                    ui.label(note);
+                    ui.button("Close").clicked()
+                });
+                if response.inner || response.should_close() {
+                    self.notice = None;
+                }
+            }
+            return None;
+        };
+        let mut open = true;
+        let mut action = None;
+        let mut export = None;
+        let mut dismiss_offer = false;
+        egui::Window::new("Analysis recipe").default_width(520.0).open(&mut open).vscroll(true).show(ctx, |ui| {
+            if let Some(note) = &self.notice {
+                ui.label(note);
+            }
+            ui.add_enabled_ui(self.task.is_none() && self.offer.is_none(), |ui| {
+                ui.horizontal(|ui| {
+                    ui.label("Title");
+                    ui.text_edit_singleline(&mut recipe.title);
+                });
+                fields::editor(ui, &mut recipe.settings);
+            });
+            let missing = recipe.missing_fields();
+            let check = recipe.check();
+            if let Err(error) = &check {
+                ui.label(error.to_string());
+            }
+            if !missing.is_empty() {
+                ui.collapsing(format!("Missing settings ({})", missing.len()), |ui| {
+                    for key in &missing {
+                        ui.label(fields::label(key));
+                    }
+                });
+                if ui
+                    .add_enabled(
+                        self.offer.is_none() && self.task.is_none(),
+                        egui::Button::new("Use current settings for missing fields..."),
+                    )
+                    .clicked()
+                {
+                    action = Some(Action::OfferCurrentSettings);
+                }
+            }
+            if let Some(offer) = &mut self.offer {
+                dismiss_offer = offer.show(ui, recipe);
+            }
+            if self.model.as_ref().is_some_and(|m| Some(&m.source) != recipe.settings.source.as_ref()) {
+                self.model = None;
+            }
+            if let Some(source @ RecipeSource::Classifier { model: Some(_), .. }) = &recipe.settings.source {
+                let checking = self.model.as_ref().is_some_and(|m| m.status.is_none());
+                if let Some(model) = &self.model {
+                    ui.label(model.status.as_deref().unwrap_or("Checking the exact local model…"));
+                }
+                if ui
+                    .add_enabled(self.task.is_none() && self.offer.is_none() && !checking, egui::Button::new("Check exact local model"))
+                    .clicked()
+                {
+                    self.model_query = self.model_query.wrapping_add(1);
+                    self.model = Some(ModelCheck { query: self.model_query, source: source.clone(), status: None });
+                    action = Some(Action::CheckLocalModel { query: self.model_query, recipe: recipe.clone() });
+                }
+            }
+            let can_export = check.is_ok() && self.task.is_none() && self.offer.is_none();
+            ui.horizontal_wrapped(|ui| {
+                let label = if missing.is_empty() { "Export recipe..." } else { "Export template..." };
+                if ui.add_enabled(can_export, egui::Button::new(label)).clicked() {
+                    export = Some(Export::Json);
+                }
+                if ui.add_enabled(can_export, egui::Button::new("Export methods...")).clicked() {
+                    export = Some(Export::Methods);
+                }
+            });
+        });
+        if dismiss_offer {
+            self.offer = None;
+        }
+        if !open {
+            self.editor = None;
+            self.offer = None;
+            self.model = None;
+            self.notice = None;
+        } else if let Some(format) = export {
+            self.export(ctx, format);
+        }
+        action
+    }
+}
+
+fn read_recipe(path: &Path) -> Result<Recipe, String> {
+    let mut bytes = Vec::new();
+    std::fs::File::open(path)
+        .and_then(|f| f.take(MAX_RECIPE_BYTES + 1).read_to_end(&mut bytes))
+        .map_err(|_| "Could not read the selected recipe file.".to_string())?;
+    if bytes.len() as u64 > MAX_RECIPE_BYTES {
+        return Err("The selected recipe file exceeds 1 MiB.".into());
+    }
+    Recipe::from_json(&bytes).map_err(|error| error.to_string())
+}
+
+fn write_export(path: &Path, format: Export, bytes: &[u8]) -> Result<(), String> {
+    let (suffix, message) = match format {
+        Export::Json => (".rvoxrecipe.json", "Choose a filename ending in .rvoxrecipe.json."),
+        Export::Methods => (".txt", "Choose a filename ending in .txt."),
+    };
+    if !path.file_name().is_some_and(|n| n.to_string_lossy().to_ascii_lowercase().ends_with(suffix)) {
+        return Err(message.into());
+    }
+    write_staged(path, |file| file.write_all(bytes)).map_err(|_| "Could not write the selected file.".into())
+}
+
+fn write_staged(path: &Path, write: impl FnOnce(&mut std::fs::File) -> std::io::Result<()>) -> std::io::Result<()> {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let token = NEXT.fetch_add(1, Ordering::Relaxed);
+    let staged = path.with_file_name(format!(".rvox-recipe-{}-{token}.tmp", std::process::id()));
+    let mut file = std::fs::File::create_new(&staged)?;
+    let wrote = write(&mut file).and_then(|()| file.sync_all());
+    drop(file);
+    let published = wrote.and_then(|()| std::fs::rename(&staged, path));
+    if published.is_err() {
+        let _ = std::fs::remove_file(&staged);
+    }
+    published
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn local_recipe_files_round_trip_and_invalid_json_is_rejected() {
+        let dir = tempfile::tempdir().unwrap();
+        let json = dir.path().join("example.rvoxrecipe.json");
+        let methods = dir.path().join("example.txt");
+        let recipe = Recipe { title: "Example method".into(), settings: RecipeSettings::default() };
+        let contents = recipe.to_json().unwrap();
+        write_export(&json, Export::Json, contents.as_bytes()).unwrap();
+        assert_eq!(read_recipe(&json).unwrap(), recipe);
+        let protocol = recipe.protocol().unwrap();
+        write_export(&methods, Export::Methods, protocol.as_bytes()).unwrap();
+        assert_eq!(std::fs::read_to_string(&methods).unwrap(), protocol);
+
+        std::fs::write(&json, b"{\"version\":1, broken").unwrap();
+        assert!(read_recipe(&json).unwrap_err().contains("invalid recipe JSON"));
+    }
+
+    #[test]
+    fn export_never_opens_project_or_classifier_json_and_interruption_preserves_existing_recipe() {
+        let dir = tempfile::tempdir().unwrap();
+        for name in ["project.json", "classifier-v1.json"] {
+            let existing = dir.path().join(name);
+            std::fs::write(&existing, b"original").unwrap();
+            assert!(write_export(&existing, Export::Json, b"new").unwrap_err().contains(".rvoxrecipe.json"));
+            assert!(write_export(&existing, Export::Methods, b"new").unwrap_err().contains(".txt"));
+            assert_eq!(std::fs::read(&existing).unwrap(), b"original");
+        }
+
+        let recipe = dir.path().join("example.rvoxrecipe.json");
+        std::fs::write(&recipe, b"original recipe").unwrap();
+        let interrupted = write_staged(&recipe, |file| {
+            file.write_all(b"partial recipe")?;
+            Err(std::io::ErrorKind::Interrupted.into())
+        });
+        assert_eq!(interrupted.unwrap_err().kind(), std::io::ErrorKind::Interrupted);
+        assert_eq!(std::fs::read(&recipe).unwrap(), b"original recipe");
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 3);
+    }
+
+    #[test]
+    fn model_replies_from_an_old_check_cannot_replace_the_current_status() {
+        let source = RecipeSource::Classifier { model: None, particle_class: None, specimen: None };
+        let mut state = Screen { model: Some(ModelCheck { query: 2, source, status: None }), ..Default::default() };
+        state.model_status(1, "Late reply".into());
+        assert_eq!(state.model.as_ref().unwrap().status, None);
+        state.model_status(2, "Exact local model matches".into());
+        assert_eq!(state.model.as_ref().unwrap().status.as_deref(), Some("Exact local model matches"));
+        state.clear_model_status();
+        state.model_status(2, "Reply from previous project".into());
+        assert!(state.model.is_none());
+    }
+}
