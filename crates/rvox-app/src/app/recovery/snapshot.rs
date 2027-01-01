@@ -183,6 +183,17 @@ impl AnalysisLink {
     }
 }
 
+fn matches_recovery_workspace(expected: Option<&AnalysisLink>, active: Option<&Workspace>) -> bool {
+    match (expected, active) {
+        (Some(link), Some(workspace)) => {
+            let store = workspace.store();
+            store.is_read_only() && store.folder() == link.folder.as_path()
+        }
+        (None, None) => true,
+        _ => false,
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 struct Classifier {
     reference: ClassifierRef,
@@ -363,6 +374,7 @@ impl Stamp {
 pub(super) struct RestoreInputs {
     source: Result<(), String>,
     workspace: Option<Workspace>,
+    workspace_attached: bool,
     scan_matches: bool,
     classifier: Option<(ClassifierRef, PixelClassifier)>,
     training: Result<Option<training::Ready>, &'static str>,
@@ -556,7 +568,7 @@ impl Snapshot {
         } else {
             Ok(None)
         };
-        RestoreInputs { source, workspace, scan_matches, classifier, training, notices: Vec::new() }
+        RestoreInputs { source, workspace, workspace_attached: false, scan_matches, classifier, training, notices: Vec::new() }
     }
 
     pub(super) fn begin_restore(&self, app: &mut RvoxApp, inputs: &mut RestoreInputs) -> Result<RestoreLoad, &'static str> {
@@ -573,6 +585,7 @@ impl Snapshot {
             if !analysis::project::attach_recovery_workspace(app, w, opening) {
                 return Err("An analysis project is already open.");
             }
+            inputs.workspace_attached = true;
         }
         if !inputs.scan_matches {
             inputs.notices.push(NO_PROJECT);
@@ -598,6 +611,13 @@ impl Snapshot {
         if app.state.is_loading() {
             return Err("The recovery scan has not finished loading.");
         }
+        let project_matches = matches_recovery_workspace(self.analysis.as_ref(), app.analysis.workspace.as_ref());
+        if app.analysis.project.recovery_replay_conflict() || (!project_matches && (inputs.workspace_attached || app.analysis.has_project())) {
+            return Err("The analysis project changed during recovery. The original recovery entry was kept.");
+        }
+        if self.source.is_none() && app.state.volume.is_some() {
+            return Err("A scan was opened during recovery. The original recovery entry was kept.");
+        }
         if let Some(e) = self.editor {
             app.analysis.recover_recipe(Recipe { title: e.title, settings: e.settings });
         }
@@ -609,8 +629,6 @@ impl Snapshot {
                 }
                 return Ok(inputs.notices);
             }
-        } else if app.state.volume.is_some() {
-            return Ok(inputs.notices);
         }
         app.state.apply_recovered_view(self.view, self.time, self.keyframe);
         app.state.project_path = self.view_file;
@@ -629,6 +647,9 @@ impl Snapshot {
                 inputs.notices.push("The saved measurement list did not match the recovered scan.");
             }
         }
+        if !project_matches || !inputs.scan_matches {
+            return Ok(inputs.notices);
+        }
         let model_missing = self.classifier.is_some() && inputs.classifier.is_none();
         if let (Some(saved), Some((pin, model))) = (self.classifier, inputs.classifier) {
             if let Some(class) = saved.counted_class.filter(|name| model.classes.iter().any(|c| &c.name == name)) {
@@ -639,8 +660,7 @@ impl Snapshot {
             inputs.notices.push("The exact saved classifier version could not be loaded.");
         }
         if let Some(count) = self.count {
-            let dependencies = !model_missing && (self.analysis.is_none() || inputs.scan_matches);
-            if dependencies && let Some(settings) = count.settings(app.analysis.classifier.as_ref().map(|(_, model)| model)) {
+            if !model_missing && let Some(settings) = count.settings(app.analysis.classifier.as_ref().map(|(_, model)| model)) {
                 app.analysis.settings = Some(settings);
                 app.analysis.touch();
             } else {
@@ -675,12 +695,7 @@ impl Snapshot {
     }
 
     fn matches_loaded(app: &RvoxApp, source: &Source, link: Option<&AnalysisLink>) -> bool {
-        if let Some(id) = link.and_then(|link| link.scan.as_deref())
-            && app.analysis.scan.as_deref() != Some(id)
-        {
-            return false;
-        }
-        source.matches_loaded(&app.state)
+        app.analysis.scan.as_deref() == link.and_then(|link| link.scan.as_deref()) && source.matches_loaded(&app.state)
     }
 }
 
@@ -688,6 +703,22 @@ impl Snapshot {
 mod tests {
     use super::*;
     use rvox_core::{Decimation, LoadOptions, VolumeMeta};
+
+    #[test]
+    fn analysis_replay_requires_the_expected_read_only_workspace() {
+        let dir = tempfile::tempdir().unwrap();
+        let a = Workspace::create(&dir.path().join("a.rvoxproj"), "First", None).unwrap();
+        let b = Workspace::create(&dir.path().join("b.rvoxproj"), "Other", None).unwrap();
+        let link = AnalysisLink { folder: a.store().folder().to_path_buf(), scan: None, scan_fingerprint: None };
+        let expected = Workspace::open_read_only(&link.folder).unwrap();
+        let other = Workspace::open_read_only(b.store().folder()).unwrap();
+        assert!(matches_recovery_workspace(None, None));
+        assert!(matches_recovery_workspace(Some(&link), Some(&expected)));
+        assert!(!matches_recovery_workspace(Some(&link), Some(&a)));
+        assert!(!matches_recovery_workspace(Some(&link), Some(&other)));
+        assert!(!matches_recovery_workspace(Some(&link), None));
+        assert!(!matches_recovery_workspace(None, Some(&expected)));
+    }
 
     #[test]
     fn selected_slice_uses_the_volume_folder_fingerprint_and_keeps_one_baseline() {

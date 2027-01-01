@@ -121,7 +121,7 @@ impl Analysis {
     }
 
     pub(in crate::app) fn recovery_conflict(&self) -> bool {
-        self.has_project() || self.has_dialog() || self.project.preflight_busy()
+        self.has_project() || self.has_dialog() || self.project.recovery_conflict()
     }
 
     /// True when the open project is read-only: another program holds it. Nothing is written.

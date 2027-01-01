@@ -171,6 +171,16 @@ impl Screen {
         !self.probes.is_empty() || self.opening.is_some() || self.loading_classifier.is_some()
     }
 
+    pub(super) fn recovery_conflict(&self) -> bool {
+        self.picking.is_some() || self.preflight_busy()
+    }
+
+    /// A recovery scan can keep its opening hint so a selected TIFF slice still identifies
+    /// the correct project scan. Other pending project actions must settle before replay.
+    pub(in crate::app) fn recovery_replay_conflict(&self) -> bool {
+        self.picking.is_some() || !self.probes.is_empty() || self.loading_classifier.is_some() || self.has_dialog()
+    }
+
     /// A dialog that `Esc` closes is open.
     pub(super) fn has_dialog(&self) -> bool {
         self.new.is_some() || self.locked.is_some() || self.groups.is_some()
@@ -1638,6 +1648,20 @@ pub(super) fn classifier_part(app: &mut RvoxApp, ui: &mut egui::Ui) {
 mod tests {
     use super::*;
     use rvox_core::{ClassDef, Dims, FeatureSet, Forest, TrainingInfo, Volume};
+
+    #[test]
+    fn an_open_project_picker_blocks_recovery_until_it_is_cleared() {
+        let mut screen = Screen::default();
+        let (_tx, rx) = channel();
+        assert!(!screen.recovery_conflict());
+        screen.picking = Some(Picking { what: PickFor::OpenProject, rx });
+        assert!(screen.recovery_conflict());
+        assert!(screen.recovery_replay_conflict());
+        screen.picking = None;
+        screen.opening = Some(("scan".into(), "slice.tif".into()));
+        assert!(screen.recovery_conflict());
+        assert!(!screen.recovery_replay_conflict());
+    }
 
     fn classifier(classes: &[&str]) -> PixelClassifier {
         PixelClassifier {
