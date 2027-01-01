@@ -132,7 +132,7 @@ pub(super) fn sync(app: &mut RvoxApp) {
     }
     let s = &app.analysis.count;
     if s.draft.needs_write(s.edits, false) && s.picking.is_none() {
-        write(app);
+        flush(app);
     }
 }
 
@@ -145,9 +145,53 @@ pub(super) fn kept(app: &RvoxApp) -> bool {
 /// Write the work now, when the picker is not away in a thread.
 pub(super) fn flush(app: &mut RvoxApp) {
     let s = &app.analysis.count;
-    if s.draft.needs_write(s.edits, true) && s.picking.is_none() {
-        write(app);
+    if s.draft.needs_write(s.edits, true) && s.picking.is_none() && let Err(error) = write(app) {
+        app.state.warn(error);
     }
+}
+
+/// The draft or changes to it that still need attention when closing the main window.
+pub(in crate::app::analysis) fn close_status(app: &RvoxApp) -> (Option<&'static str>, bool) {
+    let s = &app.analysis.count;
+    let draft = &s.draft;
+    if !has_work(s) && !(draft.on_disk && draft.needs_write(s.edits, true)) {
+        return (None, false);
+    }
+    let current = !app.state.is_loading() && !app.state.preview_only && draft.home.as_ref().is_some_and(|home| {
+        let same_scan = app.analysis.scan.as_deref() == Some(home.scan.as_str());
+        let same_project = app.analysis.workspace.as_ref().is_some_and(|w| w.store().folder() == home.folder);
+        same_scan && same_project && app.state.volume.as_ref().is_some_and(|v| {
+            v.dims() == home.dims && v.spacing_um() == home.voxel_um
+        })
+    });
+    if !current {
+        return (Some("The count changes have no matching open project scan to keep them as a draft."), false);
+    }
+    if draft.holds(s.edits) {
+        return (Some("The count is kept as a draft. Use Save result in Count to publish it."), false);
+    }
+    if app.analysis.read_only() {
+        return (Some("The count changes cannot be kept in this read-only project."), false);
+    }
+    if draft.blocked.is_some() {
+        return (Some("An existing draft blocks saving these count changes. Open Count to resolve it."), false);
+    }
+    if s.picking.is_some() || s.stroke.is_some() || !s.queue.is_empty() {
+        return (Some("Wait for picking to finish before saving the count draft."), false);
+    }
+    if !draft.needs_write(s.edits, true) {
+        return (None, false);
+    }
+    let message = if draft.attempted == Some(s.edits) {
+        "The count draft could not be updated. Save analysis changes can retry."
+    } else {
+        "The latest count changes still need to be kept as a draft."
+    };
+    (Some(message), true)
+}
+
+pub(in crate::app::analysis) fn save_for_close(app: &mut RvoxApp) -> Result<bool, String> {
+    if close_status(app).1 { write(app) } else { Ok(false) }
 }
 
 /// The label file of a count as a path inside the project folder, with `/` as in the project
@@ -203,31 +247,29 @@ fn build(s: &Screen, settings: Option<CountSettings>, home: &Home) -> Option<Dra
     })
 }
 
-fn write(app: &mut RvoxApp) {
+fn write(app: &mut RvoxApp) -> Result<bool, String> {
     let edits = app.analysis.count.edits;
     app.analysis.count.draft.attempted = Some(edits);
     let Some(home) = app.analysis.count.draft.home.clone() else {
-        return;
+        return Ok(false);
     };
     let open = app.analysis.workspace.as_ref().is_some_and(|w| w.store().folder() == home.folder);
     if !open {
-        return;
+        return Ok(false);
     }
     if app.analysis.read_only() || app.analysis.count.draft.blocked.is_some() {
-        return;
+        return Ok(false);
     }
     let draft = build(&app.analysis.count, app.analysis.settings, &home);
     let had = app.analysis.count.draft.on_disk;
-    let Some(w) = app.analysis.workspace.as_ref() else { return };
+    let Some(w) = app.analysis.workspace.as_ref() else { return Ok(false) };
     let done = match &draft {
         Some(d) => d.text().and_then(|text| w.store().write_draft(&home.scan, &text)),
         None if had => w.store().remove_draft(&home.scan),
         None => Ok(()),
     };
-    if let Err(e) = done {
-        app.state.warn(format!("The count could not be kept as a draft: {e}"));
-        return;
-    }
+    let blind = w.store().project().blind;
+    done.map_err(|e| super::super::save_error(blind, "The count draft could not be updated.", format!("The count draft could not be updated. {e}")))?;
     let total = draft.as_ref().map(|d| d.total);
     let labels_file = draft.as_ref().and_then(|d| d.classified.as_ref()).and_then(|c| c.labels_file.as_deref());
     if total.is_some() {
@@ -246,6 +288,7 @@ fn write(app: &mut RvoxApp) {
         state.told = total;
         app.analysis.touch();
     }
+    Ok(draft.is_some() || had)
 }
 
 /// A project scan was opened: put its draft on the screen. True when the work on the screen is

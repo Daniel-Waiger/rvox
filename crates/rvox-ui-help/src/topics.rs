@@ -30,7 +30,7 @@ pub(crate) const ALL: &[Topic] = &[
     t("menu.file.export-volume.mhd", "MetaImage (.mhd + .raw)", "Save the volume as a MetaImage header and a RAW data file."),
     t("menu.file.export-volume.raw", "Raw (.raw)", "Save the voxel data only, little endian, without a header."),
     t("menu.file.export-volume.tiff", "TIFF stack (folder)", "Write one TIFF file for each slice into a folder."),
-    t("menu.file.quit", "Quit", "Close RVox. The program saves your settings."),
+    t("menu.file.quit", "Quit", "Open the close confirmation to save available work, keep working or quit."),
     t("menu.view", "View", "Change the view, the overlays and the panels."),
     t("menu.view.standard-views", "Standard views", "Turn the camera to a fixed direction, such as front or top."),
     t("menu.view.fit", "Fit to window", "Frame the whole volume in the viewport. Shortcut: F or double-click."),

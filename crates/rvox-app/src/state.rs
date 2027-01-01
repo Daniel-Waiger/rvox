@@ -568,13 +568,13 @@ impl AppState {
         }
     }
 
-    pub fn save_project(&mut self, path: &Path) {
+    pub fn save_project(&mut self, path: &Path) -> Result<(), String> {
         match rvox_session::save_project(path, &self.to_project()) {
             Ok(()) => {
                 self.project_path = Some(path.to_path_buf());
-                self.info(format!("Project saved to {}", path.display()));
+                Ok(())
             }
-            Err(e) => self.error(format!("Could not save the project: {e}")),
+            Err(e) => Err(format!("Could not save the project: {e}")),
         }
     }
 
@@ -1196,7 +1196,7 @@ mod tests {
         st.apply_preset("Bone");
         st.render.opacity_scale = 0.7;
         let file = dir.path().join("p.rvox.json");
-        st.save_project(&file);
+        st.save_project(&file).unwrap();
         assert!(file.exists());
         let mut st2 = AppState::new(Settings { cache_dir: Some(dir.path().join("c")), ..Settings::default() }, None);
         st2.open_project(&file);

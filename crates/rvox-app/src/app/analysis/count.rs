@@ -643,6 +643,17 @@ impl Screen {
         self.busy() || self.pending_save.is_some()
     }
 
+    pub(super) fn close_status(&self, warnings: &mut Vec<&'static str>) -> bool {
+        if self.pending_save.is_some() {
+            warnings.push("Publishing a count result failed. Open Count to retry Save result.");
+        }
+        let busy = self.busy() || self.stroke.is_some();
+        if busy {
+            warnings.push("A count, picking operation, or count export is still in progress.");
+        }
+        busy
+    }
+
     /// Stop the threads (their results are thrown away).
     fn stop_work(&mut self) {
         if let Some(j) = self.picking.take() {
@@ -1961,12 +1972,17 @@ fn spray_at(app: &mut RvoxApp, pos: egui::Pos2, rect: egui::Rect, vp: Vec2) {
     }
 }
 
+/// Finish sampling the current spray stroke. Queued rays still run in `poll`.
+pub(in crate::app) fn finish_spray_stroke(app: &mut RvoxApp) {
+    app.analysis.count.stroke = None;
+}
+
 /// Pointer input of the 3-D viewport. `rect` is the viewport on screen, `vp` its size.
 /// Returns true when a pick tool used the left button, so that the camera must not orbit.
 pub(in crate::app) fn viewport_input(app: &mut RvoxApp, resp: &egui::Response, rect: egui::Rect, vp: Vec2) -> bool {
     let tool = app.analysis.count.pick.tool;
     if tool == PickTool::Orbit || !ready(app) {
-        app.analysis.count.stroke = None;
+        finish_spray_stroke(app);
         return false;
     }
     let ctx = resp.ctx.clone();
@@ -1977,7 +1993,7 @@ pub(in crate::app) fn viewport_input(app: &mut RvoxApp, resp: &egui::Response, r
     // Alt + drag turns the view, Shift carves, L moves the light; the other buttons move the
     // camera.
     if modifiers.alt || modifiers.shift || others || (l && !ctx.egui_wants_keyboard_input()) {
-        app.analysis.count.stroke = None;
+        finish_spray_stroke(app);
         return false;
     }
     if resp.hovered() {
@@ -1997,7 +2013,7 @@ pub(in crate::app) fn viewport_input(app: &mut RvoxApp, resp: &egui::Response, r
         }
         PickTool::Spray => match pos {
             Some(p) if pressed => spray_at(app, p, rect, vp),
-            _ => app.analysis.count.stroke = None,
+            _ => finish_spray_stroke(app),
         },
         PickTool::Orbit => {}
     }
@@ -2546,6 +2562,8 @@ pub(super) fn review_state(app: &RvoxApp) -> StepState {
 pub(in crate::app) fn flush_draft(app: &mut RvoxApp) {
     draft::flush(app);
 }
+
+pub(super) use draft::{close_status, save_for_close};
 
 /// Dialogs.
 pub(in crate::app) fn windows(app: &mut RvoxApp, ctx: &egui::Context) {

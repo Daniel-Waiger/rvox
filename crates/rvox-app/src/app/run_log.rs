@@ -395,7 +395,11 @@ fn start_report(app: &mut RvoxApp, ctx: &Context) {
     app.run_log.report.saving = Some(rx);
 }
 
-fn report_window(app: &mut RvoxApp, ctx: &Context) {
+pub(super) fn report_busy(app: &RvoxApp) -> bool {
+    app.run_log.report.saving.is_some()
+}
+
+pub(super) fn poll(app: &mut RvoxApp) {
     if let Some(rx) = &app.run_log.report.saving
         && let Ok(done) = rx.try_recv()
     {
@@ -409,6 +413,9 @@ fn report_window(app: &mut RvoxApp, ctx: &Context) {
             None => {}
         }
     }
+}
+
+fn report_window(app: &mut RvoxApp, ctx: &Context) {
     if !app.run_log.report.open {
         return;
     }

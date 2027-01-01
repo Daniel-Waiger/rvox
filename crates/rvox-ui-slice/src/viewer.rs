@@ -186,6 +186,11 @@ impl SliceViewer {
         self.stroke.is_some()
     }
 
+    /// Reset the pointer gesture when the caller has already finished the model's brush stroke.
+    pub fn reset_brush_gesture(&mut self) {
+        self.stroke = None;
+    }
+
     fn end_stroke(&mut self, out: &mut SliceViewOutput) {
         if self.stroke.take().is_some() {
             out.brush_events.push(BrushEvent::End);

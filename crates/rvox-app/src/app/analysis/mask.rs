@@ -925,6 +925,20 @@ pub(super) fn count_line(app: &RvoxApp) -> String {
     }
 }
 
+pub(super) fn close_status(app: &RvoxApp, warnings: &mut Vec<&'static str>) -> bool {
+    let s = &app.analysis.mask;
+    if s.in_use.as_ref().is_some_and(|mask| project_rule(app) != Some(mask.stored))
+        && (!app.analysis.has_project() || app.analysis.read_only())
+    {
+        warnings.push("The mask in use has no writable project to keep its rule.");
+    }
+    let applying = s.job.as_ref().is_some_and(|job| matches!(job.then, Then::Use | Then::Count));
+    if applying {
+        warnings.push("The requested mask operation is still in progress.");
+    }
+    applying
+}
+
 pub(super) fn on_exit(app: &mut RvoxApp) {
     app.analysis.mask.stop();
 }

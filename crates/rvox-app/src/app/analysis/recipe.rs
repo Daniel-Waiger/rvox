@@ -106,6 +106,16 @@ impl Screen {
         self.editor.is_some() || self.presets.is_some() || self.task.is_some() || self.notice.is_some()
     }
 
+    pub(super) fn close_status(&self, warnings: &mut Vec<&'static str>) -> bool {
+        if self.editor.is_some() {
+            warnings.push("The recipe editor is open. To keep edits, export the recipe or save a project preset.");
+        }
+        if self.task.is_some() {
+            warnings.push("A recipe file operation is still in progress.");
+        }
+        self.task.is_some()
+    }
+
     fn browse_presets(&mut self, ctx: &egui::Context, project: PathBuf) {
         self.start_file_task(ctx, move || {
             let result = presets::List::load(project.clone());
@@ -180,7 +190,7 @@ impl Screen {
         self.task = Some(rx);
     }
 
-    fn poll_file_task(&mut self) {
+    pub(super) fn poll_file_task(&mut self, current_project: Option<&Path>) {
         let Some(task) = &self.task else { return };
         let outcome = match task.try_recv() {
             Ok(outcome) => outcome,
@@ -204,11 +214,11 @@ impl Screen {
                     self.clear_model_status();
                 }
             }
-            FileOutcome::Presets { project, result } if self.context.project.as_ref() == Some(&project) => match result {
+            FileOutcome::Presets { project, result } if current_project == Some(project.as_path()) => match result {
                 Ok(list) => self.presets = Some(list),
                 Err(note) => self.notice = Some(note),
             },
-            FileOutcome::PresetOpened { project, result } if self.context.project.as_ref() == Some(&project) => match result {
+            FileOutcome::PresetOpened { project, result } if current_project == Some(project.as_path()) => match result {
                 Ok(recipe) => self.seed(recipe),
                 Err(note) => self.notice = Some(note),
             },
@@ -217,7 +227,6 @@ impl Screen {
     }
 
     fn window(&mut self, ctx: &egui::Context, preset_writable: bool, have_scans: bool) -> Option<Action> {
-        self.poll_file_task();
         self.preset_window(ctx);
         let Some(recipe) = &mut self.editor else {
             if let Some(note) = &self.notice {
@@ -451,7 +460,7 @@ mod tests {
         let title = "Existing editor";
         let mut state = Screen::default();
         state.seed(Recipe { title: title.into(), settings: Default::default() });
-        state.context.project = Some(PathBuf::from("other-project"));
+        state.context.project = Some(PathBuf::from("previous-project"));
         let (tx, rx) = channel();
         state.task = Some(rx);
         tx.send(FileOutcome::PresetOpened {
@@ -460,7 +469,7 @@ mod tests {
         })
         .ok()
         .unwrap();
-        state.poll_file_task();
+        state.poll_file_task(Some(Path::new("current-project")));
         assert_eq!(state.editor.as_ref().unwrap().title, title);
     }
 }

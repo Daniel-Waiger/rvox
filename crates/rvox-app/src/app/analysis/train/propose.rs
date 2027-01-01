@@ -147,6 +147,10 @@ impl Propose {
         self.finding.is_some() || self.labels.is_some()
     }
 
+    pub(super) fn has_unsaved_changes(&self) -> bool {
+        self.unsaved.is_some() && self.proposal.is_some()
+    }
+
     /// Forget the scan. What the user chose in the window stays.
     pub fn close(&mut self) {
         let (ui, rev, serial) = (ProposeState { selected: Vec::new(), ..self.ui.clone() }, self.rev + 1, self.serial);
@@ -159,10 +163,13 @@ impl Propose {
             return Ok(());
         }
         let (Some(target), Some(p)) = (target, &self.proposal) else { return Ok(()) };
-        self.unsaved = None;
+        self.unsaved = Some(Instant::now());
         let path = path_of(target);
         let folder = path.parent().map_or(Ok(()), std::fs::create_dir_all);
-        folder.map_err(|e| e.to_string()).and_then(|()| p.save(&path).map_err(|e| e.to_string())).map_err(|e| format!("The proposed groups could not be saved: {e}"))
+        folder.map_err(|e| e.to_string()).and_then(|()| p.save(&path).map_err(|e| e.to_string()))
+            .map_err(|e| format!("The proposed groups could not be saved: {e}"))?;
+        self.unsaved = None;
+        Ok(())
     }
 
     /// Take the stored proposal of the scan when the window needs one. `mask`: the mask of now.
@@ -534,7 +541,7 @@ pub(super) fn poll(app: &mut RvoxApp, ctx: &egui::Context) {
 /// Write the proposal into the project, when it can be written.
 pub(super) fn save(app: &mut RvoxApp) {
     if let Err(e) = app.analysis.train.save_proposal() {
-        app.state.error(e);
+        app.state.error(super::super::save_error(app.analysis.blind(), "The proposed groups could not be saved.", e));
     }
 }
 

@@ -119,7 +119,7 @@ impl RvoxApp {
         self.state.settings.window = self.window;
         self.state.save_settings();
         match std::process::Command::new(&exe).args(args).spawn() {
-            Ok(_) => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+            Ok(_) => self.close_without_prompt(ctx),
             Err(e) => self.update.fail(format!("RVox could not be started again: {e}. Start {} yourself.", exe.display())),
         }
     }

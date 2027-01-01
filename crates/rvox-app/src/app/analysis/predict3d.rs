@@ -187,6 +187,19 @@ impl Screen {
         self.run.is_some()
     }
 
+    pub(super) fn close_status(&self, warnings: &mut Vec<&'static str>) -> bool {
+        if self.is_running() {
+            warnings.push("A 3D prediction is still running.");
+        }
+        let exporting = self.export.is_some() || self.folder.is_some();
+        if exporting {
+            warnings.push("A prediction export is still in progress.");
+        } else if self.result.is_some() {
+            warnings.push("The current 3D prediction is temporary. Quitting clears it from this session.");
+        }
+        exporting
+    }
+
     /// The whole scan was asked for, not the clip box.
     fn whole(&self) -> bool {
         self.result.as_ref().is_none_or(|m| m.region == VoxelBox::of_dims(m.dims))

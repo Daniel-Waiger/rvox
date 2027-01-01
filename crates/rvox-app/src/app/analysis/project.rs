@@ -391,13 +391,19 @@ fn has_unsaved_changes(w: &Workspace) -> bool {
 }
 
 fn save_if_unsaved(app: &mut RvoxApp) {
-    let Some(w) = app.analysis.workspace.as_mut() else { return };
-    if !w.store().is_read_only()
-        && has_unsaved_changes(w)
-        && let Err(e) = w.save()
-    {
-        app.state.error(format!("Could not save the project: {e}"));
+    if let Err(error) = save_for_close(app) {
+        app.state.error(error);
     }
+}
+
+pub(super) fn save_for_close(app: &mut RvoxApp) -> Result<bool, String> {
+    let Some(w) = app.analysis.workspace.as_mut().filter(|w| !w.store().is_read_only()) else { return Ok(false) };
+    if !has_unsaved_changes(w) {
+        return Ok(false);
+    }
+    let blind = w.store().project().blind;
+    w.save().map_err(|e| super::save_error(blind, "Could not save the project.", format!("Could not save the project. {e}")))?;
+    Ok(true)
 }
 
 fn release_lock(app: &mut RvoxApp) {

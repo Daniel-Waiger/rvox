@@ -1067,6 +1067,20 @@ fn a_stroke_gives_begin_moves_and_end() {
 }
 
 #[test]
+fn resetting_a_brush_gesture_requires_a_new_press() {
+    let (mut f, mut p) = brush_fixture(20.0);
+    let from = f.at(20.0, 20.0);
+    let to = f.at(24.0, 20.0);
+    p.run(&mut f, vec![Event::PointerMoved(from)]);
+    assert!(matches!(p.run(&mut f, vec![press(from, true)]).brush_events.as_slice(), [BrushEvent::Begin(_)]));
+
+    f.viewer.reset_brush_gesture();
+    assert!(p.run(&mut f, vec![Event::PointerMoved(to)]).brush_events.is_empty());
+    assert!(p.run(&mut f, vec![press(to, false)]).brush_events.is_empty());
+    assert!(matches!(p.run(&mut f, vec![press(to, true)]).brush_events.as_slice(), [BrushEvent::Begin(_)]));
+}
+
+#[test]
 fn a_fast_move_is_split_and_a_whole_click_fits_in_one_frame() {
     let (mut f, mut p) = brush_fixture(4.0);
     let (a, b) = (f.at(10.0, 10.0), f.at(50.0, 40.0));

@@ -25,7 +25,7 @@ Each id is also the anchor of its section in the user manual (`index.html#<id>`)
 | `menu.file.export-volume.mhd` | MetaImage (.mhd + .raw) | Save the volume as a MetaImage header and a RAW data file. |
 | `menu.file.export-volume.raw` | Raw (.raw) | Save the voxel data only, little endian, without a header. |
 | `menu.file.export-volume.tiff` | TIFF stack (folder) | Write one TIFF file for each slice into a folder. |
-| `menu.file.quit` | Quit | Close RVox. The program saves your settings. |
+| `menu.file.quit` | Quit | Open the close confirmation to save available work, keep working or quit. |
 | `menu.view` | View | Change the view, the overlays and the panels. |
 | `menu.view.standard-views` | Standard views | Turn the camera to a fixed direction, such as front or top. |
 | `menu.view.fit` | Fit to window | Frame the whole volume in the viewport. Shortcut: F or double-click. |

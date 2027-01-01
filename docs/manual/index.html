@@ -4792,13 +4792,19 @@ Click <strong>All</strong> for one table with all measurements. Click <strong>By
 </tr>
 <tr>
 <td><a id="menu.file.quit"></a><strong>Quit</strong></td>
-<td>Closes the program. The program saves your settings.</td>
+<td>Opens a confirmation before closing. See <a href="#closing">Closing RVox</a>.</td>
 </tr>
 </tbody>
 </table>
 <p>Loading is described in <a href="#chapter-01">Get started</a>. A dropped folder or file opens as well (only the first one if you drop several).</p>
 <p><img alt="The Open recent submenu" src="img/07/menu-recent.png"></p>
 <p><em>Open recent shows the full path of each dataset.</em></p>
+<p><a id="closing"></a></p>
+<h3 id="closing-rvox">Closing RVox</h3>
+<p><strong>Version note.</strong> This confirmation is in the development version after RVox 0.4.0.</p>
+<p><strong>File</strong> &gt; <strong>Quit</strong>, the window X and Alt+F4 open <strong>Quit RVox?</strong>. Choose <strong>Keep working</strong> or press Esc to return. Choose <strong>Quit</strong> to close. The dialog warns about active work that quitting may interrupt. Quitting during <strong>Run on all</strong> stops the run and keeps finished results.</p>
+<p><strong>Save view as...</strong> writes a viewing project JSON containing the view and animation. It does not save analysis or measurements. The saved view includes a reference to the source data, even in blind mode. Separately, <strong>Save analysis changes</strong>, when available, saves supported project changes and drafts. Read the dialog's messages to see what was saved or needs attention. Use <strong>Save result</strong> in Count to publish a draft. Save a classifier and export or save a recipe separately. Export measurements to CSV before closing.</p>
+<p>Saving does not close RVox. A cancelled or failed save leaves the dialog open. Active analysis operations can make saving analysis changes unavailable. Wait for them to finish or return to the analysis to address the warnings before quitting.</p>
 <h3 id="projects">Projects</h3>
 <p class="short"><strong>In short:</strong> A project file saves your viewing session, so that you can continue later. It does not hold the data and it does not hold measurements.</p>
 <p><strong>Details</strong></p>
