@@ -35,6 +35,8 @@ pub struct SourceProbe {
     pub voxel_known: bool,
     pub voxel: VoxelType,
     pub kind: SourceKind,
+    /// The stored file is a header or stack anchor. Its fingerprint cannot cover all samples.
+    pub primary_only: bool,
 }
 
 /// Inspect a linked source as stored, without decoding samples or searching for a new path.
@@ -55,7 +57,7 @@ fn inspect(path: &Path, normalize_path: bool) -> Result<SourceProbe> {
     let source = if meta.is_file() && rvox_formats::is_volume_file(path) {
         volume_file(path)?
     } else {
-        slices(path, normalize_path && !meta.is_dir())?
+        slices(path, !meta.is_dir(), normalize_path)?
     };
     let d = source.dims;
     if d.x == 0 || d.y == 0 || d.z == 0 {
@@ -68,7 +70,7 @@ fn extension(path: &Path) -> String {
     path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default()
 }
 
-fn slices(path: &Path, normalize_path: bool) -> Result<SourceProbe> {
+fn slices(path: &Path, anchored: bool, normalize_path: bool) -> Result<SourceProbe> {
     let stack = rvox_dataset::open_stack(path).map_err(|e| match e {
         Error::NotFound(_) => Error::NotFound(format!(
             "{} is not a scan: there are no numbered slice images and it is not a volume file \
@@ -83,24 +85,31 @@ fn slices(path: &Path, normalize_path: bool) -> Result<SourceProbe> {
     // A folder is stored as it is. For a file of the folder, the folder is stored too when
     // the loader finds the same slices there; else the first slice of this stack, so that
     // the loader opens this stack and not another one of the same folder.
-    let stored = if !normalize_path {
-        path.to_path_buf()
+    let (stored, primary_only) = if !normalize_path || !anchored {
+        (path.to_path_buf(), anchored)
     } else if rvox_dataset::open_stack(&stack.dir).is_ok_and(|s| s.files == stack.files) {
-        stack.dir.clone()
+        (stack.dir.clone(), false)
     } else {
-        stack.files[0].clone()
+        (stack.files[0].clone(), true)
     };
     let (voxel_um, voxel_known) = stack.spacing_um();
-    Ok(SourceProbe { path: stored, dims: stack.dims(), voxel_um, voxel_known, voxel: stack.info.voxel, kind: SourceKind::SliceStack })
+    Ok(SourceProbe { path: stored, dims: stack.dims(), voxel_um, voxel_known, voxel: stack.info.voxel, kind: SourceKind::SliceStack, primary_only })
+}
+
+struct VolumeHeader {
+    dims: Dims,
+    voxel: VoxelType,
+    spacing: Option<[f64; 3]>,
+    detached: bool,
 }
 
 fn volume_file(path: &Path) -> Result<SourceProbe> {
-    let (dims, voxel, spacing) = match extension(path).as_str() {
+    let VolumeHeader { dims, voxel, spacing, detached } = match extension(path).as_str() {
         "nrrd" | "nhdr" => nrrd(path)?,
         "mhd" | "mha" => mhd(path)?,
         "tif" | "tiff" => {
             let (dims, voxel) = tiff_pages(path)?;
-            (dims, voxel, None)
+            VolumeHeader { dims, voxel, spacing: None, detached: false }
         }
         _ => {
             let spec = rvox_formats::guess_raw_spec(path).ok_or_else(|| {
@@ -111,7 +120,12 @@ fn volume_file(path: &Path) -> Result<SourceProbe> {
                 ))
             })?;
             // As the reader does: 1 um on every side means "not said in the name".
-            (spec.dims, spec.voxel, (spec.spacing_um != [1.0; 3]).then_some(spec.spacing_um))
+            VolumeHeader {
+                dims: spec.dims,
+                voxel: spec.voxel,
+                spacing: (spec.spacing_um != [1.0; 3]).then_some(spec.spacing_um),
+                detached: false,
+            }
         }
     };
     Ok(SourceProbe {
@@ -121,6 +135,7 @@ fn volume_file(path: &Path) -> Result<SourceProbe> {
         voxel_known: spacing.is_some(),
         voxel,
         kind: SourceKind::VolumeFile,
+        primary_only: detached,
     })
 }
 
@@ -178,7 +193,7 @@ fn check_length(data: &Path, offset: u64, dims: Dims, bytes_per_voxel: u64) -> R
     Ok(())
 }
 
-fn nrrd(path: &Path) -> Result<(Dims, VoxelType, Option<[f64; 3]>)> {
+fn nrrd(path: &Path) -> Result<VolumeHeader> {
     let (lines, header_bytes) = header_lines(path, str::is_empty)?;
     if !lines.first().is_some_and(|l| l.starts_with("NRRD")) {
         return Err(Error::invalid(format!("{} is not a NRRD file", path.display())));
@@ -246,7 +261,8 @@ fn nrrd(path: &Path) -> Result<(Dims, VoxelType, Option<[f64; 3]>)> {
         Some(s) => s.parse().map_err(|_| Error::invalid(format!("{}: bad byte skip", path.display())))?,
         None => 0,
     };
-    let (data, start) = match get("data file").or(get("datafile")) {
+    let data_file = get("data file").or(get("datafile"));
+    let (data, start) = match data_file {
         Some(d) if d.contains('%') || d.starts_with("LIST") || d.split_whitespace().count() > 1 => {
             return Err(Error::unsupported(format!("{}: a list of data files", path.display())));
         }
@@ -254,10 +270,10 @@ fn nrrd(path: &Path) -> Result<(Dims, VoxelType, Option<[f64; 3]>)> {
         None => (path.to_path_buf(), header_bytes),
     };
     check_length(&data, if skip >= 0 { start + skip as u64 } else { 0 }, dims, voxel.bytes() as u64)?;
-    Ok((dims, voxel, spacing))
+    Ok(VolumeHeader { dims, voxel, spacing, detached: data_file.is_some() })
 }
 
-fn mhd(path: &Path) -> Result<(Dims, VoxelType, Option<[f64; 3]>)> {
+fn mhd(path: &Path) -> Result<VolumeHeader> {
     let data_key = |l: &str| l.split('=').next().is_some_and(|k| k.trim().eq_ignore_ascii_case("ElementDataFile"));
     let (lines, header_bytes) = header_lines(path, data_key)?;
     let get = |key: &str| {
@@ -292,7 +308,8 @@ fn mhd(path: &Path) -> Result<(Dims, VoxelType, Option<[f64; 3]>)> {
         .filter(|s| valid(*s))
         .map(|s| s.map(|v| v * 1000.0));
 
-    let (data, offset) = if file.eq_ignore_ascii_case("LOCAL") {
+    let detached = !file.eq_ignore_ascii_case("LOCAL");
+    let (data, offset) = if !detached {
         (path.to_path_buf(), header_bytes)
     } else if file.eq_ignore_ascii_case("LIST") || file.contains('%') || file.split_whitespace().count() > 1 {
         return Err(Error::unsupported(format!("{}: a list of data files", path.display())));
@@ -304,7 +321,7 @@ fn mhd(path: &Path) -> Result<(Dims, VoxelType, Option<[f64; 3]>)> {
         (path.parent().unwrap_or(Path::new("")).join(file), skip.max(0) as u64)
     };
     check_length(&data, offset, dims, voxel.bytes() as u64)?;
-    Ok((dims, voxel, spacing))
+    Ok(VolumeHeader { dims, voxel, spacing, detached })
 }
 
 /// Size of the first page and the number of pages. Only the page directories are read.
@@ -366,7 +383,10 @@ mod tests {
         let s = probe(&scan).unwrap();
         assert_eq!((s.path.clone(), s.dims, s.voxel_um, s.voxel_known), (scan.clone(), Dims::new(6, 5, 3), [2.5; 3], true));
         assert_eq!((s.voxel, s.kind), (VoxelType::U8, SourceKind::SliceStack));
-        assert_eq!(probe_source(&scan.join("s_0002.png")).unwrap().path, scan.join("s_0002.png"));
+        assert!(!s.primary_only);
+        let anchored = probe_source(&scan.join("s_0002.png")).unwrap();
+        assert_eq!(anchored.path, scan.join("s_0002.png"));
+        assert!(anchored.primary_only);
         // a slice or the log of the folder names the folder
         assert_eq!(probe(&scan.join("s_0002.png")).unwrap().path, scan);
         assert_eq!(probe(&scan.join("s_.log")).unwrap().path, scan);
@@ -375,7 +395,7 @@ mod tests {
             write_slice(&scan.join(format!("t_{i:04}.png")));
         }
         let t = probe(&scan.join("t_0001.png")).unwrap();
-        assert_eq!((t.path, t.dims.z), (scan.join("t_0000.png"), 2));
+        assert_eq!((t.path, t.dims.z, t.primary_only), (scan.join("t_0000.png"), 2, true));
         // no log: the voxel size is not known
         let plain = d.path().join("plain");
         make_slices(&plain, "p_", 2, None);
@@ -388,10 +408,14 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let nrrd = d.path().join("a.nrrd");
         rvox_formats::write_nrrd(&nrrd, &volume([2.0, 3.0, 4.0])).unwrap();
-        assert_eq!(agrees(&nrrd).voxel_um, [2.0, 3.0, 4.0]);
+        let s = agrees(&nrrd);
+        assert_eq!(s.voxel_um, [2.0, 3.0, 4.0]);
+        assert!(!s.primary_only);
         let mhd = d.path().join("b.mhd");
         rvox_formats::write_mhd(&mhd, &volume([2.0, 3.0, 4.0])).unwrap();
-        assert_eq!(agrees(&mhd).dims, Dims::new(5, 4, 3));
+        let s = agrees(&mhd);
+        assert_eq!(s.dims, Dims::new(5, 4, 3));
+        assert!(s.primary_only);
         let raw = d.path().join("c_5x4x3_u8_3um.raw");
         std::fs::write(&raw, [0u8; 60]).unwrap();
         assert_eq!(agrees(&raw).voxel_um, [3.0; 3]);
@@ -404,6 +428,19 @@ mod tests {
         drop(encoder);
         let s = agrees(&tif);
         assert_eq!((s.dims, s.voxel_known), (Dims::new(5, 4, 3), false));
+    }
+
+    #[test]
+    fn payload_location_comes_from_the_header() {
+        let d = tempfile::tempdir().unwrap();
+        std::fs::write(d.path().join("payload.raw"), [0; 8]).unwrap();
+        let nrrd = d.path().join("detached.nrrd");
+        std::fs::write(&nrrd, "NRRD0005\ntype: uint8\ndimension: 3\nsizes: 2 2 2\ndata file: payload.raw\n\n").unwrap();
+        assert!(agrees(&nrrd).primary_only);
+
+        let mhd = d.path().join("embedded.mhd");
+        std::fs::write(&mhd, b"NDims = 3\nDimSize = 2 2 2\nElementType = MET_UCHAR\nElementDataFile = LOCAL\nabcdefgh").unwrap();
+        assert!(!agrees(&mhd).primary_only);
     }
 
     #[test]
