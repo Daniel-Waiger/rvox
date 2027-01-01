@@ -4771,6 +4771,10 @@ Click <strong>All</strong> for one table with all measurements. Click <strong>By
 <td>Saves a viewing project file. See also <a href="#project">analysis projects</a>.</td>
 </tr>
 <tr>
+<td><a id="menu.file.recover-session"></a><strong>Recover session...</strong></td>
+<td>Shows recovery copies from interrupted sessions. See <a href="#session-recovery">Session recovery</a>.</td>
+</tr>
+<tr>
 <td><a id="menu.file.export-screenshot"></a><strong>Export screenshot...</strong></td>
 <td>Opens the <strong>Export</strong> window for one image. See <a href="#export">Export window</a>.</td>
 </tr>
@@ -4805,6 +4809,19 @@ Click <strong>All</strong> for one table with all measurements. Click <strong>By
 <p><strong>File</strong> &gt; <strong>Quit</strong>, the window X and Alt+F4 open <strong>Quit RVox?</strong>. Choose <strong>Keep working</strong> or press Esc to return. Choose <strong>Quit</strong> to close. The dialog warns about active work that quitting may interrupt. Quitting during <strong>Run on all</strong> stops the run and keeps finished results.</p>
 <p><strong>Save view as...</strong> writes a viewing project JSON containing the view and animation. It does not save analysis or measurements. The saved view includes a reference to the source data, even in blind mode. Separately, <strong>Save analysis changes</strong>, when available, saves supported project changes and drafts. Read the dialog's messages to see what was saved or needs attention. Use <strong>Save result</strong> in Count to publish a draft. Save a classifier and export or save a recipe separately. Export measurements to CSV before closing.</p>
 <p>Saving does not close RVox. A cancelled or failed save leaves the dialog open. Active analysis operations can make saving analysis changes unavailable. Wait for them to finish or return to the analysis to address the warnings before quitting.</p>
+<p><a id="session-recovery"></a></p>
+<h3 id="session-recovery-2">Session recovery</h3>
+<p>After an unexpected exit, start RVox without opening a dataset or project. The <strong>Session recovery</strong> dialog lists available copies by save time. You can open it again with <strong>File</strong> &gt; <strong>Recover session...</strong>. Copies from RVox sessions that are still running are hidden.</p>
+<ul>
+<li><strong>Inspect</strong> shows what is in the selected copy. If RVox could not read one or more generations, it shows the newest verified copy.</li>
+<li><strong>Recover</strong> opens the selected copy in the current RVox window if the window is free of other work. A linked analysis project opens read-only. Saved viewing projects, reviewed results and source files keep their contents.</li>
+<li><strong>Leave for later</strong> closes the dialog and keeps the copy. To remove a copy, select <strong>Discard…</strong>, then confirm with <strong>Discard recovery copy</strong>.</li>
+</ul>
+<p>RVox checks samples from the source files and checks the loaded grid before applying dataset-dependent edits such as measurements. A sampled check can miss changes between sampled regions. If the files or geometry differ, RVox keeps the original recovery copy and reports which parts could not be restored.</p>
+<p>RVox keeps up to three generations of a recovery copy for each session. It normally saves changes after five seconds of idle time and aims to save within 15 seconds during continuous editing. RVox queues completed measurements and training brush strokes as soon as you finish them.</p>
+<p>The copy can include a paint draft with up to 200,000 labelled voxels in up to 1,024 occupied blocks of 32 × 32 × 32 voxels. If a draft exceeds these limits, RVox reports the error and keeps the last good recovery copy until the draft is within the limits again. Recovered paint stays separate from the saved project. Its original recovery copy remains available after quitting, until you discard it.</p>
+<p>In-progress jobs and unpublished analysis results need their usual save controls. Keep using <strong>Save project...</strong>, <strong>Save analysis changes</strong> and CSV export to keep work across a normal quit.</p>
+<p>The copies are in the <code>recovery</code> folder under your RVox settings folder. Set the <code>RVOX_RECOVERY_DIR</code> environment variable before starting RVox to use another folder. Each copy holds up to 64 MiB of serialized session data. RVox reports a save error if a copy exceeds this limit.</p>
 <h3 id="projects">Projects</h3>
 <p class="short"><strong>In short:</strong> A project file saves your viewing session, so that you can continue later. It does not hold the data and it does not hold measurements.</p>
 <p><strong>Details</strong></p>
