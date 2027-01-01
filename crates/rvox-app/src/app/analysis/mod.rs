@@ -25,7 +25,7 @@ use rvox_ui_slice::SlicePaint;
 mod batch;
 pub(super) mod compare;
 pub(super) mod count;
-mod export_csv;
+pub(super) mod export_csv;
 pub(super) mod export_folder;
 pub(super) mod mask;
 pub(super) mod predict3d;

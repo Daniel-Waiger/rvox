@@ -1180,6 +1180,9 @@ impl Tour {
 pub fn hook(app: &mut RvoxApp, ctx: &Context, raw: &mut egui::RawInput) {
     let Some(mut t) = app.tour.take() else { return };
     t.frame(app, ctx, raw);
+    if t.close_sent {
+        app.exit_guard.approve();
+    }
     app.tour = Some(t);
 }
 

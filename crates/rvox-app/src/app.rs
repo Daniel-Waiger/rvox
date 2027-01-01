@@ -28,6 +28,7 @@ use std::time::{Duration, Instant};
 pub(crate) mod tour;
 mod analysis;
 mod crop;
+mod exit;
 mod pacing;
 pub(crate) mod run_log;
 mod side;
@@ -123,6 +124,7 @@ enum DialogKind {
     OpenFile,
     OpenProject,
     SaveProject,
+    SaveExitView,
     TfLoad,
     TfSave,
     TfImport,
@@ -206,6 +208,7 @@ pub struct RvoxApp {
     hist_view: HistogramView,
     preset_names: Vec<String>,
     dialog: Option<PendingDialog>,
+    exit_guard: exit::CloseGuard,
     task: Option<BgTask>,
     movie: Option<MovieJob>,
     /// The line of the run log for the movie export in progress.
@@ -365,6 +368,7 @@ impl RvoxApp {
             hist_view: HistogramView::new(),
             preset_names: rvox_tf::preset_names(),
             dialog: None,
+            exit_guard: exit::CloseGuard::default(),
             task: None,
             movie: None,
             movie_log: None,
@@ -471,8 +475,8 @@ impl RvoxApp {
                     .add_filter("All files", &["*"])
                     .pick_file(),
                 DialogKind::OpenProject => d.set_title("Open project").add_filter("RVox project", &["json"]).pick_file(),
-                DialogKind::SaveProject => d
-                    .set_title("Save project")
+                DialogKind::SaveProject | DialogKind::SaveExitView => d
+                    .set_title(if kind == DialogKind::SaveExitView { "Save view as" } else { "Save project" })
                     .set_file_name(proj_name.unwrap_or_else(|| "project.rvox.json".into()))
                     .add_filter("RVox project", &["json"])
                     .save_file(),
@@ -514,14 +518,21 @@ impl RvoxApp {
 
     fn poll_dialog(&mut self, ctx: &egui::Context) {
         let Some(d) = &self.dialog else { return };
-        let res = match d.rx.try_recv() {
-            Ok(r) => r,
+        let result = match d.rx.try_recv() {
+            Ok(r) => Ok(r),
             Err(std::sync::mpsc::TryRecvError::Empty) => return,
-            Err(_) => None,
+            Err(e) => Err(e),
         };
         let kind = d.kind;
         self.dialog = None;
+        let disconnected = result.is_err();
+        let res = result.unwrap_or_default();
         run_log::dialog_path(&format!("{kind:?}"), res.as_deref());
+        if kind == DialogKind::SaveExitView {
+            self.finish_exit_view_save(res, disconnected);
+            ctx.request_repaint();
+            return;
+        }
         let Some(path) = res else { return };
         if let Some(parent) = path.parent().filter(|p| p.exists()) {
             self.state.settings.last_open_folder = Some(parent.to_path_buf());
@@ -531,9 +542,11 @@ impl RvoxApp {
             DialogKind::OpenFolder | DialogKind::OpenFile => self.state.open_path(&path),
             DialogKind::OpenProject => self.state.open_project(&path),
             DialogKind::SaveProject => {
-                let p = if path.to_string_lossy().to_ascii_lowercase().ends_with(".json") { path } else { PathBuf::from(format!("{}.rvox.json", path.display())) };
-                self.state.save_project(&p);
+                if let Err(error) = self.save_view_project(&path) {
+                    self.state.error(error);
+                }
             }
+            DialogKind::SaveExitView => unreachable!("handled above"),
             DialogKind::TfLoad => self.state.load_tf_file(&path),
             DialogKind::TfSave => self.state.save_tf_file(&path),
             DialogKind::TfImport => self.state.import_ctvox_tf(&path),
@@ -765,38 +778,13 @@ impl RvoxApp {
         self.pump_movie();
         analysis::poll(self, ctx);
         crop::poll(self, ctx);
+        run_log::poll(self);
+        self.poll_diagnostics();
         if self.state.tick_interaction(now) {
             self.state.invalidate_render();
         }
         self.state.sync_animation();
-
-        // Drag and drop.
-        let dropped: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).collect());
-        if let Some(p) = dropped.into_iter().next() {
-            self.state.open_path(&p);
-        }
-
-        // Shortcuts.
-        let open_sc = KeyboardShortcut::new(Modifiers::COMMAND, Key::O);
-        let fit_sc = KeyboardShortcut::new(Modifiers::NONE, Key::F);
-        let (open, fit, esc) = ctx.input_mut(|i| (i.consume_shortcut(&open_sc), i.consume_shortcut(&fit_sc), i.key_pressed(Key::Escape)));
-        if open {
-            self.open_dialog(ctx, DialogKind::OpenFolder);
-        }
-        if fit && !ctx.egui_wants_keyboard_input() && self.shows_volume() {
-            self.state.fit_camera();
-        }
-        for (key, tab) in [(Key::Num1, Tab::View3d), (Key::Num2, Tab::Slice), (Key::Num3, Tab::Analysis)] {
-            if ctx.input_mut(|i| i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, key))) {
-                self.set_tab(tab);
-            }
-        }
         self.sync_slice_tab();
-        // `Esc` switches the active tool off; only without a tool it stops a load.
-        let stopped = self.tool_keys(ctx);
-        if esc && !stopped && self.state.is_loading() {
-            self.state.cancel_load();
-        }
 
         // Window geometry, settings persistence (debounced).
         ctx.input(|i| {
@@ -822,6 +810,35 @@ impl RvoxApp {
             self.settings_dirty_since = None;
         }
         self.drive_screenshot(ctx);
+    }
+
+    fn frame_input(&mut self, ctx: &egui::Context) {
+        // Drag and drop.
+        let dropped = ctx.input(|i| i.raw.dropped_files.first().map(|f| f.path().to_path_buf()));
+        if let Some(p) = dropped {
+            self.state.open_path(&p);
+        }
+
+        // Shortcuts.
+        let open_sc = KeyboardShortcut::new(Modifiers::COMMAND, Key::O);
+        let fit_sc = KeyboardShortcut::new(Modifiers::NONE, Key::F);
+        let (open, fit, esc) = ctx.input_mut(|i| (i.consume_shortcut(&open_sc), i.consume_shortcut(&fit_sc), i.key_pressed(Key::Escape)));
+        if open {
+            self.open_dialog(ctx, DialogKind::OpenFolder);
+        }
+        if fit && !ctx.egui_wants_keyboard_input() && self.shows_volume() {
+            self.state.fit_camera();
+        }
+        for (key, tab) in [(Key::Num1, Tab::View3d), (Key::Num2, Tab::Slice), (Key::Num3, Tab::Analysis)] {
+            if ctx.input_mut(|i| i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, key))) {
+                self.set_tab(tab);
+            }
+        }
+        // `Esc` switches the active tool off; only without a tool it stops a load.
+        let stopped = self.tool_keys(ctx);
+        if esc && !stopped && self.state.is_loading() {
+            self.state.cancel_load();
+        }
     }
 
     fn set_tab(&mut self, tab: Tab) {
@@ -932,7 +949,7 @@ impl RvoxApp {
                 Ok(()) => log::info!("screenshot {w}x{h} saved to {}", shot.path.display()),
                 Err(e) => log::error!("could not save the screenshot: {e}"),
             }
-            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            self.close_without_prompt(ctx);
             self.shot = None;
         }
     }
@@ -1012,7 +1029,8 @@ impl RvoxApp {
                 tip(export_menu.response, "menu.file.export-volume");
                 ui.separator();
                 if tip(ui.button("Quit"), "menu.file.quit").clicked() {
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                    ui.close();
+                    self.request_exit(&ctx);
                 }
             });
             let m_project = ui.menu_button("Project", |ui| analysis::project::menu(self, ui));
@@ -2000,13 +2018,16 @@ impl RvoxApp {
         }
     }
 
-    fn diagnostics_window(&mut self, ctx: &egui::Context) {
+    fn poll_diagnostics(&mut self) {
         if let Some(rx) = &self.diag.rx
             && let Ok(t) = rx.try_recv()
         {
             self.diag.text = Some(t);
             self.diag.rx = None;
         }
+    }
+
+    fn diagnostics_window(&mut self, ctx: &egui::Context) {
         if !self.diag.open {
             return;
         }
@@ -2137,15 +2158,77 @@ fn write_volume(v: &Volume, path: &Path, fmt: VolFormat, cancel: &CancelToken, p
 }
 
 impl eframe::App for RvoxApp {
+    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        if self.exit_guard.native_request(ctx) {
+            self.prepare_exit_prompt(ctx);
+        }
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         system_check::begin_frame(self, frame);
         rvox_ui_help::set_forced_hover(&ctx, self.hover.as_deref());
-        run_log::keys(&ctx);
         self.begin_frame(&ctx);
         let mut probe = tour::PanelProbe::new(ui);
-        egui::Panel::top("menu").show(ui, |ui| self.menu_bar(ui));
-        probe.note(ui, "region.menu");
+        if !self.exit_guard.is_open() {
+            egui::Panel::top("menu").show(ui, |ui| self.menu_bar(ui));
+            probe.note(ui, "region.menu");
+        }
+        let exit_prompt = self.exit_guard.is_open();
+        if !exit_prompt {
+            run_log::keys(&ctx);
+            self.frame_input(&ctx);
+            self.editor(ui, &ctx, &mut probe);
+        }
+
+        self.update_tick(&ctx);
+        if exit_prompt {
+            self.exit_prompt(ui);
+        } else {
+            self.windows(&ctx);
+            run_log::draw(self, &ctx);
+            if let Some(topic) = rvox_ui_help::take_manual_request(&ctx) {
+                self.open_manual(&topic);
+            }
+            self.note_keyboard(&ctx);
+            self.keep_folds(&ctx);
+        }
+        run_log::end_frame(self, &ctx);
+        tour::end_ui(self, &ctx);
+
+        // Keep the frame loop alive only while something is in flight.
+        let uploading = self.upload_fraction().is_some();
+        if uploading || self.state.is_loading() || self.movie.is_some() || self.task.is_some() || self.dialog.is_some() || self.shot.is_some() {
+            ctx.request_repaint_after(Duration::from_millis(16));
+        }
+        if self.state.timeline.playing && !exit_prompt {
+            ctx.request_repaint();
+        }
+    }
+
+    fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
+        tour::hook(self, ctx, raw_input);
+        self.exit_guard.filter_input(raw_input);
+    }
+
+    fn on_exit(&mut self) {
+        run_log::on_exit(self);
+        analysis::on_exit(self);
+        crop::on_exit(self);
+        system_check::on_exit(self);
+        self.update.shutdown();
+        self.state.cancel_load();
+        self.cancel_movie();
+        if let Some(t) = &self.task {
+            t.cancel.cancel();
+        }
+        self.state.settings.window = self.window;
+        self.state.save_settings();
+    }
+}
+
+impl RvoxApp {
+    fn editor(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, probe: &mut tour::PanelProbe) {
         self.status_bar(ui);
         probe.note(ui, "region.status");
         system_check::changed_line(self, ui);
@@ -2159,7 +2242,7 @@ impl eframe::App for RvoxApp {
             self.side_panel(ui);
         }
         probe.note(ui, "region.side");
-        self.play_without_timeline(&ctx);
+        self.play_without_timeline(ctx);
         self.tab_strip(ui);
         probe.note(ui, "region.tabs");
         if self.tab == Tab::Analysis && !self.analysis.on_start_page() {
@@ -2177,44 +2260,6 @@ impl eframe::App for RvoxApp {
                 analysis::Picture::Table => analysis::project::central(self, ui),
             },
         }
-        self.update_tick(&ctx);
-        self.windows(&ctx);
-        run_log::draw(self, &ctx);
-        if let Some(topic) = rvox_ui_help::take_manual_request(&ctx) {
-            self.open_manual(&topic);
-        }
-        self.note_keyboard(&ctx);
-        self.keep_folds(&ctx);
-        run_log::end_frame(self, &ctx);
-        tour::end_ui(self, &ctx);
-
-        // Keep the frame loop alive only while something is in flight.
-        let uploading = self.upload_fraction().is_some();
-        if uploading || self.state.is_loading() || self.movie.is_some() || self.task.is_some() || self.dialog.is_some() || self.shot.is_some() {
-            ctx.request_repaint_after(Duration::from_millis(16));
-        }
-        if self.state.timeline.playing {
-            ctx.request_repaint();
-        }
-    }
-
-    fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
-        tour::hook(self, ctx, raw_input);
-    }
-
-    fn on_exit(&mut self) {
-        run_log::on_exit(self);
-        analysis::on_exit(self);
-        crop::on_exit(self);
-        system_check::on_exit(self);
-        self.update.shutdown();
-        self.state.cancel_load();
-        self.cancel_movie();
-        if let Some(t) = &self.task {
-            t.cancel.cancel();
-        }
-        self.state.settings.window = self.window;
-        self.state.save_settings();
     }
 }
 

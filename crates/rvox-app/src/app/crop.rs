@@ -82,6 +82,10 @@ pub(super) fn is_drawing(app: &RvoxApp) -> bool {
     app.crop.drawing.is_some()
 }
 
+pub(super) fn is_saving(app: &RvoxApp) -> bool {
+    app.crop.job.is_some() || app.crop.folder.is_some()
+}
+
 /// Stop the outline that is being drawn; no region changes.
 pub(super) fn stop_drawing(app: &mut RvoxApp) {
     app.crop.drawing = None;

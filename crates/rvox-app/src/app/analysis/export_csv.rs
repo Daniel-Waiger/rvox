@@ -10,9 +10,9 @@ pub(super) fn write(path: &Path, project_folder: Option<&Path>, bytes: &[u8]) ->
     publish(&destination, |file| file.write_all(bytes))
 }
 
-fn destination(path: &Path, project_folder: Option<&Path>) -> io::Result<PathBuf> {
+pub(in crate::app) fn destination(path: &Path, project_folder: Option<&Path>) -> io::Result<PathBuf> {
     let path = std::path::absolute(path)?;
-    let name = path.file_name().ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "Choose a file to export."))?;
+    let name = path.file_name().ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "Choose a file."))?;
     let parent = path.parent().expect("an absolute path with a file name has a parent");
     check_folder(parent, project_folder)?;
 
@@ -28,7 +28,7 @@ fn destination(path: &Path, project_folder: Option<&Path>) -> io::Result<PathBuf
                 check_resolved_folder(parent, project_folder.as_deref())?;
             }
             if !fs::metadata(&resolved)?.is_file() {
-                return Err(io::Error::new(io::ErrorKind::InvalidInput, "Choose a regular file to export."));
+                return Err(io::Error::new(io::ErrorKind::InvalidInput, "Choose a regular file."));
             }
             Ok(resolved)
         }
