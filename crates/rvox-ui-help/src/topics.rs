@@ -624,6 +624,7 @@ pub(crate) const ALL: &[Topic] = &[
     t("recipe.fill", "Use current settings for missing fields...", "Preview and select current settings for unknown recipe fields."),
     t("recipe.model-check", "Check exact local model", "Check the original bytes of the exact classifier registered in this project."),
     t("recipe.model-file", "Check model file...", "Verify the original classifier JSON file by its exact version and content."),
+    t("recipe.check-scans", "Check selected scans...", "Check scan headers, sampled fingerprints, predicted grids and the exact model without running the recipe."),
     // ----------------------------------------------- prediction in the 3D view
     t("predict", "Prediction in 3D", "Show the class of every voxel in the 3-D view, and export it."),
     t("predict.show", "Show in 3D", "Colour the 3-D view with the classes. The program makes the prediction when there is none."),

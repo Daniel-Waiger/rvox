@@ -167,6 +167,10 @@ struct Filled {
 }
 
 impl Screen {
+    pub(super) fn preflight_busy(&self) -> bool {
+        !self.probes.is_empty() || self.opening.is_some() || self.loading_classifier.is_some()
+    }
+
     /// A dialog that `Esc` closes is open.
     pub(super) fn has_dialog(&self) -> bool {
         self.new.is_some() || self.locked.is_some() || self.groups.is_some()

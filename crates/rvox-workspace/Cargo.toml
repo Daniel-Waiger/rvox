@@ -7,6 +7,7 @@ publish.workspace = true
 
 [dependencies]
 rvox-core = { workspace = true }
+rvox-count = { path = "../rvox-count" }
 rvox-dataset = { workspace = true }
 rvox-formats = { workspace = true }
 rvox-objects = { path = "../rvox-objects" }
