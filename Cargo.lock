@@ -2617,6 +2617,7 @@ version = "0.4.0"
 dependencies = [
  "rvox-core",
  "rvox-proc",
+ "serde",
  "tempfile",
 ]
 
@@ -2651,6 +2652,7 @@ dependencies = [
  "rayon",
  "rvox-core",
  "rvox-objects",
+ "serde",
 ]
 
 [[package]]
@@ -2687,6 +2689,7 @@ dependencies = [
 name = "rvox-session"
 version = "0.4.0"
 dependencies = [
+ "blake3",
  "directories",
  "log",
  "rvox-core",

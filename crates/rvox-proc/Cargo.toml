@@ -11,3 +11,4 @@ rvox-objects = { path = "../rvox-objects" }
 rayon = { workspace = true }
 bytemuck = { workspace = true }
 log = { workspace = true }
+serde = { workspace = true }

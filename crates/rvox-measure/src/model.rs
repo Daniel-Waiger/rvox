@@ -15,9 +15,10 @@
 
 use rvox_core::Volume;
 use rvox_proc::Axis;
+use serde::{Deserialize, Serialize};
 
 /// A point on a slice in slice coordinates (see the module docs).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SlicePoint {
     pub u: f32,
     pub v: f32,
@@ -30,14 +31,14 @@ impl SlicePoint {
 }
 
 /// Which slice a shape lives on.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct SliceRef {
     pub axis: Axis,
     pub index: u32,
 }
 
 /// Interaction tool selected in the "Measure" section.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub enum Tool {
     /// No measuring: the mouse only pans / zooms / reads values.
     #[default]
@@ -78,7 +79,7 @@ pub enum Draft {
 }
 
 /// Kind of a stored measurement.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Kind {
     Line,
     Freehand,
@@ -98,7 +99,7 @@ impl Kind {
 }
 
 /// A 3-D position in the three coordinate systems users ask for.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Position {
     /// Voxel index coordinates in the LOADED volume (x, y, z).
     pub voxel: [f64; 3],
@@ -110,7 +111,7 @@ pub struct Position {
 }
 
 /// One measurement in the list.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Measurement {
     /// Unique within a [`MeasureList`]; assigned by [`MeasureList::push`].
     pub id: u32,
@@ -145,7 +146,7 @@ pub struct Measurement {
 }
 
 /// Settings of the measuring tools.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct MeasureOptions {
     /// Magic wand: a pixel joins the region when its raw value is within
     /// `+- wand_tolerance` of the seed pixel's value.
@@ -208,7 +209,7 @@ pub struct LabelSummary {
 }
 
 /// The accumulated measurements, in the order they were made.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct MeasureList {
     pub items: Vec<Measurement>,
     next_id: u32,
