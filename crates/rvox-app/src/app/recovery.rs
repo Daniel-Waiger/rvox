@@ -11,10 +11,11 @@ use snapshot::{RestoreInputs, RestoreLoad, Snapshot, SourceProbe, Stamp, Verific
 use std::path::PathBuf;
 use std::sync::mpsc::TryRecvError;
 use std::time::{Duration, Instant};
-use worker::{Entry, Event, Request, Worker};
+use worker::{Entry, Event, PreparedRestore, Request, Worker};
 
 const IDLE: Duration = Duration::from_secs(5);
 const MAX_DELAY: Duration = Duration::from_secs(15);
+const FALLBACK_KEPT: &str = "The original entry remains available in File > Recover session.";
 
 struct Pending {
     first: Instant,
@@ -55,6 +56,7 @@ struct Restore {
     snapshot: Box<Snapshot>,
     inputs: Box<RestoreInputs>,
     verified_source: Option<VerificationProbe>,
+    used_fallback: bool,
 }
 
 #[derive(PartialEq)]
@@ -279,12 +281,12 @@ impl Recovery {
                     return;
                 }
                 match result {
-                    Ok((snapshot, mut inputs)) => match snapshot.begin_restore(app, &mut inputs) {
+                    Ok(PreparedRestore { snapshot, mut inputs, used_fallback }) => match snapshot.begin_restore(app, &mut inputs) {
                         Ok(RestoreLoad::Pending) => {
                             let verified_source = snapshot.verification_probe();
-                            self.screen = Screen::Restoring(RestoreStage::Loading(Restore { snapshot, inputs, verified_source }));
+                            self.screen = Screen::Restoring(RestoreStage::Loading(Restore { snapshot, inputs, verified_source, used_fallback }));
                         }
-                        Ok(RestoreLoad::Ready) => self.finish_restore(Restore { snapshot, inputs, verified_source: None }, true, app, ctx),
+                        Ok(RestoreLoad::Ready) => self.finish_restore(Restore { snapshot, inputs, verified_source: None, used_fallback }, true, app, ctx),
                         Err(e) => self.restore_failed(e),
                     },
                     Err(e) => self.restore_failed(&format!("Could not open the recovery entry: {e}")),
@@ -338,10 +340,15 @@ impl Recovery {
                     self.replacement = Some(Box::new(snapshot));
                     self.pending = None;
                     self.last_stamp = Snapshot::stamp(app);
-                    app.state.info("Recovered session opened.");
+                    if restore.used_fallback {
+                        app.state.warn(format!("Recovered a verified copy. {FALLBACK_KEPT}"));
+                    } else {
+                        app.state.info("Recovered session opened.");
+                    }
                 } else {
                     self.send(Request::Release);
-                    let note = format!("Recovered what could be restored. The original recovery entry was kept. {}", notes.join(" "));
+                    let kept = if restore.used_fallback { FALLBACK_KEPT } else { "The original recovery entry was kept." };
+                    let note = format!("Recovered what could be restored. {kept} {}", notes.join(" "));
                     app.state.warn(note.trim());
                 }
             }
@@ -499,7 +506,7 @@ impl Recovery {
             }
             let entry = &self.entries[self.selection];
             if entry.fallback {
-                rvox_ui_help::warn_line(ui, "One or more generations were unreadable. This is the newest verified copy.");
+                rvox_ui_help::warn_line(ui, "One or more generations were unreadable. This is the newest verified copy. Recovering it keeps the original entry.");
             }
             if self.inspecting {
                 ui.separator();

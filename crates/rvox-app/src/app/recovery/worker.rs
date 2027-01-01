@@ -19,6 +19,12 @@ pub(super) struct Discovery {
     pub unreadable: usize,
 }
 
+pub(super) struct PreparedRestore {
+    pub snapshot: Box<Snapshot>,
+    pub inputs: Box<RestoreInputs>,
+    pub used_fallback: bool,
+}
+
 pub(super) enum Request {
     Discover,
     Probe(SourceProbe),
@@ -34,7 +40,7 @@ pub(super) enum Event {
     Discovered(Result<Discovery, String>),
     ProbeFailed(String),
     Saved(Result<Option<String>, SaveError>),
-    RestorePrepared(Result<(Box<Snapshot>, Box<RestoreInputs>), String>),
+    RestorePrepared(Result<PreparedRestore, String>),
     Rechecked(Result<(), String>),
     Discarded(Result<String, String>),
     Retired(Result<(), String>),
@@ -88,9 +94,14 @@ struct RecoveryIo {
     store: Option<RecoveryStore>,
     journal: Option<RecoveryJournal>,
     candidates: Vec<RecoveryCandidate>,
-    claim: Option<RecoveryClaim>,
+    claim: Option<RestoreClaim>,
     sources: SourceCache,
     save_failed: bool,
+}
+
+struct RestoreClaim {
+    lock: RecoveryClaim,
+    used_fallback: bool,
 }
 
 impl RecoveryIo {
@@ -124,14 +135,15 @@ impl RecoveryIo {
         Ok(Discovery { entries, unreadable: report.unreadable_sessions })
     }
 
-    fn prepare_restore(&mut self, id: &str) -> Result<(Box<Snapshot>, Box<RestoreInputs>), String> {
+    fn prepare_restore(&mut self, id: &str) -> Result<PreparedRestore, String> {
         let store = self.store().map_err(|e| e.to_string())?;
         let candidate = self.candidate(id)?;
-        let claim = store.claim(candidate).map_err(|e| e.to_string())?;
+        let lock = store.claim(candidate).map_err(|e| e.to_string())?;
+        let used_fallback = candidate.used_fallback();
         let snapshot = decode(candidate)?;
         let inputs = snapshot.prepare_restore();
-        self.claim = Some(claim);
-        Ok((Box::new(snapshot), Box::new(inputs)))
+        self.claim = Some(RestoreClaim { lock, used_fallback });
+        Ok(PreparedRestore { snapshot: Box::new(snapshot), inputs: Box::new(inputs), used_fallback })
     }
 
     fn save(&mut self, mut snapshot: Box<Snapshot>, complete_restore: bool) -> Result<Option<String>, SaveError> {
@@ -166,8 +178,8 @@ impl RecoveryIo {
         self.save_failed = result.is_err();
         let claim = if complete_restore { self.claim.take() } else { None };
         result?;
-        // The original is still on disk and locked at every point before the new commit.
-        Ok(claim.and_then(|claim| claim.retire().err()).map(|e| e.to_string()))
+        // Unreadable generations may become available again, so release a fallback claim intact.
+        Ok(claim.filter(|claim| !claim.used_fallback).and_then(|claim| claim.lock.retire().err()).map(|e| e.to_string()))
     }
 
     fn discard(&mut self, id: String) -> Result<String, String> {
@@ -227,13 +239,13 @@ fn decode(candidate: &RecoveryCandidate) -> Result<Snapshot, String> {
 mod tests {
     use super::*;
 
-    fn original(root: &std::path::Path) -> (RecoveryStore, RecoveryCandidate, RecoveryClaim) {
+    fn original(root: &std::path::Path) -> (RecoveryStore, RecoveryCandidate, RestoreClaim) {
         let store = RecoveryStore::open(root).unwrap();
         let mut journal = store.create_session().unwrap();
         journal.save(b"original recovery state").unwrap();
         drop(journal);
         let candidate = store.discover().unwrap().pop().unwrap();
-        let claim = store.claim(&candidate).unwrap();
+        let claim = RestoreClaim { lock: store.claim(&candidate).unwrap(), used_fallback: candidate.used_fallback() };
         (store, candidate, claim)
     }
 
@@ -262,6 +274,25 @@ mod tests {
         let after = store.discover().unwrap().pop().unwrap();
         assert_eq!(after.session_id(), candidate.session_id());
         assert_eq!(after.payload(), b"original recovery state");
+    }
+
+    #[test]
+    fn fallback_original_remains_discoverable_after_replacement_and_clean_quit() {
+        let temp = tempfile::tempdir().unwrap();
+        let (store, candidate, mut claim) = original(temp.path());
+        claim.used_fallback = true;
+        let mut worker = RecoveryIo { root: temp.path().to_owned(), claim: Some(claim), ..Default::default() };
+        let result = worker.write(b"replacement recovery state");
+        assert!(matches!(worker.finish_save(result, true), Ok(None)));
+        assert!(worker.claim.is_none());
+        worker.retire().unwrap();
+
+        let after = store.discover().unwrap();
+        assert_eq!(after.len(), 1);
+        assert_eq!(after[0].session_id(), candidate.session_id());
+        assert_eq!(after[0].payload(), candidate.payload());
+        store.discard(&after[0]).unwrap();
+        assert!(store.discover().unwrap().is_empty());
     }
 
     #[test]
