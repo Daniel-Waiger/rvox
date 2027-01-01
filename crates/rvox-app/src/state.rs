@@ -72,8 +72,7 @@ struct PreviousDataset {
 
 struct ProjectLoad {
     path: Option<PathBuf>,
-    options: LoadOptions,
-    regions: Vec<rvox_core::CropRegion>,
+    view: Project,
 }
 
 /// What the GPU side must draw; produced by [`AppState::render_request`].
@@ -560,25 +559,21 @@ impl AppState {
     pub fn install_volume(&mut self, volume: Volume, histogram: Histogram, preview: bool) {
         self.loaded_dataset = None;
         self.loaded_from_recovery = false;
-        let (keep_view, first) = match &mut self.load {
+        let (keep_view, first, project) = match &mut self.load {
             Some(l) => {
                 let first = !l.got_volume;
                 if let Some(previous) = l.previous.take() {
                     self.crops.switch_dataset(previous.path, Some(l.path.clone()));
                 }
-                if let Some(project) = l.project.take() {
-                    if let Some(path) = project.path {
-                        self.project_path = Some(path);
-                    }
-                    self.settings.load_options = project.options;
-                    self.crops.replace(project.regions);
-                }
                 l.got_volume = true;
                 l.got_preview |= preview;
-                (l.keep_view, first)
+                (l.keep_view, first, l.project.take())
             }
-            None => (false, true),
+            None => (false, true, None),
         };
+        if let Some(project) = project {
+            self.install_project_view(project);
+        }
         if first && !keep_view {
             self.camera = default_camera();
             rvox_camera::fit(&mut self.camera, volume.world_size(), self.viewport_aspect);
@@ -690,10 +685,7 @@ impl AppState {
 
     pub fn open_project(&mut self, path: &Path) {
         match rvox_session::load_project(path) {
-            Ok(p) => {
-                self.apply_project_at(p, Some(path.to_path_buf()));
-                self.info(format!("Project {} opened.", path.display()));
-            }
+            Ok(p) => self.apply_project_at(p, Some(path.to_path_buf())),
             Err(e) => self.error(format!("Could not open the project {}: {e}", path.display())),
         }
     }
@@ -703,20 +695,32 @@ impl AppState {
     }
 
     fn apply_project_at(&mut self, p: Project, path: Option<PathBuf>) {
-        let Project { dataset, regions, tf, camera, render, animation, .. } = p;
-        self.set_project_view(tf, camera, render, animation);
-        self.sync_quality_from_render();
-        if let Some(ds) = dataset {
+        if let Some(ds) = &p.dataset {
             let opts = self.limit_load_options(&ds.load);
-            self.start_load_with(ds.path, true, opts, false);
+            self.start_load_with(ds.path.clone(), true, opts, false);
             if let Some(load) = &mut self.load {
-                load.project = Some(ProjectLoad { path, options: ds.load, regions });
+                load.project = Some(ProjectLoad { path, view: p });
             }
         } else {
-            if path.is_some() {
-                self.project_path = path;
+            self.abandon_load();
+            self.install_project_view(ProjectLoad { path, view: p });
+            if let Some(volume) = &self.volume {
+                self.crops.volume_at(crate::croplist::corner_um(volume));
             }
-            self.crops.replace(regions);
+        }
+    }
+
+    fn install_project_view(&mut self, project: ProjectLoad) {
+        let Project { dataset, regions, tf, camera, render, animation, .. } = project.view;
+        self.set_project_view(tf, camera, render, animation);
+        self.sync_quality_from_render();
+        self.crops.replace(regions);
+        if let Some(dataset) = dataset {
+            self.settings.load_options = dataset.load;
+        }
+        if let Some(path) = project.path {
+            self.info(format!("Project {} opened.", path.display()));
+            self.project_path = Some(path);
         }
     }
 
@@ -737,6 +741,7 @@ impl AppState {
         self.render = render;
         self.anim = animation;
         self.timeline = TimelineState::default();
+        self.applied_time = self.timeline.time;
         self.window_touched = true;
         self.rebake();
         self.last_key = None;
@@ -1255,28 +1260,67 @@ mod tests {
     }
 
     #[test]
-    fn a_viewing_project_links_its_path_options_and_crops_only_after_its_volume_arrives() {
+    fn a_viewing_project_applies_its_view_and_binding_on_its_first_volume() {
         let mut st = previously_loaded();
         st.project_path = Some("original.rvox.json".into());
+        st.applied_time = 3.0;
+        st.timeline.time = 3.0;
+        let original = st.to_project();
         let options = LoadOptions { decimation: Decimation::Fixed(7), ..st.settings.load_options.clone() };
         let crop = crate::croplist::new_region("new project crop".into(), rvox_core::CropShape::Box, st.volume.as_ref().unwrap(), &st.render.clip_box);
+        let mut view = state();
+        assert!(view.apply_preset("Bone"));
+        view.add_keyframe();
+        view.camera.distance = 17.0;
+        view.render.opacity_scale = 0.7;
         let project = Project {
             dataset: Some(rvox_core::DatasetRef { path: "new.raw".into(), load: options.clone() }),
             regions: vec![crop.clone()],
-            ..Default::default()
+            ..view.to_project()
         };
         st.apply_project_at(project.clone(), Some("new.rvox.json".into()));
         assert_eq!(st.load.as_ref().unwrap().options.decimation, Decimation::Fixed(7));
+        assert_eq!(st.to_project(), original);
         st.handle_event(LoadEvent::Failed("missing".into()));
+        assert_eq!(st.to_project(), original);
+        assert_eq!(st.timeline.time, 3.0);
         assert_eq!(st.project_path.as_deref(), Some(Path::new("original.rvox.json")));
-        assert!(st.crops.regions().is_empty());
         assert_ne!(st.settings.load_options, options);
-        st.apply_project_at(project, Some("new.rvox.json".into()));
+        st.apply_project_at(project.clone(), Some("new.rvox.json".into()));
         let (volume, histogram) = phantom();
-        st.handle_event(LoadEvent::Finished(Box::new(Loaded { volume, histogram, stats: LoadStats::default(), info: info() })));
+        st.handle_event(LoadEvent::Preview { volume: volume.clone(), histogram: histogram.clone(), elapsed: Duration::ZERO });
         assert_eq!(st.project_path.as_deref(), Some(Path::new("new.rvox.json")));
         assert_eq!(st.crops.selected(), Some(&crop));
         assert_eq!(st.settings.load_options, options);
+        assert_eq!(st.to_project(), project);
+        assert!(!st.sync_animation(), "opening a project does not apply a keyframe from its reset playhead");
+        st.camera.distance = 18.0;
+        st.handle_event(LoadEvent::Finished(Box::new(Loaded { volume, histogram, stats: LoadStats::default(), info: info() })));
+        assert_eq!(st.camera.distance, 18.0, "the full pass keeps changes made after the preview");
+    }
+
+    #[test]
+    fn a_source_less_project_supersedes_an_earlier_project_load() {
+        let mut st = previously_loaded();
+        let old_generation = st.volume_gen();
+        let original_options = st.settings.load_options.clone();
+        let pending = Project {
+            dataset: Some(rvox_core::DatasetRef { path: "pending.raw".into(), load: LoadOptions { decimation: Decimation::Fixed(7), ..original_options.clone() } }),
+            ..Default::default()
+        };
+        st.apply_project_at(pending, Some("pending.rvox.json".into()));
+        let mut view = state();
+        view.camera.distance = 32.0;
+        let crop = crate::croplist::new_region("replacement crop".into(), rvox_core::CropShape::Box, st.volume.as_ref().unwrap(), &st.render.clip_box);
+        let project = Project { regions: vec![crop], ..view.to_project() };
+        st.apply_project_at(project.clone(), Some("replacement.rvox.json".into()));
+        assert!(!st.is_loading() && !st.poll_load());
+        assert_eq!(st.volume_gen(), old_generation);
+        assert_eq!(st.dataset_path.as_deref(), Some(Path::new("original.raw")));
+        assert_eq!(st.project_path.as_deref(), Some(Path::new("replacement.rvox.json")));
+        assert_eq!(st.camera, project.camera);
+        assert_eq!(st.settings.load_options, original_options);
+        assert_eq!(st.crops.from_scan_corner(), project.regions);
     }
 
     #[test]
@@ -1444,10 +1488,15 @@ mod tests {
         st.save_project(&file).unwrap();
         assert!(file.exists());
         let mut st2 = AppState::new(Settings { cache_dir: Some(dir.path().join("c")), ..Settings::default() }, None);
+        let previous = st2.to_project();
         st2.open_project(&file);
+        assert!(st2.load.is_some(), "project starts loading its dataset");
+        assert_eq!(st2.to_project().tf, previous.tf);
+        let (volume, histogram) = phantom();
+        st2.handle_event(LoadEvent::Finished(Box::new(Loaded { volume, histogram, stats: LoadStats::default(), info: info() })));
         assert_eq!(st2.tf.name, "Bone");
         assert_eq!(st2.render.opacity_scale, 0.7);
-        assert!(st2.load.is_some(), "project starts loading its dataset");
+        assert_eq!(st2.project_path.as_ref(), Some(&file));
         assert!(st2.window_touched);
         let mut st3 = state();
         st3.open_project(&dir.path().join("missing.json"));
