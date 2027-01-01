@@ -195,7 +195,7 @@ impl Screen {
         if exporting {
             warnings.push("A prediction export is still in progress.");
         } else if self.result.is_some() {
-            warnings.push("The current 3D prediction is temporary. Export it from Analysis if you need to keep a copy.");
+            warnings.push("The current 3D prediction is temporary. Quitting clears it from this session.");
         }
         exporting
     }
