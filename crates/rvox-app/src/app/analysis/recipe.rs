@@ -61,6 +61,10 @@ enum FileOutcome {
 }
 
 impl Screen {
+    pub(super) fn recovery_editor(&self) -> (u64, Option<&Recipe>) {
+        (self.editor_revision, self.editor.as_ref())
+    }
+
     pub(super) fn seed(&mut self, recipe: Recipe) {
         self.scan_check.close();
         self.editor = Some(recipe);

@@ -120,6 +120,10 @@ impl Analysis {
         self.project.has_dialog() || self.batch.has_dialog() || self.recipe.has_dialog()
     }
 
+    pub(in crate::app) fn recovery_conflict(&self) -> bool {
+        self.has_project() || self.has_dialog() || self.project.recovery_conflict()
+    }
+
     /// True when the open project is read-only: another program holds it. Nothing is written.
     pub fn read_only(&self) -> bool {
         self.workspace.as_ref().is_some_and(|w| w.store().is_read_only())
@@ -154,6 +158,23 @@ impl Analysis {
     /// Name of the classifier in use, for result states.
     pub fn classifier_name(&self) -> Option<&str> {
         self.classifier.as_ref().map(|(r, _)| r.name.as_str())
+    }
+
+    pub(in crate::app) fn recovery_recipe(&self) -> (u64, Option<&rvox_count::recipe::Recipe>) {
+        self.recipe.recovery_editor()
+    }
+
+    pub(in crate::app) fn recover_recipe(&mut self, recipe: rvox_count::recipe::Recipe) {
+        self.recipe.seed(recipe);
+    }
+
+    pub(in crate::app) fn recovery_class(&self, classifier: &str) -> Option<&str> {
+        self.chosen_class(classifier)
+    }
+
+    pub(in crate::app) fn recover_class(&mut self, classifier: String, class: String) {
+        let folder = self.workspace.as_ref().map(|w| w.store().folder().to_path_buf());
+        self.session_classes.insert((folder, classifier), class);
     }
 }
 

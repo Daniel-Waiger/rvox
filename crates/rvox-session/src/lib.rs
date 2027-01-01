@@ -55,6 +55,7 @@ mod settings;
 mod util;
 
 pub mod redact;
+pub mod recovery;
 pub mod runlog;
 
 pub use diagnostics::{AdapterSummary, Diagnostics, compute_notes, dir_size, is_remote_session};

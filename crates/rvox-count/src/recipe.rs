@@ -682,7 +682,7 @@ impl Recipe {
                     )
                 }
             };
-        let (rules, split, tiling) = s.count.complete();
+        let (rules, split, tiling) = s.count.checked_configuration()?;
         Ok(CompleteRecipe {
             intensity: s.intensity.unwrap(),
             decimation: s.decimation.unwrap(),
@@ -755,16 +755,22 @@ impl CountRules {
         Ok(())
     }
 
-    fn complete(&self) -> (ObjectRules, Option<SplitOptions>, TilingOptions) {
+    /// Validate and resolve all object rules without requiring a recipe source.
+    pub fn checked_configuration(&self) -> Result<(ObjectRules, Option<SplitOptions>, TilingOptions)> {
+        self.check()?;
+        self.configuration().ok_or_else(|| Error::invalid("the count settings are incomplete"))
+    }
+
+    fn configuration(&self) -> Option<(ObjectRules, Option<SplitOptions>, TilingOptions)> {
         let rules = ObjectRules {
-            min_diameter_um: self.min_diameter_um.unwrap(),
-            max_diameter_um: self.max_diameter_um.unwrap().number(),
-            min_sphericity: self.min_sphericity.unwrap(),
-            max_elongation: self.max_elongation.unwrap().number(),
-            review_margin: self.review_margin.unwrap(),
-            clump_volume_factor: self.clump_volume_factor.unwrap().number(),
+            min_diameter_um: self.min_diameter_um?,
+            max_diameter_um: self.max_diameter_um?.number(),
+            min_sphericity: self.min_sphericity?,
+            max_elongation: self.max_elongation?.number(),
+            review_margin: self.review_margin?,
+            clump_volume_factor: self.clump_volume_factor?.number(),
         };
-        let split = match self.split.unwrap() {
+        let split = match self.split? {
             Split::Off {} => None,
             Split::Watershed {
                 min_depth_um,
@@ -775,15 +781,15 @@ impl CountRules {
             }),
         };
         let tiling = TilingOptions {
-            block: self.block_voxels.unwrap(),
-            margin: self.margin_voxels.unwrap(),
-            max_object_voxels: self.max_object_box_voxels.unwrap(),
-            connectivity: match self.connectivity.unwrap() {
+            block: self.block_voxels?,
+            margin: self.margin_voxels?,
+            max_object_voxels: self.max_object_box_voxels?,
+            connectivity: match self.connectivity? {
                 Neighbors::Six => Connectivity::Six,
                 Neighbors::TwentySix => Connectivity::TwentySix,
             },
         };
-        (rules, split, tiling)
+        Some((rules, split, tiling))
     }
 }
 

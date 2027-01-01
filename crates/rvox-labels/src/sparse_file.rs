@@ -51,6 +51,11 @@ impl LabelVolume {
     /// Save the labels: first to a temporary file in the same folder, then renamed, so
     /// an old file is replaced only by a complete new one.
     pub fn save(&self, path: &Path) -> Result<()> {
+        self.save_with_checksum(path).map(|_| ())
+    }
+
+    /// Save the labels and return the sparse file's checksum for change detection.
+    pub fn save_with_checksum(&self, path: &Path) -> Result<u64> {
         check_dims(self.dims, path)?;
         if self.chunks.len() as u64 > MAX_CHUNKS {
             return Err(bad(path, "too many labelled chunks for a sparse label file"));
@@ -76,12 +81,18 @@ impl LabelVolume {
         }
         w.write_all(&sum.0.to_le_bytes()).map_err(|e| Error::io(path, e))?;
         let file = w.into_inner().map_err(|e| Error::io(path, e.into_error()))?;
-        temp.commit(file)
+        temp.commit(file)?;
+        Ok(sum.0)
     }
 
     /// Load a file written by [`LabelVolume::save`]. Truncated or damaged files give an
     /// error.
     pub fn load(path: &Path) -> Result<LabelVolume> {
+        Self::load_with_checksum(path).map(|(labels, _)| labels)
+    }
+
+    /// Load valid labels and return the verified sparse file checksum.
+    pub fn load_with_checksum(path: &Path) -> Result<(LabelVolume, u64)> {
         let file = File::open(path).map_err(|e| Error::io(path, e))?;
         let mut r = BufReader::new(file);
         let mut sum = Checksum::new();
@@ -162,7 +173,7 @@ impl LabelVolume {
         if r.read(&mut tail).map_err(|e| Error::io(path, e))? != 0 {
             return Err(bad(path, "extra bytes after the end"));
         }
-        Ok(volume)
+        Ok((volume, expected))
     }
 }
 
