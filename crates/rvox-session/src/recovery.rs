@@ -58,6 +58,13 @@ pub struct RecoveryCandidate {
     payload: Arc<[u8]>,
 }
 
+/// Recoverable snapshots and sessions whose recovery data could not be read.
+#[derive(Default)]
+pub struct RecoveryDiscovery {
+    pub candidates: Vec<RecoveryCandidate>,
+    pub unreadable_sessions: usize,
+}
+
 /// Exclusive access to an inactive recovery session. Dropping the claim makes
 /// the session discoverable again, unless it has been explicitly retired.
 pub struct RecoveryClaim {
@@ -126,6 +133,12 @@ impl RecoveryStore {
     /// Return recoverable, unlocked sessions ordered by the time they were saved.
     /// The number of inspected entries and total snapshot read size are bounded.
     pub fn discover(&self) -> io::Result<Vec<RecoveryCandidate>> {
+        Ok(self.discover_with_report()?.candidates)
+    }
+
+    /// Discover snapshots and count inspected sessions with unreadable data and no usable fallback.
+    pub fn discover_with_report(&self) -> io::Result<RecoveryDiscovery> {
+        let mut report = RecoveryDiscovery::default();
         let mut sessions = Vec::new();
         for entry in fs::read_dir(&self.root)?.take(MAX_SCANNED_ENTRIES) {
             let entry = entry?;
@@ -134,39 +147,53 @@ impl RecoveryStore {
                 continue;
             };
             let dir = entry.path();
-            let Some(_lock) = inactive_lock(&dir)? else {
-                continue;
+            let _lock = match inactive_lock(&dir) {
+                Ok(Some(lock)) => lock,
+                Ok(None) => continue,
+                Err(_) => {
+                    report.unreadable_sessions += 1;
+                    continue;
+                }
             };
-            let (manifests, _) = read_manifests(&dir)?;
-            if let Some((latest, _)) = manifests.first() {
-                sessions.push((latest.saved_at_unix_seconds, name.to_owned(), dir));
+            match read_manifests(&dir) {
+                Ok((manifests, damaged)) => {
+                    if let Some((latest, _)) = manifests.first() {
+                        sessions.push((latest.saved_at_unix_seconds, name.to_owned(), dir));
+                    } else if damaged {
+                        report.unreadable_sessions += 1;
+                    }
+                }
+                Err(_) => report.unreadable_sessions += 1,
             }
         }
         sessions.sort_unstable_by(|a, b| b.cmp(a));
 
         let mut remaining_bytes = DISCOVERY_READ_LIMIT;
-        let mut candidates = Vec::new();
         for (_, name, dir) in sessions {
-            let Some(_lock) = inactive_lock(&dir)? else {
-                continue;
-            };
-            if let Some(candidate) = read_latest(&dir, name, &mut remaining_bytes)? {
-                candidates.push(candidate);
-                if candidates.len() == MAX_CANDIDATES {
-                    break;
+            let _lock = match inactive_lock(&dir) {
+                Ok(Some(lock)) => lock,
+                Ok(None) => continue,
+                Err(_) => {
+                    report.unreadable_sessions += 1;
+                    continue;
                 }
+            };
+            match read_latest(&dir, name, &mut remaining_bytes) {
+                Ok(Some(candidate)) => report.candidates.push(candidate),
+                Ok(None) => {}
+                Err(_) => report.unreadable_sessions += 1,
             }
-            if remaining_bytes == 0 {
+            if report.candidates.len() == MAX_CANDIDATES || remaining_bytes == 0 {
                 break;
             }
         }
-        candidates.sort_unstable_by(|a, b| {
+        report.candidates.sort_unstable_by(|a, b| {
             b.saved_at_unix_seconds
                 .cmp(&a.saved_at_unix_seconds)
                 .then_with(|| b.generation.cmp(&a.generation))
                 .then_with(|| a.session_id.cmp(&b.session_id))
         });
-        Ok(candidates)
+        Ok(report)
     }
 
     /// Lock the exact candidate still available on disk. Keep this claim until
@@ -407,7 +434,7 @@ fn read_latest(
     let (manifests, mut used_fallback) = read_manifests(dir)?;
     for (manifest, checksum) in manifests {
         if manifest.payload_len > *remaining_bytes {
-            break;
+            return Ok(None);
         }
         *remaining_bytes -= manifest.payload_len;
         match manifest.read_payload(dir) {
@@ -431,6 +458,12 @@ fn read_latest(
             }
             Err(error) => return Err(error),
         }
+    }
+    if used_fallback {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "no usable recovery generation",
+        ));
     }
     Ok(None)
 }
@@ -751,6 +784,32 @@ mod tests {
         assert_eq!(candidate.generation(), 1);
         assert_eq!(candidate.payload(), b"first");
         assert!(candidate.used_fallback());
+    }
+
+    #[test]
+    fn unreadable_sessions_are_reported_alongside_recoverable_sessions() {
+        let temp = tempfile::tempdir().unwrap();
+        let store = RecoveryStore::open(temp.path()).unwrap();
+        let mut valid = store.create_session().unwrap();
+        let mut damaged_manifest = store.create_session().unwrap();
+        let mut damaged_payload = store.create_session().unwrap();
+        valid.save(b"valid").unwrap();
+        damaged_manifest.save(b"manifest").unwrap();
+        damaged_payload.save(b"payload").unwrap();
+        fs::write(damaged_manifest.session.dir.join(SLOTS[0]), b"truncated").unwrap();
+        fs::remove_file(
+            damaged_payload
+                .session
+                .dir
+                .join(chunk_name(1, &blake3::hash(b"payload"))),
+        )
+        .unwrap();
+        drop((valid, damaged_manifest, damaged_payload));
+
+        let report = store.discover_with_report().unwrap();
+        assert_eq!(report.unreadable_sessions, 2);
+        assert_eq!(report.candidates.len(), 1);
+        assert_eq!(report.candidates[0].payload(), b"valid");
     }
 
     #[test]
