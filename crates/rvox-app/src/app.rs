@@ -30,6 +30,7 @@ mod analysis;
 mod crop;
 mod exit;
 mod pacing;
+mod recovery;
 pub(crate) mod run_log;
 mod side;
 mod system_check;
@@ -216,6 +217,7 @@ pub struct RvoxApp {
     preset_names: Vec<String>,
     dialog: Option<PendingDialog>,
     exit_guard: exit::CloseGuard,
+    recovery: recovery::Recovery,
     task: Option<BgTask>,
     movie: Option<MovieJob>,
     /// The line of the run log for the movie export in progress.
@@ -376,6 +378,7 @@ impl RvoxApp {
             preset_names: rvox_tf::preset_names(),
             dialog: None,
             exit_guard: exit::CloseGuard::default(),
+            recovery: recovery::Recovery::default(),
             task: None,
             movie: None,
             movie_log: None,
@@ -451,6 +454,7 @@ impl RvoxApp {
         if diag_open {
             app.open_diagnostics();
         }
+        app.recovery = recovery::Recovery::new(&mut app, &cc.egui_ctx, cli);
         rvox_ui_help::force_folds(&cc.egui_ctx, app.sections_force);
         app
     }
@@ -804,6 +808,9 @@ impl RvoxApp {
         }
         self.state.sync_animation();
         self.sync_slice_tab();
+        let mut recovery = std::mem::take(&mut self.recovery);
+        recovery.poll(self, ctx);
+        self.recovery = recovery;
 
         // Window geometry, settings persistence (debounced).
         ctx.input(|i| {
@@ -1012,6 +1019,10 @@ impl RvoxApp {
                 }
                 if tip(ui.button("Save project..."), "menu.file.save-project").clicked() {
                     self.open_dialog(&ctx, DialogKind::SaveProject);
+                    ui.close();
+                }
+                if tip(ui.add_enabled(self.recovery.available(), egui::Button::new("Recover session...")), "menu.file.recover-session").clicked() {
+                    self.recovery.discover(&ctx, false);
                     ui.close();
                 }
                 ui.separator();
@@ -2189,12 +2200,13 @@ impl eframe::App for RvoxApp {
         rvox_ui_help::set_forced_hover(&ctx, self.hover.as_deref());
         self.begin_frame(&ctx);
         let mut probe = tour::PanelProbe::new(ui);
-        if !self.exit_guard.is_open() {
+        if !self.exit_guard.is_open() && !self.recovery.closing() && !self.recovery.showing() {
             egui::Panel::top("menu").show(ui, |ui| self.menu_bar(ui));
             probe.note(ui, "region.menu");
         }
-        let exit_prompt = self.exit_guard.is_open();
-        if !exit_prompt {
+        let exit_prompt = self.exit_guard.is_open() || self.recovery.closing();
+        let recovery_prompt = self.recovery.showing();
+        if !exit_prompt && !recovery_prompt {
             run_log::keys(&ctx);
             self.frame_input(&ctx);
             self.editor(ui, &ctx, &mut probe);
@@ -2203,6 +2215,11 @@ impl eframe::App for RvoxApp {
         self.update_tick(&ctx);
         if exit_prompt {
             self.exit_prompt(ui);
+        } else if recovery_prompt {
+            egui::CentralPanel::default().show(ui, |_| {});
+            let mut recovery = std::mem::take(&mut self.recovery);
+            recovery.show(self, &ctx);
+            self.recovery = recovery;
         } else {
             self.windows(&ctx);
             run_log::draw(self, &ctx);
@@ -2212,6 +2229,9 @@ impl eframe::App for RvoxApp {
             self.note_keyboard(&ctx);
             self.keep_folds(&ctx);
         }
+        let mut recovery = std::mem::take(&mut self.recovery);
+        recovery.observe(self, &ctx);
+        self.recovery = recovery;
         run_log::end_frame(self, &ctx);
         tour::end_ui(self, &ctx);
 
@@ -2220,7 +2240,7 @@ impl eframe::App for RvoxApp {
         if uploading || self.state.is_loading() || self.movie.is_some() || self.task.is_some() || self.dialog.is_some() || self.shot.is_some() {
             ctx.request_repaint_after(Duration::from_millis(16));
         }
-        if self.state.timeline.playing && !exit_prompt {
+        if self.state.timeline.playing && !exit_prompt && !recovery_prompt {
             ctx.request_repaint();
         }
     }
@@ -2228,6 +2248,10 @@ impl eframe::App for RvoxApp {
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
         tour::hook(self, ctx, raw_input);
         self.exit_guard.filter_input(raw_input);
+        if self.recovery.showing() || self.recovery.closing() {
+            raw_input.hovered_files.clear();
+            raw_input.dropped_files.clear();
+        }
     }
 
     fn on_exit(&mut self) {

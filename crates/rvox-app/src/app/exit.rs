@@ -192,6 +192,14 @@ impl RvoxApp {
     }
 
     pub(super) fn close_without_prompt(&mut self, ctx: &Context) {
+        if self.recovery.request_clean_close() {
+            ctx.request_repaint();
+            return;
+        }
+        self.approve_close(ctx);
+    }
+
+    pub(super) fn approve_close(&mut self, ctx: &Context) {
         self.exit_guard.approve();
         ctx.send_viewport_cmd(ViewportCommand::Close);
     }
@@ -202,6 +210,15 @@ impl RvoxApp {
         egui::CentralPanel::default().show(ui, |_| {});
         if self.shows_volume() && self.viewport_px.0 > 0 && self.viewport_px.1 > 0 {
             self.render_viewport(self.viewport_px);
+        }
+        if self.recovery.closing() {
+            egui::Modal::new(egui::Id::new("finish crash recovery before exit")).show(&ctx, |ui| {
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label("Finishing crash recovery before quitting…");
+                });
+            });
+            return;
         }
 
         let saving_view = self.dialog.as_ref().is_some_and(|d| d.kind == DialogKind::SaveExitView);
@@ -221,7 +238,10 @@ impl RvoxApp {
             }
         }
         let status = analysis::close_status(self);
-        let mut warnings = status.warnings;
+        let mut warnings: Vec<&str> = status.warnings;
+        if let Some(warning) = self.recovery.close_warning() {
+            warnings.push(warning);
+        }
         if self.analysis.blind() && self.state.dataset_path.is_some() {
             warnings.push("The view project contains the actual source dataset path, which may reveal the group.");
         }

@@ -21,6 +21,7 @@ pub(crate) const ALL: &[Topic] = &[
     t("menu.file.open-recent", "Open recent", "Load a dataset that you opened before."),
     t("menu.file.open-project", "Open project...", "Load a saved project: dataset, view, transfer function and keyframes."),
     t("menu.file.save-project", "Save project...", "Save the dataset path, view, transfer function and keyframes in one file."),
+    t("menu.file.recover-session", "Recover session...", "Inspect recovery copies from sessions that ended unexpectedly."),
     t("menu.file.export-screenshot", "Export screenshot...", "Save the current 3-D view as a PNG, TIFF or JPEG image."),
     t("menu.file.export-movie", "Export movie / frames...", "Render the animation of the section Movie as a movie or an image sequence."),
     t("menu.file.play-last-movie", "Play last movie in web browser", "Play the last exported MP4 movie in your web browser."),
