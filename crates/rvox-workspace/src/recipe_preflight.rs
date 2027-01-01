@@ -116,6 +116,8 @@ pub enum Issue {
     RecipeGridTooLarge,
     CurrentGridTooLarge,
     MissingMaskCalibration,
+    MaskVolumeCutoffOutOfRange,
+    MaskExtentCutoffOutOfRange,
     MissingCountCalibration,
     VoxelPitchUnknown,
     AutoCapsReduced,
@@ -136,6 +138,8 @@ impl Issue {
             Self::RecipeGridTooLarge => "The recipe grid size exceeds the loader's representable range.",
             Self::CurrentGridTooLarge => "The current load grid size exceeds the loader's representable range.",
             Self::MissingMaskCalibration => "The physical mask cleanup requires a known voxel pitch.",
+            Self::MaskVolumeCutoffOutOfRange => "The minimum mask object size cannot be represented in loaded voxels.",
+            Self::MaskExtentCutoffOutOfRange => "The minimum mask extent cannot be represented along the loaded axes.",
             Self::MissingCountCalibration => "A physical count, classifier scale, or surface rule requires a known voxel pitch.",
             Self::VoxelPitchUnknown => "The source voxel spacing is unknown, so the loaded voxel pitch is unknown.",
             Self::AutoCapsReduced => "The scan check uses Auto caps reduced to the available target limits.",
@@ -208,11 +212,11 @@ pub fn assess_scan(
             if !check.within_caps {
                 assessment.advisories.push(Issue::RecipeGridExceedsCaps);
             }
+            if let Some(issue) = mask_calibration_issue(&plan.complete, check.grid.pitch_um) {
+                assessment.blockers.push(issue);
+            }
             if check.grid.pitch_um.is_none() {
                 assessment.advisories.push(Issue::VoxelPitchUnknown);
-                if plan.complete.mask().is_some_and(|rule| rule.needs_calibration()) {
-                    assessment.blockers.push(Issue::MissingMaskCalibration);
-                }
                 if needs_count_calibration(&plan.complete) {
                     assessment.blockers.push(Issue::MissingCountCalibration);
                 }
@@ -251,6 +255,18 @@ pub fn assess_scan(
         assessment.advisories.push(Issue::CurrentGridDiffers);
     }
     assessment
+}
+
+fn mask_calibration_issue(complete: &CompleteRecipe, pitch_um: Option<[f64; 3]>) -> Option<Issue> {
+    let rule = complete.mask().filter(|rule| rule.needs_calibration())?;
+    let Some(pitch_um) = pitch_um else { return Some(Issue::MissingMaskCalibration) };
+    if rule.physical.is_some_and(|minimum| minimum.voxels(pitch_um).is_err()) {
+        Some(Issue::MaskVolumeCutoffOutOfRange)
+    } else if rule.extent.is_some_and(|minimum| minimum.voxels(pitch_um).is_err()) {
+        Some(Issue::MaskExtentCutoffOutOfRange)
+    } else {
+        None
+    }
 }
 
 fn needs_count_calibration(complete: &CompleteRecipe) -> bool {
@@ -461,6 +477,26 @@ mod tests {
         assert_eq!(report.blockers, [Issue::MissingMaskCalibration, Issue::MissingCountCalibration]);
         let context = ScanContext { project_spacing_um: Some([1.0; 3]), ..context };
         assert!(assess_scan(&plan, &scan, context, &load, LoadCaps::default()).blockers.is_empty());
+    }
+
+    #[test]
+    fn physical_mask_cutoffs_must_fit_in_loaded_voxel_units() {
+        let load = options();
+        let scan = source();
+        let cases = [
+            (Cleanup::MinimumVolume { um3: 1e12 }, Issue::MaskVolumeCutoffOutOfRange),
+            (Cleanup::MinimumShortestExtent { um: 1e10 }, Issue::MaskExtentCutoffOutOfRange),
+        ];
+        for (cleanup, issue) in cases {
+            let plan = RecipePlan::new(&recipe(&load, fixed(vec![cleanup]))).unwrap();
+            let report = assess_scan(&plan, &scan, ScanContext::default(), &load, LoadCaps::default());
+            assert_eq!(report.recipe_grid.unwrap().pitch_um, Some([2.0, 3.0, 4.0]));
+            assert_eq!(report.blockers, [issue]);
+
+            let context = ScanContext { project_spacing_um: Some([100.0; 3]), ..ScanContext::default() };
+            let report = assess_scan(&plan, &scan, context, &load, LoadCaps::default());
+            assert!(report.blockers.is_empty());
+        }
     }
 
     #[test]

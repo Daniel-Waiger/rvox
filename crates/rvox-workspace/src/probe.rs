@@ -182,12 +182,18 @@ fn valid(spacing: [f64; 3]) -> bool {
     spacing.iter().all(|v| v.is_finite() && *v > 0.0)
 }
 
-/// Error when the data file is shorter than the header says: `bytes per voxel * voxels`
-/// after `offset`. Example: 100 x 100 x 50 voxels of 2 bytes need 1,000,000 bytes.
-fn check_length(data: &Path, offset: u64, dims: Dims, bytes_per_voxel: u64) -> Result<()> {
-    let length = std::fs::metadata(data).map_err(|e| Error::io(data, e))?.len();
+/// Check that the data file covers the requested byte range. Opening a detached file
+/// checks read access without reading its samples.
+fn check_length(data: &Path, offset: u64, dims: Dims, bytes_per_voxel: u64, detached: bool) -> Result<()> {
+    let metadata = std::fs::metadata(data).map_err(|e| Error::io(data, e))?;
+    if !metadata.is_file() {
+        return Err(Error::invalid(format!("{} is not a regular data file", data.display())));
+    }
+    if detached {
+        File::open(data).map_err(|e| Error::io(data, e))?;
+    }
     let need = u128::from(dims.x) * u128::from(dims.y) * u128::from(dims.z) * u128::from(bytes_per_voxel);
-    if u128::from(length) < u128::from(offset) + need {
+    if u128::from(metadata.len()) < u128::from(offset) + need {
         return Err(Error::invalid(format!("{} is truncated", data.display())));
     }
     Ok(())
@@ -242,10 +248,15 @@ fn nrrd(path: &Path) -> Result<VolumeHeader> {
     let mut lengths = Vec::new();
     if let Some(mut rest) = get("space directions") {
         while let Some(i) = rest.find('(') {
-            let Some(j) = rest[i..].find(')').map(|j| j + i) else { break };
+            let j = rest[i..].find(')').map(|j| j + i)
+                .ok_or_else(|| Error::invalid(format!("{}: unterminated vector in space directions", path.display())))?;
             let parts: Vec<f64> = numbers(path, &rest[i + 1..j], "space directions")?;
-            // Length of the vector: sqrt(x^2 + y^2 + z^2).
-            lengths.push(parts.iter().map(|c| c * c).sum::<f64>().sqrt() * factor);
+            let mut nonzero = parts.iter().copied().filter(|c| *c != 0.0);
+            let length = match (nonzero.next(), nonzero.next()) {
+                (Some(side), None) => side.abs(),
+                _ => parts.iter().map(|c| c * c).sum::<f64>().sqrt(),
+            };
+            lengths.push(length * factor);
             rest = &rest[j + 1..];
         }
     }
@@ -269,8 +280,10 @@ fn nrrd(path: &Path) -> Result<VolumeHeader> {
         Some(d) => (path.parent().unwrap_or(Path::new("")).join(d), 0),
         None => (path.to_path_buf(), header_bytes),
     };
-    check_length(&data, if skip >= 0 { start + skip as u64 } else { 0 }, dims, voxel.bytes() as u64)?;
-    Ok(VolumeHeader { dims, voxel, spacing, detached: data_file.is_some() })
+    let offset = if skip >= 0 { start + skip as u64 } else { 0 };
+    let detached = data_file.is_some();
+    check_length(&data, offset, dims, voxel.bytes() as u64, detached)?;
+    Ok(VolumeHeader { dims, voxel, spacing, detached })
 }
 
 fn mhd(path: &Path) -> Result<VolumeHeader> {
@@ -320,7 +333,7 @@ fn mhd(path: &Path) -> Result<VolumeHeader> {
         };
         (path.parent().unwrap_or(Path::new("")).join(file), skip.max(0) as u64)
     };
-    check_length(&data, offset, dims, voxel.bytes() as u64)?;
+    check_length(&data, offset, dims, voxel.bytes() as u64, detached)?;
     Ok(VolumeHeader { dims, voxel, spacing, detached })
 }
 
@@ -441,6 +454,29 @@ mod tests {
         let mhd = d.path().join("embedded.mhd");
         std::fs::write(&mhd, b"NDims = 3\nDimSize = 2 2 2\nElementType = MET_UCHAR\nElementDataFile = LOCAL\nabcdefgh").unwrap();
         assert!(!agrees(&mhd).primary_only);
+    }
+
+    #[test]
+    fn detached_payload_must_be_a_regular_file() {
+        let d = tempfile::tempdir().unwrap();
+        std::fs::create_dir(d.path().join("data")).unwrap();
+        let nrrd = d.path().join("scan.nhdr");
+        std::fs::write(&nrrd, "NRRD0005\ntype: uint8\nsizes: 1 1 1\ndata file: data\n\n").unwrap();
+        let mhd = d.path().join("scan.mhd");
+        std::fs::write(&mhd, "NDims = 3\nDimSize = 1 1 1\nElementType = MET_UCHAR\nElementDataFile = data\n").unwrap();
+        for path in [nrrd, mhd] {
+            assert!(probe_source(&path).unwrap_err().to_string().contains("not a regular data file"));
+        }
+    }
+
+    #[test]
+    fn nrrd_directions_preserve_axis_lengths_and_reject_unterminated_vectors() {
+        let d = tempfile::tempdir().unwrap();
+        let nrrd = d.path().join("scan.nrrd");
+        std::fs::write(&nrrd, b"NRRD0005\ntype: uint8\nsizes: 2 2 2\nspace directions: (-1e-200,0,0) (0,3.125,0) (0,0,4)\n\nabcdefgh").unwrap();
+        assert_eq!(agrees(&nrrd).voxel_um, [1e-200, 3.125, 4.0]);
+        std::fs::write(&nrrd, b"NRRD0005\ntype: uint8\nsizes: 2 2 2\nspace directions: (2,0,0) (0,3,0) (0,0,4\nspacings: 2 3 4\n\nabcdefgh").unwrap();
+        assert!(probe_source(&nrrd).unwrap_err().to_string().contains("unterminated vector in space directions"));
     }
 
     #[test]
