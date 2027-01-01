@@ -1,12 +1,17 @@
 //! Connections to the analysis screen. Current inputs are copied only when requested.
 
 use super::{Action, Screen};
+use super::check::{Choice, Inputs};
+use super::check_worker::{CheckRequest, CheckScan};
 use crate::app::RvoxApp;
 use crate::app::analysis::{class_indices, count};
-use rvox_core::{Decimation, LoadQuality, MaskRule};
+use rvox_core::{Decimation, LoadOptions, LoadQuality, MaskRule};
 use rvox_count::ShellSide;
 use rvox_count::recipe::{DecimationPolicy, MaskPolicy, ModelPin, Recipe, RecipeSettings, RecipeSource, Sampling, Shell, Specimen};
 use rvox_ui_help::tip;
+use rvox_workspace::Workspace;
+use rvox_workspace::recipe_preflight::{LoadCaps, ScanContext};
+use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
@@ -37,7 +42,7 @@ impl Screen {
 
 pub(in crate::app::analysis) fn menu(app: &mut RvoxApp, ui: &mut egui::Ui) {
     ui.separator();
-    let idle = app.analysis.recipe.task.is_none();
+    let idle = app.analysis.recipe.task.is_none() && !app.analysis.recipe.scan_check.is_running();
     if tip(ui.add_enabled(idle, egui::Button::new("New recipe from current settings...")), "menu.project.recipe-new").clicked() {
         let settings = current_settings(app);
         app.analysis.recipe.seed(Recipe { title: "Analysis method".into(), settings });
@@ -56,15 +61,17 @@ pub(in crate::app::analysis) fn menu(app: &mut RvoxApp, ui: &mut egui::Ui) {
 }
 
 pub(in crate::app::analysis) fn windows(app: &mut RvoxApp, ctx: &egui::Context) {
+    app.analysis.recipe.scan_check.poll(ctx);
     if !app.analysis.recipe.has_dialog() {
         return;
     }
     let store = app.analysis.workspace.as_ref().map(|w| w.store());
     let project = store.map(|s| s.folder());
     let preset_writable = store.is_some_and(|s| !s.is_read_only());
+    let have_scans = store.is_some_and(|s| !s.project().datasets.is_empty());
     let active = app.analysis.classifier.as_ref().map(|(r, _)| (r.version, r.hash.as_str()));
     app.analysis.recipe.sync_context(project, app.analysis.scan.as_deref(), active);
-    match app.analysis.recipe.window(ctx, preset_writable) {
+    match app.analysis.recipe.window(ctx, preset_writable, have_scans) {
         Some(Action::OfferCurrentSettings) => {
             let settings = current_settings(app);
             app.analysis.recipe.offer_current(settings);
@@ -98,6 +105,75 @@ pub(in crate::app::analysis) fn windows(app: &mut RvoxApp, ctx: &egui::Context) 
         }
         None => (),
     }
+    scan_check(app, ctx);
+}
+
+fn scan_check(app: &mut RvoxApp, ctx: &egui::Context) {
+    if !app.analysis.recipe.scan_check.open {
+        return;
+    }
+    let workspace = app.analysis.workspace.as_ref();
+    let load = &app.state.settings.load_options;
+    let limits = app.state.limits.hold(&LoadOptions { max_bytes: u64::MAX, max_dim: u32::MAX, ..load.clone() });
+    let caps = LoadCaps { max_bytes: limits.max_bytes, max_dim: limits.max_dim.min(app.state.gpu_max_dim.max(64)) };
+    let busy = app.state.is_loading()
+        || app.analysis.project.preflight_busy()
+        || app.analysis.count.preflight_busy()
+        || app.analysis.batch.is_running()
+        || app.analysis.predict.is_running()
+        || app.analysis.recipe.task.is_some()
+        || app.analysis.recipe.offer.is_some();
+    let screen = &mut app.analysis.recipe;
+    let inputs = workspace.map(|workspace| Inputs {
+        project: workspace.store().folder().to_path_buf(),
+        changes: app.analysis.changes,
+        blind: workspace.store().project().blind,
+        load: load.clone(),
+        caps,
+    });
+    screen.scan_check.sync(inputs, || workspace.map_or_else(Vec::new, scan_choices));
+    let Some(recipe) = &screen.editor else { return };
+    if !screen.scan_check.window(ctx, recipe, busy) {
+        return;
+    }
+    let Some(workspace) = workspace else { return };
+    let store = workspace.store();
+    let items = screen.scan_check.selection().map(|choice| {
+        let scan = store.dataset(&choice.id)?;
+        Some(CheckScan {
+            path: store.dataset_path(&choice.id)?,
+            fingerprint: scan.fingerprint.clone(),
+            context: ScanContext {
+                project_spacing_um: workspace.voxel_size_known(&choice.id).then_some(scan.voxel_um),
+                measured_resolution_um: scan.user_resolution_um,
+            },
+        })
+    }).collect::<Option<Vec<_>>>();
+    let Some(items) = items else { return };
+    let model = recipe_model(recipe).and_then(|pin| {
+        let model = store.project().classifiers.iter().find(|c| c.version == pin.version && c.hash == pin.blake3)?;
+        store.resolve_file(&model.file).ok()
+    });
+    screen.scan_check.start(ctx, CheckRequest { recipe: recipe.clone(), items, load: load.clone(), caps, model });
+}
+
+fn scan_choices(workspace: &Workspace) -> Vec<Choice> {
+    let store = workspace.store();
+    let project = store.project();
+    let blind_names = project.blind.then(|| store.blind_names());
+    let reviews = project.results.iter().map(|result| (result.dataset_id.as_str(), result.review)).collect::<BTreeMap<_, _>>();
+    let mut choices = project.datasets.iter().map(|scan| Choice {
+        id: scan.id.clone(),
+        label: match &blind_names {
+            Some(names) => names.get(&scan.id).cloned().unwrap_or_else(|| "Blind scan".into()),
+            None => scan.id.clone(),
+        },
+        review: reviews.get(scan.id.as_str()).copied(),
+    }).collect::<Vec<_>>();
+    if project.blind {
+        choices.sort_by(|a, b| a.label.cmp(&b.label));
+    }
+    choices
 }
 
 fn current_settings(app: &RvoxApp) -> RecipeSettings {

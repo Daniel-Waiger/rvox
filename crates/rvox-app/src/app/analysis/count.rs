@@ -639,6 +639,10 @@ impl Screen {
             || !self.queue.is_empty()
     }
 
+    pub(super) fn preflight_busy(&self) -> bool {
+        self.busy() || self.pending_save.is_some()
+    }
+
     /// Stop the threads (their results are thrown away).
     fn stop_work(&mut self) {
         if let Some(j) = self.picking.take() {

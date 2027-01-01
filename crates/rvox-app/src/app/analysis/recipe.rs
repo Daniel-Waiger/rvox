@@ -1,6 +1,8 @@
 //! Open, edit and export standalone recipes. The editor does not apply project settings.
 
 mod bridge;
+mod check;
+mod check_worker;
 mod fields;
 mod fill;
 mod presets;
@@ -33,6 +35,7 @@ pub(super) struct Screen {
     task: Option<Receiver<FileOutcome>>,
     notice: Option<String>,
     context: bridge::Context,
+    scan_check: check::Screen,
 }
 
 struct ModelCheck {
@@ -59,6 +62,7 @@ enum FileOutcome {
 
 impl Screen {
     pub(super) fn seed(&mut self, recipe: Recipe) {
+        self.scan_check.close();
         self.editor = Some(recipe);
         self.editor_revision = self.editor_revision.wrapping_add(1);
         self.presets = None;
@@ -212,7 +216,7 @@ impl Screen {
         }
     }
 
-    fn window(&mut self, ctx: &egui::Context, preset_writable: bool) -> Option<Action> {
+    fn window(&mut self, ctx: &egui::Context, preset_writable: bool, have_scans: bool) -> Option<Action> {
         self.poll_file_task();
         self.preset_window(ctx);
         let Some(recipe) = &mut self.editor else {
@@ -278,7 +282,7 @@ impl Screen {
                 if let Some(model) = &self.model {
                     ui.label(model.status.as_deref().unwrap_or("Checking the exact local model…"));
                 }
-                let allowed = check.is_ok() && self.task.is_none() && self.offer.is_none() && !checking;
+                let allowed = check.is_ok() && self.task.is_none() && self.offer.is_none() && !checking && !self.scan_check.is_running();
                 let (registered, choose_file) = ui
                     .horizontal_wrapped(|ui| {
                         let registered =
@@ -300,7 +304,18 @@ impl Screen {
                     }
                 }
             }
-            let can_export = check.is_ok() && self.task.is_none() && self.offer.is_none();
+            if rvox_ui_help::tip(
+                ui.add_enabled(
+                    have_scans && self.task.is_none() && self.offer.is_none(),
+                    egui::Button::new("Check selected scans..."),
+                ),
+                "recipe.check-scans",
+            )
+            .clicked()
+            {
+                self.scan_check.open();
+            }
+            let can_export = check.is_ok() && self.task.is_none() && self.offer.is_none() && !self.scan_check.is_running();
             ui.horizontal_wrapped(|ui| {
                 let label = if missing.is_empty() { "Export recipe..." } else { "Export template..." };
                 if rvox_ui_help::tip(ui.add_enabled(can_export, egui::Button::new(label)), "recipe.export-json").clicked() {
@@ -325,6 +340,7 @@ impl Screen {
             self.offer = None;
         }
         if !open {
+            self.scan_check.close();
             self.editor = None;
             self.offer = None;
             self.model = None;

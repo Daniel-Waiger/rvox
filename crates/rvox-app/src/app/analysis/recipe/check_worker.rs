@@ -28,7 +28,7 @@ pub(super) struct CheckScan {
 // Only the request-local position and typed results leave the worker.
 pub(super) enum CheckEvent {
     Started(usize),
-    Scan(usize, ScanReport),
+    Scan(usize, Box<ScanReport>),
     Model(ModelStatus),
 }
 
@@ -73,7 +73,7 @@ impl FingerprintStatus {
     pub(super) fn message(self) -> &'static str {
         match self {
             Self::SampledMatch => {
-                "The sampled source fingerprint matches. Unsampled bytes may differ."
+                "The sampled source fingerprint matches. File contents are sampled at the ends of up to three files per folder, so changes outside those samples can go undetected."
             }
             Self::PrimaryMatch => {
                 "The sampled fingerprint matches for the linked file only. Detached data or other slices were not fingerprinted."
@@ -109,7 +109,7 @@ impl ModelStatus {
                 "Complete the recipe before verifying its classifier and class selections."
             }
             Self::NoPin => "The classifier needs an exact saved version and digest.",
-            Self::Missing => "The pinned classifier file is missing or has not been selected.",
+            Self::Missing => "The exact classifier file is unavailable for this project check.",
             Self::Unreadable => "The selected classifier file could not be read.",
             Self::Mismatch => "The classifier bytes do not match the pinned digest.",
             Self::Changed => "The classifier file changed during verification.",
@@ -125,11 +125,11 @@ pub(super) fn run(request: CheckRequest, stop: &AtomicBool, mut emit: impl FnMut
         return;
     }
     let plan = RecipePlan::new(&request.recipe).ok();
-    emit(CheckEvent::Started(request.items.len()));
     for (position, item) in request.items.iter().enumerate() {
         if stopped() {
             return;
         }
+        emit(CheckEvent::Started(position));
         let source = probe_source(&item.path);
         if stopped() {
             return;
@@ -165,7 +165,7 @@ pub(super) fn run(request: CheckRequest, stop: &AtomicBool, mut emit: impl FnMut
         if stopped() {
             return;
         }
-        emit(CheckEvent::Scan(position, report));
+        emit(CheckEvent::Scan(position, Box::new(report)));
     }
     if stopped() {
         return;
@@ -388,8 +388,9 @@ mod tests {
                 |event| events.push(event),
             );
             let [
-                CheckEvent::Started(2),
+                CheckEvent::Started(0),
                 CheckEvent::Scan(0, first),
+                CheckEvent::Started(1),
                 CheckEvent::Scan(1, second),
                 CheckEvent::Model(status),
             ] = events.as_slice()
@@ -419,7 +420,7 @@ mod tests {
         );
         assert!(matches!(
             events.as_slice(),
-            [CheckEvent::Started(2), CheckEvent::Scan(0, _)]
+            [CheckEvent::Started(0), CheckEvent::Scan(0, _)]
         ));
         assert_eq!(snapshot(folder.path()), before);
     }
