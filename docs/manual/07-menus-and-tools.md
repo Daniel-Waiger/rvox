@@ -54,13 +54,24 @@ Click a menu name to open the menu. Click an item to run it. Click outside the m
 | <a id="menu.file.play-last-movie"></a>**Play last movie in web browser** | Plays the last exported MP4 in your web browser. It is grey for an AVI file and before the first export. |
 | <a id="menu.file.show-last-export"></a>**Show last export in folder** | Opens the folder of the last exported file. |
 | <a id="menu.file.export-volume"></a>**Export volume** | A submenu with four formats. See below. |
-| <a id="menu.file.quit"></a>**Quit** | Closes the program. The program saves your settings. |
+| <a id="menu.file.quit"></a>**Quit** | Opens a confirmation before closing. See [Closing RVox](#closing). |
 
 Loading is described in [Get started](01-get-started.md). A dropped folder or file opens as well (only the first one if you drop several).
 
 ![The Open recent submenu](img/07/menu-recent.png)
 
 *Open recent shows the full path of each dataset.*
+
+<a id="closing"></a>
+### Closing RVox
+
+**Version note.** This confirmation is in the development version after RVox 0.4.0.
+
+**File** > **Quit**, the window X and Alt+F4 open **Quit RVox?**. Choose **Keep working** or press Esc to return. Choose **Quit** to close. The dialog warns about active work that quitting may interrupt. Quitting during **Run on all** stops the run and keeps finished results.
+
+**Save view as...** writes a viewing project JSON containing the view and animation. It does not save analysis or measurements. The saved view includes a reference to the source data, even in blind mode. Separately, **Save analysis changes**, when available, saves supported project changes and drafts. Read the dialog's messages to see what was saved or needs attention. Use **Save result** in Count to publish a draft. Save a classifier and export or save a recipe separately. Export measurements to CSV before closing.
+
+Saving does not close RVox. A cancelled or failed save leaves the dialog open. Active analysis operations can make saving analysis changes unavailable. Wait for them to finish or return to the analysis to address the warnings before quitting.
 
 ### Projects
 
