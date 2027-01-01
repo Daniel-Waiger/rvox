@@ -14,6 +14,11 @@ pub(super) struct Entry {
     pub details: Vec<&'static str>,
 }
 
+pub(super) struct Discovery {
+    pub entries: Vec<Entry>,
+    pub unreadable: usize,
+}
+
 pub(super) enum Request {
     Discover,
     Probe(SourceProbe),
@@ -26,7 +31,7 @@ pub(super) enum Request {
 }
 
 pub(super) enum Event {
-    Discovered(Result<Vec<Entry>, String>),
+    Discovered(Result<Discovery, String>),
     ProbeFailed(String),
     Saved(Result<Option<String>, SaveError>),
     RestorePrepared(Result<(Box<Snapshot>, Box<RestoreInputs>), String>),
@@ -101,9 +106,10 @@ impl RecoveryIo {
             .ok_or_else(|| "The selected recovery entry is no longer available.".into())
     }
 
-    fn discover(&mut self) -> Result<Vec<Entry>, String> {
-        self.candidates = self.store().and_then(|store| store.discover()).map_err(|e| e.to_string())?;
-        Ok(self.candidates.iter().map(|candidate| {
+    fn discover(&mut self) -> Result<Discovery, String> {
+        let report = self.store().and_then(|store| store.discover_with_report()).map_err(|e| e.to_string())?;
+        self.candidates = report.candidates;
+        let entries = self.candidates.iter().map(|candidate| {
             let snapshot = decode(candidate);
             let details = snapshot.as_ref().map(Snapshot::details).unwrap_or_default();
             Entry {
@@ -114,7 +120,8 @@ impl RecoveryIo {
                 summary: snapshot.map(|snapshot| snapshot.summary()),
                 details,
             }
-        }).collect())
+        }).collect();
+        Ok(Discovery { entries, unreadable: report.unreadable_sessions })
     }
 
     fn prepare_restore(&mut self, id: &str) -> Result<(Box<Snapshot>, Box<RestoreInputs>), String> {
@@ -186,7 +193,7 @@ impl RecoveryIo {
 }
 
 fn decode(candidate: &RecoveryCandidate) -> Result<Snapshot, String> {
-    serde_json::from_slice(candidate.payload()).map_err(|e| e.to_string())
+    serde_json::from_slice(candidate.payload()).map_err(|e| format!("Invalid recovery data at line {}, column {}.", e.line(), e.column()))
 }
 
 #[cfg(test)]

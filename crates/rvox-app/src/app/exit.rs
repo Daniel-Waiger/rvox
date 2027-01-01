@@ -212,7 +212,7 @@ impl RvoxApp {
             self.render_viewport(self.viewport_px);
         }
         if self.recovery.closing() {
-            egui::Modal::new(egui::Id::new("finish crash recovery before exit")).show(&ctx, |ui| {
+            egui::Modal::new(egui::Id::unique("finish crash recovery before exit")).show(&ctx, |ui| {
                 ui.horizontal(|ui| {
                     ui.spinner();
                     ui.label("Finishing crash recovery before quitting…");

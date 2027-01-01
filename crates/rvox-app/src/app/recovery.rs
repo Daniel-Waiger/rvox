@@ -63,6 +63,7 @@ pub(super) struct Recovery {
     screen: Screen,
     discover_pending: bool,
     entries: Vec<Entry>,
+    unreadable: usize,
     selection: usize,
     inspecting: bool,
     confirm_discard: bool,
@@ -103,7 +104,7 @@ impl Recovery {
     }
 
     pub(super) fn showing(&self) -> bool {
-        !matches!(self.screen, Screen::Closed)
+        !matches!(self.screen, Screen::Closed | Screen::Discovering { startup: true })
     }
 
     pub(super) fn closing(&self) -> bool {
@@ -194,14 +195,22 @@ impl Recovery {
                 if let Screen::Discovering { startup } = self.screen {
                     self.screen = Screen::Closed;
                     match result {
-                        Ok(entries) if !startup || !entries.is_empty() => {
-                            self.entries = entries;
-                            self.screen = Screen::Browse;
+                        Ok(discovery) => {
+                            let found = !discovery.entries.is_empty() || discovery.unreadable > 0;
+                            self.entries = discovery.entries;
+                            self.unreadable = discovery.unreadable;
+                            if !startup || (found && can_restore(app) && !app.exit_guard.is_open()) {
+                                self.screen = Screen::Browse;
+                            } else if self.unreadable > 0 {
+                                app.state.warn("Some recovery copies could not be read. See File > Recover session.");
+                            } else if found {
+                                app.state.info("Recovery copies are available in File > Recover session.");
+                            }
                         }
-                        Ok(_) => {}
                         Err(e) if startup => app.state.warn(format!("Could not inspect crash recovery: {e}")),
                         Err(e) => {
                             self.entries.clear();
+                            self.unreadable = 0;
                             self.feedback = Some(format!("Could not inspect crash recovery: {e}"));
                             self.screen = Screen::Browse;
                         }
@@ -220,15 +229,13 @@ impl Recovery {
                         }
                     }
                     Err(e) => {
-                        app.state.warn(format!("Could not save crash recovery: {}", e.message));
+                        let extra = if replacement { " The original recovery entry was kept." } else { "" };
+                        app.state.warn(format!("Could not save crash recovery. {}{extra}", e.message));
                         if e.retryable && !self.retry_used {
                             self.retry_used = true;
                             let now = Instant::now();
                             self.retry_at = Some(now + MAX_DELAY);
                             Pending::change(&mut self.pending, now, false);
-                        }
-                        if replacement {
-                            app.state.warn("The original recovery entry was kept because the replacement copy could not be saved.");
                         }
                     }
                 }
@@ -273,10 +280,12 @@ impl Recovery {
                 }
             }
             Event::Retired(result) => {
-                self.closing = false;
                 match result {
                     Ok(()) => app.approve_close(ctx),
-                    Err(e) => self.close_warning = Some(format!("Could not finish crash recovery. {e}")),
+                    Err(e) => {
+                        self.closing = false;
+                        self.close_warning = Some(format!("Could not finish crash recovery. {e}"));
+                    }
                 }
             }
         }
@@ -354,7 +363,7 @@ impl Recovery {
 
     pub(super) fn show(&mut self, app: &RvoxApp, ctx: &Context) {
         let can_restore = can_restore(app);
-        let shown = egui::Modal::new(egui::Id::new("rvox crash recovery")).show(ctx, |ui| {
+        let shown = egui::Modal::new(egui::Id::unique("rvox crash recovery")).show(ctx, |ui| {
             let content = ctx.content_rect();
             ui.set_width((content.width() - 32.0).clamp(150.0, 480.0));
             ui.heading("Session recovery");
@@ -420,8 +429,16 @@ impl Recovery {
         if let Some(feedback) = &self.feedback {
             ui.label(feedback);
         }
+        if self.unreadable > 0 {
+            let message = if self.unreadable == 1 {
+                "RVox could not read any generation of one previous session.".into()
+            } else {
+                format!("RVox could not read any generation of {} previous sessions.", self.unreadable)
+            };
+            rvox_ui_help::warn_line(ui, &message);
+        }
         if self.entries.is_empty() {
-            if self.feedback.is_none() {
+            if self.feedback.is_none() && self.unreadable == 0 {
                 ui.label("No recoverable sessions were found.");
             }
             return ui.button("Close").clicked().then_some(Action::Later);
@@ -451,12 +468,12 @@ impl Recovery {
                 }
             }
             let entry = &self.entries[self.selection];
+            if entry.fallback {
+                rvox_ui_help::warn_line(ui, "One or more generations were unreadable. This is the newest verified copy.");
+            }
             if self.inspecting {
                 ui.separator();
                 ui.label(format!("Generation {}", entry.generation));
-                if entry.fallback {
-                    rvox_ui_help::warn_line(ui, "A newer generation was unreadable. This copy is an earlier generation.");
-                }
                 match &entry.summary {
                     Ok(_) => {
                         for detail in &entry.details {
@@ -509,7 +526,7 @@ fn saved_at(seconds: u64) -> String {
 
 fn can_restore(app: &RvoxApp) -> bool {
     !app.state.is_loading() && app.state.volume.is_none()
-        && app.state.project_path.is_none() && !app.analysis.has_project() && !app.analysis.has_dialog()
+        && app.state.project_path.is_none() && !app.analysis.recovery_conflict()
         && app.dialog.is_none() && app.slice.list.is_empty() && app.state.anim.keyframes.is_empty()
         && !snapshot::has_unsaved_recipe(app)
 }

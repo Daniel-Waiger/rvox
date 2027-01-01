@@ -49,6 +49,7 @@ Click a menu name to open the menu. Click an item to run it. Click outside the m
 | <a id="menu.file.open-recent"></a>**Open recent** | A list of datasets that you opened before. Click one to open it. The list keeps 20 entries. It shows "No recent datasets" when it is empty. |
 | <a id="menu.file.open-project"></a>**Open project...** | Opens a viewing project file. For an analysis folder use **Project** > **Open project...**. |
 | <a id="menu.file.save-project"></a>**Save project...** | Saves a viewing project file. See also [analysis projects](09-analysis.md#project). |
+| <a id="menu.file.recover-session"></a>**Recover session...** | Shows recovery copies from interrupted sessions. See [Session recovery](#session-recovery). |
 | <a id="menu.file.export-screenshot"></a>**Export screenshot...** | Opens the **Export** window for one image. See [Export window](04-flight-recorder-and-export.md#export). |
 | <a id="menu.file.export-movie"></a>**Export movie / frames...** | Opens the **Export** window for a movie. |
 | <a id="menu.file.play-last-movie"></a>**Play last movie in web browser** | Plays the last exported MP4 in your web browser. It is grey for an AVI file and before the first export. |
@@ -72,6 +73,21 @@ Loading is described in [Get started](01-get-started.md). A dropped folder or fi
 **Save view as...** writes a viewing project JSON containing the view and animation. It does not save analysis or measurements. The saved view includes a reference to the source data, even in blind mode. Separately, **Save analysis changes**, when available, saves supported project changes and drafts. Read the dialog's messages to see what was saved or needs attention. Use **Save result** in Count to publish a draft. Save a classifier and export or save a recipe separately. Export measurements to CSV before closing.
 
 Saving does not close RVox. A cancelled or failed save leaves the dialog open. Active analysis operations can make saving analysis changes unavailable. Wait for them to finish or return to the analysis to address the warnings before quitting.
+
+<a id="session-recovery"></a>
+### Session recovery
+
+After an unexpected exit, start RVox without opening a dataset or project. The **Session recovery** dialog lists available copies by save time. You can open it again with **File** > **Recover session...**. Copies from RVox sessions that are still running are hidden.
+
+- **Inspect** shows what is in the selected copy. If RVox could not read one or more generations, it shows the newest verified copy.
+- **Recover** opens the selected copy in the current RVox window if the window is free of other work. A linked analysis project opens read-only. Saved viewing projects, reviewed results and source files keep their contents.
+- **Leave for later** closes the dialog and keeps the copy. To remove a copy, select **Discard…**, then confirm with **Discard recovery copy**.
+
+RVox checks samples from the source files and checks the loaded grid before applying dataset-dependent edits such as measurements. A sampled check can miss changes between sampled regions. If the files or geometry differ, RVox keeps the original recovery copy and reports which parts could not be restored.
+
+RVox keeps up to three generations of a recovery copy for each session. It normally saves changes after five seconds of idle time and aims to save within 15 seconds during continuous editing. In-progress jobs and unpublished analysis results need their usual save controls. Keep using **Save project...**, **Save analysis changes** and CSV export to keep work across a normal quit.
+
+The copies are in the `recovery` folder under your RVox settings folder. Set the `RVOX_RECOVERY_DIR` environment variable before starting RVox to use another folder. Each copy holds up to 64 MiB of serialized session data. RVox reports a save error if a copy exceeds this limit.
 
 ### Projects
 
