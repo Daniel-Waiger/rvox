@@ -85,7 +85,9 @@ After an unexpected exit, start RVox without opening a dataset or project. The *
 
 RVox checks samples from the source files and checks the loaded grid before applying dataset-dependent edits such as measurements. A sampled check can miss changes between sampled regions. If the files or geometry differ, RVox keeps the original recovery copy and reports which parts could not be restored.
 
-RVox keeps up to three generations of a recovery copy for each session. It normally saves changes after five seconds of idle time and aims to save within 15 seconds during continuous editing. In-progress jobs and unpublished analysis results need their usual save controls. Keep using **Save project...**, **Save analysis changes** and CSV export to keep work across a normal quit.
+RVox keeps up to three generations of a recovery copy for each session. It normally saves changes after five seconds of idle time and aims to save within 15 seconds during continuous editing. The copy can include a paint draft with up to 200,000 labelled voxels in up to 1,024 occupied blocks of 32 × 32 × 32 voxels. RVox reports when a draft exceeds the limit and keeps the last good recovery copy. Recovered paint stays separate from the saved project. Its original recovery copy remains available after quitting, until you discard it.
+
+In-progress jobs and unpublished analysis results need their usual save controls. Keep using **Save project...**, **Save analysis changes** and CSV export to keep work across a normal quit.
 
 The copies are in the `recovery` folder under your RVox settings folder. Set the `RVOX_RECOVERY_DIR` environment variable before starting RVox to use another folder. Each copy holds up to 64 MiB of serialized session data. RVox reports a save error if a copy exceeds this limit.
 

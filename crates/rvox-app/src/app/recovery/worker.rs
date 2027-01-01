@@ -1,7 +1,7 @@
 use super::snapshot::{RestoreInputs, Snapshot, SourceCache, SourceProbe, VerificationProbe};
 use egui::Context;
-use rvox_session::recovery::{RecoveryCandidate, RecoveryClaim, RecoveryJournal, RecoveryStore};
-use std::io;
+use rvox_session::recovery::{MAX_PAYLOAD_BYTES, RecoveryCandidate, RecoveryClaim, RecoveryJournal, RecoveryStore};
+use std::io::{self, Write};
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, Sender};
 
@@ -137,10 +137,21 @@ impl RecoveryIo {
     fn save(&mut self, mut snapshot: Box<Snapshot>, complete_restore: bool) -> Result<Option<String>, SaveError> {
         let result = (|| {
             snapshot.prepare_save(&mut self.sources)?;
-            let bytes = serde_json::to_vec(&snapshot).map_err(|e| e.to_string())?;
-            self.write(&bytes)
+            let mut bytes = SnapshotBuffer::default();
+            serde_json::to_writer(&mut bytes, &snapshot).map_err(|e| e.to_string())?;
+            self.write_snapshot(&bytes.0)
         })();
         self.finish_save(result, complete_restore)
+    }
+
+    fn write_snapshot(&mut self, bytes: &[u8]) -> Result<(), SaveError> {
+        if bytes.len() > MAX_PAYLOAD_BYTES {
+            return Err("Recovery snapshot exceeds the size limit.".to_string().into());
+        }
+        // JSON can encode some invalid floats as null even when the destination field requires a number.
+        // Publish and retire the original only if the exact encoded payload can be read back.
+        serde_json::from_slice::<Snapshot>(bytes).map_err(|e| format!("The recovery snapshot could not be read back: {e}"))?;
+        self.write(bytes)
     }
 
     fn write(&mut self, bytes: &[u8]) -> Result<(), SaveError> {
@@ -192,6 +203,22 @@ impl RecoveryIo {
     }
 }
 
+#[derive(Default)]
+struct SnapshotBuffer(Vec<u8>);
+
+impl Write for SnapshotBuffer {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        if bytes.len() > MAX_PAYLOAD_BYTES - self.0.len() {
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, "Recovery snapshot exceeds the size limit."));
+        }
+        self.0.write(bytes)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
 fn decode(candidate: &RecoveryCandidate) -> Result<Snapshot, String> {
     serde_json::from_slice(candidate.payload()).map_err(|e| format!("Invalid recovery data at line {}, column {}.", e.line(), e.column()))
 }
@@ -235,5 +262,18 @@ mod tests {
         let after = store.discover().unwrap().pop().unwrap();
         assert_eq!(after.session_id(), candidate.session_id());
         assert_eq!(after.payload(), b"original recovery state");
+    }
+
+    #[test]
+    fn undecodable_replacement_is_never_published() {
+        let temp = tempfile::tempdir().unwrap();
+        let (store, candidate, claim) = original(temp.path());
+        let mut worker = RecoveryIo { root: temp.path().to_owned(), claim: Some(claim), ..Default::default() };
+        let result = worker.write_snapshot(b"null");
+        assert!(worker.finish_save(result, true).is_err());
+        assert!(worker.journal.is_none());
+        let after = store.discover().unwrap();
+        assert_eq!(after.len(), 1);
+        assert_eq!(after[0].session_id(), candidate.session_id());
     }
 }

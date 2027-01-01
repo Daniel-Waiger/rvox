@@ -57,6 +57,27 @@ struct Restore {
     verified_source: Option<VerificationProbe>,
 }
 
+#[derive(PartialEq)]
+struct EmptyView {
+    camera: rvox_core::CameraState,
+    render: rvox_core::RenderSettings,
+    lut: u64,
+    animation_fps: f32,
+    animation_loop: bool,
+}
+
+impl EmptyView {
+    fn capture(app: &RvoxApp) -> Self {
+        Self {
+            camera: app.state.camera,
+            render: app.state.render,
+            lut: app.state.lut_gen(),
+            animation_fps: app.state.anim.fps,
+            animation_loop: app.state.anim.looped,
+        }
+    }
+}
+
 #[derive(Default)]
 pub(super) struct Recovery {
     worker: Option<Worker>,
@@ -79,6 +100,7 @@ pub(super) struct Recovery {
     writing_replacement: bool,
     closing: bool,
     close_warning: Option<String>,
+    empty_view: Option<EmptyView>,
 }
 
 impl Recovery {
@@ -91,7 +113,7 @@ impl Recovery {
                 return Self::default();
             }
         };
-        let mut recovery = Self { worker: Some(worker), ..Self::default() };
+        let mut recovery = Self { worker: Some(worker), empty_view: Some(EmptyView::capture(app)), ..Self::default() };
         let project_requested = std::env::var_os("RVOX_ANALYSIS_PROJECT").is_some_and(|v| !v.is_empty());
         if cli.path.is_none() && cli.phantom.is_none() && !project_requested {
             recovery.discover(ctx, true);
@@ -113,6 +135,14 @@ impl Recovery {
 
     pub(super) fn close_warning(&self) -> Option<&str> {
         self.close_warning.as_deref()
+    }
+
+    fn can_restore(&self, app: &RvoxApp) -> bool {
+        !app.state.is_loading() && app.state.volume.is_none()
+            && app.state.project_path.is_none() && !app.analysis.recovery_conflict()
+            && app.dialog.is_none() && app.slice.list.is_empty() && app.state.anim.keyframes.is_empty()
+            && !snapshot::has_unsaved_recipe(app)
+            && self.empty_view.as_ref() == Some(&EmptyView::capture(app))
     }
 
     fn send(&self, request: Request) -> bool {
@@ -199,7 +229,7 @@ impl Recovery {
                             let found = !discovery.entries.is_empty() || discovery.unreadable > 0;
                             self.entries = discovery.entries;
                             self.unreadable = discovery.unreadable;
-                            if !startup || (found && can_restore(app) && !app.exit_guard.is_open()) {
+                            if !startup || (found && self.can_restore(app) && !app.exit_guard.is_open()) {
                                 self.screen = Screen::Browse;
                             } else if self.unreadable > 0 {
                                 app.state.warn("Some recovery copies could not be read. See File > Recover session.");
@@ -244,7 +274,7 @@ impl Recovery {
                 if !matches!(self.screen, Screen::Restoring(RestoreStage::Preparing)) {
                     return;
                 }
-                if app.exit_guard.is_open() || !can_restore(app) {
+                if app.exit_guard.is_open() || !self.can_restore(app) {
                     self.restore_failed("Keep the current session open or leave this recovery entry for later.");
                     return;
                 }
@@ -362,7 +392,7 @@ impl Recovery {
     }
 
     pub(super) fn show(&mut self, app: &RvoxApp, ctx: &Context) {
-        let can_restore = can_restore(app);
+        let can_restore = self.can_restore(app);
         let shown = egui::Modal::new(egui::Id::unique("rvox crash recovery")).show(ctx, |ui| {
             let content = ctx.content_rect();
             ui.set_width((content.width() - 32.0).clamp(150.0, 480.0));
@@ -522,13 +552,6 @@ fn saved_at(seconds: u64) -> String {
     let millis = i64::try_from(seconds.saturating_mul(1000)).unwrap_or(i64::MAX);
     let time = rvox_session::format_timestamp(millis);
     format!("{} UTC", time.strip_suffix(".000").unwrap_or(&time))
-}
-
-fn can_restore(app: &RvoxApp) -> bool {
-    !app.state.is_loading() && app.state.volume.is_none()
-        && app.state.project_path.is_none() && !app.analysis.recovery_conflict()
-        && app.dialog.is_none() && app.slice.list.is_empty() && app.state.anim.keyframes.is_empty()
-        && !snapshot::has_unsaved_recipe(app)
 }
 
 fn recovery_directory(cli: &Cli, tour_settings: Option<PathBuf>) -> Option<PathBuf> {
