@@ -112,7 +112,7 @@ impl Prompt {
                     rvox_ui_help::warn_line(ui, &format!("Quitting may interrupt {}.", work.join(", ")));
                 }
                 for warning in warnings {
-                    rvox_ui_help::warn_line(ui, *warning);
+                    rvox_ui_help::warn_line(ui, warning);
                 }
                 for feedback in [&self.view_feedback, &self.analysis_feedback].into_iter().flatten() {
                     if feedback.severity == Severity::Info {
@@ -182,6 +182,12 @@ impl RvoxApp {
         ctx.stop_dragging();
         self.clip_drag = None;
         self.light_drag = false;
+        self.analysis.train.finish_stroke();
+        self.slice.viewer.reset_brush_gesture();
+        for viewer in &mut self.slice.ortho_viewers {
+            viewer.reset_brush_gesture();
+        }
+        analysis::count::finish_spray_stroke(self);
         ctx.request_repaint();
     }
 
@@ -216,6 +222,9 @@ impl RvoxApp {
         }
         let status = analysis::close_status(self);
         let mut warnings = status.warnings;
+        if self.analysis.blind() && self.state.dataset_path.is_some() {
+            warnings.push("The view project contains the actual source dataset path, which may reveal the group.");
+        }
         if !self.slice.list.is_empty() {
             warnings.push("Export measurements from Slices to keep them.");
         }
@@ -248,17 +257,17 @@ impl RvoxApp {
         }
     }
 
-    pub(super) fn finish_exit_view_save(&mut self, path: Option<PathBuf>, disconnected: bool) {
+    pub(super) fn finish_exit_view_save(&mut self, path: Option<PathBuf>, disconnected: bool, hide_view_paths: bool) {
         let feedback = match path {
             Some(_) if self.state.is_loading() => Feedback { text: "Wait for the dataset to finish loading before saving the view.".into(), severity: Severity::Warn },
             Some(path) => {
-                match self.save_view_project(&path) {
+                match self.save_view_project(&path, hide_view_paths) {
                     Ok(()) => {
-                        if let Some(parent) = path.parent() {
+                        if !hide_view_paths && let Some(parent) = path.parent() {
                             self.state.settings.last_open_folder = Some(parent.to_path_buf());
                             self.state.mark_settings_dirty();
                         }
-                        Feedback { text: format!("View saved to {}", path.display()), severity: Severity::Info }
+                        Feedback { text: saved_view_text(&path, hide_view_paths), severity: Severity::Info }
                     }
                     Err(text) => Feedback { text, severity: Severity::Error },
                 }
@@ -275,11 +284,31 @@ impl RvoxApp {
         }
     }
 
-    pub(super) fn save_view_project(&mut self, path: &Path) -> Result<(), String> {
+    pub(super) fn save_view_project(&mut self, path: &Path, hide_view_paths: bool) -> Result<(), String> {
         let workspace = self.analysis.workspace.as_ref().map(|w| w.store().folder());
-        validate_view_destination(path, workspace)?;
-        self.state.save_project(path)
+        let result = validate_view_destination(path, workspace).and_then(|()| self.state.save_project(path));
+        match result {
+            Ok(()) => {
+                self.state.info(saved_view_text(path, hide_view_paths));
+                Ok(())
+            }
+            Err(_) if hide_view_paths => Err("Could not save the view. Choose a writable .json file outside RVox project folders.".into()),
+            Err(error) => Err(error),
+        }
     }
+}
+
+pub(super) fn view_save_name(dataset: Option<&Path>, hide_view_paths: bool) -> String {
+    if hide_view_paths {
+        return "view.rvox.json".into();
+    }
+    dataset.and_then(Path::file_name)
+        .map(|name| format!("{}.rvox.json", name.to_string_lossy()))
+        .unwrap_or_else(|| "project.rvox.json".into())
+}
+
+fn saved_view_text(path: &Path, hide_view_paths: bool) -> String {
+    if hide_view_paths { "View saved.".into() } else { format!("View saved to {}", path.display()) }
 }
 
 fn validate_view_destination(path: &Path, workspace: Option<&Path>) -> Result<(), String> {
@@ -425,5 +454,14 @@ mod tests {
         std::fs::write(dir.path().join("project.json"), "{}").unwrap();
         assert!(validate_view_destination(&dir.path().join("view.rvox.json"), None).is_ok());
         assert!(validate_view_destination(&dir.path().join("view"), None).is_err());
+    }
+
+    #[test]
+    fn blind_view_saves_use_neutral_names_and_feedback() {
+        let path = Path::new("group_1/scan_3");
+        assert_eq!(view_save_name(Some(path), true), "view.rvox.json");
+        assert_eq!(saved_view_text(path, true), "View saved.");
+        assert_eq!(view_save_name(Some(path), false), "scan_3.rvox.json");
+        assert!(saved_view_text(path, false).contains("scan_3"));
     }
 }

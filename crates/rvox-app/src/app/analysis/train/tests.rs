@@ -69,6 +69,21 @@ fn strokes_on_an_xz_slice_reach_the_right_voxels() {
 }
 
 #[test]
+fn interrupting_an_active_stroke_keeps_an_undoable_edit() {
+    let mut s = screen(None);
+    s.paint_on = true;
+    s.brush_events(&[BrushEvent::Begin(SlicePoint::new(10.0, 12.0))], MIDDLE);
+    assert!(s.stroke.is_some());
+    assert!(!s.labels_dirty);
+
+    s.finish_stroke();
+    assert!(s.stroke.is_none() && s.labels_dirty && s.paint_on);
+    assert_ne!(s.session.as_ref().unwrap().labels().get(10, 12, MIDDLE.index), 0);
+    s.classifier_action(ClassifierAction::Undo);
+    assert!(s.session.as_ref().unwrap().labels().is_empty());
+}
+
+#[test]
 fn three_strokes_train_and_the_slice_is_predicted() {
     let mut s = screen(None);
     s.set_live(true);

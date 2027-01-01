@@ -572,7 +572,6 @@ impl AppState {
         match rvox_session::save_project(path, &self.to_project()) {
             Ok(()) => {
                 self.project_path = Some(path.to_path_buf());
-                self.info(format!("Project saved to {}", path.display()));
                 Ok(())
             }
             Err(e) => Err(format!("Could not save the project: {e}")),

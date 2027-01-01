@@ -125,7 +125,7 @@ impl Analysis {
         self.workspace.as_ref().is_some_and(|w| w.store().is_read_only())
     }
 
-    fn blind(&self) -> bool {
+    pub(super) fn blind(&self) -> bool {
         self.workspace.as_ref().is_some_and(|w| w.store().project().blind)
     }
 

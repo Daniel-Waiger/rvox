@@ -136,8 +136,15 @@ enum DialogKind {
     ExportGroups,
 }
 
+impl DialogKind {
+    fn saves_view(self) -> bool {
+        matches!(self, Self::SaveProject | Self::SaveExitView)
+    }
+}
+
 struct PendingDialog {
     kind: DialogKind,
+    hide_view_paths: bool,
     rx: Receiver<Option<PathBuf>>,
 }
 
@@ -455,10 +462,11 @@ impl RvoxApp {
             self.state.warn("A file dialog is already open.");
             return;
         }
-        let start = self.state.settings.last_open_folder.clone();
+        let hide_view_paths = kind.saves_view() && self.analysis.blind();
+        let start = if hide_view_paths { None } else { self.state.settings.last_open_folder.clone() };
         let (tx, rx) = channel();
         let ctx = ctx.clone();
-        let proj_name = self.state.dataset_path.as_ref().and_then(|p| p.file_name()).map(|n| format!("{}.rvox.json", n.to_string_lossy()));
+        let proj_name = exit::view_save_name(self.state.dataset_path.as_deref(), hide_view_paths);
         let vol_name = self.state.volume.as_ref().map(|v| v.meta.name.clone()).unwrap_or_else(|| "volume".into());
         let csv_name = format!("{}_measurements.csv", if vol_name.is_empty() { "volume" } else { vol_name.as_str() });
         let groups_name = format!("{}_measurement_summary.csv", if vol_name.is_empty() { "volume" } else { vol_name.as_str() });
@@ -476,8 +484,14 @@ impl RvoxApp {
                     .pick_file(),
                 DialogKind::OpenProject => d.set_title("Open project").add_filter("RVox project", &["json"]).pick_file(),
                 DialogKind::SaveProject | DialogKind::SaveExitView => d
-                    .set_title(if kind == DialogKind::SaveExitView { "Save view as" } else { "Save project" })
-                    .set_file_name(proj_name.unwrap_or_else(|| "project.rvox.json".into()))
+                    .set_title(if hide_view_paths {
+                        "Save view project (includes the actual source dataset path)"
+                    } else if kind == DialogKind::SaveExitView {
+                        "Save view as"
+                    } else {
+                        "Save project"
+                    })
+                    .set_file_name(proj_name)
                     .add_filter("RVox project", &["json"])
                     .save_file(),
                 DialogKind::TfLoad => d.set_title("Load transfer function").add_filter("Transfer function", &["json"]).pick_file(),
@@ -513,7 +527,7 @@ impl RvoxApp {
             let _ = tx.send(out);
             ctx.request_repaint();
         });
-        self.dialog = Some(PendingDialog { kind, rx });
+        self.dialog = Some(PendingDialog { kind, hide_view_paths, rx });
     }
 
     fn poll_dialog(&mut self, ctx: &egui::Context) {
@@ -524,17 +538,22 @@ impl RvoxApp {
             Err(e) => Err(e),
         };
         let kind = d.kind;
+        let hide_view_paths = d.hide_view_paths || (kind.saves_view() && self.analysis.blind());
         self.dialog = None;
         let disconnected = result.is_err();
         let res = result.unwrap_or_default();
-        run_log::dialog_path(&format!("{kind:?}"), res.as_deref());
+        if hide_view_paths && res.is_some() {
+            log::info!(target: rvox_session::STEP, "file dialog \"{kind:?}\": selected a file");
+        } else {
+            run_log::dialog_path(&format!("{kind:?}"), res.as_deref());
+        }
         if kind == DialogKind::SaveExitView {
-            self.finish_exit_view_save(res, disconnected);
+            self.finish_exit_view_save(res, disconnected, hide_view_paths);
             ctx.request_repaint();
             return;
         }
         let Some(path) = res else { return };
-        if let Some(parent) = path.parent().filter(|p| p.exists()) {
+        if !hide_view_paths && let Some(parent) = path.parent().filter(|p| p.exists()) {
             self.state.settings.last_open_folder = Some(parent.to_path_buf());
             self.state.mark_settings_dirty();
         }
@@ -542,7 +561,7 @@ impl RvoxApp {
             DialogKind::OpenFolder | DialogKind::OpenFile => self.state.open_path(&path),
             DialogKind::OpenProject => self.state.open_project(&path),
             DialogKind::SaveProject => {
-                if let Err(error) = self.save_view_project(&path) {
+                if let Err(error) = self.save_view_project(&path, hide_view_paths) {
                     self.state.error(error);
                 }
             }

@@ -23,9 +23,7 @@ pub fn save_project(path: &Path, project: &Project) -> Result<()> {
         m.insert(RELATIVE_FIELD.into(), Value::String(rel.to_string_lossy().into_owned()));
     }
     let text = serde_json::to_string_pretty(&v).map_err(|e| Error::other(e.to_string()))?;
-    atomic_write(path, text.as_bytes())?;
-    log::info!("saved project {}", path.display());
-    Ok(())
+    atomic_write(path, text.as_bytes())
 }
 
 /// Load a project tolerantly: missing fields get defaults, unknown fields are

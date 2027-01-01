@@ -283,7 +283,15 @@ impl Screen {
     /// Switch the brush off. A stroke in progress is kept as it is.
     pub(in crate::app) fn paint_off(&mut self) {
         self.paint_on = false;
-        self.brush_events(&[BrushEvent::End], SliceRef { axis: rvox_measure::Axis::Z, index: 0 });
+        self.finish_stroke();
+        self.repaint();
+    }
+
+    /// Finish the current undo step without switching the brush off.
+    pub(in crate::app) fn finish_stroke(&mut self) {
+        if let Some((slice, _)) = self.stroke {
+            self.brush_events(&[BrushEvent::End], slice);
+        }
     }
 
     pub(in crate::app) fn wipe_off(&mut self) {
