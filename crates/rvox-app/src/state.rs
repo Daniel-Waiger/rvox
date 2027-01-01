@@ -51,10 +51,29 @@ pub struct ActiveLoad {
     options: LoadOptions,
     /// Recovery messages omit the source path, scan name and loader errors that may name either.
     recovery: bool,
+    /// The scan still in the viewer while this request has no volume of its own.
+    previous: Option<PreviousDataset>,
+    project: Option<ProjectLoad>,
     pub got_volume: bool,
     pub got_preview: bool,
     /// The last words of the status line when the load is finished.
     pub note: Option<String>,
+}
+
+struct PreviousDataset {
+    generation: u64,
+    path: Option<PathBuf>,
+    loaded: Option<(PathBuf, LoadOptions)>,
+    from_recovery: bool,
+    info: Option<LoadInfo>,
+    stats: Option<LoadStats>,
+    time_to_preview: Option<Duration>,
+}
+
+struct ProjectLoad {
+    path: Option<PathBuf>,
+    options: LoadOptions,
+    regions: Vec<rvox_core::CropRegion>,
 }
 
 /// What the GPU side must draw; produced by [`AppState::render_request`].
@@ -278,7 +297,11 @@ impl AppState {
 
     /// Options for the next load: the user's options limited to what the computer can hold.
     pub fn effective_load_options(&self) -> LoadOptions {
-        let mut o = self.limits.hold(&self.settings.load_options);
+        self.limit_load_options(&self.settings.load_options)
+    }
+
+    fn limit_load_options(&self, requested: &LoadOptions) -> LoadOptions {
+        let mut o = self.limits.hold(requested);
         o.max_dim = o.max_dim.min(self.gpu_max_dim.max(64));
         o
     }
@@ -330,8 +353,20 @@ impl AppState {
     }
 
     fn start_load_with(&mut self, path: PathBuf, keep_view: bool, opts: LoadOptions, recovery: bool) {
-        if let Some(old) = self.load.take() {
-            old.handle.cancel();
+        self.abandon_load();
+        let previous = self.volume.as_ref().map(|_| PreviousDataset {
+            generation: self.volume_gen,
+            path: self.dataset_path.clone(),
+            loaded: self.loaded_dataset.clone(),
+            from_recovery: self.loaded_from_recovery,
+            info: self.load_info.clone(),
+            stats: self.load_stats.clone(),
+            time_to_preview: self.time_to_preview,
+        });
+        // Preserve the crop frame of the volume still on screen. Switch it on the first
+        // replacement volume, so cancellation also preserves any intervening crop edits.
+        if previous.is_none() {
+            self.crops.switch_dataset(self.dataset_path.take(), Some(path.clone()));
         }
         let cache = if opts.use_cache { self.ensure_cache() } else { None };
         self.load_job = Some(if recovery {
@@ -349,6 +384,8 @@ impl AppState {
             keep_view,
             options: opts,
             recovery,
+            previous,
+            project: None,
             got_volume: false,
             got_preview: false,
             note: None,
@@ -357,7 +394,6 @@ impl AppState {
             self.settings.last_open_folder =
                 Some(if path.is_dir() { path.clone() } else { path.parent().map(Path::to_path_buf).unwrap_or_else(|| path.clone()) });
         }
-        self.crops.switch_dataset(self.dataset_path.take(), Some(path.clone()));
         self.dataset_path = Some(path.clone());
         if recovery {
             self.info("Opening recovered scan ...");
@@ -375,12 +411,28 @@ impl AppState {
     }
 
     pub fn cancel_load(&mut self) {
-        if let Some(l) = self.load.take() {
-            l.handle.cancel();
-            if l.recovery {
-                self.crops.switch_dataset(self.dataset_path.take(), None);
-            }
+        if self.load.is_some() {
+            self.abandon_load();
             self.info("Loading cancelled.");
+        }
+    }
+
+    fn abandon_load(&mut self) {
+        let Some(load) = self.load.take() else { return };
+        load.handle.cancel();
+        drop(self.load_job.take());
+        if let Some(previous) = load.previous.filter(|p| p.generation == self.volume_gen) {
+            self.dataset_path = previous.path;
+            self.loaded_dataset = previous.loaded;
+            self.loaded_from_recovery = previous.from_recovery;
+            self.load_info = previous.info;
+            self.load_stats = previous.stats;
+            self.time_to_preview = previous.time_to_preview;
+        } else if !load.got_volume {
+            self.crops.switch_dataset(self.dataset_path.take(), None);
+            self.load_info = None;
+            self.load_stats = None;
+            self.time_to_preview = None;
         }
     }
 
@@ -403,11 +455,7 @@ impl AppState {
                     if let Some(j) = self.load_job.take() {
                         j.ok("stopped: too large for this computer");
                     }
-                    // Dropping the handle stops the loader.
-                    self.load = None;
-                    if recovery {
-                        self.crops.switch_dataset(self.dataset_path.take(), None);
-                    }
+                    self.abandon_load();
                     self.warn(&why);
                     self.error_dialog = Some(why);
                     return;
@@ -460,15 +508,12 @@ impl AppState {
                 }
             }
             LoadEvent::Failed(msg) => {
-                if recovery {
-                    self.crops.switch_dataset(self.dataset_path.take(), None);
-                }
                 let msg = if recovery { "the recovery scan could not be loaded".to_owned() } else { msg };
                 if let Some(j) = self.load_job.take() {
                     j.failed(&msg);
                 }
                 let had_preview = self.load.as_ref().is_some_and(|l| l.got_volume);
-                self.load = None;
+                self.abandon_load();
                 if had_preview {
                     self.error(format!("Loading failed: {msg}. The low-resolution preview is still shown."));
                 } else {
@@ -476,11 +521,7 @@ impl AppState {
                 }
             }
             LoadEvent::Cancelled => {
-                if recovery {
-                    self.crops.switch_dataset(self.dataset_path.take(), None);
-                }
-                self.load = None;
-                drop(self.load_job.take());
+                self.abandon_load();
                 self.info("Loading cancelled.");
             }
         }
@@ -499,13 +540,14 @@ impl AppState {
     /// Why a load that has just begun cannot end well: main memory cannot hold it.
     fn too_large(&self, info: &LoadInfo) -> Option<String> {
         // The cache is a mapped file; a single volume file is there already when it reports.
-        if info.from_cache || info.stack.is_none() || self.load.is_none() {
+        let load = self.load.as_ref()?;
+        if info.from_cache || info.stack.is_none() {
             return None;
         }
         let scan = Scan { dims: info.source_dims, voxel: info.voxel, one_file: false };
-        let need = self.limits.need(&scan, info.step, self.settings.load_options.quality, 1).volume;
+        let need = self.limits.need(&scan, info.step, load.options.quality, 1).volume;
         let most = self.limits.memory_most().filter(|m| need > *m)?;
-        let (step, _) = self.limits.auto_reason(&scan, &self.settings.load_options);
+        let (step, _) = self.limits.auto_reason(&scan, &load.options);
         Some(format!(
             "The scan was not loaded: with step {} it needs {} of memory, and this computer can give {}. Choose Auto (1/{step}) or a region of interest in File > Load options.",
             info.step,
@@ -521,6 +563,16 @@ impl AppState {
         let (keep_view, first) = match &mut self.load {
             Some(l) => {
                 let first = !l.got_volume;
+                if let Some(previous) = l.previous.take() {
+                    self.crops.switch_dataset(previous.path, Some(l.path.clone()));
+                }
+                if let Some(project) = l.project.take() {
+                    if let Some(path) = project.path {
+                        self.project_path = Some(path);
+                    }
+                    self.settings.load_options = project.options;
+                    self.crops.replace(project.regions);
+                }
                 l.got_volume = true;
                 l.got_preview |= preview;
                 (l.keep_view, first)
@@ -551,6 +603,7 @@ impl AppState {
     /// The phantom with noise of at most `noise` grey values up and down, the same on every run
     /// (for tours: a scan without noise is no test of a classifier). Up to 1600 voxels per axis.
     pub fn load_noisy_phantom(&mut self, n: u32, noise: u8) {
+        self.abandon_load();
         let mut v = rvox_core::phantom::cube(n.clamp(8, 1600));
         if noise > 0 {
             let mut data = v.as_u8().unwrap_or_default().to_vec();
@@ -603,9 +656,14 @@ impl AppState {
     // ---------------------------------------------------------- projects
 
     pub fn to_project(&self) -> Project {
-        let dataset = self.dataset_path.clone().map(|path| {
-            let load = self.loaded_dataset.as_ref()
-                .filter(|(loaded, _)| self.loaded_from_recovery && loaded == &path)
+        let previous = self.load.as_ref().and_then(|load| load.previous.as_ref()).filter(|p| p.generation == self.volume_gen);
+        let (path, loaded, from_recovery) = match previous {
+            Some(p) => (&p.path, &p.loaded, p.from_recovery),
+            None => (&self.dataset_path, &self.loaded_dataset, self.loaded_from_recovery),
+        };
+        let dataset = path.clone().map(|path| {
+            let load = loaded.as_ref()
+                .filter(|(loaded, _)| from_recovery && loaded == &path)
                 .map_or_else(|| self.settings.load_options.clone(), |(_, options)| options.clone());
             rvox_core::DatasetRef { path, load }
         });
@@ -633,8 +691,7 @@ impl AppState {
     pub fn open_project(&mut self, path: &Path) {
         match rvox_session::load_project(path) {
             Ok(p) => {
-                self.project_path = Some(path.to_path_buf());
-                self.apply_project(p);
+                self.apply_project_at(p, Some(path.to_path_buf()));
                 self.info(format!("Project {} opened.", path.display()));
             }
             Err(e) => self.error(format!("Could not open the project {}: {e}", path.display())),
@@ -642,14 +699,25 @@ impl AppState {
     }
 
     pub fn apply_project(&mut self, p: Project) {
+        self.apply_project_at(p, None);
+    }
+
+    fn apply_project_at(&mut self, p: Project, path: Option<PathBuf>) {
         let Project { dataset, regions, tf, camera, render, animation, .. } = p;
         self.set_project_view(tf, camera, render, animation);
         self.sync_quality_from_render();
         if let Some(ds) = dataset {
-            self.settings.load_options = ds.load;
-            self.start_load(ds.path, true);
+            let opts = self.limit_load_options(&ds.load);
+            self.start_load_with(ds.path, true, opts, false);
+            if let Some(load) = &mut self.load {
+                load.project = Some(ProjectLoad { path, options: ds.load, regions });
+            }
+        } else {
+            if path.is_some() {
+                self.project_path = path;
+            }
+            self.crops.replace(regions);
         }
-        self.crops.replace(regions);
     }
 
     pub(crate) fn apply_recovered_view(&mut self, p: Project, time: f32, selected: Option<usize>) {
@@ -1114,7 +1182,101 @@ mod tests {
 
     fn fake_load(st: &mut AppState) {
         let h = rvox_loader::start_load(LoadSource::Path("nonexistent-dir-for-test".into()), LoadOptions::default(), None);
-        st.load = Some(ActiveLoad { handle: h, path: "d".into(), started: Instant::now(), keep_view: false, options: LoadOptions::default(), recovery: false, got_volume: false, got_preview: false, note: None });
+        st.load = Some(ActiveLoad { handle: h, path: "d".into(), started: Instant::now(), keep_view: false, options: LoadOptions::default(), recovery: false, previous: None, project: None, got_volume: false, got_preview: false, note: None });
+    }
+
+    fn previously_loaded() -> AppState {
+        let mut st = state();
+        st.settings.load_options.use_cache = false;
+        let (volume, histogram) = phantom();
+        let roi = rvox_core::Roi { x0: 9, y0: 6, z0: 4, x1: 57, y1: 54, z1: 52 };
+        let path = PathBuf::from("original.raw");
+        let meta = rvox_core::VolumeMeta { source: Some(path.clone()), roi: Some(roi), decimation: 2, ..volume.meta.clone() };
+        st.install_volume(volume.with_meta(meta), histogram, false);
+        let options = LoadOptions { decimation: Decimation::Fixed(2), roi: Some(roi), ..st.settings.load_options.clone() };
+        st.dataset_path = Some(path.clone());
+        st.loaded_dataset = Some((path, options));
+        st.loaded_from_recovery = true;
+        st.load_info = Some(LoadInfo { name: "original".into(), step: 2, ..info() });
+        st.load_stats = Some(LoadStats { files_read: 9, ..Default::default() });
+        st.time_to_preview = Some(Duration::from_millis(42));
+        st
+    }
+
+    #[test]
+    fn failed_and_cancelled_requests_restore_the_installed_volume_and_live_crops() {
+        for failure in [Some(LoadEvent::Failed("missing".into())), Some(LoadEvent::Cancelled), None] {
+            let mut st = previously_loaded();
+            let generation = st.volume_gen();
+            let mut crop = crate::croplist::new_region("ROI crop".into(), rvox_core::CropShape::Box, st.volume.as_ref().unwrap(), &st.render.clip_box);
+            st.crops.add(crop.clone());
+            st.start_load("first.raw".into(), false);
+            st.handle_event(LoadEvent::Started(info()));
+            crop.name = "edited while loading".into();
+            st.crops.change("name", crop.clone());
+            let scan_regions = st.crops.from_scan_corner();
+            st.start_load("second.raw".into(), false);
+            st.handle_event(LoadEvent::Started(info()));
+            assert_eq!(st.to_project().dataset.unwrap().path, Path::new("original.raw"));
+            if let Some(event) = failure {
+                st.handle_event(event);
+            } else {
+                st.cancel_load();
+            }
+            assert_eq!(st.volume_gen(), generation);
+            assert_eq!(st.dataset_path.as_deref(), Some(Path::new("original.raw")));
+            assert_eq!(st.load_info.as_ref().unwrap().name, "original");
+            assert_eq!(st.load_stats.as_ref().unwrap().files_read, 9);
+            assert_eq!(st.time_to_preview, Some(Duration::from_millis(42)));
+            assert!(st.loaded_from_recovery);
+            assert_eq!(st.to_project().dataset.unwrap().load.decimation, Decimation::Fixed(2));
+            assert_eq!(st.crops.selected(), Some(&crop));
+            assert_eq!(st.crops.from_scan_corner(), scan_regions);
+            assert!(st.crops.can_undo());
+        }
+    }
+
+    #[test]
+    fn a_new_preview_supersedes_previous_provenance_even_when_loading_later_fails() {
+        let mut st = previously_loaded();
+        let generation = st.volume_gen();
+        let (volume, histogram) = phantom();
+        st.start_load("preview.raw".into(), false);
+        st.handle_event(LoadEvent::Started(info()));
+        st.handle_event(LoadEvent::Preview { volume, histogram, elapsed: Duration::from_millis(1) });
+        st.start_load("after-preview.raw".into(), false);
+        st.handle_event(LoadEvent::Started(LoadInfo { name: "after-preview".into(), ..info() }));
+        st.handle_event(LoadEvent::Failed("missing".into()));
+        assert!(st.preview_only);
+        assert_ne!(st.volume_gen(), generation);
+        assert_eq!(st.dataset_path.as_deref(), Some(Path::new("preview.raw")));
+        assert_eq!(st.load_info.as_ref().unwrap().name, "x");
+        assert!(st.loaded_dataset.is_none() && !st.loaded_from_recovery);
+    }
+
+    #[test]
+    fn a_viewing_project_links_its_path_options_and_crops_only_after_its_volume_arrives() {
+        let mut st = previously_loaded();
+        st.project_path = Some("original.rvox.json".into());
+        let options = LoadOptions { decimation: Decimation::Fixed(7), ..st.settings.load_options.clone() };
+        let crop = crate::croplist::new_region("new project crop".into(), rvox_core::CropShape::Box, st.volume.as_ref().unwrap(), &st.render.clip_box);
+        let project = Project {
+            dataset: Some(rvox_core::DatasetRef { path: "new.raw".into(), load: options.clone() }),
+            regions: vec![crop.clone()],
+            ..Default::default()
+        };
+        st.apply_project_at(project.clone(), Some("new.rvox.json".into()));
+        assert_eq!(st.load.as_ref().unwrap().options.decimation, Decimation::Fixed(7));
+        st.handle_event(LoadEvent::Failed("missing".into()));
+        assert_eq!(st.project_path.as_deref(), Some(Path::new("original.rvox.json")));
+        assert!(st.crops.regions().is_empty());
+        assert_ne!(st.settings.load_options, options);
+        st.apply_project_at(project, Some("new.rvox.json".into()));
+        let (volume, histogram) = phantom();
+        st.handle_event(LoadEvent::Finished(Box::new(Loaded { volume, histogram, stats: LoadStats::default(), info: info() })));
+        assert_eq!(st.project_path.as_deref(), Some(Path::new("new.rvox.json")));
+        assert_eq!(st.crops.selected(), Some(&crop));
+        assert_eq!(st.settings.load_options, options);
     }
 
     #[test]
@@ -1402,7 +1564,7 @@ mod tests {
             voxel: rvox_core::VoxelType::U8,
             from_cache: false,
         };
-        let mut st = state();
+        let mut st = previously_loaded();
         let small = rvox_system::System { threads: 8, memory: Some(16 << 30), ..Default::default() };
         st.limits = Limits::new(&small, LoadOptions::default());
         st.start_load("nonexistent-dir-for-test".into(), false);
@@ -1410,6 +1572,8 @@ mod tests {
         assert!(st.is_loading() && st.error_dialog.is_none(), "1/3 fits");
         st.handle_event(LoadEvent::Started(info(1)));
         assert!(!st.is_loading());
+        assert_eq!(st.dataset_path.as_deref(), Some(Path::new("original.raw")));
+        assert_eq!(st.load_info.as_ref().unwrap().name, "original");
         let text = st.error_dialog.take().unwrap();
         assert!(text.contains("needs 32.2 GB of memory") && text.contains("Choose Auto (1/3)"), "{text}");
         // An unknown computer sets no limit.

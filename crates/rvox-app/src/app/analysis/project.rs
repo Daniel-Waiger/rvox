@@ -20,12 +20,13 @@
 //!   The dialog "New analysis project" also starts with these scans in its list, because a
 //!   tour cannot use the file dialog of the system.
 
-use super::Step;
+use super::{Analysis, Step};
 use super::super::RvoxApp;
 // A group has the same colour in the tree, in the table and in the plot of the comparison.
 use super::compare::GROUP_COLORS;
 use super::train::grey;
 use crate::sections::StepState;
+use crate::state::AppState;
 use rvox_core::{AnalysisProject, ClassifierRef, PixelClassifier, ReviewStatus};
 use rvox_count::CountSettings;
 use rvox_project::{ProjectStore, ResultStatus, SourceStatus, safe_id};
@@ -551,15 +552,16 @@ pub(super) fn open_project_folder(app: &mut RvoxApp, folder: &Path) {
 
 /// Recovery reads an existing workspace without switching away from any active project or
 /// loading its latest classifier. The saved classifier version is verified independently.
-pub(in crate::app) fn attach_recovery_workspace(app: &mut RvoxApp, w: Workspace, scan: Option<(&str, &Path)>) -> bool {
-    if app.analysis.workspace.is_some() || !w.store().is_read_only() {
+pub(in crate::app) fn attach_recovery_workspace(a: &mut Analysis, state: &AppState, w: Workspace, scan: Option<(&str, &Path)>) -> bool {
+    if a.workspace.is_some() || !w.store().is_read_only() {
         return false;
     }
-    let a = &mut app.analysis;
     a.project.started = true;
     a.project.opening = scan.map(|(id, path)| (id.to_string(), path.to_path_buf()));
     a.workspace = Some(w);
     a.touch();
+    // Establish the project's count settings context before replay replaces its defaults.
+    sync_analysis_settings(a, state);
     true
 }
 
@@ -870,28 +872,32 @@ fn smallest_edge(voxel_um: [f64; 3]) -> f64 {
 /// they do not depend on the voxel size and the user may have set them). A new classifier only
 /// moves the particle and the specimen class.
 fn sync_settings(app: &mut RvoxApp) {
-    let Some(w) = app.analysis.workspace.as_ref() else { return };
+    sync_analysis_settings(&mut app.analysis, &app.state);
+}
+
+fn sync_analysis_settings(a: &mut Analysis, state: &AppState) {
+    let Some(w) = a.workspace.as_ref() else { return };
     let project = w.store().project();
     let Some(target) = project.target else { return };
-    let scan_is_loaded = app.analysis.scan.is_some() && !app.state.preview_only;
-    let loaded = app.state.volume.as_ref().filter(|_| scan_is_loaded).map(|v| smallest_edge(v.spacing_um()));
-    let kept = app.analysis.project.filled.as_ref().map(|f| f.voxel_um);
+    let scan_is_loaded = a.scan.is_some() && !state.preview_only;
+    let loaded = state.volume.as_ref().filter(|_| scan_is_loaded).map(|v| smallest_edge(v.spacing_um()));
+    let kept = a.project.filled.as_ref().map(|f| f.voxel_um);
     let Some(voxel_um) = loaded.or(kept).or_else(|| project.datasets.first().map(|d| smallest_edge(d.voxel_um))) else { return };
     let now = Filled {
         diameter_um: target.diameter_um,
         voxel_um,
-        classifier: app.analysis.classifier.as_ref().map(|(r, _)| (r.name.clone(), r.version)),
+        classifier: a.classifier.as_ref().map(|(r, _)| (r.name.clone(), r.version)),
     };
-    let before = app.analysis.project.filled.replace(now.clone());
-    if app.analysis.settings.is_some() && before.as_ref() == Some(&now) {
+    let before = a.project.filled.replace(now.clone());
+    if a.settings.is_some() && before.as_ref() == Some(&now) {
         return;
     }
     // Without a classifier (picks only) the classes are not used.
-    let classes = app.analysis.classifier.as_ref().map_or((1, None), |(_, c)| app.analysis.classes_of(c));
+    let classes = a.classifier.as_ref().map_or((1, None), |(_, c)| a.classes_of(c));
     let same_object = before.as_ref().is_some_and(|b| b.diameter_um == now.diameter_um);
     let same_voxel = before.as_ref().is_some_and(|b| (b.voxel_um - now.voxel_um).abs() <= 1e-9 * now.voxel_um);
     let same_classifier = before.as_ref().is_some_and(|b| b.classifier == now.classifier);
-    let changed = match app.analysis.settings.as_mut() {
+    let changed = match a.settings.as_mut() {
         Some(s) if same_object && same_voxel => {
             let changed = !same_classifier && (s.particle_class, s.specimen_class) != classes;
             if changed {
@@ -919,12 +925,12 @@ fn sync_settings(app: &mut RvoxApp) {
                     new.split = None;
                 }
             }
-            app.analysis.settings = Some(new);
+            a.settings = Some(new);
             true
         }
     };
     if changed {
-        app.analysis.touch();
+        a.touch();
     }
 }
 
@@ -1648,6 +1654,25 @@ pub(super) fn classifier_part(app: &mut RvoxApp, ui: &mut egui::Ui) {
 mod tests {
     use super::*;
     use rvox_core::{ClassDef, Dims, FeatureSet, Forest, TrainingInfo, Volume};
+
+    #[test]
+    fn attaching_a_source_less_project_preserves_replayed_count_settings_on_poll() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut w = Workspace::create(&dir.path().join("test.rvoxproj"), "test", Some(20.0)).unwrap();
+        let source = dir.path().join("synthetic.raw");
+        std::fs::write(&source, [0u8; 8]).unwrap();
+        w.store_mut().add_dataset(&source, Dims::new(2, 2, 2), [1.0; 3]).unwrap();
+        w.save().unwrap();
+        let w = Workspace::open_read_only(w.store().folder()).unwrap();
+        let mut a = Analysis::new();
+        let state = AppState::new(rvox_session::Settings::default(), None);
+        assert!(attach_recovery_workspace(&mut a, &state, w, None));
+        let mut restored = a.settings.unwrap();
+        restored.rules.min_diameter_um = 12.0;
+        a.settings = Some(restored);
+        sync_analysis_settings(&mut a, &state);
+        assert_eq!(a.settings, Some(restored));
+    }
 
     #[test]
     fn an_open_project_picker_blocks_recovery_until_it_is_cleared() {

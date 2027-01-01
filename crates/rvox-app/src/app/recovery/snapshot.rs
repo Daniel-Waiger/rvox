@@ -582,7 +582,7 @@ impl Snapshot {
         let scan = inputs.scan_matches.then(|| self.analysis.as_ref()?.scan.as_deref()).flatten();
         if let Some(w) = inputs.workspace.take() {
             let opening = scan.zip(source.map(|s| s.load_path.as_path()));
-            if !analysis::project::attach_recovery_workspace(app, w, opening) {
+            if !analysis::project::attach_recovery_workspace(&mut app.analysis, &app.state, w, opening) {
                 return Err("An analysis project is already open.");
             }
             inputs.workspace_attached = true;
