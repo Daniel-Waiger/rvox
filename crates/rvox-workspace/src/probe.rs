@@ -7,7 +7,7 @@
 //! `rvox-formats` has no function that reads only a header, so the NRRD, MetaImage and TIFF
 //! headers are read here with the same rules as its readers.
 
-use rvox_core::{Dims, Error, Result};
+use rvox_core::{Dims, Error, Result, VoxelType};
 use std::fs::File;
 use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
@@ -17,19 +17,37 @@ const MAX_HEADER: usize = 4 << 20;
 /// Most pages of a TIFF file that are counted.
 const MAX_PAGES: u32 = 1 << 20;
 
-/// What the project needs to know about a scan.
+/// How the loader reads a scan.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SourceKind {
+    SliceStack,
+    VolumeFile,
+}
+
+/// Scan geometry and sample type reported by the headers.
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) struct Source {
-    /// The path to store in the project: the loader opens the same scan from it.
+pub struct SourceProbe {
+    /// The path the loader can open. Adding a scan may normalize it to its folder.
     pub path: PathBuf,
     pub dims: Dims,
     pub voxel_um: [f64; 3],
     /// False when the files do not say the voxel size; `voxel_um` is then 1.
     pub voxel_known: bool,
+    pub voxel: VoxelType,
+    pub kind: SourceKind,
 }
 
-/// Look at `path` (a folder of slices, a file of such a folder, or a volume file).
-pub(crate) fn probe(path: &Path) -> Result<Source> {
+/// Inspect a linked source as stored, without decoding samples or searching for a new path.
+pub fn probe_source(path: &Path) -> Result<SourceProbe> {
+    inspect(path, false)
+}
+
+/// Inspect a source being added or relinked and choose the path to store in the project.
+pub(crate) fn probe(path: &Path) -> Result<SourceProbe> {
+    inspect(path, true)
+}
+
+fn inspect(path: &Path, normalize_path: bool) -> Result<SourceProbe> {
     let meta = std::fs::metadata(path).map_err(|e| match e.kind() {
         std::io::ErrorKind::NotFound => Error::NotFound(format!("{} does not exist", path.display())),
         _ => Error::io(path, e),
@@ -37,7 +55,7 @@ pub(crate) fn probe(path: &Path) -> Result<Source> {
     let source = if meta.is_file() && rvox_formats::is_volume_file(path) {
         volume_file(path)?
     } else {
-        slices(path, meta.is_dir())?
+        slices(path, normalize_path && !meta.is_dir())?
     };
     let d = source.dims;
     if d.x == 0 || d.y == 0 || d.z == 0 {
@@ -50,7 +68,7 @@ fn extension(path: &Path) -> String {
     path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default()
 }
 
-fn slices(path: &Path, is_folder: bool) -> Result<Source> {
+fn slices(path: &Path, normalize_path: bool) -> Result<SourceProbe> {
     let stack = rvox_dataset::open_stack(path).map_err(|e| match e {
         Error::NotFound(_) => Error::NotFound(format!(
             "{} is not a scan: there are no numbered slice images and it is not a volume file \
@@ -65,7 +83,7 @@ fn slices(path: &Path, is_folder: bool) -> Result<Source> {
     // A folder is stored as it is. For a file of the folder, the folder is stored too when
     // the loader finds the same slices there; else the first slice of this stack, so that
     // the loader opens this stack and not another one of the same folder.
-    let stored = if is_folder {
+    let stored = if !normalize_path {
         path.to_path_buf()
     } else if rvox_dataset::open_stack(&stack.dir).is_ok_and(|s| s.files == stack.files) {
         stack.dir.clone()
@@ -73,14 +91,17 @@ fn slices(path: &Path, is_folder: bool) -> Result<Source> {
         stack.files[0].clone()
     };
     let (voxel_um, voxel_known) = stack.spacing_um();
-    Ok(Source { path: stored, dims: stack.dims(), voxel_um, voxel_known })
+    Ok(SourceProbe { path: stored, dims: stack.dims(), voxel_um, voxel_known, voxel: stack.info.voxel, kind: SourceKind::SliceStack })
 }
 
-fn volume_file(path: &Path) -> Result<Source> {
-    let (dims, voxel) = match extension(path).as_str() {
+fn volume_file(path: &Path) -> Result<SourceProbe> {
+    let (dims, voxel, spacing) = match extension(path).as_str() {
         "nrrd" | "nhdr" => nrrd(path)?,
         "mhd" | "mha" => mhd(path)?,
-        "tif" | "tiff" => (tiff_pages(path)?, None),
+        "tif" | "tiff" => {
+            let (dims, voxel) = tiff_pages(path)?;
+            (dims, voxel, None)
+        }
         _ => {
             let spec = rvox_formats::guess_raw_spec(path).ok_or_else(|| {
                 Error::invalid(format!(
@@ -90,14 +111,16 @@ fn volume_file(path: &Path) -> Result<Source> {
                 ))
             })?;
             // As the reader does: 1 um on every side means "not said in the name".
-            (spec.dims, (spec.spacing_um != [1.0; 3]).then_some(spec.spacing_um))
+            (spec.dims, spec.voxel, (spec.spacing_um != [1.0; 3]).then_some(spec.spacing_um))
         }
     };
-    Ok(Source {
+    Ok(SourceProbe {
         path: path.to_path_buf(),
         dims,
-        voxel_um: voxel.unwrap_or([1.0; 3]),
-        voxel_known: voxel.is_some(),
+        voxel_um: spacing.unwrap_or([1.0; 3]),
+        voxel_known: spacing.is_some(),
+        voxel,
+        kind: SourceKind::VolumeFile,
     })
 }
 
@@ -155,7 +178,7 @@ fn check_length(data: &Path, offset: u64, dims: Dims, bytes_per_voxel: u64) -> R
     Ok(())
 }
 
-fn nrrd(path: &Path) -> Result<(Dims, Option<[f64; 3]>)> {
+fn nrrd(path: &Path) -> Result<(Dims, VoxelType, Option<[f64; 3]>)> {
     let (lines, header_bytes) = header_lines(path, str::is_empty)?;
     if !lines.first().is_some_and(|l| l.starts_with("NRRD")) {
         return Err(Error::invalid(format!("{} is not a NRRD file", path.display())));
@@ -167,9 +190,9 @@ fn nrrd(path: &Path) -> Result<(Dims, Option<[f64; 3]>)> {
         })
     };
     let kind = get("type").ok_or_else(|| Error::invalid(format!("{}: the header has no type", path.display())))?;
-    let bytes_per_voxel = match kind.to_lowercase().as_str() {
-        "uint8" | "uchar" | "unsigned char" | "uint8_t" => 1,
-        "uint16" | "ushort" | "unsigned short" | "unsigned short int" | "uint16_t" => 2,
+    let voxel = match kind.to_lowercase().as_str() {
+        "uint8" | "uchar" | "unsigned char" | "uint8_t" => VoxelType::U8,
+        "uint16" | "ushort" | "unsigned short" | "unsigned short int" | "uint16_t" => VoxelType::U16,
         other => return Err(Error::unsupported(format!("{}: type {other:?} (only 8 or 16 bit unsigned)", path.display()))),
     };
     let encoding = get("encoding").unwrap_or("raw");
@@ -178,6 +201,15 @@ fn nrrd(path: &Path) -> Result<(Dims, Option<[f64; 3]>)> {
     }
     let sizes = get("sizes").ok_or_else(|| Error::invalid(format!("{}: the header has no sizes", path.display())))?;
     let dims = three_dims(path, &numbers(path, sizes, "sizes")?)?;
+    if let Some(dimension) = get("dimension") {
+        let dimensions: u32 = dimension.parse().map_err(|_| Error::invalid(format!("{}: bad dimension", path.display())))?;
+        if dimensions != 3 {
+            return Err(Error::unsupported(format!("{}: only 3-D volumes are supported", path.display())));
+        }
+    }
+    if get("endian").is_some_and(|v| !v.eq_ignore_ascii_case("little") && !v.eq_ignore_ascii_case("big")) {
+        return Err(Error::invalid(format!("{}: bad endian", path.display())));
+    }
 
     // Voxel size: the length of each direction vector (or the "spacings" list), in the unit
     // of the header. Example: "(0.0025,0,0)" in mm is 2.5 um.
@@ -221,11 +253,11 @@ fn nrrd(path: &Path) -> Result<(Dims, Option<[f64; 3]>)> {
         Some(d) => (path.parent().unwrap_or(Path::new("")).join(d), 0),
         None => (path.to_path_buf(), header_bytes),
     };
-    check_length(&data, if skip >= 0 { start + skip as u64 } else { 0 }, dims, bytes_per_voxel)?;
-    Ok((dims, spacing))
+    check_length(&data, if skip >= 0 { start + skip as u64 } else { 0 }, dims, voxel.bytes() as u64)?;
+    Ok((dims, voxel, spacing))
 }
 
-fn mhd(path: &Path) -> Result<(Dims, Option<[f64; 3]>)> {
+fn mhd(path: &Path) -> Result<(Dims, VoxelType, Option<[f64; 3]>)> {
     let data_key = |l: &str| l.split('=').next().is_some_and(|k| k.trim().eq_ignore_ascii_case("ElementDataFile"));
     let (lines, header_bytes) = header_lines(path, data_key)?;
     let get = |key: &str| {
@@ -246,9 +278,9 @@ fn mhd(path: &Path) -> Result<(Dims, Option<[f64; 3]>)> {
     if get("ElementNumberOfChannels").is_some_and(|c| c != "1") {
         return Err(Error::unsupported(format!("{}: more than one channel", path.display())));
     }
-    let bytes_per_voxel = match need("ElementType")?.to_uppercase().as_str() {
-        "MET_UCHAR" => 1,
-        "MET_USHORT" => 2,
+    let voxel = match need("ElementType")?.to_uppercase().as_str() {
+        "MET_UCHAR" => VoxelType::U8,
+        "MET_USHORT" => VoxelType::U16,
         other => return Err(Error::unsupported(format!("{}: type {other} (only 8 or 16 bit unsigned)", path.display()))),
     };
     let dims = three_dims(path, &numbers(path, need("DimSize")?, "DimSize")?)?;
@@ -271,12 +303,12 @@ fn mhd(path: &Path) -> Result<(Dims, Option<[f64; 3]>)> {
         };
         (path.parent().unwrap_or(Path::new("")).join(file), skip.max(0) as u64)
     };
-    check_length(&data, offset, dims, bytes_per_voxel)?;
-    Ok((dims, spacing))
+    check_length(&data, offset, dims, voxel.bytes() as u64)?;
+    Ok((dims, voxel, spacing))
 }
 
 /// Size of the first page and the number of pages. Only the page directories are read.
-fn tiff_pages(path: &Path) -> Result<Dims> {
+fn tiff_pages(path: &Path) -> Result<(Dims, VoxelType)> {
     let bad = |e: tiff::TiffError| Error::invalid(format!("{}: {e}", path.display()));
     let file = File::open(path).map_err(|e| Error::io(path, e))?;
     let mut decoder = tiff::decoder::Decoder::new(BufReader::new(file))
@@ -284,18 +316,23 @@ fn tiff_pages(path: &Path) -> Result<Dims> {
         .with_limits(tiff::decoder::Limits::unlimited());
     let (width, height) = decoder.dimensions().map_err(bad)?;
     let color = decoder.colortype().map_err(bad)?;
-    if !matches!(color, tiff::ColorType::Gray(8 | 16)) {
-        return Err(Error::unsupported(format!("{}: {color:?} (only 8 or 16 bit grey)", path.display())));
-    }
+    let voxel = match color {
+        tiff::ColorType::Gray(8) => VoxelType::U8,
+        tiff::ColorType::Gray(16) => VoxelType::U16,
+        _ => return Err(Error::unsupported(format!("{}: {color:?} (only 8 or 16 bit grey)", path.display()))),
+    };
     let mut pages = 1u32;
     while decoder.more_images() {
         decoder.next_image().map_err(bad)?;
+        if decoder.dimensions().map_err(bad)? != (width, height) || decoder.colortype().map_err(bad)? != color {
+            return Err(Error::invalid(format!("{}: page {pages} differs in size or type from page 0", path.display())));
+        }
         pages += 1;
         if pages > MAX_PAGES {
             return Err(Error::invalid(format!("{}: too many pages", path.display())));
         }
     }
-    Ok(Dims::new(width, height, pages))
+    Ok((Dims::new(width, height, pages), voxel))
 }
 
 #[cfg(test)]
@@ -305,10 +342,11 @@ mod tests {
     use rvox_core::{CancelToken, Progress, Volume};
 
     /// The header probe and the full reader must agree.
-    fn agrees(path: &Path) -> Source {
+    fn agrees(path: &Path) -> SourceProbe {
         let s = probe(path).unwrap();
         let v = rvox_formats::read_volume(path, &CancelToken::new(), &Progress::default()).unwrap();
         assert_eq!(s.dims, v.dims(), "{}", path.display());
+        assert_eq!(s.voxel, v.voxel_type(), "{}", path.display());
         assert_eq!(s.voxel_known, v.meta.spacing_known, "{}", path.display());
         for i in 0..3 {
             assert!((s.voxel_um[i] - v.spacing_um()[i]).abs() < 1e-9, "{:?} {:?}", s.voxel_um, v.spacing_um());
@@ -327,6 +365,8 @@ mod tests {
         make_slices(&scan, "s_", 3, Some(2.5));
         let s = probe(&scan).unwrap();
         assert_eq!((s.path.clone(), s.dims, s.voxel_um, s.voxel_known), (scan.clone(), Dims::new(6, 5, 3), [2.5; 3], true));
+        assert_eq!((s.voxel, s.kind), (VoxelType::U8, SourceKind::SliceStack));
+        assert_eq!(probe_source(&scan.join("s_0002.png")).unwrap().path, scan.join("s_0002.png"));
         // a slice or the log of the folder names the folder
         assert_eq!(probe(&scan.join("s_0002.png")).unwrap().path, scan);
         assert_eq!(probe(&scan.join("s_.log")).unwrap().path, scan);
