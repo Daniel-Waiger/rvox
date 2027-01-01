@@ -13,6 +13,7 @@ mod files;
 pub(super) mod grey;
 mod overlay;
 mod propose;
+pub(in crate::app) mod recovery;
 pub(super) mod setup;
 
 use super::super::RvoxApp;
@@ -92,6 +93,8 @@ pub(in crate::app) struct Screen {
     /// Counters that change when the labels, the colours, the classifier or anything that
     /// goes into a training changes.
     labels_rev: u64,
+    /// Completed label edits only, for crash recovery checkpoint scheduling.
+    completed_labels_rev: u64,
     colour_rev: u64,
     model_rev: u64,
     input_rev: u64,
@@ -108,6 +111,7 @@ pub(in crate::app) struct Screen {
     held: bool,
     labels_dirty: bool,
     classes_dirty: bool,
+    label_baseline: recovery::Baseline,
     samples_dirty: bool,
     failed_samples: BTreeSet<PathBuf>,
     unsaved_since: Instant,
@@ -173,6 +177,7 @@ impl Default for Screen {
             carried: None,
             in_use: None,
             labels_rev: 0,
+            completed_labels_rev: 0,
             colour_rev: 0,
             model_rev: 0,
             input_rev: 0,
@@ -182,6 +187,7 @@ impl Default for Screen {
             held: false,
             labels_dirty: false,
             classes_dirty: false,
+            label_baseline: Default::default(),
             samples_dirty: false,
             failed_samples: Default::default(),
             unsaved_since: Instant::now(),
@@ -323,6 +329,7 @@ impl Screen {
         self.read_only = false;
         self.labels_dirty = false;
         self.classes_dirty = false;
+        self.label_baseline = Default::default();
         self.samples_dirty = false;
         self.stroke = None;
         self.panes = Default::default();
@@ -393,6 +400,7 @@ impl Screen {
         let had = self.target.is_some();
         self.target = target;
         self.read_only = false;
+        self.label_baseline = Default::default();
         self.forget_checks();
         let Some(session) = &mut self.session else { return };
         if let Some(t) = &self.target {
@@ -401,9 +409,12 @@ impl Screen {
         }
         match &self.target {
             Some(t) if t.labels.is_file() => {
-                if let Err(e) = session.load_labels(&t.labels) {
-                    self.read_only = true;
-                    self.message = Some(format!("The stored labels of this scan are not used and not changed, and new strokes are not saved: {e}"));
+                match session.load_labels_with_checksum(&t.labels) {
+                    Ok(checksum) => self.label_baseline.labels = Some(recovery::LabelFile::Present(checksum)),
+                    Err(e) => {
+                        self.read_only = true;
+                        self.message = Some(format!("The stored labels of this scan are not used and not changed, and new strokes are not saved: {e}"));
+                    }
                 }
                 self.labels_dirty = false;
                 self.classes_dirty = false;
@@ -417,6 +428,12 @@ impl Screen {
                 self.samples_dirty = false;
             }
             _ => {}
+        }
+        if let Some(target) = &self.target
+            && self.label_baseline.labels.is_none() && !self.read_only
+            && matches!(target.labels.try_exists(), Ok(false))
+        {
+            self.label_baseline.labels = Some(recovery::LabelFile::Missing);
         }
         self.take_stored_classes();
         let Some(session) = &mut self.session else { return };
@@ -441,16 +458,21 @@ impl Screen {
     /// change. It can be newer than those of the classifier in use.
     fn take_stored_classes(&mut self) {
         let (Some(session), Some(target)) = (&mut self.session, &self.target) else { return };
-        match files::read_classes(&files::classes_path(&target.labels)) {
-            Ok(Some(classes)) if classes != session.classes() => {
-                // Label number k means class k of the stored list: the labels stay as they are.
-                let labels = session.labels().clone();
-                session.set_classes(classes);
-                *session.labels_mut() = labels;
-                self.forget_predictions();
-                self.remember();
-                self.colour_rev += 1;
+        let path = files::classes_path(&target.labels);
+        match files::read_classes(&path) {
+            Ok(Some(classes)) => {
+                self.label_baseline.classes = Some(recovery::ClassFile::Present(classes.clone()));
+                if classes != session.classes() {
+                    // Label number k means class k of the stored list: the labels stay as they are.
+                    let labels = session.labels().clone();
+                    session.set_classes(classes);
+                    *session.labels_mut() = labels;
+                    self.forget_predictions();
+                    self.remember();
+                    self.colour_rev += 1;
+                }
             }
+            Ok(None) if matches!(path.try_exists(), Ok(false)) => self.label_baseline.classes = Some(recovery::ClassFile::Missing),
             Ok(_) => {}
             Err(e) => self.message = Some(format!("The stored class names of the project are not used: {e}")),
         }
@@ -463,7 +485,10 @@ impl Screen {
         let (Some(session), Some(target), false) = (&self.session, &self.target, self.read_only || self.frozen) else { return };
         self.unsaved_since = Instant::now();
         match files::write_classes(&files::classes_path(&target.labels), session.classes()) {
-            Ok(()) => self.classes_dirty = false,
+            Ok(()) => {
+                self.label_baseline.classes = Some(recovery::ClassFile::Present(session.classes().to_vec()));
+                self.classes_dirty = false;
+            }
             Err(e) => self.message = Some(format!("The class names could not be saved: {e}")),
         }
     }
@@ -569,6 +594,7 @@ impl Screen {
         self.mark_unsaved();
         self.labels_dirty = true;
         self.labels_rev += 1;
+        self.completed_labels_rev += 1;
         self.input_rev += 1;
         if self.session.as_ref().is_some_and(|s| s.classifier().is_some()) {
             self.stale = Some(self.label_folder());
@@ -605,7 +631,8 @@ impl Screen {
             if let Some(folder) = target.labels.parent() {
                 std::fs::create_dir_all(folder).map_err(|e| format!("The labels could not be saved: {e}"))?;
             }
-            session.save_labels(&target.labels).map_err(|e| format!("The labels could not be saved: {e}"))?;
+            let checksum = session.labels().save_with_checksum(&target.labels).map_err(|e| format!("The labels could not be saved: {e}"))?;
+            self.label_baseline.labels = Some(recovery::LabelFile::Present(checksum));
             self.labels_dirty = false;
             self.classes_dirty = true;
             wrote = true;
@@ -613,6 +640,7 @@ impl Screen {
         if self.classes_dirty {
             files::write_classes(&files::classes_path(&target.labels), session.classes())
                 .map_err(|e| format!("The class names could not be saved: {e}"))?;
+            self.label_baseline.classes = Some(recovery::ClassFile::Present(session.classes().to_vec()));
             self.classes_dirty = false;
         }
         if self.samples_dirty {

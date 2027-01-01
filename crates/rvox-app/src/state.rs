@@ -110,6 +110,7 @@ pub struct AppState {
     pub load: Option<ActiveLoad>,
     /// Provenance of the installed full volume. Cleared as soon as another load is requested.
     pub(crate) loaded_dataset: Option<(PathBuf, LoadOptions)>,
+    loaded_from_recovery: bool,
     /// The line of the run log for the load in progress.
     load_job: Option<rvox_session::Job>,
     pub status: Option<StatusMessage>,
@@ -160,6 +161,7 @@ impl AppState {
             applied_time: 0.0,
             load: None,
             loaded_dataset: None,
+            loaded_from_recovery: false,
             status: None,
             history: Vec::new(),
             error_dialog: None,
@@ -338,6 +340,7 @@ impl AppState {
             rvox_session::Job::start(format!("load {} (max_dim {}, cache {})", path.display(), opts.max_dim, cache.is_some()))
         });
         self.loaded_dataset = None;
+        self.loaded_from_recovery = false;
         let handle = rvox_loader::start_load(LoadSource::Path(path.clone()), opts.clone(), cache);
         self.load = Some(ActiveLoad {
             handle,
@@ -350,8 +353,10 @@ impl AppState {
             got_preview: false,
             note: None,
         });
-        self.settings.last_open_folder =
-            Some(if path.is_dir() { path.clone() } else { path.parent().map(Path::to_path_buf).unwrap_or_else(|| path.clone()) });
+        if !recovery {
+            self.settings.last_open_folder =
+                Some(if path.is_dir() { path.clone() } else { path.parent().map(Path::to_path_buf).unwrap_or_else(|| path.clone()) });
+        }
         self.crops.switch_dataset(self.dataset_path.take(), Some(path.clone()));
         self.dataset_path = Some(path.clone());
         if recovery {
@@ -443,9 +448,12 @@ impl AppState {
                 self.load_info = Some(loaded.info);
                 if let Some(l) = self.load.take() {
                     self.loaded_dataset = Some((l.path.clone(), l.options));
-                    let p = self.dataset_path.clone().unwrap_or(l.path);
-                    self.settings.add_recent(p);
-                    self.save_settings();
+                    self.loaded_from_recovery = l.recovery;
+                    if !l.recovery {
+                        let p = self.dataset_path.clone().unwrap_or(l.path);
+                        self.settings.add_recent(p);
+                        self.save_settings();
+                    }
                     if let Some(note) = l.note {
                         self.info(note);
                     }
@@ -509,6 +517,7 @@ impl AppState {
     /// Swap a (preview or full) volume in. First volume of a load fits the camera.
     pub fn install_volume(&mut self, volume: Volume, histogram: Histogram, preview: bool) {
         self.loaded_dataset = None;
+        self.loaded_from_recovery = false;
         let (keep_view, first) = match &mut self.load {
             Some(l) => {
                 let first = !l.got_volume;
@@ -594,12 +603,15 @@ impl AppState {
     // ---------------------------------------------------------- projects
 
     pub fn to_project(&self) -> Project {
+        let dataset = self.dataset_path.clone().map(|path| {
+            let load = self.loaded_dataset.as_ref()
+                .filter(|(loaded, _)| self.loaded_from_recovery && loaded == &path)
+                .map_or_else(|| self.settings.load_options.clone(), |(_, options)| options.clone());
+            rvox_core::DatasetRef { path, load }
+        });
         Project {
             version: rvox_core::PROJECT_VERSION,
-            dataset: self
-                .dataset_path
-                .clone()
-                .map(|path| rvox_core::DatasetRef { path, load: self.settings.load_options.clone() }),
+            dataset,
             tf: self.tf.clone(),
             camera: self.camera,
             render: self.render,
@@ -1060,6 +1072,21 @@ pub fn decimation_label(d: Decimation) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn saving_a_recovered_view_keeps_its_actual_sampling_without_changing_defaults() {
+        let mut state = AppState::new(Settings::default(), None);
+        let requested = state.settings.load_options.clone();
+        let loaded = LoadOptions { decimation: Decimation::Fixed(3), quality: rvox_core::LoadQuality::Best, ..requested.clone() };
+        let path = PathBuf::from("recovered.raw");
+        state.dataset_path = Some(path.clone());
+        state.loaded_dataset = Some((path, loaded.clone()));
+        state.loaded_from_recovery = true;
+        assert_eq!(state.to_project().dataset.unwrap().load, loaded);
+        assert_eq!(state.settings.load_options, requested);
+        state.loaded_from_recovery = false;
+        assert_eq!(state.to_project().dataset.unwrap().load, requested);
+    }
     use rvox_core::{Dims, VoxelType};
     use rvox_loader::Loaded;
 

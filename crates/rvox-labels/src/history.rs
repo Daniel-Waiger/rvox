@@ -6,12 +6,13 @@
 
 use crate::volume::{CHUNK_VOXELS, Chunk, Key, LabelVolume};
 use std::collections::{HashMap, VecDeque};
+use std::sync::Arc;
 
 const DEFAULT_STEPS: usize = 100;
 const DEFAULT_BYTES: usize = 64 << 20;
 
 /// The content of the changed chunks before the open stroke.
-pub(crate) type Snapshots = HashMap<Key, Box<[u8]>>;
+pub(crate) type Snapshots = HashMap<Key, Arc<[u8]>>;
 
 /// Remember the content of a chunk before its first change in the open stroke
 /// (`chunk` = `None`: the chunk does not exist yet, all zeros). No stroke: nothing.

@@ -3,6 +3,7 @@
 use crate::history::{History, Snapshots};
 use rvox_core::{Block, BlockU8, Dims, VoxelBox};
 use std::collections::HashMap;
+use std::sync::Arc;
 
 /// Edge length in voxels of one storage chunk.
 pub const CHUNK_EDGE: u32 = 32;
@@ -40,14 +41,14 @@ pub(crate) fn join(key: Key, local: usize) -> [u32; 3] {
 #[derive(Clone)]
 pub(crate) struct Chunk {
     /// `CHUNK_VOXELS` labels.
-    pub(crate) data: Box<[u8]>,
+    pub(crate) data: Arc<[u8]>,
     /// Number of voxels that are not 0. A chunk with 0 is removed from the map.
     pub(crate) used: u32,
 }
 
 impl Chunk {
     pub(crate) fn empty() -> Self {
-        Self { data: vec![0; CHUNK_VOXELS].into_boxed_slice(), used: 0 }
+        Self { data: vec![0; CHUNK_VOXELS].into(), used: 0 }
     }
 
     /// Change one cell and keep `used` and the per-label `counts` right.
@@ -65,7 +66,7 @@ impl Chunk {
             self.used += 1;
             counts[label as usize] += 1;
         }
-        self.data[local] = label;
+        Arc::make_mut(&mut self.data)[local] = label;
     }
 }
 
@@ -122,6 +123,15 @@ impl LabelVolume {
 
     pub fn dims(&self) -> Dims {
         self.dims
+    }
+
+    /// A bounded, read-only snapshot of completed labels. Chunk contents are shared until
+    /// a later write, and the edit history is omitted.
+    pub fn snapshot(&self, max_chunks: usize, max_labelled: u64) -> Option<Self> {
+        if self.stroke.is_some() || self.chunks.len() > max_chunks || self.counts.iter().sum::<u64>() > max_labelled {
+            return None;
+        }
+        Some(Self { dims: self.dims, chunks: self.chunks.clone(), counts: self.counts, history: History::default(), stroke: None })
     }
 
     /// True when `(x, y, z)` is a voxel of the volume.

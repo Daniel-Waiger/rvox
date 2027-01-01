@@ -120,6 +120,10 @@ impl Analysis {
         self.project.has_dialog() || self.batch.has_dialog() || self.recipe.has_dialog()
     }
 
+    pub(in crate::app) fn recovery_conflict(&self) -> bool {
+        self.has_project() || self.has_dialog() || self.project.preflight_busy()
+    }
+
     /// True when the open project is read-only: another program holds it. Nothing is written.
     pub fn read_only(&self) -> bool {
         self.workspace.as_ref().is_some_and(|w| w.store().is_read_only())

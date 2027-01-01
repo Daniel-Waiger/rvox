@@ -1,6 +1,7 @@
 //! Session data within the recovery journal. The journal never owns scan voxels or project results.
 
 use crate::app::{RvoxApp, Tab, analysis};
+use crate::app::analysis::train::recovery as training;
 use crate::croplist::CropLook;
 use crate::slicetab::Layout;
 use crate::state::AppState;
@@ -16,6 +17,7 @@ use std::path::{Path, PathBuf};
 
 const VERSION: u32 = 1;
 const NO_SOURCE: &str = "The scan files could not be verified. Scan-dependent edits are still in the recovery copy.";
+const NO_BASELINE: &str = "The scan files could not be sampled when this scan was loaded. Reload the scan to establish a recovery baseline.";
 const CHANGED_SOURCE: &str = "The scan files have changed. Scan-dependent edits are still in the recovery copy.";
 const CHANGED_FRAME: &str = "The loaded scan differs in geometry, calibration or sampling. Scan-dependent edits are still in the recovery copy.";
 const NO_PROJECT: &str = "The linked analysis project or scan could not be verified.";
@@ -45,7 +47,7 @@ impl SourceCache {
         if self.discarded_through.is_some_and(|n| probe.generation <= n) {
             return Err(NO_SOURCE);
         }
-        let result = fingerprint(&probe.load_path, &probe.source_path);
+        let result = fingerprint(&probe.load_path, &probe.source_path).map_err(|_| NO_BASELINE);
         self.recent.insert(probe.generation, (probe, result.clone()));
         if self.recent.len() > 8 {
             self.discarded_through = self.recent.pop_first().map(|(key, _)| key);
@@ -312,6 +314,8 @@ pub(super) struct Snapshot {
     mask: (Option<MaskRule>, bool, f64),
     count: Option<Count>,
     editor: Option<Editor>,
+    #[serde(default)]
+    training: Option<training::Draft>,
 }
 
 /// Edits that must be noticed even when the camera is stationary. Geometry-independent
@@ -340,6 +344,7 @@ struct Edits {
     geometry: Option<Geometry>,
     view_file: Option<PathBuf>,
     measurements: u64,
+    training: (u64, u64, bool),
     new_measure_label: String,
     analysis: Option<AnalysisLink>,
     count: Option<CountSettings>,
@@ -350,7 +355,8 @@ struct Edits {
 
 impl Stamp {
     pub(super) fn important_changed(&self, previous: &Self) -> bool {
-        self.important != previous.important
+        self.important.measurements != previous.important.measurements
+            || self.important.training.0 != previous.important.training.0
     }
 }
 
@@ -359,6 +365,7 @@ pub(super) struct RestoreInputs {
     workspace: Option<Workspace>,
     scan_matches: bool,
     classifier: Option<(ClassifierRef, PixelClassifier)>,
+    training: Result<Option<training::Ready>, &'static str>,
     notices: Vec<&'static str>,
 }
 
@@ -386,7 +393,7 @@ impl Snapshot {
             return false;
         }
         source.is_some() || (app.state.dataset_path.is_none() && app.state.volume.is_none()
-            && (app.analysis.has_project() || has_unsaved_recipe(app)))
+            && (app.state.project_path.is_some() || app.analysis.has_project() || has_unsaved_recipe(app)))
     }
 
     pub(super) fn stamp(app: &RvoxApp) -> Option<Stamp> {
@@ -402,6 +409,7 @@ impl Snapshot {
                 source,
                 view_file: state.project_path.clone(),
                 measurements: app.slice.measurement_revision(),
+                training: training::stamp(app),
                 new_measure_label: app.slice.new_label.clone(),
                 analysis: AnalysisLink::capture(app),
                 count: app.analysis.settings,
@@ -427,7 +435,7 @@ impl Snapshot {
 
     pub(super) fn capture(app: &RvoxApp) -> Option<Self> {
         let probe = Self::source_probe(app);
-        if !Self::can_capture(app, probe.as_ref()) {
+        if !Self::can_capture(app, probe.as_ref()) || training::stroke_in_progress(app) {
             return None;
         }
         let state = &app.state;
@@ -446,6 +454,7 @@ impl Snapshot {
             view.regions.clear();
         }
         let measurements = if source.is_some() { app.slice.list.clone() } else { MeasureList::default() };
+        let training = source.as_ref().and_then(|_| training::capture(app));
         let editor = app.analysis.recovery_recipe().1.map(|recipe| Editor { title: recipe.title.clone(), settings: recipe.settings.clone() });
         Some(Self {
             version: VERSION,
@@ -467,11 +476,18 @@ impl Snapshot {
             mask: app.analysis.mask.recovery_settings(),
             count: app.analysis.settings.map(Count::from),
             editor,
+            training,
         })
     }
 
     pub(super) fn summary(&self) -> &'static str {
-        if self.analysis.is_some() { "Analysis session" } else if self.source.is_some() { "Scan viewing session" } else { "Recipe editing session" }
+        if self.analysis.is_some() {
+            "Analysis session"
+        } else if self.source.is_some() || self.view_file.is_some() {
+            "Viewing session"
+        } else {
+            "Recipe editing session"
+        }
     }
 
     pub(super) fn details(&self) -> Vec<&'static str> {
@@ -483,10 +499,14 @@ impl Snapshot {
         if self.mask.0.is_some() { details.push("Applied mask rule"); }
         if self.count.is_some() || self.classifier.is_some() { details.push("Count and classifier settings"); }
         if self.editor.is_some() { details.push("Recipe editor"); }
+        if self.training.is_some() { details.push("Completed training edits"); }
         details
     }
 
     pub(super) fn prepare_save(&mut self, cache: &mut SourceCache) -> Result<(), String> {
+        if let Some(draft) = &mut self.training {
+            draft.prepare_save().map_err(str::to_owned)?;
+        }
         if let Some(source) = &mut self.source {
             let probe = SourceProbe { generation: source.generation, load_path: source.load_path.clone(), source_path: source.source_path.clone() };
             let baseline = cache.fingerprint(probe).map_err(str::to_owned)?;
@@ -531,14 +551,19 @@ impl Snapshot {
             let pin = store.project().classifiers.iter().find(|pin| pin.name == want.name && pin.version == want.version && pin.hash == want.hash)?;
             Some((pin.clone(), store.load_classifier(&pin.name, pin.version).ok()?))
         });
-        RestoreInputs { source, workspace, scan_matches, classifier, notices: Vec::new() }
+        let training = if source.is_ok() && scan_matches {
+            self.training.as_ref().map(training::Draft::prepare_restore).transpose()
+        } else {
+            Ok(None)
+        };
+        RestoreInputs { source, workspace, scan_matches, classifier, training, notices: Vec::new() }
     }
 
     pub(super) fn begin_restore(&self, app: &mut RvoxApp, inputs: &mut RestoreInputs) -> Result<RestoreLoad, &'static str> {
         if self.version != VERSION || self.view.version != rvox_core::PROJECT_VERSION {
             return Err("This recovery copy uses an unsupported format.");
         }
-        if app.state.is_loading() || app.analysis.has_project() {
+        if app.state.is_loading() || app.analysis.recovery_conflict() {
             return Err("A scan load or analysis project is already open.");
         }
         let source = self.source.as_ref();
@@ -596,14 +621,13 @@ impl Snapshot {
         app.state.crops.look = self.crop_look;
         app.state.crops.show = self.show_crops;
         app.state.crops.circular = self.circular_crops;
-        if self.source.is_none() {
-            return Ok(inputs.notices);
-        }
-        if self.measurements.valid_for_volume(app.state.volume.as_ref().expect("validated volume")) {
-            self.slice.restore(app, self.measurements);
-            app.slice.new_label = clean_label(&self.new_measure_label);
-        } else {
-            inputs.notices.push("The saved measurement list did not match the recovered scan.");
+        if let Some(volume) = app.state.volume.as_ref() {
+            if self.measurements.valid_for_volume(volume) {
+                self.slice.restore(app, self.measurements);
+                app.slice.new_label = clean_label(&self.new_measure_label);
+            } else {
+                inputs.notices.push("The saved measurement list did not match the recovered scan.");
+            }
         }
         let model_missing = self.classifier.is_some() && inputs.classifier.is_none();
         if let (Some(saved), Some((pin, model))) = (self.classifier, inputs.classifier) {
@@ -615,7 +639,8 @@ impl Snapshot {
             inputs.notices.push("The exact saved classifier version could not be loaded.");
         }
         if let Some(count) = self.count {
-            if !model_missing && let Some(settings) = count.settings(app.analysis.classifier.as_ref().map(|(_, model)| model)) {
+            let dependencies = !model_missing && (self.analysis.is_none() || inputs.scan_matches);
+            if dependencies && let Some(settings) = count.settings(app.analysis.classifier.as_ref().map(|(_, model)| model)) {
                 app.analysis.settings = Some(settings);
                 app.analysis.touch();
             } else {
@@ -626,8 +651,24 @@ impl Snapshot {
         if let Some(mask) = mask {
             match analysis::mask::recover_settings(app, ctx, mask, only_inside, resolution) {
                 analysis::mask::Recovery::Applied => {}
-                analysis::mask::Recovery::Pending => inputs.notices.push("The saved mask is being rebuilt."),
+                analysis::mask::Recovery::Pending => {
+                    if app.analysis.mask.recovery_settings() != (Some(mask), only_inside, resolution) {
+                        inputs.notices.push("The saved mask rule could not be carried forward.");
+                    }
+                }
                 analysis::mask::Recovery::Unavailable => inputs.notices.push("The saved mask rule could not be applied."),
+            }
+        }
+        if self.training.is_some() {
+            match inputs.training {
+                Ok(Some(draft)) if !model_missing => {
+                    match draft.install(app) {
+                        Ok(()) => inputs.notices.push("Recovered training edits remain available after quitting. File > Recover session can discard this copy."),
+                        Err(e) => inputs.notices.push(e),
+                    }
+                }
+                Err(e) => inputs.notices.push(e),
+                _ => inputs.notices.push("The training draft requires the recovered scan and classifier."),
             }
         }
         Ok(inputs.notices)
