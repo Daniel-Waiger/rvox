@@ -467,7 +467,7 @@ mod tests {
     fn threshold_origin_is_preserved_and_intensity_mismatch_blocks() {
         let load = options();
         let method = AutoMethod::Otsu {};
-        let indices = ThresholdLimits::Above { lower: 1 };
+        let indices = ThresholdLimits::Above { lower: 0 };
         let samples = ThresholdLimits::Above { lower: 42 };
         let policies = [
             (ThresholdPolicy::Fixed { samples }, ThresholdAssessment::Fixed { samples }),
