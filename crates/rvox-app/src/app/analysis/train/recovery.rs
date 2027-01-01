@@ -159,6 +159,39 @@ impl Draft {
     }
 }
 
+impl Ready {
+    pub(in crate::app) fn install(self, app: &mut RvoxApp) -> Result<(), &'static str> {
+        // Apply the saved classifier first. Its own class list must not reinterpret recovered
+        // label numbers on the next frame through the ordinary project sync hook.
+        follow_project(app);
+        self.install_screen(&mut app.analysis.train)
+    }
+
+    fn install_screen(self, screen: &mut Screen) -> Result<(), &'static str> {
+        match &self.owner {
+            Some(owner) if !screen.frozen || !owner.matches(screen) => return Err(CONFLICT),
+            None if screen.target.is_some() => return Err(CONFLICT),
+            _ => {}
+        }
+        let Some(session) = &mut screen.session else { return Err(INVALID) };
+        if session.volume().dims() != self.labels.dims() || screen.stroke.is_some() {
+            return Err(INVALID);
+        }
+        // The saved labels already use the saved class order. No relabelling of the previous
+        // list is necessary. The read-only project target receives no writes.
+        *session.labels_mut() = LabelVolume::new(self.labels.dims());
+        session.set_classes(self.classes);
+        *session.labels_mut() = self.labels;
+        screen.labels_changed();
+        screen.classes_dirty = true;
+        screen.colour_rev += 1;
+        screen.forget_predictions();
+        screen.forget_checks();
+        screen.remember();
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -231,38 +264,5 @@ mod tests {
         }
         draft.work = Some(Err(LIMIT));
         assert_eq!(draft.prepare_save(), Err(LIMIT));
-    }
-}
-
-impl Ready {
-    pub(in crate::app) fn install(self, app: &mut RvoxApp) -> Result<(), &'static str> {
-        // Apply the saved classifier first. Its own class list must not reinterpret recovered
-        // label numbers on the next frame through the ordinary project sync hook.
-        follow_project(app);
-        self.install_screen(&mut app.analysis.train)
-    }
-
-    fn install_screen(self, screen: &mut Screen) -> Result<(), &'static str> {
-        match &self.owner {
-            Some(owner) if !screen.frozen || !owner.matches(screen) => return Err(CONFLICT),
-            None if screen.target.is_some() => return Err(CONFLICT),
-            _ => {}
-        }
-        let Some(session) = &mut screen.session else { return Err(INVALID) };
-        if session.volume().dims() != self.labels.dims() || screen.stroke.is_some() {
-            return Err(INVALID);
-        }
-        // The saved labels already use the saved class order. No relabelling of the previous
-        // list is necessary. The read-only project target receives no writes.
-        *session.labels_mut() = LabelVolume::new(self.labels.dims());
-        session.set_classes(self.classes);
-        *session.labels_mut() = self.labels;
-        screen.labels_changed();
-        screen.classes_dirty = true;
-        screen.colour_rev += 1;
-        screen.forget_predictions();
-        screen.forget_checks();
-        screen.remember();
-        Ok(())
     }
 }

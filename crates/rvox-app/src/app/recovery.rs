@@ -422,7 +422,7 @@ impl Recovery {
             return;
         }
         let escape = ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
-        let action = shown.inner.or_else(|| match self.screen {
+        let action = shown.inner.or(match self.screen {
             Screen::Discovering { .. } if escape => Some(Action::Later),
             Screen::Browse if escape && self.confirm_discard => Some(Action::CancelDiscard),
             Screen::Browse if escape => Some(Action::Later),
