@@ -155,15 +155,11 @@ impl RecoveryStore {
                     continue;
                 }
             };
-            match read_manifests(&dir) {
-                Ok((manifests, damaged)) => {
-                    if let Some((latest, _)) = manifests.first() {
-                        sessions.push((latest.saved_at_unix_seconds, name.to_owned(), dir));
-                    } else if damaged {
-                        report.unreadable_sessions += 1;
-                    }
-                }
-                Err(_) => report.unreadable_sessions += 1,
+            let (manifests, damaged) = read_manifests(&dir);
+            if let Some((latest, _)) = manifests.first() {
+                sessions.push((latest.saved_at_unix_seconds, name.to_owned(), dir));
+            } else if damaged {
+                report.unreadable_sessions += 1;
             }
         }
         sessions.sort_unstable_by(|a, b| b.cmp(a));
@@ -196,8 +192,8 @@ impl RecoveryStore {
         Ok(report)
     }
 
-    /// Lock the exact candidate still available on disk. Keep this claim until
-    /// the recovered state has been saved in a replacement journal.
+    /// Lock the candidate if it is still the newest readable generation. Keep
+    /// this claim until the recovered state is saved in a replacement journal.
     pub fn claim(&self, candidate: &RecoveryCandidate) -> io::Result<RecoveryClaim> {
         let dir = self.root.join(&candidate.session_id);
         let lock = acquire_session_lock(&dir)?;
@@ -434,7 +430,7 @@ fn read_latest(
     session_id: String,
     remaining_bytes: &mut usize,
 ) -> io::Result<Option<RecoveryCandidate>> {
-    let (manifests, mut used_fallback) = read_manifests(dir)?;
+    let (manifests, mut used_fallback) = read_manifests(dir);
     for (manifest, checksum) in manifests {
         if manifest.payload_len > *remaining_bytes {
             return Ok(None);
@@ -451,15 +447,7 @@ fn read_latest(
                     payload,
                 }));
             }
-            Err(error)
-                if matches!(
-                    error.kind(),
-                    io::ErrorKind::InvalidData | io::ErrorKind::NotFound
-                ) =>
-            {
-                used_fallback = true;
-            }
-            Err(error) => return Err(error),
+            Err(_) => used_fallback = true,
         }
     }
     if used_fallback {
@@ -471,7 +459,7 @@ fn read_latest(
     Ok(None)
 }
 
-fn read_manifests(dir: &Path) -> io::Result<(Vec<(Manifest, Hash)>, bool)> {
+fn read_manifests(dir: &Path) -> (Vec<(Manifest, Hash)>, bool) {
     let mut damaged = false;
     let mut manifests = Vec::new();
     for (slot, name) in SLOTS.into_iter().enumerate() {
@@ -480,12 +468,11 @@ fn read_manifests(dir: &Path) -> io::Result<(Vec<(Manifest, Hash)>, bool)> {
         {
             Ok(manifest) => manifests.push(manifest),
             Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-            Err(error) if error.kind() == io::ErrorKind::InvalidData => damaged = true,
-            Err(error) => return Err(error),
+            Err(_) => damaged = true,
         }
     }
     manifests.sort_unstable_by_key(|item| std::cmp::Reverse(item.0.generation));
-    Ok((manifests, damaged))
+    (manifests, damaged)
 }
 
 fn is_session_name(name: &str) -> bool {
@@ -789,6 +776,58 @@ mod tests {
         assert!(candidate.used_fallback());
     }
 
+    #[cfg(windows)]
+    #[test]
+    fn transient_read_failures_allow_fallback_and_reject_stale_discard() {
+        use std::os::windows::fs::OpenOptionsExt;
+
+        let temp = tempfile::tempdir().unwrap();
+        let store = RecoveryStore::open(temp.path()).unwrap();
+        let mut journal = store.create_session().unwrap();
+        journal.save(b"first").unwrap();
+        journal.save(b"second").unwrap();
+        let dir = journal.session.dir.clone();
+        drop(journal);
+
+        let latest_manifest = dir.join(SLOTS[1]);
+        let latest_chunk = dir.join(chunk_name(0, &blake3::hash(b"second")));
+        let previous_chunk = dir.join(chunk_name(1, &blake3::hash(b"first")));
+        let deny_reads = |path: &Path| {
+            // An exclusive handle triggers a sharing violation without changing permissions.
+            let handle = OpenOptions::new()
+                .read(true)
+                .share_mode(0)
+                .open(path)
+                .unwrap();
+            let error = open_regular(path).unwrap_err();
+            assert_eq!(error.raw_os_error(), Some(32)); // ERROR_SHARING_VIOLATION
+            handle
+        };
+
+        for path in [latest_manifest, latest_chunk] {
+            let latest_guard = deny_reads(&path);
+            let mut report = store.discover_with_report().unwrap();
+            assert_eq!(report.unreadable_sessions, 0);
+            let fallback = report.candidates.pop().unwrap();
+            assert_eq!(fallback.generation(), 1);
+            assert_eq!(fallback.payload(), b"first");
+            assert!(fallback.used_fallback());
+
+            let previous_guard = deny_reads(&previous_chunk);
+            let report = store.discover_with_report().unwrap();
+            assert_eq!(report.unreadable_sessions, 1);
+            assert!(report.candidates.is_empty());
+            drop(previous_guard);
+            drop(latest_guard);
+
+            let stale = store.discard(&fallback).unwrap_err();
+            assert_eq!(stale.kind(), io::ErrorKind::InvalidData);
+            let restored = store.discover().unwrap().pop().unwrap();
+            assert_eq!(restored.generation(), 2);
+            assert_eq!(restored.payload(), b"second");
+        }
+    }
+
     #[test]
     fn unreadable_sessions_are_reported_alongside_recoverable_sessions() {
         let temp = tempfile::tempdir().unwrap();
@@ -829,7 +868,7 @@ mod tests {
         let dir = journal.session.dir.clone();
         drop(journal);
 
-        let (manifests, damaged) = read_manifests(&dir).unwrap();
+        let (manifests, damaged) = read_manifests(&dir);
         assert!(!damaged);
         let generations: Vec<_> = manifests
             .iter()
@@ -863,11 +902,7 @@ mod tests {
         let mut continued = RecoveryJournal {
             session: store.claim(&old).unwrap(),
             generation: old.generation(),
-            manifests: [
-                Some(read_manifests(&dir).unwrap().0.remove(0).0),
-                None,
-                None,
-            ],
+            manifests: [Some(read_manifests(&dir).0.remove(0).0), None, None],
             stored_chunks: [(1, blake3::hash(b"one"))].into_iter().collect(),
             publishing: None,
         };
