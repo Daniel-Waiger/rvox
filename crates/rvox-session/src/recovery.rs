@@ -395,8 +395,11 @@ impl Manifest {
             saved_at_unix_seconds,
             payload_len,
             chunks: chunks
-                .chunks_exact(HASH_LENGTH)
-                .map(|bytes| Hash::from_bytes(bytes.try_into().unwrap()))
+                .as_chunks::<HASH_LENGTH>()
+                .0
+                .iter()
+                .copied()
+                .map(Hash::from_bytes)
                 .collect(),
         };
         if manifest.slot() != slot {
@@ -481,7 +484,7 @@ fn read_manifests(dir: &Path) -> io::Result<(Vec<(Manifest, Hash)>, bool)> {
             Err(error) => return Err(error),
         }
     }
-    manifests.sort_unstable_by(|a, b| b.0.generation.cmp(&a.0.generation));
+    manifests.sort_unstable_by_key(|item| std::cmp::Reverse(item.0.generation));
     Ok((manifests, damaged))
 }
 
