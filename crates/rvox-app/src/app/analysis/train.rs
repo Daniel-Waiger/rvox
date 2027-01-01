@@ -31,7 +31,8 @@ use rvox_ui_analysis::{
 };
 use rvox_ui_help::tip;
 use rvox_ui_slice::{Brush, BrushEvent, OverlayLayer, SlicePaint, SliceViewOutput};
-use std::path::PathBuf;
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -106,7 +107,9 @@ pub(in crate::app) struct Screen {
     /// The user stopped a run: ask for no prediction until another slice is on screen.
     held: bool,
     labels_dirty: bool,
+    classes_dirty: bool,
     samples_dirty: bool,
+    failed_samples: BTreeSet<PathBuf>,
     unsaved_since: Instant,
     /// The brush stroke in progress: its slice and its last point.
     stroke: Option<(SliceRef, [f32; 2])>,
@@ -178,7 +181,9 @@ impl Default for Screen {
             stale: None,
             held: false,
             labels_dirty: false,
+            classes_dirty: false,
             samples_dirty: false,
+            failed_samples: Default::default(),
             unsaved_since: Instant::now(),
             stroke: None,
             before_stroke: Vec::new(),
@@ -309,6 +314,7 @@ impl Screen {
         self.target = None;
         self.read_only = false;
         self.labels_dirty = false;
+        self.classes_dirty = false;
         self.samples_dirty = false;
         self.stroke = None;
         self.panes = Default::default();
@@ -392,12 +398,14 @@ impl Screen {
                     self.message = Some(format!("The stored labels of this scan are not used and not changed, and new strokes are not saved: {e}"));
                 }
                 self.labels_dirty = false;
+                self.classes_dirty = false;
                 self.samples_dirty = false;
             }
             // Another scan of the project without labels: strokes of the scan before do not belong to it.
             Some(_) if had => {
                 *session.labels_mut() = rvox_labels::LabelVolume::new(session.volume().dims());
                 self.labels_dirty = false;
+                self.classes_dirty = false;
                 self.samples_dirty = false;
             }
             _ => {}
@@ -443,9 +451,12 @@ impl Screen {
     /// Write the class list into the project of the target, at once: it is small, and names
     /// that are only in memory are lost when the program closes.
     fn save_classes(&mut self) {
+        self.classes_dirty = true;
         let (Some(session), Some(target), false) = (&self.session, &self.target, self.read_only || self.frozen) else { return };
-        if let Err(e) = files::write_classes(&files::classes_path(&target.labels), session.classes()) {
-            self.message = Some(format!("The class names could not be saved: {e}"));
+        self.unsaved_since = Instant::now();
+        match files::write_classes(&files::classes_path(&target.labels), session.classes()) {
+            Ok(()) => self.classes_dirty = false,
+            Err(e) => self.message = Some(format!("The class names could not be saved: {e}")),
         }
     }
 
@@ -579,25 +590,27 @@ impl Screen {
     /// Write what is not saved. True when a labels file was written.
     fn save(&mut self) -> Result<bool, String> {
         let (Some(session), Some(target), false) = (&self.session, &self.target, self.read_only || self.frozen) else { return Ok(false) };
+        // Retry failed writes after the next interval, even if creating the directory failed.
+        self.unsaved_since = Instant::now();
         let mut wrote = false;
         if self.labels_dirty {
             if let Some(folder) = target.labels.parent() {
                 std::fs::create_dir_all(folder).map_err(|e| format!("The labels could not be saved: {e}"))?;
             }
-            // Try again after the next interval, not at every frame, when this fails.
-            self.unsaved_since = Instant::now();
             session.save_labels(&target.labels).map_err(|e| format!("The labels could not be saved: {e}"))?;
             self.labels_dirty = false;
+            self.classes_dirty = true;
             wrote = true;
-            // The names that belong to the class numbers in the file.
+        }
+        if self.classes_dirty {
             files::write_classes(&files::classes_path(&target.labels), session.classes())
                 .map_err(|e| format!("The class names could not be saved: {e}"))?;
+            self.classes_dirty = false;
         }
         if self.samples_dirty {
-            self.samples_dirty = false;
             // Without a feature there are no rows to make.
-            if session.features().channels() > 0 {
-                self.worker.save_samples(SampleJob {
+            if session.features().channels() > 0
+                && !self.worker.save_samples(SampleJob {
                     scan: target.scan.clone(),
                     volume: session.volume().clone(),
                     classes: session.classes().to_vec(),
@@ -606,8 +619,12 @@ impl Screen {
                     labels: session.labels().clone(),
                     inside: session.inside(),
                     path: target.samples.clone(),
-                });
+                })
+            {
+                self.failed_samples.insert(target.samples.clone());
+                return Err("The training samples could not be queued for saving.".into());
             }
+            self.samples_dirty = false;
         }
         Ok(wrote)
     }
@@ -1078,13 +1095,104 @@ fn save_now(app: &mut RvoxApp) {
     match app.analysis.train.save() {
         Ok(true) => app.analysis.touch(),
         Ok(false) => {}
-        Err(e) => app.state.error(e),
+        Err(e) => app.state.error(super::save_error(app.analysis.blind(), "The training changes could not be saved.", e)),
     }
 }
 
 /// Save the painted labels of the open scan now, before its project is closed.
 pub(super) fn flush(app: &mut RvoxApp) {
     save_now(app);
+}
+
+fn close_target_matches(app: &RvoxApp) -> bool {
+    let train = &app.analysis.train;
+    !app.state.is_loading()
+        && !app.state.preview_only
+        && !app.analysis.read_only()
+        && !train.read_only
+        && !train.frozen
+        && train.session.is_some()
+        && train.target.is_some()
+        && train.target == target_of(app)
+}
+
+fn can_retry_samples(train: &Screen) -> bool {
+    train.target.as_ref().is_some_and(|target| train.failed_samples.contains(&target.samples))
+        && train.session.as_ref().is_some_and(|session| session.features().channels() > 0)
+}
+
+fn sample_in_project(path: &Path, workspace: &rvox_workspace::Workspace) -> bool {
+    path.parent().and_then(Path::parent) == Some(workspace.store().folder())
+}
+
+pub(super) fn close_status(app: &RvoxApp, warnings: &mut Vec<&'static str>) -> (bool, bool) {
+    let train = &app.analysis.train;
+    let proposals = train.propose.has_unsaved_changes();
+    let unsaved = train.labels_dirty || train.classes_dirty || train.samples_dirty || proposals;
+    let has_target = close_target_matches(app);
+    let writing = train.worker.is_saving();
+    let painting = train.stroke.is_some();
+    if unsaved {
+        warnings.push(if !has_target {
+            "Unsaved training changes have no matching writable project scan."
+        } else if painting {
+            "Finish the training brush stroke before saving its changes."
+        } else {
+            "Training changes for the open scan are waiting to be saved."
+        });
+    }
+    if writing {
+        warnings.push("Training samples are still being written.");
+    }
+    if app.analysis.workspace.as_ref().is_some_and(|w| train.failed_samples.iter().any(|path| sample_in_project(path, w))) {
+        warnings.push(if has_target && can_retry_samples(train) {
+            "Saving training samples failed. Save analysis changes can retry samples for the open scan."
+        } else {
+            "Some training samples could not be saved. Review the training status for the affected scan."
+        });
+    }
+    if train.training.is_some() || train.second_training.is_some() {
+        warnings.push("Classifier training is still running.");
+    }
+    if super::count::classifier_for_count(&app.analysis).is_some_and(|(_, saved)| saved.is_none()) {
+        warnings.push("The trained classifier is only in this session. Save it in Train to keep it.");
+    }
+    let can_save = has_target && !painting && !writing && (unsaved || can_retry_samples(train));
+    (can_save, writing || painting)
+}
+
+pub(super) fn save_for_close(app: &mut RvoxApp, saved: &mut Vec<&'static str>, errors: &mut Vec<String>) {
+    if !close_target_matches(app) || app.analysis.train.stroke.is_some() || app.analysis.train.worker.is_saving() {
+        return;
+    }
+    let blind = app.analysis.blind();
+    let train = &mut app.analysis.train;
+    if train.propose.has_unsaved_changes() {
+        match train.save_proposal() {
+            Ok(()) => saved.push("Proposed training groups saved."),
+            Err(error) => errors.push(super::save_error(blind, "The proposed groups could not be saved.", error)),
+        }
+    }
+    let retry_samples = can_retry_samples(train);
+    train.samples_dirty |= retry_samples;
+    let labels = train.labels_dirty;
+    let classes = train.classes_dirty || labels;
+    if let Err(error) = train.save() {
+        errors.push(super::save_error(blind, "The training changes could not be saved.", error));
+    }
+    let saved_labels = labels && !train.labels_dirty;
+    if saved_labels {
+        saved.push("Training labels saved.");
+    }
+    if classes && !train.classes_dirty && !train.labels_dirty {
+        saved.push("Training classes saved.");
+    }
+    if train.worker.is_saving() {
+        saved.push("Training sample save started. Check its status before quitting.");
+    }
+    if saved_labels {
+        app.analysis.touch();
+    }
 }
 
 /// The loaded volume changed.
@@ -1177,9 +1285,19 @@ fn other_scans(app: &mut RvoxApp) {
                     }
                 }
             }
-            Done::SaveFailed { scan, error } => {
-                let name = app.analysis.workspace.as_ref().map_or_else(|| scan.clone(), |w| w.display_name(&scan));
-                app.state.error(format!("The samples of scan {name} could not be saved: {error}"));
+            Done::Saved { scan, path, result } => {
+                if let Err(error) = result {
+                    let workspace = app.analysis.workspace.as_ref().filter(|w| sample_in_project(&path, w));
+                    let message = match workspace {
+                        Some(w) if w.store().project().blind => format!("Training samples for {} could not be saved.", w.display_name(&scan)),
+                        Some(w) => format!("Training samples for {} could not be saved. {error}", w.display_name(&scan)),
+                        None => "Training samples from an earlier project could not be saved.".into(),
+                    };
+                    app.state.error(message);
+                    train.failed_samples.insert(path);
+                } else {
+                    train.failed_samples.remove(&path);
+                }
             }
         }
     }
@@ -1236,7 +1354,9 @@ pub(in crate::app) fn poll(app: &mut RvoxApp, ctx: &egui::Context) {
         ctx.request_repaint_after(Duration::from_millis(100));
     }
     let train = &app.analysis.train;
-    if train.target.is_some() && !train.read_only && (train.labels_dirty || train.samples_dirty) && train.stroke.is_none() {
+    if train.target.is_some() && !train.read_only && !train.frozen
+        && (train.labels_dirty || train.classes_dirty || train.samples_dirty) && train.stroke.is_none()
+    {
         match AUTOSAVE.checked_sub(train.unsaved_since.elapsed()) {
             Some(left) if !left.is_zero() => ctx.request_repaint_after(left),
             _ => save_now(app),
@@ -1245,7 +1365,7 @@ pub(in crate::app) fn poll(app: &mut RvoxApp, ctx: &egui::Context) {
     let train = &app.analysis.train;
     if train.session.as_ref().is_some_and(Session::is_busy) || train.second_due {
         ctx.request_repaint_after(Duration::from_millis(30));
-    } else if train.worker.is_reading() {
+    } else if train.worker.is_reading() || train.worker.is_saving() {
         ctx.request_repaint_after(Duration::from_millis(100));
     }
 }
@@ -1658,9 +1778,17 @@ pub(in crate::app) fn windows(app: &mut RvoxApp, ctx: &egui::Context) {
 
 /// The program closes.
 pub(in crate::app) fn on_exit(app: &mut RvoxApp) {
-    save_now(app);
-    for problem in app.analysis.train.worker.finish() {
-        log::error!("{problem}");
+    if let (Some(target), Some(workspace)) = (&app.analysis.train.target, app.analysis.workspace.as_mut())
+        && sample_in_project(&target.samples, workspace)
+        && !workspace.store().is_read_only()
+    {
+        match workspace.store_mut().refresh_lock() {
+            Ok(()) => save_now(app),
+            Err(_) => log::error!("Could not verify the project lock for training before quitting."),
+        }
+    }
+    if !app.analysis.train.worker.finish().is_empty() {
+        log::error!("Some training samples could not be saved before quitting.");
     }
 }
 

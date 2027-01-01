@@ -5,6 +5,7 @@
 use rvox_core::{CancelToken, ClassDef, FeatureSet, IntensityWindow, Volume};
 use rvox_labels::LabelVolume;
 use rvox_train::{ScanSamples, Session};
+use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread::JoinHandle;
@@ -57,7 +58,7 @@ pub(super) enum Done {
     /// `problems`: (scan id, why its file is not used). The ids are not shown as they are: a
     /// blind project has other names.
     Loaded { generation: u64, samples: Vec<ScanSamples>, problems: Vec<(String, String)> },
-    SaveFailed { scan: String, error: String },
+    Saved { scan: String, path: PathBuf, result: Result<(), String> },
 }
 
 /// The thread and its queue. Dropping it waits until the queued work is done.
@@ -68,6 +69,7 @@ pub(super) struct Worker {
     thread: Option<JoinHandle<()>>,
     /// Reads that have not answered yet.
     reading: usize,
+    saving: VecDeque<(String, PathBuf)>,
 }
 
 fn save(job: SampleJob) -> Result<(), String> {
@@ -84,10 +86,8 @@ fn run(jobs: Receiver<Job>, answers: Sender<Done>) {
         let answer = match job {
             Job::Save(job) => {
                 let scan = job.scan.clone();
-                match save(*job) {
-                    Ok(()) => continue,
-                    Err(error) => Done::SaveFailed { scan, error },
-                }
+                let path = job.path.clone();
+                Done::Saved { scan, path, result: save(*job) }
             }
             Job::Load { generation, files } => {
                 let mut samples = Vec::new();
@@ -126,8 +126,13 @@ impl Worker {
         self.send.as_ref().is_some_and(|s| s.send(job).is_ok())
     }
 
-    pub fn save_samples(&mut self, job: SampleJob) {
-        self.push(Job::Save(Box::new(job)));
+    pub fn save_samples(&mut self, job: SampleJob) -> bool {
+        let target = (job.scan.clone(), job.path.clone());
+        if !self.push(Job::Save(Box::new(job))) {
+            return false;
+        }
+        self.saving.push_back(target);
+        true
     }
 
     /// Read the samples files of `files` (scan id, path); files that do not exist are left out.
@@ -141,16 +146,36 @@ impl Worker {
         self.reading > 0
     }
 
+    pub fn is_saving(&self) -> bool {
+        !self.saving.is_empty()
+    }
+
     pub fn poll(&mut self) -> Vec<Done> {
-        let done: Vec<Done> = self.done.as_ref().map(|r| r.try_iter().collect()).unwrap_or_default();
+        let finished = self.thread.as_ref().is_some_and(|thread| thread.is_finished());
+        let mut done: Vec<Done> = self.done.as_ref().map(|r| r.try_iter().collect()).unwrap_or_default();
         let read = done.iter().filter(|d| matches!(d, Done::Loaded { .. })).count();
         self.reading = self.reading.saturating_sub(read);
+        for _ in done.iter().filter(|d| matches!(d, Done::Saved { .. })) {
+            let _ = self.saving.pop_front();
+        }
+        if finished {
+            self.send = None;
+            self.done = None;
+            if let Some(thread) = self.thread.take() {
+                let _ = thread.join();
+            }
+            self.reading = 0;
+            done.extend(self.saving.drain(..).map(|(scan, path)| Done::Saved {
+                scan, path, result: Err("The file worker stopped before reporting a save result.".into()),
+            }));
+        }
         done
     }
 
     /// Wait until all queued work is done. Gives the problems of the last writes.
     pub fn finish(&mut self) -> Vec<String> {
         self.send = None;
+        self.saving.clear();
         if let Some(t) = self.thread.take()
             && t.join().is_err()
         {
@@ -159,7 +184,11 @@ impl Worker {
         self.reading = 0;
         let left = self.done.take().map(|r| r.try_iter().collect::<Vec<_>>()).unwrap_or_default();
         left.into_iter()
-            .filter_map(|d| if let Done::SaveFailed { scan, error } = d { Some(format!("The samples of scan {scan} could not be saved: {error}")) } else { None })
+            .filter_map(|d| if let Done::Saved { scan, result: Err(error), .. } = d {
+                Some(format!("The samples of scan {scan} could not be saved: {error}"))
+            } else {
+                None
+            })
             .collect()
     }
 }

@@ -643,6 +643,17 @@ impl Screen {
         self.busy() || self.pending_save.is_some()
     }
 
+    pub(super) fn close_status(&self, warnings: &mut Vec<&'static str>) -> bool {
+        if self.pending_save.is_some() {
+            warnings.push("Publishing a count result failed. Open Count to retry Save result.");
+        }
+        let busy = self.busy() || self.stroke.is_some();
+        if busy {
+            warnings.push("A count, picking operation, or count export is still in progress.");
+        }
+        busy
+    }
+
     /// Stop the threads (their results are thrown away).
     fn stop_work(&mut self) {
         if let Some(j) = self.picking.take() {
@@ -2546,6 +2557,8 @@ pub(super) fn review_state(app: &RvoxApp) -> StepState {
 pub(in crate::app) fn flush_draft(app: &mut RvoxApp) {
     draft::flush(app);
 }
+
+pub(super) use draft::{close_status, save_for_close};
 
 /// Dialogs.
 pub(in crate::app) fn windows(app: &mut RvoxApp, ctx: &egui::Context) {

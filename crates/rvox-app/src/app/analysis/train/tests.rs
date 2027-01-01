@@ -124,6 +124,29 @@ fn work_is_saved_to_the_project_and_read_back() {
 }
 
 #[test]
+fn a_failed_class_list_write_is_retried_after_labels_are_saved() {
+    let folder = tempfile::tempdir().unwrap();
+    let t = target(folder.path(), "scan_a");
+    let mut s = screen(Some(t.clone()));
+    let classes_path = files::classes_path(&t.labels);
+    std::fs::create_dir_all(&classes_path).unwrap();
+    three_strokes(&mut s);
+
+    let error = s.save().unwrap_err();
+    assert!(error.contains("class names"));
+    assert!(t.labels.is_file());
+    assert!(!s.labels_dirty && s.classes_dirty && s.samples_dirty);
+    assert!(!s.worker.is_saving());
+
+    std::fs::remove_dir(&classes_path).unwrap();
+    assert_eq!(s.save(), Ok(false));
+    assert!(!s.labels_dirty && !s.classes_dirty && !s.samples_dirty);
+    assert!(s.worker.finish().is_empty());
+    assert_eq!(files::read_classes(&classes_path).unwrap().unwrap().as_slice(), s.session.as_ref().unwrap().classes());
+    assert!(t.samples.is_file());
+}
+
+#[test]
 fn labels_of_another_size_are_never_written_over() {
     let folder = tempfile::tempdir().unwrap();
     let t = target(folder.path(), "scan_a");
