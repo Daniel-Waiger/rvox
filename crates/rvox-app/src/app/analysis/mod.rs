@@ -155,6 +155,23 @@ impl Analysis {
     pub fn classifier_name(&self) -> Option<&str> {
         self.classifier.as_ref().map(|(r, _)| r.name.as_str())
     }
+
+    pub(in crate::app) fn recovery_recipe(&self) -> (u64, Option<&rvox_count::recipe::Recipe>) {
+        self.recipe.recovery_editor()
+    }
+
+    pub(in crate::app) fn recover_recipe(&mut self, recipe: rvox_count::recipe::Recipe) {
+        self.recipe.seed(recipe);
+    }
+
+    pub(in crate::app) fn recovery_class(&self, classifier: &str) -> Option<&str> {
+        self.chosen_class(classifier)
+    }
+
+    pub(in crate::app) fn recover_class(&mut self, classifier: String, class: String) {
+        let folder = self.workspace.as_ref().map(|w| w.store().folder().to_path_buf());
+        self.session_classes.insert((folder, classifier), class);
+    }
 }
 
 /// The class that is counted when the user chose none for a classifier: the class named

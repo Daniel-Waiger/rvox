@@ -221,6 +221,35 @@ impl MeasureList {
     pub fn new() -> Self {
         Self::default()
     }
+
+    /// Validate completed measurements and their label/identifier bookkeeping on restore.
+    pub fn valid_for_volume(&self, volume: &Volume) -> bool {
+        use std::collections::{BTreeMap, BTreeSet};
+
+        let labels: BTreeMap<_, _> = self.label_slots.iter().map(|(label, slot)| (label_key(label), (label, slot))).collect();
+        let slots: BTreeSet<_> = self.label_slots.iter().map(|(_, slot)| slot).collect();
+        if self.next_id == u32::MAX || labels.len() != self.label_slots.len() || slots.len() != labels.len() || labels.contains_key("") {
+            return false;
+        }
+        let finite_position = |p: Position| [p.voxel, p.source_voxel, p.um].into_iter().flatten().all(f64::is_finite);
+        let mut last = 0;
+        for m in &self.items {
+            if m.id <= last || m.id > self.next_id || m.slice.index >= rvox_proc::slice_count(volume, m.slice.axis) {
+                return false;
+            }
+            last = m.id;
+            if !m.label.is_empty() && !labels.get(&label_key(&m.label)).is_some_and(|(label, _)| label.as_str() == m.label && clean_label(label) == m.label) {
+                return false;
+            }
+            if m.paths.iter().flatten().any(|p| !p.u.is_finite() || !p.v.is_finite())
+                || [m.length_um, m.area_um2, m.mean, m.sd, m.angle_deg].into_iter().flatten().any(|value| !value.is_finite())
+                || [Some(m.anchor), m.start, m.end].into_iter().flatten().any(|p| !finite_position(p))
+            {
+                return false;
+            }
+        }
+        true
+    }
     /// Append `m`, giving it the next free id (ids start at 1 and are never reused). Returns the id.
     pub fn push(&mut self, mut m: Measurement) -> u32 {
         self.next_id += 1;

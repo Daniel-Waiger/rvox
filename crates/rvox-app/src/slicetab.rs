@@ -10,6 +10,7 @@ use rvox_core::{Dims, Roi, Volume};
 use rvox_measure::{Draft, LabelSummary, MeasureList, MeasureOptions, Probe, SlicePoint, SliceRef, Tool, VoxelFrame, clean_label, groups_to_tsv, label_key, measure, probe, save_groups_csv, summarize, to_tsv};
 use rvox_proc::{Axis, slice_count};
 use egui::{Color32, Rect, Vec2, pos2, vec2};
+use serde::{Deserialize, Serialize};
 use rvox_ui_slice::{Crosshair, MeasureAction, MeasurePanelState, SliceViewOutput, SliceViewer};
 use std::path::PathBuf;
 
@@ -63,7 +64,7 @@ pub enum PanelEffect {
 }
 
 /// How the Slice tab shows the volume.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum Layout {
     /// One plane ([`SliceTab::plane`]) fills the view.
     #[default]
@@ -430,6 +431,19 @@ impl SliceTab {
         } else {
             None
         }
+    }
+
+    pub(crate) fn measurement_revision(&self) -> u64 {
+        self.rev
+    }
+
+    /// Install a completed list after the normal volume-change hook set the coordinate frame.
+    pub(crate) fn restore_measurements(&mut self, list: MeasureList, selected: Option<u32>) {
+        self.selected = selected.filter(|&id| list.get(id).is_some());
+        self.list = list;
+        self.highlight_label = None;
+        self.cancel_all_drafts();
+        self.touch();
     }
 
     /// While only the low-resolution preview is loaded, measuring is off.

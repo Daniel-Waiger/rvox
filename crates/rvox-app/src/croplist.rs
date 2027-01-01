@@ -4,13 +4,14 @@
 use crate::crophandles::{depth_of_box, shortest_edge};
 use rvox_core::glam::DVec3;
 use rvox_core::{ClipBox, CropRegion, CropShape, Volume};
+use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
 /// Changes that can be taken back.
 const UNDO_STEPS: usize = 50;
 
 /// What the 3-D picture shows of the voxels outside of the selected region.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum CropLook {
     #[default]
     All,

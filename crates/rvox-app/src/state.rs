@@ -47,6 +47,10 @@ pub struct ActiveLoad {
     pub started: Instant,
     /// Keep the current camera / window / transfer function (project open).
     pub keep_view: bool,
+    /// The options submitted with this particular load.
+    options: LoadOptions,
+    /// Recovery messages omit the source path, scan name and loader errors that may name either.
+    recovery: bool,
     pub got_volume: bool,
     pub got_preview: bool,
     /// The last words of the status line when the load is finished.
@@ -104,6 +108,8 @@ pub struct AppState {
     pub applied_time: f32,
 
     pub load: Option<ActiveLoad>,
+    /// Provenance of the installed full volume. Cleared as soon as another load is requested.
+    pub(crate) loaded_dataset: Option<(PathBuf, LoadOptions)>,
     /// The line of the run log for the load in progress.
     load_job: Option<rvox_session::Job>,
     pub status: Option<StatusMessage>,
@@ -153,6 +159,7 @@ impl AppState {
             timeline: TimelineState::default(),
             applied_time: 0.0,
             load: None,
+            loaded_dataset: None,
             status: None,
             history: Vec::new(),
             error_dialog: None,
@@ -299,7 +306,7 @@ impl AppState {
         }
         let note = whole_note(&set, dims, bytes_per_voxel);
         let whole = LoadOptions { decimation: Decimation::Fixed(1), roi: None, ..set };
-        self.start_load_with(path.to_path_buf(), false, whole);
+        self.start_load_with(path.to_path_buf(), false, whole, false);
         if let (Some(l), Some(text)) = (&mut self.load, &note) {
             l.note = Some(text.clone());
         }
@@ -311,21 +318,34 @@ impl AppState {
     /// Start loading `path`, cancelling any load in progress.
     pub fn start_load(&mut self, path: PathBuf, keep_view: bool) {
         let opts = self.effective_load_options();
-        self.start_load_with(path, keep_view, opts);
+        self.start_load_with(path, keep_view, opts, false);
     }
 
-    fn start_load_with(&mut self, path: PathBuf, keep_view: bool, opts: LoadOptions) {
+    /// Recreate the loaded sampling grid while retaining this machine's limits.
+    pub(crate) fn start_recovery_load(&mut self, path: PathBuf, step: u32, roi: Option<rvox_core::Roi>, quality: rvox_core::LoadQuality) {
+        let opts = LoadOptions { decimation: Decimation::Fixed(step), roi, quality, preview: false, ..self.effective_load_options() };
+        self.start_load_with(path, false, opts, true);
+    }
+
+    fn start_load_with(&mut self, path: PathBuf, keep_view: bool, opts: LoadOptions, recovery: bool) {
         if let Some(old) = self.load.take() {
             old.handle.cancel();
         }
         let cache = if opts.use_cache { self.ensure_cache() } else { None };
-        self.load_job = Some(rvox_session::Job::start(format!("load {} (max_dim {}, cache {})", path.display(), opts.max_dim, cache.is_some())));
-        let handle = rvox_loader::start_load(LoadSource::Path(path.clone()), opts, cache);
+        self.load_job = Some(if recovery {
+            rvox_session::Job::start("load recovered scan")
+        } else {
+            rvox_session::Job::start(format!("load {} (max_dim {}, cache {})", path.display(), opts.max_dim, cache.is_some()))
+        });
+        self.loaded_dataset = None;
+        let handle = rvox_loader::start_load(LoadSource::Path(path.clone()), opts.clone(), cache);
         self.load = Some(ActiveLoad {
             handle,
             path: path.clone(),
             started: Instant::now(),
             keep_view,
+            options: opts,
+            recovery,
             got_volume: false,
             got_preview: false,
             note: None,
@@ -334,7 +354,11 @@ impl AppState {
             Some(if path.is_dir() { path.clone() } else { path.parent().map(Path::to_path_buf).unwrap_or_else(|| path.clone()) });
         self.crops.switch_dataset(self.dataset_path.take(), Some(path.clone()));
         self.dataset_path = Some(path.clone());
-        self.info(format!("Opening {} ...", path.display()));
+        if recovery {
+            self.info("Opening recovered scan ...");
+        } else {
+            self.info(format!("Opening {} ...", path.display()));
+        }
     }
 
     /// Reload the current dataset (e.g. after changing the load options).
@@ -348,6 +372,9 @@ impl AppState {
     pub fn cancel_load(&mut self) {
         if let Some(l) = self.load.take() {
             l.handle.cancel();
+            if l.recovery {
+                self.crops.switch_dataset(self.dataset_path.take(), None);
+            }
             self.info("Loading cancelled.");
         }
     }
@@ -364,6 +391,7 @@ impl AppState {
 
     /// Apply one loader event (also used directly by tests).
     pub fn handle_event(&mut self, ev: LoadEvent) {
+        let recovery = self.load.as_ref().is_some_and(|l| l.recovery);
         match ev {
             LoadEvent::Started(info) => {
                 if let Some(why) = self.too_large(&info) {
@@ -372,13 +400,16 @@ impl AppState {
                     }
                     // Dropping the handle stops the loader.
                     self.load = None;
+                    if recovery {
+                        self.crops.switch_dataset(self.dataset_path.take(), None);
+                    }
                     self.warn(&why);
                     self.error_dialog = Some(why);
                     return;
                 }
                 self.info(format!(
                     "Loading {}: {} x {} x {} voxels, step {}{}",
-                    info.name,
+                    if recovery { "recovered scan" } else { info.name.as_str() },
                     info.target_dims.x,
                     info.target_dims.y,
                     info.target_dims.z,
@@ -396,13 +427,13 @@ impl AppState {
             }
             LoadEvent::Finished(loaded) => {
                 let loaded = *loaded;
-                let name = loaded.volume.meta.name.clone();
+                let name = if recovery { "recovered scan".to_owned() } else { loaded.volume.meta.name.clone() };
                 self.install_volume(loaded.volume, loaded.histogram, false);
                 self.time_to_preview = loaded.stats.time_to_preview.or(self.time_to_preview);
                 self.info(format!("Loaded {name}: {}", describe_stats(&loaded.stats)));
                 if let Some(v) = &self.volume {
                     let (d, sp) = (v.dims(), v.spacing_um());
-                    let at = self.dataset_path.as_ref().map(|p| p.display().to_string()).unwrap_or_default();
+                    let at = if recovery { name } else { self.dataset_path.as_ref().map(|p| p.display().to_string()).unwrap_or_default() };
                     log::info!(target: rvox_session::STEP, "dataset loaded: {at}, {} x {} x {} voxels of {:.3} x {:.3} x {:.3} um, {:.2} s", d.x, d.y, d.z, sp[0], sp[1], sp[2], loaded.stats.elapsed.as_secs_f64());
                 }
                 if let Some(j) = self.load_job.take() {
@@ -411,6 +442,7 @@ impl AppState {
                 self.load_stats = Some(loaded.stats);
                 self.load_info = Some(loaded.info);
                 if let Some(l) = self.load.take() {
+                    self.loaded_dataset = Some((l.path.clone(), l.options));
                     let p = self.dataset_path.clone().unwrap_or(l.path);
                     self.settings.add_recent(p);
                     self.save_settings();
@@ -420,6 +452,10 @@ impl AppState {
                 }
             }
             LoadEvent::Failed(msg) => {
+                if recovery {
+                    self.crops.switch_dataset(self.dataset_path.take(), None);
+                }
+                let msg = if recovery { "the recovery scan could not be loaded".to_owned() } else { msg };
                 if let Some(j) = self.load_job.take() {
                     j.failed(&msg);
                 }
@@ -432,6 +468,9 @@ impl AppState {
                 }
             }
             LoadEvent::Cancelled => {
+                if recovery {
+                    self.crops.switch_dataset(self.dataset_path.take(), None);
+                }
                 self.load = None;
                 drop(self.load_job.take());
                 self.info("Loading cancelled.");
@@ -469,6 +508,7 @@ impl AppState {
 
     /// Swap a (preview or full) volume in. First volume of a load fits the camera.
     pub fn install_volume(&mut self, volume: Volume, histogram: Histogram, preview: bool) {
+        self.loaded_dataset = None;
         let (keep_view, first) = match &mut self.load {
             Some(l) => {
                 let first = !l.got_volume;
@@ -590,19 +630,35 @@ impl AppState {
     }
 
     pub fn apply_project(&mut self, p: Project) {
-        self.tf = p.tf;
-        self.camera = p.camera;
-        self.render = p.render;
-        self.anim = p.animation;
-        self.timeline = TimelineState::default();
-        self.window_touched = true;
-        self.rebake();
+        let Project { dataset, regions, tf, camera, render, animation, .. } = p;
+        self.set_project_view(tf, camera, render, animation);
         self.sync_quality_from_render();
-        if let Some(ds) = p.dataset {
+        if let Some(ds) = dataset {
             self.settings.load_options = ds.load;
             self.start_load(ds.path, true);
         }
+        self.crops.replace(regions);
+    }
+
+    pub(crate) fn apply_recovered_view(&mut self, p: Project, time: f32, selected: Option<usize>) {
+        self.set_project_view(p.tf, p.camera, p.render, p.animation);
+        self.timeline.time = time.clamp(0.0, self.anim.duration());
+        self.timeline.selected = selected.filter(|&i| i < self.anim.keyframes.len());
+        self.applied_time = self.timeline.time;
         self.crops.replace(p.regions);
+        if let Some(volume) = &self.volume {
+            self.crops.volume_at(crate::croplist::corner_um(volume));
+        }
+    }
+
+    fn set_project_view(&mut self, tf: TransferFunction, camera: CameraState, render: RenderSettings, animation: Animation) {
+        self.tf = tf;
+        self.camera = camera;
+        self.render = render;
+        self.anim = animation;
+        self.timeline = TimelineState::default();
+        self.window_touched = true;
+        self.rebake();
         self.last_key = None;
     }
 
@@ -1031,7 +1087,7 @@ mod tests {
 
     fn fake_load(st: &mut AppState) {
         let h = rvox_loader::start_load(LoadSource::Path("nonexistent-dir-for-test".into()), LoadOptions::default(), None);
-        st.load = Some(ActiveLoad { handle: h, path: "d".into(), started: Instant::now(), keep_view: false, got_volume: false, got_preview: false, note: None });
+        st.load = Some(ActiveLoad { handle: h, path: "d".into(), started: Instant::now(), keep_view: false, options: LoadOptions::default(), recovery: false, got_volume: false, got_preview: false, note: None });
     }
 
     #[test]

@@ -104,6 +104,7 @@ enum Then {
     Use,
     /// Put it in force: the rule is the one of the project.
     Again,
+    Recover { only_inside: bool },
     Count,
 }
 
@@ -301,6 +302,13 @@ fn bars_of(h: &Histogram, volume: u64) -> Bars {
 }
 
 impl Screen {
+    pub(in crate::app) fn recovery_settings(&self) -> (Option<MaskRule>, bool, f64) {
+        if let Some(Job { rule, then: Then::Recover { only_inside }, .. }) = &self.job {
+            return (Some(*rule), *only_inside, self.ui.resolution_um);
+        }
+        (self.recipe_rule(), self.only_inside, self.ui.resolution_um)
+    }
+
     /// The voxels that train and get a class: those of the mask in force, when the switch of the
     /// step Train is on. `None`: all.
     pub(super) fn inside(&self) -> Option<Arc<BitMask>> {
@@ -515,6 +523,10 @@ fn act_with(app: &mut RvoxApp, ctx: &egui::Context, built: Arc<Built>, rule: Mas
         Then::Show => {}
         Then::Use => put_in_force(app, built, rule, true),
         Then::Again => put_in_force(app, built, rule, false),
+        Then::Recover { only_inside } => {
+            put_in_force(app, built, rule, false);
+            app.analysis.mask.set_only_inside(only_inside);
+        }
         Then::Count => super::count::start_mask_count(app, ctx, built.mask.clone(), rule.for_scan().text()),
     }
 }
@@ -641,6 +653,42 @@ fn make_again(app: &mut RvoxApp, ctx: &egui::Context) {
     start(app, ctx, run, key, Then::Again);
     if let Some(j) = app.analysis.mask.job.as_mut() {
         j.rule = stored;
+    }
+}
+
+/// Rebuild an already applied rule from the validated volume, without storing it in the project.
+pub(in crate::app) enum Recovery {
+    Applied,
+    Pending,
+    Unavailable,
+}
+
+pub(in crate::app) fn recover_settings(app: &mut RvoxApp, ctx: &egui::Context, stored: MaskRule, only_inside: bool, resolution_um: f64) -> Recovery {
+    let mut run = stored;
+    run.rule = stored.for_scan();
+    if !ready(app) || run.rule.check().is_err() {
+        return Recovery::Unavailable;
+    }
+    let Some(range) = range_of(app, &run.rule) else { return Recovery::Unavailable };
+    let Some(volume) = app.state.volume.as_ref() else { return Recovery::Unavailable };
+    let Ok(key) = Key::for_volume(&run.rule, range, volume) else { return Recovery::Unavailable };
+    let s = &mut app.analysis.mask;
+    s.stop();
+    s.ui = state_of(&run, &s.ui);
+    s.ui.resolution_um = resolution_um;
+    let then = Then::Recover { only_inside };
+    if let Some(built) = s.whole(&key).cloned() {
+        if built.kept <= 0.0 {
+            return Recovery::Unavailable;
+        }
+        act_with(app, ctx, built, stored, then);
+        Recovery::Applied
+    } else {
+        start(app, ctx, run, key, then);
+        if let Some(j) = app.analysis.mask.job.as_mut() {
+            j.rule = stored;
+        }
+        Recovery::Pending
     }
 }
 

@@ -539,6 +539,26 @@ pub(super) fn open_project_folder(app: &mut RvoxApp, folder: &Path) {
     }
 }
 
+/// Recovery reads an existing workspace without switching away from any active project or
+/// loading its latest classifier. The saved classifier version is verified independently.
+pub(in crate::app) fn attach_recovery_workspace(app: &mut RvoxApp, w: Workspace, scan: Option<(&str, &Path)>) -> bool {
+    if app.analysis.workspace.is_some() || !w.store().is_read_only() {
+        return false;
+    }
+    let a = &mut app.analysis;
+    a.project.started = true;
+    a.project.opening = scan.map(|(id, path)| (id.to_string(), path.to_path_buf()));
+    a.workspace = Some(w);
+    a.touch();
+    true
+}
+
+pub(in crate::app) fn install_recovery_classifier(app: &mut RvoxApp, pin: ClassifierRef, model: PixelClassifier) {
+    app.analysis.classifier = Some((pin, model));
+    sync_settings(app);
+    app.analysis.touch();
+}
+
 /// `RVOX_ANALYSIS_PROJECT` and `RVOX_ANALYSIS_ADD_SCAN`, see the top of this file.
 fn start_from_environment(app: &mut RvoxApp) {
     let Some(folder) = std::env::var_os("RVOX_ANALYSIS_PROJECT").filter(|v| !v.is_empty()) else { return };
