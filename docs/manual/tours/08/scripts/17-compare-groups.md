@@ -43,7 +43,7 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 | 18 | Highlight **p (Holm)**. | Use p (Holm), corrected for testing three pairs. | Three corrected values. | 8 |
 | 19 | Highlight the pair Narrow hairy and Sheet. | Corrected, no pair is below 0.05. (then) The groups are too small: one has two scans. | 0.0190 and 0.0571. | 10 |
 | 20 | Open **Advanced** of step 6. | Advanced shows where the numbers come from. (then) It names the classifier, the limits and the scans. | **Where the numbers come from**. | 12 |
-| 21 | Highlight **Export table...**. | Export table writes values, test and origin to a CSV. | The button. | 8 |
+| 21 | Highlight **Export table...**. | Export table writes values, test and origin to a CSV. | The button. | 6 |
 
 ## Closing card
 
