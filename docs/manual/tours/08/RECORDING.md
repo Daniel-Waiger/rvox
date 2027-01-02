@@ -9,6 +9,8 @@
    neutral name: the videos show it), `RVOX` and `OUT`. `make.sh` sets the other variables.
 3. Unset `RVOX_ANALYSIS_PROJECT` in your shell.
 4. Do a trial without `record`, with short waits and a `shot` before each caption. Look at the pictures.
+5. Record Tutorial 1 alone: its first window shows measured speeds of the graphics card. `make.sh` starts it as on a new
+   computer (`RVOX_SYSTEM_CHECK=first`), with a cache in the work folder.
 
 ## Order and states
 

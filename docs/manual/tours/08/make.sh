@@ -13,8 +13,8 @@
 #                       the project states after tutorials 7, 9, 14, 15 and 17 (OUT/projects) and
 #                       the finished recordings (OUT/masters). These are 25 to 60 MB each: never put
 #                       them into the repository. shrink.sh makes the small copies for it.
-#   RVOX_TUTORIAL_WORK  folder for the projects and exports; required for tutorials 2, 4,
-#                       7 to 15, 17 and 18. The videos show this path: use a short name without
+#   RVOX_TUTORIAL_WORK  folder for the projects and exports; required for tutorials 1, 2,
+#                       4, 5, 7 to 15, 17 and 18. The videos show this path: use a short name without
 #                       a user name, for example P:/tutorial. Its particle_study.rvoxproj and
 #                       the folders export, substacks and report are written again.
 #
@@ -74,15 +74,23 @@ empty_folder() {                          # $1 = its name
 }
 
 # The variables and the project of one tutorial. It runs in a subshell of record().
-# Tutorials 1, 3, 5, 6 and 16 need nothing but the example data.
+# Tutorials 3, 6 and 16 need nothing but the example data. The files of tutorial 5 and the cache
+# of tutorial 1 go into the work folder.
 prepare() {
   case "$1" in
-    02-*|04-*|07-*|08-*|09-*|10-*|11-*|12-*|13-*|14-*|15-*|17-*|18-*)
+    01-*|02-*|04-*|05-*|07-*|08-*|09-*|10-*|11-*|12-*|13-*|14-*|15-*|17-*|18-*)
       : "${RVOX_TUTORIAL_WORK:?set RVOX_TUTORIAL_WORK to a folder with a neutral name}"
       export RVOX_TOUR_WORK="$RVOX_TUTORIAL_WORK"
       mkdir -p "$RVOX_TUTORIAL_WORK" ;;
   esac
   case "$1" in
+    01-*)   # a first start: the system check, with a cache of its own
+      empty_folder cache
+      export RVOX_SYSTEM_CHECK=first RVOX_CACHE_DIR="$RVOX_TUTORIAL_WORK/cache"
+      export RVOX_OPEN_FOLDER="$RVOX_TUTORIAL_DATA/specimen_01" ;;
+    05-*)
+      empty_folder movie
+      export RVOX_MOVIE_EXPORT="$RVOX_TUTORIAL_WORK/movie/my_movie.mp4" ;;
     02-*)
       empty_folder report
       export RVOX_REPORT_DIR="$RVOX_TUTORIAL_WORK/report" ;;
