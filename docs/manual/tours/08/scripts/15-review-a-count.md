@@ -25,13 +25,13 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 |---|---|---|---|---|
 | 1 | Before the recording: **All scans**, 12 rows. | One region is counted. Nine more were added, 12 in all. | One count, the others empty. | 9 |
 | 2 | **Run on all 12...**, **Run**. | Click Run on all, then Run. (then) The program counts scan after scan and saves each result. | A progress line, then the end. | 23 |
-| 3 | Point down the column **Count**. | All use the same classifier and the same limits. | Eleven new numbers. | 7 |
+| 3 | Point down the column **Count**. | All use the same classifier and the same limits. (then) The clump estimate is off, so each number counts objects. | Eleven new numbers. | 13 |
 | 4 | Read the warnings, **Close**. | Warnings name scans with other grey values. Check them. (then) The classifier never learned from a sheet. We count them to show the steps. | The lines about grey values. | 15 |
 | 5 | Click `specimen_03`, step **5 Review**. | Open the first region, then step 5, Review. (then) It lists 19 objects close to a limit, the least certain first. | The queue with 19 objects. | 12 |
-| 6 | Click the first row, look at a slice, click **It is one**. | Click the first one. A limit rejected it, because it is long. (then) On the slice it is one bright particle. Click It is one. | A bright, long particle on a hair. | 18 |
-| 7 | Press `A` two times. | Press A when the program is right, for a particle or for debris. | The queue gets shorter. | 6 |
-| 8 | Press `R`. | This one is a part of the wall, not a particle. Press R to reject it. | One particle fewer. | 5 |
-| 9 | **It is one**, `A`, `A`, **It is one**, `A`, `R`, nine times `A`. | Another long one: It is one. Then go on in the same way. (then) This one is a little too small for the limit, but it is a clear particle. (then) Do two particles touch in one object? Then type 2 and click It is 2. | **Nothing to review.** | 26 |
+| 6 | Click the first row, look at a slice, click **It is one**. | Click the first one. A limit rejected it, because it is long. (then) On the slice it is one bright particle. Click It is one. | A bright, long particle on a hair. | 22 |
+| 7 | Press `A` two times. | Press A when the program is right, for a particle or for debris. | The queue gets shorter. | 10 |
+| 8 | Press `R`. | This is a part of the wall, not a particle. Press R to reject it. | One particle fewer. | 9 |
+| 9 | **It is one**, `A`, `A`, **It is one**, `A`, `R`, nine times `A`. | Another long one: It is one. Then go on in the same way. (then) This one is a little too small, but it is a clear particle. (then) Two particles touch in one object? Type 2 and click It is 2. | **Nothing to review.** | 30 |
 | 10 | Step **4 Count**, **Save result**. | Back in Count, the number includes our decisions: 49. | The count after the review. | 14 |
 | 11 | No action. | Now 41 of the 42 marked particles are in the count. | No change. | 6 |
 | 12 | Set the view again (not in the video), point at a missed particle. | Here is one that is missing. (then) It is long, a limit rejects it, the program is sure. | A grey object. | 10 |
