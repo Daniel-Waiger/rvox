@@ -46,7 +46,7 @@ mod rng;
 mod train;
 mod validate;
 
-pub use io::{load_classifier, save_classifier};
+pub use io::{load_classifier, save_classifier, validate_classifier};
 pub use predict::{classify_blocks, predict_blocks, predict_row};
 pub use train::{MAX_CLASSES, MAX_SAMPLES, TrainOptions, TrainedForest, TrainingSet, train};
 pub use validate::{LEAF_SUM_TOLERANCE, validate};

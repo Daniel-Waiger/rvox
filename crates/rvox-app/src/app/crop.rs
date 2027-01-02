@@ -12,6 +12,7 @@
 
 mod paint;
 mod save;
+pub(super) use save::free_memory;
 
 use super::{RvoxApp, analysis, v2};
 use crate::crophandles::{self, Drag, Handle, View, align_to_view, region_from_outline, shortest_edge};
@@ -79,6 +80,10 @@ pub(super) struct Screen {
 /// The user draws an outline: the left button belongs to it.
 pub(super) fn is_drawing(app: &RvoxApp) -> bool {
     app.crop.drawing.is_some()
+}
+
+pub(super) fn is_saving(app: &RvoxApp) -> bool {
+    app.crop.job.is_some() || app.crop.folder.is_some()
 }
 
 /// Stop the outline that is being drawn; no region changes.

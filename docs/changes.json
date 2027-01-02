@@ -2,13 +2,13 @@
   "versions": [
     {
       "version": "0.4.0",
-      "date": "2026-12-29",
+      "date": "2026-12-30",
       "items": [
         {
-          "title": "The check says what the neighbours changed",
+          "title": "Check where smoothing or a second pass changed a class",
           "text": [
             "Step 3, Check: how many voxels Smooth the result or Second pass changed, and which classes.",
-            "It warns when the check covers none of them, tints them on the slices, and leads to the brush.",
+            "Use Show changed voxels to see the changes. Use Paint here to add missing examples.",
             "It also names a class that was painted only far from the others. Results keep the changed share."
           ]
         },

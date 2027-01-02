@@ -24,11 +24,11 @@ const GPU_TILE_SIDE: u32 = 192;
 const BATCH_BYTES: u128 = 256 << 20;
 /// Tile side of [`classify_volume`](crate::classify_volume) on the graphics card: one step
 /// of the progress bar.
-const GPU_RUN_SIDE: u32 = 128;
+pub(crate) const GPU_RUN_SIDE: u32 = 128;
 /// Largest tile side of a second pass on the graphics card. The first pass is made for the voxels
 /// up to 28 around a tile too, so small tiles make the same voxels several times: with a side of
 /// 128 it is `(184 / 128)^3 = 3` times the work, with 256 1.8 times.
-const GPU_SECOND_SIDE: u32 = 256;
+pub(crate) const GPU_SECOND_SIDE: u32 = 256;
 /// Largest sum of the big buffers of one tile of a second pass, in bytes.
 const SECOND_BYTES: u128 = 3 << 30;
 /// A tile that a card cannot make is tried again in parts while a side is longer than this.
@@ -272,9 +272,14 @@ impl Predictor {
     }
 
     /// The classes of `region` with a mask: with smoothing or a second pass the voxels outside it
-    /// do not vote and get no class. Without them the mask changes nothing here; the caller cuts.
+    /// do not vote. Labels outside the mask are always zero. Uncertainty is only defined
+    /// for voxels that have a label.
     pub fn classify_inside(&self, volume: &Volume, region: VoxelBox, mask: Option<&BitMask>, cancel: &CancelToken) -> Result<Prediction> {
-        self.run_inside(volume, region, mask, cancel, region.voxels() <= UNCERTAINTY_MAX_VOXELS)
+        let mut result = self.run_inside(volume, region, mask, cancel, region.voxels() <= UNCERTAINTY_MAX_VOXELS)?;
+        if let Some(m) = mask {
+            m.clear_outside(region, &mut result.labels.data)?;
+        }
+        Ok(result)
     }
 
     /// Classes of the voxels of `region` (inside the volume). Tiles inside as the limits need.
@@ -394,6 +399,9 @@ impl Predictor {
         cancel.check()?;
         let dims = volume.dims().as_array();
         let inside = (0..3).all(|a| region.origin[a].checked_add(region.size[a]).is_some_and(|end| end <= dims[a]));
+        if mask.is_some_and(|m| m.dims() != volume.dims()) {
+            return Err(Error::invalid("the mask and the volume have different sizes"));
+        }
         if !inside {
             return Err(Error::invalid(format!("region {region:?} is outside the volume {dims:?}")));
         }
@@ -401,28 +409,29 @@ impl Predictor {
             return Ok(Prediction { labels: Block::new(region.size), uncertainty: None, first: None, changes: None, used_gpu: false });
         }
         if let Some(groups) = &self.groups {
-            return self.run_groups(groups, volume, region, cancel);
+            return self.run_groups(groups, volume, region, mask, cancel);
         }
         if self.uses_neighbours() {
             return self.run_voted(volume, region, mask, cancel);
         }
         if let Some(gpu) = &self.gpu {
-            match self.run_gpu(gpu, volume, region, cancel, gpu_uncertainty) {
+            match self.run_gpu(gpu, volume, region, mask, cancel, gpu_uncertainty) {
                 Ok(p) => return Ok(p),
                 Err(Error::Cancelled) => return Err(Error::Cancelled),
                 // Any other error: do the whole call again on the processor.
                 Err(e) => self.fell_back(&e),
             }
         }
-        self.run_cpu(volume, region, cancel)
+        self.run_cpu(volume, region, mask, cancel)
     }
 
     /// The group of each voxel of `region`.
-    fn run_groups(&self, groups: &Centres, volume: &Volume, region: VoxelBox, cancel: &CancelToken) -> Result<Prediction> {
+    fn run_groups(&self, groups: &Centres, volume: &Volume, region: VoxelBox, mask: Option<&BitMask>, cancel: &CancelToken) -> Result<Prediction> {
         let mut labels: BlockU8 = Block::new(region.size);
         let limit = self.tile_limit.unwrap_or(u32::MAX);
         if let (Some(gpu), Some(card)) = (&self.gpu, self.cards().first()) {
             let tiles = plan_tiles(region, GPU_TILE_SIDE.min(limit), |t| self.fits(gpu, t)).unwrap_or_default();
+            let tiles = masked_boxes(tiles, mask, cancel)?;
             let done = batches(&tiles, |t| self.label_cost(t)).into_iter().try_for_each(|tiles| {
                 tiles.iter().try_for_each(|&tile| self.check_memory(tile))?;
                 card.labels(volume, tiles, &self.set, self.window, cancel, |tile, of| paste(&mut labels, region, tile, &of.data))
@@ -436,6 +445,7 @@ impl Predictor {
         }
         let fits = |t: [u32; 3]| rvox_features::largest_input(&self.set, t) <= CPU_MAX_INPUT_VOXELS;
         let tiles = plan_tiles(region, CPU_TILE_SIDE.min(limit), fits).ok_or_else(|| Error::invalid("the largest feature scale is too large, choose smaller scales"))?;
+        let tiles = masked_boxes(tiles, mask, cancel)?;
         for tile in tiles {
             cancel.check()?;
             let features = rvox_features::compute_region(volume, tile, &self.set, self.window, cancel)?;
@@ -493,6 +503,7 @@ impl Predictor {
         gpu: &GpuParts,
         volume: &Volume,
         region: VoxelBox,
+        mask: Option<&BitMask>,
         cancel: &CancelToken,
         with_uncertainty: bool,
     ) -> Result<Prediction> {
@@ -501,6 +512,7 @@ impl Predictor {
         let side = GPU_TILE_SIDE.min(self.tile_limit.unwrap_or(u32::MAX));
         let tiles = plan_tiles(region, side, fits)
             .ok_or_else(|| Error::Gpu("the buffer limits of this device are too small for one tile".into()))?;
+        let tiles = masked_boxes(tiles, mask, cancel)?;
 
         let mut labels: BlockU8 = Block::new(region.size);
         let mut unsure: Option<BlockF32> = with_uncertainty.then(|| Block::new(region.size));
@@ -627,6 +639,7 @@ impl Predictor {
         };
         let tiles = plan_tiles(region, side, fits)
             .ok_or_else(|| Error::invalid("the largest feature scale is too large, choose smaller scales"))?;
+        let tiles = masked_boxes(tiles, mask, cancel)?;
         let mut labels: BlockU8 = Block::new(region.size);
         let mut first: BlockU8 = Block::new(region.size);
         let mut unsure: BlockF32 = Block::new(region.size);
@@ -724,7 +737,7 @@ impl Predictor {
                 Err(e) => self.fell_back(&e),
             }
         }
-        boxes.iter().try_for_each(|&at| cut(at, self.run_cpu(volume, at, cancel)?.labels.data))
+        boxes.iter().try_for_each(|&at| cut(at, self.run_cpu(volume, at, mask, cancel)?.labels.data))
     }
 
     /// The votes of the last pass for the voxels of `at`, on the processor.
@@ -779,11 +792,12 @@ impl Predictor {
         Some(made.map(|()| votes))
     }
 
-    fn run_cpu(&self, volume: &Volume, region: VoxelBox, cancel: &CancelToken) -> Result<Prediction> {
+    fn run_cpu(&self, volume: &Volume, region: VoxelBox, mask: Option<&BitMask>, cancel: &CancelToken) -> Result<Prediction> {
         let fits = |t: [u32; 3]| rvox_features::largest_input(&self.set, t) <= CPU_MAX_INPUT_VOXELS;
         let side = CPU_TILE_SIDE.min(self.tile_limit.unwrap_or(u32::MAX));
         let tiles = plan_tiles(region, side, fits)
             .ok_or_else(|| Error::invalid("the largest feature scale is too large, choose smaller scales"))?;
+        let tiles = masked_boxes(tiles, mask, cancel)?;
 
         let mut labels: BlockU8 = Block::new(region.size);
         let mut unsure: BlockF32 = Block::new(region.size);
@@ -816,6 +830,15 @@ fn batches(tiles: &[VoxelBox], cost: impl Fn(VoxelBox) -> u128) -> Vec<&[VoxelBo
         out.push(&tiles[from..]);
     }
     out
+}
+
+/// Shrink output boxes only. Feature and neighbourhood readers still see the original
+/// volume and mask, so a boundary voxel keeps its full context.
+fn masked_boxes(tiles: Vec<VoxelBox>, mask: Option<&BitMask>, cancel: &CancelToken) -> Result<Vec<VoxelBox>> {
+    match mask {
+        Some(m) => crate::scan::crop_masked_tiles(tiles, m, cancel),
+        None => Ok(tiles),
+    }
 }
 
 /// Cut `region` into tiles of at most `side` voxels per axis that all pass `fits`. The
@@ -891,6 +914,29 @@ fn uncertainty(probs: &[f32], voxels: usize, classes: usize) -> Vec<f32> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn training_keeps_own_votes_outside_the_neighbour_mask() {
+        use crate::synthetic as training_example;
+        use rvox_render::{BackendPref, GpuContext};
+        let Ok(g) = GpuContext::new_headless(BackendPref::Auto) else { return };
+        let features = training_example::features(false, 1);
+        let c = training_example::classifier(&features, 60, 3000, 10);
+        let p = Predictor::new(&c, &Compute::gpu(&g.device, &g.queue), IntensityWindow::default()).unwrap();
+        let card = p.cards().first().unwrap();
+        let dims = Dims::new(20, 19, 18);
+        let v = training_example::scan(dims, 60, false);
+        let at = VoxelBox::new([5, 6, 7], [3, 2, 2]);
+        let empty = BitMask::new(dims);
+        let context = SecondPass::new_context(features.neighbourhood);
+        let cancel = CancelToken::new();
+        let run = |m| card.context(&v, at, &features, IntensityWindow::default(), &context, m, &cancel).unwrap();
+        let (plain, masked) = (run(None), run(Some(&empty)));
+        assert!(plain.iter().step_by(context.channels() + 1).any(|b| b.data.iter().any(|v| *v > 0.0)));
+        for i in (0..plain.len()).step_by(context.channels() + 1) {
+            assert_eq!(plain[i].data, masked[i].data);
+        }
+    }
+
     use super::*;
 
     #[test]

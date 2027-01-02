@@ -2,6 +2,8 @@
 
 This chapter has 18 written tutorials, one for each video. Tutorials 1 to 6 show the viewer. Tutorials 7 to 17 are one course about the analysis, and Tutorial 18 is about updates, sharing and speed.
 
+The videos show RVox 0.4.0.
+
 In this chapter:
 [The 18 tutorials](#tutorial.list) -
 [Before you start](#before-you-start) -
@@ -27,8 +29,6 @@ In this chapter:
 
 <a id="tutorial.list"></a>
 ## The 18 tutorials
-
-The videos show RVox 0.4.0.
 
 | No. | Tutorial | Video | Example data | Do first |
 |---|---|---|---|---|

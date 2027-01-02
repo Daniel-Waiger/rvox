@@ -292,18 +292,18 @@ cargo build --release
         <li>The manual and the tooltips were made with one example scan. The video tutorials use two other scans and 12 regions of one specimen.</li>
       </ul>
 
-      <h3>Analysis tools, new in 0.2.0: not checked</h3>
+      <h3>Analysis tests and limits</h3>
       <ul class="ticks">
-        <li>No real graphics card, no DirectX 12, no Windows. They ran on Linux with a software graphics driver.</li>
-        <li>No real scans, only synthetic ones. Speed and memory use are not measured, and tiles larger than the test volumes were not run.</li>
-        <li>The file dialogs of the system.</li>
-        <li>Two programs that work on one project. The program does not lock the project.</li>
+        <li>Tests on Windows included reduced copies of real scans on NVIDIA graphics cards.</li>
+        <li>The count tests on real scans covered bright objects. Test other contrasts and resolutions on your data.</li>
+        <li>The analysis tests do not cover the system file dialogs.</li>
+        <li>A project lock lets a second user open the project read-only. Delayed file synchronisation can interfere with the lock.</li>
         <li>Check some counts by hand before you use the numbers.</li>
       </ul>
 
       <h3>Analysis tools: how they behave</h3>
       <ul class="ticks">
-        <li>All scans of one project must have the same grey scale: reconstruct them with the same settings. The program does not check this.</li>
+        <li>All scans of one project must have the same grey scale: reconstruct them with the same settings. RVox warns about differences but does not correct them.</li>
         <li>A count of a scan that was loaded with a decimation above 1 is not reliable.</li>
         <li>Paint the border of the specimen too when you train. With labels in the middle only, the border can be classed as particle.</li>
         <li>The out-of-bag accuracy of a classifier is optimistic for voxel labels. A scan that was not used for training is the honest test.</li>
@@ -313,25 +313,21 @@ cargo build --release
         <li>A whole scan on the processor is very slow. Use a computer with a graphics card.</li>
         <li>Small groups limit the p-value: 3 against 3 cannot go below 0.1.</li>
         <li>A classifier must be saved before it can count, and it needs a project. You can pick objects without a project.</li>
-        <li>With a classifier in use, the <b>Compare</b> tab leaves out scans that have only a picked count.</li>
+        <li>With a classifier in use, the <b>Compare</b> step leaves out scans that have only a picked count.</li>
         <li><b>Find all like these</b> searches the whole scan, also the parts that the clipping box hides.</li>
-        <li>During <b>Run on all</b>, the step Train can still train. Picks that are not saved on a scan of the run are lost when its turn comes.</li>
-        <li>You cannot rename or remove a group or a factor. There is no control for the shape rules.</li>
+        <li><b>Run on all</b> uses the same size limits for all scans. Check the warnings for each scan after the run.</li>
+        <li>Shape limits use sphericity and elongation. They cannot separate every pair of shapes.</li>
         <li>There are no regions of a specimen: the column <b>Region</b> is empty. RVox does not export a volume that gives each object its own number.</li>
       </ul>
 
-      <h3>Light, new in 0.2.0</h3>
+      <h3>Light</h3>
       <ul class="ticks">
-        <li>Tested on a software graphics driver only. In the project notes, the light panel, the light ball and the drag with <kbd>L</kbd> were never seen on a screen.</li>
-        <li>The light in keyframes and in exported movies was not seen on a screen.</li>
         <li>A turntable, and a keyframe of an older project file, store no light and leave it as it is.</li>
       </ul>
 
-      <h3>Software updates, new in 0.2.0: not checked</h3>
+      <h3>Software updates</h3>
       <ul class="ticks">
-        <li>The update window was never seen on a screen.</li>
-        <li>Nothing was checked on Windows: the exchange of a running <code>rvox.exe</code>, the certificate store, the proxy of a facility, antivirus software.</li>
-        <li>When the project notes were written, the script that packages the download had only been compiled and tried without a build.</li>
+        <li>Local proxy settings and antivirus software can affect a download. Keep a copy of the previous version.</li>
         <li>There is no code signature. A download is accepted when its size and SHA-256 checksum match the release list. Trust rests on the secure connection to GitHub and on the GitHub account of the owner.</li>
         <li>Versions before 0.2.0 cannot update themselves. RVox keeps one earlier version. Updates from inside the program are for the Windows download only.</li>
         <li>The automatic build of the download runs no tests.</li>

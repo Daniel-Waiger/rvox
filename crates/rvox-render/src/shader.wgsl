@@ -21,7 +21,7 @@ struct U {
     p1: vec4<f32>,        // win_lo, win_inv_range, lut_len, max_steps
     p2: vec4<u32>,        // mode, jitter, lighting, srgb_target
     p3: vec4<u32>,        // width, height, linear_sampling, flags (1 plane, 2 has volume)
-    ov: vec4<f32>,        // x = overlay opacity, y = 1: leave out voxels without a drawn label, z = overlay reduction
+    ov: vec4<f32>,        // x = overlay opacity, y = 1: leave out voxels without a drawn label, z = overlay reduction, w = packed mask
     crop_x: vec4<f32>,    // three rows: volume coordinates to the unit frame of the crop region
     crop_y: vec4<f32>,
     crop_z: vec4<f32>,
@@ -166,15 +166,27 @@ fn shade(base: vec3<f32>, p: vec3<f32>, dir: vec3<f32>) -> vec3<f32> {
 // labels are never mixed. Example: 64 voxels, p.x = 0.74 gives floor(47.36) = voxel 47.
 // No label, or a label without a colour, gives alpha 0.
 fn label_color(p: vec3<f32>) -> vec4<f32> {
-    let n = vec3<i32>(textureDimensions(ovl));
-    var i = clamp(vec3<i32>(floor(p * vec3<f32>(n))), vec3<i32>(0), n - vec3<i32>(1));
-    // A reduced overlay: one texel for u.ov.z voxels per axis, counted from voxel 0. The last
-    // block of an axis can be smaller, so the place is found from the voxel, not from p * n.
-    if u.ov.z > 1.5 {
-        let voxel = vec3<i32>(floor(p / u.inv_dims.xyz));
-        i = clamp(voxel / vec3<i32>(i32(u.ov.z)), vec3<i32>(0), n - vec3<i32>(1));
+    let packed = u.ov.w > 0.5;
+    let factor = i32(u.ov.z);
+    var n = vec3<i32>(textureDimensions(ovl));
+    if packed {
+        // The final byte can contain fewer than eight voxels.
+        let width = i32(round(1.0 / u.inv_dims.x));
+        n.x = (width - 1) / factor + 1;
     }
-    let k = textureLoad(ovl, i, 0).r;
+    var i = vec3<i32>(floor(p * vec3<f32>(n)));
+    // Anchor reduced blocks to the original voxel grid. The last block can be smaller.
+    if factor > 1 {
+        i = vec3<i32>(floor(p / u.inv_dims.xyz)) / vec3<i32>(factor);
+    }
+    i = clamp(i, vec3<i32>(0), n - vec3<i32>(1));
+    var k: u32;
+    if packed {
+        let texel = textureLoad(ovl, vec3<i32>(i.x / 8, i.y, i.z), 0).r;
+        k = (texel >> u32(i.x % 8)) & 1u;
+    } else {
+        k = textureLoad(ovl, i, 0).r;
+    }
     return textureLoad(ovl_colors, vec2<i32>(i32(k), 0), 0); // texel 0 is transparent
 }
 

@@ -16,8 +16,9 @@
 //!   lock.alive-<token>               held open by that program (see `ProjectStore::lock`)
 //!   labels/<dataset id>.rvlbl        training labels (written elsewhere; path only)
 //!   classifiers/<name>-v<version>.json
-//!   results/<dataset id>/<name>-v<version>/labels.rvseg, objects.csv, provenance.json
-//!   results/<dataset id>/picks/      the same files for objects the user picked
+//!   recipes/<name>.rvoxrecipe.json    named recipe presets
+//!   results/<dataset id>/saved-<token>/objects.csv, summary.json, provenance.json
+//!   results/<dataset id>/saved-<token>/labels.rvseg (when written by this result)
 //! ```
 //!
 //! ## Usage
@@ -37,22 +38,19 @@
 //! store.save()?;
 //! // Training: labels go to `store.labels_path(&id)`, the classifier to
 //! // `store.add_classifier(&c)`. Results:
-//! //   let r = store.begin_result(&id, &classifier_ref, rules_text)?;
-//! //   write r.labels_file and r.objects_file (see `store.resolve_file`);
-//! //   store.commit_result(r)?;
-//! //   store.save()?;
+//! //   let mut pending = store.stage_result(&id)?;
+//! //   write labels.rvseg, objects.csv and summary.json into its staging directory;
+//! //   store.publish_result(&mut pending, source, rules, review, labels)?;
 //! # Ok(()) }
 //! ```
 //!
-//! Objects that the user picked, with no classifier, are stored in the same way with
-//! [`ProjectStore::begin_pick_result`] (classifier name [`PICKS_NAME`], version 0).
-//! The objects of a mask, counted without a classifier, go through
-//! [`ProjectStore::begin_mask_result`] (name [`MASK_NAME`], version 0).
+//! Legacy projects can also refer to `results/<dataset id>/<name>-v<version>/`,
+//! `results/<dataset id>/picks/` and `results/<dataset id>/mask/`.
 //!
 //! ## Rules
-//! * Nothing changes on disk in `project.json` until [`ProjectStore::save`]. Classifier
-//!   files and `provenance.json` are written at once.
-//! * All writes are atomic (temporary file in the same folder, then rename).
+//! * [`ProjectStore::publish_result`] saves the project after its result files are complete.
+//!   Call [`ProjectStore::save`] to persist other edits. Classifier files are written at once.
+//! * File updates are atomic. Presets are published with a new name for every save.
 //! * A project file can come from someone else. Dataset ids and stored file paths that
 //!   could leave the project folder make [`ProjectStore::open`] refuse the file.
 //!   Dataset *source* paths may point anywhere: they are only read.
@@ -67,15 +65,16 @@ mod drafts;
 mod files;
 mod fingerprint;
 mod lock;
+mod presets;
 mod results;
 mod store;
 mod time;
 
 pub use datasets::SourceStatus;
-pub use files::{hash_text, safe_id};
+pub use files::{hash_reader, hash_text, safe_id};
 pub use fingerprint::fingerprint;
 pub use lock::LockInfo;
-pub use results::{MASK_NAME, PICKS_NAME, ResultStatus, StaleReason, with_mask};
+pub use results::{MASK_NAME, PICKS_NAME, PendingResult, ResultLabels, ResultSource, ResultStatus, StaleReason, with_mask};
 pub use store::ProjectStore;
 pub use time::{now_rfc3339, rfc3339_from_unix};
 

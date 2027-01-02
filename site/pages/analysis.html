@@ -7,10 +7,10 @@ head: <link rel="stylesheet" href="assets/features.css">
 ---
 <div class="wrap page-head">
   <div class="stack">
-    <p class="eyebrow">Analysis <span class="badge">new in 0.2.0</span></p>
+    <p class="eyebrow">Analysis <span class="badge">0.4.0</span></p>
     <h1>Count the objects. Compare the groups.</h1>
     <p class="lede">A project holds many scans in groups. You teach a classifier with a brush, count the objects in each scan, check the doubtful ones and compare the groups.</p>
-    <p class="callout caution"><b>LIMIT</b>These tools were tested with synthetic scans and a software graphics driver only. They were not tested on real scans, on a real graphics card or on Windows. Check some counts by hand before you use the numbers. The scans of one project need the same grey scale. <a href="#limits">Read all limits</a>.</p>
+    <p class="callout caution"><b>LIMIT</b>Check some counts by hand before you use the numbers. The scans of one project need the same grey scale. <a href="#limits">Read all limits</a>.</p>
     <p class="btns">
       <a class="more" href="#project">Project</a>
       <a class="more" href="#train">2 Train</a>
@@ -55,20 +55,50 @@ head: <link rel="stylesheet" href="assets/features.css">
   </div>
 </section>
 
+<section class="wrap band" id="mask">
+  <div class="stack-l">
+    <div class="stack">
+      <p class="eyebrow">Step 1 / Mask</p>
+      <h2>Keep part of the scan by grey value.</h2>
+      <p class="measure">Move the threshold and check the blue area on several slices. You can count the objects in that area directly or use the mask to limit the classifier. Skip this step to work on the whole scan.</p>
+    </div>
+    <figure>
+      <a href="{{root}}manual/img/09/mask.png"><img src="{{root}}manual/img/09/mask.png" loading="lazy" alt="The blue tint shows which voxels the mask keeps."></a>
+      <figcaption>The blue tint shows which voxels the mask keeps.</figcaption>
+    </figure>
+    <a class="more" href="{{root}}manual/09-analysis.html#analysis.mask">Read the manual for this step</a>
+  </div>
+</section>
+
 <section class="wrap band" id="train">
   <div class="stack-l">
     <div class="stack">
       <p class="eyebrow">Step 2 / Train</p>
       <h2>Train a classifier with a brush.</h2>
-      <p class="measure">On the <b>Analysis</b> tab, open the step <b>Train</b> and turn on <b>Paint</b>. Drag over some particles, some of the specimen and some background. RVox learns from these strokes (a random forest on image features) and colours the slice. Paint more where it is wrong.</p>
+      <p class="measure">Try <a href="{{root}}manual/09-analysis.html#propose">Propose classes</a> to find groups with similar grey values and textures. Check each group before you use it. To start by hand, turn on <b>Paint</b> in <b>Train</b>. Drag over some particles, some of the specimen and some background. RVox learns from these strokes (a random forest on image features) and colours the slice. Paint more where it is wrong.</p>
       <p class="measure">It runs on the graphics card, or on the processor when there is none. The <b>Uncertainty</b> overlay shows where to paint next. The check that the program shows while you train is optimistic, so also look at the count of a scan that you did not paint.</p>
-      <p class="callout caution"><b>SAVE</b>Only a saved classifier can count. Click <b>Save as new version</b> first. The program saves painted voxels by itself, but not the classifier. Without a project you cannot save it.</p>
+      <p class="callout caution"><b>SAVE</b>To count with a classifier, save it in a project. Click <b>Save as new version</b> first. The program saves painted voxels by itself, but not the classifier. Without a project you cannot save it.</p>
     </div>
     <figure>
       <a href="{{root}}manual/img/09/train.png"><img src="{{root}}manual/img/09/train.png" width="1400" height="788" loading="lazy" alt="A slice coloured in three classes, next to the step Train"></a>
       <figcaption>Three classes after some strokes on a synthetic demo scan. Strong colours are painted voxels, light colours are the prediction. Select the picture to see it at full size.</figcaption>
     </figure>
     <a class="more" href="{{root}}manual/09-analysis.html#train">Manual: train a classifier</a>
+  </div>
+</section>
+
+<section class="wrap band" id="check">
+  <div class="stack-l">
+    <div class="stack">
+      <p class="eyebrow">Step 3 / Check</p>
+      <h2>Where did the prediction change?</h2>
+      <p class="measure">With <b>Smooth the result</b> or <b>Second pass</b> on, a high score can miss changes between your strokes. Click <b>Show changed voxels</b>. If a gap has the wrong class, click <b>Paint here</b> and paint examples in the gap. Check the result again.</p>
+    </div>
+    <figure>
+      <a href="{{root}}manual/img/09/check-changed.png"><img src="{{root}}manual/img/09/check-changed.png" loading="lazy" alt="Left, the second pass fills the gaps. Right, four more strokes teach the classifier to keep the gaps."></a>
+      <figcaption>Left, the second pass fills the gaps. Right, four more strokes teach the classifier to keep the gaps.</figcaption>
+    </figure>
+    <a class="more" href="{{root}}manual/09-analysis.html#train.check.changed">Read the manual for this step</a>
   </div>
 </section>
 
@@ -128,7 +158,7 @@ head: <link rel="stylesheet" href="assets/features.css">
     <div class="stack">
       <p class="eyebrow">All scans / Run on all</p>
       <h2>Count every scan of the project.</h2>
-      <p class="measure"><b>Run on all</b> counts one scan after the other with the classifier in use and the same size limits, and saves each result. It needs a saved classifier. A scan that fails does not stop the run, and the reason shows at the end.</p>
+      <p class="measure"><b>Run on all</b> counts one scan after the other with the same size limits and saves each result. Use a saved classifier or a mask rule. A scan that fails does not stop the run, and the reason shows at the end.</p>
       <p class="callout caution"><b>CARE</b>A new count replaces the stored result of a scan, and its review decisions are lost. The scans load with your load options, so set <b>Decimation</b> to <b>1</b> first.</p>
       <a class="more" href="{{root}}manual/09-analysis.html#run-on-all">Manual: Run on all</a>
     </div>
@@ -196,16 +226,16 @@ head: <link rel="stylesheet" href="assets/features.css">
     <p class="eyebrow">Limits</p>
     <h2>What these tools cannot do yet.</h2>
     <ul class="ticks measure">
-      <li>They were tested with synthetic scans and a software graphics driver only. They were not tested on real scans, on a real graphics card or on Windows.</li>
-      <li>Speed and memory use are not measured. A whole scan on the processor is very slow, so use a computer with a graphics card.</li>
+      <li>Tests on Windows included reduced copies of real scans with bright objects. Check counts by hand on your own scans.</li>
+      <li>Speed and memory use depend on the size of the scan. A whole scan on the processor is very slow, so use a computer with a graphics card.</li>
       <li>The scans of one project must have the same grey scale, because the classifier uses the stored grey values. Reconstruct them with the same settings.</li>
       <li>A classifier must be saved before it can count.</li>
       <li>A count of a scan that was loaded with a decimation above 1 is not reliable.</li>
       <li>Touching particles are split only when they have enough voxels. At 7 voxels across, the split is not reliable.</li>
-      <li>There is no control for the shape rules. You can set only the size limits and the split.</li>
+      <li>Shape limits use sphericity and elongation. Objects with different shapes can have the same values.</li>
       <li>The sphericity of box shapes is too high. The elongation rule finds long, thin objects.</li>
       <li>There are no regions of a specimen. The column Region of the object table is empty.</li>
-      <li>You cannot rename or remove a group or a factor.</li>
+      <li>A second user can open the project read-only. Only one user can save changes at a time.</li>
       <li>The object table is saved as numbers. RVox does not export a volume that gives each object its own number.</li>
       <li>The file windows of the system were not tested for these tools.</li>
     </ul>

@@ -8,9 +8,13 @@ struct Params {
     off: vec3<u32>,     // the tile within that box
     pitch: u32,         // bytes from one row of labels to the next
     core: vec3<u32>,    // voxels of the tile
-    masked: u32,        // 1: only the voxels of the mask vote and get a class
+    mask_row: u32,      // words per row of the mask, 0 when all voxels vote
     reach: vec3<u32>,   // how far the neighbourhood goes on each axis
     pad: u32,
+    mask_size: vec3<u32>,
+    pad2: u32,
+    mask_off: vec3<u32>,
+    pad3: u32,
 }
 
 struct Class {
@@ -20,7 +24,7 @@ struct Class {
 @group(0) @binding(0) var<uniform> params: Params;
 @group(0) @binding(1) var<uniform> class_now: Class;
 @group(0) @binding(2) var<storage, read> votes: array<u32>;
-// One bit for each voxel of the box, x fastest, 32 in a word.
+// One bit per voxel, 32 per word, with each row padded to a whole word.
 @group(0) @binding(3) var<storage, read> mask: array<u32>;
 // `source` is read, `target` is written; the passes take turns with two buffers.
 @group(0) @binding(4) var<storage, read> source: array<u32>;
@@ -29,8 +33,13 @@ struct Class {
 @group(0) @binding(6) var<storage, read_write> best: array<vec2<u32>>;
 @group(0) @binding(7) var<storage, read_write> labels: array<atomic<u32>>;
 
-fn voting(v: u32) -> bool {
-    return params.masked == 0u || (mask[v / 32u] >> (v % 32u) & 1u) != 0u;
+fn voting(v: vec3<u32>) -> bool {
+    if (params.mask_row == 0u) {
+        return true;
+    }
+    let p = v + params.mask_off;
+    let word = p.x / 32u + params.mask_row * (p.y + params.mask_size.y * p.z);
+    return (mask[word] >> (p.x % 32u) & 1u) != 0u;
 }
 
 // The sums along x: for x of the tile, all y and z of the box.
@@ -46,9 +55,7 @@ fn along_x(@builtin(global_invocation_id) gid: vec3<u32>) {
     var sum = 0u;
     for (var i = x - min(x, params.reach.x); i < to; i++) {
         let v = row + i;
-        if (voting(v)) {
-            sum += votes[v * params.words + byte / 4u] >> (8u * (byte % 4u)) & 255u;
-        }
+        sum += votes[v * params.words + byte / 4u] >> (8u * (byte % 4u)) & 255u;
     }
     target_sums[gid.x + params.core.x * (gid.y + params.size.y * gid.z)] = sum;
 }
@@ -74,7 +81,11 @@ fn along_z(@builtin(global_invocation_id) gid: vec3<u32>) {
     if (any(gid >= params.core)) {
         return;
     }
-    let z = gid.z + params.off.z;
+    let voxel = gid + params.off;
+    if (!voting(voxel)) {
+        return;
+    }
+    let z = voxel.z;
     let to = min(z + params.reach.z + 1u, params.size.z);
     let plane = params.core.x * params.core.y;
     var sum = 0u;
@@ -82,7 +93,6 @@ fn along_z(@builtin(global_invocation_id) gid: vec3<u32>) {
         sum += source[gid.x + params.core.x * gid.y + plane * k];
     }
     let at = gid.x + params.core.x * gid.y + plane * gid.z;
-    let voxel = gid + params.off;
     let own = votes[(voxel.x + params.size.x * (voxel.y + params.size.y * voxel.z)) * params.words] & 255u;
     let label = class_now.index + 1u;
     if (class_now.index == 0u || sum > best[at].x || (sum == best[at].x && label == own)) {
@@ -97,7 +107,7 @@ fn write_labels(@builtin(global_invocation_id) gid: vec3<u32>) {
         return;
     }
     let voxel = gid + params.off;
-    if (!voting(voxel.x + params.size.x * (voxel.y + params.size.y * voxel.z))) {
+    if (!voting(voxel)) {
         return;
     }
     let label = best[gid.x + params.core.x * (gid.y + params.core.y * gid.z)].y;

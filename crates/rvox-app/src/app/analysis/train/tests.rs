@@ -69,6 +69,21 @@ fn strokes_on_an_xz_slice_reach_the_right_voxels() {
 }
 
 #[test]
+fn interrupting_an_active_stroke_keeps_an_undoable_edit() {
+    let mut s = screen(None);
+    s.paint_on = true;
+    s.brush_events(&[BrushEvent::Begin(SlicePoint::new(10.0, 12.0))], MIDDLE);
+    assert!(s.stroke.is_some());
+    assert!(!s.labels_dirty);
+
+    s.finish_stroke();
+    assert!(s.stroke.is_none() && s.labels_dirty && s.paint_on);
+    assert_ne!(s.session.as_ref().unwrap().labels().get(10, 12, MIDDLE.index), 0);
+    s.classifier_action(ClassifierAction::Undo);
+    assert!(s.session.as_ref().unwrap().labels().is_empty());
+}
+
+#[test]
 fn three_strokes_train_and_the_slice_is_predicted() {
     let mut s = screen(None);
     s.set_live(true);
@@ -121,6 +136,29 @@ fn work_is_saved_to_the_project_and_read_back() {
     let again = screen(Some(a));
     assert_eq!(again.session.as_ref().unwrap().labels().labelled(), painted);
     assert!(!again.labels_dirty && !again.read_only);
+}
+
+#[test]
+fn a_failed_class_list_write_is_retried_after_labels_are_saved() {
+    let folder = tempfile::tempdir().unwrap();
+    let t = target(folder.path(), "scan_a");
+    let mut s = screen(Some(t.clone()));
+    let classes_path = files::classes_path(&t.labels);
+    std::fs::create_dir_all(&classes_path).unwrap();
+    three_strokes(&mut s);
+
+    let error = s.save().unwrap_err();
+    assert!(error.contains("class names"));
+    assert!(t.labels.is_file());
+    assert!(!s.labels_dirty && s.classes_dirty && s.samples_dirty);
+    assert!(!s.worker.is_saving());
+
+    std::fs::remove_dir(&classes_path).unwrap();
+    assert_eq!(s.save(), Ok(false));
+    assert!(!s.labels_dirty && !s.classes_dirty && !s.samples_dirty);
+    assert!(s.worker.finish().is_empty());
+    assert_eq!(files::read_classes(&classes_path).unwrap().unwrap().as_slice(), s.session.as_ref().unwrap().classes());
+    assert!(t.samples.is_file());
 }
 
 #[test]

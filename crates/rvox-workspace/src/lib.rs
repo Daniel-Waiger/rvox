@@ -51,6 +51,7 @@
 
 mod compare;
 mod probe;
+pub mod recipe_preflight;
 mod rows;
 #[cfg(test)]
 mod testutil;

@@ -364,13 +364,15 @@ def index_body(bh, chapters: list, intro: str, how: str, data: str, chapter_name
     # The bullet about the search of the one-page manual does not apply to this site.
     bullets = "\n".join(line for line in how.splitlines() if "index.html" not in line)
     bullets += "\n- To find a topic, type one or more words in the **Search the manual** field above."
+    intro_html = marks(links(bh.convert(intro), "README.md", chapter_names))
+    intro_html = intro_html.replace("<p>", '<p class="lede">', 1)
     how_html = marks(links(bh.convert(bullets), "README.md", chapter_names))
     data_html = marks(links(bh.convert(data), "README.md", chapter_names)) if data else ""
     return f"""<div class="wrap page-head mhead">
   <div class="stack">
     <p class="eyebrow">Manual</p>
     <h1>User manual</h1>
-    <p class="lede">{html.escape(intro)}</p>
+    {intro_html}
   </div>
 </div>
 <div class="wrap mindex">
@@ -453,7 +455,7 @@ def pages(ctx) -> list:
             "manual/index.html",
             "User manual",
             index_body(bh, chapters, intro, how, data, chapter_names),
-            description=intro,
+            description=intro.splitlines()[0],
             area="manual",
             nav="manual",
             head=head,

@@ -25,10 +25,12 @@ use rvox_ui_slice::SlicePaint;
 mod batch;
 pub(super) mod compare;
 pub(super) mod count;
+pub(super) mod export_csv;
 pub(super) mod export_folder;
 pub(super) mod mask;
 pub(super) mod predict3d;
 pub(super) mod project;
+pub(super) mod recipe;
 pub(super) mod steps;
 pub(super) mod train;
 
@@ -77,6 +79,7 @@ pub(super) struct Analysis {
     /// The prediction of the whole scan in the 3D view.
     pub predict: predict3d::Screen,
     pub compare: compare::Screen,
+    recipe: recipe::Screen,
 }
 
 impl Analysis {
@@ -103,6 +106,7 @@ impl Analysis {
             count: Default::default(),
             predict: Default::default(),
             compare: Default::default(),
+            recipe: Default::default(),
         }
     }
 
@@ -113,12 +117,20 @@ impl Analysis {
 
     /// A dialog of the screens is open. It takes the keyboard.
     pub fn has_dialog(&self) -> bool {
-        self.project.has_dialog() || self.batch.has_dialog()
+        self.project.has_dialog() || self.batch.has_dialog() || self.recipe.has_dialog()
+    }
+
+    pub(in crate::app) fn recovery_conflict(&self) -> bool {
+        self.has_project() || self.has_dialog() || self.project.recovery_conflict()
     }
 
     /// True when the open project is read-only: another program holds it. Nothing is written.
     pub fn read_only(&self) -> bool {
         self.workspace.as_ref().is_some_and(|w| w.store().is_read_only())
+    }
+
+    pub(super) fn blind(&self) -> bool {
+        self.workspace.as_ref().is_some_and(|w| w.store().project().blind)
     }
 
     /// Tell every screen that the project, a result or the settings changed.
@@ -146,6 +158,23 @@ impl Analysis {
     /// Name of the classifier in use, for result states.
     pub fn classifier_name(&self) -> Option<&str> {
         self.classifier.as_ref().map(|(r, _)| r.name.as_str())
+    }
+
+    pub(in crate::app) fn recovery_recipe(&self) -> (u64, Option<&rvox_count::recipe::Recipe>) {
+        self.recipe.recovery_editor()
+    }
+
+    pub(in crate::app) fn recover_recipe(&mut self, recipe: rvox_count::recipe::Recipe) {
+        self.recipe.seed(recipe);
+    }
+
+    pub(in crate::app) fn recovery_class(&self, classifier: &str) -> Option<&str> {
+        self.chosen_class(classifier)
+    }
+
+    pub(in crate::app) fn recover_class(&mut self, classifier: String, class: String) {
+        let folder = self.workspace.as_ref().map(|w| w.store().folder().to_path_buf());
+        self.session_classes.insert((folder, classifier), class);
     }
 }
 
@@ -239,10 +268,9 @@ pub(super) fn overlay_reduced_words(factor: u32) -> String {
     )
 }
 
-/// "40 of 120 tiles skipped": the tiles without a voxel of the mask. `done`: the tiles that get a
-/// class.
-pub(super) fn skipped_words(skipped: u32, done: u64) -> String {
-    format!("{skipped} of {} tiles skipped, outside the mask", u64::from(skipped) + done)
+/// Only the empty tiles of the original grid. Occupied ones can become several work tiles.
+pub(super) fn skipped_words(skipped: u32) -> String {
+    format!("{skipped} empty tiles skipped")
 }
 
 /// Where heavy analysis work runs: the graphics card of the window, or the CPU without one.
@@ -300,6 +328,8 @@ pub(super) fn poll(app: &mut RvoxApp, ctx: &egui::Context) {
     // After the count screen: it sees the objects that arrived in this frame.
     predict3d::poll(app, ctx);
     compare::poll(app, ctx);
+    let project = app.analysis.workspace.as_ref().map(|w| w.store().folder());
+    app.analysis.recipe.poll_file_task(project);
 }
 
 /// Before a slice is shown: make or refresh its overlay textures.
@@ -336,6 +366,80 @@ pub(super) fn windows(app: &mut RvoxApp, ctx: &egui::Context) {
     count::windows(app, ctx);
     predict3d::windows(app, ctx);
     compare::windows(app, ctx);
+    recipe::windows(app, ctx);
+}
+
+pub(super) struct CloseStatus {
+    pub warnings: Vec<&'static str>,
+    pub can_save: bool,
+    training_can_save: bool,
+}
+
+fn save_error(blind: bool, message: &str, error: String) -> String {
+    if blind { format!("{message} Check project write access and try again.") } else { error }
+}
+
+/// Describe the session using the current UI state. Disk checks run only on Save.
+pub(super) fn close_status(app: &RvoxApp) -> CloseStatus {
+    let analysis = &app.analysis;
+    let mut warnings = Vec::new();
+    let writable = analysis.has_project() && !analysis.read_only();
+    if analysis.read_only() {
+        warnings.push("The analysis project is open read-only.");
+    } else if writable {
+        warnings.push("The analysis project is open. Save analysis changes checks for pending project edits.");
+    }
+    let batch_running = analysis.batch.is_running();
+    if batch_running {
+        warnings.push("Run on all is in progress. Quitting stops the run and keeps the results already finished.");
+    }
+    let loading = analysis.project.preflight_busy() || (writable && app.state.is_loading());
+    if loading {
+        warnings.push("An analysis project or scan operation is still in progress.");
+    }
+    let count_busy = analysis.count.close_status(&mut warnings);
+    let (draft_warning, draft_can_save) = count::close_status(app);
+    warnings.extend(draft_warning);
+    let (training_can_save, training_busy) = train::close_status(app, &mut warnings);
+    let mask_busy = mask::close_status(app, &mut warnings);
+    let recipe_busy = analysis.recipe.close_status(&mut warnings);
+    let predict_busy = analysis.predict.close_status(&mut warnings);
+    let busy = batch_running || loading || count_busy || training_busy || mask_busy || recipe_busy || predict_busy;
+    CloseStatus { warnings, can_save: (writable || draft_can_save || training_can_save) && !busy, training_can_save }
+}
+
+/// Save only the project file and supported drafts for the open project scan.
+pub(super) fn save_for_close(app: &mut RvoxApp) -> Result<String, String> {
+    let status = close_status(app);
+    if !status.can_save {
+        return Err("Saving analysis changes is unavailable. Review the analysis items shown in this dialog.".into());
+    }
+    let blind = app.analysis.blind();
+    let mut saved = Vec::new();
+    let mut errors = Vec::new();
+    if project::save_for_close(app)? {
+        saved.push("Analysis project changes saved.");
+    }
+    match count::save_for_close(app) {
+        Ok(true) => saved.push("Count draft updated."),
+        Ok(false) => (),
+        Err(error) => errors.push(error),
+    }
+    if status.training_can_save && let Some(workspace) = app.analysis.workspace.as_mut() {
+        match workspace.store_mut().refresh_lock() {
+            Ok(()) => train::save_for_close(app, &mut saved, &mut errors),
+            Err(error) => errors.push(save_error(blind, "Could not verify the project lock for training.", format!("Could not verify the project lock for training. {error}"))),
+        }
+    }
+    if errors.is_empty() {
+        if saved.is_empty() {
+            saved.push("The project file matches the open project. Check the analysis items before quitting.");
+        }
+        Ok(saved.join("\n"))
+    } else {
+        errors.extend(saved.into_iter().map(str::to_string));
+        Err(errors.join("\n"))
+    }
 }
 
 /// The program closes: save what is open.

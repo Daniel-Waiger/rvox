@@ -912,6 +912,9 @@ pub struct DatasetEntry {
     /// Full-resolution size and voxel size.
     pub dims: Dims,
     pub voxel_um: [f64; 3],
+    /// User-entered spatial resolution. Independent of voxel spacing and the project-wide rule.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub user_resolution_um: Option<f64>,
     /// Factor name -> level of this dataset.
     pub levels: BTreeMap<String, String>,
     pub notes: String,
@@ -953,6 +956,9 @@ pub struct ResultRef {
     /// ([`ThresholdRule::text`](crate::ThresholdRule::text)); empty without a mask.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub mask: String,
+    /// Full-resolution project voxel spacing when the physical mask was made.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mask_source_voxel_um: Option<[f64; 3]>,
     /// Files inside the project folder.
     pub labels_file: PathBuf,
     pub objects_file: PathBuf,
@@ -961,6 +967,13 @@ pub struct ResultRef {
     pub app_version: String,
     /// Time of creation, RFC 3339 UTC.
     pub created: String,
+}
+
+impl ResultRef {
+    /// Whether the source calibration still agrees with this physical mask.
+    pub fn calibration_matches(&self, voxel_um: [f64; 3]) -> bool {
+        self.mask_source_voxel_um.is_none_or(|used| used == voxel_um)
+    }
 }
 
 /// The smallest object the project looks for; feeds the resolution calculator.
@@ -1133,11 +1146,17 @@ mod tests {
             fingerprint: String::new(),
             dims: Dims::new(4, 5, 6),
             voxel_um: [2.5; 3],
+            user_resolution_um: Some(8.0),
             levels: BTreeMap::from([("Group".to_string(), "A".to_string())]),
             notes: String::new(),
         });
         let s = serde_json::to_string(&p).unwrap();
         assert_eq!(serde_json::from_str::<AnalysisProject>(&s).unwrap(), p);
+
+        p.datasets[0].user_resolution_um = None;
+        let legacy = serde_json::to_string(&p).unwrap();
+        assert!(!legacy.contains("user_resolution_um"));
+        assert_eq!(serde_json::from_str::<AnalysisProject>(&legacy).unwrap(), p);
 
         let c = PixelClassifier {
             name: "c".into(),

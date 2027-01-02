@@ -9,10 +9,28 @@ use rvox_core::{Error, FeatureSet, Forest, ForestNode, LEAF, Result, SecondPass,
 use std::collections::VecDeque;
 
 const SOURCE: &str = include_str!("forest.wgsl");
-const CONTEXT: &str = include_str!("context.wgsl");
+const CONTEXT: &str = concat!(
+    include_str!("context.wgsl"),
+    "
+fn inside_mask(at: vec3<u32>, from_voxel: u32) -> bool {
+    // The first pass already masked these voxels. Class 0 means no first-pass vote.
+    return (first_votes[from_voxel * WORDS] & 255u) != 0u;
+}
+"
+);
 const CENTRES: &str = include_str!("centres.wgsl");
 /// In place of `context.wgsl` for a forest that sees the image only.
-const NO_CONTEXT: &str = "fn add_context(voxel: u32, voxels: u32, from_voxel: u32, v: ptr<function, array<f32, CHANNELS>>) {}";
+const NO_CONTEXT: &str = "
+@group(0) @binding(7) var<storage, read> mask: array<u32>;
+
+fn inside_mask(at: vec3<u32>, from_voxel: u32) -> bool {
+    let p = at + params.mask_off;
+    let word = p.x / 32u + params.mask_row * (p.y + params.mask_size.y * p.z);
+    return (mask[word] >> (p.x % 32u) & 1u) != 0u;
+}
+
+fn add_context(voxel: u32, voxels: u32, from_voxel: u32, v: ptr<function, array<f32, CHANNELS>>) {}
+";
 /// Highest channel number that a node can name (255 stands for a leaf).
 const MAX_CHANNELS: u32 = 255;
 /// Highest node or leaf-row number that a node can name (24 bits).
@@ -91,11 +109,15 @@ struct Params {
     pitch: u32,
     slices: u32,
     masked: u32,
-    pad0: u32,
+    mask_row: u32,
     from_size: [u32; 3],
     pad1: u32,
     off: [u32; 3],
     pad2: u32,
+    mask_size: [u32; 3],
+    pad3: u32,
+    mask_off: [u32; 3],
+    pad4: u32,
 }
 
 /// Bytes from one row of labels to the next for a tile of `x` voxels: a texture copy needs a
@@ -164,6 +186,8 @@ fn assemble(
     let mut entries = vec![entry(0, wgpu::BufferBindingType::Uniform, true), storage(1, true), storage(2, true), storage(3, true), storage(4, false)];
     if context {
         entries.extend([storage(5, true), storage(6, true)]);
+    } else {
+        entries.push(storage(7, true));
     }
     let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: Some("rvox scan forest"), entries: &entries });
     let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -196,12 +220,32 @@ fn assemble(
     Ok((layout, pipeline, buffers))
 }
 
+/// A row-packed mask uploaded once for all the passes of a tile.
+#[derive(Clone, Copy)]
+pub(super) struct TileMask<'a> {
+    pub bits: &'a wgpu::Buffer,
+    pub at: VoxelBox,
+    /// Every voxel in the box is inside the mask.
+    pub full: bool,
+}
+
+impl TileMask<'_> {
+    pub(super) fn row_words(self) -> u32 {
+        rvox_features_gpu::mask_row_words(self.at.size[0])
+    }
+
+    pub(super) fn offset(self, tile: VoxelBox) -> [u32; 3] {
+        [0, 1, 2].map(|a| tile.origin[a] - self.at.origin[a])
+    }
+}
+
 /// What a tile is classified from.
 #[derive(Clone, Copy)]
 pub(super) struct TileInput<'a> {
     /// The image features of the voxels of `at`: `features[channel * voxels + voxel]`.
     pub features: &'a wgpu::Buffer,
     pub at: VoxelBox,
+    pub mask: Option<TileMask<'a>>,
     /// For the forest of a second pass: the smoothed vote images of the voxels of the tile, the
     /// votes of the first pass for the voxels of `at`, and whether the smoothed mask is there.
     pub context: Option<(&'a wgpu::Buffer, &'a wgpu::Buffer, bool)>,
@@ -230,7 +274,7 @@ impl ScanForest {
             forest.num_features,
             forest.tree_roots.len(),
             vote_words(forest.num_classes),
-            if context.is_some() { CONTEXT } else { NO_CONTEXT }
+            if context.is_some() { CONTEXT } else { NO_CONTEXT },
         );
         let data = [bytemuck::cast_slice(&packed.nodes), bytemuck::cast_slice(&packed.leaf_probs)];
         let (layout, pipeline, [nodes, leaf_probs]) = assemble(device, queue, source, data, context.is_some())?;
@@ -281,6 +325,7 @@ impl ScanForest {
     /// queued.
     pub(super) fn run(&self, input: TileInput, tile: VoxelBox, labels: &wgpu::Buffer) {
         let size = tile.size;
+        let mask = input.mask.filter(|m| !m.full);
         // Formula: slices of one submission = visits per submission / (visits per voxel *
         // voxels of a slice), a multiple of 4 (the depth of a workgroup). Example: 100 trees of
         // 20 nodes and slices of 128 x 128: 2^29 / (2000 * 16384) = 16 slices.
@@ -297,11 +342,15 @@ impl ScanForest {
                 pitch: row_pitch(size[0]),
                 slices: most.min(size[2] - first_z),
                 masked: u32::from(input.context.is_some_and(|c| c.2)),
-                pad0: 0,
+                mask_row: mask.map_or(0, TileMask::row_words),
                 from_size: input.at.size,
                 pad1: 0,
                 off: [0, 1, 2].map(|a| tile.origin[a] - input.at.origin[a]),
                 pad2: 0,
+                mask_size: mask.map_or([0; 3], |m| m.at.size),
+                pad3: 0,
+                mask_off: mask.map_or([0; 3], |m| m.offset(tile)),
+                pad4: 0,
             };
             out[..size_of::<Params>()].copy_from_slice(bytemuck::bytes_of(&params));
         }
@@ -327,7 +376,11 @@ impl ScanForest {
             resources.push(part(smoothed, voxels * u64::from(all + if masked { of_mask } else { 0 }) * 4));
             resources.push(part(votes, vote_bytes(input.at.size, self.classes)));
         }
-        let entries: Vec<_> = (0..).zip(resources).map(|(binding, resource)| wgpu::BindGroupEntry { binding, resource }).collect();
+        let mut entries: Vec<_> = (0..).zip(resources).map(|(binding, resource)| wgpu::BindGroupEntry { binding, resource }).collect();
+        if input.context.is_none() {
+            let bits = mask.map_or(&self.nodes, |m| m.bits);
+            entries.push(wgpu::BindGroupEntry { binding: 7, resource: bits.as_entire_binding() });
+        }
         let group = self.device.create_bind_group(&wgpu::BindGroupDescriptor { label: Some("rvox scan forest"), layout: &self.layout, entries: &entries });
         for (i, &first_z) in parts.iter().enumerate() {
             let mut encoder = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("rvox scan forest") });
@@ -347,11 +400,8 @@ impl ScanForest {
 }
 
 #[cfg(test)]
-#[path = "../../examples/common/mod.rs"]
-mod synthetic;
-
-#[cfg(test)]
 mod tests {
+    use crate::synthetic;
     use super::*;
     use rvox_core::{Dims, IntensityWindow};
     use rvox_features_gpu::GpuFeatures;
@@ -439,7 +489,7 @@ mod tests {
                     a = a.min(start.elapsed());
                     let start = Instant::now();
                     let at = VoxelBox::new([0; 3], [side; 3]);
-                    new.run(TileInput { features: &f.buffer, at, context: None }, at, &labels);
+                    new.run(TileInput { features: &f.buffer, at, mask: None, context: None }, at, &labels);
                     wait();
                     b = b.min(start.elapsed());
                 }

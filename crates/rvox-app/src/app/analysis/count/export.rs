@@ -405,9 +405,11 @@ fn start(app: &mut RvoxApp, ctx: &egui::Context, folder: PathBuf) {
     let cancel = CancelToken::new();
     let steps = Steps::default();
     let (stop, report, ctx2) = (cancel.clone(), steps.clone(), ctx.clone());
+    let scratch = app.analysis.count.label_scratch();
     let job = rvox_session::Job::start("export the object volume");
     let thread = std::thread::spawn(move || {
         let done = export(spec, &stop, &report);
+        drop(scratch);
         job.result(&done);
         let _ = tx.send(done);
         ctx2.request_repaint();

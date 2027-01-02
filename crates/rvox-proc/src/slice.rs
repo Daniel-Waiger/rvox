@@ -1,8 +1,9 @@
 use rayon::prelude::*;
 use rvox_core::{Error, Frame, Result, TfLut, Volume, VoxelType};
+use serde::{Deserialize, Serialize};
 
 /// Volume axis. A slice "along" an axis is perpendicular to it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Axis {
     X,
     Y,

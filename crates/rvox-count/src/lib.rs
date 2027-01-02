@@ -35,16 +35,18 @@
 mod count;
 mod draft;
 mod pick;
+pub mod recipe;
 mod settings;
 mod store;
 mod table;
 
 pub use count::{CountResult, count_from_labels, count_from_mask, object_voxels, region_runs, write_mask_labels};
 pub use rvox_objects::Runs;
+pub use rvox_project::ResultLabels;
 pub use draft::{ClassifiedDraft, CountLimits, DRAFT_VERSION, Draft, PickDraft, RegionDraft, TableDraft};
 pub use pick::{Picker, picker_overlay};
 pub use settings::{CountSettings, ShellSide};
-pub use store::{Method, load_result, save_result, save_result_in_mask};
+pub use store::{Method, load_result, publish_result_in_mask, save_result, save_result_in_mask};
 pub use table::ObjectTable;
 
 /// Value of an overlay voxel: an object that the user picked. 0 = nothing.

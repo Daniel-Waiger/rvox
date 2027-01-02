@@ -52,6 +52,10 @@
 #[cfg(test)]
 extern crate self as rvox_train;
 
+#[cfg(test)]
+#[path = "../examples/common/mod.rs"]
+mod synthetic;
+
 mod changes;
 mod check;
 mod compute;
@@ -76,7 +80,7 @@ pub use groups::{Centres, GROUPS, Group, Proposal, clearness};
 pub use predictor::{Prediction, Predictor};
 pub use propose::{ProposeRequest, ProposeTimes, SAMPLES, SEED, SPOTS, propose, seed_voxels};
 pub use run::{classify_volume, classify_volume_inside};
-pub use scan::{Focus, Inside, ScanRequest, ScanRun, Show, classify_scan, classify_scan_inside, classify_scan_reduced};
+pub use scan::{Focus, Inside, TileEstimate, ScanRequest, ScanRun, Show, classify_scan, classify_scan_inside, classify_scan_reduced};
 pub use samples::{ScanSamples, feature_set_um, features_key};
 pub use second::{FOLDS, SecondSource, SecondTrained, VotesFrom, train_second};
 pub use session::{CheckKind, CheckReport, LoadScan, OtherScan, Retrain, ScanCheck, SecondReport, Session, SessionEvent, TrainReport};

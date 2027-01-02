@@ -9,6 +9,7 @@ The pictures in this chapter do not show the example dataset. They show a synthe
 - [The Analysis tab](#analysis)
 - [What an analysis project is](#project)
 - [The Project menu](#menu.project)
+- [Analysis recipes](#recipe)
 - [Make a project](#project.new.create)
 - [Two programs on one project](#project.lock)
 - [The project line and the groups](#project.info)
@@ -103,9 +104,20 @@ The project folder holds these files. Do not change them by hand.
 | `drafts/` | For each scan with work that is not saved: the [draft](#count.draft) of its count. |
 | `count-limits.json` | The limits of the count that you set in this project. |
 
+**Version note.** In the development version after RVox 0.4.0, repeated saves can leave extra result files and need more disk space. Version history and automatic cleanup are not available. Keep the whole project folder and do not prune its files by hand.
+
 The project knows each scan by the place of its files. When you move the files of a scan, use [Relink](#scans.relink).
 
-NOTE: **File** > **Save project...** is a different thing. It stores one view of one dataset (see [File menu](07-menus-and-tools.md#menu.file)). Use the **Project** menu for an analysis project.
+NOTE: **File** > **Save project...** stores one view of one dataset, including movie settings. It does not store an analysis project or the temporary measurement list. See [Viewing projects](07-menus-and-tools.md#menu.file.save-project). Export measurements to CSV before closing or changing the loaded volume.
+
+### Move a study
+
+1. Close the project in RVox. Copy the whole `.rvoxproj` folder and all scan data, including scanner logs and any companion files needed by volume files. The scans are outside the project folder. Keep their relative locations if you can.
+2. On the other computer, choose **Project** > **Open project...** and select the analysis folder. Do not open its internal `project.json` with **File** > **Open project...**.
+3. In **All scans**, use **Relink...** for each scan whose source is moved or changed and select its files again. Check the source state and open each scan.
+4. Check **Voxel µm** in **All scans** and **Its voxel size** in the project line. Set the full-resolution voxel size when the files do not give it. In [Dataset](01-get-started.md#dataset), check the loaded voxel size and **Decimation** before counting. **Auto** can choose a different grid on another computer. Use **Load options...** and **Reload with these options** to select the intended step.
+
+Use a separate copy of the project when testing an older RVox version.
 
 <a id="menu.project"></a>
 ## The Project menu
@@ -128,6 +140,27 @@ NOTE: **File** > **Save project...** is a different thing. It stores one view of
 | <a id="menu.project.blind"></a>**Hide group names** | See [Hide the group names](#scans.blind). |
 
 A scan gets the name of its folder or file. A scan that is in the project already is not added again.
+
+<a id="recipe"></a>
+## Analysis recipes
+
+**Version note.** Recipes are in the development version after RVox 0.4.0.
+
+A recipe records analysis settings in a `.rvoxrecipe.json` file. It does not embed scan data or a trained classifier file. Use **Project** > <a id="menu.project.recipe-new"></a>**New recipe from current settings...** to start from the current settings, or **Project** > <a id="menu.project.recipe-open"></a>**Open recipe...** to edit a saved recipe. From **Review** > **Show method**, <a id="count.review.recipe"></a>**Create recipe...** starts from the saved result. Historical records can leave fields unknown.
+
+The editor lists missing fields. Enter values you know, or use <a id="recipe.fill"></a>**Use current settings for missing fields...** to review and accept proposed values. A recipe with missing fields is a template. <a id="recipe.export-json"></a>**Export template...** saves it with the unknowns. Once complete, **Export recipe...** saves the recipe. The title can be changed independently of the settings. Current settings use the mask active on the fully loaded scan. A project mask offered for application is not included until you activate it. Without a fully loaded scan, mask and intensity are unknown.
+
+For a classifier recipe, <a id="recipe.model-check"></a>**Check exact local model** checks for the recorded model. <a id="recipe.model-file"></a>**Check model file...** checks a selected file against the recorded identity and version. It does not import the model. A mask-only recipe needs no classifier. When you choose a different classifier, select the counted and specimen classes again.
+
+<a id="recipe.check-scans"></a>With a project open, **Check selected scans...** opens a read-only check of the complete recipe against project scans. Select scans individually or use **Select all**, then choose **Start check**. Wait for other analysis or file operations to finish first. Expand each scan to read its blockers and advisories. The latest saved result's review status is also shown. The check verifies the exact registered model for a classifier recipe. Checking a separate model file does not register it for this check.
+
+The **Recipe grid** predicts the output dimensions, sampling step and spacing from the recipe and scan header. Compare it with **Current load settings grid**, which uses the current load settings and limits. RVox predicts both grids without loading the volume. Check the source and output spacing and measured resolution. RVox uses the project spacing when known. Physical cleanup requires calibration. Fixed and frozen thresholds show recorded raw sample values. A per-scan automatic threshold remains pending the scan histogram.
+
+The fingerprint compares sampled source data with the saved fingerprint, so a match cannot prove the entire scan is unchanged. Folder checks sample the ends of up to three files. For a linked file, detached data or other slices are not fingerprinted. A changed fingerprint is a blocker. A missing or unavailable reference is an advisory. **Stop check** cancels the check. Unfinished scans are marked **Not checked**, and model verification may be incomplete. Run it again for a fresh report. The check is a dry run and does not apply settings or produce analysis results. In blind mode it uses blind scan names.
+
+With a project open, <a id="recipe.preset-save"></a>**Save project preset** saves the editor settings under its title in the project. Saving the same title again makes a separate revision and keeps the earlier one. **Project** > <a id="menu.project.preset-open"></a>**Open project preset...** lists the presets, with storage IDs to distinguish duplicate titles. You can open presets in a read-only project, but cannot save them there. Older projects need no migration. The `recipes/` folder is made on the first preset save. Opening a project without presets shows an empty list.
+
+<a id="recipe.export-methods"></a>**Export methods...** writes a readable text description of the recipe. Review its unknowns and settings before using it. A recipe describes settings and does not apply them or replay an analysis.
 
 <a id="project.new.create"></a>
 ## Make a project
@@ -362,7 +395,7 @@ Click a scan name to open the scan. Then open the step that you want to work on.
 |---|---|
 | <a id="scans.add"></a>**Add scans...** | Adds scan folders. |
 | <a id="scans.add-factor"></a>**Add factor...** | Opens the window **Groups and factors**. |
-| <a id="scans.run-all"></a>**Run on all...** | Counts the scans of the project with the classifier in use. See [Run on all](#run-on-all). |
+| <a id="scans.run-all"></a>**Run on all...** | Counts the scans with the classifier in use or from the mask alone. See [Run on all](#run-on-all). |
 | <a id="scans.search"></a>**Search scans** | Shows only the scans whose name or group has the words that you type. |
 
 | Column | Meaning |
@@ -407,9 +440,13 @@ It needs the smallest object of the project, and a saved classifier in use or a 
 | <a id="scans.run-all.stop"></a>**Cancel** (progress) | Stops the run. The scans that are finished stay saved. |
 | <a id="scans.run-all.close"></a>**Close** | Takes away the lines about the last run. |
 
+After stopping, open **Run on all...** again and choose **Only scans without a current result** to continue. Finished scans with current results are skipped. Scans with older results are counted again.
+
 ![The table of all scans after a run: a line with the number of counted scans above the table](img/09/run-all-done.png)
 
 *After a run of all scans. Each scan has a current result, and no count is reviewed.*
+
+**Version note.** In the development version after RVox 0.4.0, count labels are prepared separately and the result is saved after preparation succeeds. When you cancel, unfinished scans keep their previous saved results and finished scans stay saved. A save failure leaves the previous saved result available. Successful replacement still follows the rule below.
 
 CAUTION: A new count replaces the stored result of the scan. The review decisions of the replaced result are lost, and the new count is not reviewed.
 
@@ -487,21 +524,47 @@ Look at the slices before you use a limit. A method uses only the numbers of vox
 <a id="mask.advanced"></a>
 ### Clean the mask
 
-![The fold Advanced of the step Mask with four controls](img/09/mask-advanced.png)
+**Version note.** RVox 0.4.0 accepts a minimum in voxels. The development version also offers physical units, a resolution warning, a preview of removed objects and a tile estimate.
 
-*The fold **Advanced**.*
+![Mask size settings with a preview of 27 removed objects](img/09/mask-advanced.png)
+
+*On this example scan, a sphere diameter of 30 µm gives a minimum of 15 voxels. The preview shows that the filter removes 27 single voxels.*
 
 | Control | Function |
 |---|---|
 | <a id="mask.log"></a>**Log scale** | Shows the logarithm of the numbers in the histogram. Small groups of voxels are then visible. |
-| <a id="mask.specks"></a>**Remove specks under** | Removes groups of fewer voxels than this number. 0 turns it off. |
+| <a id="mask.specks"></a>**Remove specks under** | Removes smaller groups in 3D. Two voxels can touch at a face, an edge or a corner. Set the minimum to 0 to keep all groups. |
+| <a id="mask.specks.unit"></a>**Voxels** | Keep groups with at least this many loaded voxels. Set 2 to remove only isolated voxels. |
+| <a id="mask.specks.volume"></a>**Volume (µm³)** | Keep groups with at least this volume in cubic micrometres. |
+| <a id="mask.specks.diameter"></a>**Sphere diameter (µm)** | Keep groups with at least the volume of a sphere of this diameter. A thin fibre can have the same volume as a round particle. |
+| <a id="mask.extent.long"></a>**Longest extent (µm)** | Keep a group if at least one side of its box reaches the minimum. This can keep long, thin groups. |
+| <a id="mask.extent.short"></a>**Shortest extent (µm)** | Keep a group if all three sides of its box reach the minimum. The sides follow the scan axes. A thin diagonal group can have a large box. |
+| <a id="mask.specks.spacing"></a>**Loaded voxel spacing** | The three edge lengths give the volume of one loaded voxel. The program rounds the minimum count up. |
+| <a id="mask.resolution"></a>**Spatial resolution estimate (user entered)** | Enter the measured resolution in micrometres. Set 0 if you do not know it. The value controls a warning only. |
+| <a id="mask.tiles"></a>**Estimate tile coverage** | With a trained classifier and a mask, estimate the part of the scan in the graphics card tiles. |
+| <a id="mask.tiles.cancel"></a>**Cancel estimate** | Stop the estimate. The mask stays the same. |
 | <a id="mask.holes"></a>**Fill holes** | Adds voxels that kept voxels close in on all sides, in 3D. |
 | <a id="mask.grow"></a>**Grow by** | Adds all voxels within this distance of a kept voxel, at most 64 voxels. 0 turns it off. |
 | <a id="mask.cancel"></a>**Cancel** | Stops the work. |
 
 The steps run in the order of the table, on the whole scan. They start when you let go of a control. While they run, a line shows the work and the slice shows the threshold without them.
 
-A mask with very many separate pieces, for example noise in a very large scan, cannot be cleaned. The program then keeps the threshold without the clean-up, and a warning says so. Use narrower limits.
+A mask with very many separate pieces can prevent the clean-up. If it fails, the program does not apply the new mask. Use narrower limits.
+
+**Choose a unit.** A physical minimum needs a known voxel size. The project keeps the value and the unit. The program calculates the minimum count again for each loaded scan. At a voxel size of 2 µm on all axes, a volume of 80 µm³ needs 10 voxels. At 4 µm, the same volume needs 2 voxels.
+
+The voxel spacing alone does not give the spatial resolution. **Use as mask** saves the resolution estimate for the open project scan. A warning shows if the selected equivalent sphere diameter is below the estimate.
+
+<a id="mask.removed.preview"></a>
+**Preview removed objects.** Set a minimum size and select this check box. The slice shows the effect of the size setting before **Fill holes** and **Grow by**.
+
+<a id="mask.removed.legend"></a>
+The colour key shows which groups stay and which groups the size setting removes. Read the number of removed objects and voxels. The percentage uses the voxels that passed the grey value limits.
+
+<a id="mask.removed.only"></a>
+Select **Removed only** to hide the groups that stay. Check the other slice directions. A single square on one slice can belong to a larger group on the next slice. Clear **Preview removed objects** to see the final result. Select **Use as mask** to apply it.
+
+The tile estimate includes gaps inside tiles. If the program kept the original selection in memory, it can compare the coverage before and after clean-up. Device limits, display size and extra voxels for filters can change the work. The estimate does not give a time.
 
 <a id="mask.use"></a>
 ### Use the mask
@@ -516,7 +579,7 @@ A mask with very many separate pieces, for example noise in a very large scan, c
 |---|---|
 | <a id="mask.state"></a>**In use** | The mask that is in force. It stays when you change the controls. Click **Use as mask** again to replace it. |
 | <a id="mask.clear"></a>**Clear mask** | Removes the mask, and its rule from the project. |
-| <a id="mask.show"></a>**Show in 3D** | Shows the kept voxels in the 3D view. Clear the check box to go back to the slices. When the graphics card has too little free memory, the colour has [a lower resolution](#predict.reduced). The mask does not change. |
+| <a id="mask.show"></a>**Show in 3D** | Shows the kept voxels in the 3D view. Clear the check box to go back to the slices. For large scans the colour can have [a lower resolution](#predict.reduced) to save graphics memory. The mask does not change. |
 | <a id="mask.again"></a>**Make the mask of the project** | Shows when the project has a rule and the open scan has no mask yet. |
 
 ![The kept voxels of the phantom in the 3D view](img/09/mask-3d.png)
@@ -1054,7 +1117,11 @@ The colours are those of the classes in the step **Train**. A class with "backgr
 In the modes MIP, minimum and average, the first coloured class on each line of sight gives the colour. Clear the check box of an outer class to see the colour of an inner class.
 
 <a id="predict.reduced"></a>
-**A large scan and a full graphics card.** The colours need one byte of graphics memory for each voxel, in addition to the scan. When the card has no room for that, the program makes the colours at half the resolution, or less. A line in the step and the status line say so. A block of voxels takes one colour. When the block holds several classes, the class of [Count the class](#count.class) wins, then the other classes, then the specimen, then the background. So small objects do not vanish, but they can look a little larger. The slices, the counts, the measurements and the exports keep the full resolution. The same applies to the colours of counted and picked objects. There, the selected object wins, then a clump, a picked, a found and a rejected object.
+**Graphics memory for the colours.** The 3D view keeps the scan in memory. It also uses one byte per displayed voxel for the classes. For a mask alone, one byte stores up to eight voxels.
+
+RVox limits the memory for the mask and for a prediction with a mask. This leaves room for calculations. If necessary, RVox uses a lower resolution for the colours. A line in the step and the status line say so. The mask and the saved classes keep their original resolution.
+
+**How RVox selects a colour.** A block of voxels takes one colour. When the block holds several classes, the class of [Count the class](#count.class) wins, then the other classes, then the specimen, then the background. So small objects do not vanish, but they can look a little larger. The slices, the counts, the measurements and the exports keep the full resolution. The same applies to the colours of counted and picked objects. There, the selected object wins, then a clump, a picked, a found and a rejected object.
 
 The picture has room for one set of colours. The newest action decides: a new prediction shows the prediction, and a pick or a count shows the objects. The box at the top left of the picture says which colours you see.
 
@@ -1062,7 +1129,11 @@ The program classifies again only when you click. A scan that you open removes t
 
 The work runs on the graphics card. When the computer has more than one graphics card of the same model, the program uses all of them. The line below **Current** then shows, for example, **made in 9.0 s on 2 graphics cards**. Cards of different models can round numbers differently, so the program does not mix them. Without a usable graphics card the processor does the work, which takes much longer.
 
-**With a mask.** When [Only inside the mask](#train.inside) is on, the program leaves out each part of the scan without a voxel of the mask. The progress line says how many of these parts (tiles) it skipped, for example **32 of 125 tiles skipped, outside the mask**.
+**With a mask.** When [Only inside the mask](#train.inside) is on, RVox skips empty tiles. A tile is a box of voxels. RVox makes the other boxes smaller where possible. It can split a box when this saves work.
+
+When the prediction ends, compare **Mask kept** with **Tiles covered**. Both numbers refer to the part of the scan that you selected. For example, the mask can keep 3 % of the voxels while the boxes cover 20 %. A box can include gaps between objects. Filters also read nearby grey values outside the boxes. The figures do not include this extra work.
+
+If a tile needs too much graphics memory, RVox tries again with less work at a time. It can divide the tile into smaller boxes. A small mask does not free the memory of the loaded scan. The 3D colours also need memory. To limit the prediction to one area, use **Only inside the clip box**.
 
 NOTE: [Count from the classifier result](#count) always classifies the whole scan again, or all of the mask when there is one. It does not use a prediction of a part.
 
@@ -1192,6 +1263,8 @@ While a pick tool is on, hold `Space` and drag to turn the view (`Alt` + left dr
 | <a id="count.method"></a>Method line | Says if the table comes from picks, from a classifier version or from the mask, and names the rule of the mask. |
 | <a id="count.legend"></a>Colours | Amber: picked. Pale blue: found. Violet: clump. Grey: rejected. White: selected. Another [palette](07-menus-and-tools.md#menu.view.palette) has other colours. The legend shows them. |
 
+**Version note.** In the development version after RVox 0.4.0, object table CSV exports must go outside the project folder. RVox replaces an existing CSV only after it finishes writing the new one. Count labels are prepared separately from the saved result. Cancellation or a save failure leaves the previous saved result available. A successful save replaces the result as before. **Save result** saves the table on screen and keeps changes to the other table in the draft.
+
 CAUTION: Only **Save result** makes a count a result. Compare uses results only. After a decision in the review, click **Save result** again. Without a project, the program does not keep a count at all.
 
 <a id="count.class-choice"></a>
@@ -1226,7 +1299,7 @@ The program writes the draft after each step: a pick, a search, a decision in th
 | <a id="count.draft.discard"></a>**Discard draft** | Removes the draft after a question. The saved result of the scan shows again. |
 | <a id="count.draft.load"></a>**Load draft** | Shows when objects are on the screen and the scan has a draft too. It drops those objects and shows the draft. This line is at the top of the step, because your new work is not kept until you decide. |
 
-**Save result** stores the count and removes the draft. **Compare**, **Run on all** and the marks of the scan never use a draft as a result.
+**Save result** stores the count. When the draft has no unsaved changes left, RVox removes it. **Compare**, **Run on all** and the marks of the scan never use a draft as a result.
 
 - A draft belongs to the scan as it was loaded. When you load the scan with another decimation, the draft is kept and not shown. New work on that load is then not kept.
 - In a [read-only](#project.lock) project the program writes no draft. It can show one that is there.
@@ -1383,6 +1456,7 @@ The voxels of a classifier count are made again from the classes of the count, s
 
 | Control | Function |
 |---|---|
+| <a id="count.review.method"></a>**Show method** | Opens a read-only summary of the saved result for the open project scan. It is available when that scan has a saved result. |
 | <a id="count.review.row"></a>Row of the queue | Number, class, diameter and confidence (0 to 1). The least certain object is first. |
 | <a id="count.review.accept"></a>**Accept (A)** | The class and the count are right. |
 | <a id="count.review.reject"></a>**Reject (R)** | The object does not count. |
@@ -1391,6 +1465,10 @@ The voxels of a classifier count are made again from the classes of the count, s
 | <a id="count.review.checked"></a>**I checked this count** | Shows when no object waits and you decided about no object. Select it when you looked at the count and it is right. |
 | <a id="count.table.row"></a>**id** (table **All objects**) | Shows the object in the 3D view and on the slice images. |
 | <a id="count.table.sort"></a>Column header | Sorts the table. A second click turns the order. |
+
+**Version note.** **Show method** is in the development version after RVox 0.4.0. It opens **Saved result method** and shows the recorded source, count method and saved review state. The dialog describes the saved result even when unsaved work or a draft is visible. The live Review table can reflect current limits while the dialog reports saved settings. Click **Save result** to keep review changes.
+
+The dialog says **Unknown** where the saved record does not establish a value. Current archives do not establish the loaded grid, spacing, step or crop. The recorded source voxel size can be a placeholder, so its calibration status is also **Unknown**. Automatic threshold values can be unavailable. Check these details from your records before using the summary as a method description.
 
 A count is **reviewed** when no object waits and you decided about at least one object, or you selected **I checked this count**. A picked object counts as decided.
 
@@ -1424,6 +1502,8 @@ Each scan is one specimen and gives one value. Two scans of the same specimen ar
 | <a id="compare.sources"></a>**Where the numbers come from** (under **Advanced**) | The kind of count, the classifier, the counted class, the rules, the filters and the scans. Each exported table holds these lines. |
 
 The choices are above the plot and in the side panel.
+
+**Version note.** In the development version after RVox 0.4.0, comparison CSV exports must go outside the project folder. RVox replaces an existing CSV only after it finishes writing the new one.
 
 <a id="compare.drafts"></a>
 **Drafts.** When a scan has a [draft](#count.draft), a warning above the plot says how many scans have one. The plot and the test use saved results only. An exported table says the same.

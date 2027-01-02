@@ -2,6 +2,16 @@
 
 RVox shows CT data in 3D and in slices. This manual tells you how to use each part of the program.
 
+## If you used RVox 0.3.0
+
+- At the [first start](01-get-started.md#first-start), click **Keep my settings** to keep your load and cache settings.
+- For the **Datasets** tab in the earlier videos, open **Analysis** and click [All scans](09-analysis.md#scans).
+- For the **Compare** tab, open **Analysis** and click [6 Compare](09-analysis.md#compare).
+- To count objects by grey value, start with [1 Mask](09-analysis.md#analysis.mask). You can skip this step.
+- After you train a classifier, open [3 Check](09-analysis.md#train.check.changed). Look for changes that the painted voxels do not cover.
+
+NOTE: RVox 0.3.0 cannot open a classifier with a [second pass](09-analysis.md#train.neighbours.second). Keep the earlier classifier version if you share the project.
+
 ## How to use this manual
 
 - Each tool has two parts. **In short** tells you what the tool does. **Details** tells you how to use it.
@@ -20,9 +30,9 @@ RVox shows CT data in 3D and in slices. This manual tells you how to use each pa
 | 4 | [Movie and export](04-flight-recorder-and-export.md) | Keyframes, turntable, movies, pictures |
 | 5 | [Slices](05-slice-view.md) | Planes, slices, the orthogonal views and the crosshair |
 | 6 | [Measure](06-measure.md) | Line, freehand, polygon and magic wand; labels; totals; export |
-| 7 | [Menus and tools](07-menus-and-tools.md) | Each menu item, the palettes, updates, diagnostics, the command line, problems |
+| 7 | [Menus and tools](07-menus-and-tools.md) | Each menu item, the palettes, the system check, updates, diagnostics, the command line, problems |
 | 8 | [Tutorials](08-tutorials.md) | 18 tutorials with videos: the viewer, the analysis from project to group comparison, updates and sharing |
-| 9 | [Analysis: count objects and compare groups](09-analysis.md) | The Analysis tab: projects, train a classifier, check it, count particles, review, compare groups |
+| 9 | [Analysis: count objects and compare groups](09-analysis.md) | Projects and the six steps on the Analysis tab. Mask, Train, Check, Count, Review and Compare |
 
 ## Words in this manual
 

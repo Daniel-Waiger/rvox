@@ -82,8 +82,7 @@ struct Made {
     /// words; empty without one.
     mask_rev: u64,
     mask: String,
-    /// Tiles without a voxel of the mask.
-    skipped: u32,
+    masked: bool,
     /// These are the groups of "Propose classes": `model_rev` is the number of the proposal.
     groups: bool,
     /// The classes of that classifier.
@@ -106,7 +105,7 @@ struct Made {
 /// The labels on their way to the graphics card.
 struct Upload {
     rx: Receiver<rvox_core::Result<Slab>>,
-    /// The size of the overlay.
+    /// The size of the overlay texture in stored texels.
     dims: Dims,
     /// The slab in work.
     slab: Option<Slab>,
@@ -186,6 +185,19 @@ impl Screen {
     /// A whole scan is being classified.
     pub(in crate::app) fn is_running(&self) -> bool {
         self.run.is_some()
+    }
+
+    pub(super) fn close_status(&self, warnings: &mut Vec<&'static str>) -> bool {
+        if self.is_running() {
+            warnings.push("A 3D prediction is still running.");
+        }
+        let exporting = self.export.is_some() || self.folder.is_some();
+        if exporting {
+            warnings.push("A prediction export is still in progress.");
+        } else if self.result.is_some() {
+            warnings.push("The current 3D prediction is temporary. Quitting clears it from this session.");
+        }
+        exporting
     }
 
     /// The whole scan was asked for, not the clip box.
@@ -297,6 +309,17 @@ fn focus_of(app: &RvoxApp, volume: &rvox_core::Volume) -> (VoxelBox, [f32; 3]) {
     (clip_voxels(clip, dims), look_at(&app.state.camera, clip, volume.world_size(), dims))
 }
 
+/// Masked labels use the dense class texture shared with the live classifier. Budget
+/// the display independently of its full-resolution file, including when it is restored.
+fn begin_prediction_overlay(g: &mut super::super::Gpu, dims: Dims, masked: bool) -> rvox_core::Result<()> {
+    if masked {
+        let free = rvox_render::free_memory(&g.rs.adapter);
+        g.renderer.begin_class_preview(&g.rs.device, dims, free)
+    } else {
+        g.renderer.begin_overlay(&g.rs.device, dims)
+    }
+}
+
 /// Classify the scan, or the part of it in the clip box, in a thread. The picture fills
 /// meanwhile.
 fn start(app: &mut RvoxApp, ctx: &egui::Context, source: Source) {
@@ -338,7 +361,8 @@ fn start(app: &mut RvoxApp, ctx: &egui::Context, source: Source) {
     g.renderer.clear_overlay();
     let _ = g.rs.device.poll(wgpu::PollType::Poll);
     g.renderer.set_overlay_rank(class_rank);
-    let empty = g.renderer.begin_overlay(&g.rs.device, dims).map(|()| g.renderer.overlay_texture());
+    let masked = inside.is_some();
+    let empty = begin_prediction_overlay(g, dims, masked).map(|()| g.renderer.overlay_texture());
     let volume_texture = g.renderer.volume_texture();
     let reduce = g.renderer.overlay_reduction();
     let s = &mut app.analysis.predict;
@@ -364,7 +388,7 @@ fn start(app: &mut RvoxApp, ctx: &egui::Context, source: Source) {
         model_rev,
         mask_rev,
         mask: mask_words,
-        skipped: 0,
+        masked,
         groups: source == Source::Groups,
         classes,
         rank: class_rank,
@@ -438,7 +462,6 @@ fn finish_run(app: &mut RvoxApp, run: Run, outcome: rvox_core::Result<ScanRun>) 
         n => format!("{n} graphics cards"),
     };
     made.seconds = done.seconds;
-    made.skipped = done.skipped;
     let d = made.dims;
     log::info!(
         "prediction of {} of {}x{}x{} voxels ({} tiles skipped) made in {:.1} s on {} ({:.0} million voxels/s); first tile after {:.2} s; {} tiles, \
@@ -458,22 +481,31 @@ fn finish_run(app: &mut RvoxApp, run: Run, outcome: rvox_core::Result<ScanRun>) 
         run.longest[0].as_millis(),
         run.longest[1].as_millis()
     );
-    let part = if made.mask.is_empty() { "" } else { " inside the mask" };
     let of = if made.groups { "groups" } else { "prediction" };
     let is = if made.groups { "are" } else { "is" };
-    let text = match &made.coverage {
-        Coverage::Whole if !part.is_empty() => format!(
-            "The {of}{part} {is} ready ({:.1} s on {}; {}).",
-            done.seconds,
-            made.device,
-            super::skipped_words(done.skipped, done.tiles.into())
-        ),
-        Coverage::Whole => format!("The {of} of the whole scan {is} ready ({:.1} s on {}).", done.seconds, made.device),
-        Coverage::Box(_) => format!("The {of} inside the clip box {is} ready ({:.1} s on {}).", done.seconds, made.device),
-        Coverage::Stopped(share) => format!("Prediction stopped: {} % of the scan has a class.", percent(*share)),
+    let area = match made.coverage {
+        Coverage::Whole if done.mask_voxels.is_some() => "inside the mask",
+        Coverage::Whole => "of the whole scan",
+        _ => "inside the clip box",
     };
-    let factor = app.gpu.as_ref().filter(|_| run.overlay.is_some()).map_or(1, |g| g.renderer.overlay_factor());
-    let text = if factor > 1 { format!("{text} {}", super::overlay_reduced_words(factor)) } else { text };
+    let text = match &made.coverage {
+        Coverage::Stopped(share) => format!("Prediction stopped. Finished tiles cover {} % of the scan.", percent(*share)),
+        _ => {
+            let mut text = format!("The {of} {area} {is} ready ({:.1} s on {}).", done.seconds, made.device);
+            if let Some(kept) = done.mask_voxels {
+                let total = made.region.voxels() as f64;
+                text.push_str(&format!(
+                    " Mask kept {:.1} %. Tiles covered {:.1} % before filter margins.",
+                    100.0 * kept as f64 / total, 100.0 * done.voxels as f64 / total
+                ));
+            }
+            text
+        }
+    };
+    let text = match &run.overlay {
+        Some(overlay) if overlay.factor() > 1 => format!("{text} {}", preview_reduced_words(overlay.factor(), overlay.budget_limited())),
+        _ => text,
+    };
     app.state.info(text);
     // The overlay is complete when it is still the prediction's; else the file has the classes.
     s.on_gpu = run.overlay.is_some() && s.owner == Owner::Prediction && app.gpu.as_ref().is_some_and(|g| g.renderer.has_overlay());
@@ -586,8 +618,11 @@ fn send(app: &mut RvoxApp) -> Result<(), rvox_core::Error> {
     let dims = made.dims;
     let begun = Instant::now();
     if s.upload.is_none() {
+        // A cancelled upload can still have a partial texture on the card.
+        g.renderer.clear_overlay();
+        let _ = g.rs.device.poll(wgpu::PollType::Poll);
         g.renderer.set_overlay_rank(made.rank);
-        g.renderer.begin_overlay(&g.rs.device, dims)?;
+        begin_prediction_overlay(g, dims, made.masked)?;
         // The new overlay is empty; it is not shown before it is full.
         s.style = None;
         let reduce = g.renderer.overlay_reduction();
@@ -606,7 +641,7 @@ fn send(app: &mut RvoxApp) -> Result<(), rvox_core::Error> {
 
 /// Send the next slabs of labels. True when all are sent.
 fn pump(up: &mut Upload, g: &mut super::super::Gpu, begun: Instant) -> Result<bool, rvox_core::Error> {
-    // In voxels of the overlay, which is smaller when the card has no room for all.
+    // Texture texels: one byte each, including when it stores eight bits of a binary mask.
     let dims = up.dims;
     let slice = dims.slice_len();
     let per_call = (CHUNK_BYTES / slice.max(1)).max(1) as u32;
@@ -671,13 +706,12 @@ fn sync_mask(app: &mut RvoxApp) {
             s.mask_there = Some((built.serial, false));
             s.upload = None;
             g.renderer.clear_overlay();
-            let mut rank = [0; 256];
-            rank[1] = 1;
-            g.renderer.set_overlay_rank(rank);
-            g.renderer.begin_overlay(&g.rs.device, dims)?;
-            let reduce = g.renderer.overlay_reduction();
-            let rx = job::mask_slabs(built.mask.clone(), reduce);
-            s.upload = Some(Upload { rx, dims: dims.decimated(reduce.factor), slab: None, next_z: 0, started: Instant::now(), longest: Duration::ZERO });
+            let _ = g.rs.device.poll(wgpu::PollType::Poll);
+            let free = rvox_render::free_memory(&g.rs.adapter);
+            g.renderer.begin_mask_preview(&g.rs.device, dims, free)?;
+            let texture = g.renderer.overlay_texture().expect("mask overlay was created");
+            let rx = job::mask_slabs(built.mask.clone(), texture.factor());
+            s.upload = Some(Upload { rx, dims: texture.storage_dims(), slab: None, next_z: 0, started: Instant::now(), longest: Duration::ZERO });
         }
         if let Some(up) = &mut s.upload
             && pump(up, g, Instant::now())?
@@ -827,7 +861,7 @@ fn view(app: &RvoxApp) -> PredictionView {
         let what = if s.is_groups() { "group" } else { "class" };
         let label = if s.whole() { format!("Giving every voxel a {what}") } else { format!("Giving the voxels in the clip box a {what}") };
         let skipped = run.skipped.load(Ordering::Relaxed);
-        let label = if skipped > 0 { format!("{label} ({})", super::skipped_words(skipped, p.total())) } else { label };
+        let label = if skipped > 0 { format!("{label} ({})", super::skipped_words(skipped)) } else { label };
         Some(RunView { label, fraction: (p.total() > 0).then(|| p.fraction()) })
     } else {
         s.upload.as_ref().filter(|_| s.owner == Owner::Prediction).map(|up| RunView {
@@ -853,7 +887,14 @@ fn view(app: &RvoxApp) -> PredictionView {
 /// The line about a reduced picture of the prediction; empty at full resolution.
 fn reduced_note(app: &RvoxApp) -> String {
     let shown = app.gpu.as_ref().filter(|g| app.analysis.predict.owner == Owner::Prediction && g.renderer.has_overlay());
-    shown.map(|g| g.renderer.overlay_factor()).filter(|&f| f > 1).map_or_else(String::new, super::overlay_reduced_words)
+    shown.filter(|g| g.renderer.overlay_factor() > 1)
+        .map_or_else(String::new, |g| preview_reduced_words(g.renderer.overlay_factor(), g.renderer.overlay_budget_limited()))
+}
+
+fn preview_reduced_words(factor: u32, budget_limited: bool) -> String {
+    let resolution = super::super::crop::share_text(factor);
+    let reason = if budget_limited { " to fit its graphics memory budget" } else { "" };
+    format!("The 3D preview has {resolution}{reason}. Counts and exports use the scan's loaded resolution.")
 }
 
 /// Which class a block of a reduced picture takes, so that small objects do not vanish: the
@@ -1046,6 +1087,8 @@ pub(in crate::app) fn paint_viewport(app: &RvoxApp, painter: &egui::Painter, rec
         if let Some(up) = app.analysis.predict.upload.as_ref().filter(|_| colored) {
             colored = false;
             words = format!("Sending the mask to the graphics card: {} %", percent(up.next_z as f32 / up.dims.z.max(1) as f32));
+        } else if colored && let Some(g) = app.gpu.as_ref().filter(|g| g.renderer.overlay_factor() > 1) {
+            words = format!("{words} {}", preview_reduced_words(g.renderer.overlay_factor(), g.renderer.overlay_budget_limited()));
         }
         let c = crate::palette::mask_color(crate::palette::current());
         paint_legend(painter, rect, vec![(colored.then_some([c.r(), c.g(), c.b()]), words, Color32::WHITE)]);
@@ -1079,7 +1122,7 @@ pub(in crate::app) fn paint_viewport(app: &RvoxApp, painter: &egui::Painter, rec
                 match s.result.as_ref().map(|m| m.coverage) {
                     Some(Coverage::Box(_)) => lines.push((None, "Only the voxels of one box have a class".into(), amber)),
                     Some(Coverage::Stopped(share)) => {
-                        lines.push((None, format!("Not complete: {} % of the scan has a class", percent(share)), amber));
+                        lines.push((None, format!("Finished tiles cover {} % of the scan", percent(share)), amber));
                     }
                     _ => {}
                 }

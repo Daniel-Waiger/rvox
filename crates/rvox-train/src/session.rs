@@ -489,7 +489,12 @@ impl Session {
 
     /// Replace the labels by those of a file. They must have the size of the volume.
     pub fn load_labels(&mut self, path: &Path) -> Result<()> {
-        let labels = LabelVolume::load(path)?;
+        self.load_labels_with_checksum(path).map(|_| ())
+    }
+
+    /// Replace the labels and return the verified sparse file checksum.
+    pub fn load_labels_with_checksum(&mut self, path: &Path) -> Result<u64> {
+        let (labels, checksum) = LabelVolume::load_with_checksum(path)?;
         if labels.dims() != self.volume.dims() {
             return Err(Error::invalid(format!(
                 "the labels are for a volume of {:?} voxels, this scan has {:?}",
@@ -499,7 +504,7 @@ impl Session {
         }
         self.labels = labels;
         self.version += 1;
-        Ok(())
+        Ok(checksum)
     }
 
     pub fn save_labels(&self, path: &Path) -> Result<()> {
@@ -1076,12 +1081,6 @@ impl Session {
                     // Nothing to do for a slice without a voxel of the mask.
                     Some(m) if !m.any_in(region) => Ok(Prediction { labels: Block::new(region.size), uncertainty: None, first: None, changes: None, used_gpu: p.is_gpu() }),
                     _ => p.classify_inside(&volume, region, inside.as_deref(), &stop),
-                })
-                .and_then(|mut p| {
-                    if let Some(m) = &inside {
-                        m.clear_outside(region, &mut p.labels.data)?;
-                    }
-                    Ok(p)
                 });
             job.result(&outcome);
             let _ = send.send(Predicted { classifier: version, first_only, region, outcome });
