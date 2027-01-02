@@ -5980,35 +5980,35 @@ From cache:   yes
 <tr>
 <td>8</td>
 <td><a href="#tutorial.8">Mask: threshold and count</a></td>
-<td>2:59</td>
+<td>3:05</td>
 <td>project <code>particle_study</code>, <code>specimen_05</code></td>
 <td>7</td>
 </tr>
 <tr>
 <td>9</td>
 <td><a href="#tutorial.9">Train a classifier</a></td>
-<td>4:42</td>
+<td>4:48</td>
 <td>project <code>particle_study</code>, <code>specimen_03</code></td>
 <td>7</td>
 </tr>
 <tr>
 <td>10</td>
 <td><a href="#tutorial.10">Start from proposed classes</a></td>
-<td>3:17</td>
+<td>3:29</td>
 <td>project <code>particle_study</code>, <code>specimen_03</code></td>
 <td>9</td>
 </tr>
 <tr>
 <td>11</td>
 <td><a href="#tutorial.11">Check a classifier</a></td>
-<td>4:34</td>
+<td>4:37</td>
 <td>project <code>particle_study</code>, <code>specimen_03</code> to <code>specimen_05</code></td>
 <td>9</td>
 </tr>
 <tr>
 <td>12</td>
 <td><a href="#tutorial.12">Use the neighbours</a></td>
-<td>4:02</td>
+<td>4:11</td>
 <td>project <code>particle_study</code>, <code>specimen_03</code></td>
 <td>11</td>
 </tr>
@@ -6022,14 +6022,14 @@ From cache:   yes
 <tr>
 <td>14</td>
 <td><a href="#tutorial.14">Count with a classifier</a></td>
-<td>4:19</td>
+<td>4:33</td>
 <td>project <code>particle_study</code>, <code>specimen_03</code></td>
 <td>9</td>
 </tr>
 <tr>
 <td>15</td>
 <td><a href="#tutorial.15">Count all scans and review</a></td>
-<td>3:45</td>
+<td>4:11</td>
 <td>project <code>particle_study</code>, all 12 regions</td>
 <td>14</td>
 </tr>
@@ -6043,7 +6043,7 @@ From cache:   yes
 <tr>
 <td>17</td>
 <td><a href="#tutorial.17">Compare groups</a></td>
-<td>4:09</td>
+<td>4:16</td>
 <td>project <code>particle_study</code>, all 12 regions</td>
 <td>15</td>
 </tr>
@@ -6440,7 +6440,7 @@ From cache:   yes
 <p><a id="tutorial.8"></a></p>
 <h2 id="tutorial-8-mask-threshold-and-count">Tutorial 8: Mask: threshold and count</h2>
 <p><video controls preload="none" poster="img/08/video-08.jpg" aria-label="Video 8: Mask: threshold and count. A frame of the video with the title."><source src="video/08-mask-and-count.mp4" type="video/mp4"></video></p>
-<p><em>Click the picture to play the video (2:59).</em></p>
+<p><em>Click the picture to play the video (3:05).</em></p>
 <p>Step 1 is optional, but look at it first. A mask keeps the voxels of some grey values. All later steps then skip the other voxels. When the grey value alone finds your objects, you can count them here, with no classifier.</p>
 <p><strong>What this tutorial shows</strong></p>
 <ul>
@@ -6480,7 +6480,7 @@ From cache:   yes
 <li>Open <strong>Advanced</strong> and clear <strong>Clump rule</strong> when your particles differ in size.</li>
 <li>Look at the doubtful objects in the step <strong>5 Review</strong> before you save.</li>
 </ol>
-<p>With the clump rule, the video shows 61. This is 25 single objects, and 36 particles that the program estimates from 10 large objects. The estimate is a guess from size, and it can be wrong. Here most large objects look like one particle. Without the rule, the count is 35 objects.</p>
+<p>With the clump rule, the video shows 61. This is 25 single objects, and 36 particles that the program estimates from 10 large objects. The estimate is a guess from size, and it can be wrong. Here most large objects look like one particle. Without the rule, the count is 35 objects. The status bar keeps the first number of this count, 67. Read the number in the panel.</p>
 <p>This works only when the grey value separates your objects from everything else.</p>
 <p><img alt="The count of the objects of a mask" src="img/08/t08-count.png"></p>
 <p><em>The count without the clump rule.</em></p>
@@ -6488,7 +6488,7 @@ From cache:   yes
 <p><a id="tutorial.9"></a></p>
 <h2 id="tutorial-9-train-a-classifier">Tutorial 9: Train a classifier</h2>
 <p><video controls preload="none" poster="img/08/video-09.jpg" aria-label="Video 9: Train a classifier. A frame of the video with the title."><source src="video/09-train-a-classifier.mp4" type="video/mp4"></video></p>
-<p><em>Click the picture to play the video (4:42).</em></p>
+<p><em>Click the picture to play the video (4:48).</em></p>
 <p>Grey value alone does not tell a particle from a hair: both are bright. A classifier can. A <strong>class</strong> is one kind of thing. You paint a few examples of each class, and the program learns what they look like.</p>
 <p><strong>What this tutorial shows</strong></p>
 <ul>
@@ -6535,15 +6535,18 @@ From cache:   yes
 <p><em>The slice before and after the Hair strokes.</em></p>
 <h3 id="save-the-classifier">Save the classifier</h3>
 <ol>
-<li>Check slices without strokes. A few wrong specks can stay: the size limit of the count removes them.</li>
-<li>Click <strong>Live update</strong> to stop.</li>
-<li>Click <strong>Save as new version</strong>.</li>
+<li>
+<p>Check slices without strokes. A few wrong specks can stay: the size limit of the count removes them.</p>
+<p>In the video, a thin band of Hair also stays along the wall.
+2. Click <strong>Live update</strong> to stop.
+3. Click <strong>Save as new version</strong>.</p>
+</li>
 </ol>
 <hr>
 <p><a id="tutorial.10"></a></p>
 <h2 id="tutorial-10-start-from-proposed-classes">Tutorial 10: Start from proposed classes</h2>
 <p><video controls preload="none" poster="img/08/video-10.jpg" aria-label="Video 10: Start from proposed classes. A frame of the video with the title."><source src="video/10-propose-classes.mp4" type="video/mp4"></video></p>
-<p><em>Click the picture to play the video (3:17).</em></p>
+<p><em>Click the picture to play the video (3:29).</em></p>
 <p>Painting from nothing is slow. <strong>Propose classes</strong> finds groups of voxels that look alike, and you do not paint anything. You decide which groups mean something. On a real scan, make a <a href="#tutorial.8">mask</a> first.</p>
 <p><strong>What this tutorial shows</strong></p>
 <ul>
@@ -6587,12 +6590,15 @@ From cache:   yes
 <h3 id="make-classes-and-add-the-missing-one">Make classes and add the missing one</h3>
 <ol>
 <li>Click <strong>Use as classes</strong>. The program makes the classes and paints some voxels of each. It does not train.</li>
-<li>Click <strong>Add class...</strong> and give the class the name <code>Particle</code>.</li>
-<li>Click <strong>Paint</strong> and paint one stroke in each of two particles.</li>
-<li>Click <strong>Train now</strong>.</li>
-<li>Go to another slice. In the video, the middle of many hairs has the class Particle there.</li>
-<li>Select <strong>Hair</strong>, paint some of these hairs and click <strong>Train now</strong> again.</li>
-<li>Go on slice by slice, as in <a href="#tutorial.9">Tutorial 9</a>.</li>
+<li>
+<p>Click <strong>Add class...</strong> and give the class the name <code>Particle</code>.</p>
+<p>A class for the air is not needed inside the mask. The colours are not those of Tutorial 9. In the video, Hair is yellow, Particle is blue and Specimen is purple.
+3. Click <strong>Paint</strong> and paint one stroke in each of two particles.
+4. Click <strong>Train now</strong>.
+5. Go to another slice. In the video, the middle of many hairs has the class Particle there.
+6. Select <strong>Hair</strong>, paint some of these hairs and click <strong>Train now</strong> again.
+7. Go on slice by slice, as in <a href="#tutorial.9">Tutorial 9</a>.</p>
+</li>
 </ol>
 <p><img alt="The labels of the program and the result of the training" src="img/08/t10-classes.png"></p>
 <p><em>Left: the labels that the program painted, and two strokes in the particles. Right: after the training.</em></p>
@@ -6601,7 +6607,7 @@ From cache:   yes
 <p><a id="tutorial.11"></a></p>
 <h2 id="tutorial-11-check-a-classifier">Tutorial 11: Check a classifier</h2>
 <p><video controls preload="none" poster="img/08/video-11.jpg" aria-label="Video 11: Check a classifier. A frame of the video with the title."><source src="video/11-check-a-classifier.mp4" type="video/mp4"></video></p>
-<p><em>Click the picture to play the video (4:34).</em></p>
+<p><em>Click the picture to play the video (4:37).</em></p>
 <p>A classifier always gives an answer, also a wrong one. This tutorial shows four ways to judge it. The honest check is the important one: it tests the classifier on voxels that it did not learn from.</p>
 <p><strong>What this tutorial shows</strong></p>
 <ul>
@@ -6644,7 +6650,7 @@ From cache:   yes
 <li>Do not turn on <strong>Live update</strong>. These strokes only test, so ignore the warning about them.</li>
 <li>Open the first scan and the step <strong>3 Check</strong>. Choose the second scan and click <strong>Score on this scan</strong>.</li>
 </ol>
-<p>In the video, 99 % of the painted voxels in the second region are right. But only 48 of them are Particle, and a warning says that this is too few.</p>
+<p>In the video, 99 % of the painted voxels in the second region are right. But only 48 of them are Particle, and a warning says that this is too few. The strokes were also at easy places.</p>
 <p>A warning about grey values asks you to look at the slices of that scan. The third region of the video is a thin sheet. Almost the whole sheet has the class Hair there, because the classifier never saw a sheet.</p>
 <p><img alt="A warning about other grey values" src="img/08/t11-grey.png"></p>
 <p><em>A warning about other grey values.</em></p>
@@ -6652,7 +6658,7 @@ From cache:   yes
 <p><a id="tutorial.12"></a></p>
 <h2 id="tutorial-12-use-the-neighbours">Tutorial 12: Use the neighbours</h2>
 <p><video controls preload="none" poster="img/08/video-12.jpg" aria-label="Video 12: Use the neighbours. A frame of the video with the title."><source src="video/12-use-the-neighbours.mp4" type="video/mp4"></video></p>
-<p><em>Click the picture to play the video (4:02).</em></p>
+<p><em>Click the picture to play the video (4:11).</em></p>
 <p>A classifier looks at one voxel at a time. Two switches let it use the voxels around. <strong>Smooth the result</strong> takes out single wrong voxels. <strong>Second pass</strong> learns again, and sees the first answers around each voxel. The video also shows a good score with a bad picture, and how you cure it.</p>
 <p><strong>What this tutorial shows</strong></p>
 <ul>
@@ -6698,10 +6704,10 @@ From cache:   yes
 <li>Look at the same slice, and at a slice without strokes.</li>
 <li>Open the step <strong>3 Check</strong> and click <strong>Check held-out strokes</strong> again.</li>
 </ol>
-<p>After eight short strokes, most hairs in the video are separate, also on a slice without strokes. The check still gives 97 %, but the warning is gone.</p>
+<p>After eight short strokes, most hairs in the video are separate, also on a slice without strokes. The check still gives 97 %. The warning about the changed voxels is gone. The warning about too few strokes of Particle stays.</p>
 <p><img alt="The second pass before and after the Background strokes" src="img/08/t12-cure.png"></p>
 <p><em>Left: before the strokes. Right: after eight strokes of Background.</em></p>
-<p class="note"><strong>NOTE:</strong> No warning does not mean no mistake. In the video, a dark rim at the end of the hollow still has the class Hair. Always look at the slices.</p>
+<p class="note"><strong>NOTE:</strong> No warning tells you every mistake. In the video, a dark rim beside the walls still has the class Hair. Always look at the slices.</p>
 <p><strong>What it costs.</strong> A run over a scan takes about 2 times as long and needs more memory of the graphics card. A program version before 0.4.0 cannot open such a classifier.</p>
 <hr>
 <p><a id="tutorial.13"></a></p>
@@ -6762,7 +6768,7 @@ From cache:   yes
 <p><a id="tutorial.14"></a></p>
 <h2 id="tutorial-14-count-with-a-classifier">Tutorial 14: Count with a classifier</h2>
 <p><video controls preload="none" poster="img/08/video-14.jpg" aria-label="Video 14: Count with a classifier. A frame of the video with the title."><source src="video/14-count-with-a-classifier.mp4" type="video/mp4"></video></p>
-<p><em>Click the picture to play the video (4:19).</em></p>
+<p><em>Click the picture to play the video (4:33).</em></p>
 <p>Step 4, <strong>Count</strong>, makes objects from the voxels of one class. A count is not an answer yet. The limits decide which objects count, and you must look at what was missed.</p>
 <p><strong>What this tutorial shows</strong></p>
 <ul>
@@ -6821,12 +6827,12 @@ From cache:   yes
 <li>Compare the places of the objects with a list of particles that you marked before.</li>
 <li>Click <strong>Save result</strong>.</li>
 </ol>
-<p>In the video, 38 of the 42 marked particles are in the count. The other four are too long or too small for the limits. With version 1, it was 33.</p>
+<p>In the video, 38 of the 42 marked particles are in the count. The other four are too long or too small for the limits. The count of 48 also holds 10 objects that are not among the 42. With version 1, only 33 of the 42 were in the count.</p>
 <hr>
 <p><a id="tutorial.15"></a></p>
 <h2 id="tutorial-15-count-all-scans-and-review">Tutorial 15: Count all scans and review</h2>
 <p><video controls preload="none" poster="img/08/video-15.jpg" aria-label="Video 15: Count all scans and review. A frame of the video with the title."><source src="video/15-review-a-count.mp4" type="video/mp4"></video></p>
-<p><em>Click the picture to play the video (3:45).</em></p>
+<p><em>Click the picture to play the video (4:11).</em></p>
 <p><strong>Run on all</strong> counts every scan with the same classifier and the same limits. Then comes step 5, <strong>Review</strong>: the program lists the objects that it is not sure about, and a person decides.</p>
 <p><strong>What this tutorial shows</strong></p>
 <ul>
@@ -6845,7 +6851,7 @@ From cache:   yes
 <li>Click <strong>Run</strong>. The program counts each scan and saves its result.</li>
 <li>Read the warnings about grey values.</li>
 </ol>
-<p>In the video, the clump rule is off, so each number counts objects.</p>
+<p>In the video, the clump rule is off, so each number counts objects. The scans <code>specimen_10</code> and <code>specimen_14</code> count 0. That is a result, not an error. Look at such a scan before you use its number.</p>
 <p><img alt="The table after the run" src="img/08/t15-run.png"></p>
 <p><em>The table after the run.</em></p>
 <h3 id="review-the-first-scan">Review the first scan</h3>
@@ -6884,6 +6890,7 @@ From cache:   yes
 </tr>
 </tbody>
 </table>
+<p>The field for the number starts at 2. In the video, no object of the queue holds two particles, so <strong>It is 2</strong> is not clicked. One object in the wall is doubtful. The video rejects it.</p>
 <p><img alt="The queue of the step Review" src="img/08/t15-review.png"></p>
 <p><em>The queue of the step </em><em>5 Review</em><em>. The least certain object is first.</em></p>
 <p><img alt="A long particle that a limit rejected" src="img/08/t15-long.png"></p>
@@ -6893,10 +6900,11 @@ From cache:   yes
 <li>Open the step <strong>4 Count</strong> and click <strong>Save result</strong>.</li>
 </ol>
 <h3 id="what-the-review-does-not-show">What the review does not show</h3>
-<p>In the video, the count goes from 48 to 49. 41 of the 42 marked particles are now in it.</p>
+<p>In the video, the count goes from 48 to 49. 41 of the 42 marked particles are now in it. The other 8 of the 49 are not on that list.</p>
 <p>The queue lists only objects that the program is not sure about. An object that a limit rejects with certainty is not in it.</p>
 <p><img alt="A particle that is not in the count" src="img/08/t15-missed.jpg"></p>
 <p><em>A particle that is not in the count.</em></p>
+<p>To see it, click its number in the table <strong>All objects</strong> and then <strong>Slices</strong>. In the video it is object 13, of the class elongated.</p>
 <h3 id="export-the-objects">Export the objects</h3>
 <ol>
 <li>Click <strong>Export table...</strong> for one line for each object.</li>
@@ -6957,7 +6965,7 @@ From cache:   yes
 <p><a id="tutorial.17"></a></p>
 <h2 id="tutorial-17-compare-groups">Tutorial 17: Compare groups</h2>
 <p><video controls preload="none" poster="img/08/video-17.jpg" aria-label="Video 17: Compare groups. A frame of the video with the title."><source src="video/17-compare-groups.mp4" type="video/mp4"></video></p>
-<p><em>Click the picture to play the video (4:09).</em></p>
+<p><em>Click the picture to play the video (4:16).</em></p>
 <p>Step 6, <strong>Compare</strong>, shows one dot for each scan and asks a question: do the groups differ? The test answers how often chance alone would give such a difference. It cannot say that two groups are the same.</p>
 <p><strong>What this tutorial shows</strong></p>
 <ul>
@@ -6985,7 +6993,7 @@ From cache:   yes
 <li>Read the test, the p-value and the effect.</li>
 <li>Read the notes of the test.</li>
 </ol>
-<p>In the video, the medians are 119 and 9.5 particles, and p is 0.00433. This is an example, not a finding. The regions come from one specimen. The classifier learned from a hairy part only, and that alone can make a difference between the groups.</p>
+<p>In the video, the medians are 119 and 9.5 particles, and p is 0.00433. Two thin sheets count 0. That is a result, not an error, but look at such scans. This is an example, not a finding. The regions come from one specimen. The classifier learned from a hairy part only, and that alone can make a difference between the groups.</p>
 <p>A large p-value does not show that the groups are the same.</p>
 <p><img alt="The dot plot with the test" src="img/08/t17-compare.png"></p>
 <p><em>The dot plot with the test.</em></p>

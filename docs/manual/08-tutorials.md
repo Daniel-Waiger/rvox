@@ -39,16 +39,16 @@ In this chapter:
 | 5 | [Make a movie](#tutorial.5) | 2:23 | `specimen_02` | 1 |
 | 6 | [Light in the 3D view](#tutorial.6) | 2:26 | `specimen_02` | 1 |
 | 7 | [Make an analysis project](#tutorial.7) | 3:14 | `specimen_03`, `specimen_04`, `specimen_05` | 1 |
-| 8 | [Mask: threshold and count](#tutorial.8) | 2:59 | project `particle_study`, `specimen_05` | 7 |
-| 9 | [Train a classifier](#tutorial.9) | 4:42 | project `particle_study`, `specimen_03` | 7 |
-| 10 | [Start from proposed classes](#tutorial.10) | 3:17 | project `particle_study`, `specimen_03` | 9 |
-| 11 | [Check a classifier](#tutorial.11) | 4:34 | project `particle_study`, `specimen_03` to `specimen_05` | 9 |
-| 12 | [Use the neighbours](#tutorial.12) | 4:02 | project `particle_study`, `specimen_03` | 11 |
+| 8 | [Mask: threshold and count](#tutorial.8) | 3:05 | project `particle_study`, `specimen_05` | 7 |
+| 9 | [Train a classifier](#tutorial.9) | 4:48 | project `particle_study`, `specimen_03` | 7 |
+| 10 | [Start from proposed classes](#tutorial.10) | 3:29 | project `particle_study`, `specimen_03` | 9 |
+| 11 | [Check a classifier](#tutorial.11) | 4:37 | project `particle_study`, `specimen_03` to `specimen_05` | 9 |
+| 12 | [Use the neighbours](#tutorial.12) | 4:11 | project `particle_study`, `specimen_03` | 11 |
 | 13 | [The prediction in 3D](#tutorial.13) | 3:34 | project `particle_study`, `specimen_03` | 9 |
-| 14 | [Count with a classifier](#tutorial.14) | 4:19 | project `particle_study`, `specimen_03` | 9 |
-| 15 | [Count all scans and review](#tutorial.15) | 3:45 | project `particle_study`, all 12 regions | 14 |
+| 14 | [Count with a classifier](#tutorial.14) | 4:33 | project `particle_study`, `specimen_03` | 9 |
+| 15 | [Count all scans and review](#tutorial.15) | 4:11 | project `particle_study`, all 12 regions | 14 |
 | 16 | [Pick and count by hand](#tutorial.16) | 3:07 | `specimen_05` | 1 |
-| 17 | [Compare groups](#tutorial.17) | 4:09 | project `particle_study`, all 12 regions | 15 |
+| 17 | [Compare groups](#tutorial.17) | 4:16 | project `particle_study`, all 12 regions | 15 |
 | 18 | [Updates, sharing and speed](#tutorial.18) | 2:18 | project `particle_study` | 7 |
 
 Do the tutorials in the order of their numbers. If you have only a few bright objects in one scan, go from Tutorial 1 to Tutorial 16.
@@ -510,7 +510,7 @@ The six steps are in the order of the work: **Mask**, **Train**, **Check**, **Co
 
 [![Video 8: Mask: threshold and count. A frame of the video with the title.](img/08/video-08.jpg)](video/08-mask-and-count.mp4)
 
-*Click the picture to play the video (2:59).*
+*Click the picture to play the video (3:05).*
 
 Step 1 is optional, but look at it first. A mask keeps the voxels of some grey values. All later steps then skip the other voxels. When the grey value alone finds your objects, you can count them here, with no classifier.
 
@@ -572,7 +572,7 @@ This works only when the grey value separates your objects from everything else.
 
 [![Video 9: Train a classifier. A frame of the video with the title.](img/08/video-09.jpg)](video/09-train-a-classifier.mp4)
 
-*Click the picture to play the video (4:42).*
+*Click the picture to play the video (4:48).*
 
 Grey value alone does not tell a particle from a hair: both are bright. A classifier can. A **class** is one kind of thing. You paint a few examples of each class, and the program learns what they look like.
 
@@ -626,7 +626,9 @@ Paint where two classes meet. The program learns the difference there.
 
 ### Save the classifier
 
-1. Check slices without strokes. A few wrong specks can stay: the size limit of the count removes them. In the video, a thin band of Hair also stays along the wall.
+1. Check slices without strokes. A few wrong specks can stay: the size limit of the count removes them.
+
+    In the video, a thin band of Hair also stays along the wall.
 2. Click **Live update** to stop.
 3. Click **Save as new version**.
 
@@ -637,7 +639,7 @@ Paint where two classes meet. The program learns the difference there.
 
 [![Video 10: Start from proposed classes. A frame of the video with the title.](img/08/video-10.jpg)](video/10-propose-classes.mp4)
 
-*Click the picture to play the video (3:17).*
+*Click the picture to play the video (3:29).*
 
 Painting from nothing is slow. **Propose classes** finds groups of voxels that look alike, and you do not paint anything. You decide which groups mean something. On a real scan, make a [mask](#tutorial.8) first.
 
@@ -688,9 +690,9 @@ The particles have the colour of the specimen wall. Both are bright, and the pro
 ### Make classes and add the missing one
 
 1. Click **Use as classes**. The program makes the classes and paints some voxels of each. It does not train.
-2. Click **Add class...** and give the class the name `Particle`. A class for the air is not needed inside the mask.
+2. Click **Add class...** and give the class the name `Particle`.
 
-    The colours are not those of Tutorial 9. In the video, Hair is yellow, Particle is blue and Specimen is purple.
+    A class for the air is not needed inside the mask. The colours are not those of Tutorial 9. In the video, Hair is yellow, Particle is blue and Specimen is purple.
 3. Click **Paint** and paint one stroke in each of two particles.
 4. Click **Train now**.
 5. Go to another slice. In the video, the middle of many hairs has the class Particle there.
@@ -710,7 +712,7 @@ NOTE: A proposal saves the first strokes. It is not a result. Check it like each
 
 [![Video 11: Check a classifier. A frame of the video with the title.](img/08/video-11.jpg)](video/11-check-a-classifier.mp4)
 
-*Click the picture to play the video (4:34).*
+*Click the picture to play the video (4:37).*
 
 A classifier always gives an answer, also a wrong one. This tutorial shows four ways to judge it. The honest check is the important one: it tests the classifier on voxels that it did not learn from.
 
@@ -779,7 +781,7 @@ A warning about grey values asks you to look at the slices of that scan. The thi
 
 [![Video 12: Use the neighbours. A frame of the video with the title.](img/08/video-12.jpg)](video/12-use-the-neighbours.mp4)
 
-*Click the picture to play the video (4:02).*
+*Click the picture to play the video (4:11).*
 
 A classifier looks at one voxel at a time. Two switches let it use the voxels around. **Smooth the result** takes out single wrong voxels. **Second pass** learns again, and sees the first answers around each voxel. The video also shows a good score with a bad picture, and how you cure it.
 
@@ -918,7 +920,7 @@ The cut can show mistakes too. In the video, a thin layer on the wall of the hol
 
 [![Video 14: Count with a classifier. A frame of the video with the title.](img/08/video-14.jpg)](video/14-count-with-a-classifier.mp4)
 
-*Click the picture to play the video (4:19).*
+*Click the picture to play the video (4:33).*
 
 Step 4, **Count**, makes objects from the voxels of one class. A count is not an answer yet. The limits decide which objects count, and you must look at what was missed.
 
@@ -994,7 +996,7 @@ In the video, 38 of the 42 marked particles are in the count. The other four are
 
 [![Video 15: Count all scans and review. A frame of the video with the title.](img/08/video-15.jpg)](video/15-review-a-count.mp4)
 
-*Click the picture to play the video (3:45).*
+*Click the picture to play the video (4:11).*
 
 **Run on all** counts every scan with the same classifier and the same limits. Then comes step 5, **Review**: the program lists the objects that it is not sure about, and a person decides.
 
@@ -1139,7 +1141,7 @@ Without a project you can click **Export table...**. To save a count, open a sca
 
 [![Video 17: Compare groups. A frame of the video with the title.](img/08/video-17.jpg)](video/17-compare-groups.mp4)
 
-*Click the picture to play the video (4:09).*
+*Click the picture to play the video (4:16).*
 
 Step 6, **Compare**, shows one dot for each scan and asks a question: do the groups differ? The test answers how often chance alone would give such a difference. It cannot say that two groups are the same.
 
