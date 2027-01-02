@@ -42,7 +42,7 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 | 17 | Press `1`, one stroke along a hair. | Now one wrong stroke: a hair painted as Particle. | Yellow edges on many hairs. | 11 |
 | 18 | Click **Undo**. | Click Undo. Look at the picture after each stroke. | The picture from before. | 10 |
 | 19 | Slice 158, press `1`, one stroke in the bright spot. | Slice 158: this bright spot is a particle, but it is called Hair. (then) Press 1 and paint it. Particles of all sizes teach more. | The spot turns yellow. | 12 |
-| 20 | **Paint** off, slice 120. | Check a slice without strokes. Do the colours fit? (then) Mostly. A few specks in the wall are called Particle. Look at more slices. | Colours fit on a slice without strokes, but for a few specks in the wall. | 13 |
+| 20 | **Paint** off, slice 120. | Check a slice without strokes. Do the colours fit? (then) Mostly. Specks in the wall are called Particle. (then) And a thin band of Hair stays along the wall. Look at more slices. | Colours fit on a slice without strokes, but for a few specks in the wall. | 18 |
 | 21 | Click **Live update** to stop. | Click Live update again to stop training. | The button is off. | 8 |
 | 22 | Click **Save as new version**. | Save it. The classifier becomes version 1 of the project. | The status bar says that version 1 is saved. | 10 |
 
