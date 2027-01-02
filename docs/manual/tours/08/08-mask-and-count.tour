@@ -140,6 +140,9 @@ wait 2.5
 caption "61 here: 25 single objects, and 36 particles estimated from 10 large objects."
 highlight count.lines dur=6 wait=off
 wait 7.6
+caption "The status bar still shows the first count, 67. The panel is current."
+highlight region.status dur=4 wait=off
+wait 6
 caption "The estimate is a guess from size. Most large objects look like one particle."
 wait 6.5
 # 17 | **Advanced**, clear **Clump rule**. | The number of objects.

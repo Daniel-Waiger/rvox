@@ -100,25 +100,26 @@ click region.section.train
 wait settled
 slice xy 55
 hold ctrl
-wheel slice.xy:0.494,0.131 4 dur=0.8
+wheel slice.xy:0.494,0.131 7 dur=1.2
 release ctrl
-wait 1
-move slice.xy:0.494,0.150 dur=1.0
-wait 4
-# 10 | Point at the spot. | A Particle core with a Hair edge.
-caption "Only its core is Particle. The edge got Hair."
-wait 1
-move slice.xy:0.486,0.128 dur=0.8
+move slice.xy:0.506,0.140 dur=0.6
 wait 1.5
-move slice.xy:0.502,0.140 dur=0.8
-wait 3
+# 10 | **Prediction** off, then on. | The particle in grey, then a Particle core with a Hair edge.
+caption "Turn Prediction off. This is the particle in grey, a few voxels wide."
+click train.overlay.prediction
+move slice.xy:0.506,0.140 dur=0.5
+wait 4.5
+click train.overlay.prediction
+move slice.xy:0.506,0.140 dur=0.5
+caption "Only its core is Particle. The edge got Hair."
+wait 5
 caption "So the object is just under 28 µm, and the limit rejects it."
 wait 6
 # 11 | **Paint**, brush small, two whole small particles. | Two new marks.
 caption "Paint two whole small particles. So far it saw large ones."
 wait 1
 hold ctrl
-wheel slice.xy:0.494,0.131 -4 dur=0.5
+wheel slice.xy:0.494,0.131 -7 dur=0.6
 release ctrl
 slice xy 57
 hold ctrl
@@ -197,14 +198,22 @@ caption "We compared the places: 38 of the 42 are in the count."
 wait 5.5
 caption "The other four are too long or too small for the limits."
 wait 5
-caption "With version 1 it was 33. The particle on slice 55 is one of the new ones."
-wait 6.5
+caption "The count of 48 also holds 10 objects that are not among the 42."
+highlight count.total dur=4 wait=off
+wait 6
+caption "With version 1, only 33 of the 42 were in the count."
+wait 5
+caption "The particle on slice 55 is one of the new ones."
+wait 5
 # 19 | Click **Save result**. | The step line says saved.
 caption "A count is a draft until you click Save result." pos=top
 wait 1
 click count.save
 move win:0.1,0.75
-wait 5
+wait 2.5
+caption "Saved: the status bar says so." pos=top
+highlight region.status dur=3 wait=off
+wait 4
 caption
 title "Compare the places of the objects, not only the numbers." sub="Next: Tutorial 15, Count all scans and review" dur=8.4
 record stop

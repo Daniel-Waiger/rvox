@@ -113,10 +113,10 @@ move win:0.2,0.75
 wait target train.trained timeout=60
 wait 6
 # 11 | Slice 60, zoom in. | Green spots, some with a yellow core.
-caption "On another slice, each hair is a small bright spot."
-wait 1.5
 slice xy 60
-wait 2
+wait 0.5
+caption "On another slice, each hair is a small bright spot."
+wait 3
 hold ctrl
 wheel slice.xy:0.60,0.17 3 dur=1.0
 release ctrl
@@ -229,8 +229,10 @@ click train.paint
 move win:0.2,0.75
 slice xy 120
 wait 4
-caption "Mostly. A few specks in the wall are called Particle. Look at more slices."
-wait 5.1
+caption "Mostly. Specks in the wall are called Particle."
+wait 4.5
+caption "And a thin band of Hair stays along the wall. Look at more slices."
+wait 6
 # 21 | Click **Live update** to stop. | The button is off.
 caption "Click Live update again to stop training."
 wait 1.5

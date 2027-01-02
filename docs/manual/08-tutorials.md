@@ -557,7 +557,7 @@ Step 1 is optional, but look at it first. A mask keeps the voxels of some grey v
 3. Open **Advanced** and clear **Clump rule** when your particles differ in size.
 4. Look at the doubtful objects in the step **5 Review** before you save.
 
-With the clump rule, the video shows 61. This is 25 single objects, and 36 particles that the program estimates from 10 large objects. The estimate is a guess from size, and it can be wrong. Here most large objects look like one particle. Without the rule, the count is 35 objects.
+With the clump rule, the video shows 61. This is 25 single objects, and 36 particles that the program estimates from 10 large objects. The estimate is a guess from size, and it can be wrong. Here most large objects look like one particle. Without the rule, the count is 35 objects. The status bar keeps the first number of this count, 67. Read the number in the panel.
 
 This works only when the grey value separates your objects from everything else.
 
@@ -626,7 +626,7 @@ Paint where two classes meet. The program learns the difference there.
 
 ### Save the classifier
 
-1. Check slices without strokes. A few wrong specks can stay: the size limit of the count removes them.
+1. Check slices without strokes. A few wrong specks can stay: the size limit of the count removes them. In the video, a thin band of Hair also stays along the wall.
 2. Click **Live update** to stop.
 3. Click **Save as new version**.
 
@@ -688,7 +688,9 @@ The particles have the colour of the specimen wall. Both are bright, and the pro
 ### Make classes and add the missing one
 
 1. Click **Use as classes**. The program makes the classes and paints some voxels of each. It does not train.
-2. Click **Add class...** and give the class the name `Particle`.
+2. Click **Add class...** and give the class the name `Particle`. A class for the air is not needed inside the mask.
+
+    The colours are not those of Tutorial 9. In the video, Hair is yellow, Particle is blue and Specimen is purple.
 3. Click **Paint** and paint one stroke in each of two particles.
 4. Click **Train now**.
 5. Go to another slice. In the video, the middle of many hairs has the class Particle there.
@@ -762,7 +764,7 @@ NOTE: The check tests only voxels that you painted. For all other places, look a
 2. Do not turn on **Live update**. These strokes only test, so ignore the warning about them.
 3. Open the first scan and the step **3 Check**. Choose the second scan and click **Score on this scan**.
 
-In the video, 99 % of the painted voxels in the second region are right. But only 48 of them are Particle, and a warning says that this is too few.
+In the video, 99 % of the painted voxels in the second region are right. But only 48 of them are Particle, and a warning says that this is too few. The strokes were also at easy places.
 
 A warning about grey values asks you to look at the slices of that scan. The third region of the video is a thin sheet. Almost the whole sheet has the class Hair there, because the classifier never saw a sheet.
 
@@ -832,13 +834,13 @@ When the step is closed, its line says "changed, not checked". This means: the s
 4. Look at the same slice, and at a slice without strokes.
 5. Open the step **3 Check** and click **Check held-out strokes** again.
 
-After eight short strokes, most hairs in the video are separate, also on a slice without strokes. The check still gives 97 %, but the warning is gone.
+After eight short strokes, most hairs in the video are separate, also on a slice without strokes. The check still gives 97 %. The warning about the changed voxels is gone. The warning about too few strokes of Particle stays.
 
 ![The second pass before and after the Background strokes](img/08/t12-cure.png)
 
 *Left: before the strokes. Right: after eight strokes of Background.*
 
-NOTE: No warning does not mean no mistake. In the video, a dark rim at the end of the hollow still has the class Hair. Always look at the slices.
+NOTE: No warning tells you every mistake. In the video, a dark rim beside the walls still has the class Hair. Always look at the slices.
 
 **What it costs.** A run over a scan takes about 2 times as long and needs more memory of the graphics card. A program version before 0.4.0 cannot open such a classifier.
 
@@ -983,7 +985,7 @@ In the video, 69 is 39 single objects and 30 estimated particles. Without the ru
 1. Compare the places of the objects with a list of particles that you marked before.
 2. Click **Save result**.
 
-In the video, 38 of the 42 marked particles are in the count. The other four are too long or too small for the limits. With version 1, it was 33.
+In the video, 38 of the 42 marked particles are in the count. The other four are too long or too small for the limits. The count of 48 also holds 10 objects that are not among the 42. With version 1, only 33 of the 42 were in the count.
 
 ---
 
@@ -1013,7 +1015,7 @@ In the video, 38 of the 42 marked particles are in the count. The other four are
 2. Click **Run**. The program counts each scan and saves its result.
 3. Read the warnings about grey values.
 
-In the video, the clump rule is off, so each number counts objects.
+In the video, the clump rule is off, so each number counts objects. The scans `specimen_10` and `specimen_14` count 0. That is a result, not an error. Look at such a scan before you use its number.
 
 ![The table after the run](img/08/t15-run.png)
 
@@ -1035,6 +1037,8 @@ In the video, the clump rule is off, so each number counts objects.
 | It is one particle that a limit rejected. | Click **It is one**. |
 | Particles touch in one object. | Type the number and click **It is N**. |
 
+The field for the number starts at 2. In the video, no object of the queue holds two particles, so **It is 2** is not clicked. One object in the wall is doubtful. The video rejects it.
+
 ![The queue of the step Review](img/08/t15-review.png)
 
 *The queue of the step **5 Review**. The least certain object is first.*
@@ -1049,13 +1053,15 @@ In the video, the clump rule is off, so each number counts objects.
 
 ### What the review does not show
 
-In the video, the count goes from 48 to 49. 41 of the 42 marked particles are now in it.
+In the video, the count goes from 48 to 49. 41 of the 42 marked particles are now in it. The other 8 of the 49 are not on that list.
 
 The queue lists only objects that the program is not sure about. An object that a limit rejects with certainty is not in it.
 
 ![A particle that is not in the count](img/08/t15-missed.jpg)
 
 *A particle that is not in the count.*
+
+To see it, click its number in the table **All objects** and then **Slices**. In the video it is object 13, of the class elongated.
 
 ### Export the objects
 
@@ -1165,7 +1171,7 @@ Step 6, **Compare**, shows one dot for each scan and asks a question: do the gro
 3. Read the test, the p-value and the effect.
 4. Read the notes of the test.
 
-In the video, the medians are 119 and 9.5 particles, and p is 0.00433. This is an example, not a finding. The regions come from one specimen. The classifier learned from a hairy part only, and that alone can make a difference between the groups.
+In the video, the medians are 119 and 9.5 particles, and p is 0.00433. Two thin sheets count 0. That is a result, not an error, but look at such scans. This is an example, not a finding. The regions come from one specimen. The classifier learned from a hairy part only, and that alone can make a difference between the groups.
 
 A large p-value does not show that the groups are the same.
 

@@ -136,6 +136,13 @@ key Ctrl+A
 type "Particle" rate=8
 key Enter
 wait 1.5
+caption "Colours here: Hair is yellow, Particle is blue, Specimen is purple."
+highlight text:"Hair" dur=5 wait=off
+highlight text:"Particle" dur=5 wait=off
+highlight text:"Specimen" dur=5 wait=off
+wait 6.5
+caption "Inside the mask, a class for the air is not needed."
+wait 5
 # 13 | **Paint** on, small brush, one stroke in each particle. | Two marks.
 caption "Turn on Paint. Paint one stroke in each of the two particles."
 wait 0.8
@@ -150,7 +157,7 @@ wait 0.6
 drag slice.xy:0.480,0.560 slice.xy:0.480,0.572 dur=0.8
 wait 1.5
 # 14 | **Paint** off, **Train now**. | A prediction inside the mask; the particles have their own colour.
-caption "Click Train now. The particles get their own colour."
+caption "Click Train now. The two particles turn blue: Particle."
 wait 0.8
 click train.paint
 wait 0.4
@@ -160,7 +167,7 @@ wait settled
 move win:0.2,0.4
 wait 4.5
 # 15 | Slice 60. | The middle of many hairs has the class Particle.
-caption "Look at slice 60. Many hair centres are called Particle. That is wrong."
+caption "Look at slice 60. Many hair centres are blue: Particle. That is wrong."
 slice xy 60
 hold ctrl
 wheel slice.xy:0.50,0.30 -2 dur=0.5
@@ -185,7 +192,7 @@ drag slice.xy:0.638,0.115 slice.xy:0.638,0.135 dur=0.5
 drag slice.xy:0.620,0.085 slice.xy:0.622,0.100 dur=0.5
 drag slice.xy:0.688,0.415 slice.xy:0.689,0.450 dur=0.5
 wait 0.5
-caption "Train again. Most hair centres are Hair now. The large particle stays."
+caption "Train again. Most hair centres are yellow now. The large particle stays blue."
 click train.paint
 wait 0.3
 click train.now

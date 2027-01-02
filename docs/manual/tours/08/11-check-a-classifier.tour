@@ -86,7 +86,7 @@ wait 7
 caption "It tests only voxels that you painted. Elsewhere, look yourself."
 wait 5.5
 # 13 | Highlight a warning. | Too few strokes.
-caption "A warning says when too few strokes are behind a number."
+caption "A warning says when too few strokes or voxels are behind a number."
 highlight text:"Particle: too few for a sure number (73 voxels)." dur=6 wait=off
 wait 7
 # 14 | Open the project line, click `specimen_04`. Back to **2 Train**, slice 251. | The slice of the second region.
@@ -169,21 +169,21 @@ move win:0.2,0.75
 wait gone train.check.cancel timeout=300
 wait 4
 # 18 | Highlight the result. | 99 % right.
-caption "A score on a region that it never saw." pos=top
+caption "99 percent on a region it never saw, but on strokes at easy places." pos=top
 highlight text:"specimen_04, neighbours off: 99 % right" dur=5 wait=off
 wait 6
 # 19 | No action. | No change.
 caption "But few particle voxels: read the warning. Paint at difficult places too." pos=top
 wait 6
 # 20 | Open `specimen_05`. | The amber warning about grey values.
-caption "The third region is a thin sheet." pos=top
 click region.section.project@0.3,0.5
 wait 0.6
 click text[1]:"specimen_05"
 wait loaded timeout=300
 wait settled
 click region.section.project@0.3,0.5
-wait 2
+caption "The third region is a thin sheet." pos=top
+wait 4
 caption "A warning says that its grey values differ." pos=top
 highlight train.grey dur=6 wait=off
 wait 7

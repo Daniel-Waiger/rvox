@@ -59,6 +59,10 @@ wheel region.datasets@0.35,0.12 -4 dur=1.5
 wait 3
 click scans.run-all.close
 wait 0.5
+caption "Scans 10 and 14 count 0. That is a result, not an error: look at them."
+highlight text:"specimen_10" dur=5 wait=off
+highlight text:"specimen_14" dur=5 wait=off
+wait 6.5
 caption "The classifier never learned from a sheet. We count them to show the steps."
 move win:0.6,0.9
 wait 5
@@ -97,78 +101,203 @@ hold ctrl
 wheel slice.xy:0.615,0.600 6 dur=0.8
 release ctrl
 move slice.xy:0.630,0.625 dur=0.6
-# 7 | Press `A` two times. | The queue gets shorter.
+# 7 | Press `A` two times, each object zoomed. | The queue gets shorter.
 caption "Press A when the program is right, for a particle or for debris."
 wait 2.5
 key A
-wait 2
+wait 0.4
+hold ctrl
+wheel slice.xy:0.615,0.600 -6 dur=0.3
+release ctrl
+hold ctrl
+wheel slice.xy:0.786,0.315 6 dur=0.4
+release ctrl
+move slice.xy:0.804,0.340 dur=0.4
+wait 1.5
 key A
-wait 1.5
+wait 0.4
 hold ctrl
-wheel slice.xy:0.615,0.600 -6 dur=0.4
+wheel slice.xy:0.786,0.315 -6 dur=0.3
 release ctrl
 hold ctrl
-wheel slice.xy:0.683,0.7875 6 dur=0.8
+wheel slice.xy:0.683,0.7875 6 dur=0.6
 release ctrl
-move slice.xy:0.700,0.815 dur=0.6
-# 8 | Press `R`. | One particle fewer.
-caption "This is a part of the wall, not a particle. Press R to reject it."
-wait 3.5
+move slice.xy:0.701,0.812 dur=0.4
+# 8 | Press `R` on a doubtful object in the wall. | One particle fewer.
+caption "This one sits in the wall. Is it a particle? That is doubtful."
+wait 4.5
+caption "We choose to reject it. Press R."
+wait 2.5
 key R
-wait 1.5
+wait 1
 hold ctrl
-wheel slice.xy:0.683,0.7875 -6 dur=0.4
+wheel slice.xy:0.683,0.7875 -6 dur=0.3
 release ctrl
 hold ctrl
-wheel slice.xy:0.451,0.131 6 dur=0.8
+wheel slice.xy:0.451,0.131 6 dur=0.6
 release ctrl
-move slice.xy:0.470,0.155 dur=0.6
-# 9 | **It is one**, `A`, `A`, **It is one**, `A`, `R`, nine times `A`. | **Nothing to review.**
+move slice.xy:0.469,0.156 dur=0.4
+# 9 | **It is one**, `A`, `A`, **It is one**, `A`, `R`, nine times `A`, each object zoomed. | **Nothing to review.**
 caption "Another long one: It is one. Then go on in the same way."
 wait 1.5
 click count.review.one
-wait 1.2
+wait 0.5
 move win:0.1,0.75
-key A
-wait 1
-key A
-wait 1
 hold ctrl
-wheel slice.xy:0.451,0.131 -6 dur=0.4
+wheel slice.xy:0.451,0.131 -6 dur=0.3
 release ctrl
 hold ctrl
-wheel slice.xy:0.630,0.197 6 dur=0.8
+wheel slice.xy:0.487,0.029 6 dur=0.4
 release ctrl
-move slice.xy:0.648,0.222 dur=0.6
+move slice.xy:0.505,0.054 dur=0.4
+wait 0.9
+key A
+wait 0.4
+hold ctrl
+wheel slice.xy:0.487,0.029 -6 dur=0.3
+release ctrl
+hold ctrl
+wheel slice.xy:0.628,0.017 6 dur=0.4
+release ctrl
+move slice.xy:0.646,0.042 dur=0.4
+wait 0.9
+key A
+wait 0.4
+hold ctrl
+wheel slice.xy:0.628,0.017 -6 dur=0.3
+release ctrl
+hold ctrl
+wheel slice.xy:0.630,0.196 6 dur=0.4
+release ctrl
+move slice.xy:0.648,0.221 dur=0.4
 caption "This one is a little too small, but it is a clear particle."
-wait 2.5
+wait 3.5
 click count.review.one
-wait 1.2
+wait 0.4
+caption
 move win:0.1,0.75
+hold ctrl
+wheel slice.xy:0.630,0.196 -6 dur=0.3
+release ctrl
+hold ctrl
+wheel slice.xy:0.579,0.912 6 dur=0.6
+release ctrl
+move slice.xy:0.600,0.890 dur=0.4
+caption "The next one the program has right: A." pos=top
+wait 3
 key A
-wait 1
+wait 0.4
+hold ctrl
+wheel slice.xy:0.579,0.912 -6 dur=0.3
+release ctrl
+hold ctrl
+wheel slice.xy:0.580,0.995 6 dur=0.6
+release ctrl
+move slice.xy:0.600,0.960 dur=0.4
+caption "This one is doubtful too, and we reject it: R." pos=top
+wait 3.5
 key R
-wait 1
-caption "Two particles touch in one object? Type 2 and click It is 2."
-highlight count.review.n dur=3 wait=off
-key A
+wait 0.6
+hold ctrl
+wheel slice.xy:0.580,0.995 -6 dur=0.3
+release ctrl
+hold ctrl
+wheel slice.xy:0.657,0.334 6 dur=0.6
+release ctrl
+move slice.xy:0.675,0.359 dur=0.4
+caption "Do two particles touch in one object? Then click It is 2." pos=top
+highlight count.review.n dur=5 wait=off
+wait 5.5
+caption "Here none does. We take the last nine as the program has them." pos=top
+wait 2.5
 wait 0.9
 key A
+wait 0.4
+hold ctrl
+wheel slice.xy:0.657,0.334 -6 dur=0.3
+release ctrl
+hold ctrl
+wheel slice.xy:0.578,0.865 6 dur=0.4
+release ctrl
+move slice.xy:0.596,0.890 dur=0.4
 wait 0.9
 key A
+wait 0.4
+hold ctrl
+wheel slice.xy:0.578,0.865 -6 dur=0.3
+release ctrl
+hold ctrl
+wheel slice.xy:0.493,0.132 6 dur=0.4
+release ctrl
+move slice.xy:0.511,0.157 dur=0.4
 wait 0.9
 key A
+wait 0.4
+hold ctrl
+wheel slice.xy:0.493,0.132 -6 dur=0.3
+release ctrl
+hold ctrl
+wheel slice.xy:0.684,0.724 6 dur=0.4
+release ctrl
+move slice.xy:0.702,0.749 dur=0.4
 wait 0.9
 key A
+wait 0.4
+hold ctrl
+wheel slice.xy:0.684,0.724 -6 dur=0.3
+release ctrl
+caption "Each one shows on its slice before we accept it."
+hold ctrl
+wheel slice.xy:0.644,0.076 6 dur=0.4
+release ctrl
+move slice.xy:0.662,0.101 dur=0.4
 wait 0.9
 key A
+wait 0.4
+hold ctrl
+wheel slice.xy:0.644,0.076 -6 dur=0.3
+release ctrl
+hold ctrl
+wheel slice.xy:0.635,0.054 6 dur=0.4
+release ctrl
+move slice.xy:0.653,0.079 dur=0.4
 wait 0.9
 key A
+wait 0.4
+hold ctrl
+wheel slice.xy:0.635,0.054 -6 dur=0.3
+release ctrl
+hold ctrl
+wheel slice.xy:0.584,0.655 6 dur=0.4
+release ctrl
+move slice.xy:0.602,0.680 dur=0.4
 wait 0.9
 key A
+wait 0.4
+hold ctrl
+wheel slice.xy:0.584,0.655 -6 dur=0.3
+release ctrl
+hold ctrl
+wheel slice.xy:0.443,0.113 6 dur=0.4
+release ctrl
+move slice.xy:0.461,0.138 dur=0.4
 wait 0.9
 key A
-wait 2
+wait 0.4
+hold ctrl
+wheel slice.xy:0.443,0.113 -6 dur=0.3
+release ctrl
+hold ctrl
+wheel slice.xy:0.575,0.115 6 dur=0.4
+release ctrl
+move slice.xy:0.593,0.140 dur=0.4
+wait 0.9
+key A
+wait 0.4
+hold ctrl
+wheel slice.xy:0.575,0.115 -6 dur=0.3
+release ctrl
+wait 1.5
 # 10 | Step **4 Count**, **Save result**. | The count after the review.
 caption "Back in Count, the number includes our decisions: 49." pos=top
 wait 0.5
@@ -180,27 +309,36 @@ click count.save
 move win:0.1,0.75
 wait 4
 # 11 | No action. | No change.
-caption "Now 41 of the 42 marked particles are in the count."
+caption "Now 41 of the 42 particles that a tool marked are in the count."
 wait 6
-# 12 | Set the view again (not in the video), point at a missed particle. | A grey object.
-caption "Here is one that is missing."
-record pause
-camera fit
-camera bottom
-orbit 20 -20
-zoom 1.7
+caption "The other 8 of the 49 are not on that list."
+highlight count.total dur=4 wait=off
+wait 5
+# 12 | Step **5 Review**, click object 13 in the table, zoom. | A long object that no limit let in.
+caption "Here is one that is missing: object 13 in the table."
+click region.section.review
 wait settled
-record resume
-wait 0.5
-move region.viewport@0.716,0.381 dur=1.2
+wait 1
+click text:"13"
+wait 1
+click text[2]:"Slices"
+move win:0.1,0.75
+wait settled
+hold ctrl
+wheel slice.xy:0.706,0.413 5 dur=1.0
+release ctrl
+move slice.xy:0.724,0.436 dur=0.6
 wait 3
-caption "It is long, a limit rejects it, the program is sure."
+caption "It looks round here, but it is long in 3D: class elongated."
+wait 6
+caption "It is far past the shape limit, so the review never asked."
 wait 5
 # 13 | No action. | No change.
-caption "So an empty review does not mean nothing is missed."
+caption "An empty review does not mean nothing is missed."
 wait 7
 # 14 | Highlight **Export table...**, open **Advanced**, highlight **Export object volume...**. | Both buttons.
 caption "Export table saves one line for each object." pos=top
+click region.section.count
 move win:0.1,0.75
 wait 0.8
 highlight count.export dur=3.5 wait=off

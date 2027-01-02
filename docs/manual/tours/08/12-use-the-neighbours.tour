@@ -58,8 +58,8 @@ move win:0.2,0.75
 # 6 | No action. | No change.
 caption "No new training. A run over the scan takes about a fifth longer."
 wait 5
-caption "Tiny objects can vanish. Compare with Off first."
-wait 4.5
+caption "Tiny objects can vanish, narrow gaps can close. Compare with Off first."
+wait 5.2
 # 7 | Choose **Second pass**, click **Train now**. | The hairs run together.
 caption "Second pass also learns from the surroundings of each voxel."
 click train.neighbours
@@ -160,7 +160,7 @@ slice xy 160
 wait settled
 wait 5.5
 # 15 | Slice 60, step **3 Check**, **Check held-out strokes**. | 97 % right again, no warning.
-caption "Back on slice 60, check again: still 97 percent, but the warning is gone."
+caption "Back on slice 60, run the check again."
 slice xy 60
 click region.section.check
 wait 0.5
@@ -170,15 +170,21 @@ wait 0.5
 wait gone train.check.cancel timeout=600
 wait 1
 wait gone train.check.changed.warning
-wait 4
-# 16 | Slice 90. | The end of the hollow has the class Hair.
-caption "No warning does not mean no mistake."
+wait 1.5
+caption "Still 97 percent. The warning about changed voxels is gone."
+highlight train.check.table dur=5 wait=off
+wait 6
+caption "One warning stays: too few Particle strokes for a sure number."
+highlight text:"Particle: too few for a sure number (2 strokes)." dur=5 wait=off
+wait 6
+# 16 | Slice 90. | A dark rim beside the walls has the class Hair.
+caption "And no warning tells you every mistake."
 wait 1
 slice xy 90
 wait settled
 move slice.xy:0.622,0.462 dur=1.0
 wait 1.5
-caption "On slice 90, a dark rim at the end of the hollow is still Hair."
+caption "On slice 90, a dark rim beside the walls is still Hair."
 wait 5
 # 17 | Step **2 Train**, **Off**. | Yellow spots in the wall.
 caption "Compare with Off: here some wall voxels are called Particle."

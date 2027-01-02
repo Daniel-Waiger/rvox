@@ -124,6 +124,10 @@ caption "The medians are 119 and 9.5 particles."
 highlight text:"median 119" dur=6 wait=off
 highlight text:"median 9.5" dur=6 wait=off
 wait 7
+caption "Scans 10 and 14 count 0: a result, not an error. Look at such scans."
+highlight text:"specimen_10" dur=6 wait=off
+highlight text:"specimen_14" dur=6 wait=off
+wait 7
 # 9 | Highlight p. | The p-value.
 caption "The test asks how often chance gives such a difference."
 highlight text:"0.00433 (exact)" dur=8 wait=off
@@ -271,7 +275,7 @@ click advanced.compare
 wait 0.8
 highlight compare.sources dur=6 wait=off
 wait 4
-caption "It names the classifier, the limits and the scans."
+caption "It names the classifier, the limits and how many scans."
 wait 4
 # 21 | Highlight **Export table...**. | The button.
 caption "Export table writes values, test and origin to a CSV."
