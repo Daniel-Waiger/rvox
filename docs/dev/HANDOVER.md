@@ -1093,3 +1093,194 @@ in `FINDINGS.md`. The written chapter is `docs/manual/08-tutorials.md`.
   the review queue changes the slice but does not move a zoomed view to the object.
 - **Not verified:** the marks of the particles come from a software tool, the decisions of the review in Tutorial 15 too. A person who
   knows the data must repeat both. The file windows of the system are not in the videos; captions say so.
+
+## 28. Masked work and mask clean-up (2026-12-30 and 2026-12-31, after 0.4.0)
+
+Pull requests #23 and #24: less graphics-card work for masked predictions, bounded preview memory, a retry with smaller tiles,
+size clean-up in physical units, a preview of removed objects and a tile estimate. Design, code ownership, benchmarks and
+limits are in [CODEX-MASK.md](CODEX-MASK.md). Manual: chapter 9, "Clean the mask" and "Prediction in 3D".
+
+One compatibility point to know: `THRESHOLD_RULE_VERSION` is now 2. A rule with a physical or box-extent minimum is written as
+version 2; a plain voxel rule keeps version 1. From a code read, 0.4.0 refuses a version 2 rule when it makes the mask
+(not confirmed by running 0.4.0). New optional fields in the project: `DatasetEntry::user_resolution_um`,
+`ResultRef::mask_source_voxel_um` (`rvox-core/src/analysis.rs`).
+
+Verified by Claude: no. Source: the pull request text and a code read.
+
+## 29. Show method for a saved result (2026-12-31, after 0.4.0)
+
+Pull request #25. **Step 5, Review > Show method** opens the read-only window **Saved result method**: recorded source, count
+method and saved review state of the open scan's saved result. The manual now also explains the viewing project
+(`.rvox.json`) and the analysis project (`.rvoxproj`) and how to move a study. Manual: chapters 1, 7 and 9.
+
+| Part | Where |
+|---|---|
+| Summary from the result and its `provenance.json`, the window | `rvox-app/src/app/analysis/count/method.rs` (`Provenance`, `Summary`, `window`) |
+| Button and dialog state | `rvox-app/src/app/analysis/count.rs`, `count/draft.rs` |
+| Help topic | `count.review.method` in `rvox-ui-help/src/topics.rs` |
+
+- No new file format, environment variable or test switch.
+- Values that the stored record does not establish read **Unknown**. Current archives do not establish the loaded grid, spacing,
+  step or crop; the source voxel size can be a placeholder. In blind mode names are hidden.
+- The window describes the saved result, also when unsaved work or a draft is on the screen.
+- The pull request reports 312 tests passed, 1 ignored, in `rvox-app` and `rvox-ui-help`.
+
+Verified by Claude: no. Source: the pull request text and a code read.
+
+## 30. Analysis recipes and project presets (2026-12-31, after 0.4.0)
+
+Pull request #26. A recipe is a versioned file of analysis settings. The editor opens from **Project > New recipe from current
+settings...**, **Open recipe...**, **Open project preset...**, or from **Show method > Create recipe...**. Manual: chapter 9,
+"Analysis recipes".
+
+| Part | Where |
+|---|---|
+| The recipe, unknown values, checks, JSON | `rvox-count/src/recipe.rs` (`Recipe`, `RecipeSettings`, `CompleteRecipe`, `ModelPin`) |
+| Mask policy, methods text, recipe from a saved record | `rvox-count/src/recipe/mask.rs`, `recipe/protocol.rs`, `recipe/archive.rs` |
+| Project presets | `rvox-project/src/presets.rs` (`ProjectStore::list_recipe_presets`, `read_recipe_preset`, `save_recipe_preset`) |
+| Editor, menu, current settings, fill, fields, preset list | `rvox-app/src/app/analysis/recipe.rs`, `recipe/{bridge,fill,fields,presets}.rs` |
+| Classifier check shared with loading | `rvox-forest/src/io.rs` (`validate_classifier`) |
+
+Formats:
+
+- **Recipe file** `.rvoxrecipe.json`, `recipe::VERSION` = 1: `version`, `title`, `settings` (`decimation`, `sampling`, `crop`,
+  `intensity`, `mask`, `source`, `count`). Unknown fields are rejected. A missing value means unknown and never falls back to a
+  project default. A file with another version is refused.
+- A recipe with unknown values is a template (**Export template...**). `settings_id` exists only for a complete recipe; the
+  title is not part of it.
+- A classifier is pinned by saved version and the BLAKE3 digest of the file's bytes. The model is not embedded.
+- **Presets**: folder `recipes/` in the project, made at the first save. File name from the title; the same title again gets
+  `-2`, `-3` and so on, and nothing is overwritten. At most 1 MiB each. Published from a temporary file without replacing.
+  `project.json` does not change, and older projects need no migration. A read-only project can open presets, not save them.
+
+No new environment variable or test switch. The pull request also fixes the font setup for standalone development.
+
+Not built (pull request): applying or replaying a recipe, portable embedded models, recipe history. The pull request reports
+411 tests passed, 1 ignored.
+
+Verified by Claude: no. Source: the pull request text and a code read.
+
+## 31. Staged results and protected saves (2026-12-31, after 0.4.0)
+
+Pull request #27. A count result is prepared apart and published only when complete. Cancel or a failed save leaves the
+earlier result. Saving one of the two count tables keeps the unsaved changes of the other in the draft. CSV export protects
+project folders and replaces the destination in one step. Manual: chapter 9.
+
+| Part | Where |
+|---|---|
+| Staging and publication | `rvox-project/src/results.rs` (`PendingResult`, `ProjectStore::stage_result`, `publish_result`, `ResultLabels`) |
+| Count and table check before publication | `rvox-count/src/store.rs` (`publish_result_in_mask`) |
+| Count step, drafts, Run on all | `rvox-app/src/app/analysis/count.rs`, `count/draft.rs`, `count/job.rs`, `batch.rs` |
+| CSV export (objects, comparison) | `rvox-app/src/app/analysis/export_csv.rs` |
+
+- **On disk**: a result is written in `results/<dataset id>/.pending-<token>-*`, renamed to `results/<dataset id>/saved-<token>`,
+  and then `project.json` is saved with the new reference. A retry uses the same `PendingResult`. Publication is refused when
+  the scan or the earlier result changed in between.
+- No new environment variable or test switch.
+- Limits (pull request): a successful save still replaces the result; no history selector; no automatic cleanup of earlier
+  result folders, so disk use grows; no power-loss guarantee. The pull request reports 408 tests passed, 1 ignored, and three
+  store integration tests.
+
+Verified by Claude: no. Source: the pull request text and a code read.
+
+## 32. Check selected scans against a recipe (2027-01-01, after 0.4.0)
+
+Pull request #28. In the recipe editor, **Check selected scans...** reports for each chosen scan the blockers and advisories,
+the latest saved review status, the **Recipe grid** and the **Current load settings grid**. Voxels are not loaded, and neither
+the recipe nor project results are changed. Manual: chapter 9, "Analysis recipes".
+
+| Part | Where |
+|---|---|
+| Grid prediction and findings, no source data opened | `rvox-workspace/src/recipe_preflight.rs` (`RecipePlan`, `assess_scan`) |
+| Header reading | `rvox-workspace/src/probe.rs` |
+| Worker: headers, sampled fingerprint, exact classifier | `rvox-app/src/app/analysis/recipe/check_worker.rs` |
+| Window | `rvox-app/src/app/analysis/recipe/check.rs` |
+| Fingerprint | `rvox-project/src/fingerprint.rs` (`fingerprint`, existing) |
+
+- No new file format, environment variable or test switch.
+- The fingerprint samples the data. A match covers only the sampled data; for a linked header or anchor file, detached data or
+  other slices are not covered. A changed fingerprint blocks; a missing or unavailable one is an advisory.
+- Automatic per-scan thresholds stay pending until the scan's histogram exists. A classifier recipe needs the exact model
+  registered in the project; **Check model file...** does not register it.
+- `compare_repeat` in the same file compares an observed grid with an earlier one; a search found no caller in the program.
+- Not built (pull request): applying and replaying a recipe. The pull request reports 440 tests passed, one graphics timing test
+  ignored.
+
+Verified by Claude: no. Source: the pull request text and a code read.
+
+## 33. Quit asks first (2027-01-01, after 0.4.0)
+
+Pull request #29. **File > Quit**, the window X and Alt+F4 open **Quit RVox?** with **Keep working** (default, also Esc),
+**Quit**, **Save view as…** and, when possible, **Save analysis changes**. Saving keeps RVox open. Manual: chapter 7,
+"Closing RVox".
+
+| Part | Where |
+|---|---|
+| Guard, window, view save | `rvox-app/src/app/exit.rs` (`CloseGuard`, `RvoxApp::exit_prompt`, `save_view_project`) |
+| What can be saved, warnings | `rvox-app/src/app/analysis/count/draft.rs` (`close_status`, `save_for_close`), `analysis/mod.rs`, `analysis/recipe.rs` (`close_status`), `analysis/train.rs` |
+| Brush edit in progress | `rvox-ui-slice/src/viewer.rs` |
+
+- **Save view as…** writes a viewing project. It holds the source data path, also in blind mode; the window warns. A view is not
+  saved inside an RVox project folder.
+- Analysis results, classifiers, recipes and measurements need their own save or export.
+- No new environment variable. Automated exit stays available without the window (`close_without_prompt`, `approve_close`).
+- The pull request reports 465 tests passed, 1 ignored; File > Quit, Esc and Keep working were run in an isolated UI tour, and the
+  native close paths in tests with egui events. No tour file was committed.
+
+Verified by Claude: no. Source: the pull request text and a code read.
+
+## 34. Session recovery (2027-01-01, after 0.4.0)
+
+Pull request #30. A background journal keeps a recovery copy of each running session. After an unclean exit, a start without an
+input offers it, and **File > Recover session...** lists the copies: **Inspect**, **Recover**, **Leave for later**, **Discard…**.
+Manual: chapter 7, "Session recovery".
+
+| Part | Where |
+|---|---|
+| Journal: sessions, generations, checksums, locks | `rvox-session/src/recovery.rs` (`RecoveryStore`, `RecoveryJournal`, `RecoveryClaim`) |
+| Controller, timing, window, folder choice | `rvox-app/src/app/recovery.rs` |
+| One worker owns all journal input and output | `rvox-app/src/app/recovery/worker.rs` |
+| What is kept and how it is restored | `rvox-app/src/app/recovery/snapshot.rs` |
+| Training paint draft | `rvox-app/src/app/analysis/train/recovery.rs`, `rvox-labels/src/{volume,sparse_file,history}.rs` |
+
+**What a copy holds**: view and transfer function, keyframes, crop regions, completed slice measurements, slice view, the link
+to the analysis project, the applied mask rule, count and classifier settings, the recipe editor, completed training edits.
+It holds no scan voxels and no project results. It does hold file paths of the scan and of the project.
+
+**Storage and format**:
+
+- Folder `recovery` under the RVox settings folder, or `RVOX_RECOVERY_DIR`.
+- One folder `session-<16 random characters>` per process: `owner` (signature `RVOX recovery session v1`, holds the file lock),
+  `snapshot-0.bin` to `snapshot-2.bin` (three rotating generations), chunk files shared between generations, `retired` marker.
+- A manifest (magic `RVREC001`) has the generation, save time, payload length and a BLAKE3 digest for each 256 KiB chunk, and
+  its own checksum. A damaged or unreadable generation falls back to an older one.
+- Session data inside the journal has `VERSION` 1 and also checks `PROJECT_VERSION`.
+- Publication goes through `pending.tmp` and a rename.
+
+**Caps**: 64 MiB per copy; paint draft 200,000 labelled voxels in 1,024 occupied blocks of 32 x 32 x 32 (the last good copy is kept
+when over); discovery looks at no more than 512 entries and 16 copies and reads at most 256 MiB.
+
+**Timing**: after 5 s without a change; during continuous editing it aims to save within 15 s; completed measurements and brush strokes are
+queued at once.
+
+**Switches**: `RVOX_RECOVERY_DIR` (folder). `RVOX_TOUR_RECOVERY=1` turns recovery on in a tour, in the tour's settings folder;
+without it a tour has no recovery. It is off in unit tests and with screenshot-and-exit. `RVOX_TEST_RECOVERY_CRASH_ROOT` is used
+only by the crash test in `rvox-session`. No startup offer with a path, a phantom or `RVOX_ANALYSIS_PROJECT`.
+
+**Behaviour**: a linked analysis project opens read-only. Sampled source content and loaded geometry are checked before edits
+that depend on the data; if they differ, the copy is kept and RVox says what was not restored. Recovering from a fallback
+generation, and recovered paint, keep the original entry until it is discarded.
+
+**Limits (pull request)**: resuming interrupted jobs is deferred; unpublished results need the normal save; sampled checks can
+miss changes outside the samples. The pull request reports 536 tests passed and two performance tests ignored over eight
+crates, and three synthetic UI tours before the review fixes. No tour file was committed.
+
+Verified by Claude: no. Source: the pull request text and a code read.
+
+### Start after an unclean exit: two independent notices (from the author of #30, 2 January 2027)
+
+The failed-run log notice of 0.4.0 ("RVox did not close correctly", with **Show the log**) and **Session recovery** are independent. The log notice can appear while recovery discovery runs. The recovery dialog hides the notice while it is open, and the notice can return when the dialog closes. The log and the selected recovery copy can come from different sessions. One start-up offer that includes **Show the log** is a possible follow-up; it is not built.
+
+Recovery copies hold the paths of the scan, of an analysis project folder and, when present, of the saved viewing project. Each session rotates up to three generations. Copies have no age-based expiry. A normal quit retires the current journal after a successful save. A complete restore can retire the original after its verified replacement is written. Fallback restores, recovered paint and incomplete restores keep the original until the user discards it. Switches: `RVOX_RECOVERY_DIR` (normal start), `RVOX_TOUR_RECOVERY=1` (tours use the tour settings folder).
+
+Mask rule versions: a rule with voxel-only limits stays at version 1. A limit in physical units (volume, sphere diameter, box side) is saved as version 2. RVox 0.4.0 opens such a project but refuses to rebuild the mask, and a save in 0.4.0 can drop fields that it does not know.
