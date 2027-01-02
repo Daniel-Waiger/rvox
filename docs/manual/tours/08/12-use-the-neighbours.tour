@@ -178,7 +178,7 @@ slice xy 90
 wait settled
 move slice.xy:0.622,0.462 dur=1.0
 wait 1.5
-caption "On slice 90, the dark end of the hollow is still called Hair."
+caption "On slice 90, a dark rim at the end of the hollow is still Hair."
 wait 5
 # 17 | Step **2 Train**, **Off**. | Yellow spots in the wall.
 caption "Compare with Off: here some wall voxels are called Particle."
@@ -188,7 +188,8 @@ wait 0.6
 click text:"Off"
 move win:0.2,0.75
 wait settled
-wait 5
+move win:0.47,0.27 dur=1.0
+wait 4
 # 18 | No action. | No change.
 caption "The price of the second pass: twice the run time, and more card memory."
 wait 5

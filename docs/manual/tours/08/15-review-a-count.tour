@@ -49,6 +49,8 @@ move region.datasets@0.225,0.34 dur=1.0
 move region.datasets@0.225,0.70 dur=3.0
 move win:0.6,0.9
 wait 2
+caption "The clump estimate is off, so each number counts objects."
+wait 6
 # 4 | Read the warnings, **Close**. | The lines about grey values.
 caption "Warnings name scans with other grey values. Check them."
 move region.datasets@0.35,0.12 dur=1.0
@@ -88,6 +90,13 @@ wait 1.5
 click count.review.one
 move slice.xy:0.475,0.150
 wait 2.5
+hold ctrl
+wheel slice.xy:0.4415,0.105 -6 dur=0.4
+release ctrl
+hold ctrl
+wheel slice.xy:0.615,0.600 6 dur=0.8
+release ctrl
+move slice.xy:0.630,0.625 dur=0.6
 # 7 | Press `A` two times. | The queue gets shorter.
 caption "Press A when the program is right, for a particle or for debris."
 wait 2.5
@@ -95,11 +104,25 @@ key A
 wait 2
 key A
 wait 1.5
+hold ctrl
+wheel slice.xy:0.615,0.600 -6 dur=0.4
+release ctrl
+hold ctrl
+wheel slice.xy:0.683,0.7875 6 dur=0.8
+release ctrl
+move slice.xy:0.700,0.815 dur=0.6
 # 8 | Press `R`. | One particle fewer.
 caption "This is a part of the wall, not a particle. Press R to reject it."
 wait 3.5
 key R
 wait 1.5
+hold ctrl
+wheel slice.xy:0.683,0.7875 -6 dur=0.4
+release ctrl
+hold ctrl
+wheel slice.xy:0.451,0.131 6 dur=0.8
+release ctrl
+move slice.xy:0.470,0.155 dur=0.6
 # 9 | **It is one**, `A`, `A`, **It is one**, `A`, `R`, nine times `A`. | **Nothing to review.**
 caption "Another long one: It is one. Then go on in the same way."
 wait 1.5
@@ -110,6 +133,13 @@ key A
 wait 1
 key A
 wait 1
+hold ctrl
+wheel slice.xy:0.451,0.131 -6 dur=0.4
+release ctrl
+hold ctrl
+wheel slice.xy:0.630,0.197 6 dur=0.8
+release ctrl
+move slice.xy:0.648,0.222 dur=0.6
 caption "This one is a little too small, but it is a clear particle."
 wait 2.5
 click count.review.one

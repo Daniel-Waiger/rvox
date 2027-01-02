@@ -28,25 +28,23 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 | 3 | Click the step **3 Check**, **Check held-out strokes**. | First note the honest check with neighbours off. (then) 97 percent right. But a warning says: too few strokes for a sure number. | The score with neighbours off. | 16 |
 | 4 | Back to **2 Train**, open **Use the neighbours**. | Now open the list Use the neighbours. | The list of four choices. | 8 |
 | 5 | Choose **Smooth the result**. | Smooth the result: neighbours vote on each voxel. The specks go away. | The speckle is gone. | 8 |
-| 6 | No action. | Large objects keep their shape. No new training. (then) Tiny objects can vanish. Compare with Off first. | Large objects keep their shape. | 10 |
-| 7 | Open **Advanced**, point at the radius. | Under Advanced, the radius sets how far it looks. | **Smoothing radius (voxels)**. | 8 |
-| 8 | No action. | A run over the scan takes about a fifth longer. | No change. | 5 |
-| 9 | Choose **Second pass**. | Second pass also learns from the surroundings. | **not trained: click Train now**. | 7 |
-| 10 | No action. | Use it when two things look alike but sit differently. (then) For example: a spot on a hair, or a hair end. | No change. | 10 |
-| 11 | Click **Train now**. | Click Train now. Both passes are trained. | Training, then new colours. | 7 |
-| 12 | Step **3 Check**, **Check held-out strokes**. | Run the honest check again and compare. (then) Again 97 percent. | 97 % right again. | 21 |
-| 13 | Point between the hairs. | But look at the slice. The hairs now run together. (then) We painted no Background between the hairs. The check cannot show it. (then) So the second pass made the picture worse, with a good score. | The hairs run together into one green area. | 18 |
-| 14 | Back to **2 Train**, **Paint** on, radius 1.0, key `3`, three strokes in wide gaps. | The cure: paint where the classes meet. (then) Press 3 and paint Background in three gaps between the hairs. | Three strokes of Background. | 14 |
-| 15 | **Train now**. | Click Train now. Better, but near the wall they still touch. | Many hairs are apart; near the wall they still touch. | 8 |
-| 16 | Five strokes in narrow gaps, **Train now**. | Paint five short strokes in the narrow gaps too. (then) Train again. Now most hairs are separate. | Most hairs are separate; a few still touch. | 20 |
-| 17 | Slice 160. | On slice 160 we painted nothing. Most hairs are separate there too. | Mostly separate hairs on a slice without strokes. | 6 |
-| 18 | Step **3 Check**, **Check held-out strokes**. | Check again: still 97 percent. The score did not show the change. (then) The check only knows the voxels that you painted. Look at the slices. | 97 % right again. | 22 |
-| 19 | Back to **2 Train**, slice 90, then **Off**. | Slice 90 with the second pass: no yellow spots in the wall. (then) With Off, some wall voxels are called Particle. Here the switch helps. (then) Both still call the dark end of the hollow Hair. Paint Background there too. | Yellow spots in the wall with **Off**, none with the second pass. | 24 |
-| 20 | No action. | The price: twice the run time, and more card memory. (then) Program versions before 0.4 cannot open such a classifier. | No change. | 10 |
+| 6 | No action. | No new training. A run over the scan takes about a fifth longer. (then) Tiny objects can vanish. Compare with Off first. | No change. | 10 |
+| 7 | Choose **Second pass**, click **Train now**. | Second pass also learns from the surroundings of each voxel. (then) It can help when two things look alike but sit differently. Click Train now. | The hairs run together. | 16 |
+| 8 | Step **3 Check**, **Check held-out strokes**. | Run the honest check again. (then) Again 97 percent. But a warning shows. (then) The second pass changed 14 percent of this slice. (then) Only 1 of 1496 checked voxels changed like this. The score cannot judge it. | 97 % right, and a warning. | 34 |
+| 9 | Click the bar of **3 Check** two times. | The closed step says it too: changed, not checked. | The line of the closed step. | 11 |
+| 10 | Tick **Show changed voxels**. | Click Show changed voxels. Green places were Background and are now Hair. (then) They are the dark gaps between the hairs. So this change is wrong. | Bright green between the hairs. | 14 |
+| 11 | **Paint here**, radius 1.0, key `3`, three strokes in wide gaps. | The cure: click Paint here, and press 3 for Background. (then) Paint three gaps, where the classes meet. | The brush is on; three strokes of Background. | 14 |
+| 12 | Clear **Show changed voxels**, **Train now**. | Hide the green and click Train now. (then) Better, but near the wall they still touch. | Many hairs are apart; near the wall they still touch. | 9 |
+| 13 | Five strokes in narrow gaps, **Train now**. | Paint five short strokes in the narrow gaps too. (then) Train again. Now most hairs are separate. | Most hairs are separate; a few still touch. | 20 |
+| 14 | Slice 160. | On slice 160 we painted nothing. Most hairs are separate there too. | Mostly separate hairs on a slice without strokes. | 6 |
+| 15 | Slice 60, step **3 Check**, **Check held-out strokes**. | Back on slice 60, check again: still 97 percent, but the warning is gone. | 97 % right again, no warning. | 21 |
+| 16 | Slice 90. | No warning does not mean no mistake. (then) On slice 90, a dark rim at the end of the hollow is still Hair. | The end of the hollow has the class Hair. | 9 |
+| 17 | Step **2 Train**, **Off**. | Compare with Off: here some wall voxels are called Particle. | Yellow spots in the wall. | 10 |
+| 18 | No action. | The price of the second pass: twice the run time, and more card memory. | No change. | 5 |
 
 ## Closing card
 
-8.1 seconds. Title: "Look at the slice, not only at the score. Paint where the classes meet." Second line: "Next: Tutorial 13, The prediction in 3D"
+8.1 seconds. Title: "Read the warning, look at the slice, and paint where the classes meet." Second line: "Next: Tutorial 13, The prediction in 3D"
 
 ## Numbers
 
