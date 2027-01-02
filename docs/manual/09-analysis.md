@@ -100,6 +100,7 @@ The project folder holds these files. Do not change them by hand.
 | `lock`, `lock.alive-...` | Who has the project open. They are there only while a program has it open. |
 | `labels/` | The voxels that you painted, for each scan, and the names and colours of the classes. |
 | `classifiers/` | One file for each saved version of a classifier. |
+| `recipes/` | Saved project presets. RVox makes this folder when you save the first preset. |
 | `results/` | For each scan: the class of each voxel, the object table and a record of how they were made. |
 | `drafts/` | For each scan with work that is not saved: the [draft](#count.draft) of its count. |
 | `count-limits.json` | The limits of the count that you set in this project. |
@@ -525,6 +526,8 @@ Look at the slices before you use a limit. A method uses only the numbers of vox
 ### Clean the mask
 
 **Version note.** RVox 0.4.0 accepts a minimum in voxels. The development version also offers physical units, a resolution warning, a preview of removed objects and a tile estimate.
+
+CAUTION: The development version saves a physical size limit as a version 2 mask rule. RVox 0.4.0 opens the project. It reports an error when it tries to rebuild that mask. Saving the project in RVox 0.4.0 can remove the physical size limit and the saved resolution estimate. Use a separate project copy with RVox 0.4.0.
 
 ![Mask size settings with a preview of 27 removed objects](img/09/mask-advanced.png)
 

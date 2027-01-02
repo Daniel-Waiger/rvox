@@ -474,6 +474,8 @@ start does not need them.
 | `RVOX_SYSTEM_CHECK` | The system check in a tour: `first` (a new installation), `existing` (an older version ran here), `changed` (the line about other hardware), `quiet` (the limits of this computer, no window by itself). Without it a tour has the fixed load options of before and knows nothing of the computer, so its pictures are the same everywhere. |
 | `RVOX_FAKE_SYSTEM` | Another computer, for example `card=6 cards=1 memory=16 threads=8 power=battery laptop=yes side=2048`. All names: `crates/rvox-system/src/fake.rs`. Only the numbers change; the program still uses the real card. |
 | `RVOX_SETTINGS_DIR` | The folder of the settings file, for a normal start that must not touch the settings of the user. (A tour never does.) |
+| `RVOX_RECOVERY_DIR` | The folder for recovery copies on a normal start. The default is `recovery` under the RVox settings folder. Tours ignore this variable. |
+| `RVOX_TOUR_RECOVERY` | Set to `1` to enable recovery in a tour. Copies go in `recovery` under that tour's settings folder. By default, recovery is off in tours. |
 | `RVOX_CACHE_DIR` | The folder of the volume cache. Set it for a tour that runs the system check: the check writes a file of 32 MB there. |
 | `RVOX_PREDICTION_EXPORT` | **Export prediction** writes into this folder, which must exist, without the folder dialog. |
 | `RVOX_OBJECTS_EXPORT` | **Export object volume** writes into this folder, which must exist, without the folder dialog. |
