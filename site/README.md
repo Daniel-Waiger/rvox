@@ -1,7 +1,7 @@
 # The RVox website
 
 This folder is the source of <https://daniel-waiger.github.io/rvox/>. It is a set of static
-files without a framework. Pictures and videos are not copied here: the build takes them from
+files without a framework. Pictures, videos and audio are not copied here: the build takes them from
 `docs/`.
 
 | Path | What it is |
