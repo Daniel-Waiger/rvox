@@ -16,7 +16,10 @@ Run:  python docs/manual/tours/voice.py --captions DIR --model FILE --voices FIL
 --masters     the folder with the full-size videos; with --masters-out, narrated copies are made
 
 The script does not speed the voice up. A caption whose speech does not end 0.3 seconds before the
-next caption starts is an overrun: the script lists it and ends with exit code 1.
+next caption starts is an overrun: the script lists it and ends with exit code 1. A title card that
+would overrun is spoken line by line, with shorter pauses.
+
+--encode-only   no speech: encode the WAV files of an earlier run again
 """
 import argparse
 import hashlib
@@ -35,6 +38,11 @@ GAP = 0.3  # seconds of silence before the next caption, at least
 RATE = 48000
 LOUDNESS = "I=-16:TP=-2.5:LRA=11"  # -2.5 leaves room for the peaks that the AAC coding adds
 THREADS = 8
+PEAK = -1.5  # dB, the highest true peak of a coded file
+# The voice ends at 12 kHz. Noise above it makes the AAC peaks too high, sometimes over full scale.
+# When a peak is still too high, the next, lower limit of the coder is tried.
+CUTOFFS = (12000, 11000, 10000)
+PAUSE = 0.4  # seconds between the lines of a title card that is spoken line by line
 
 
 def video_seconds(path: Path) -> float:
@@ -72,14 +80,21 @@ def title_cards(tour: Path) -> dict:
         m = re.match(r'\s*title\s+"([^"]*)"\s+sub="([^"]*)"', line)
         if m:
             parts = [m.group(1), *m.group(2).split("\\n")]
-            cards[plain("".join(parts))] = " ".join(sentence(p) for p in parts)
+            cards[plain("".join(parts))] = [sentence(p) for p in parts]
     return cards
 
 
-def spoken(lines: list, cards: dict, table: list) -> str:
+def substitute(text: str, table: list) -> str:
+    for rule in table:
+        text = re.sub(rf"(?<!\w){re.escape(rule['text'])}(?!\w)", rule["say"], text)
+    return re.sub(r"\.\.(?!\.)", ".", text)
+
+
+def spoken(lines: list, cards: dict, table: list) -> tuple:
+    """The text for the voice and, for a title card, its lines one by one."""
     card = cards.get(plain("".join(lines)))
     if card:
-        text = card
+        text = " ".join(card)
     else:
         text = ""
         for line in lines:
@@ -88,9 +103,7 @@ def spoken(lines: list, cards: dict, table: list) -> str:
                 text += "."
             text = f"{text} {line}".strip()
         text = sentence(text)
-    for rule in table:
-        text = re.sub(rf"(?<!\w){re.escape(rule['text'])}(?!\w)", rule["say"], text)
-    return re.sub(r"\.\.(?!\.)", ".", text)
+    return substitute(text, table), [substitute(part, table) for part in card or []]
 
 
 def read_srt(path: Path) -> list:
@@ -131,6 +144,16 @@ class Tools:
         return codec, len(packets), hashlib.md5(repr(packets).encode()).hexdigest()
 
 
+def encode(tools: Tools, inputs: list, options: list, target: Path) -> list:
+    """Code the sound as AAC; return the loudness and the true peak of the result."""
+    for cutoff in CUTOFFS:
+        tools.run(*inputs, "-c:a", "aac", "-cutoff", cutoff, *options, target)
+        level = tools.loudness(target)
+        if level[1] <= PEAK:
+            return list(level)
+    sys.exit(f"{target.name}: the true peak stays at {level[1]} dB")
+
+
 def normalise(tools: Tools, samples, rate: int, frames: int, wav: Path) -> None:
     """Two-pass loudness normalisation to a 48 kHz mono WAV of exactly `frames` samples."""
     import numpy as np
@@ -150,12 +173,43 @@ def normalise(tools: Tools, samples, rate: int, frames: int, wav: Path) -> None:
     raw.unlink()
 
 
+def narrate(say, captions: list, cards: dict, table: list, length: float) -> tuple:
+    """Speak each caption at its start time; return the track, the spoken texts and the measures."""
+    import numpy as np
+
+    track, rate = None, 0
+    spares, texts, overruns = [], [], []
+    for i, (index, start, _end, lines) in enumerate(captions):
+        text, parts = spoken(lines, cards, table)
+        audio, rate = say(text)
+        limit = captions[i + 1][1] - GAP if i + 1 < len(captions) else length - GAP
+        if parts and start + len(audio) / rate > limit:
+            segments = [say(part)[0] for part in parts]
+            room = limit - start - sum(map(len, segments)) / rate
+            pause = np.zeros(int(max(0.0, min(PAUSE, room / (len(segments) - 1))) * rate), dtype=np.float32)
+            audio = np.concatenate([x for segment in segments for x in (segment, pause)][:-1])
+        spare = limit - (start + len(audio) / rate)
+        if spare < 0:
+            overruns.append({"caption": index, "start": start, "over": round(-spare, 2), "text": text})
+        if track is None:
+            track = np.zeros(int(round(length * rate)), dtype=np.float32)
+        pos = int(round(start * rate))
+        audio = audio[:max(0, len(track) - pos)]
+        track[pos:pos + len(audio)] = audio
+        spares.append(spare)
+        texts.append(f"{index:2d}  {int(start // 60)}:{start % 60:04.1f}  {text}")
+    measures = {"captions": len(captions), "overruns": overruns,
+                "least_spare_seconds": round(min(spares), 2), "rate": rate}
+    return track, texts, measures
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     for name in ("captions", "model", "voices", "ffmpeg", "out"):
         ap.add_argument(f"--{name}", required=True)
     ap.add_argument("--masters")
     ap.add_argument("--masters-out")
+    ap.add_argument("--encode-only", action="store_true")
     ap.add_argument("numbers", nargs="*", type=int)
     args = ap.parse_args()
 
@@ -167,6 +221,10 @@ def main() -> int:
     options.intra_op_num_threads = THREADS
     engine = Kokoro.from_session(
         ort.InferenceSession(args.model, options, providers=["CPUExecutionProvider"]), args.voices)
+
+    def say(text):
+        return engine.create(text, voice=VOICE, speed=SPEED, lang="en-us")
+
     tools = Tools(args.ffmpeg)
     table = json.loads((TOURS / "speech.json").read_text(encoding="utf-8"))["replace"]
     out = Path(args.out)
@@ -177,53 +235,40 @@ def main() -> int:
     for number in args.numbers or range(1, 19):
         video = next((MANUAL / "video").glob(f"{number:02d}-*.mp4"))
         name = video.stem
-        cards = title_cards(next((TOURS / "08").glob(f"{number:02d}-*.tour")))
-        captions = read_srt(Path(args.captions) / f"{number:02d}.srt")
         master = Path(args.masters) / video.name if args.masters else None
         length = video_seconds(master if master else video)
-        track = None
-        rows, texts, overruns = [], [], []
-        for i, (index, start, _end, lines) in enumerate(captions):
-            text = spoken(lines, cards, table)
-            audio, rate = engine.create(text, voice=VOICE, speed=SPEED, lang="en-us")
-            if track is None:
-                track = np.zeros(int(round(length * rate)), dtype=np.float32)
-            seconds = len(audio) / rate
-            limit = captions[i + 1][1] - GAP if i + 1 < len(captions) else length - GAP
-            spare = limit - (start + seconds)
-            if spare < 0:
-                overruns.append({"caption": index, "start": start, "over": round(-spare, 2), "text": text})
-            pos = int(round(start * rate))
-            audio = audio[:max(0, len(track) - pos)]
-            track[pos:pos + len(audio)] = audio
-            rows.append(spare)
-            texts.append(f"{index:2d}  {int(start // 60)}:{start % 60:04.1f}  {text}")
-
         wav = out / f"{name}.wav"
-        normalise(tools, track, rate, int(round(length * RATE)), wav)
+        previous = out / f"{name}.report.json"
+        if args.encode_only:
+            old = json.loads(previous.read_text(encoding="utf-8"))
+            speech = {key: old[key] for key in ("captions", "overruns", "least_spare_seconds")}
+        else:
+            captions = read_srt(Path(args.captions) / f"{number:02d}.srt")
+            cards = title_cards(next((TOURS / "08").glob(f"{number:02d}-*.tour")))
+            track, texts, speech = narrate(say, captions, cards, table, length)
+            normalise(tools, track, speech.pop("rate"), int(round(length * RATE)), wav)
+            (out / f"{name}.spoken.txt").write_text("\n".join(texts) + "\n", encoding="utf-8")
         m4a = MANUAL / "audio" / f"{name}.m4a"
-        tools.run("-i", wav, "-c:a", "aac", "-b:a", "64k", "-ac", 1, "-ar", RATE,
-                  "-map_metadata", -1, "-fflags", "+bitexact", "-movflags", "+faststart", m4a)
+        level = encode(tools, ["-i", wav], ["-b:a", "64k", "-ac", 1, "-ar", RATE, "-map_metadata", -1,
+                                            "-fflags", "+bitexact", "-movflags", "+faststart"], m4a)
         report = {
-            "name": name, "captions": len(captions), "video_seconds": round(length, 3),
-            "overruns": overruns, "least_spare_seconds": round(min(rows), 2),
+            "name": name, "video_seconds": round(length, 3), **speech,
             "audio_seconds": round(video_seconds(m4a), 3), "m4a_bytes": m4a.stat().st_size,
-            "wav_lufs_peak": tools.loudness(wav), "m4a_lufs_peak": tools.loudness(m4a),
+            "wav_lufs_peak": tools.loudness(wav), "m4a_lufs_peak": level,
         }
         if master and args.masters_out:
             target = Path(args.masters_out) / f"{name}-voice.mp4"
             target.parent.mkdir(parents=True, exist_ok=True)
-            tools.run("-i", master, "-i", wav, "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy",
-                      "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", target)
+            level = encode(tools, ["-i", master, "-i", wav, "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy"],
+                           ["-b:a", "128k", "-movflags", "+faststart"], target)
             before, after = tools.video_md5(master), tools.video_md5(target)
             report["master"] = {
                 "codec": before[0], "frames": before[1], "picture_identical": before == after,
                 "seconds": round(video_seconds(master), 3), "narrated_seconds": round(video_seconds(target), 3),
-                "lufs_peak": tools.loudness(target),
+                "lufs_peak": level,
             }
-        (out / f"{name}.spoken.txt").write_text("\n".join(texts) + "\n", encoding="utf-8")
         (out / f"{name}.report.json").write_text(json.dumps(report, indent=1) + "\n", encoding="utf-8")
-        failed += len(overruns)
+        failed += len(speech["overruns"])
         print(json.dumps(report), flush=True)
 
     return 1 if failed else 0

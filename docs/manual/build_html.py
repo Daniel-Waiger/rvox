@@ -6,7 +6,7 @@
 
 The program's "i" buttons open `index.html#<help topic id>`, so the page keeps
 every `<a id="...">` anchor of the chapters. Pictures and videos stay where
-they are (`img/`, `video/`), next to `index.html`.
+they are (`img/`, `video/`, `audio/`), next to `index.html`.
 
 The page has a search bar (the `JS` text below). It searches the text of the
 page in the browser: each heading with the text below it is one result.
@@ -26,6 +26,7 @@ import markdown
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 TOPICS_FILE = ROOT / "docs" / "dev" / "help-topics.md"
+VOICE_JS = ROOT / "site" / "assets" / "voice.js"  # the "Voice on" button, shared with the website
 CHAPTER_RE = re.compile(r"^(\d\d)-[a-z0-9-]+\.md$")
 
 CSS = """
@@ -346,6 +347,7 @@ def build():
 <footer>RVox user manual. Made from the Markdown chapters in <code>docs/manual</code> by <code>build_html.py</code>.</footer>
 </main></div>
 <script>{JS}</script>
+<script>{read(VOICE_JS)}</script>
 </body></html>
 """
     return page, problems
@@ -409,7 +411,9 @@ def rewrite(htm, source_name, chapter_names, problems, used_ids, nav, chapter_id
         alt = re.search(r'alt="([^"]*)"', img)
         p = f' poster="{poster.group(1)}"' if poster else ""
         label = html.escape(alt.group(1)) if alt else "Video"
-        return f'<video controls preload="none"{p} aria-label="{label}"><source src="{href}" type="video/mp4"></video>'
+        audio = f"audio/{Path(href).stem}.m4a"
+        voice = f' data-voice="{audio}"' if (HERE / audio).exists() else ""
+        return f'<video controls preload="none"{p} aria-label="{label}"{voice}><source src="{href}" type="video/mp4"></video>'
 
     htm = re.sub(r'<a href="([^"]+\.mp4)">\s*(<img[^>]*>)\s*</a>', video, htm)
 
@@ -425,6 +429,9 @@ def check(page, problems):
     dup = sorted({i for i in ids if ids.count(i) > 1})
     for d in dup:
         problems.append(f"anchor defined more than once: {d}")
+    for audio in re.findall(r'<video[^>]*\sdata-voice="([^"]+)"', page):
+        if not (HERE / audio).exists():
+            problems.append(f"audio file not found: {audio}")
     have = set(ids)
     missing = [t for t in topic_ids() if t not in have]
     for t in missing:

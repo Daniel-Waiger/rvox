@@ -14,7 +14,7 @@ What it does:
    names in it are overwritten. Checks that both files hold no folder name of this computer
    and no user name.
 3. Collects the licence texts of all third-party crates into THIRD-PARTY-LICENSES.txt.
-4. Copies the manual (`index.html`, pictures, videos) into `manual/` next to the program:
+4. Copies the manual (`index.html`, pictures, videos, audio) into `manual/` next to the program:
    that is where the "i" buttons of the program look for it.
 5. Writes the zip and prints its SHA-256 sum.
 6. Writes `changes.json` (a copy of `docs/changes.json`) and the text of the release next to
@@ -240,7 +240,7 @@ def main():
     man = ROOT / "docs" / "manual"
     run([sys.executable, str(man / "build_html.py"), "--check"])
     shutil.copy2(man / "index.html", stage / "manual" / "index.html")
-    for sub in ("img", "video"):
+    for sub in ("img", "video", "audio"):
         shutil.copytree(man / sub, stage / "manual" / sub)
     zip_path = DIST / f"{stage.name}.zip"
     if zip_path.exists():

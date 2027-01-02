@@ -169,9 +169,11 @@ def media(htm: str) -> str:
         alt = re.search(r'alt="([^"]*)"', img)
         label = alt.group(1) if alt else "Video"
         width, height = video_size(MANUAL / source)
+        audio = "audio/" + Path(source).stem + ".m4a"
+        voice = f' data-voice="{audio}"' if (MANUAL / audio).exists() else ""
         out = (
             f'<figure class="mvideo"><video controls preload="none" poster="{poster}" width="{width}" height="{height}" '
-            f'aria-label="{label}"><source src="{source}" type="video/mp4"></video>'
+            f'aria-label="{label}"{voice}><source src="{source}" type="video/mp4"></video>'
         )
         if caption:
             out += f"<figcaption>{caption}</figcaption>"

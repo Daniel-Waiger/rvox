@@ -4,6 +4,8 @@ This chapter has 18 written tutorials, one for each video. Tutorials 1 to 6 show
 
 The videos show RVox 0.4.0.
 
+The videos have captions. Click **Voice on** to hear the captions read by a computer voice.
+
 In this chapter:
 [The 18 tutorials](#tutorial.list) -
 [Before you start](#before-you-start) -

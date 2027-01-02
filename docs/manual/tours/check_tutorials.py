@@ -11,7 +11,9 @@ Checks:
      (narration.py: the measured speech and 0.3 seconds);
   6. no video is longer than 5 minutes;
   7. no caption has a sign that a voice cannot say (an arrow, a slash ...);
-  8. (warning only) the captions of the tour scripts have 14 words or fewer.
+  8. (warning only) the captions of the tour scripts have 14 words or fewer;
+  9. every video has its narration in docs/manual/audio (made by voice.py), the narration is not
+     longer than the video, and no narration is without a video.
 
 Run:  python docs/manual/tours/check_tutorials.py
 Exit code 0 = all checks passed.
@@ -30,6 +32,7 @@ TOPICS = ROOT / "docs" / "dev" / "help-topics.md"
 VIDEOS = 18
 MAX_VIDEO_MB = 25
 MAX_VIDEO_SECONDS = 300
+LENGTH_TOLERANCE = 0.05  # seconds; one frame of the audio coding
 NOT_SPOKEN = "→←↔≥≤≈×±·/|<>&+="
 MAX_STEP_WORDS = 20
 CAPTION_WARN_WORDS = 14
@@ -108,6 +111,21 @@ def check_videos() -> None:
         print(f"    {v.name}: {int(length // 60)}:{int(length % 60):02d}, {mb:.1f} MB")
 
 
+def check_audio() -> None:
+    videos = {v.stem: v for v in (MANUAL / "video").glob("*.mp4")}
+    audios = {a.stem: a for a in (MANUAL / "audio").glob("*.m4a")}
+    for name in sorted(videos.keys() - audios.keys()):
+        err(f"no narration for {name}: docs/manual/audio/{name}.m4a is missing")
+    for name in sorted(audios.keys() - videos.keys()):
+        err(f"narration without a video: docs/manual/audio/{name}.m4a")
+    for name in sorted(videos.keys() & audios.keys()):
+        audio, video = video_seconds(audios[name]), video_seconds(videos[name])
+        if audio > video + LENGTH_TOLERANCE:
+            err(f"{name}.m4a is {audio:.2f} seconds long, the video is {video:.2f} seconds")
+    size = sum(a.stat().st_size for a in audios.values()) / 1e6
+    print(f"ok  {len(videos.keys() & audios.keys())} narrations checked, {size:.1f} MB in all")
+
+
 def check_steps(text: str) -> None:
     n = 0
     for no, line in enumerate(text.splitlines(), 1):
@@ -144,6 +162,7 @@ def main() -> int:
     text = CHAPTER.read_text(encoding="utf-8")
     check_links(text)
     check_videos()
+    check_audio()
     check_steps(text)
     check_captions()
     for w in warnings:

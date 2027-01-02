@@ -52,8 +52,9 @@ COPIES = [
     (ROOT / "docs" / "video", "video"),
     (ROOT / "docs" / "manual" / "img", "manual/img"),
     (ROOT / "docs" / "manual" / "video", "manual/video"),
+    (ROOT / "docs" / "manual" / "audio", "manual/audio"),
 ]
-COPY_TYPES = {".png", ".jpg", ".jpeg", ".webp", ".mp4", ".svg", ".gif"}
+COPY_TYPES = {".png", ".jpg", ".jpeg", ".webp", ".mp4", ".m4a", ".svg", ".gif"}
 
 
 @dataclass
@@ -172,7 +173,7 @@ class Links(HTMLParser):
                 continue
             if name in ("id", "name") and (name == "id" or tag == "a"):
                 self.ids.add(value)
-            if name in ("href", "src", "poster"):
+            if name in ("href", "src", "poster", "data-voice"):
                 self.targets.append(value)
 
 
