@@ -94,6 +94,12 @@
             "New topics: find your way, cut out a part, mask, proposed classes, use the neighbours.",
             "Each video has written steps in chapter 8 of the manual and on the website."
           ]
+        },
+        {
+          "title": "An optional voice for the tutorial videos",
+          "text": [
+            "The tutorial videos have an optional computer voice: click Voice on to hear the captions."
+          ]
         }
       ]
     },
