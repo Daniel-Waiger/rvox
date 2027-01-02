@@ -35,14 +35,14 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 | 10 | Highlight the Particle row and recall. | Recall: of the painted particle voxels, the share found. | Recall 86 %. | 8 |
 | 11 | Highlight precision. | Precision: of the voxels called Particle, the share right. | Precision 72 %. | 8 |
 | 12 | Highlight the table of answers. | The lower table shows which class takes which voxels. (then) It tests only voxels that you painted. Elsewhere, look yourself. | Specimen voxels called Particle. | 13 |
-| 13 | Highlight a warning. | A warning says when too few strokes are behind a number. | Too few strokes. | 7 |
+| 13 | Highlight a warning. | A warning says when too few strokes or voxels are behind a number. | Too few strokes. | 7 |
 | 14 | Open the project line, click `specimen_04`. Back to **2 Train**, slice 251. | Fourth, and best: a region where it learned nothing. | The slice of the second region. | 14 |
 | 15 | **Paint**, radius 1.0, fifteen strokes. | Hide the prediction, so that it does not lead you. (then) Paint some strokes here. They are the right answers. | Strokes of four classes. | 45 |
 | 16 | Highlight the warning about the strokes. | These strokes only test. Keep Live update off, and ignore this warning. | **The classifier does not include the latest strokes...** | 11 |
 | 17 | Click `specimen_03`, step **3 Check**, choose `specimen_04`, **Score on this scan**. | Back on the first region, open Check. (then) Choose specimen_04 and click Score on this scan. | A score. | 18 |
-| 18 | Highlight the result. | A score on a region that it never saw. | 99 % right. | 6 |
-| 19 | No action. | But few particle voxels: read the warning. Paint at difficult places too. | No change. | 6 |
-| 20 | Open `specimen_05`. | The third region is a thin sheet. (then) A warning says that its grey values differ. (then) Look at the slice: almost the whole sheet is called Hair. (then) The classifier never saw a sheet. Paint Specimen here before you trust it. | The amber warning about grey values. | 26 |
+| 18 | Highlight the result. | 99 percent on a region it never saw, but on strokes at easy places. | 99 % right. | 6 |
+| 19 | No action. | But few particle voxels: read the warning. Paint at difficult places too. | No change. | 7 |
+| 20 | Open `specimen_05`. | The third region is a thin sheet. (then) A warning says that its grey values differ. (then) Look at the slice: almost the whole sheet is called Hair. (then) The classifier never saw a sheet. Paint Specimen here before you trust it. | The amber warning about grey values. | 28 |
 | 21 | Click **All scans**. | All scans shows this warning for each scan. Always look at the slices too. | The column **Grey values**. | 10 |
 
 ## Closing card
