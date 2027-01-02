@@ -34,11 +34,11 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 | 9 | Type `Hair`, `Mixed` and `Specimen`, clear **Use as class** of the second group. | Name them Hair, Mixed and Specimen. Mixed is no class: clear its tick. | The names; one tick less. | 9 |
 | 10 | Point at the two particles. | The particles are in the group of the specimen wall. (then) Both are bright. The program sorts by brightness, not by kind. | They have the colour of the wall. | 12 |
 | 11 | Click **Use as classes**. | Click Use as classes. The program paints some voxels of each. (then) It does not train yet. You check first. | Two classes; small spots of labels. | 12 |
-| 12 | **Add class...**, name `Particle`. | Now add the class that is missing: Particle. | A third class. | 7 |
+| 12 | **Add class...**, name `Particle`. | Now add the class that is missing: Particle. (then) Colours here: Hair is yellow, Particle is blue, Specimen is purple. (then) Inside the mask, a class for the air is not needed. | A third class. | 19 |
 | 13 | **Paint** on, small brush, one stroke in each particle. | Turn on Paint. Paint one stroke in each of the two particles. | Two marks. | 11 |
-| 14 | **Paint** off, **Train now**. | Click Train now. The particles get their own colour. | A prediction inside the mask; the particles have their own colour. | 9 |
-| 15 | Slice 60. | Look at slice 60. Many hair centres are called Particle. That is wrong. | The middle of many hairs has the class Particle. | 8 |
-| 16 | Key `1`, seven short strokes of **Hair**, **Train now**. | Press 1 and paint Hair on some of them. (then) Train again. Most hair centres are Hair now. The large particle stays. (then) Go on in this way, slice by slice, as in Tutorial 9. | The hairs have the class Hair. | 30 |
+| 14 | **Paint** off, **Train now**. | Click Train now. The two particles turn blue: Particle. | A prediction inside the mask; the particles have their own colour. | 9 |
+| 15 | Slice 60. | Look at slice 60. Many hair centres are blue: Particle. That is wrong. | The middle of many hairs has the class Particle. | 8 |
+| 16 | Key `1`, seven short strokes of **Hair**, **Train now**. | Press 1 and paint Hair on some of them. (then) Train again. Most hair centres are yellow now. The large particle stays blue. (then) Go on in this way, slice by slice, as in Tutorial 9. | The hairs have the class Hair. | 30 |
 
 ## Closing card
 
