@@ -1,6 +1,103 @@
 {
   "versions": [
     {
+      "version": "0.5.0",
+      "date": "",
+      "items": [
+        {
+          "title": "Get your session back after RVox stops unexpectedly",
+          "text": [
+            "RVox keeps a recovery copy while you work. Start without a file, or use File > Recover session...",
+            "It can bring back the view, measurements, training paint and settings. Projects open read-only.",
+            "Stopped jobs do not continue, so still save your work. The check of the scan files can miss changes."
+          ]
+        },
+        {
+          "title": "The manual explains the two kinds of project",
+          "text": [
+            "A viewing project keeps one view and movie. An analysis project holds a study with many scans.",
+            "Neither one holds the scan data or the measurement list. The manual also says how to move a study."
+          ]
+        },
+        {
+          "title": "Clean the mask by real size and see what goes",
+          "text": [
+            "Step 1, Mask: set the smallest size in voxels, as a volume, a sphere diameter or a box side.",
+            "Preview removed objects shows on the slices what the size limit takes out, before you use it.",
+            "Sizes in micrometres need a known voxel size. A box side does not measure local thickness."
+          ]
+        },
+        {
+          "title": "Mask sizes in micrometres and RVox 0.4.0",
+          "text": [
+            "RVox 0.4.0 opens the project but cannot rebuild a mask saved with a physical size limit."
+          ]
+        },
+        {
+          "title": "Predictions inside a mask need less graphics-card work",
+          "text": [
+            "The gain depends on the shape of the mask. Estimate tile coverage shows how much is worked on.",
+            "If the graphics card runs out of memory for one piece, RVox tries again with smaller pieces.",
+            "On large scans the 3D colours can be coarser. Saved results keep the resolution of the loaded scan."
+          ]
+        },
+        {
+          "title": "A failed save keeps your earlier count",
+          "text": [
+            "A new count is prepared apart. If you cancel or the save fails, the earlier result stays.",
+            "Saving one table keeps the unsaved changes of the other table.",
+            "A good save still replaces the result. Old files stay on disk, but you cannot go back to them."
+          ]
+        },
+        {
+          "title": "CSV files are written more safely",
+          "text": [
+            "An old CSV file of objects or of a comparison is replaced only when the new one is complete.",
+            "Save these files outside the project folder."
+          ]
+        },
+        {
+          "title": "Show method: how a saved result was made",
+          "text": [
+            "Step 5, Review: Show method shows the scan, the count method and the review state of a result.",
+            "It says Unknown where the saved record does not tell. Check those values in your own notes."
+          ]
+        },
+        {
+          "title": "Recipes: keep your analysis settings in a file",
+          "text": [
+            "Project menu: New recipe from current settings..., Open recipe... and Open project preset...",
+            "Look at the settings, change them, save them, or use Export methods... for a readable text.",
+            "A recipe cannot be applied or run again yet. It holds no scan data and no classifier."
+          ]
+        },
+        {
+          "title": "Check scans against a recipe before you load them",
+          "text": [
+            "In a recipe, Check selected scans... shows what blocks each scan and the expected sizes.",
+            "It does not load the scans, changes nothing and does not run the recipe.",
+            "It compares samples of the files. A match does not prove that a scan is unchanged."
+          ]
+        },
+        {
+          "title": "RVox asks before it closes",
+          "text": [
+            "File > Quit, the window X and Alt+F4 ask first. Keep working is the default, and Esc goes back.",
+            "Save view as... and Save analysis changes save your work, and RVox stays open.",
+            "Results, classifiers, recipes and measurements need their own save or export."
+          ]
+        },
+        {
+          "title": "18 new video tutorials",
+          "text": [
+            "The course is new: 6 videos on the viewer, 11 on the analysis, 1 on updates, sharing and speed.",
+            "New topics: find your way, cut out a part, mask, proposed classes, use the neighbours.",
+            "Each video has written steps in chapter 8 of the manual and on the website."
+          ]
+        }
+      ]
+    },
+    {
       "version": "0.4.0",
       "date": "2026-12-30",
       "items": [
@@ -18,14 +115,6 @@
             "At the first start RVox looks at the computer and offers settings. Nothing changes without a click.",
             "Load options show what each step needs, warn above the recommended range and stop at what fits.",
             "Later: Tools > System check... It also says what an upgrade of the computer would bring."
-          ]
-        },
-        {
-          "title": "18 new video tutorials",
-          "text": [
-            "The course is new: 6 videos on the viewer, 11 on the analysis, 1 on updates, sharing and speed.",
-            "New topics: find your way, cut out a part, mask, proposed classes, use the neighbours.",
-            "Each video has written steps in chapter 8 of the manual and on the website."
           ]
         },
         {
