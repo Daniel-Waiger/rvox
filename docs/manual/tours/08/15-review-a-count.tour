@@ -223,7 +223,7 @@ release ctrl
 move slice.xy:0.675,0.359 dur=0.4
 record resume
 caption "Do two particles touch in one object? Then click It is 2." pos=top
-highlight count.review.n dur=5 wait=off
+highlight text:"It is 2" dur=5 wait=off
 wait 5.5
 caption "Here none does. We take the last nine as the program has them." pos=top
 wait 2.5
