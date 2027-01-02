@@ -192,7 +192,7 @@ zoom 1.7
 wait settled
 record resume
 wait 0.5
-move region.viewport@0.722,0.415 dur=1.2
+move region.viewport@0.716,0.381 dur=1.2
 wait 3
 caption "It is long, a limit rejects it, the program is sure."
 wait 5

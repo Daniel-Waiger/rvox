@@ -110,7 +110,7 @@ wait 2.5
 caption "53: 22 single objects, and 31 particles estimated from 10 large ones."
 highlight count.lines dur=4 wait=off
 wait 6.9
-caption "Our particles differ in size. Open Advanced and clear Clump rule." pos=top
+caption "A guess from size can be wrong. Open Advanced and clear Clump rule." pos=top
 wait 0.8
 click count.by-hand
 wait 0.6
@@ -146,7 +146,7 @@ wait 1
 highlight count.total dur=5 wait=off
 wait 5
 # 14 | No action. | No change.
-caption "29 of the 36 are in the count. Six others are too small."
+caption "29 of the 36 are in the count. Six are too small, one is too long."
 wait 9.4
 # 15 | No action. | No change.
 caption "Picking is fast for one scan. Many scans need a classifier."
