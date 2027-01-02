@@ -76,7 +76,7 @@ wait 1
 highlight count.total dur=3 wait=off
 wait 3.5
 # 8 | No action. | 5, with 2 violet picks.
-caption "It says 5: two are above the upper limit, so they count as clumps."
+caption "3 objects picked, but it says 5: for 2 large ones it guesses from size."
 highlight count.lines dur=5 wait=off
 wait 6
 # 9 | **Find all like these**. | Many more objects.
@@ -107,9 +107,9 @@ type "90" rate=5
 key Enter
 move win:0.62,0.93
 wait 2.5
-caption "53, but 31 of them are an estimate from 10 large objects."
+caption "53: 22 single objects, and 31 particles estimated from 10 large ones."
 highlight count.lines dur=4 wait=off
-wait 5.1
+wait 6.9
 caption "Our particles differ in size. Open Advanced and clear Clump rule." pos=top
 wait 0.8
 click count.by-hand
@@ -119,7 +119,7 @@ wait 0.6
 click count.clump-rule
 move win:0.62,0.93
 wait 2
-caption "Now 32: each object counts one time."
+caption "Now 32 objects, each counted one time."
 highlight count.total dur=3 wait=off
 wait 3.5
 click advanced.count

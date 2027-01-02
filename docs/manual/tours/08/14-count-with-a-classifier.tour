@@ -56,6 +56,9 @@ wait 5
 caption "Many objects were found, and many were rejected by limits."
 highlight count.lines dur=7 wait=off
 wait 8
+caption "74 is not 74 seen: 31 single objects, and 43 estimated from 12 large ones."
+highlight count.lines dur=6 wait=off
+wait 8.1
 # 6 | Point at the histogram. | Bars between the two white lines.
 caption "Between the white lines: one particle. A larger object is a clump."
 highlight count.histogram dur=6 wait=off
@@ -73,9 +76,9 @@ move win:0.1,0.75
 wait 2
 highlight count.total dur=3 wait=off
 wait 4
-caption "Some clumps are now single particles, so the number falls."
+caption "Now 70: 32 single objects, and 38 estimated from 11 large ones."
 highlight count.lines dur=4 wait=off
-wait 4.5
+wait 6.5
 # 8 | Open **Advanced**, then **Shape limits**. | Two histograms.
 caption "Shape limits reject objects that are long or not round."
 wait 1
@@ -159,17 +162,17 @@ caption "Version 2 also finds more tiny specks. The size limit rejects them."
 highlight count.lines dur=6 wait=off
 wait 6.5
 # 15 | Highlight the number, point at clumps in 3D. | A violet ball.
-caption "Now the clumps. The program counts a large object as several particles."
+caption "69 here: 39 single objects, and 30 estimated from 9 large ones, by size."
 highlight count.lines dur=4 wait=off
-wait 5.1
-caption "This violet ball is one large particle, but it counts as several."
+wait 7.1
+caption "This violet ball looks like one particle. A guess from size can be wrong."
 move region.viewport@0.510,0.310 dur=1.0
 wait 2.5
 move region.viewport@0.538,0.500 dur=0.8
 wait 2.5
 move win:0.1,0.75
 # 16 | **Advanced**, clear **Clump rule**. | The number of objects.
-caption "Our particles differ in size. Open Advanced and clear Clump rule."
+caption "The switch is under Advanced. Our sizes differ, so clear Clump rule."
 wait 1
 click advanced.count
 wait 0.6
@@ -181,7 +184,7 @@ wait 1
 click advanced.count
 move win:0.1,0.75
 wait 1.5
-caption "Now each object counts one time: 48."
+caption "Now 48 objects, each counted one time."
 highlight count.total dur=4 wait=off
 wait 4.5
 # 17 | No action. | No change.

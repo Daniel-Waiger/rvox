@@ -44,12 +44,25 @@ is not in the file gets an estimate, which is longer than the speech.
   scores do not show it, because they only test painted voxels.
 - **The clump rule** counts an object with over 1.6 times the usual volume as several. Our particles differ in size, so
   the tutorials turn it off.
+- **Two numbers.** With the clump rule on, the step Count shows the objects that the program found and a number of
+  particles that holds an estimate from large objects. A caption names both. It never gives the larger number alone.
 - **A pointer that rests on a control opens its tooltip.** Move it to an empty part of the window.
 - **A text target is the n-th match in reading order.** A new label on the screen shifts the count.
 - **A control of the panel that is out of view** can be reached by its id, not by its text. The bar of a step below a long
   open fold cannot be reached: close the fold first.
 - **The lock dialog (18):** the first program holds the project for 150 seconds only.
 - **The warning about small groups moves the rows** of the table (17).
+
+## When the next version is released
+
+The videos show RVox 0.4.0. When a later version is released:
+
+- Record Tutorials 1, 8, 15 and 18 again.
+- Tutorial 8: add a scene for the preview of the removed objects.
+- Tutorial 15: add a scene for **Show method**.
+- Tutorial 18: add captions for quitting, for session recovery and for moving a study.
+- Add a tutorial for analysis recipes, project presets and the check of selected scans, after Tutorial 17.
+- Tutorial 17, written steps: a CSV export must go outside the project folder.
 
 ## Open questions for the owner
 

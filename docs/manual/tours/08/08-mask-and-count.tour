@@ -137,13 +137,13 @@ key Enter
 move win:0.2,0.75
 wait 2.5
 # 16 | Highlight the lines below the number. | 10 clumps give 36 of the 61.
-caption "61 is too high. 36 of them are an estimate from 10 large objects."
+caption "61 here: 25 single objects, and 36 particles estimated from 10 large objects."
 highlight count.lines dur=6 wait=off
+wait 7.6
+caption "The estimate is a guess from size. Most large objects look like one particle."
 wait 6.5
-caption "The program calls them clumps. Most are one large particle."
-wait 5
 # 17 | **Advanced**, clear **Clump rule**. | The number of objects.
-caption "So open Advanced and clear Clump rule."
+caption "So it can be wrong. The switch is under Advanced: clear Clump rule."
 wait 0.8
 click advanced.count
 wait 0.6
@@ -152,9 +152,9 @@ move win:0.2,0.75
 wait 1.5
 wheel region.panel.side@0.5,0.5 20 dur=0.6
 move win:0.2,0.75
-caption "Now it is 35. Each object counts one time."
+caption "Now 35: one for each object. The estimate is off."
 highlight count.total dur=4 wait=off
-wait 4
+wait 4.5
 # 18 | No action. | No change.
 caption "Look at the doubtful objects in Review before you save."
 wait 5

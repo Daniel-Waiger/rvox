@@ -38,7 +38,7 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 | 13 | **Paint** on, small brush, one stroke in each particle. | Turn on Paint. Paint one stroke in each of the two particles. | Two marks. | 11 |
 | 14 | **Paint** off, **Train now**. | Click Train now. The particles get their own colour. | A prediction inside the mask; the particles have their own colour. | 9 |
 | 15 | Slice 60. | Look at slice 60. Many hair centres are called Particle. That is wrong. | The middle of many hairs has the class Particle. | 8 |
-| 16 | Key `1`, seven short strokes of **Hair**, **Train now**. | Press 1 and paint Hair on some of them. (then) Train again. The hairs are Hair now, and the two particles stay. (then) Go on in this way, slice by slice, as in Tutorial 9. | The hairs have the class Hair. | 30 |
+| 16 | Key `1`, seven short strokes of **Hair**, **Train now**. | Press 1 and paint Hair on some of them. (then) Train again. Most hair centres are Hair now. The large particle stays. (then) Go on in this way, slice by slice, as in Tutorial 9. | The hairs have the class Hair. | 30 |
 
 ## Closing card
 
