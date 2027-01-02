@@ -38,7 +38,7 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 | 13 | Open **Advanced**, set **Remove specks under** 20. | Advanced: remove specks under 20 voxels. This slice has none. | The value 20. | 8 |
 | 14 | Click **Count these objects**. | Click Count these objects. This needs no classifier. | Step **4 Count** opens with a number. | 8 |
 | 15 | Set the second limit to 90. | Set the size limits: 28 to 90 µm. | 67 becomes 61. | 7 |
-| 16 | Highlight the lines below the number. | 61 here: 25 single objects, and 36 particles estimated from 10 large objects. (then) The estimate is a guess from size. Most large objects look like one particle. | 10 clumps give 36 of the 61. | 14 |
+| 16 | Highlight the lines below the number. | 61 here: 25 single objects, and 36 particles estimated from 10 large objects. (then) The status bar still shows the first count, 67. The panel is current. (then) The estimate is a guess from size. Most large objects look like one particle. | 10 clumps give 36 of the 61. | 20 |
 | 17 | **Advanced**, clear **Clump rule**. | So it can be wrong. The switch is under Advanced: clear Clump rule. (then) Now 35: one for each object. The estimate is off. | The number of objects. | 14 |
 | 18 | No action. | Look at the doubtful objects in Review before you save. (then) This way works only when grey value alone separates your objects. (then) When other bright things join in, train a classifier. | No change. | 15 |
 

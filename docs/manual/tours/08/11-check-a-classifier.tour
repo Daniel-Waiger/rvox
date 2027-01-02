@@ -174,7 +174,8 @@ highlight text:"specimen_04, neighbours off: 99 % right" dur=5 wait=off
 wait 6
 # 19 | No action. | No change.
 caption "But few particle voxels: read the warning. Paint at difficult places too." pos=top
-wait 6
+wait 6.5
+caption
 # 20 | Open `specimen_05`. | The amber warning about grey values.
 click region.section.project@0.3,0.5
 wait 0.6
