@@ -33,7 +33,7 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 | 8 | Point at the column of small pieces. | Very small pieces in a column lie in the specimen wall. | No change. | 7 |
 | 9 | No action. | 3D shows such mistakes at once. A size limit removes them. | No change. | 7 |
 | 10 | Tick both classes. Tab **3D view**, **Clipping**, Z from 0.3 to 0.6. | Show all classes again. Then clip the volume on 3D view. (then) The colours are cut away together with the data. (then) The cut shows another mistake: a thin layer in the hollow is called Hair. (then) We count only Particle, so it does not change our count. | A slab. | 32 |
-| 11 | Back to **Analysis**, click **Make the prediction again**. | Only inside the clip box: the program works on this part. (then) Use this to test quickly on a very large scan. | **Only the box ...**. | 15 |
+| 11 | Back to **Analysis**, click **Make the prediction again**. | Only inside the clip box: the program works on this part. (then) Use this to test quickly on a very large scan. | **Only the box ...**. | 16 |
 | 12 | **Reset box** on **3D view**, make the prediction again. | Reset the box and predict the whole scan again. | No line about the box. | 16 |
 | 13 | Click **Export prediction...**. | Click Export prediction. | The window. | 7 |
 | 14 | Highlight **Class map**. | Class map: one volume with the class number of each voxel. | The check box. | 7 |
