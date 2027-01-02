@@ -1,5 +1,6 @@
 {
 "1000 million voxels: a little over 1 second An example: the time that a scan of this size then needs.": 7.4,
+"1000 million voxels: about 1.5 seconds An example: the time that a scan of this size then needs.": 7.81,
 "12 regions of one specimen Grouped by the kind of part, to show how a comparison works.\\nA real study needs separate specimens.": 8.6,
 "29 of the 36 are in the count. Six are too small, one is too long.": 5.25,
 "29 of the 36 are in the count. Six of the others are too small for the limit.": 5.7,
@@ -44,6 +45,7 @@
 "A warning is not proof. Find the reason, then look.": 3.24,
 "A warning says that its grey values differ.": 2.52,
 "A warning says when too few strokes are behind a number.": 3.26,
+"About 660 million voxels per second Read the line Run over a whole scan: voxels classified each second.\\nThis is our test computer, with 2 graphics cards.": 11.73,
 "Add scans lists the scan folders. Here three are listed.": 3.52,
 "Add the other sheets. Now both groups have six.": 2.88,
 "Advanced holds the controls that you need less often.": 3.09,
@@ -241,6 +243,7 @@
 "It says 5: two are above the upper limit, so they count as clumps.": 3.84,
 "It says 5: two are larger than the upper limit, so they count as clumps.": 4.37,
 "It says that a group differs, not which one.": 2.62,
+"It shows the changes before it installs, and it keeps your old version.": 4.07,
 "It shows the changes before it installs, and keeps yours.": 3.61,
 "It tests only voxels that you painted. Elsewhere, look yourself.": 4.1,
 "It tests voxels next to the ones it learned from.": 2.92,

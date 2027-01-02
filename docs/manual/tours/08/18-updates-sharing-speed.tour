@@ -84,9 +84,9 @@ key Esc
 wait 0.6
 title "rvox diagnostics --benchmark" sub="For speed, type this command in a command window.\nIt takes less than a minute." dur=9
 # 13 | Title card with a result. | The card.
-title "822 million voxels per second" sub="Read the line Run over a whole scan: voxels classified each second.\nThis is our test computer, with 2 graphics cards." dur=11.8
+title "About 660 million voxels per second" sub="Read the line Run over a whole scan: voxels classified each second.\nThis is our test computer, with 2 graphics cards." dur=12.1
 # 14 | Title card with an example. | The card.
-title "1000 million voxels: a little over 1 second" sub="An example: the time that a scan of this size then needs." dur=8
+title "1000 million voxels: about 1.5 seconds" sub="An example: the time that a scan of this size then needs." dur=8.2
 caption
 title "You can update safely, share a project, and test a computer." sub="Next: the user manual, chapter 9" dur=7
 record stop
