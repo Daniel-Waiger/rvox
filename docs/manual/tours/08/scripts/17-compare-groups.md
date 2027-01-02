@@ -30,7 +30,7 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 | 5 | Choose **Thin sheet** for `specimen_05`. | With one scan in a group, no test can help. | An amber warning. | 12 |
 | 6 | Choose **Thin sheet** for `10` to `14`. | Add the other sheets. Now both groups have six. | No warning: 6 and 6. | 8 |
 | 7 | Open step **6 Compare**. | Open step 6, Compare. Each dot is one scan. (then) The line is the median, the middle value of the group. | Two groups of dots. | 12 |
-| 8 | Highlight the two medians. | The medians are 119 and 9.5 particles. | Two numbers. | 7 |
+| 8 | Highlight the two medians. | The medians are 119 and 9.5 particles. (then) Scans 10 and 14 count 0: a result, not an error. Look at such scans. | Two numbers. | 14 |
 | 9 | Highlight p. | The test asks how often chance gives such a difference. (then) Here: less than one time in a hundred. | The p-value. | 10 |
 | 10 | Highlight the effect. | The effect says how clearly the groups are ordered. (then) Near minus one: almost every sheet counts fewer. | -0.94. | 11 |
 | 11 | Choose the measure **Mean particle diameter (µm)**. | Change the measure: the mean diameter barely differs. | Two almost equal medians. | 11 |
@@ -42,7 +42,7 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 | 17 | Highlight **Pairs of groups**. | It says that a group differs, not which one. (then) For that, read the table of pairs. | Three pairs. | 11 |
 | 18 | Highlight **p (Holm)**. | Use p (Holm), corrected for testing three pairs. | Three corrected values. | 8 |
 | 19 | Highlight the pair Narrow hairy and Sheet. | Corrected, no pair is below 0.05. (then) The groups are too small: one has two scans. | 0.0190 and 0.0571. | 10 |
-| 20 | Open **Advanced** of step 6. | Advanced shows where the numbers come from. (then) It names the classifier, the limits and the scans. | **Where the numbers come from**. | 12 |
+| 20 | Open **Advanced** of step 6. | Advanced shows where the numbers come from. (then) It names the classifier, the limits and how many scans. | **Where the numbers come from**. | 12 |
 | 21 | Highlight **Export table...**. | Export table writes values, test and origin to a CSV. | The button. | 6 |
 
 ## Closing card
