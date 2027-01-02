@@ -1,0 +1,113 @@
+# Video tutorial 2: Find your way. Script: scripts/02-find-your-way.md.
+# Run it through make.sh. Output: 02-find-your-way.mp4. State: the specimen open on the 3D view tab.
+window 1600 900
+text-scale 1.2
+open ${RVOX_TUTORIAL_DATA}/specimen_01
+wait loaded timeout=300
+wait settled
+record start 02-find-your-way.mp4 fps=30 quality=60
+title "Find your way" sub="- Find the sections and the Advanced folds\n- Know which tool has the mouse, and stop it\n- Choose a colour palette\n- Send a report when something goes wrong" dur=12.5
+
+# 1 | Highlight the groups **Look** and **Tools**. | Two headings with a thin bar.
+caption "The controls under Look change the picture."
+highlight layout.look dur=3.5
+caption "Tools holds the tools and the movie."
+highlight layout.tools dur=3.5
+# 2 | Click **Advanced** in **Dataset**, then again. | More rows, then fewer.
+caption "Advanced holds the controls that you need less often."
+wait 0.8
+click advanced.dataset
+wait 3
+caption "The program remembers which folds you opened."
+wait 1
+click advanced.dataset
+wait 2
+# 3 | Tab **Slices**, click **Magic wand**. | The chip in the status bar.
+caption "Go to Slices and click Magic wand. A tool is now on."
+wait 1
+click region.tab.slice
+wait settled
+wait 0.6
+click measure.tool.wand
+wait target status.tool timeout=5
+wait 2.4
+# 4 | Highlight the chip. | "Magic wand on · Esc to stop".
+caption "The status bar always names the tool that has the mouse."
+highlight status.tool dur=4
+wait 1.1
+# 5 | Point over the slice. | The round mark beside the pointer.
+caption "A small mark beside the pointer shows the tool too."
+move slice.xy:0.6,0.5 dur=1.2
+wait 3.5
+# 6 | Hold `Space` and drag. | The picture moves, nothing is measured.
+caption "Hold Space to move the picture. The tool stays on."
+wait 1
+hold space
+wait 0.8
+drag region.slice@0.5,0.5 region.slice@0.58,0.54 dur=1.6
+release space
+wait 2.5
+# 7 | Press `Esc`. | The chip is gone.
+caption "Press Esc to stop the tool. The mouse moves the view."
+wait 1.5
+key Esc
+wait gone status.tool timeout=3
+wait 3.5
+# 8 | Click **Line**, then the tab **3D view**, then **Slices**. | No chip after the change of tab.
+caption "One tool at a time. Another tab switches it off."
+click measure.tool.line
+wait 1.5
+click region.tab.3d
+wait gone status.tool timeout=3
+wait 1.5
+click region.tab.slice
+wait 2
+click region.tab.3d
+wait settled
+# 9 | Menu **View** > **Palette** > **Colour-blind safe**. | Other section colours.
+caption "View, Palette, offers colours for readers who confuse some colours."
+wait 1
+menu View
+click menu.view.palette
+wait 0.5
+click menu.view.palette.safe
+wait 3.5
+# 10 | No action. | Names and numbers are on each section.
+caption "Colour is never the only signal. Warnings have a sign and text."
+wait 5.5
+# 11 | Menu **View** > **Palette** > **Standard**. | The first colours.
+caption "There are four palettes. Standard is the first one."
+menu View
+click menu.view.palette
+click menu.view.palette.standard
+wait 2.5
+# 12 | Open **Help**, highlight **Open the log folder**. | The menu.
+caption "RVox writes a log of your steps for each run."
+wait 1.5
+click menu.help
+wait 1
+highlight menu.help.log-folder dur=4
+caption "Log files stay on your computer for seven days."
+wait 5
+# 13 | Click **Save a report...**. | The window with **Keep the full paths** off.
+caption "Something went wrong? Click Save a report."
+wait 1
+click menu.help.report
+wait target report.save timeout=10
+wait 2.5
+# 14 | Highlight **Keep the full paths**. | The box is not ticked.
+caption "Keep the full paths off. Folders and user name are replaced."
+highlight report.keep-paths dur=4.5
+wait 1.5
+# 15 | No action. | No change.
+caption "File names and class names stay in the report. Read it first."
+wait 5.5
+# 16 | Click **Save...**. | The window closes; a message in the status bar.
+caption "Click Save and send the zip file to your helper."
+wait 1.5
+click report.save
+wait gone report.save timeout=30
+wait 3
+caption
+title "You know which tool has the mouse, and how to report a problem." sub="Next: Tutorial 3, Measure a structure" dur=8.5
+record stop

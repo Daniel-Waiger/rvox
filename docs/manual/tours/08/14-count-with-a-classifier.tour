@@ -1,0 +1,219 @@
+# Video tutorial 14: Count with a classifier. Script: scripts/14-count-with-a-classifier.md.
+# Run it through make.sh. Output: 14-count-with-a-classifier.mp4. State: the project after Tutorial 9.
+window 1600 900
+text-scale 1.2
+panels timeline=off
+step scans
+wait target text[1]:"specimen_03" timeout=60
+click text[1]:"specimen_03"
+wait loaded timeout=300
+wait settled
+tab 3d
+wait settled
+section "Dataset" close
+section "Render" close
+section "Colours" close
+camera bottom
+orbit 20 -20
+zoom 1.7
+intensity-window 0.18 1.0
+opacity 0.3
+wait settled
+tab analysis
+step count
+wait settled
+move win:0.1,0.75
+wait 3
+record start 14-count-with-a-classifier.mp4 fps=30 quality=60
+title "Count with a classifier" sub="- Count the particles of the whole region\n- What the size and shape limits do\n- Why small particles are missed\n- Compare with a list of marked particles" dur=11.5
+
+# 1 | Before the recording: step **4 Count**, view set. | The grey hairs.
+caption "How many particles are there? Guess before the program counts."
+wait 6
+# 2 | Highlight **Count the class**. | **Particle**.
+caption "Count the class sets which voxels are the objects."
+highlight count.class dur=4 wait=off
+wait 5
+# 3 | Open the list, choose **Particle**. | The four classes.
+caption "Open the list and choose Particle."
+wait 1
+click count.class
+wait 3
+click text[2]:"Particle"
+move win:0.1,0.75
+wait 2
+# 4 | Click **Count from the classifier result**. | The number.
+caption "Count from the classifier result. Each voxel gets a class."
+wait 1.5
+click count.from-classifier
+move win:0.1,0.75
+wait target text:"Counted from the classifier particles v1." timeout=300
+wait settled
+wait 2
+caption "Then touching Particle voxels become one object."
+wait 5
+# 5 | Point at **Found by the program** and **Rejected**. | Two numbers.
+caption "Many objects were found, and many were rejected by limits."
+highlight count.lines dur=7 wait=off
+wait 8
+caption "74 is not 74 seen: 31 single objects, and 43 estimated from 12 large ones."
+highlight count.lines dur=6 wait=off
+wait 8.1
+# 6 | Point at the histogram. | Bars between the two white lines.
+caption "Between the white lines: one particle. A larger object is a clump."
+highlight count.histogram dur=6 wait=off
+wait 6.5
+caption "The limits come from the 40 µm of the project."
+wait 5
+# 7 | Set the second limit to 90. | A new number.
+caption "Some particles are larger. Set the second limit to 90."
+wait 1.5
+click count.limit.max
+key Ctrl+A
+type "90" rate=5
+key Enter
+move win:0.1,0.75
+wait 2
+highlight count.total dur=3 wait=off
+wait 4
+caption "Now 70: 32 single objects, and 38 estimated from 11 large ones."
+highlight count.lines dur=4 wait=off
+wait 6.5
+# 8 | Open **Advanced**, then **Shape limits**. | Two histograms.
+caption "Shape limits reject objects that are long or not round."
+wait 1
+click advanced.count
+wait 0.6
+click count.shape
+wait 1
+wheel region.panel.side@0.5,0.5 -20 dur=0.8
+move win:0.1,0.75
+highlight count.shape.sphericity.plot dur=2.5
+highlight count.shape.elongation.plot dur=2.5
+caption "A piece of a hair is long and thin."
+wait 4
+# 9 | Fold them. Step **2 Train**, slice 55, zoom. | A small spot with a pale core.
+caption "Is anything missed? Look at a small particle on a slice."
+wait 0.5
+click advanced.count
+click region.section.train
+wait settled
+slice xy 55
+hold ctrl
+wheel slice.xy:0.494,0.131 7 dur=1.2
+release ctrl
+move slice.xy:0.506,0.140 dur=0.6
+wait 1.5
+# 10 | **Prediction** off, then on. | The particle in grey, then a Particle core with a Hair edge.
+caption "Turn Prediction off. This is the particle in grey, a few voxels wide."
+click train.overlay.prediction
+move slice.xy:0.506,0.140 dur=0.5
+wait 4.5
+click train.overlay.prediction
+move slice.xy:0.506,0.140 dur=0.5
+caption "Only its core is Particle. The edge got Hair."
+wait 5
+caption "So the object is just under 28 µm, and the limit rejects it."
+wait 6
+# 11 | **Paint**, brush small, two whole small particles. | Two new marks.
+caption "Paint two whole small particles. So far it saw large ones."
+wait 1
+hold ctrl
+wheel slice.xy:0.494,0.131 -7 dur=0.6
+release ctrl
+slice xy 57
+hold ctrl
+wheel slice.xy:0.448,0.735 3 dur=0.8
+release ctrl
+click train.paint
+hold shift
+wheel slice.xy:0.45,0.5 -4 dur=0.6
+release shift
+click text:"Particle"
+drag slice.xy:0.425,0.710 slice.xy:0.431,0.722 dur=0.8
+wait 1.5
+slice xy 160
+wait 1
+key 1
+drag slice.xy:0.486,0.352 slice.xy:0.492,0.366 dur=0.8
+move win:0.1,0.75
+wait 3
+# 12 | Click **Train now**, slice 57. | The whole spot is yellow.
+caption "Click Train now. It trains one time, without Live update."
+wait 1.2
+click train.now
+wait 2
+slice xy 57
+move slice.xy:0.448,0.735 dur=1.0
+wait 5
+# 13 | **Save as v2**, step **4 Count**, count again. | A new number.
+caption "Save version 2, then count again." pos=top
+wait 0.8
+click train.save
+wait 1.2
+click region.section.count
+wait settled
+click count.from-classifier
+move win:0.1,0.75
+wait target text:"Counted from the classifier particles v2." timeout=300
+wait settled
+wait 4
+# 14 | Highlight the lines below the number. | More objects found, more rejected.
+caption "Version 2 also finds more tiny specks. The size limit rejects them."
+highlight count.lines dur=6 wait=off
+wait 6.5
+# 15 | Highlight the number, point at clumps in 3D. | A violet ball.
+caption "69 here: 39 single objects, and 30 estimated from 9 large ones, by size."
+highlight count.lines dur=4 wait=off
+wait 7.1
+caption "This violet ball looks like one particle. A guess from size can be wrong."
+move region.viewport@0.510,0.310 dur=1.0
+wait 2.5
+move region.viewport@0.538,0.500 dur=0.8
+wait 2.5
+move win:0.1,0.75
+# 16 | **Advanced**, clear **Clump rule**. | The number of objects.
+caption "The switch is under Advanced. Our sizes differ, so clear Clump rule."
+wait 1
+click advanced.count
+wait 0.6
+wheel region.panel.side@0.5,0.5 -20 dur=0.6
+wait 0.5
+click count.clump-rule
+move win:0.1,0.75
+wait 1
+click advanced.count
+move win:0.1,0.75
+wait 1.5
+caption "Now 48 objects, each counted one time."
+highlight count.total dur=4 wait=off
+wait 4.5
+# 17 | No action. | No change.
+caption "A tool marked the clear particles, not a person: 42."
+wait 5
+caption "A second look gave 53. Some spots are doubtful."
+wait 5
+# 18 | No action. | No change.
+caption "We compared the places: 38 of the 42 are in the count."
+wait 5.5
+caption "The other four are too long or too small for the limits."
+wait 5
+caption "The count of 48 also holds 10 objects that are not among the 42."
+highlight count.total dur=4 wait=off
+wait 6
+caption "With version 1, only 33 of the 42 were in the count."
+wait 5
+caption "The particle on slice 55 is one of the new ones."
+wait 5
+# 19 | Click **Save result**. | The step line says saved.
+caption "A count is a draft until you click Save result." pos=top
+wait 1
+click count.save
+move win:0.1,0.75
+wait 2.5
+caption "Saved: the status bar says so." pos=top
+highlight region.status dur=3 wait=off
+wait 4
+caption
+title "Compare the places of the objects, not only the numbers." sub="Next: Tutorial 15, Count all scans and review" dur=8.4
+record stop

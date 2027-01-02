@@ -1051,3 +1051,45 @@ Not tested: the scan where the trap was seen, 16-bit data in the window, a real 
 
 Checks on 2026-12-30 (Windows): `cargo test --workspace --no-fail-fast` 1426 passed, 0 failed, 16 ignored; clippy 0; manual and site
 checks 0 problems. Tours run: `analysis-check-changed`, `analysis-second-pass`, `analysis-smooth`, `analysis-checks`, `analysis-train`.
+
+## 27. The 18 video tutorials of 0.4.0 (2026-12-30, final takes 2027-01-02)
+
+The course, the data and the order are in `docs/manual/tours/08/PLAN.md`; how to record again in `RECORDING.md`; what was learned
+in `FINDINGS.md`. The written chapter is `docs/manual/08-tutorials.md`.
+
+| Part | Where |
+|---|---|
+| Tours, one for each video | `docs/manual/tours/08/NN-*.tour`; `make.sh NN` records, `shrink.sh` makes the small copy |
+| The classifier of Tutorial 12 | `docs/manual/tours/08/prepare/12-few-strokes.tour` |
+| Time that a voice needs | `docs/manual/tours/narration.py`, measured speech in `08/speech.json` |
+| Check | `docs/manual/tours/check_tutorials.py`: 18 videos, 5 minutes, 25 MB, the voice time, signs that a voice cannot say |
+| Pictures of the chapter | `docs/manual/tours/08/make_pictures.py` (times of the last takes) |
+
+- **Programs.** The videos show the released RVox 0.4.0. Tutorials 7 to 17 were recorded with a build of commit `9f971a2`, which
+  has the same code under `crates/` as the release. Tutorial 18 was recorded with the released `rvox.exe`, because it shows
+  **What's new**. Tutorials 1 to 6 need `RVOX_OPEN_FOLDER` and `RVOX_MOVIE_EXPORT` (`app.rs`, in no release yet).
+- **The development after 0.4.0 is not in the course.** `RECORDING.md`, "When the next version is released", lists what to do.
+- **Room for a voice-over.** Every caption stays until the voice has read it, and 0.3 s more. The words-per-minute rule was too
+  short for captions with numbers, so the check uses the measured speech of each text (Kokoro-82M, af_heart, speed 0.9). No video
+  has sound.
+- **A score is not a picture.** The first takes had a good score beside a wrong picture in five tutorials (9, 11, 12, 13 and,
+  with the count, 14). The cause was the same: no Background was painted beside the hairs. Where a mistake stays, a caption names it.
+- **A caption is not a picture either.** In the final check, four takes said something that the frame did not show: the small
+  particle of Tutorial 14 had no voxel of its class, the review of Tutorial 15 spoke about objects outside the zoomed view, its
+  pointer for the missed object was on a counted one, and a caption of Tutorial 10 named two particles on a slice with one. Look
+  at the frame at the time of each click, not only at the end of each caption.
+- **The clump rule is off at the end of 8, 14 and 16, and in 15 and 17.** The particles differ in size, and with the rule a large
+  one counts as several. While the rule is on, a caption names the objects and the estimate apart.
+- **The warning of section 26 on the real scan:** with few strokes the second pass changed 14 % of slice 60 (Background to Hair
+  13 %, about 8.5 % of the scan), 1 of 1496 checked voxels changed in the same way, the score stayed at 97 %, and the warning
+  showed. After three Background strokes the closed step still read 1.7 % changed, not checked, and hairs near the wall still
+  touched. After five more, 0.7 % of the slice changed, no warning showed, the score was 97 % and most hairs were separate. The
+  line about a class that was painted only far from the others did not show.
+- **Numbers of the analysis course** (they change when a stroke changes): Tutorial 11: 98 % held out, 99 % on the second region.
+  14: 74, 70 and 69 with the clump rule, 48 objects without it, 38 of 42 marked particles (33 with version 1). 15: 49 after the
+  review, 41 of 42. 16: 53 with the rule, 32 objects without, 29 of 36. 17: medians 119 and 9.5, p 0.00433; three groups p 0.00173.
+- **Traps of the tour engine:** a step bar below a long open fold is out of reach (close the fold first); a stroke outside the visible
+  part of a slice lands on the bar over the picture; a tool goes off when the step changes, and the next drag then moves the picture;
+  the review queue changes the slice but does not move a zoomed view to the object.
+- **Not verified:** the marks of the particles come from a software tool, the decisions of the review in Tutorial 15 too. A person who
+  knows the data must repeat both. The file windows of the system are not in the videos; captions say so.

@@ -21,6 +21,14 @@
           ]
         },
         {
+          "title": "18 new video tutorials",
+          "text": [
+            "The course is new: 6 videos on the viewer, 11 on the analysis, 1 on updates, sharing and speed.",
+            "New topics: find your way, cut out a part, mask, proposed classes, use the neighbours.",
+            "Each video has written steps in chapter 8 of the manual and on the website."
+          ]
+        },
+        {
           "title": "Propose classes: a start without painting",
           "text": [
             "Step 2, Train: RVox finds groups of voxels that look alike and colours the slices and the 3D view.",

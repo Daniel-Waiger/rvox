@@ -1,0 +1,207 @@
+# Video tutorial 10: Start from proposed classes. Script: scripts/10-propose-classes.md.
+# Run it through make.sh. Output: 10-propose-classes.mp4. State: a copy of the project after Tutorial 7 (not kept).
+window 1600 900
+text-scale 1.2
+panels timeline=off
+step scans
+wait target text[1]:"specimen_03" timeout=60
+click text[1]:"specimen_03"
+wait loaded timeout=300
+wait settled
+step train
+wait settled
+slice xy 90
+wait settled
+hold ctrl
+wheel slice.xy:0.50,0.30 2 dur=0.5
+release ctrl
+move win:0.2,0.4
+wait 2
+record start 10-propose-classes.mp4 fps=30 quality=60
+title "Start from proposed classes" sub="- Let the program find groups of voxels\n- Why a mask comes first\n- Merge and name the groups, and make classes of them\n- Correct what the program got wrong" dur=13.5
+
+# 1 | Before the recording: `specimen_03`, slice 90, step **2 Train**, no strokes. | A slice without colour.
+caption "Nothing is painted yet. The program can make a first proposal."
+wait 6
+# 2 | Click **Propose classes...**, then **Propose**. | The window, then colours on the slice.
+caption "In Train, click Propose classes. Then click Propose."
+wait 1
+click train.class.propose
+wait target propose.run
+wait 1.5
+click propose.run
+wait target propose.merge timeout=60
+wait settled
+move win:0.2,0.4
+wait 3
+# 3 | No action. | Each group in its own colour.
+caption "It puts voxels that look alike into groups. You paint nothing."
+wait 6
+# 4 | Highlight the shares of groups 1 and 2. | 55.5 % and 39.8 %.
+caption "But the air takes two of the four groups."
+highlight propose.group.1 dur=5 wait=off
+highlight propose.group.2 dur=5 wait=off
+wait 5.5
+# 5 | Close the window. Open step **1 Mask**, click **Use as mask**. | **In use:** Otsu.
+caption "So make a mask first. Open step 1 and click Use as mask."
+wait 1
+click region.window.propose@0.96,0.045
+wait 0.6
+click region.section.mask
+wait settled
+wait 1
+click mask.use
+wait target mask.state timeout=60
+move win:0.2,0.4
+wait 2.5
+caption "Look at the mask: the faintest hairs at the left stay outside."
+move slice.xy:0.405,0.12 dur=1.0
+wait 4
+# 6 | Step **2 Train**, **Propose classes...**, **Propose again**. | **Only inside the mask** is on; new colours.
+caption "Back in Train, propose again, now only inside the mask."
+click region.section.train
+wait settled
+click train.class.propose
+wait target propose.inside
+wait 0.8
+highlight propose.inside dur=2
+click propose.run
+move win:0.2,0.4
+wait 2
+wait target propose.merge timeout=60
+wait settled
+wait 2.5
+# 7 | Point at the hairs. | Thin hairs have the colour of group 1.
+caption "Look at the slice. Group 1 is the thin and faint hairs."
+move slice.xy:0.445,0.185 dur=1.0
+wait 1.5
+move slice.xy:0.475,0.345 dur=1.0
+wait 2
+# 8 | Point at a bright hair, click the numbers 2 and 3, then **Merge**. | Three groups.
+caption "Groups 2 and 3 mix borders, holes and the middle of bright hairs."
+move slice.xy:0.802,0.375 dur=1.0
+wait 4
+caption "They show no single thing. Select both and click Merge."
+wait 1
+click propose.group.2
+wait 0.5
+click propose.group.3
+wait 0.8
+click propose.merge
+wait settled
+move win:0.2,0.4
+wait 1.5
+# 9 | Type `Hair`, `Mixed` and `Specimen`, clear **Use as class** of the second group. | The names; one tick less.
+caption "Name them Hair, Mixed and Specimen. Mixed is no class: clear its tick."
+wait 0.5
+click propose.name.1
+key Ctrl+A
+type "Hair" rate=8
+click propose.name.2
+key Ctrl+A
+type "Mixed" rate=8
+click propose.name.3
+key Ctrl+A
+type "Specimen" rate=8
+key Enter
+click propose.tick.2
+move win:0.2,0.4
+wait 2
+# 10 | Point at the two particles. | They have the colour of the wall.
+caption "The particles are in the group of the specimen wall."
+move slice.xy:0.462,0.325 dur=1.0
+wait 1.8
+move slice.xy:0.500,0.585 dur=1.0
+wait 2
+caption "Both are bright. The program sorts by brightness, not by kind."
+wait 6
+# 11 | Click **Use as classes**. | Two classes; small spots of labels.
+caption "Click Use as classes. The program paints some voxels of each."
+wait 1.2
+click propose.use-as-classes
+wait gone propose.run timeout=60
+wait settled
+move win:0.2,0.4
+wait 3.5
+caption "It does not train yet. You check first."
+wait 4
+# 12 | **Add class...**, name `Particle`. | A third class.
+caption "Now add the class that is missing: Particle."
+wait 0.8
+click train.class.add
+wait 0.8
+click train.class.rename
+wait 0.4
+key Ctrl+A
+type "Particle" rate=8
+key Enter
+wait 1.5
+caption "Colours here: Hair is yellow, Particle is blue, Specimen is purple."
+highlight text:"Hair" dur=5 wait=off
+highlight text:"Particle" dur=5 wait=off
+highlight text:"Specimen" dur=5 wait=off
+wait 6.5
+caption "Inside the mask, a class for the air is not needed."
+wait 5
+# 13 | **Paint** on, small brush, one stroke in each particle. | Two marks.
+caption "Turn on Paint. Paint one stroke in each of the two particles."
+wait 0.8
+click train.paint
+wait 0.3
+hold shift
+wheel slice.xy:0.45,0.5 -3 dur=0.8
+release shift
+wait 0.4
+drag slice.xy:0.441,0.304 slice.xy:0.447,0.318 dur=0.8
+wait 0.6
+drag slice.xy:0.480,0.560 slice.xy:0.480,0.572 dur=0.8
+wait 1.5
+# 14 | **Paint** off, **Train now**. | A prediction inside the mask; the particles have their own colour.
+caption "Click Train now. The two particles turn blue: Particle."
+wait 0.8
+click train.paint
+wait 0.4
+click train.now
+wait target train.trained timeout=60
+wait settled
+move win:0.2,0.4
+wait 4.5
+# 15 | Slice 60. | The middle of many hairs has the class Particle.
+caption "Look at slice 60. Many hair centres are blue: Particle. That is wrong."
+slice xy 60
+hold ctrl
+wheel slice.xy:0.50,0.30 -2 dur=0.5
+release ctrl
+move win:0.2,0.4
+wait settled
+wait 5.5
+# 16 | Key `1`, seven short strokes of **Hair**, **Train now**. | The hairs have the class Hair.
+caption "Press 1 and paint Hair on some of them."
+wait 0.5
+click train.paint
+hold shift
+wheel slice.xy:0.45,0.5 -1 dur=0.3
+release shift
+key 1
+wait 0.3
+drag slice.xy:0.562,0.150 slice.xy:0.570,0.168 dur=0.5
+drag slice.xy:0.579,0.120 slice.xy:0.585,0.138 dur=0.5
+drag slice.xy:0.583,0.170 slice.xy:0.587,0.190 dur=0.5
+drag slice.xy:0.602,0.175 slice.xy:0.608,0.195 dur=0.5
+drag slice.xy:0.638,0.115 slice.xy:0.638,0.135 dur=0.5
+drag slice.xy:0.620,0.085 slice.xy:0.622,0.100 dur=0.5
+drag slice.xy:0.688,0.415 slice.xy:0.689,0.450 dur=0.5
+wait 0.5
+caption "Train again. Most hair centres are yellow now. The large particle stays blue."
+click train.paint
+wait 0.3
+click train.now
+move win:0.2,0.4
+wait 1
+wait settled
+wait 4.5
+caption "Go on in this way, slice by slice, as in Tutorial 9."
+wait 5
+caption
+title "A proposal saves the first strokes. You still judge it, and you still check it." sub="Next: Tutorial 11, Check a classifier" dur=9
+record stop

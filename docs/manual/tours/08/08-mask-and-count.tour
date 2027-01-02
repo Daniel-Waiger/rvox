@@ -1,0 +1,170 @@
+# Video tutorial 8: Mask: threshold and count. Script: scripts/08-mask-and-count.md.
+# Run it through make.sh. Output: 08-mask-and-count.mp4. State: a copy of the project after Tutorial 7 (not kept).
+window 1600 900
+text-scale 1.2
+panels timeline=off
+step scans
+wait target text[1]:"specimen_05" timeout=60
+click text[1]:"specimen_05"
+wait loaded timeout=300
+wait settled
+tab 3d
+wait settled
+camera front
+zoom 1.6
+intensity-window 0.2 1.0
+opacity 0.3
+wait settled
+step mask
+wait settled
+fold mask open
+click mask.log
+fold mask close
+slice xy 47
+wait settled
+hold ctrl
+wheel slice.xy:0.53,0.75 4 dur=0.5
+release ctrl
+drag region.slice@0.5,0.75 region.slice@0.5,0.5 dur=0.8
+move win:0.2,0.75
+wait settled
+record start 08-mask-and-count.mp4 fps=30 quality=60
+title "Mask: threshold and count" sub="- Why the mask comes first\n- Set a threshold with the histogram and the methods\n- Use it as a mask\n- Count objects without a classifier" dur=12
+
+# 1 | Before the recording: `specimen_05`, slice 47, step **1 Mask** open, **Log scale** on. | The slice with the kept voxels in colour.
+caption "Step 1, Mask, keeps only the voxels of some grey values."
+wait 5.1
+# 2 | No action. | No change.
+caption "Do it first: later steps skip all voxels outside it."
+wait 5
+caption "The work is faster, and the air cannot confuse it."
+wait 5
+# 3 | Point at the histogram. | A hump for the air and a long tail (log scale).
+caption "The histogram counts the voxels of each grey value."
+highlight mask.histogram dur=4 wait=off
+wait 5.5
+# 4 | No action. | The method **Otsu** and the white line.
+caption "The program first uses Otsu, which splits two groups."
+highlight mask.method dur=3.5 wait=off
+wait 5
+# 5 | Point at the kept share. | 1.3 %.
+caption "The percentage says how much of the scan is kept."
+highlight mask.kept dur=4 wait=off
+wait 5
+# 6 | Click **Use as mask**. | **In use:** Otsu, from 74.
+caption "This keeps the sheet and leaves the air out. Click Use as mask."
+wait 1.5
+click mask.use
+wait target mask.state timeout=120
+move win:0.2,0.75
+wait 3
+# 7 | Click **Show in 3D**, then again. | The whole sheet in blue.
+caption "Show in 3D: blue is what the mask keeps."
+click mask.show
+move win:0.2,0.75
+wait settled timeout=60
+wait 4
+click mask.show
+move win:0.2,0.75
+wait settled
+# 8 | Open step **2 Train**. | The closed step Mask shows one line; **Only inside the mask** is on.
+caption "Train and predict now work only inside this mask."
+wait 0.8
+click region.section.train
+wait target train.inside timeout=30
+highlight region.result.mask dur=3 wait=off
+highlight train.inside dur=3 wait=off
+move win:0.2,0.75
+wait 4.5
+# 9 | Back to step **1 Mask**, **Clear mask**, method **2 levels**. | Two limits; class 3 is kept.
+caption "Back in Mask, a mask can also count objects. Clear this one first."
+click region.section.mask
+wait 1
+click mask.clear
+wait gone mask.state
+move win:0.2,0.75
+wait 2.5
+caption "Other methods suit other histograms. Try 2 levels."
+wait 0.8
+click mask.method
+wait 0.8
+click text:"2 levels"
+move win:0.2,0.75
+wait 3
+# 10 | Drag the white line to the right. | **Manual**; only the bright spots stay coloured.
+caption "Or drag the white line. The colour follows at once."
+wait 1
+drag mask.histogram@0.45,0.5 mask.histogram@0.80,0.5 dur=2.5
+move slice.xy:0.45,0.60
+wait settled
+wait 2
+# 11 | Point at the coloured spots. | Three coloured spots on the sheet.
+caption "Now the bright particles are kept, but not the sheet."
+move slice.xy:0.635,0.785 dur=1.0
+wait 4
+# 12 | Highlight **For each scan**. | **Method again** / **Same numbers**.
+caption "For each scan: run the method again, or reuse numbers."
+wait 0.5
+highlight mask.each dur=4 wait=off
+wait 5
+# 13 | Open **Advanced**, set **Remove specks under** 20. | The value 20.
+caption "Advanced: remove specks under 20 voxels. This slice has none."
+wait 0.8
+fold mask open
+wait 0.8
+click mask.specks
+key Ctrl+A
+type "20" rate=4
+key Enter
+move win:0.2,0.75
+wait settled
+wait 3
+# 14 | Click **Count these objects**. | Step **4 Count** opens with a number.
+caption "Click Count these objects. This needs no classifier."
+wait 1.5
+click mask.count
+wait target count.total timeout=180
+wait settled timeout=60
+move win:0.2,0.75
+wait 3
+# 15 | Set the second limit to 90. | 67 becomes 61.
+caption "Set the size limits: 28 to 90 µm."
+wait 0.8
+click count.limit.max
+key Ctrl+A
+type "90" rate=5
+key Enter
+move win:0.2,0.75
+wait 2.5
+# 16 | Highlight the lines below the number. | 10 clumps give 36 of the 61.
+caption "61 here: 25 single objects, and 36 particles estimated from 10 large objects."
+highlight count.lines dur=6 wait=off
+wait 7.6
+caption "The status bar still shows the first count, 67. The panel is current."
+highlight region.status dur=4 wait=off
+wait 6
+caption "The estimate is a guess from size. Most large objects look like one particle."
+wait 6.5
+# 17 | **Advanced**, clear **Clump rule**. | The number of objects.
+caption "So it can be wrong. The switch is under Advanced: clear Clump rule."
+wait 0.8
+click advanced.count
+wait 0.6
+click count.clump-rule
+move win:0.2,0.75
+wait 1.5
+wheel region.panel.side@0.5,0.5 20 dur=0.6
+move win:0.2,0.75
+caption "Now 35: one for each object. The estimate is off."
+highlight count.total dur=4 wait=off
+wait 4.5
+# 18 | No action. | No change.
+caption "Look at the doubtful objects in Review before you save."
+wait 5
+caption "This way works only when grey value alone separates your objects."
+wait 5
+caption "When other bright things join in, train a classifier."
+wait 5
+caption
+title "A mask limits the work. Where grey values are enough, it also counts." sub="Next: Tutorial 9, Train a classifier" dur=8.6
+record stop

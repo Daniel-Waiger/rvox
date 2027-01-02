@@ -22,13 +22,8 @@ IMG = MANUAL / "img" / "08"
 VIDEOS = Path(sys.argv[1]) if len(sys.argv) > 1 else MANUAL / "video"
 LIMIT = 380_000                  # bytes
 
-# Parts of the 1600 x 900 window: left, top, right, bottom. The cuts leave out the
-# captions of the videos, which are near the top or the bottom of the window.
+# The whole window. The cuts in main() leave out the captions, which are near the top or the bottom of the window.
 FULL = (0, 0, 1600, 900)
-VIEW = (0, 40, 1120, 690)        # 3D view without a project tree
-PVIEW = (240, 55, 1120, 740)     # 3D view of a project
-SLICE = (240, 55, 742, 745)      # slice image of a project
-PANEL = (1130, 30, 1600, 750)    # side panel
 
 
 def ffmpeg() -> str:
@@ -81,62 +76,60 @@ def save(name: str, image: Image.Image) -> None:
 
 def main() -> None:
     IMG.mkdir(parents=True, exist_ok=True)
-    for n in range(1, 14):
+    for n in range(1, 19):
         save(f"video-{n:02d}.jpg", frame(n, 6).resize((1280, 720), Image.LANCZOS))
 
-    save("t01-window.jpg", beside([frame(1, 72, VIEW), frame(1, 83, VIEW)], ["Window from 1", "Window from 30"]))
-    save("t01-cut.jpg", frame(1, 108, (0, 40, 1600, 690)))
-    save("t01-ortho.png", frame(1, 145, (0, 0, 1600, 775)))
-
-    save("t02-wand.jpg", frame(2, 82, (0, 0, 1600, 765)))
-    save("t02-bylabel.png", frame(2, 126, (740, 100, 1600, 690)))
-
-    save("t03-turntable.png", frame(3, 24, (0, 690, 1600, 875)))
-    save("t03-light.jpg", frame(3, 72, (0, 140, 1120, 690)))
-    save("t03-export.png", frame(3, 108, (0, 15, 395, 262)))
-
-    save("t04-enabled.jpg", beside([frame(4, 24, VIEW), frame(4, 30, VIEW)], ["Enabled off", "Enabled on"]))
-    save("t04-lighting.png", frame(4, 66, PANEL))
-
-    save("t05-resolution.png", frame(5, 108, (470, 80, 1125, 765)))
-    save("t05-warning.png", frame(5, 141, (470, 80, 1125, 500)))
-    save("t05-datasets.png", frame(5, 163, (0, 0, 1125, 350)))
-
-    save("t06-strokes.png", frame(6, 87, (240, 30, 1600, 750)))
-    save("t06-hairs.jpg", beside([frame(6, 126, SLICE), frame(6, 162, SLICE)], ["Before the Hair strokes", "After"]))
-    save("t06-wrong.png", beside([frame(6, 192, SLICE), frame(6, 204, SLICE)], ["One wrong stroke", "After Undo"]))
-
-    save("t07-wipe.png", frame(7, 36, (240, 140, 742, 875)))
-    save("t07-uncertainty.png", frame(7, 50, SLICE))
-    save("t07-check.png", frame(7, 132, (745, 430, 1180, 790)))
-    save("t07-grey.png", frame(7, 234, (240, 280, 1600, 875)))
-
-    save("t08-mip.jpg", frame(8, 34, PVIEW))
-    save("t08-particles.jpg", frame(8, 76, PVIEW))
-    save("t08-clip.jpg", frame(8, 120, PVIEW))
-    save("t08-export.png", frame(8, 152, (578, 340, 1025, 560)))
-
-    save("t09-class.png", frame(9, 25, (1130, 355, 1600, 640)))
-    save("t09-count.png", frame(9, 74, (1130, 30, 1600, 768)))
-    save("t09-small.png", beside([frame(9, 113, SLICE), frame(9, 143, SLICE)], ["Version 1", "After Train now"]))
-    save("t09-result.jpg", frame(9, 180, (240, 55, 1600, 750)))
-
-    save("t10-run.png", frame(10, 45, (0, 0, 1125, 660)))
-    save("t10-review.png", frame(10, 79, (1125, 368, 1600, 768)))
-    save("t10-clump.png", frame(10, 90, (240, 200, 740, 700)))
-    save("t10-missed.jpg", frame(10, 180, PVIEW))
-
-    save("t11-isosurface.png", frame(11, 42, (0, 40, 1120, 740)))
-    save("t11-found.png", frame(11, 78, (0, 0, 1600, 755)))
-    save("t11-count.png", frame(11, 145, (0, 40, 1600, 750)))
-
-    save("t12-warning.png", frame(12, 63, (240, 40, 1125, 660)))
-    save("t12-compare.png", frame(12, 96, (240, 30, 1600, 700)))
-    save("t12-pairs.png", frame(12, 204, (240, 55, 1125, 700)))
-
-    save("t13-inuse.png", frame(13, 24, (560, 290, 1070, 620)))
-    save("t13-readonly.png", frame(13, 37, (0, 0, 1125, 620)))
-    save("t13-whatsnew.png", frame(13, 84, (515, 205, 1080, 710)))
+    save("t01-window.jpg", beside([frame(1, 149.9, (270, 180, 910, 780)), frame(1, 160.0, (270, 180, 910, 780))], ["Window from 1", "Window from 30"]))
+    save("t01-cut.jpg", frame(1, 186.3, (150, 60, 1600, 780)))
+    save("t01-ortho.png", frame(1, 231.8, (0, 0, 1600, 775)))
+    save("t02-tool.png", (lambda a, b: (lambda o: (o.paste(a, (0, 0)), o.paste(b, (0, a.height)), o)[-1])(Image.new("RGB", (a.width, a.height + b.height))))(frame(2, 45.3, (0, 420, 745, 778)), frame(2, 45.3, (0, 876, 745, 900))))
+    save("t02-palette.png", frame(2, 75.2, (1240, 30, 1600, 785)))
+    save("t02-report.png", frame(2, 110.2, (560, 345, 1040, 555)))
+    save("t03-wand.png", frame(3, 100.5, (0, 25, 1600, 775)))
+    save("t03-bylabel.png", frame(3, 138.0, (745, 130, 1600, 780)))
+    save("t04-box.jpg", beside([frame(4, 53.2, (300, 260, 940, 780)), frame(4, 58.8, (300, 260, 940, 780))], ["All voxels", "Only inside"]))
+    save("t04-saved.png", frame(4, 102.4, (540, 350, 1060, 560)))
+    save("t05-timeline.png", frame(5, 68.9, (1240, 475, 1600, 735)))
+    save("t05-export.png", frame(5, 109.1, (0, 0, 370, 270)))
+    save("t06-light.png", frame(6, 69.1, (1120, 90, 1600, 780)))
+    save("t07-resolution.png", frame(7, 120.3, (465, 380, 1130, 765)))
+    save("t07-warning.png", frame(7, 138.8, (465, 60, 1130, 480)))
+    save("t07-steps.png", frame(7, 184.5, (0, 25, 1600, 390)))
+    save("t08-threshold.png", frame(8, 97.2, (0, 25, 1600, 660)))
+    save("t08-mask.png", frame(8, 67.4, (1175, 90, 1600, 570)))
+    save("t08-count.png", frame(8, 165.8, (1175, 200, 1600, 780)))
+    save("t09-strokes.png", frame(9, 101.3, (300, 25, 1600, 760)))
+    save("t09-hairs.png", beside([frame(9, 144.1, (400, 80, 1040, 760)), frame(9, 164.9, (400, 80, 1040, 760))], ["Before the Hair strokes", "After"]))
+    save("t10-mask.png", beside([frame(10, 42.5, (450, 80, 1100, 760)), frame(10, 71.9, (450, 80, 1100, 760))], ["Without a mask", "Inside the mask"]))
+    save("t10-groups.png", frame(10, 98.7, (0, 260, 1180, 780)))
+    save("t10-classes.png", beside([frame(10, 152.2, (450, 80, 1100, 760)), frame(10, 161.0, (450, 80, 1100, 760))], ["Labels", "After Train now"]))
+    save("t11-wipe.png", frame(11, 28.5, (200, 140, 1160, 860)))
+    save("t11-uncertainty.png", frame(11, 61.7, (300, 140, 1060, 860)))
+    save("t11-check.png", frame(11, 132.1, (1165, 180, 1600, 640)))
+    save("t11-grey.png", frame(11, 247.3, (1165, 180, 1600, 350)))
+    save("t12-smooth.png", beside([frame(12, 24.4, (330, 260, 850, 700)), frame(12, 66.5, (330, 260, 850, 700))], ["Off", "Smooth the result"]))
+    save("t12-changed.png", frame(12, 140.1, (200, 80, 1600, 770)))
+    save("t12-cure.png", beside([frame(12, 84.3, (380, 80, 1020, 780)), frame(12, 182.8, (380, 80, 1020, 780))], ["Before", "After 8 strokes"]))
+    save("t13-mip.jpg", frame(13, 26.6, (0, 55, 1240, 780)))
+    save("t13-particles.jpg", frame(13, 72.0, (0, 80, 1180, 780)))
+    save("t13-clip.jpg", frame(13, 115.5, (0, 55, 1600, 780)))
+    save("t13-export.png", frame(13, 179.7, (570, 345, 1030, 555)))
+    save("t14-count.png", frame(14, 51.8, (1175, 200, 1600, 780)))
+    save("t14-small.png", frame(14, 134.0, (420,90,800,390)))
+    save("t14-result.jpg", frame(14, 221.0, (0, 80, 1600, 780)))
+    save("t15-run.png", frame(15, 50.3, (0, 25, 1180, 640)))
+    save("t15-review.png", frame(15, 90.3, (1175, 90, 1600, 780)))
+    save("t15-long.png", frame(15, 102.0, (0, 80, 1600, 780)))
+    save("t15-missed.jpg", frame(15, 204.1, (0, 80, 1180, 780)))
+    save("t16-isosurface.png", frame(16, 50.5, (0, 55, 1600, 780)))
+    save("t16-found.png", frame(16, 97.3, (0, 25, 1600, 780)))
+    save("t16-count.png", frame(16, 155.8, (1175, 90, 1600, 780)))
+    save("t17-warning.png", frame(17, 67.3, (0, 25, 1180, 560)))
+    save("t17-compare.png", frame(17, 93.7, (0, 25, 1180, 780)))
+    save("t17-pairs.png", frame(17, 224.4, (0, 25, 1180, 780)))
+    save("t18-inuse.png", frame(18, 22.9, (520, 280, 1080, 620)))
+    save("t18-readonly.png", frame(18, 48.5, (0, 0, 1600, 720)))
+    save("t18-whatsnew.png", frame(18, 90.3, (420, 100, 1180, 780)))
 
 
 if __name__ == "__main__":

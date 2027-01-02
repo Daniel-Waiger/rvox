@@ -149,6 +149,17 @@ struct PendingDialog {
     rx: Receiver<Option<PathBuf>>,
 }
 
+/// The answer to a file dialog from the environment, for tours, which cannot use the dialogs of the
+/// system: `RVOX_OPEN_FOLDER` (a dataset folder) and `RVOX_MOVIE_EXPORT` (a movie file).
+fn dialog_answer(kind: DialogKind) -> Option<PathBuf> {
+    let name = match kind {
+        DialogKind::OpenFolder => "RVOX_OPEN_FOLDER",
+        DialogKind::ExportMovie => "RVOX_MOVIE_EXPORT",
+        _ => return None,
+    };
+    std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from)
+}
+
 /// A background job without GPU access (volume export).
 struct BgTask {
     label: String,
@@ -469,6 +480,12 @@ impl RvoxApp {
         let hide_view_paths = kind.saves_view() && self.analysis.blind();
         let start = if hide_view_paths { None } else { self.state.settings.last_open_folder.clone() };
         let (tx, rx) = channel();
+        if let Some(path) = dialog_answer(kind) {
+            let _ = tx.send(Some(path));
+            self.dialog = Some(PendingDialog { kind, hide_view_paths, rx });
+            ctx.request_repaint();
+            return;
+        }
         let ctx = ctx.clone();
         let proj_name = exit::view_save_name(self.state.dataset_path.as_deref(), hide_view_paths);
         let vol_name = self.state.volume.as_ref().map(|v| v.meta.name.clone()).unwrap_or_else(|| "volume".into());

@@ -7,21 +7,30 @@ Checks:
      docs/dev/help-topics.md (and, when that chapter file exists, has an anchor in it);
   3. every video in docs/manual/video is under 25 MB;
   4. no numbered step in the chapter has more than 20 words;
-  5. (warning only) the captions of the tour scripts have 14 words or fewer.
+  5. every caption and title card of the tour scripts stays long enough for a voice to read it
+     (narration.py: the measured speech and 0.3 seconds);
+  6. no video is longer than 5 minutes;
+  7. no caption has a sign that a voice cannot say (an arrow, a slash ...);
+  8. (warning only) the captions of the tour scripts have 14 words or fewer.
 
 Run:  python docs/manual/tours/check_tutorials.py
 Exit code 0 = all checks passed.
 """
 import re
+import struct
 import sys
 from pathlib import Path
+
+import narration
 
 MANUAL = Path(__file__).resolve().parents[1]          # docs/manual
 ROOT = MANUAL.parents[1]                               # repository root
 CHAPTER = MANUAL / "08-tutorials.md"
 TOPICS = ROOT / "docs" / "dev" / "help-topics.md"
-VIDEOS = 13
+VIDEOS = 18
 MAX_VIDEO_MB = 25
+MAX_VIDEO_SECONDS = 300
+NOT_SPOKEN = "→←↔≥≤≈×±·/|<>&+="
 MAX_STEP_WORDS = 20
 CAPTION_WARN_WORDS = 14
 
@@ -74,6 +83,17 @@ def check_links(text: str) -> None:
             err(f"missing file: {target}")
 
 
+def video_seconds(path: Path) -> float:
+    """The length of an MP4 file, from its movie header."""
+    data = path.read_bytes()
+    i = data.index(b"mvhd") + 4
+    if data[i] == 1:
+        scale, length = struct.unpack(">IQ", data[i + 20:i + 32])
+    else:
+        scale, length = struct.unpack(">II", data[i + 12:i + 20])
+    return length / scale
+
+
 def check_videos() -> None:
     vids = sorted((MANUAL / "video").glob("*.mp4"))
     if len(vids) != VIDEOS:
@@ -82,8 +102,10 @@ def check_videos() -> None:
         mb = v.stat().st_size / 1e6
         if mb >= MAX_VIDEO_MB:
             err(f"{v.name} is {mb:.1f} MB (limit {MAX_VIDEO_MB} MB)")
-        else:
-            print(f"ok  {v.name}: {mb:.1f} MB")
+        length = video_seconds(v)
+        if length > MAX_VIDEO_SECONDS:
+            err(f"{v.name} is {length:.0f} seconds long (limit {MAX_VIDEO_SECONDS})")
+        print(f"    {v.name}: {int(length // 60)}:{int(length % 60):02d}, {mb:.1f} MB")
 
 
 def check_steps(text: str) -> None:
@@ -105,6 +127,14 @@ def check_captions() -> None:
             m = re.match(r'\s*caption\s+"([^"]+)"', line)
             if m and len(m.group(1).split()) > CAPTION_WARN_WORDS:
                 warnings.append(f"{tour.name}:{no}: caption has {len(m.group(1).split())} words: {m.group(1)}")
+        shown = narration.texts(tour)
+        for t in shown:
+            if t["time"] + 0.01 < t["need"]:
+                err(f"{tour.name}:{t['line']}: {t['time']:.1f} s on the screen, a voice needs {t['need']:.1f} s: {t['text']}")
+            signs = sorted(set(t["text"].replace("\\n", " ")) & set(NOT_SPOKEN))
+            if signs:
+                err(f"{tour.name}:{t['line']}: a voice cannot say {' '.join(signs)}: {t['text']}")
+        print(f"ok  {tour.name}: {len(shown)} texts for the voice checked")
 
 
 def main() -> int:

@@ -1,0 +1,138 @@
+# Video tutorial 5: Make a movie. Script: scripts/05-make-a-movie.md.
+# Run it through make.sh. Output: 05-make-a-movie.mp4. State: the second specimen, grey, with window and less ambient light.
+window 1600 900
+text-scale 1.2
+open ${RVOX_TUTORIAL_DATA}/specimen_02
+wait loaded timeout=300
+section "Dataset" close
+section "Colours" close
+intensity-window 0.12 0.9
+# Less ambient light: a change of the light then shows better.
+click advanced.render
+wait 0.3
+click render.lighting
+wait 0.3
+click text:"0.35"
+key Ctrl+A
+type "0.10"
+key Enter
+click render.lighting
+click advanced.render
+section "Render" close
+# The open fold made the panel wider: make it narrow again.
+drag win:0.7014,0.6 win:0.775,0.6 dur=0.5
+move region.viewport@0.9,0.6
+wait settled
+record start 05-make-a-movie.mp4 fps=30 quality=60
+title "Make a movie" sub="- Make a full turn with one click\n- Make your own path with keyframes\n- Store the light and a cut in a keyframe\n- Export the movie as an MP4 file" dur=14.5
+
+# 1 | Before the recording: window, ambient light, sections folded. | The grey specimen without haze.
+caption "This is a copy of a real scan, at a quarter of its resolution." pos=top
+wait 6.2
+# 2 | Open **Camera**, click **Iso**. Open **Movie**. | The start view and the section Movie.
+caption "Click Iso in Camera. Then open the Movie section." pos=top
+wait 0.8
+click region.section.camera
+wait 0.5
+click text:"Iso"
+wait settled
+click region.section.movie
+wait 2.5
+# 3 | Click **Turntable**. | 7 keyframes on the timeline.
+caption "Click Turntable. The timeline holds one full turn." pos=top
+wait 1.5
+click flight.turntable
+wait 4.5
+# 4 | Click **Play**. | The volume turns.
+caption "Click Play. The volume turns until you stop it." pos=top
+wait 0.8
+click flight.play
+wait 7.2
+# 5 | Click **Stop**, **&#124;<**, **Advanced**, **Clear**. | An empty timeline.
+caption "Click Stop. Open Advanced and click Clear to start over." pos=top
+wait 0.6
+click flight.play
+wait 1.2
+click flight.rewind
+wait 0.8
+click advanced.movie
+wait 0.6
+click flight.clear
+wait 2.5
+# 6 | Click **Add key**. | 1 keyframe.
+caption "A keyframe stores what you see. Click Add key." pos=top
+wait 1.5
+click flight.add-key
+wait 3
+# 7 | `L` + drag, **Add key**. | The light comes from the left, 2 keyframes.
+caption "Hold L and drag to the left. The light moves. Add a key." pos=top
+wait 1.2
+hold l
+drag region.viewport@0.75,0.5 region.viewport@0.15,0.5 dur=2.6
+release l
+wait settled
+wait 1.2
+click flight.add-key
+wait 3
+# 8 | `Shift` + drag the top face, click **Add key**. | The cut, 3 keyframes.
+caption "Shift-drag the top face down, then click Add key." pos=top
+wait 1
+hold shift
+move region.viewport@0.5,0.4
+wait 1
+drag region.viewport@0.5,0.4 region.viewport@0.5,0.56 dur=1.8
+release shift
+wait settled
+wait 0.8
+click flight.add-key
+wait 3
+# 9 | Turn the view, **Add key**. | 4 keyframes.
+caption "Turn the view. Click Add key." pos=top
+wait 0.8
+drag region.viewport@0.40,0.45 region.viewport@0.50,0.62 dur=1.6
+wait settled
+click flight.add-key
+wait 2
+# 10 | **&#124;<**, **Play**. | Light, cut and turn change smoothly.
+caption "Play it. The program fills the views between the keyframes." pos=top
+wait 1
+click flight.rewind
+wait settled
+wait 0.6
+click flight.play
+wait 5
+# 11 | Click **Export movie**. | The window **Export** with **Movie**.
+caption "Click Export movie." pos=top
+wait 1
+click flight.export-movie
+wait target export.go timeout=10
+wait 2
+# 12 | Click **1920x1080**. | The size.
+caption "Choose the size. A larger size takes more time."
+wait 1.2
+click text:"1920x1080"
+wait 4
+# 13 | Highlight **Movie quality**. | The slider.
+caption "A higher quality makes a larger file."
+wait 0.8
+highlight export.quality dur=3.5
+wait 0.7
+# 14 | Click **Choose file and start...**. The file comes from `RVOX_MOVIE_EXPORT`. | The export starts.
+caption "Click Choose file and start, and choose a name." pos=top
+wait 1.3
+highlight export.go dur=2.5
+click export.go
+# 15 | No action. | The window **Export finished** with the number of frames and the file.
+caption "The program makes the movie and tells you when it is ready." pos=top
+wait target export.done.play timeout=300
+wait 4.5
+# 16 | Highlight **Play in web browser**, click **Close**. | The 3D view.
+caption "Play it in the web browser, or show it in its folder." pos=top
+highlight export.done.play dur=2
+highlight export.done.show dur=2
+wait 1
+click export.done.close
+wait 1
+caption
+title "You can make a turntable or your own path, and export it as a movie." sub="Next: Tutorial 6, Light in the 3D view" dur=11.5
+record stop

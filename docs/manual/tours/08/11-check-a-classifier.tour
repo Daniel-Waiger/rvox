@@ -1,0 +1,205 @@
+# Video tutorial 11: Check a classifier. Script: scripts/11-check-a-classifier.md.
+# Run it through make.sh. Output: 11-check-a-classifier.mp4. State: a copy of the project after Tutorial 9 (not kept).
+window 1600 900
+text-scale 1.2
+panels timeline=off
+step scans
+wait target text[1]:"specimen_03" timeout=60
+click text[1]:"specimen_03"
+wait loaded timeout=300
+wait settled
+step train
+wait settled
+slice xy 60
+wait settled
+fold train open
+move win:0.2,0.75
+wait 3
+record start 11-check-a-classifier.mp4 fps=30 quality=60
+title "Check a classifier" sub="- Compare the prediction with the scan\n- See where the classifier is not sure\n- Why one number reads too high, and what the honest check does\n- Test the classifier on another region" dur=13
+
+# 1 | Before the recording: slice 60, **Advanced** of Train open. | The coloured slice.
+caption "Every voxel gets a class. How good is that?"
+wait 7
+# 2 | Click **Wipe line**. | Scan left, prediction right.
+caption "First: click Wipe line. Left is scan, right is prediction." pos=top
+wait 1.5
+click train.overlay.wipe
+move win:0.2,0.75
+wait 5
+# 3 | Drag the round handle. | The line moves over the hairs.
+caption "Drag the handle. At each spot: hair or particle?" pos=top
+wait 1
+drag wipe.handle.xy slice.xy:0.62,0.88 dur=3.5
+wait 1
+drag wipe.handle.xy slice.xy:0.42,0.88 dur=3.5
+move win:0.2,0.75
+wait 2
+# 4 | **Wipe line** off, **Uncertainty** on. | Yellow outlines.
+caption "Second: Uncertainty. Strong yellow means the program is unsure." pos=top
+wait 1
+click train.overlay.wipe
+wait 0.5
+click train.overlay.uncertainty
+move win:0.2,0.75
+wait 7
+# 5 | No action. | No change.
+caption "Edges are always unsure. Whole objects in yellow need strokes." pos=top
+wait 7
+# 6 | **Uncertainty** off. Highlight **Out-of-bag check**. | 100 % right.
+caption "Third, numbers. The out-of-bag check reads too high." pos=top
+wait 1
+click train.overlay.uncertainty
+wait 0.4
+highlight train.oob dur=5 wait=off
+wait 6
+# 7 | No action. | No change.
+caption "It tests voxels next to the ones it learned from."
+wait 5
+caption "Neighbours are almost equal, so the test is easy."
+wait 5
+# 8 | Open step **3 Check**. | The step Check.
+caption "Open step 3, Check: the honest check."
+fold train close
+wait 0.8
+click region.section.check
+wait 4
+# 9 | Click **Check held-out strokes**. | A table and warnings.
+caption "Whole strokes are left out of training, then classified."
+wait 1.5
+click train.check.strokes
+move win:0.2,0.75
+wait target train.check.confusion timeout=300
+wait 5
+# 10 | Highlight the Particle row and recall. | Recall 86 %.
+caption "Recall: of the painted particle voxels, the share found."
+highlight text:"86 %" dur=7 wait=off
+wait 8
+# 11 | Highlight precision. | Precision 72 %.
+caption "Precision: of the voxels called Particle, the share right."
+highlight text:"72 %" dur=7 wait=off
+wait 8
+# 12 | Highlight the table of answers. | Specimen voxels called Particle.
+caption "The lower table shows which class takes which voxels."
+highlight train.check.confusion dur=6 wait=off
+wait 7
+caption "It tests only voxels that you painted. Elsewhere, look yourself."
+wait 5.5
+# 13 | Highlight a warning. | Too few strokes.
+caption "A warning says when too few strokes or voxels are behind a number."
+highlight text:"Particle: too few for a sure number (73 voxels)." dur=6 wait=off
+wait 7
+# 14 | Open the project line, click `specimen_04`. Back to **2 Train**, slice 251. | The slice of the second region.
+caption "Fourth, and best: a region where it learned nothing."
+wait 1
+click region.section.project@0.3,0.5
+wait 0.6
+click text[1]:"specimen_04"
+wait loaded timeout=300
+wait settled
+click region.section.project@0.3,0.5
+click region.section.train
+slice xy 251
+move win:0.2,0.75
+wait 6
+# 15 | **Paint**, radius 1.0, fifteen strokes. | Strokes of four classes.
+caption "Hide the prediction, so that it does not lead you." pos=top
+wait 1
+click train.overlay.prediction
+move win:0.2,0.75
+wait 3
+caption "Paint some strokes here. They are the right answers." pos=top
+wait 1
+click train.paint
+wait 0.4
+hold shift
+wheel slice.xy:0.5,0.4 -4 dur=0.6
+release shift
+click text:"Particle"
+drag slice.xy:0.884,0.465 slice.xy:0.890,0.480 dur=0.6
+drag slice.xy:0.189,0.510 slice.xy:0.189,0.522 dur=0.6
+drag slice.xy:0.165,0.655 slice.xy:0.178,0.640 dur=0.6
+drag slice.xy:0.125,0.677 slice.xy:0.142,0.677 dur=0.6
+key 2
+wait 0.3
+drag slice.xy:0.35,0.55 slice.xy:0.55,0.545 dur=0.7
+drag slice.xy:0.42,0.715 slice.xy:0.60,0.720 dur=0.7
+drag slice.xy:0.857,0.752 slice.xy:0.939,0.739 dur=0.7
+key 3
+wait 0.3
+drag slice.xy:0.40,0.62 slice.xy:0.55,0.64 dur=0.7
+drag slice.xy:0.75,0.30 slice.xy:0.90,0.35 dur=0.7
+drag slice.xy:0.55,0.85 slice.xy:0.75,0.90 dur=0.7
+drag slice.xy:0.448,0.577 slice.xy:0.570,0.595 dur=0.7
+key 4
+wait 0.3
+drag slice.xy:0.37,0.322 slice.xy:0.42,0.355 dur=0.6
+drag slice.xy:0.31,0.385 slice.xy:0.38,0.435 dur=0.6
+drag slice.xy:0.555,0.40 slice.xy:0.59,0.455 dur=0.6
+drag slice.xy:0.45,0.455 slice.xy:0.48,0.490 dur=0.6
+move win:0.2,0.75
+wait 3
+# 16 | Highlight the warning about the strokes. | **The classifier does not include the latest strokes...**
+caption "These strokes only test. Keep Live update off, and ignore this warning." pos=top
+wait 1
+click train.paint
+click train.overlay.prediction
+move win:0.2,0.75
+highlight text:"The classifier does not include the latest strokes. Turn on Live update to train it." dur=5 wait=off
+wait 6
+# 17 | Click `specimen_03`, step **3 Check**, choose `specimen_04`, **Score on this scan**. | A score.
+caption "Back on the first region, open Check." pos=top
+click region.section.project@0.3,0.5
+wait 0.6
+click text[1]:"specimen_03"
+wait loaded timeout=300
+wait settled
+click region.section.project@0.3,0.5
+click region.section.check
+wait target train.check.scan timeout=60
+wait 1
+caption "Choose specimen_04 and click Score on this scan." pos=top
+wait 1
+click train.check.scan
+wait 1
+click text:"specimen_04"
+wait 1
+click train.check.score
+move win:0.2,0.75
+wait gone train.check.cancel timeout=300
+wait 4
+# 18 | Highlight the result. | 99 % right.
+caption "99 percent on a region it never saw, but on strokes at easy places." pos=top
+highlight text:"specimen_04, neighbours off: 99 % right" dur=5 wait=off
+wait 6
+# 19 | No action. | No change.
+caption "But few particle voxels: read the warning. Paint at difficult places too." pos=top
+wait 6.5
+caption
+# 20 | Open `specimen_05`. | The amber warning about grey values.
+click region.section.project@0.3,0.5
+wait 0.6
+click text[1]:"specimen_05"
+wait loaded timeout=300
+wait settled
+click region.section.project@0.3,0.5
+caption "The third region is a thin sheet." pos=top
+wait 4
+caption "A warning says that its grey values differ." pos=top
+highlight train.grey dur=6 wait=off
+wait 7
+caption "Look at the slice: almost the whole sheet is called Hair." pos=top
+move slice.xy:0.37,0.50 dur=1.0
+wait 5
+caption "The classifier never saw a sheet. Paint Specimen here before you trust it." pos=top
+wait 6
+# 21 | Click **All scans**. | The column **Grey values**.
+caption "All scans shows this warning for each scan. Always look at the slices too."
+click region.section.all-scans
+move win:0.2,0.75
+wait 1
+highlight text:"Grey values" dur=5 wait=off
+wait 6
+caption
+title "Look at the picture, then at the honest check, then at another region." sub="Next: Tutorial 12, Use the neighbours" dur=7.3
+record stop

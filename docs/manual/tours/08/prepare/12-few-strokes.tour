@@ -1,0 +1,150 @@
+# Makes the classifier that tutorial 12 starts from: make.sh runs it before the take, on the project after
+# tutorial 7. It has no Background stroke between the hairs, and its two first Hair strokes lie partly beside
+# the hairs. So the second pass fails in the way that tutorial 12 shows. Do not "correct" the strokes here.
+window 1600 900
+panels timeline=off
+step scans
+wait target text[1]:"specimen_03" timeout=60
+click text[1]:"specimen_03"
+wait loaded timeout=300
+wait settled
+step train
+wait settled
+slice xy 90
+wait settled
+move win:0.2,0.75
+wait 0.8
+
+wait 0.8
+move slice.xy:0.450,0.318 dur=1.0
+wait 0.8
+move slice.xy:0.486,0.574 dur=1.0
+wait 0.8
+move slice.xy:0.450,0.318 dur=1.0
+wait 0.8
+move slice.xy:0.468,0.180 dur=1.0
+wait 0.8
+move slice.xy:0.548,0.275 dur=1.0
+wait 0.8
+move win:0.2,0.75
+wait 0.8
+wait 0.8
+wait 0.8
+click train.class.add
+wait 0.8
+click text:"Class 4"
+wait 0.4
+click train.class.rename
+wait 0.4
+key Ctrl+A
+type "Hair" rate=6
+key Enter
+wait 0.8
+wait 0.8
+click train.paint
+wait 0.4
+hold shift
+wheel slice.xy:0.45,0.5 -3 dur=0.8
+release shift
+wait 0.6
+click text:"Particle"
+drag slice.xy:0.441,0.304 slice.xy:0.447,0.318 dur=0.8
+wait 0.6
+drag slice.xy:0.480,0.560 slice.xy:0.480,0.572 dur=0.8
+wait 0.8
+wait 0.8
+move slice.xy:0.525,0.18
+key 2
+wait 0.4
+drag slice.xy:0.525,0.18 slice.xy:0.565,0.36 dur=1.2
+drag slice.xy:0.62,0.55 slice.xy:0.65,0.62 dur=1.0
+wait 0.8
+wait 0.8
+key 3
+wait 0.4
+drag slice.xy:0.35,0.35 slice.xy:0.37,0.65 dur=1.2
+drag slice.xy:0.595,0.15 slice.xy:0.61,0.28 dur=1.0
+wait 0.8
+wait 0.8
+hold shift
+wheel slice.xy:0.45,0.5 -1 dur=0.3
+release shift
+key 4
+wait 0.4
+drag slice.xy:0.43,0.148 slice.xy:0.50,0.207 dur=1.2
+drag slice.xy:0.43,0.200 slice.xy:0.50,0.272 dur=1.2
+wait 0.8
+move win:0.2,0.75
+wait 0.8
+wait 0.8
+click train.live
+move win:0.2,0.75
+wait target train.trained timeout=60
+wait 0.8
+wait 0.8
+slice xy 60
+wait 0.8
+hold ctrl
+wheel slice.xy:0.60,0.17 3 dur=1.0
+release ctrl
+wait 0.8
+wait 0.8
+move slice.xy:0.566,0.162 dur=1.0
+wait 0.8
+move slice.xy:0.588,0.190 dur=0.8
+wait 0.8
+move slice.xy:0.642,0.128 dur=0.8
+wait 0.8
+move slice.xy:0.625,0.096 dur=0.8
+wait 0.8
+move win:0.2,0.75
+wait 0.8
+wait 0.8
+wait 0.5
+hold ctrl
+wheel slice.xy:0.60,0.17 -3 dur=0.8
+release ctrl
+wait 0.7
+move slice.xy:0.562,0.150
+key 4
+wait 0.4
+drag slice.xy:0.562,0.150 slice.xy:0.570,0.168 dur=0.6
+drag slice.xy:0.579,0.120 slice.xy:0.585,0.138 dur=0.6
+drag slice.xy:0.583,0.170 slice.xy:0.587,0.190 dur=0.6
+drag slice.xy:0.602,0.175 slice.xy:0.608,0.195 dur=0.6
+drag slice.xy:0.638,0.115 slice.xy:0.638,0.135 dur=0.6
+drag slice.xy:0.620,0.085 slice.xy:0.622,0.100 dur=0.6
+drag slice.xy:0.688,0.415 slice.xy:0.689,0.450 dur=0.6
+move win:0.2,0.75
+wait 0.8
+wait 0.8
+slice xy 90
+wait 0.8
+move slice.xy:0.655,0.14
+key 2
+wait 0.4
+drag slice.xy:0.655,0.14 slice.xy:0.668,0.30 dur=1.0
+drag slice.xy:0.66,0.50 slice.xy:0.672,0.56 dur=0.8
+key 4
+wait 0.4
+drag slice.xy:0.690,0.420 slice.xy:0.693,0.435 dur=0.6
+drag slice.xy:0.694,0.485 slice.xy:0.697,0.505 dur=0.6
+drag slice.xy:0.512,0.365 slice.xy:0.519,0.380 dur=0.6
+move win:0.2,0.75
+wait 0.8
+wait 0.8
+move win:0.2,0.75
+wait 0.8
+wait 0.8
+click train.paint
+move win:0.2,0.75
+slice xy 160
+wait 0.8
+wait 0.8
+click train.live
+move win:0.2,0.75
+wait 0.8
+wait 0.8
+click train.save
+move win:0.2,0.75
+wait 0.8

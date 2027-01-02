@@ -2,8 +2,6 @@
 
 RVox shows CT data in 3D and in slices. This manual tells you how to use each part of the program.
 
-NOTE: **New RVox 0.4.0 tutorials are coming next week (4 to 10 January 2027).**
-
 ## If you used RVox 0.3.0
 
 - At the [first start](01-get-started.md#first-start), click **Keep my settings** to keep your load and cache settings.
@@ -33,7 +31,7 @@ NOTE: RVox 0.3.0 cannot open a classifier with a [second pass](09-analysis.md#tr
 | 5 | [Slices](05-slice-view.md) | Planes, slices, the orthogonal views and the crosshair |
 | 6 | [Measure](06-measure.md) | Line, freehand, polygon and magic wand; labels; totals; export |
 | 7 | [Menus and tools](07-menus-and-tools.md) | Each menu item, the palettes, the system check, updates, diagnostics, the command line, problems |
-| 8 | [Tutorials](08-tutorials.md) | 13 tutorials with videos: the viewer, the analysis from project to group comparison, updates and sharing |
+| 8 | [Tutorials](08-tutorials.md) | 18 tutorials with videos: the viewer, the analysis from project to group comparison, updates and sharing |
 | 9 | [Analysis: count objects and compare groups](09-analysis.md) | Projects and the six steps on the Analysis tab. Mask, Train, Check, Count, Review and Compare |
 
 ## Words in this manual

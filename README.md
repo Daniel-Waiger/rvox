@@ -170,12 +170,10 @@ Use `rvox <command> --help` for all options. The global option `--backend auto|v
 
 ## Documentation
 
-> **New RVox 0.4.0 tutorials are coming next week (4 to 10 January 2027).**
-
 - [Website](https://daniel-waiger.github.io/rvox/) - what the program does, the tutorials, the manual with a search, and what changed in each version.
 - [User manual](docs/manual/README.md) - every menu and tool in nine chapters, with before and after pictures. In the program, an **i** button opens the manual at the topic. The manual page has a search field.
 - [Intro video](docs/video/rvox-intro.mp4) - RVox in 30 seconds, without sound.
-- [Tutorials](docs/manual/08-tutorials.md) - 13 step-by-step tutorials, each with a video: the viewer, the analysis from project to group comparison, and updates, sharing and speed.
+- [Tutorials](docs/manual/08-tutorials.md) - 18 step-by-step tutorials, each with a video: the viewer, the analysis from project to group comparison, and updates, sharing and speed.
 - [Analysis chapter](docs/manual/09-analysis.md) - projects, training, counting, review and group comparison, with their limits.
 - [docs/dev/analysis-math.md](docs/dev/analysis-math.md) - every formula of the analysis tools in plain words, with its place in the code.
 - [DESIGN.md](DESIGN.md) - goals, conventions and structure.
@@ -248,7 +246,7 @@ In the diagram, "UI crates" are `rvox-ui-tf`, `rvox-ui-panels`, `rvox-ui-slice`,
 - About 1090 automated tests cover the crates. Windows is the first target; other systems are not tested.
 - Tests on Windows included reduced copies of real scans with bright objects. Check counts by hand on your own data, especially for faint or touching objects.
 - The classifier uses the grey values as they are stored: reconstruct all scans of one analysis project with the same settings.
-- The user manual and the tooltips were written with one example scan first. The 13 video tutorials use example scans: tutorials 1 to 4 use reduced copies of two scans, and tutorials 5 to 13 use 12 regions of one other scan. Windows file dialogs are described in words; a script cannot show them.
+- The user manual and the tooltips were written with one example scan first. The 18 video tutorials use example scans: tutorials 1 to 6 use reduced copies of two scans, and tutorials 7 to 18 use 12 regions of one other scan. Windows file dialogs are described in words; a script cannot show them.
 - There is no installer. Download the zip from the Releases page, or build from source. The program is not code-signed.
 - The download was tested on Windows Server 2019 only. Windows 10 and 11 are expected to work, but are not tested.
 - The program was tested with a discrete NVIDIA GPU only. Integrated graphics is expected to work, but is not tested: 3-D rotation is slower, and the volume uses the main memory of the computer. The system check at the first start offers settings for such a computer; its rules for them are reasoned, not tested.
