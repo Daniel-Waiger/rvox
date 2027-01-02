@@ -1,13 +1,16 @@
 //! Classifier versions, label files and results.
 
-use crate::files::{atomic_write, classifier_path, hash_text, is_link, is_safe_id, plain_parts, require_directory, result_path, safe_id, unique_token};
+use crate::files::{
+    atomic_write, classifier_path, hash_reader, hash_text, is_link, is_safe_id, plain_parts, require_directory, result_path, safe_id, unique_token,
+};
 use crate::store::ProjectStore;
 use crate::time::now_rfc3339;
 use rvox_core::{ClassifierRef, DatasetEntry, Error, PixelClassifier, RESULT_SUMMARY_FILE, Result, ResultRef, ReviewStatus, ThresholdRule};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use std::borrow::Cow;
 use std::fs::{self, File, OpenOptions};
-use std::io::ErrorKind;
+use std::io::{ErrorKind, Read};
 use std::path::{Path, PathBuf};
 
 /// The name under which [`ProjectStore::begin_pick_result`] stores objects that the user
@@ -72,6 +75,8 @@ enum Publication {
 struct FinalizedResult {
     result: ResultRef,
     previous: Option<ResultRef>,
+    provenance_hash: String,
+    provenance_len: u64,
     labels_source: Option<PathBuf>,
     has_labels: bool,
     published: bool,
@@ -177,6 +182,13 @@ fn is_published_folder(name: &str) -> bool {
     parts.clone().count() == 4 && parts.all(|part| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()))
 }
 
+fn published_file_folder<'a>(file: &'a Path, dataset_id: &str, filename: &str) -> Option<&'a str> {
+    match plain_parts(file).as_deref() {
+        Some(["results", scan, folder, name]) if *scan == dataset_id && *name == filename && is_published_folder(folder) => Some(*folder),
+        _ => None,
+    }
+}
+
 fn require_output(path: &Path) -> Result<()> {
     let metadata = fs::symlink_metadata(path).map_err(|e| Error::io(path, e))?;
     if !metadata.is_file() || is_link(&metadata) {
@@ -234,6 +246,8 @@ pub enum StaleReason {
 /// Content of `provenance.json`: where a result came from.
 #[derive(Serialize)]
 struct Provenance<'a> {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    result_id: Option<&'a str>,
     dataset_id: &'a str,
     dataset_path: &'a Path,
     dataset_fingerprint: &'a str,
@@ -530,10 +544,53 @@ impl ProjectStore {
         result_path(&self.folder, &result.objects_file, &result.dataset_id)?;
         let folder = labels.parent().ok_or_else(|| Error::invalid("result file without a folder"))?;
         let rules = self.rules.get(&result_key(&result)).filter(|t| hash_text(t) == result.rules_hash).map(String::as_str);
-        self.write_provenance(&result, rules, folder)?;
+        self.write_provenance(&result, rules, None, folder)?;
         self.project.results.retain(|r| !same_result_slot(r, &result));
         self.project.results.push(result);
         Ok(())
+    }
+
+    /// Read the scan-scoped identity of a saved result snapshot from parsed provenance.
+    /// Older provenance without the field has unknown identity. A present identity must
+    /// agree with the staged result's paths and metadata. Each new snapshot gets its own
+    /// identity, including saves that reuse a previous snapshot's labels.
+    pub fn result_identity<'a>(result: &ResultRef, provenance: &'a Value) -> Result<Option<&'a str>> {
+        let record = provenance.as_object().ok_or_else(|| Error::invalid("result provenance is not a JSON object"))?;
+        let Some(id) = record.get("result_id") else { return Ok(None) };
+        let mismatch = || Error::invalid("saved result identity does not match the result paths or provenance");
+        let id = id.as_str().ok_or_else(mismatch)?;
+        let dataset = &result.dataset_id;
+        let text = |key| record.get(key).and_then(Value::as_str);
+        let mask = if result.mask.is_empty() { None } else { Some(result.mask.as_str()) };
+        let mask_matches = match record.get("mask") {
+            None => mask.is_none(),
+            Some(value) => value.as_str().is_some_and(|value| Some(value) == mask),
+        };
+        let calibration_matches = match (record.get("mask_source_voxel_um"), result.mask_source_voxel_um) {
+            (None, None) => true,
+            (Some(value), Some(expected)) => <[f64; 3]>::deserialize(value).is_ok_and(|actual| actual == expected),
+            _ => false,
+        };
+        if !is_safe_id(dataset)
+            || published_file_folder(&result.objects_file, dataset, OBJECTS_FILE) != Some(id)
+            || published_file_folder(&result.labels_file, dataset, LABELS_FILE).is_none()
+            || text("dataset_id") != Some(dataset.as_str())
+            || text("objects_file") != result.objects_file.to_str()
+            || text("labels_file") != result.labels_file.to_str()
+            || text("classifier_name") != Some(result.classifier_name.as_str())
+            || record.get("classifier_version").and_then(Value::as_u64) != Some(result.classifier_version.into())
+            || text("classifier_hash") != Some(result.classifier_hash.as_str())
+            || text("rules_hash") != Some(result.rules_hash.as_str())
+            || text("rules").is_none_or(|rules| hash_text(rules) != result.rules_hash)
+            || !mask_matches
+            || !calibration_matches
+            || text("app_version") != Some(result.app_version.as_str())
+            || result.created.is_empty()
+            || text("created") != Some(result.created.as_str())
+        {
+            return Err(mismatch());
+        }
+        Ok(Some(id))
     }
 
     /// Publish staged files, then save the project with the new result. A retry uses
@@ -597,6 +654,12 @@ impl ProjectStore {
             if result != done.result || has_labels != done.has_labels || labels_source != done.labels_source.as_deref() {
                 return Err(Error::invalid("the staged result does not match this save; stage the updated count again"));
             }
+            let provenance = pending.objects_path().with_file_name(PROVENANCE_FILE);
+            let file = File::open(&provenance).map_err(|e| Error::io(&provenance, e))?;
+            let hash = hash_reader(file.take(done.provenance_len + 1)).map_err(|e| Error::io(&provenance, e))?;
+            if hash != done.provenance_hash {
+                return Err(Error::invalid("the staged result provenance changed after finalization"));
+            }
             if done.published {
                 if self.project.results.iter().any(|r| r == &done.result) {
                     return Ok(done.result.clone());
@@ -608,7 +671,7 @@ impl ProjectStore {
             sync_output(&staging.join(OBJECTS_FILE))?;
             sync_output(&staging.join(RESULT_SUMMARY_FILE))?;
             self.stage_labels(staging, &mut result, labels, previous.as_ref())?;
-            self.write_provenance(&result, Some(split_mask(&text).0), staging)?;
+            let (provenance_hash, provenance_len) = self.write_provenance(&result, Some(split_mask(&text).0), Some(&pending.final_name), staging)?;
             #[cfg(unix)]
             sync_directory(staging)?;
             let final_folder = self.folder.join("results").join(pending.dataset_id()).join(&pending.final_name);
@@ -619,7 +682,15 @@ impl ProjectStore {
                 Err(e) => return Err(Error::io(&final_folder, e)),
             }
             fs::rename(staging, &final_folder).map_err(|e| Error::io(&final_folder, e))?;
-            let done = FinalizedResult { result, previous, labels_source: labels_source.map(Path::to_path_buf), has_labels, published: false };
+            let done = FinalizedResult {
+                result,
+                previous,
+                provenance_hash,
+                provenance_len,
+                labels_source: labels_source.map(Path::to_path_buf),
+                has_labels,
+                published: false,
+            };
             let state = std::mem::replace(&mut pending.state, Publication::Finalized(Box::new(done)));
             if let Publication::Staging(folder) = state {
                 let _ = folder.keep();
@@ -687,13 +758,21 @@ impl ProjectStore {
         if *scan != result.dataset_id || !is_published_folder(folder) || self.resolve_file(&result.labels_file)? != labels {
             return Ok(false);
         }
-        let folder = self.folder.join("results").join(scan).join(folder);
-        require_directory(&folder, &fs::symlink_metadata(&folder).map_err(|e| Error::io(&folder, e))?)?;
+        let owner_folder = self.folder.join("results").join(scan).join(folder);
+        require_directory(&owner_folder, &fs::symlink_metadata(&owner_folder).map_err(|e| Error::io(&owner_folder, e))?)?;
         require_output(labels)?;
-        let provenance = folder.join(PROVENANCE_FILE);
+        let provenance = owner_folder.join(PROVENANCE_FILE);
         require_output(&provenance)?;
         let text = fs::read_to_string(&provenance).map_err(|e| Error::io(&provenance, e))?;
         let Ok(owner) = serde_json::from_str::<serde_json::Value>(&text) else { return Ok(false) };
+        if let Some(id) = owner.get("result_id") {
+            let objects = owner["objects_file"].as_str().map(Path::new);
+            if id.as_str() != Some(*folder)
+                || objects.and_then(|path| published_file_folder(path, scan, OBJECTS_FILE)) != Some(*folder)
+            {
+                return Err(Error::invalid("label owner identity does not match its saved result folder"));
+            }
+        }
         Ok(owner["labels_file"].as_str() == result.labels_file.to_str()
             && owner["dataset_id"].as_str() == Some(&result.dataset_id)
             && owner["dataset_fingerprint"].as_str() == Some(&self.result_dataset(scan)?.fingerprint)
@@ -701,12 +780,13 @@ impl ProjectStore {
             && owner["mask"].as_str().unwrap_or_default() == result.mask)
     }
 
-    fn write_provenance(&self, result: &ResultRef, rules: Option<&str>, folder: &Path) -> Result<()> {
+    fn write_provenance(&self, result: &ResultRef, rules: Option<&str>, result_id: Option<&str>, folder: &Path) -> Result<(String, u64)> {
         let dataset = self.result_dataset(&result.dataset_id)?;
         if !result.calibration_matches(dataset.voxel_um) {
             return Err(Error::invalid("The scan voxel size changed while making the physical mask result. Make the count again."));
         }
         let provenance = Provenance {
+            result_id,
             dataset_id: &result.dataset_id,
             dataset_path: &dataset.path,
             dataset_fingerprint: &dataset.fingerprint,
@@ -727,7 +807,8 @@ impl ProjectStore {
         };
         let text = serde_json::to_string_pretty(&provenance).map_err(|e| Error::other(e.to_string()))?;
         fs::create_dir_all(folder).map_err(|e| Error::io(folder, e))?;
-        atomic_write(&folder.join(PROVENANCE_FILE), text.as_bytes())
+        atomic_write(&folder.join(PROVENANCE_FILE), text.as_bytes())?;
+        Ok((hash_text(&text), text.len() as u64))
     }
 
     /// Set the review state of the newest result of a dataset.
@@ -998,6 +1079,155 @@ mod tests {
         assert!(!s.has_labels("a"));
         std::fs::write(s.labels_path("a"), "x").unwrap();
         assert!(s.has_labels("a") && !s.has_labels("../labels/a"));
+    }
+
+    fn stage_snapshot(store: &ProjectStore) -> PendingResult {
+        let pending = store.stage_result("a").unwrap();
+        let folder = pending.staging_folder().unwrap();
+        fs::write(folder.join(OBJECTS_FILE), b"objects").unwrap();
+        fs::write(folder.join(RESULT_SUMMARY_FILE), b"{}").unwrap();
+        pending
+    }
+
+    fn snapshot_provenance(store: &ProjectStore, result: &ResultRef) -> Value {
+        let file = store.resolve_file(&result.objects_file).unwrap().with_file_name(PROVENANCE_FILE);
+        serde_json::from_slice(&fs::read(file).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn saved_snapshot_identity_survives_retry_and_reopen() {
+        let (_d, mut store) = project_with(&["a"]);
+        store.project_mut().datasets[0].voxel_um = [1.234_567_890_123_456_7, 2.5, 3.0];
+        let mut mask = ThresholdRule::manual(rvox_core::Keep::Above, 97, 0);
+        mask.set_physical(rvox_core::PhysicalMinimum::DiameterUm(20.0));
+        let rules = with_mask("rules", &mask.text());
+        let mut pending = stage_snapshot(&store);
+        fs::write(pending.labels_path(), b"labels").unwrap();
+        let publish = |store: &mut ProjectStore, pending: &mut PendingResult, labels| {
+            store.publish_result(pending, ResultSource::Mask, &rules, ReviewStatus::NotStarted, labels).unwrap()
+        };
+        let first = publish(&mut store, &mut pending, ResultLabels::Staged);
+        let first_provenance = snapshot_provenance(&store, &first);
+        let first_id = ProjectStore::result_identity(&first, &first_provenance).unwrap().unwrap();
+        assert_eq!(first_id, pending.final_name);
+        assert_eq!(first, publish(&mut store, &mut pending, ResultLabels::Staged));
+        assert_eq!(snapshot_provenance(&store, &first), first_provenance);
+
+        let path = store.resolve_file(&first.labels_file).unwrap();
+        let mut next = stage_snapshot(&store);
+        let second = publish(&mut store, &mut next, ResultLabels::Existing { path: &path, result: &first });
+        assert_eq!(second.labels_file, first.labels_file);
+        let reopened = ProjectStore::open(store.folder()).unwrap();
+        let result = reopened.newest_result("a").unwrap();
+        assert_eq!(result, &second);
+        let second_provenance = snapshot_provenance(&reopened, result);
+        let second_id = ProjectStore::result_identity(result, &second_provenance).unwrap().unwrap();
+        assert_eq!(second_id, next.final_name);
+        assert_ne!(first_id, second_id);
+
+        // Reuse can follow an earlier result's labels even when the owner predates the marker.
+        let owner = path.with_file_name(PROVENANCE_FILE);
+        let mut legacy_owner = first_provenance.clone();
+        legacy_owner.as_object_mut().unwrap().remove("result_id");
+        fs::write(&owner, serde_json::to_vec(&legacy_owner).unwrap()).unwrap();
+        let mut third = stage_snapshot(&store);
+        let third = publish(&mut store, &mut third, ResultLabels::Existing { path: &path, result: &second });
+        assert_eq!(third.labels_file, first.labels_file);
+
+        let mut bad_owner = first_provenance.clone();
+        bad_owner["result_id"] = Value::Null;
+        fs::write(&owner, serde_json::to_vec(&bad_owner).unwrap()).unwrap();
+        let mut rejected = stage_snapshot(&store);
+        let labels = ResultLabels::Existing { path: &path, result: &third };
+        assert!(store.publish_result(&mut rejected, ResultSource::Mask, &rules, ReviewStatus::NotStarted, labels).is_err());
+        assert_eq!(store.newest_result("a"), Some(&third));
+    }
+
+    #[test]
+    fn saved_identity_requires_matching_paths_and_provenance() {
+        let (_d, mut store) = project_with(&["a", "b"]);
+        let mut pending = stage_snapshot(&store);
+        let result = store.publish_result(&mut pending, ResultSource::Picks, "r", ReviewStatus::NotStarted, ResultLabels::Absent).unwrap();
+        let provenance = snapshot_provenance(&store, &result);
+        assert_eq!(ProjectStore::result_identity(&result, &provenance).unwrap(), Some(pending.final_name.as_str()));
+        let mut legacy = provenance.clone();
+        legacy.as_object_mut().unwrap().remove("result_id");
+        assert_eq!(ProjectStore::result_identity(&result, &legacy).unwrap(), None);
+
+        for (field, value) in [
+            ("result_id", Value::Null),
+            ("result_id", serde_json::json!(13)),
+            ("result_id", serde_json::json!("saved-1-2-3-4")),
+            ("dataset_id", serde_json::json!("b")),
+            ("objects_file", serde_json::json!(format!("results/b/{}/objects.csv", pending.final_name))),
+            ("labels_file", serde_json::json!("results/a/saved-1-2-3-4/labels.rvseg")),
+            ("classifier_name", serde_json::json!(MASK_NAME)),
+            ("classifier_version", serde_json::json!("0")),
+            ("classifier_hash", Value::Null),
+            ("created", serde_json::json!("2001-01-01T00:00:00Z")),
+            ("rules_hash", serde_json::json!("unexpected hash")),
+            ("rules", serde_json::json!("unexpected rules")),
+            ("mask", Value::Null),
+            ("mask_source_voxel_um", Value::Null),
+        ] {
+            let mut changed = provenance.clone();
+            changed[field] = value;
+            assert!(ProjectStore::result_identity(&result, &changed).is_err(), "accepted changed {field}");
+        }
+        let mut swapped = result.clone();
+        swapped.labels_file = PathBuf::from(format!("results/b/{}/labels.rvseg", pending.final_name));
+        let mut changed = provenance.clone();
+        changed["labels_file"] = serde_json::json!(swapped.labels_file);
+        assert!(ProjectStore::result_identity(&swapped, &changed).is_err());
+
+        let legacy = store.begin_pick_result("b", "r").unwrap();
+        store.commit_result(legacy.clone()).unwrap();
+        let legacy_provenance = snapshot_provenance(&store, &legacy);
+        assert!(legacy_provenance.get("result_id").is_none());
+        assert_eq!(ProjectStore::result_identity(&legacy, &legacy_provenance).unwrap(), None);
+    }
+
+    #[test]
+    fn retry_cannot_publish_changed_or_missing_outputs() {
+        let (_d, mut store) = project_with(&["a"]);
+        let publish = |store: &mut ProjectStore, pending: &mut PendingResult, rules| {
+            store.publish_result(pending, ResultSource::Picks, rules, ReviewStatus::Reviewed, ResultLabels::Absent)
+        };
+        let mut prior = stage_snapshot(&store);
+        let prior = publish(&mut store, &mut prior, "prior").unwrap();
+        let manifest_path = store.folder().join("project.json");
+        let manifest = fs::read(&manifest_path).unwrap();
+        let mut pending = stage_snapshot(&store);
+        store.project_mut().name.clear();
+        assert!(publish(&mut store, &mut pending, "new").is_err());
+        assert!(pending.staging_folder().is_none());
+        store.project_mut().name = "demo".into();
+
+        let file = pending.objects_path().with_file_name(PROVENANCE_FILE);
+        let original = fs::read(&file).unwrap();
+        let mut extended = original.clone();
+        extended.push(b' ');
+        fs::write(&file, extended).unwrap();
+        assert!(publish(&mut store, &mut pending, "new").is_err());
+        let mut changed: Value = serde_json::from_slice(&original).unwrap();
+        changed.as_object_mut().unwrap().remove("result_id");
+        fs::write(&file, serde_json::to_vec(&changed).unwrap()).unwrap();
+        assert!(publish(&mut store, &mut pending, "new").is_err());
+        fs::remove_file(&file).unwrap();
+        assert!(publish(&mut store, &mut pending, "new").is_err());
+        fs::write(&file, original).unwrap();
+
+        let summary = pending.objects_path().with_file_name(RESULT_SUMMARY_FILE);
+        fs::remove_file(&summary).unwrap();
+        assert!(publish(&mut store, &mut pending, "new").is_err());
+        assert_eq!(store.newest_result("a"), Some(&prior));
+        assert_eq!(fs::read(&manifest_path).unwrap(), manifest);
+
+        fs::write(&summary, b"{}").unwrap();
+        let current = publish(&mut store, &mut pending, "new").unwrap();
+        let provenance = snapshot_provenance(&store, &current);
+        assert_eq!(ProjectStore::result_identity(&current, &provenance).unwrap(), Some(pending.final_name.as_str()));
+        assert_eq!(publish(&mut store, &mut pending, "new").unwrap(), current);
     }
 
     #[test]

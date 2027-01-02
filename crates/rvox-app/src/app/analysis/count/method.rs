@@ -54,7 +54,8 @@ fn text<'a>(record: &'a Value, key: &str) -> Option<&'a str> {
 }
 
 fn matches_provenance(result: &ResultRef, record: &Value) -> bool {
-    !result.created.is_empty()
+    ProjectStore::result_identity(result, record).is_ok()
+        && !result.created.is_empty()
         && text(record, "created") == Some(result.created.as_str())
         && text(record, "dataset_id") == Some(result.dataset_id.as_str())
         && text(record, "classifier_name") == Some(result.classifier_name.as_str())
@@ -559,6 +560,25 @@ mod tests {
         assert_eq!(value(&unmatched, "Threshold and cleanup"), Some(UNKNOWN));
         conflict["rules"] = json!("count-settings 1\nparticle_class=5\n");
         assert!(Provenance::Matched(conflict).verified_rules(&masked).is_none());
+    }
+
+    #[test]
+    fn provenance_rejects_invalid_identity_markers() {
+        let result = result("example rules");
+        let mut record = json!({
+            "dataset_id": result.dataset_id,
+            "classifier_name": result.classifier_name,
+            "classifier_version": result.classifier_version,
+            "classifier_hash": result.classifier_hash,
+            "rules_hash": result.rules_hash,
+            "created": result.created,
+        });
+        assert!(matches_provenance(&result, &record));
+
+        for invalid in [json!("forged"), Value::Null] {
+            record["result_id"] = invalid;
+            assert!(!matches_provenance(&result, &record));
+        }
     }
 
     #[test]
