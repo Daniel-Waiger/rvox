@@ -185,7 +185,7 @@ drag slice.xy:0.638,0.115 slice.xy:0.638,0.135 dur=0.5
 drag slice.xy:0.620,0.085 slice.xy:0.622,0.100 dur=0.5
 drag slice.xy:0.688,0.415 slice.xy:0.689,0.450 dur=0.5
 wait 0.5
-caption "Train again. The hairs are Hair now, and the two particles stay."
+caption "Train again. Most hair centres are Hair now. The large particle stays."
 click train.paint
 wait 0.3
 click train.now

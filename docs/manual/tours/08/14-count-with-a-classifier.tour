@@ -89,31 +89,38 @@ highlight count.shape.sphericity.plot dur=2.5
 highlight count.shape.elongation.plot dur=2.5
 caption "A piece of a hair is long and thin."
 wait 4
-# 9 | Fold them. Step **2 Train**, slice 57, zoom. | A small spot with a pale core.
+# 9 | Fold them. Step **2 Train**, slice 55, zoom. | A small spot with a pale core.
 caption "Is anything missed? Look at a small particle on a slice."
 wait 0.5
 click advanced.count
 click region.section.train
 wait settled
+slice xy 55
+hold ctrl
+wheel slice.xy:0.494,0.131 4 dur=0.8
+release ctrl
+wait 1
+move slice.xy:0.494,0.150 dur=1.0
+wait 4
+# 10 | Point at the spot. | A Particle core with a Hair edge.
+caption "Only its core is Particle. The edge got Hair."
+wait 1
+move slice.xy:0.486,0.128 dur=0.8
+wait 1.5
+move slice.xy:0.502,0.140 dur=0.8
+wait 3
+caption "So the object is just under 28 µm, and the limit rejects it."
+wait 6
+# 11 | **Paint**, brush small, two whole small particles. | Two new marks.
+caption "Paint two whole small particles. So far it saw large ones."
+wait 1
+hold ctrl
+wheel slice.xy:0.494,0.131 -4 dur=0.5
+release ctrl
 slice xy 57
 hold ctrl
 wheel slice.xy:0.448,0.735 3 dur=0.8
 release ctrl
-wait 1
-move slice.xy:0.440,0.735 dur=1.0
-wait 4
-# 10 | Point at the spot. | A yellow core with a green edge.
-caption "Only its core is Particle. The edge got Hair."
-wait 1
-move slice.xy:0.430,0.714 dur=0.8
-wait 1.5
-move slice.xy:0.436,0.728 dur=0.8
-wait 3
-caption "So the object is too small, and the limit rejects it."
-wait 5
-# 11 | **Paint**, brush small, two whole small particles. | Two new marks.
-caption "Paint two whole small particles. So far it saw large ones."
-wait 1
 click train.paint
 hold shift
 wheel slice.xy:0.45,0.5 -4 dur=0.6
@@ -187,6 +194,8 @@ caption "We compared the places: 38 of the 42 are in the count."
 wait 5.5
 caption "The other four are too long or too small for the limits."
 wait 5
+caption "With version 1 it was 33. The particle on slice 55 is one of the new ones."
+wait 6.5
 # 19 | Click **Save result**. | The step line says saved.
 caption "A count is a draft until you click Save result." pos=top
 wait 1
