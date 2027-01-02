@@ -1,0 +1,21 @@
+{
+  "about": [
+    "The spoken form of the caption texts, for the computer voice of the tutorials (voice.py).",
+    "The captions on the screen do not change. Only the voice reads the text of 'say' instead of 'text'.",
+    "'text' is matched as whole words, with the letter case as written.",
+    "The voice is Kokoro-82M (Apache-2.0), voice af_heart, speed 0.9, American English.",
+    "This file is not 08/speech.json, which holds the measured length of each text."
+  ],
+  "replace": [
+    {"text": "rvox diagnostics --benchmark", "say": "R vox diagnostics, dash dash benchmark.", "why": "The voice drops the two hyphens that the user types."},
+    {"text": "Press A when", "say": "Press, A, when", "why": "The key A is read as the article 'a'."},
+    {"text": "A accepts it, R rejects it.", "say": "A, accepts it. R, rejects it.", "why": "The key A is read as the article 'a'."},
+    {"text": "Isosurface", "say": "Iso-surface", "why": "One word is mangled."},
+    {"text": "Esc", "say": "Escape", "why": "The key name is read as 'esk'."},
+    {"text": "µm", "say": "micrometers", "why": "The sign is read as 'micro em'."}
+  ],
+  "checked_as_written": [
+    "RVox (said as 'R vox')", "3D", "XY", "XZ", "CSV", "MP4", "TIFF", "NRRD", "decimals (14.17)", "% (percent)",
+    "specimen_04 (the underline is not said)", "p-value", "Max intensity", "Live update", "separate", "close", "read"
+  ]
+}
