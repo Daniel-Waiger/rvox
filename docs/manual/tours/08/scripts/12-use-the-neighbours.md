@@ -51,13 +51,17 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 | What | Value | Where it was read |
 |---|---|---|
 | Held-out strokes, neighbours off | 97 % right | the step **3 Check**, scene 3 |
-| Held-out strokes, second pass | 97 % right, although the hairs run together | scene 12 |
-| Held-out strokes, second pass after 8 Background strokes | 97 % right | scene 18 |
+| Held-out strokes, second pass | 97 % right | scene 8 |
+| Changed by the second pass | 14 % of slice 60 (Background to Hair 13 %); 1 of 1 496 checked voxels changed like this; about 8.5 % of the scan | the step **3 Check**, scene 8 |
+| After 3 Background strokes | 1.7 % of slice 60 changed, not checked; hairs near the wall still touch | the line of the closed step **3 Check**, scene 12 |
+| After 8 Background strokes, share | 0.7 % of slice 60; about 0.5 % of the scan | the step **3 Check**, scene 15 |
+| After 8 Background strokes | 97 % right, no warning | scene 15 |
 | Run time | about 1.2 times (smooth), about 2 times (second pass) | the line below the list; measured on synthetic data |
 
 ## Notes for the recorder
 
 - It does not use the classifier of Tutorial 9. `make.sh` makes one with fewer strokes (`../prepare/12-few-strokes.tour`).
-- Say only what the slices show: most hairs are separate after the cure, a few still touch.
+- The tour fails when the warning does not show in the trap, or is still there after the cure.
+- Say only what the slices show: most hairs are separate after the cure, a few still touch. The warning goes away before the picture is right everywhere.
 - With **Off**, some voxels of the wall on slice 90 are Particle; with the second pass they are not. Both call the end of the hollow Hair.
 - Do not save the classifier.

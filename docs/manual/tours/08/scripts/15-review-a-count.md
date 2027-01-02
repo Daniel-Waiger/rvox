@@ -55,5 +55,6 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 ## Notes for the recorder
 
 - Each decision was made with an enlarged picture of the object on two planes. A person who knows the data must repeat it.
+- The queue changes the slice, not the view. The tour moves the view to each object that a caption names.
 - The classifier never learned from a sheet. The video says that the sheets are counted to show the steps.
 - Keep the project after this tutorial (`after15`).

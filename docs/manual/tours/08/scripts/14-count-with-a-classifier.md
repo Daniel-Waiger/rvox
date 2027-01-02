@@ -56,9 +56,13 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 | Version 2 without the clump rule | 48 | scene 16 |
 | Marked particles | 42 clear; 53 in a second look (`../reference/specimen_03.csv`) | the list |
 | Marked particles in the count | 38 of 42; 3 of the others are too long, 1 is too small | the places in the saved table, compared with the list |
+| The same with version 1 | 33 of 42 | the same, on a count of version 1 in a trial |
+| The small particle of slice 55 | version 1: 27.6 µm, rejected; version 2: 30.1 µm, counted | the saved tables |
 
 ## Notes for the recorder
 
 - The new strokes also give more tiny specks. The video says so.
+- With the clump rule, a caption names the objects and the estimate apart.
+- The small particle of the scene "Is anything missed" is on slice 55. Look at it again after a change of the strokes.
 - The clump rule is off when the result is saved, so Tutorials 15 and 17 count without it.
 - Keep the project after this tutorial (`after14`).

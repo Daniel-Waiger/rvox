@@ -51,20 +51,18 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 
 ## Numbers
 
-"From the last recording" means the 0.3.0 videos. Read each number again in the new take.
-
-| What | Value | Mark |
+| What | Value | Where it was read |
 |---|---|---|
-| Groups | Hairy part: 03, 04, 06 to 09. Thin sheet: 05, 10 to 14 | from the last recording |
-| Shape | Narrow hairy: 03, 04, 06, 07. Wide hairy: 08, 09. Sheet: 05, 10 to 14 |  |
-| Medians, two groups | 168.5 and 17 | to measure |
-| Test | U 34, p 0.00866, effect -0.89 | to measure |
-| Mean diameter | 35.24 and 34.05 µm, p 0.662 | to measure |
-| Three groups | H 7.82, p 0.00519, Holm 0.143, 0.114, 0.143 | to measure |
+| Groups | Hairy part: 03, 04, 06 to 09. Thin sheet: 05, 10 to 14 | the table **All scans** |
+| Shape | Narrow hairy: 03, 04, 06, 07. Wide hairy: 08, 09. Sheet: 05, 10 to 14 | the table **All scans** |
+| Medians, two groups | 119 and 9.5 | the step **6 Compare** |
+| Test | Mann-Whitney U 35, p 0.00433 (exact), effect -0.94 | the step **6 Compare** |
+| Mean diameter | medians 38.55 and 37.66 µm, p 0.762 | the step **6 Compare** |
+| Three groups | Kruskal-Wallis H 8.52, p 0.00173 (exact); p (Holm) 0.143, 0.0571 and 0.143 | the step **6 Compare** |
 
 ## Notes for the recorder
 
-- All counts follow from the strokes of Tutorials 9 and 14. Read every statistic again, and change the captions of scenes 8, 9, 11, 19 and the highlights.
-- Do not leave out the title card.
+- Do not leave out the title card, and the caption that the classifier learned from a hairy part only.
 - The group choices are made with `record pause`. Look at the table after the take.
+- The first "-" of the table is a cell of the column **Grey values**.
 - Keep the project after this tutorial (`after17`).

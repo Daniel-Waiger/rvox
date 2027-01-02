@@ -482,7 +482,7 @@ impl RvoxApp {
         let (tx, rx) = channel();
         if let Some(path) = dialog_answer(kind) {
             let _ = tx.send(Some(path));
-            self.dialog = Some(PendingDialog { kind, rx });
+            self.dialog = Some(PendingDialog { kind, hide_view_paths, rx });
             ctx.request_repaint();
             return;
         }

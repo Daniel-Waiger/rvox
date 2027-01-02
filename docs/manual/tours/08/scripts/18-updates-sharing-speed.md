@@ -43,16 +43,15 @@ Points such as (0.36, 0.32) are fractions of the slice image, or of the 3D view.
 
 ## Numbers
 
-"From the last recording" means the 0.3.0 videos. Read each number again in the new take.
-
-| What | Value | Mark |
+| What | Value | Where it was read |
 |---|---|---|
-| Lock ends on another computer | after 1 hour | from the manual |
-| Speed test | 822 million voxels per second on 2 cards | to measure: run it again with the released program |
+| Lock ends on another computer | after 1 hour | the manual, chapter 9 |
+| Speed test | about 660 million voxels each second (612 to 668 in six runs), 2 cards; 1 card about 290 | `rvox diagnostics --benchmark` of the released program on the test computer, line **Run over a whole scan** |
 
 ## Notes for the recorder
 
-- `make.sh` starts `docs/dev/tours/analysis-lock-hold.tour` first. It holds the project for 150 seconds: this tour must start within a few seconds.
-- Set `USERNAME=user` and `COMPUTERNAME=workstation` for both programs.
+- Record with the released `rvox.exe`: the video shows **What's new**.
+- `make.sh` starts `docs/dev/tours/analysis-lock-hold.tour` first. It holds the project for 150 seconds.
+- The names `user` and `workstation` are set by `make.sh`.
 - The command window cannot be recorded. Use title cards.
 - The window that offers a new version cannot show while `RVOX_NO_UPDATE` is set.
